@@ -1,0 +1,121 @@
+# ===================
+# Submodules / External repos
+# ===================
+/PineTS/
+/pynecore/
+
+# ===================
+# Rust
+# ===================
+**/target/
+**/*.rs.bk
+
+# ===================
+# Node.js / Frontend
+# ===================
+**/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/vite.config.js
+/frontend/vite.config.d.ts
+*.tsbuildinfo
+
+# ===================
+# Python
+# ===================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+
+# ===================
+# E2E / Playwright
+# ===================
+/e2e/.cache/
+/tools/.cache/
+/e2e/.chrome-profile/
+/tools/tradingview/.chrome-profile/
+/e2e/e2e/.auth/
+/e2e/e2e/.chrome-profile/
+/e2e/e2e/logs/
+/frontend/e2e/test-results/
+/frontend/playwright-report/
+
+# ===================
+# Logs
+# ===================
+*.log
+
+# ===================
+# IDE / AI
+# ===================
+.idea/
+.vscode/
+.claude/
+*.swp
+*.swo
+*~
+
+# ===================
+# OS
+# ===================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===================
+# Environment / Secrets
+# ===================
+.env
+.env.local
+.env.*.local
+/tools/tradingview/config.json
+/tools/tradingview/storage.json
+
+# ===================
+# Database
+# ===================
+/backend/data/strategies.db
+
+# ===================
+# Testing / Coverage
+# ===================
+/coverage/
+*.lcov
+
+# ===================
+# Build artifacts
+# ===================
+*.exe
+*.dll
+*.so
+*.dylib
+
+# ===================
+# Docker
+# ===================
+docker-compose.override.yml
+
+# ===================
+# Temporary / Generated files
+# ===================
+temp_*.json
+binance_bars.json
+correct_trades.json
+test_output.txt
+*.xlsx
+
+# ===================
+# Root-level Python scripts (temporary analysis)
+# ===================
+/check_excel_trades.py
+/compare_correct.py
+/compare_sim_excel.py
+/compare_trades.py
+/parse_excel_correct.py
