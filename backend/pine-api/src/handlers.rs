@@ -14,7 +14,7 @@ use pine_ir::program::PineVersion;
 use pine_compiler::{compile, CompilerConfig};
 use pine_runtime::interpreter::Interpreter;
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef};
-use pine_runtime::Syminfo;
+use pine_runtime::{Box, Label, Line, LineFill, Polyline, Syminfo, Table};
 
 use crate::data::{BarData, OhlcvResponse, SymbolMetadata};
 use crate::state::AppState;
@@ -328,6 +328,18 @@ pub struct BacktestResponse {
     pub plot_candles: Vec<CandlePlot>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub plot_bars: Vec<BarPlot>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Line>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<Label>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub boxes: Vec<Box>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<Table>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub polylines: Vec<Polyline>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub linefills: Vec<LineFill>,
 }
 
 #[derive(Debug, Serialize)]
@@ -608,6 +620,12 @@ pub async fn backtest(
         barcolors: result.barcolors,
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
+        lines: result.lines,
+        labels: result.labels,
+        boxes: result.boxes,
+        tables: result.tables,
+        polylines: result.polylines,
+        linefills: result.linefills,
     }))
 }
 
