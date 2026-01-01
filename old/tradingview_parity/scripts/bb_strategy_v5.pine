@@ -1,0 +1,18 @@
+//@version=5
+strategy("Bollinger Bands Strategy", overlay=true, initial_capital=10000, calc_on_every_tick=true)
+
+bb_len = input.int(20, "BB Length")
+bb_mult = input.float(2.0, "BB Multiplier")
+
+[middle, upper, lower] = ta.bb(close, bb_len, bb_mult)
+
+plot(middle, color=color.gray, title="Middle")
+plot(upper, color=color.green, title="Upper")
+plot(lower, color=color.red, title="Lower")
+
+if ta.crossunder(close, lower)
+    strategy.entry("Long", strategy.long)
+
+if ta.crossover(close, upper)
+    strategy.close("Long")
+

@@ -1,0 +1,24 @@
+//@version=5
+strategy("ATR Breakout Strategy", overlay=true, initial_capital=10000, calc_on_every_tick=true)
+
+atr_len = input.int(14, "ATR Length")
+atr_mult = input.float(1.5, "ATR Multiplier")
+lookback = input.int(20, "Lookback")
+
+atr_val = ta.atr(atr_len)
+highest_close = ta.highest(close, lookback)
+lowest_close = ta.lowest(close, lookback)
+
+breakout_up = close > highest_close[1]
+breakout_down = close < lowest_close[1]
+
+if breakout_up
+    strategy.entry("Long", strategy.long)
+
+if breakout_down
+    strategy.close("Long")
+
+// Debug: plot key values for comparison
+plot(atr_val, "ATR", color=color.new(color.blue, 100))
+plot(highest_close, "Highest", color=color.new(color.green, 100))
+plot(lowest_close, "Lowest", color=color.new(color.red, 100))

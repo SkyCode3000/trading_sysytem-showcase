@@ -1,0 +1,19 @@
+//@version=5
+strategy("MACD Strategy", overlay=false, initial_capital=10000, calc_on_every_tick=true)
+
+fast_len = input.int(12, "Fast Length")
+slow_len = input.int(26, "Slow Length")
+signal_len = input.int(9, "Signal Length")
+
+[macd_line, signal_line, hist] = ta.macd(close, fast_len, slow_len, signal_len)
+
+plot(macd_line, color=color.blue, title="MACD")
+plot(signal_line, color=color.orange, title="Signal")
+plot(hist, style=plot.style_histogram, color=color.gray, title="Histogram")
+
+if ta.crossover(macd_line, signal_line)
+    strategy.entry("Long", strategy.long)
+
+if ta.crossunder(macd_line, signal_line)
+    strategy.close("Long")
+

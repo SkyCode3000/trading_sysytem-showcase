@@ -1,0 +1,23 @@
+//@version=5
+strategy("Stochastic Strategy", overlay=false, initial_capital=10000, calc_on_every_tick=true)
+
+k_len = input.int(14, "K Length")
+k_smooth = input.int(3, "K Smooth")
+d_smooth = input.int(3, "D Smooth")
+overbought = input.int(80, "Overbought")
+oversold = input.int(20, "Oversold")
+
+k = ta.sma(ta.stoch(close, high, low, k_len), k_smooth)
+d = ta.sma(k, d_smooth)
+
+plot(k, color=color.blue, title="K")
+plot(d, color=color.orange, title="D")
+hline(overbought)
+hline(oversold)
+
+if ta.crossover(k, d) and k < oversold
+    strategy.entry("Long", strategy.long)
+
+if ta.crossunder(k, d) and k > overbought
+    strategy.close("Long")
+

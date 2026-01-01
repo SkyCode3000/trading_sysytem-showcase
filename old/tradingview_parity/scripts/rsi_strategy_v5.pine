@@ -1,0 +1,19 @@
+//@version=5
+strategy("RSI Strategy", overlay=false, initial_capital=10000, calc_on_every_tick=true)
+
+rsi_len = input.int(14, "RSI Length")
+overbought = input.int(70, "Overbought")
+oversold = input.int(30, "Oversold")
+
+rsi = ta.rsi(close, rsi_len)
+
+plot(rsi, color=color.purple, title="RSI")
+hline(overbought)
+hline(oversold)
+
+if ta.crossover(rsi, oversold)
+    strategy.entry("Long", strategy.long)
+
+if ta.crossunder(rsi, overbought)
+    strategy.close("Long")
+
