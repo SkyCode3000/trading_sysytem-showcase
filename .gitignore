@@ -133,3 +133,6 @@ test_output.txt
 /tools/tradingview/tv-automation/output/
 /tools/tradingview/tv-automation/test-results/
 /tools/tradingview/tv-automation/storage.json
+
+# Golden data from TradingView capture (stored next to scripts)
+**/__golden__/
