@@ -96,6 +96,7 @@ Desktop.ini
 *.dll
 *.so
 *.dylib
+*.pdb
 
 # ===================
 # Docker
@@ -110,12 +111,25 @@ binance_bars.json
 correct_trades.json
 test_output.txt
 *.xlsx
+*.csv
 
 # ===================
-# Root-level Python scripts (temporary analysis)
+# Root-level temporary scripts
 # ===================
 /check_excel_trades.py
 /compare_correct.py
 /compare_sim_excel.py
 /compare_trades.py
 /parse_excel_correct.py
+/verify_*.rs
+/package-lock.json
+
+# ===================
+# Tools - tv-automation
+# ===================
+/tools/tradingview/tv-automation/.chrome-profile/
+/tools/tradingview/tv-automation/.tv-profile/
+/tools/tradingview/tv-automation/.tv-profile-new/
+/tools/tradingview/tv-automation/output/
+/tools/tradingview/tv-automation/test-results/
+/tools/tradingview/tv-automation/storage.json
