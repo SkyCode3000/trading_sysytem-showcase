@@ -6,12 +6,12 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Sha256, Digest};
-use uuid::Uuid;
+use sha2::{Digest, Sha256};
 use std::io::Write;
+use uuid::Uuid;
 
-use pine_ir::program::PineVersion;
 use pine_compiler::{compile, CompilerConfig};
+use pine_ir::program::PineVersion;
 use pine_runtime::interpreter::Interpreter;
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef};
 use pine_runtime::{Box, Label, Line, LineFill, Polyline, Syminfo, Table};
@@ -112,8 +112,16 @@ pub async fn compile_handler(
         _ => PineVersion::V5,
     };
 
-    let strict_mode = req.compiler_flags.as_ref().map(|f| f.strict_mode).unwrap_or(false);
-    let dynamic_requests = req.compiler_flags.as_ref().map(|f| f.dynamic_requests).unwrap_or(false);
+    let strict_mode = req
+        .compiler_flags
+        .as_ref()
+        .map(|f| f.strict_mode)
+        .unwrap_or(false);
+    let dynamic_requests = req
+        .compiler_flags
+        .as_ref()
+        .map(|f| f.dynamic_requests)
+        .unwrap_or(false);
 
     // Configure compiler
     let config = CompilerConfig {
@@ -136,16 +144,22 @@ pub async fn compile_handler(
     })?;
 
     debug_log(&format!("Compilation SUCCESS"));
-    debug_log(&format!("Instructions count: {}", output.program.instructions.len()));
+    debug_log(&format!(
+        "Instructions count: {}",
+        output.program.instructions.len()
+    ));
     debug_log(&format!("Plots in program: {:?}", output.program.plots));
     debug_log(&format!("Is strategy: {}", output.program.is_strategy()));
-    
+
     // Log first 20 instructions for debugging
     for (i, instr) in output.program.instructions.iter().take(20).enumerate() {
         debug_log(&format!("  Instr[{}]: {:?}", i, instr));
     }
     if output.program.instructions.len() > 20 {
-        debug_log(&format!("  ... and {} more instructions", output.program.instructions.len() - 20));
+        debug_log(&format!(
+            "  ... and {} more instructions",
+            output.program.instructions.len() - 20
+        ));
     }
 
     // Generate IR ID from code hash
@@ -252,7 +266,10 @@ pub struct ExecutionModel {
     pub fee_bps: Option<f64>,
 }
 
-fn json_to_ir_value(param_type: pine_ir::program::InputType, value: &serde_json::Value) -> Option<pine_ir::IrValue> {
+fn json_to_ir_value(
+    param_type: pine_ir::program::InputType,
+    value: &serde_json::Value,
+) -> Option<pine_ir::IrValue> {
     match param_type {
         pine_ir::program::InputType::Int => value.as_i64().map(pine_ir::IrValue::int),
         pine_ir::program::InputType::Float => value.as_f64().map(pine_ir::IrValue::float),
@@ -260,7 +277,9 @@ fn json_to_ir_value(param_type: pine_ir::program::InputType, value: &serde_json:
         pine_ir::program::InputType::String
         | pine_ir::program::InputType::Source
         | pine_ir::program::InputType::Session
-        | pine_ir::program::InputType::Time => value.as_str().map(|s| pine_ir::IrValue::string(s.to_string())),
+        | pine_ir::program::InputType::Time => value
+            .as_str()
+            .map(|s| pine_ir::IrValue::string(s.to_string())),
     }
 }
 
@@ -378,7 +397,10 @@ pub async fn backtest(
 ) -> Result<Json<BacktestResponse>, (StatusCode, Json<ErrorResponse>)> {
     debug_log("=== BACKTEST REQUEST ===");
     debug_log(&format!("IR ID: {}", req.ir_id));
-    debug_log(&format!("Symbol: {}, Timeframe: {}", req.symbol, req.timeframe));
+    debug_log(&format!(
+        "Symbol: {}, Timeframe: {}",
+        req.symbol, req.timeframe
+    ));
 
     // Get IR from cache
     let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
@@ -392,7 +414,10 @@ pub async fn backtest(
         )
     })?;
 
-    debug_log(&format!("Program loaded: {} instructions", program.instructions.len()));
+    debug_log(&format!(
+        "Program loaded: {} instructions",
+        program.instructions.len()
+    ));
     debug_log(&format!("Program is_strategy: {}", program.is_strategy()));
 
     // Fetch real market data
@@ -419,18 +444,21 @@ pub async fn backtest(
 
     debug_log(&format!("Fetched {} bars", bars.len()));
     if !bars.is_empty() {
-        debug_log(&format!("First bar: time={}, O={:.2}, H={:.2}, L={:.2}, C={:.2}", 
-            bars[0].time, bars[0].open, bars[0].high, bars[0].low, bars[0].close));
-        debug_log(&format!("Last bar: time={}, O={:.2}, H={:.2}, L={:.2}, C={:.2}", 
-            bars.last().unwrap().time, bars.last().unwrap().open, 
-            bars.last().unwrap().high, bars.last().unwrap().low, bars.last().unwrap().close));
+        debug_log(&format!(
+            "First bar: time={}, O={:.2}, H={:.2}, L={:.2}, C={:.2}",
+            bars[0].time, bars[0].open, bars[0].high, bars[0].low, bars[0].close
+        ));
+        debug_log(&format!(
+            "Last bar: time={}, O={:.2}, H={:.2}, L={:.2}, C={:.2}",
+            bars.last().unwrap().time,
+            bars.last().unwrap().open,
+            bars.last().unwrap().high,
+            bars.last().unwrap().low,
+            bars.last().unwrap().close
+        ));
     }
 
-    let requested_engine = req
-        .engine
-        .as_deref()
-        .unwrap_or("cpu")
-        .to_lowercase();
+    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
     let mut engine_used = "cpu".to_string();
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
@@ -448,7 +476,8 @@ pub async fn backtest(
             };
             match pine_gpu::compile_pinecuda(&program, &options) {
                 Ok(_) => {
-                    engine_fallback_reason = Some("PineCUDA runtime not integrated yet".to_string());
+                    engine_fallback_reason =
+                        Some("PineCUDA runtime not integrated yet".to_string());
                 }
                 Err(err) => {
                     engine_fallback_reason = Some(err.to_string());
@@ -518,22 +547,37 @@ pub async fn backtest(
     debug_log(&format!("Plots count: {}", result.plots.len()));
     for (name, data) in &result.plots {
         let non_null_count = data.iter().filter(|v| v.is_some()).count();
-        debug_log(&format!("  Plot '{}': {} values ({} non-null)", name, data.len(), non_null_count));
+        debug_log(&format!(
+            "  Plot '{}': {} values ({} non-null)",
+            name,
+            data.len(),
+            non_null_count
+        ));
         if !data.is_empty() {
             let first_val = data.iter().find(|v| v.is_some());
             let last_val = data.iter().rev().find(|v| v.is_some());
-            debug_log(&format!("    First non-null: {:?}, Last non-null: {:?}", first_val, last_val));
+            debug_log(&format!(
+                "    First non-null: {:?}, Last non-null: {:?}",
+                first_val, last_val
+            ));
         }
     }
     debug_log(&format!("Trades count: {}", result.trades.len()));
     for (i, trade) in result.trades.iter().take(5).enumerate() {
-        debug_log(&format!("  Trade[{}]: entry_bar={}, exit_bar={}, pnl={:.2}", 
-            i, trade.entry_bar, trade.exit_bar, trade.pnl));
+        debug_log(&format!(
+            "  Trade[{}]: entry_bar={}, exit_bar={}, pnl={:.2}",
+            i, trade.entry_bar, trade.exit_bar, trade.pnl
+        ));
     }
-    debug_log(&format!("Equity curve length: {}", result.equity_curve.len()));
+    debug_log(&format!(
+        "Equity curve length: {}",
+        result.equity_curve.len()
+    ));
     if let Some(metrics) = &result.metrics {
-        debug_log(&format!("Metrics: net_profit={:.2}, trades={}, win_rate={:.1}%", 
-            metrics.net_profit, metrics.total_trades, metrics.win_rate));
+        debug_log(&format!(
+            "Metrics: net_profit={:.2}, trades={}, win_rate={:.1}%",
+            metrics.net_profit, metrics.total_trades, metrics.win_rate
+        ));
     }
 
     // Generate data checksum
@@ -567,11 +611,14 @@ pub async fn backtest(
         hasher.update(canonical_json(inputs).as_bytes());
     }
     if let Some(exec) = &req.execution_model {
-        hasher.update(canonical_json(&serde_json::json!({
-            "fill": exec.fill,
-            "slippage_bps": exec.slippage_bps,
-            "fee_bps": exec.fee_bps
-        })).as_bytes());
+        hasher.update(
+            canonical_json(&serde_json::json!({
+                "fill": exec.fill,
+                "slippage_bps": exec.slippage_bps,
+                "fee_bps": exec.fee_bps
+            }))
+            .as_bytes(),
+        );
     }
     hasher.update(data_checksum.as_bytes());
     let run_hash = hex::encode(hasher.finalize());
@@ -600,18 +647,22 @@ pub async fn backtest(
             max_drawdown: m.max_drawdown,
             max_drawdown_percent: m.max_drawdown_percent,
         }),
-        trades: result.trades.into_iter().map(|t| TradeResponse {
-            entry_bar: t.entry_bar,
-            entry_time: t.entry_time,
-            entry_price: t.entry_price,
-            exit_bar: t.exit_bar,
-            exit_time: t.exit_time,
-            exit_price: t.exit_price,
-            qty: t.qty,
-            direction: format!("{:?}", t.direction),
-            pnl: t.pnl,
-            id: t.id,
-        }).collect(),
+        trades: result
+            .trades
+            .into_iter()
+            .map(|t| TradeResponse {
+                entry_bar: t.entry_bar,
+                entry_time: t.entry_time,
+                entry_price: t.entry_price,
+                exit_bar: t.exit_bar,
+                exit_time: t.exit_time,
+                exit_price: t.exit_price,
+                qty: t.qty,
+                direction: format!("{:?}", t.direction),
+                pnl: t.pnl,
+                id: t.id,
+            })
+            .collect(),
         equity_curve: result.equity_curve,
         plots: result.plots,
         hlines: result.hlines,
@@ -768,7 +819,7 @@ pub async fn get_data(
 pub struct GpuBacktestRequest {
     pub symbol: String,
     pub timeframe: String,
-    pub strategy_type: String,  // "sma_crossover" or "rsi"
+    pub strategy_type: String, // "sma_crossover" or "rsi"
     #[serde(default)]
     pub params: GpuStrategyParams,
 }
@@ -804,32 +855,45 @@ pub async fn gpu_backtest(
     State(state): State<AppState>,
     Json(req): Json<GpuBacktestRequest>,
 ) -> Result<Json<GpuBacktestResponse>, (StatusCode, Json<ErrorResponse>)> {
-    use pine_gpu::{GpuBacktester, GpuBacktestConfig, is_gpu_available, get_gpu_info};
-    
+    use pine_gpu::{get_gpu_info, is_gpu_available, GpuBacktestConfig, GpuBacktester};
+
     if !is_gpu_available() {
-        return Err((StatusCode::SERVICE_UNAVAILABLE, Json(ErrorResponse {
-            error: "GPU_UNAVAILABLE".to_string(),
-            message: "No GPU adapter found".to_string(),
-        })));
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(ErrorResponse {
+                error: "GPU_UNAVAILABLE".to_string(),
+                message: "No GPU adapter found".to_string(),
+            }),
+        ));
     }
-    
+
     // Fetch data
-    let bars = state.data_provider()
+    let bars = state
+        .data_provider()
         .get_ohlcv(&req.symbol, &req.timeframe, None, None, Some(1000))
         .await
-        .map_err(|e| (StatusCode::BAD_REQUEST, Json(ErrorResponse {
-            error: "DATA_ERROR".to_string(),
-            message: e.to_string(),
-        })))?;
-    
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "DATA_ERROR".to_string(),
+                    message: e.to_string(),
+                }),
+            )
+        })?;
+
     let close: Vec<f32> = bars.iter().map(|b| b.close as f32).collect();
-    
-    let mut backtester = GpuBacktester::new(GpuBacktestConfig::default())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-            error: "GPU_ERROR".to_string(),
-            message: e.to_string(),
-        })))?;
-    
+
+    let mut backtester = GpuBacktester::new(GpuBacktestConfig::default()).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "GPU_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
+    })?;
+
     let result = match req.strategy_type.as_str() {
         "sma_crossover" => {
             let fast = req.params.fast_period.unwrap_or(10);
@@ -842,20 +906,31 @@ pub async fn gpu_backtest(
             let overbought = req.params.overbought.unwrap_or(70.0);
             backtester.backtest_rsi(&close, period, oversold, overbought)
         }
-        _ => return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse {
-            error: "INVALID_STRATEGY".to_string(),
-            message: format!("Unknown strategy type: {}", req.strategy_type),
-        }))),
-    }.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-        error: "GPU_EXECUTION_ERROR".to_string(),
-        message: e.to_string(),
-    })))?;
-    
+        _ => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "INVALID_STRATEGY".to_string(),
+                    message: format!("Unknown strategy type: {}", req.strategy_type),
+                }),
+            ))
+        }
+    }
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "GPU_EXECUTION_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
+    })?;
+
     let gpu_info = get_gpu_info().map(|info| GpuInfoResponse {
         name: info.name,
         backend: info.backend,
     });
-    
+
     Ok(Json(GpuBacktestResponse {
         final_equity: result.final_equity,
         total_return_pct: result.total_return_pct,
@@ -869,11 +944,11 @@ pub async fn gpu_backtest(
 
 /// Check GPU availability
 pub async fn gpu_status() -> Json<serde_json::Value> {
-    use pine_gpu::{is_gpu_available, get_gpu_info};
-    
+    use pine_gpu::{get_gpu_info, is_gpu_available};
+
     let available = is_gpu_available();
     let info = get_gpu_info();
-    
+
     Json(serde_json::json!({
         "available": available,
         "info": info.map(|i| serde_json::json!({
@@ -909,8 +984,12 @@ pub struct GridOptimizeApiRequest {
     pub execution_mode: String,
 }
 
-fn default_top_k() -> usize { 20 }
-fn default_exec_mode() -> String { "cpu".to_string() }
+fn default_top_k() -> usize {
+    20
+}
+fn default_exec_mode() -> String {
+    "cpu".to_string()
+}
 
 use std::collections::HashMap;
 
@@ -961,7 +1040,7 @@ fn generate_input_combinations(
     overrides: &HashMap<String, ParamRangeOverride>,
 ) -> Vec<HashMap<String, serde_json::Value>> {
     let mut param_values: Vec<(String, Vec<serde_json::Value>)> = Vec::new();
-    
+
     for input in inputs {
         let values: Vec<serde_json::Value> = if let Some(ovr) = overrides.get(&input.id) {
             match ovr {
@@ -994,13 +1073,13 @@ fn generate_input_combinations(
         } else {
             vec![input.default_value.clone()]
         };
-        
+
         param_values.push((input.id.clone(), values));
     }
-    
+
     // Generate cartesian product
     let mut combinations: Vec<HashMap<String, serde_json::Value>> = vec![HashMap::new()];
-    
+
     for (param_id, values) in param_values {
         let mut new_combinations = Vec::new();
         for combo in &combinations {
@@ -1012,7 +1091,7 @@ fn generate_input_combinations(
         }
         combinations = new_combinations;
     }
-    
+
     combinations
 }
 
@@ -1022,14 +1101,20 @@ pub async fn extract_inputs(
 ) -> Result<Json<ExtractInputsResponse>, (StatusCode, Json<ErrorResponse>)> {
     let compiler_config = CompilerConfig::default();
     let compile_output = compile(&req.code, compiler_config).map_err(|e| {
-        (StatusCode::BAD_REQUEST, Json(ErrorResponse {
-            error: "COMPILE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "COMPILE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
-    
-    let inputs: Vec<InputSchemaItem> = compile_output.program.inputs.iter().map(|i| {
-        InputSchemaItem {
+
+    let inputs: Vec<InputSchemaItem> = compile_output
+        .program
+        .inputs
+        .iter()
+        .map(|i| InputSchemaItem {
             id: i.id.clone(),
             title: i.title.clone(),
             param_type: format!("{:?}", i.param_type),
@@ -1038,9 +1123,9 @@ pub async fn extract_inputs(
             max: i.max,
             step: i.step,
             options: i.options.clone(),
-        }
-    }).collect();
-    
+        })
+        .collect();
+
     Ok(Json(ExtractInputsResponse {
         inputs,
         is_strategy: compile_output.program.is_strategy(),
@@ -1064,24 +1149,29 @@ pub async fn gpu_grid_optimize(
     State(state): State<AppState>,
     Json(req): Json<GridOptimizeApiRequest>,
 ) -> Result<Json<GridOptimizeApiResponse>, (StatusCode, Json<ErrorResponse>)> {
-    use std::time::Instant;
     use rayon::prelude::*;
-    
+    use std::time::Instant;
+
     let start = Instant::now();
-    
+
     // 1. Compile Pine script
     let compiler_config = CompilerConfig::default();
     let compile_output = compile(&req.code, compiler_config).map_err(|e| {
-        (StatusCode::BAD_REQUEST, Json(ErrorResponse {
-            error: "COMPILE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "COMPILE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
     let program = compile_output.program;
-    
+
     // 2. Extract input schema
-    let input_schema: Vec<InputSchemaItem> = program.inputs.iter().map(|i| {
-        InputSchemaItem {
+    let input_schema: Vec<InputSchemaItem> = program
+        .inputs
+        .iter()
+        .map(|i| InputSchemaItem {
             id: i.id.clone(),
             title: i.title.clone(),
             param_type: format!("{:?}", i.param_type),
@@ -1090,41 +1180,46 @@ pub async fn gpu_grid_optimize(
             max: i.max,
             step: i.step,
             options: i.options.clone(),
-        }
-    }).collect();
-    
+        })
+        .collect();
+
     // 3. Generate input combinations
     let combinations = generate_input_combinations(&program.inputs, &req.param_overrides);
     let total_configs = combinations.len() * req.symbols.len() * req.timeframes.len();
-    
+
     // 4. Pre-fetch all OHLCV data
-    let mut data_cache: std::collections::HashMap<(String, String), Vec<pine_runtime::interpreter::Bar>> = 
-        std::collections::HashMap::new();
-    
+    let mut data_cache: std::collections::HashMap<
+        (String, String),
+        Vec<pine_runtime::interpreter::Bar>,
+    > = std::collections::HashMap::new();
+
     for symbol in &req.symbols {
         for timeframe in &req.timeframes {
-            let bars = match state.data_provider()
+            let bars = match state
+                .data_provider()
                 .get_ohlcv(symbol, timeframe, None, None, Some(1000))
-                .await {
+                .await
+            {
                 Ok(b) => b,
                 Err(_) => continue,
             };
-            
+
             if bars.is_empty() {
                 continue;
             }
-            
-            let runtime_bars: Vec<pine_runtime::interpreter::Bar> = bars.iter().map(|b| {
-                pine_runtime::interpreter::Bar {
+
+            let runtime_bars: Vec<pine_runtime::interpreter::Bar> = bars
+                .iter()
+                .map(|b| pine_runtime::interpreter::Bar {
                     time: b.time,
                     open: b.open,
                     high: b.high,
                     low: b.low,
                     close: b.close,
                     volume: b.volume,
-                }
-            }).collect();
-            
+                })
+                .collect();
+
             data_cache.insert((symbol.clone(), timeframe.clone()), runtime_bars);
         }
     }
@@ -1142,7 +1237,7 @@ pub async fn gpu_grid_optimize(
         };
         symbol_metadata.insert(symbol.clone(), metadata);
     }
-    
+
     // 5. Execute based on mode
     let results: Vec<GridResultApi> = match req.execution_mode.as_str() {
         "gpu" => {
@@ -1158,7 +1253,7 @@ pub async fn gpu_grid_optimize(
             run_cpu_grid_optimize(&program, &data_cache, &combinations, &symbol_metadata)?
         }
     };
-    
+
     // 7. Sort by metric
     let mut results = results;
     results.sort_by(|a, b| {
@@ -1172,7 +1267,7 @@ pub async fn gpu_grid_optimize(
         cmp.unwrap_or(std::cmp::Ordering::Equal)
     });
     results.truncate(req.top_k);
-    
+
     Ok(Json(GridOptimizeApiResponse {
         total_configs,
         execution_time_ms: start.elapsed().as_millis() as u64,
@@ -1189,14 +1284,18 @@ fn run_cpu_grid_optimize(
     symbol_metadata: &std::collections::HashMap<String, SymbolMetadata>,
 ) -> Result<Vec<GridResultApi>, (StatusCode, Json<ErrorResponse>)> {
     use rayon::prelude::*;
-    
-    let mut tasks: Vec<(String, String, std::collections::HashMap<String, serde_json::Value>)> = Vec::new();
+
+    let mut tasks: Vec<(
+        String,
+        String,
+        std::collections::HashMap<String, serde_json::Value>,
+    )> = Vec::new();
     for ((symbol, timeframe), _) in data_cache {
         for inputs in combinations {
             tasks.push((symbol.clone(), timeframe.clone(), inputs.clone()));
         }
     }
-    
+
     let results: Vec<GridResultApi> = tasks
         .par_iter()
         .filter_map(|(symbol, timeframe, inputs)| {
@@ -1204,7 +1303,7 @@ fn run_cpu_grid_optimize(
             let mut interpreter = Interpreter::new(program.clone());
             let metadata = symbol_metadata.get(symbol);
             interpreter.set_syminfo(build_syminfo(symbol, timeframe, metadata));
-            
+
             for (id, val) in inputs {
                 if let Some(v) = val.as_f64() {
                     interpreter.set_input(id, pine_ir::IrValue::float(v));
@@ -1216,14 +1315,14 @@ fn run_cpu_grid_optimize(
                     interpreter.set_input(id, pine_ir::IrValue::string(v.to_string()));
                 }
             }
-            
+
             if interpreter.run(bars).is_err() {
                 return None;
             }
-            
+
             let strategy_state = interpreter.strategy_state()?;
             let metrics = strategy_state.calculate_metrics();
-            
+
             Some(GridResultApi {
                 symbol: symbol.clone(),
                 timeframe: timeframe.clone(),
@@ -1238,7 +1337,7 @@ fn run_cpu_grid_optimize(
             })
         })
         .collect();
-    
+
     Ok(results)
 }
 
@@ -1252,12 +1351,12 @@ fn run_hybrid_grid_optimize(
 ) -> Result<Vec<GridResultApi>, (StatusCode, Json<ErrorResponse>)> {
     // Try to use GPU for SMA calculations if available
     let gpu_available = pine_gpu::is_gpu_available();
-    
+
     if !gpu_available {
         // Fall back to CPU mode
         return run_cpu_grid_optimize(program, data_cache, combinations, symbol_metadata);
     }
-    
+
     // For hybrid mode, we still run the interpreter but could pre-compute indicators
     // For now, use rayon parallel execution as baseline
     run_cpu_grid_optimize(program, data_cache, combinations, symbol_metadata)
@@ -1269,51 +1368,88 @@ fn run_gpu_grid_optimize(
     data_cache: &std::collections::HashMap<(String, String), Vec<pine_runtime::interpreter::Bar>>,
     input_schema: &[InputSchemaItem],
 ) -> Result<Vec<GridResultApi>, (StatusCode, Json<ErrorResponse>)> {
-    use pine_gpu::{GpuBacktester, GpuBacktestConfig, NumericRange};
-    
+    use pine_gpu::{GpuBacktestConfig, GpuBacktester, NumericRange};
+
     if !pine_gpu::is_gpu_available() {
-        return Err((StatusCode::SERVICE_UNAVAILABLE, Json(ErrorResponse {
-            error: "GPU_UNAVAILABLE".to_string(),
-            message: "GPU mode requires a GPU adapter".to_string(),
-        })));
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(ErrorResponse {
+                error: "GPU_UNAVAILABLE".to_string(),
+                message: "GPU mode requires a GPU adapter".to_string(),
+            }),
+        ));
     }
-    
+
     // Extract fast/slow ranges from input schema or overrides
     let fast_range = if let Some(ovr) = req.param_overrides.get("input_0") {
         match ovr {
-            ParamRangeOverride::Numeric { min, max, step } => NumericRange { min: *min, max: *max, step: *step },
-            _ => NumericRange { min: 5.0, max: 20.0, step: 1.0 },
+            ParamRangeOverride::Numeric { min, max, step } => NumericRange {
+                min: *min,
+                max: *max,
+                step: *step,
+            },
+            _ => NumericRange {
+                min: 5.0,
+                max: 20.0,
+                step: 1.0,
+            },
         }
     } else {
-        NumericRange { min: 5.0, max: 20.0, step: 1.0 }
+        NumericRange {
+            min: 5.0,
+            max: 20.0,
+            step: 1.0,
+        }
     };
-    
+
     let slow_range = if let Some(ovr) = req.param_overrides.get("input_1") {
         match ovr {
-            ParamRangeOverride::Numeric { min, max, step } => NumericRange { min: *min, max: *max, step: *step },
-            _ => NumericRange { min: 10.0, max: 50.0, step: 5.0 },
+            ParamRangeOverride::Numeric { min, max, step } => NumericRange {
+                min: *min,
+                max: *max,
+                step: *step,
+            },
+            _ => NumericRange {
+                min: 10.0,
+                max: 50.0,
+                step: 5.0,
+            },
         }
     } else {
-        NumericRange { min: 10.0, max: 50.0, step: 5.0 }
+        NumericRange {
+            min: 10.0,
+            max: 50.0,
+            step: 5.0,
+        }
     };
-    
+
     let mut all_results: Vec<GridResultApi> = Vec::new();
-    
+
     for ((symbol, timeframe), bars) in data_cache {
         let close: Vec<f32> = bars.iter().map(|b| b.close as f32).collect();
-        
-        let mut backtester = GpuBacktester::new(GpuBacktestConfig::default())
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-                error: "GPU_ERROR".to_string(),
-                message: e.to_string(),
-            })))?;
-        
-        let gpu_results = backtester.grid_optimize_sma_full_gpu(&close, &fast_range, &slow_range, req.top_k)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-                error: "GPU_EXECUTION_ERROR".to_string(),
-                message: e.to_string(),
-            })))?;
-        
+
+        let mut backtester = GpuBacktester::new(GpuBacktestConfig::default()).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    error: "GPU_ERROR".to_string(),
+                    message: e.to_string(),
+                }),
+            )
+        })?;
+
+        let gpu_results = backtester
+            .grid_optimize_sma_full_gpu(&close, &fast_range, &slow_range, req.top_k)
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ErrorResponse {
+                        error: "GPU_EXECUTION_ERROR".to_string(),
+                        message: e.to_string(),
+                    }),
+                )
+            })?;
+
         for r in gpu_results {
             let mut inputs = std::collections::HashMap::new();
             if let Some(fast) = r.config.params.fast_period {
@@ -1322,7 +1458,7 @@ fn run_gpu_grid_optimize(
             if let Some(slow) = r.config.params.slow_period {
                 inputs.insert("slow_length".to_string(), serde_json::json!(slow));
             }
-            
+
             all_results.push(GridResultApi {
                 symbol: symbol.clone(),
                 timeframe: timeframe.clone(),
@@ -1337,7 +1473,7 @@ fn run_gpu_grid_optimize(
             });
         }
     }
-    
+
     Ok(all_results)
 }
 
@@ -1378,13 +1514,18 @@ pub async fn list_strategies(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<StrategyResponse>>, (StatusCode, Json<ErrorResponse>)> {
     let strategies = state.strategy_storage().list().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-            error: "STORAGE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "STORAGE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
-    
-    Ok(Json(strategies.into_iter().map(StrategyResponse::from).collect()))
+
+    Ok(Json(
+        strategies.into_iter().map(StrategyResponse::from).collect(),
+    ))
 }
 
 /// Get strategy by ID
@@ -1393,18 +1534,24 @@ pub async fn get_strategy(
     Path(id): Path<String>,
 ) -> Result<Json<StrategyResponse>, (StatusCode, Json<ErrorResponse>)> {
     let strategy = state.strategy_storage().get(&id).map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-            error: "STORAGE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "STORAGE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
-    
+
     match strategy {
         Some(s) => Ok(Json(StrategyResponse::from(s))),
-        None => Err((StatusCode::NOT_FOUND, Json(ErrorResponse {
-            error: "NOT_FOUND".to_string(),
-            message: format!("Strategy {} not found", id),
-        }))),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "NOT_FOUND".to_string(),
+                message: format!("Strategy {} not found", id),
+            }),
+        )),
     }
 }
 
@@ -1415,7 +1562,7 @@ pub async fn save_strategy(
 ) -> Result<Json<StrategyResponse>, (StatusCode, Json<ErrorResponse>)> {
     let now = chrono::Utc::now().timestamp_millis();
     let id = req.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    
+
     let strategy = Strategy {
         id: id.clone(),
         name: req.name,
@@ -1423,14 +1570,17 @@ pub async fn save_strategy(
         created_at: now,
         updated_at: now,
     };
-    
+
     state.strategy_storage().save(&strategy).map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-            error: "STORAGE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "STORAGE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
-    
+
     Ok(Json(StrategyResponse::from(strategy)))
 }
 
@@ -1440,19 +1590,25 @@ pub async fn delete_strategy(
     Path(id): Path<String>,
 ) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
     let deleted = state.strategy_storage().delete(&id).map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, Json(ErrorResponse {
-            error: "STORAGE_ERROR".to_string(),
-            message: e.to_string(),
-        }))
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "STORAGE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
     })?;
-    
+
     if deleted {
         Ok(StatusCode::NO_CONTENT)
     } else {
-        Err((StatusCode::NOT_FOUND, Json(ErrorResponse {
-            error: "NOT_FOUND".to_string(),
-            message: format!("Strategy {} not found", id),
-        })))
+        Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "NOT_FOUND".to_string(),
+                message: format!("Strategy {} not found", id),
+            }),
+        ))
     }
 }
 

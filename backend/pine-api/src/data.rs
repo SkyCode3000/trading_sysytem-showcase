@@ -44,7 +44,10 @@ impl DataProvider {
         end_time: Option<i64>,
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
-        let cache_key = format!("{}:{}:{:?}:{:?}:{:?}", symbol, timeframe, start_time, end_time, limit);
+        let cache_key = format!(
+            "{}:{}:{:?}:{:?}:{:?}",
+            symbol, timeframe, start_time, end_time, limit
+        );
 
         // Check cache first
         {
@@ -55,7 +58,9 @@ impl DataProvider {
         }
 
         // Fetch from Binance
-        let bars = self.fetch_binance_klines(symbol, timeframe, start_time, end_time, limit).await?;
+        let bars = self
+            .fetch_binance_klines(symbol, timeframe, start_time, end_time, limit)
+            .await?;
 
         // Store in cache
         {
@@ -91,7 +96,9 @@ impl DataProvider {
 
         tracing::debug!("Fetching data from Binance: {}", url);
 
-        let response = self.inner.client
+        let response = self
+            .inner
+            .client
             .get(&url)
             .send()
             .await
@@ -113,11 +120,26 @@ impl DataProvider {
 
         let mut bars: Vec<Bar> = Vec::with_capacity(klines.len());
         for k in klines {
-            let open: f64 = k.open.parse().map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
-            let high: f64 = k.high.parse().map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
-            let low: f64 = k.low.parse().map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
-            let close: f64 = k.close.parse().map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
-            let volume: f64 = k.volume.parse().map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let open: f64 = k
+                .open
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let high: f64 = k
+                .high
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let low: f64 = k
+                .low
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let close: f64 = k
+                .close
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let volume: f64 = k
+                .volume
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
             bars.push(Bar {
                 time: k.open_time,
                 open,
@@ -136,8 +158,10 @@ impl DataProvider {
     /// Get available symbols
     pub async fn get_symbols(&self) -> Result<Vec<String>, DataError> {
         let url = "https://api.binance.com/api/v3/exchangeInfo";
-        
-        let response = self.inner.client
+
+        let response = self
+            .inner
+            .client
             .get(url)
             .send()
             .await
@@ -181,7 +205,9 @@ impl DataProvider {
             symbol.to_uppercase()
         );
 
-        let response = self.inner.client
+        let response = self
+            .inner
+            .client
             .get(&url)
             .send()
             .await

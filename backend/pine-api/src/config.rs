@@ -110,8 +110,8 @@ impl Default for DataConfig {
 impl DataConfig {
     /// Load from environment
     pub fn from_env() -> Self {
-        let binance_api_url = env::var("BINANCE_API_URL")
-            .unwrap_or_else(|_| "https://api.binance.com".to_string());
+        let binance_api_url =
+            env::var("BINANCE_API_URL").unwrap_or_else(|_| "https://api.binance.com".to_string());
         let timeout_secs = env::var("DATA_TIMEOUT_SECS")
             .ok()
             .and_then(|t| t.parse().ok())

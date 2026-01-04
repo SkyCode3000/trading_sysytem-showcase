@@ -1,11 +1,6 @@
 //! Structured logging configuration for Pine API
 
-use tracing_subscriber::{
-    fmt,
-    layer::SubscriberExt,
-    util::SubscriberInitExt,
-    EnvFilter,
-};
+use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 /// Log format options
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,8 +85,8 @@ impl LogConfig {
 
 /// Initialize logging with the given configuration
 pub fn init_logging(config: &LogConfig) {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(&config.filter));
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(&config.filter));
 
     match config.format {
         LogFormat::Pretty => {
@@ -156,22 +151,12 @@ macro_rules! request_span {
 
 /// Log compilation event
 pub fn log_compile(source_len: usize, ir_id: &str, duration_ms: u64) {
-    tracing::info!(
-        source_len,
-        ir_id,
-        duration_ms,
-        "Script compiled"
-    );
+    tracing::info!(source_len, ir_id, duration_ms, "Script compiled");
 }
 
 /// Log backtest event
 pub fn log_backtest(ir_id: &str, bars: usize, duration_ms: u64) {
-    tracing::info!(
-        ir_id,
-        bars,
-        duration_ms,
-        "Backtest completed"
-    );
+    tracing::info!(ir_id, bars, duration_ms, "Backtest completed");
 }
 
 /// Log error with context

@@ -14,7 +14,7 @@ mod state;
 mod storage;
 
 use config::{AppConfig, Environment};
-use logging::{LogConfig, init_logging};
+use logging::{init_logging, LogConfig};
 use state::AppState;
 
 #[tokio::main]

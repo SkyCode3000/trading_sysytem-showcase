@@ -1,8 +1,8 @@
 //! Application state
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
-use std::collections::HashMap;
 
 use pine_ir::IrProgram;
 
@@ -31,10 +31,10 @@ impl AppState {
         let data_dir = std::env::current_dir().unwrap_or_default().join("data");
         std::fs::create_dir_all(&data_dir).ok();
         let db_path = data_dir.join("strategies.db");
-        
-        let storage = StrategyStorage::new(&db_path)
-            .expect("Failed to initialize strategy storage");
-        
+
+        let storage =
+            StrategyStorage::new(&db_path).expect("Failed to initialize strategy storage");
+
         Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
