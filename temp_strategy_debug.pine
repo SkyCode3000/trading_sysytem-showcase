@@ -1,0 +1,164 @@
+//@version=5
+// ============================================================================
+// TEST: strategy.* Functions - Complete Coverage
+// entry, exit, close, order, position, equity, profit, trades, risk
+// ============================================================================
+strategy("Test: Strategy Complete", overlay=true,
+         margin_long=100, margin_short=100,
+         process_orders_on_close=true,
+         initial_capital=10000,
+         default_qty_type=strategy.percent_of_equity,
+         default_qty_value=10,
+         pyramiding=3,
+         commission_type=strategy.commission.percent,
+         commission_value=0.1)
+
+i_maxBars = input.int(0, "Max bars to log", minval=0)
+inRange() => (i_maxBars == 0) or (bar_index >= (last_bar_index - i_maxBars))
+doLog() => true
+f(float v) => na(v) ? "na" : str.tostring(v, "#.##########")
+i(int v) => na(v) ? "na" : str.tostring(v)
+b(bool v) => v ? "true" : "false"
+
+// ============================================================================
+// RISK MANAGEMENT (global scope)
+// ============================================================================
+strategy.risk.max_drawdown(20, strategy.percent_of_equity)
+strategy.risk.max_intraday_filled_orders(10)
+strategy.risk.max_position_size(100)
+strategy.risk.allow_entry_in(strategy.direction.all)
+
+// ============================================================================
+// INDICATORS for signals
+// ============================================================================
+sma_fast = ta.sma(close, 10)
+sma_slow = ta.sma(close, 20)
+rsi = ta.rsi(close, 14)
+atr = ta.atr(14)
+
+// ============================================================================
+// ENTRY CONDITIONS
+// ============================================================================
+long_cond = ta.crossover(sma_fast, sma_slow) and rsi < 70
+short_cond = ta.crossunder(sma_fast, sma_slow) and rsi > 30
+
+// ============================================================================
+// STRATEGY ENTRIES
+// ============================================================================
+if long_cond
+    strategy.entry("Long", strategy.long)
+    
+if short_cond
+    strategy.entry("Short", strategy.short)
+
+// ============================================================================
+// STRATEGY EXITS with TP/SL
+// ============================================================================
+strategy.exit("Exit Long", "Long", 
+              profit=atr * 2 / syminfo.mintick, 
+              loss=atr / syminfo.mintick)
+
+strategy.exit("Exit Short", "Short",
+              profit=atr * 2 / syminfo.mintick,
+              loss=atr / syminfo.mintick)
+
+// ============================================================================
+// STRATEGY CLOSE
+// ============================================================================
+if rsi > 80 and strategy.position_size > 0
+    strategy.close("Long", comment="RSI Overbought")
+    
+if rsi < 20 and strategy.position_size < 0
+    strategy.close("Short", comment="RSI Oversold")
+
+// ============================================================================
+// POSITION INFO
+// ============================================================================
+pos_size = strategy.position_size
+pos_avg_price = strategy.position_avg_price
+pos_entry_bar = strategy.opentrades.entry_bar_index(0)
+pos_entry_price = strategy.opentrades.entry_price(0)
+pos_entry_id = strategy.opentrades.entry_id(0)
+pos_entry_time = strategy.opentrades.entry_time(0)
+pos_profit = strategy.opentrades.profit(0)
+
+// ============================================================================
+// EQUITY & PROFIT
+// ============================================================================
+equity = strategy.equity
+initial = strategy.initial_capital
+netprofit = strategy.netprofit
+grossprofit = strategy.grossprofit
+grossloss = strategy.grossloss
+openprofit = strategy.openprofit
+
+// ============================================================================
+// TRADE COUNTS
+// ============================================================================
+opentrades = strategy.opentrades
+closedtrades = strategy.closedtrades
+wintrades = strategy.wintrades
+losstrades = strategy.losstrades
+
+// ============================================================================
+// CLOSED TRADES INFO
+// ============================================================================
+closed_profit = strategy.closedtrades > 0 ? strategy.closedtrades.profit(strategy.closedtrades - 1) : na
+closed_entry_price = strategy.closedtrades > 0 ? strategy.closedtrades.entry_price(strategy.closedtrades - 1) : na
+closed_exit_price = strategy.closedtrades > 0 ? strategy.closedtrades.exit_price(strategy.closedtrades - 1) : na
+closed_size = strategy.closedtrades > 0 ? strategy.closedtrades.size(strategy.closedtrades - 1) : na
+
+// ============================================================================
+// DRAWDOWN
+// ============================================================================
+max_drawdown = strategy.max_drawdown
+max_runup = strategy.max_runup
+
+// ============================================================================
+// PERCENT PROFITABLE
+// ============================================================================
+percent_profitable = closedtrades > 0 ? wintrades / closedtrades * 100 : 0.0
+
+// ============================================================================
+// STRATEGY DIRECTION CHECK
+// ============================================================================
+is_long = strategy.position_size > 0
+is_short = strategy.position_size < 0
+is_flat = strategy.position_size == 0
+
+// ============================================================================
+// LOGGING
+// ============================================================================
+if doLog()
+    // Position
+    log.info("[TEST] cat=strategy func=position bar={0} size={1} avg_price={2}", bar_index, f(pos_size), f(pos_avg_price))
+    
+    // Open trades
+    if strategy.opentrades > 0
+        log.info("[TEST] cat=strategy func=opentrades bar={0} entry_bar={1} entry_price={2} profit={3}", bar_index, i(pos_entry_bar), f(pos_entry_price), f(pos_profit))
+    
+    // Equity & Profit
+    log.info("[TEST] cat=strategy func=equity bar={0} equity={1} initial={2} netprofit={3}", bar_index, f(equity), f(initial), f(netprofit))
+    log.info("[TEST] cat=strategy func=profit bar={0} gross={1} loss={2} open={3}", bar_index, f(grossprofit), f(grossloss), f(openprofit))
+    
+    // Trade counts
+    log.info("[TEST] cat=strategy func=trades bar={0} open={1} closed={2} wins={3} losses={4}", bar_index, i(opentrades), i(closedtrades), i(wintrades), i(losstrades))
+    
+    // Closed trades
+    if strategy.closedtrades > 0
+        log.info("[TEST] cat=strategy func=closedtrades bar={0} profit={1} entry={2} exit={3} size={4}", bar_index, f(closed_profit), f(closed_entry_price), f(closed_exit_price), f(closed_size))
+    
+    // Drawdown
+    log.info("[TEST] cat=strategy func=drawdown bar={0} max_dd={1} max_runup={2}", bar_index, f(max_drawdown), f(max_runup))
+    
+    // Direction
+    log.info("[TEST] cat=strategy func=direction bar={0} long={1} short={2} flat={3}", bar_index, b(is_long), b(is_short), b(is_flat))
+    
+    // Percent
+    log.info("[TEST] cat=strategy func=percent bar={0} profitable={1}", bar_index, f(percent_profitable))
+
+    if bar_index >= 140 and bar_index <= 146
+        log.info("[TEST] cat=debug func=conds bar={0} sma_fast={1} sma_slow={2} rsi={3} atr={4} long={5} short={6}", bar_index, f(sma_fast), f(sma_slow), f(rsi), f(atr), b(long_cond), b(short_cond))
+
+plot(sma_fast, "SMA Fast", color.blue)
+plot(sma_slow, "SMA Slow", color.red)
