@@ -661,7 +661,7 @@ pub async fn backtest(
                 qty: t.qty,
                 direction: format!("{:?}", t.direction),
                 pnl: t.pnl,
-                id: t.id,
+                id: t.entry_id.clone(),
             })
             .collect(),
         equity_curve: result.equity_curve,
