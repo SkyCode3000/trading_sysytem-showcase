@@ -1,0 +1,163 @@
+//! Compile endpoint
+
+use axum::{extract::State, http::StatusCode, Json};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use pine_compiler::{compile, CompilerConfig};
+use pine_ir::program::PineVersion;
+
+use super::common::{debug_log, ErrorResponse};
+use crate::state::AppState;
+
+#[derive(Debug, Deserialize)]
+pub struct CompileRequest {
+    pub code: String,
+    #[serde(default)]
+    pub pine_version: Option<String>,
+    #[serde(default)]
+    pub compiler_flags: Option<CompilerFlags>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct CompilerFlags {
+    #[serde(default)]
+    pub dynamic_requests: bool,
+    #[serde(default)]
+    pub strict_mode: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompileResponse {
+    pub ir_id: String,
+    pub inputs_schema: Vec<InputSchema>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub engine_version: String,
+    pub engine_semantics_version: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct InputSchema {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub param_type: String,
+    pub default: serde_json::Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<String>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Diagnostic {
+    pub severity: String,
+    pub message: String,
+    pub line: u32,
+    pub col: u32,
+}
+
+/// Compile Pine Script to IR
+pub async fn compile_handler(
+    State(state): State<AppState>,
+    Json(req): Json<CompileRequest>,
+) -> Result<Json<CompileResponse>, (StatusCode, Json<ErrorResponse>)> {
+    debug_log("=== COMPILE REQUEST ===");
+    debug_log(&format!("Code length: {} chars", req.code.len()));
+    debug_log(&format!("Code:\n{}", req.code));
+
+    let pine_version = match req.pine_version.as_deref() {
+        Some("v6") => PineVersion::V6,
+        _ => PineVersion::V5,
+    };
+
+    let strict_mode = req
+        .compiler_flags
+        .as_ref()
+        .map(|f| f.strict_mode)
+        .unwrap_or(false);
+    let dynamic_requests = req
+        .compiler_flags
+        .as_ref()
+        .map(|f| f.dynamic_requests)
+        .unwrap_or(false);
+
+    let config = CompilerConfig {
+        pine_version,
+        strict_mode,
+        dynamic_requests,
+        max_lookback: 5000,
+    };
+
+    let output = compile(&req.code, config).map_err(|e| {
+        debug_log(&format!("COMPILE ERROR: {}", e));
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "COMPILE_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
+    })?;
+
+    debug_log("Compilation SUCCESS");
+    debug_log(&format!(
+        "Instructions count: {}",
+        output.program.instructions.len()
+    ));
+
+    // Generate IR ID from code hash
+    let mut hasher = Sha256::new();
+    hasher.update(&req.code);
+    hasher.update(format!("{:?}", pine_version).as_bytes());
+    hasher.update(format!("strict={}", strict_mode).as_bytes());
+    hasher.update(format!("dynamic_requests={}", dynamic_requests).as_bytes());
+    hasher.update(b"engine_semantics=1.0.0");
+    let hash = hasher.finalize();
+    let ir_id = hex::encode(&hash[..16]);
+
+    debug_log(&format!("IR ID: {}", ir_id));
+
+    let inputs_schema: Vec<InputSchema> = output
+        .program
+        .inputs
+        .iter()
+        .map(|input| InputSchema {
+            id: input.id.clone(),
+            param_type: format!("{:?}", input.param_type).to_lowercase(),
+            default: input.default_value.clone(),
+            min: input.min,
+            max: input.max,
+            step: input.step,
+            options: input.options.clone(),
+        })
+        .collect();
+
+    state.store_ir(ir_id.clone(), output.program).await;
+
+    let diagnostics: Vec<Diagnostic> = output
+        .diagnostics
+        .iter()
+        .map(|d| Diagnostic {
+            severity: match d.severity {
+                pine_compiler::Severity::Error => "error".to_string(),
+                pine_compiler::Severity::Warning => "warn".to_string(),
+                pine_compiler::Severity::Hint => "hint".to_string(),
+            },
+            message: d.message.clone(),
+            line: d.line,
+            col: d.col,
+        })
+        .collect();
+
+    Ok(Json(CompileResponse {
+        ir_id,
+        inputs_schema,
+        diagnostics,
+        engine_version: env!("CARGO_PKG_VERSION").to_string(),
+        engine_semantics_version: "1.0.0".to_string(),
+    }))
+}

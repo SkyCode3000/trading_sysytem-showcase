@@ -1,0 +1,26 @@
+//! API request handlers
+//!
+//! This module contains all HTTP handlers split by domain:
+//! - `health` - Liveness and readiness probes
+//! - `compile` - Pine Script compilation
+//! - `backtest` - Strategy backtesting
+//! - `data` - OHLCV data access
+//! - `gpu` - GPU-accelerated operations
+//! - `strategy` - Strategy CRUD operations
+
+mod common;
+mod health;
+mod compile;
+mod backtest;
+mod data;
+mod gpu;
+mod strategy;
+
+// Re-export all handlers and types
+pub use common::*;
+pub use health::*;
+pub use compile::*;
+pub use backtest::*;
+pub use data::*;
+pub use gpu::*;
+pub use strategy::*;

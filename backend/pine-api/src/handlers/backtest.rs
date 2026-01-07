@@ -1,0 +1,454 @@
+//! Backtest endpoint
+
+use axum::{extract::State, http::StatusCode, Json};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+use pine_runtime::interpreter::Interpreter;
+use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef};
+use pine_runtime::{Box, Label, Line, LineFill, Polyline, Syminfo, Table};
+
+use super::common::{debug_log, ErrorResponse};
+use crate::data::SymbolMetadata;
+use crate::state::AppState;
+
+// ============ Types ============
+
+#[derive(Debug, Deserialize)]
+pub struct BacktestRequest {
+    pub ir_id: String,
+    pub symbol: String,
+    pub timeframe: String,
+    #[serde(default)]
+    pub range: Option<TimeRange>,
+    #[serde(default)]
+    pub engine: Option<String>,
+    #[serde(default)]
+    pub inputs: Option<serde_json::Value>,
+    #[serde(default)]
+    pub execution_model: Option<ExecutionModel>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EngineCompatRequest {
+    pub ir_id: String,
+    #[serde(default)]
+    pub engine: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EngineCompatResponse {
+    pub supported: bool,
+    pub engine: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TimeRange {
+    pub from: i64,
+    pub to: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ExecutionModel {
+    #[serde(default)]
+    pub fill: Option<String>,
+    #[serde(default)]
+    pub slippage_bps: Option<f64>,
+    #[serde(default)]
+    pub fee_bps: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BacktestResponse {
+    pub run_id: String,
+    pub run_hash: String,
+    pub engine_version: String,
+    pub engine_semantics_version: String,
+    pub pine_version: String,
+    pub ir_version: String,
+    pub builtins_version: String,
+    pub engine_used: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine_attempted: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine_fallback_reason: Option<String>,
+    pub metrics: Option<MetricsResponse>,
+    pub trades: Vec<TradeResponse>,
+    pub equity_curve: Vec<f64>,
+    pub plots: std::collections::HashMap<String, Vec<Option<f64>>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hlines: Vec<HlineDef>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fills: Vec<FillDef>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bgcolors: Vec<Option<u32>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub barcolors: Vec<Option<u32>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plot_candles: Vec<CandlePlot>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plot_bars: Vec<BarPlot>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Line>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<Label>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub boxes: Vec<Box>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<Table>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub polylines: Vec<Polyline>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub linefills: Vec<LineFill>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MetricsResponse {
+    pub net_profit: f64,
+    pub net_profit_percent: f64,
+    pub gross_profit: f64,
+    pub gross_loss: f64,
+    pub total_trades: usize,
+    pub winning_trades: usize,
+    pub losing_trades: usize,
+    pub win_rate: f64,
+    pub profit_factor: f64,
+    pub max_drawdown: f64,
+    pub max_drawdown_percent: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradeResponse {
+    pub entry_bar: usize,
+    pub entry_time: i64,
+    pub entry_price: f64,
+    pub exit_bar: usize,
+    pub exit_time: i64,
+    pub exit_price: f64,
+    pub qty: f64,
+    pub direction: String,
+    pub pnl: f64,
+    pub id: String,
+}
+
+// ============ Helpers ============
+
+const DEFAULT_EXCHANGE_PREFIX: &str = "BINANCE";
+const DEFAULT_TIMEZONE: &str = "UTC";
+const DEFAULT_SESSION: &str = "0000-0000";
+
+pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMetadata>) -> Syminfo {
+    let basecurrency = metadata.and_then(|meta| meta.basecurrency.clone());
+    let currency = metadata.and_then(|meta| meta.currency.clone());
+    let description = match (&basecurrency, &currency) {
+        (Some(base), Some(quote)) => Some(format!("{base} / {quote}")),
+        (Some(base), None) => Some(base.clone()),
+        _ => None,
+    };
+
+    Syminfo {
+        prefix: Some(DEFAULT_EXCHANGE_PREFIX.to_string()),
+        description,
+        ticker: Some(symbol.to_string()),
+        root: basecurrency.clone(),
+        tickerid: Some(format!("{}:{}", DEFAULT_EXCHANGE_PREFIX, symbol)),
+        currency,
+        basecurrency,
+        symbol_type: Some("crypto".to_string()),
+        volumetype: Some("base".to_string()),
+        timezone: Some(DEFAULT_TIMEZONE.to_string()),
+        session: Some(DEFAULT_SESSION.to_string()),
+        mintick: metadata.and_then(|meta| meta.mintick),
+        pricescale: metadata.and_then(|meta| meta.pricescale),
+        minmove: metadata.and_then(|meta| meta.minmove),
+        pointvalue: Some(1.0),
+        period: Some(timeframe.to_string()),
+        ..Syminfo::default()
+    }
+}
+
+pub fn json_to_ir_value(
+    param_type: pine_ir::program::InputType,
+    value: &serde_json::Value,
+) -> Option<pine_ir::IrValue> {
+    match param_type {
+        pine_ir::program::InputType::Int => value.as_i64().map(pine_ir::IrValue::int),
+        pine_ir::program::InputType::Float => value.as_f64().map(pine_ir::IrValue::float),
+        pine_ir::program::InputType::Bool => value.as_bool().map(pine_ir::IrValue::bool),
+        pine_ir::program::InputType::Color => value.as_i64().map(pine_ir::IrValue::int),
+        pine_ir::program::InputType::String
+        | pine_ir::program::InputType::Source
+        | pine_ir::program::InputType::Session
+        | pine_ir::program::InputType::Time => value
+            .as_str()
+            .map(|s| pine_ir::IrValue::string(s.to_string())),
+    }
+}
+
+fn canonical_json(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut keys: Vec<_> = map.keys().collect();
+            keys.sort();
+            let mut out = String::from("{");
+            for (i, key) in keys.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push('"');
+                out.push_str(key);
+                out.push('"');
+                out.push(':');
+                out.push_str(&canonical_json(&map[*key]));
+            }
+            out.push('}');
+            out
+        }
+        serde_json::Value::Array(arr) => {
+            let mut out = String::from("[");
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&canonical_json(item));
+            }
+            out.push(']');
+            out
+        }
+        _ => value.to_string(),
+    }
+}
+
+// ============ Handlers ============
+
+/// Run backtest
+pub async fn backtest(
+    State(state): State<AppState>,
+    Json(req): Json<BacktestRequest>,
+) -> Result<Json<BacktestResponse>, (StatusCode, Json<ErrorResponse>)> {
+    debug_log("=== BACKTEST REQUEST ===");
+    debug_log(&format!("IR ID: {}", req.ir_id));
+    debug_log(&format!("Symbol: {}, Timeframe: {}", req.symbol, req.timeframe));
+
+    let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
+        debug_log("ERROR: IR not found in cache!");
+        (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "IR_NOT_FOUND".to_string(),
+                message: format!("IR with id {} not found. Compile first.", req.ir_id),
+            }),
+        )
+    })?;
+
+    debug_log(&format!("Program loaded: {} instructions", program.instructions.len()));
+
+    let bars = state
+        .data_provider()
+        .get_ohlcv(
+            &req.symbol,
+            &req.timeframe,
+            req.range.as_ref().map(|r| r.from),
+            req.range.as_ref().map(|r| r.to),
+            Some(1000),
+        )
+        .await
+        .map_err(|e| {
+            debug_log(&format!("DATA ERROR: {}", e));
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "DATA_ERROR".to_string(),
+                    message: e.to_string(),
+                }),
+            )
+        })?;
+
+    debug_log(&format!("Fetched {} bars", bars.len()));
+
+    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let engine_used = "cpu".to_string();
+    let mut engine_attempted = None;
+    let mut engine_fallback_reason = None;
+
+    if requested_engine == "gpu" || requested_engine == "auto" {
+        engine_attempted = Some("gpu".to_string());
+        if !pine_gpu::is_gpu_available() {
+            engine_fallback_reason = Some("GPU adapter not available".to_string());
+        } else {
+            engine_fallback_reason = Some("PineCUDA runtime not integrated yet".to_string());
+        }
+    }
+
+    debug_log("Starting interpreter...");
+    let mut interpreter = Interpreter::new(program.clone());
+    let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
+    interpreter.set_syminfo(build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref()));
+
+    if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
+        for input in &program.inputs {
+            if let Some(val) = inputs.get(&input.id) {
+                if let Some(ir_val) = json_to_ir_value(input.param_type, val) {
+                    interpreter.set_input(&input.id, ir_val);
+                }
+            }
+        }
+    }
+
+    if let Some(exec) = &req.execution_model {
+        if let Some(state) = interpreter.strategy_state_mut() {
+            if let Some(slippage_bps) = exec.slippage_bps {
+                state.slippage = slippage_bps / 10000.0;
+            }
+            if let Some(fee_bps) = exec.fee_bps {
+                state.commission_type = pine_ir::program::CommissionType::Percent;
+                state.commission = fee_bps / 100.0;
+            }
+        }
+    }
+
+    let result = interpreter.run(&bars).map_err(|e| {
+        debug_log(&format!("EXECUTION ERROR: {}", e));
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "EXECUTION_ERROR".to_string(),
+                message: e.to_string(),
+            }),
+        )
+    })?;
+
+    debug_log(&format!("Trades count: {}", result.trades.len()));
+
+    // Generate run_id and run_hash
+    let run_id = Uuid::new_v4().to_string();
+    let mut hasher = Sha256::new();
+    hasher.update(&req.ir_id);
+    hasher.update(format!("{:?}", program.pine_version).as_bytes());
+    hasher.update(program.ir_version.as_bytes());
+    hasher.update(program.builtins_version.as_bytes());
+    hasher.update(b"1.0.0");
+    hasher.update(requested_engine.as_bytes());
+    hasher.update(&req.symbol);
+    hasher.update(&req.timeframe);
+    if let Some(ref range) = req.range {
+        hasher.update(range.from.to_le_bytes());
+        hasher.update(range.to.to_le_bytes());
+    }
+    if let Some(inputs) = &req.inputs {
+        hasher.update(canonical_json(inputs).as_bytes());
+    }
+    let run_hash = hex::encode(hasher.finalize());
+
+    Ok(Json(BacktestResponse {
+        run_id,
+        run_hash,
+        engine_version: env!("CARGO_PKG_VERSION").to_string(),
+        engine_semantics_version: "1.0.0".to_string(),
+        pine_version: format!("{:?}", program.pine_version),
+        ir_version: program.ir_version,
+        builtins_version: program.builtins_version,
+        engine_used,
+        engine_attempted,
+        engine_fallback_reason,
+        metrics: result.metrics.map(|m| MetricsResponse {
+            net_profit: m.net_profit,
+            net_profit_percent: m.net_profit_percent,
+            gross_profit: m.gross_profit,
+            gross_loss: m.gross_loss,
+            total_trades: m.total_trades,
+            winning_trades: m.winning_trades,
+            losing_trades: m.losing_trades,
+            win_rate: m.win_rate,
+            profit_factor: m.profit_factor,
+            max_drawdown: m.max_drawdown,
+            max_drawdown_percent: m.max_drawdown_percent,
+        }),
+        trades: result
+            .trades
+            .into_iter()
+            .map(|t| TradeResponse {
+                entry_bar: t.entry_bar,
+                entry_time: t.entry_time,
+                entry_price: t.entry_price,
+                exit_bar: t.exit_bar,
+                exit_time: t.exit_time,
+                exit_price: t.exit_price,
+                qty: t.qty,
+                direction: format!("{:?}", t.direction),
+                pnl: t.pnl,
+                id: t.entry_id.clone(),
+            })
+            .collect(),
+        equity_curve: result.equity_curve,
+        plots: result.plots,
+        hlines: result.hlines,
+        fills: result.fills,
+        bgcolors: result.bgcolors,
+        barcolors: result.barcolors,
+        plot_candles: result.plot_candles,
+        plot_bars: result.plot_bars,
+        lines: result.lines,
+        labels: result.labels,
+        boxes: result.boxes,
+        tables: result.tables,
+        polylines: result.polylines,
+        linefills: result.linefills,
+    }))
+}
+
+/// Check whether a given IR can run on a selected engine
+pub async fn engine_compat(
+    State(state): State<AppState>,
+    Json(req): Json<EngineCompatRequest>,
+) -> Result<Json<EngineCompatResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
+        (
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "IR_NOT_FOUND".to_string(),
+                message: format!("IR with id {} not found. Compile first.", req.ir_id),
+            }),
+        )
+    })?;
+
+    let engine = req.engine.as_deref().unwrap_or("gpu").to_lowercase();
+    if engine == "cpu" {
+        return Ok(Json(EngineCompatResponse {
+            supported: true,
+            engine,
+            reason: None,
+        }));
+    }
+
+    if !pine_gpu::is_gpu_available() {
+        return Ok(Json(EngineCompatResponse {
+            supported: false,
+            engine,
+            reason: Some("GPU adapter not available".to_string()),
+        }));
+    }
+
+    let options = pine_gpu::PineCudaCompileOptions {
+        target: pine_gpu::KernelTarget::Wgsl,
+        max_bars: program.metadata.max_bars_back as usize,
+        param_batch: 1,
+        allow_dynamic: false,
+    };
+
+    match pine_gpu::compile_pinecuda(&program, &options) {
+        Ok(_) => Ok(Json(EngineCompatResponse {
+            supported: true,
+            engine,
+            reason: None,
+        })),
+        Err(err) => Ok(Json(EngineCompatResponse {
+            supported: false,
+            engine,
+            reason: Some(err.to_string()),
+        })),
+    }
+}
