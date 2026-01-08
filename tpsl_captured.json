@@ -1,0 +1,7318 @@
+[
+  {
+    "bar": 0,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "0",
+      "pos": "0",
+      "open": "0",
+      "losses": "0",
+      "wins": "0",
+      "bar": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 1,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "0",
+      "closed": "0",
+      "pos": "0",
+      "losses": "0",
+      "open": "0",
+      "bar": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 2,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "0",
+      "bar": "2",
+      "closed": "0",
+      "open": "0",
+      "pos": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 3,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "3",
+      "closed": "0",
+      "open": "0",
+      "losses": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 4,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "0",
+      "open": "0",
+      "wins": "0",
+      "pos": "0",
+      "losses": "0",
+      "bar": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 5,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "0",
+      "bar": "5",
+      "pos": "0",
+      "wins": "0",
+      "open": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 6,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "6",
+      "losses": "0",
+      "closed": "0",
+      "open": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 7,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "0",
+      "losses": "0",
+      "pos": "0",
+      "bar": "7",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 8,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "0",
+      "wins": "0",
+      "bar": "8",
+      "pos": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 9,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "0",
+      "losses": "0",
+      "open": "0",
+      "pos": "0",
+      "bar": "9",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 10,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "10",
+      "open": "0",
+      "wins": "0",
+      "losses": "0",
+      "closed": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 11,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "0",
+      "open": "0",
+      "wins": "0",
+      "losses": "0",
+      "bar": "11"
+    },
+    "result": ""
+  },
+  {
+    "bar": 12,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "12",
+      "wins": "0",
+      "pos": "0",
+      "closed": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 13,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "13",
+      "open": "0",
+      "wins": "0",
+      "pos": "0",
+      "closed": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 14,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "bar": "14",
+      "wins": "0",
+      "closed": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 15,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "0",
+      "bar": "15",
+      "pos": "0",
+      "closed": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 16,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "wins": "0",
+      "closed": "0",
+      "bar": "16",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 17,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "0",
+      "losses": "0",
+      "open": "0",
+      "bar": "17",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 18,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "18",
+      "pos": "0",
+      "open": "0",
+      "closed": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 19,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "0",
+      "losses": "0",
+      "bar": "19",
+      "wins": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 20,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "0",
+      "closed": "0",
+      "pos": "0",
+      "bar": "20",
+      "losses": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 21,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "21",
+      "open": "0",
+      "closed": "0",
+      "losses": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 22,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "losses": "0",
+      "bar": "22",
+      "wins": "0",
+      "open": "0",
+      "closed": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 23,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "23",
+      "open": "0",
+      "closed": "0",
+      "losses": "0",
+      "pos": "0",
+      "wins": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 24,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "0",
+      "open": "0",
+      "closed": "0",
+      "pos": "0",
+      "losses": "0",
+      "bar": "24"
+    },
+    "result": ""
+  },
+  {
+    "bar": 25,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "1",
+      "pos": "0",
+      "open": "0",
+      "wins": "1",
+      "losses": "0",
+      "bar": "25"
+    },
+    "result": ""
+  },
+  {
+    "bar": 25,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "entry": "4.25",
+      "bar": "25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 26,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "1",
+      "open": "0",
+      "closed": "1",
+      "losses": "0",
+      "bar": "26",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 26,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "exit": "5.25",
+      "bar": "26",
+      "entry": "4.25",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 27,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "27",
+      "losses": "0",
+      "wins": "1",
+      "closed": "1",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 27,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "entry": "4.25",
+      "bar": "27",
+      "exit": "5.25",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 28,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "28",
+      "open": "0",
+      "pos": "0",
+      "closed": "1",
+      "wins": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 28,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "28",
+      "exit": "5.25",
+      "size": "2351.557",
+      "entry": "4.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 29,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "29",
+      "losses": "0",
+      "pos": "0",
+      "wins": "1",
+      "open": "0",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 29,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "5.25",
+      "entry": "4.25",
+      "size": "2351.557",
+      "profit": "2351.557",
+      "bar": "29"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 30,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "30",
+      "open": "0",
+      "closed": "1",
+      "wins": "1",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 30,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "entry": "4.25",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "bar": "30"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 31,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "1",
+      "losses": "0",
+      "open": "0",
+      "bar": "31",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 31,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "profit": "2351.557",
+      "entry": "4.25",
+      "exit": "5.25",
+      "bar": "31"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 32,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "1",
+      "open": "0",
+      "pos": "0",
+      "wins": "1",
+      "bar": "32",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 32,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "32",
+      "exit": "5.25",
+      "size": "2351.557",
+      "entry": "4.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 33,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "1",
+      "pos": "0",
+      "closed": "1",
+      "bar": "33",
+      "losses": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 33,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "4.25",
+      "exit": "5.25",
+      "size": "2351.557",
+      "profit": "2351.557",
+      "bar": "33"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 34,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "wins": "1",
+      "bar": "34",
+      "closed": "1",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 34,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "34",
+      "size": "2351.557",
+      "entry": "4.25",
+      "exit": "5.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 35,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "losses": "0",
+      "bar": "35",
+      "wins": "1",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 35,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "4.25",
+      "bar": "35",
+      "size": "2351.557",
+      "exit": "5.25",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 36,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "36",
+      "open": "0",
+      "closed": "1",
+      "wins": "1",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 36,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "5.25",
+      "entry": "4.25",
+      "bar": "36",
+      "profit": "2351.557",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 37,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "wins": "1",
+      "pos": "0",
+      "closed": "1",
+      "bar": "37",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 37,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "4.25",
+      "size": "2351.557",
+      "profit": "2351.557",
+      "exit": "5.25",
+      "bar": "37"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 38,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "38",
+      "closed": "1",
+      "wins": "1",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 38,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "38",
+      "entry": "4.25",
+      "exit": "5.25",
+      "size": "2351.557",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 39,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "39",
+      "open": "0",
+      "losses": "0",
+      "pos": "0",
+      "wins": "1",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 39,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "39",
+      "entry": "4.25",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 40,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "pos": "0",
+      "open": "0",
+      "wins": "1",
+      "bar": "40",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 40,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "40",
+      "entry": "4.25",
+      "size": "2351.557",
+      "exit": "5.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 41,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "1",
+      "open": "0",
+      "losses": "0",
+      "bar": "41",
+      "wins": "1",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 41,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "4.25",
+      "profit": "2351.557",
+      "size": "2351.557",
+      "bar": "41",
+      "exit": "5.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 42,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "42",
+      "closed": "1",
+      "wins": "1",
+      "losses": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 42,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "exit": "5.25",
+      "bar": "42",
+      "entry": "4.25",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 43,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "bar": "43",
+      "losses": "0",
+      "closed": "1",
+      "wins": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 43,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "5.25",
+      "bar": "43",
+      "profit": "2351.557",
+      "entry": "4.25",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 44,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "44",
+      "pos": "0",
+      "wins": "1",
+      "losses": "0",
+      "closed": "1",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 44,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "5.25",
+      "profit": "2351.557",
+      "entry": "4.25",
+      "bar": "44",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 45,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "45",
+      "pos": "0",
+      "open": "0",
+      "wins": "1",
+      "losses": "0",
+      "closed": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 45,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "45",
+      "entry": "4.25",
+      "profit": "2351.557",
+      "exit": "5.25",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 46,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "1",
+      "bar": "46",
+      "wins": "1",
+      "pos": "0",
+      "open": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 46,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "46",
+      "entry": "4.25",
+      "exit": "5.25",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 47,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "1",
+      "bar": "47",
+      "pos": "0",
+      "wins": "1",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 47,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "47",
+      "exit": "5.25",
+      "entry": "4.25",
+      "size": "2351.557",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 48,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "48",
+      "open": "0",
+      "wins": "1",
+      "losses": "0",
+      "closed": "1",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 48,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "48",
+      "entry": "4.25",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "size": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 49,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "0",
+      "bar": "49",
+      "closed": "1",
+      "pos": "0",
+      "wins": "1",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 49,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "2351.557",
+      "entry": "4.25",
+      "bar": "49",
+      "exit": "5.25",
+      "profit": "2351.557"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 50,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "1",
+      "closed": "1",
+      "pos": "0",
+      "losses": "0",
+      "open": "0",
+      "bar": "50"
+    },
+    "result": ""
+  },
+  {
+    "bar": 50,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "50",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "size": "2351.557",
+      "entry": "4.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 51,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "51",
+      "pos": "0",
+      "closed": "1",
+      "losses": "0",
+      "wins": "1",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 51,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "4.25",
+      "exit": "5.25",
+      "profit": "2351.557",
+      "size": "2351.557",
+      "bar": "51"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 52,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "1",
+      "closed": "1",
+      "bar": "52",
+      "open": "0",
+      "pos": "0",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 52,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "2351.557",
+      "bar": "52",
+      "size": "2351.557",
+      "entry": "4.25",
+      "exit": "5.25"
+    },
+    "result": "2351.557"
+  },
+  {
+    "bar": 53,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "53",
+      "pos": "0",
+      "open": "0",
+      "closed": "2",
+      "losses": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 53,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "230.736",
+      "exit": "52.53",
+      "bar": "53",
+      "entry": "53.53",
+      "size": "-230.736"
+    },
+    "result": "-230.736"
+  },
+  {
+    "bar": 54,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "bar": "54",
+      "wins": "2",
+      "losses": "1",
+      "closed": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 54,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "54",
+      "entry": "72.78",
+      "profit": "-86.447",
+      "size": "172.893",
+      "exit": "72.28"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 55,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "1",
+      "wins": "2",
+      "closed": "3",
+      "open": "0",
+      "pos": "0",
+      "bar": "55"
+    },
+    "result": ""
+  },
+  {
+    "bar": 55,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-86.447",
+      "size": "172.893",
+      "bar": "55",
+      "entry": "72.78",
+      "exit": "72.28"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 56,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "1",
+      "pos": "0",
+      "closed": "3",
+      "open": "0",
+      "wins": "2",
+      "bar": "56"
+    },
+    "result": ""
+  },
+  {
+    "bar": 56,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "172.893",
+      "exit": "72.28",
+      "bar": "56",
+      "profit": "-86.447",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 57,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "57",
+      "losses": "1",
+      "open": "0",
+      "closed": "3",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 57,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "exit": "72.28",
+      "profit": "-86.447",
+      "size": "172.893",
+      "bar": "57"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 58,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "58",
+      "wins": "2",
+      "pos": "0",
+      "losses": "1",
+      "closed": "3",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 58,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-86.447",
+      "entry": "72.78",
+      "exit": "72.28",
+      "size": "172.893",
+      "bar": "58"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 59,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "59",
+      "closed": "3",
+      "pos": "0",
+      "wins": "2",
+      "open": "0",
+      "losses": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 59,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "72.28",
+      "size": "172.893",
+      "profit": "-86.447",
+      "bar": "59",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 60,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "60",
+      "closed": "3",
+      "losses": "1",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 60,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "172.893",
+      "profit": "-86.447",
+      "bar": "60",
+      "exit": "72.28",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 61,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "1",
+      "wins": "2",
+      "pos": "0",
+      "closed": "3",
+      "bar": "61",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 61,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "size": "172.893",
+      "bar": "61",
+      "exit": "72.28",
+      "profit": "-86.447"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 62,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "losses": "1",
+      "open": "0",
+      "closed": "3",
+      "bar": "62",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 62,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "62",
+      "size": "172.893",
+      "entry": "72.78",
+      "exit": "72.28",
+      "profit": "-86.447"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 63,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "3",
+      "bar": "63",
+      "wins": "2",
+      "losses": "1",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 63,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "63",
+      "exit": "72.28",
+      "entry": "72.78",
+      "profit": "-86.447",
+      "size": "172.893"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 64,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "64",
+      "closed": "3",
+      "losses": "1",
+      "pos": "0",
+      "wins": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 64,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "profit": "-86.447",
+      "exit": "72.28",
+      "bar": "64",
+      "size": "172.893"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 65,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "2",
+      "closed": "3",
+      "open": "0",
+      "bar": "65",
+      "losses": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 65,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "72.28",
+      "profit": "-86.447",
+      "bar": "65",
+      "size": "172.893",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 66,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "3",
+      "losses": "1",
+      "bar": "66",
+      "pos": "0",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 66,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "exit": "72.28",
+      "bar": "66",
+      "profit": "-86.447",
+      "size": "172.893"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 67,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "1",
+      "closed": "3",
+      "wins": "2",
+      "pos": "0",
+      "open": "0",
+      "bar": "67"
+    },
+    "result": ""
+  },
+  {
+    "bar": 67,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "72.28",
+      "profit": "-86.447",
+      "size": "172.893",
+      "bar": "67",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 68,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "68",
+      "closed": "3",
+      "open": "0",
+      "losses": "1",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 68,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "68",
+      "entry": "72.78",
+      "profit": "-86.447",
+      "exit": "72.28",
+      "size": "172.893"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 69,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "3",
+      "losses": "1",
+      "bar": "69",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 69,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "69",
+      "profit": "-86.447",
+      "size": "172.893",
+      "entry": "72.78",
+      "exit": "72.28"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 70,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "closed": "3",
+      "bar": "70",
+      "pos": "0",
+      "open": "0",
+      "losses": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 70,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "profit": "-86.447",
+      "size": "172.893",
+      "bar": "70",
+      "exit": "72.28"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 71,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "pos": "0",
+      "losses": "1",
+      "open": "0",
+      "bar": "71",
+      "closed": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 71,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "72.78",
+      "bar": "71",
+      "size": "172.893",
+      "profit": "-86.447",
+      "exit": "72.28"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 72,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "72",
+      "open": "0",
+      "closed": "3",
+      "losses": "1",
+      "wins": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 72,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "72.28",
+      "profit": "-86.447",
+      "size": "172.893",
+      "bar": "72",
+      "entry": "72.78"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 73,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "3",
+      "bar": "73",
+      "wins": "2",
+      "pos": "0",
+      "open": "0",
+      "losses": "1"
+    },
+    "result": ""
+  },
+  {
+    "bar": 73,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "72.28",
+      "profit": "-86.447",
+      "entry": "72.78",
+      "size": "172.893",
+      "bar": "73"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 74,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "74",
+      "losses": "1",
+      "open": "0",
+      "pos": "0",
+      "closed": "3",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 74,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "172.893",
+      "exit": "72.28",
+      "profit": "-86.447",
+      "entry": "72.78",
+      "bar": "74"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 75,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "1",
+      "open": "0",
+      "pos": "0",
+      "bar": "75",
+      "wins": "2",
+      "closed": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 75,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "75",
+      "exit": "72.28",
+      "profit": "-86.447",
+      "entry": "72.78",
+      "size": "172.893"
+    },
+    "result": "172.893"
+  },
+  {
+    "bar": 76,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "76",
+      "pos": "0",
+      "open": "0",
+      "closed": "4",
+      "wins": "2",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 76,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "76",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 77,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "bar": "77",
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 77,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "bar": "77",
+      "entry": "99.78",
+      "size": "-125.233",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 78,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "open": "0",
+      "wins": "2",
+      "bar": "78",
+      "closed": "4",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 78,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "bar": "78",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 79,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "closed": "4",
+      "losses": "2",
+      "wins": "2",
+      "bar": "79"
+    },
+    "result": ""
+  },
+  {
+    "bar": 79,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "79",
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 80,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "4",
+      "open": "0",
+      "wins": "2",
+      "bar": "80",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 80,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "bar": "80",
+      "exit": "100.28",
+      "size": "-125.233",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 81,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "2",
+      "bar": "81",
+      "losses": "2",
+      "closed": "4",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 81,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "exit": "100.28",
+      "bar": "81",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 82,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "82",
+      "losses": "2",
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 82,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "bar": "82",
+      "profit": "-62.617",
+      "exit": "100.28",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 83,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "bar": "83",
+      "pos": "0",
+      "open": "0",
+      "losses": "2",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 83,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "bar": "83",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 84,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "4",
+      "bar": "84",
+      "pos": "0",
+      "losses": "2",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 84,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "bar": "84",
+      "entry": "99.78",
+      "exit": "100.28",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 85,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "85",
+      "pos": "0",
+      "closed": "4",
+      "losses": "2",
+      "wins": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 85,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "exit": "100.28",
+      "entry": "99.78",
+      "profit": "-62.617",
+      "bar": "85"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 86,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "closed": "4",
+      "bar": "86",
+      "open": "0",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 86,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "86",
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 87,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "closed": "4",
+      "open": "0",
+      "pos": "0",
+      "bar": "87",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 87,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "exit": "100.28",
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "87"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 88,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "pos": "0",
+      "closed": "4",
+      "wins": "2",
+      "open": "0",
+      "bar": "88"
+    },
+    "result": ""
+  },
+  {
+    "bar": 88,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "88",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 89,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "bar": "89",
+      "pos": "0",
+      "closed": "4",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 89,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "89",
+      "profit": "-62.617",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 90,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "closed": "4",
+      "losses": "2",
+      "bar": "90"
+    },
+    "result": ""
+  },
+  {
+    "bar": 90,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "size": "-125.233",
+      "bar": "90",
+      "profit": "-62.617",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 91,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "91",
+      "pos": "0",
+      "wins": "2",
+      "losses": "2",
+      "open": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 91,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "bar": "91",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 92,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "92",
+      "wins": "2",
+      "closed": "4",
+      "pos": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 92,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "exit": "100.28",
+      "bar": "92",
+      "size": "-125.233",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 93,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "closed": "4",
+      "bar": "93",
+      "pos": "0",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 93,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "entry": "99.78",
+      "size": "-125.233",
+      "bar": "93"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 94,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "losses": "2",
+      "open": "0",
+      "bar": "94",
+      "wins": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 94,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "94",
+      "entry": "99.78",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 95,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "closed": "4",
+      "wins": "2",
+      "bar": "95",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 95,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "bar": "95",
+      "profit": "-62.617",
+      "exit": "100.28",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 96,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "96",
+      "pos": "0",
+      "open": "0",
+      "wins": "2",
+      "losses": "2",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 96,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "bar": "96",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 97,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "bar": "97",
+      "losses": "2",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 97,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "97",
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 98,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "98",
+      "losses": "2",
+      "wins": "2",
+      "pos": "0",
+      "open": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 98,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "size": "-125.233",
+      "exit": "100.28",
+      "bar": "98",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 99,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "99",
+      "pos": "0",
+      "open": "0",
+      "losses": "2",
+      "wins": "2",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 99,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "bar": "99",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 100,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "bar": "100",
+      "closed": "4",
+      "pos": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 100,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "exit": "100.28",
+      "entry": "99.78",
+      "profit": "-62.617",
+      "bar": "100"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 101,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "101",
+      "open": "0",
+      "losses": "2",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 101,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "profit": "-62.617",
+      "bar": "101",
+      "size": "-125.233",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 102,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "102",
+      "wins": "2",
+      "losses": "2",
+      "open": "0",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 102,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "size": "-125.233",
+      "bar": "102",
+      "profit": "-62.617",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 103,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "losses": "2",
+      "bar": "103",
+      "open": "0",
+      "closed": "4",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 103,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "entry": "99.78",
+      "exit": "100.28",
+      "bar": "103",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 104,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "wins": "2",
+      "bar": "104",
+      "pos": "0",
+      "open": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 104,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "bar": "104",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 105,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "2",
+      "closed": "4",
+      "bar": "105",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 105,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "bar": "105",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 106,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "106",
+      "losses": "2",
+      "closed": "4",
+      "wins": "2",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 106,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "106",
+      "exit": "100.28",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 107,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "open": "0",
+      "losses": "2",
+      "bar": "107",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 107,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "bar": "107",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 108,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "losses": "2",
+      "open": "0",
+      "bar": "108",
+      "wins": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 108,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "bar": "108",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 109,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "pos": "0",
+      "closed": "4",
+      "open": "0",
+      "bar": "109",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 109,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "bar": "109",
+      "entry": "99.78",
+      "exit": "100.28",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 110,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "2",
+      "open": "0",
+      "closed": "4",
+      "bar": "110",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 110,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "110",
+      "profit": "-62.617",
+      "exit": "100.28",
+      "entry": "99.78",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 111,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "losses": "2",
+      "bar": "111",
+      "open": "0",
+      "wins": "2",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 111,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "entry": "99.78",
+      "bar": "111",
+      "exit": "100.28",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 112,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "112",
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "losses": "2",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 112,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "bar": "112",
+      "entry": "99.78",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 113,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "113",
+      "open": "0",
+      "closed": "4",
+      "wins": "2",
+      "losses": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 113,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "bar": "113",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 114,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "open": "0",
+      "wins": "2",
+      "losses": "2",
+      "pos": "0",
+      "bar": "114"
+    },
+    "result": ""
+  },
+  {
+    "bar": 114,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "profit": "-62.617",
+      "exit": "100.28",
+      "bar": "114",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 115,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "bar": "115",
+      "open": "0",
+      "wins": "2",
+      "closed": "4",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 115,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "115",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 116,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "4",
+      "bar": "116",
+      "wins": "2",
+      "pos": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 116,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "profit": "-62.617",
+      "entry": "99.78",
+      "bar": "116",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 117,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "117",
+      "losses": "2",
+      "wins": "2",
+      "closed": "4",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 117,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "bar": "117",
+      "exit": "100.28",
+      "entry": "99.78",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 118,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "wins": "2",
+      "pos": "0",
+      "bar": "118",
+      "open": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 118,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "size": "-125.233",
+      "profit": "-62.617",
+      "bar": "118",
+      "entry": "99.78"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 119,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "wins": "2",
+      "bar": "119",
+      "pos": "0",
+      "losses": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 119,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "119",
+      "entry": "99.78",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 120,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "open": "0",
+      "wins": "2",
+      "bar": "120",
+      "closed": "4",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 120,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "entry": "99.78",
+      "exit": "100.28",
+      "size": "-125.233",
+      "bar": "120"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 121,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "wins": "2",
+      "losses": "2",
+      "pos": "0",
+      "open": "0",
+      "bar": "121"
+    },
+    "result": ""
+  },
+  {
+    "bar": 121,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "bar": "121",
+      "size": "-125.233",
+      "entry": "99.78",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 122,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "losses": "2",
+      "pos": "0",
+      "closed": "4",
+      "bar": "122"
+    },
+    "result": ""
+  },
+  {
+    "bar": 122,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "122",
+      "exit": "100.28",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 123,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "123",
+      "closed": "4",
+      "losses": "2",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 123,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "profit": "-62.617",
+      "bar": "123",
+      "entry": "99.78",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 124,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "4",
+      "open": "0",
+      "losses": "2",
+      "bar": "124",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 124,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "bar": "124",
+      "profit": "-62.617",
+      "entry": "99.78",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 125,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "losses": "2",
+      "wins": "2",
+      "open": "0",
+      "pos": "0",
+      "bar": "125"
+    },
+    "result": ""
+  },
+  {
+    "bar": 125,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-62.617",
+      "exit": "100.28",
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "125"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 126,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "126",
+      "wins": "2",
+      "open": "0",
+      "closed": "4",
+      "losses": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 126,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "bar": "126"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 127,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "127",
+      "open": "0",
+      "closed": "4",
+      "wins": "2",
+      "losses": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 127,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233",
+      "entry": "99.78",
+      "bar": "127"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 128,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "4",
+      "bar": "128",
+      "losses": "2",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 128,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "100.28",
+      "size": "-125.233",
+      "profit": "-62.617",
+      "entry": "99.78",
+      "bar": "128"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 129,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "2",
+      "bar": "129",
+      "wins": "2",
+      "pos": "0",
+      "closed": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 129,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "profit": "-62.617",
+      "bar": "129",
+      "entry": "99.78",
+      "exit": "100.28"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 130,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "130",
+      "closed": "4",
+      "pos": "0",
+      "open": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 130,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-125.233",
+      "profit": "-62.617",
+      "entry": "99.78",
+      "exit": "100.28",
+      "bar": "130"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 131,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "4",
+      "pos": "0",
+      "bar": "131",
+      "open": "0",
+      "losses": "2",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 131,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "131",
+      "entry": "99.78",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 132,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "2",
+      "pos": "0",
+      "closed": "4",
+      "wins": "2",
+      "bar": "132",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 132,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "99.78",
+      "bar": "132",
+      "exit": "100.28",
+      "profit": "-62.617",
+      "size": "-125.233"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 133,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "133",
+      "wins": "2",
+      "closed": "4",
+      "pos": "0",
+      "losses": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 133,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "133",
+      "size": "-125.233",
+      "exit": "100.28",
+      "entry": "99.78",
+      "profit": "-62.617"
+    },
+    "result": "-125.233"
+  },
+  {
+    "bar": 134,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "bar": "134",
+      "losses": "3",
+      "closed": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 134,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "20.47",
+      "profit": "-296.452",
+      "bar": "134",
+      "entry": "20.97",
+      "size": "592.905"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 135,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "pos": "0",
+      "closed": "5",
+      "open": "0",
+      "bar": "135",
+      "losses": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 135,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "135",
+      "size": "592.905",
+      "entry": "20.97",
+      "exit": "20.47",
+      "profit": "-296.452"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 136,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "136",
+      "closed": "5",
+      "open": "0",
+      "losses": "3",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 136,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-296.452",
+      "bar": "136",
+      "size": "592.905",
+      "entry": "20.97",
+      "exit": "20.47"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 137,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "3",
+      "pos": "0",
+      "wins": "2",
+      "closed": "5",
+      "bar": "137",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 137,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "20.47",
+      "size": "592.905",
+      "entry": "20.97",
+      "profit": "-296.452",
+      "bar": "137"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 138,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "open": "0",
+      "closed": "5",
+      "losses": "3",
+      "bar": "138",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 138,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "138",
+      "exit": "20.47",
+      "size": "592.905",
+      "entry": "20.97",
+      "profit": "-296.452"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 139,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "losses": "3",
+      "open": "0",
+      "closed": "5",
+      "bar": "139",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 139,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "139",
+      "entry": "20.97",
+      "exit": "20.47",
+      "profit": "-296.452",
+      "size": "592.905"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 140,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "5",
+      "bar": "140",
+      "open": "0",
+      "wins": "2",
+      "losses": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 140,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "20.47",
+      "profit": "-296.452",
+      "entry": "20.97",
+      "bar": "140",
+      "size": "592.905"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 141,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "3",
+      "bar": "141",
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "closed": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 141,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "20.97",
+      "exit": "20.47",
+      "bar": "141",
+      "profit": "-296.452",
+      "size": "592.905"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 142,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "142",
+      "closed": "5",
+      "losses": "3",
+      "wins": "2",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 142,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "142",
+      "profit": "-296.452",
+      "size": "592.905",
+      "exit": "20.47",
+      "entry": "20.97"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 143,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "5",
+      "pos": "0",
+      "open": "0",
+      "bar": "143",
+      "losses": "3",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 143,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-296.452",
+      "exit": "20.47",
+      "bar": "143",
+      "size": "592.905",
+      "entry": "20.97"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 144,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "3",
+      "open": "0",
+      "wins": "2",
+      "closed": "5",
+      "bar": "144",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 144,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-296.452",
+      "exit": "20.47",
+      "size": "592.905",
+      "bar": "144",
+      "entry": "20.97"
+    },
+    "result": "592.905"
+  },
+  {
+    "bar": 145,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "6",
+      "wins": "2",
+      "pos": "0",
+      "open": "0",
+      "bar": "145",
+      "losses": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 145,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-309.454",
+      "size": "-618.907",
+      "bar": "145",
+      "entry": "19.61",
+      "exit": "20.11"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 146,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "146",
+      "pos": "0",
+      "closed": "6",
+      "losses": "4",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 146,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "19.61",
+      "size": "-618.907",
+      "exit": "20.11",
+      "bar": "146",
+      "profit": "-309.454"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 147,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "147",
+      "closed": "6",
+      "open": "0",
+      "losses": "4",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 147,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-309.454",
+      "size": "-618.907",
+      "entry": "19.61",
+      "bar": "147",
+      "exit": "20.11"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 148,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "4",
+      "open": "0",
+      "pos": "0",
+      "wins": "2",
+      "closed": "6",
+      "bar": "148"
+    },
+    "result": ""
+  },
+  {
+    "bar": 148,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-309.454",
+      "exit": "20.11",
+      "size": "-618.907",
+      "entry": "19.61",
+      "bar": "148"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 149,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "149",
+      "pos": "0",
+      "closed": "6",
+      "losses": "4",
+      "wins": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 149,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "149",
+      "entry": "19.61",
+      "profit": "-309.454",
+      "size": "-618.907",
+      "exit": "20.11"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 150,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "150",
+      "closed": "6",
+      "open": "0",
+      "wins": "2",
+      "pos": "0",
+      "losses": "4"
+    },
+    "result": ""
+  },
+  {
+    "bar": 150,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "19.61",
+      "profit": "-309.454",
+      "size": "-618.907",
+      "exit": "20.11",
+      "bar": "150"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 151,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "6",
+      "bar": "151",
+      "losses": "4",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 151,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-618.907",
+      "bar": "151",
+      "entry": "19.61",
+      "exit": "20.11",
+      "profit": "-309.454"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 152,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "6",
+      "wins": "2",
+      "losses": "4",
+      "bar": "152",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 152,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "19.61",
+      "size": "-618.907",
+      "exit": "20.11",
+      "bar": "152",
+      "profit": "-309.454"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 153,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "closed": "6",
+      "losses": "4",
+      "bar": "153",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 153,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-618.907",
+      "bar": "153",
+      "profit": "-309.454",
+      "entry": "19.61",
+      "exit": "20.11"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 154,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "losses": "4",
+      "bar": "154",
+      "open": "0",
+      "closed": "6",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 154,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "154",
+      "entry": "19.61",
+      "exit": "20.11",
+      "profit": "-309.454",
+      "size": "-618.907"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 155,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "6",
+      "open": "0",
+      "wins": "2",
+      "losses": "4",
+      "pos": "0",
+      "bar": "155"
+    },
+    "result": ""
+  },
+  {
+    "bar": 155,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "19.61",
+      "profit": "-309.454",
+      "exit": "20.11",
+      "size": "-618.907",
+      "bar": "155"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 156,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "6",
+      "pos": "0",
+      "wins": "2",
+      "losses": "4",
+      "bar": "156"
+    },
+    "result": ""
+  },
+  {
+    "bar": 156,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-618.907",
+      "entry": "19.61",
+      "profit": "-309.454",
+      "exit": "20.11",
+      "bar": "156"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 157,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "157",
+      "wins": "2",
+      "losses": "4",
+      "closed": "6",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 157,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "157",
+      "entry": "19.61",
+      "exit": "20.11",
+      "profit": "-309.454",
+      "size": "-618.907"
+    },
+    "result": "-618.907"
+  },
+  {
+    "bar": 158,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "closed": "7",
+      "bar": "158",
+      "losses": "5",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 158,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "bar": "158",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 159,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "closed": "7",
+      "losses": "5",
+      "bar": "159",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 159,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "159",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 160,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "losses": "5",
+      "bar": "160",
+      "pos": "0",
+      "closed": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 160,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "bar": "160",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 161,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "losses": "5",
+      "closed": "7",
+      "open": "0",
+      "bar": "161",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 161,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "bar": "161",
+      "profit": "-271.642",
+      "size": "543.285",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 162,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "bar": "162",
+      "closed": "7",
+      "wins": "2",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 162,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "162",
+      "profit": "-271.642",
+      "exit": "21.27",
+      "size": "543.285",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 163,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "wins": "2",
+      "closed": "7",
+      "bar": "163",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 163,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77",
+      "bar": "163",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 164,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "164",
+      "wins": "2",
+      "losses": "5",
+      "pos": "0",
+      "closed": "7",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 164,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "size": "543.285",
+      "profit": "-271.642",
+      "bar": "164",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 165,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "bar": "165",
+      "closed": "7",
+      "open": "0",
+      "wins": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 165,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "bar": "165",
+      "size": "543.285",
+      "exit": "21.27",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 166,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "166",
+      "closed": "7",
+      "pos": "0",
+      "wins": "2",
+      "open": "0",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 166,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "entry": "21.77",
+      "bar": "166",
+      "exit": "21.27",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 167,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "7",
+      "open": "0",
+      "losses": "5",
+      "pos": "0",
+      "bar": "167",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 167,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77",
+      "bar": "167",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 168,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "7",
+      "losses": "5",
+      "bar": "168",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 168,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "168",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 169,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "169",
+      "wins": "2",
+      "losses": "5",
+      "open": "0",
+      "closed": "7",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 169,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "21.27",
+      "bar": "169",
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 170,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "2",
+      "closed": "7",
+      "losses": "5",
+      "bar": "170",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 170,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "profit": "-271.642",
+      "exit": "21.27",
+      "size": "543.285",
+      "bar": "170"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 171,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "2",
+      "closed": "7",
+      "losses": "5",
+      "open": "0",
+      "bar": "171"
+    },
+    "result": ""
+  },
+  {
+    "bar": 171,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "bar": "171",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 172,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "wins": "2",
+      "closed": "7",
+      "open": "0",
+      "pos": "0",
+      "bar": "172"
+    },
+    "result": ""
+  },
+  {
+    "bar": 172,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "profit": "-271.642",
+      "exit": "21.27",
+      "bar": "172",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 173,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "7",
+      "losses": "5",
+      "bar": "173",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 173,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "bar": "173",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 174,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "pos": "0",
+      "closed": "7",
+      "open": "0",
+      "losses": "5",
+      "bar": "174"
+    },
+    "result": ""
+  },
+  {
+    "bar": 174,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "size": "543.285",
+      "exit": "21.27",
+      "bar": "174",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 175,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "bar": "175",
+      "wins": "2",
+      "losses": "5",
+      "closed": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 175,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "175",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "entry": "21.77",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 176,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "7",
+      "losses": "5",
+      "open": "0",
+      "bar": "176",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 176,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "exit": "21.27",
+      "entry": "21.77",
+      "bar": "176",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 177,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "open": "0",
+      "closed": "7",
+      "wins": "2",
+      "pos": "0",
+      "bar": "177"
+    },
+    "result": ""
+  },
+  {
+    "bar": 177,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "21.27",
+      "bar": "177",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 178,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "pos": "0",
+      "closed": "7",
+      "bar": "178",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 178,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "bar": "178",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 179,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "7",
+      "wins": "2",
+      "open": "0",
+      "bar": "179",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 179,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "bar": "179",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 180,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "closed": "7",
+      "bar": "180",
+      "open": "0",
+      "losses": "5",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 180,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "21.27",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285",
+      "bar": "180"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 181,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "bar": "181",
+      "closed": "7",
+      "losses": "5",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 181,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77",
+      "bar": "181",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 182,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "open": "0",
+      "pos": "0",
+      "closed": "7",
+      "bar": "182",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 182,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "bar": "182",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 183,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "bar": "183",
+      "closed": "7",
+      "losses": "5",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 183,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285",
+      "bar": "183",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 184,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "bar": "184",
+      "pos": "0",
+      "closed": "7",
+      "wins": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 184,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "bar": "184",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 185,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "bar": "185",
+      "wins": "2",
+      "closed": "7",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 185,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285",
+      "bar": "185"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 186,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "pos": "0",
+      "bar": "186",
+      "closed": "7",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 186,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "bar": "186",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 187,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "7",
+      "open": "0",
+      "bar": "187",
+      "losses": "5",
+      "wins": "2",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 187,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "187",
+      "exit": "21.27",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 188,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "7",
+      "bar": "188",
+      "open": "0",
+      "losses": "5",
+      "pos": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 188,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-271.642",
+      "exit": "21.27",
+      "size": "543.285",
+      "entry": "21.77",
+      "bar": "188"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 189,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "open": "0",
+      "bar": "189",
+      "pos": "0",
+      "closed": "7",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 189,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "189",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 190,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "7",
+      "pos": "0",
+      "wins": "2",
+      "losses": "5",
+      "bar": "190"
+    },
+    "result": ""
+  },
+  {
+    "bar": 190,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "190",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 191,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "2",
+      "bar": "191",
+      "closed": "7",
+      "losses": "5",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 191,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "543.285",
+      "profit": "-271.642",
+      "entry": "21.77",
+      "exit": "21.27",
+      "bar": "191"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 192,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "192",
+      "wins": "2",
+      "closed": "7",
+      "pos": "0",
+      "open": "0",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 192,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "192",
+      "exit": "21.27",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 193,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "bar": "193",
+      "pos": "0",
+      "closed": "7",
+      "wins": "2",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 193,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-271.642",
+      "exit": "21.27",
+      "bar": "193",
+      "entry": "21.77",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 194,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "pos": "0",
+      "open": "0",
+      "closed": "7",
+      "wins": "2",
+      "bar": "194"
+    },
+    "result": ""
+  },
+  {
+    "bar": 194,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "194",
+      "exit": "21.27",
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 195,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "pos": "0",
+      "open": "0",
+      "closed": "7",
+      "bar": "195",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 195,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "195",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 196,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "196",
+      "pos": "0",
+      "closed": "7",
+      "losses": "5",
+      "open": "0",
+      "wins": "2"
+    },
+    "result": ""
+  },
+  {
+    "bar": 196,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "196",
+      "size": "543.285",
+      "exit": "21.27",
+      "entry": "21.77",
+      "profit": "-271.642"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 197,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "bar": "197",
+      "wins": "2",
+      "pos": "0",
+      "open": "0",
+      "closed": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 197,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "profit": "-271.642",
+      "size": "543.285",
+      "exit": "21.27",
+      "bar": "197"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 198,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "wins": "2",
+      "open": "0",
+      "pos": "0",
+      "bar": "198",
+      "closed": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 198,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "198",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 199,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "7",
+      "bar": "199",
+      "open": "0",
+      "wins": "2",
+      "losses": "5",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 199,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "21.27",
+      "bar": "199",
+      "profit": "-271.642",
+      "size": "543.285",
+      "entry": "21.77"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 200,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "200",
+      "wins": "2",
+      "open": "0",
+      "losses": "5",
+      "pos": "0",
+      "closed": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 200,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "200",
+      "entry": "21.77",
+      "exit": "21.27",
+      "profit": "-271.642",
+      "size": "543.285"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 201,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "2",
+      "open": "0",
+      "losses": "5",
+      "pos": "0",
+      "closed": "7",
+      "bar": "201"
+    },
+    "result": ""
+  },
+  {
+    "bar": 201,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "21.77",
+      "size": "543.285",
+      "bar": "201",
+      "profit": "-271.642",
+      "exit": "21.27"
+    },
+    "result": "543.285"
+  },
+  {
+    "bar": 202,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "202",
+      "wins": "3",
+      "closed": "8",
+      "losses": "5",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 202,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "128.69",
+      "bar": "202",
+      "exit": "127.69",
+      "profit": "89.794",
+      "size": "-89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 203,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "8",
+      "pos": "0",
+      "bar": "203",
+      "wins": "3",
+      "open": "0",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 203,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-89.794",
+      "profit": "89.794",
+      "entry": "128.69",
+      "bar": "203",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 204,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "3",
+      "closed": "8",
+      "open": "0",
+      "bar": "204",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 204,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "127.69",
+      "profit": "89.794",
+      "size": "-89.794",
+      "entry": "128.69",
+      "bar": "204"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 205,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "losses": "5",
+      "closed": "8",
+      "open": "0",
+      "pos": "0",
+      "bar": "205"
+    },
+    "result": ""
+  },
+  {
+    "bar": 205,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-89.794",
+      "bar": "205",
+      "entry": "128.69",
+      "exit": "127.69",
+      "profit": "89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 206,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "pos": "0",
+      "bar": "206",
+      "losses": "5",
+      "open": "0",
+      "closed": "8"
+    },
+    "result": ""
+  },
+  {
+    "bar": 206,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "206",
+      "entry": "128.69",
+      "profit": "89.794",
+      "size": "-89.794",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 207,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "closed": "8",
+      "wins": "3",
+      "losses": "5",
+      "bar": "207",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 207,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "207",
+      "entry": "128.69",
+      "exit": "127.69",
+      "profit": "89.794",
+      "size": "-89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 208,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "5",
+      "pos": "0",
+      "bar": "208",
+      "closed": "8",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 208,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "208",
+      "profit": "89.794",
+      "exit": "127.69",
+      "entry": "128.69",
+      "size": "-89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 209,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "209",
+      "closed": "8",
+      "wins": "3",
+      "open": "0",
+      "losses": "5",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 209,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "128.69",
+      "exit": "127.69",
+      "profit": "89.794",
+      "size": "-89.794",
+      "bar": "209"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 210,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "closed": "8",
+      "losses": "5",
+      "bar": "210",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 210,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "89.794",
+      "size": "-89.794",
+      "entry": "128.69",
+      "exit": "127.69",
+      "bar": "210"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 211,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "5",
+      "bar": "211",
+      "closed": "8",
+      "wins": "3",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 211,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "128.69",
+      "size": "-89.794",
+      "profit": "89.794",
+      "bar": "211",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 212,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "212",
+      "wins": "3",
+      "pos": "0",
+      "open": "0",
+      "closed": "8",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 212,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "89.794",
+      "entry": "128.69",
+      "size": "-89.794",
+      "bar": "212",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 213,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "213",
+      "losses": "5",
+      "pos": "0",
+      "wins": "3",
+      "open": "0",
+      "closed": "8"
+    },
+    "result": ""
+  },
+  {
+    "bar": 213,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "127.69",
+      "entry": "128.69",
+      "size": "-89.794",
+      "bar": "213",
+      "profit": "89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 214,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "214",
+      "pos": "0",
+      "closed": "8",
+      "wins": "3",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 214,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "89.794",
+      "size": "-89.794",
+      "entry": "128.69",
+      "exit": "127.69",
+      "bar": "214"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 215,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "215",
+      "losses": "5",
+      "wins": "3",
+      "pos": "0",
+      "closed": "8",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 215,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "215",
+      "entry": "128.69",
+      "profit": "89.794",
+      "exit": "127.69",
+      "size": "-89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 216,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "3",
+      "closed": "8",
+      "losses": "5",
+      "bar": "216",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 216,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "216",
+      "exit": "127.69",
+      "size": "-89.794",
+      "entry": "128.69",
+      "profit": "89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 217,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "8",
+      "open": "0",
+      "bar": "217",
+      "pos": "0",
+      "losses": "5",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 217,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "89.794",
+      "entry": "128.69",
+      "size": "-89.794",
+      "bar": "217",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 218,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "bar": "218",
+      "open": "0",
+      "closed": "8",
+      "pos": "0",
+      "losses": "5"
+    },
+    "result": ""
+  },
+  {
+    "bar": 218,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "128.69",
+      "exit": "127.69",
+      "bar": "218",
+      "profit": "89.794",
+      "size": "-89.794"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 219,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "3",
+      "pos": "0",
+      "closed": "8",
+      "losses": "5",
+      "bar": "219"
+    },
+    "result": ""
+  },
+  {
+    "bar": 219,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "128.69",
+      "profit": "89.794",
+      "size": "-89.794",
+      "bar": "219",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 220,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "bar": "220",
+      "wins": "3",
+      "losses": "5",
+      "closed": "8"
+    },
+    "result": ""
+  },
+  {
+    "bar": 220,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "89.794",
+      "entry": "128.69",
+      "size": "-89.794",
+      "bar": "220",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 221,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "5",
+      "closed": "8",
+      "pos": "0",
+      "bar": "221",
+      "open": "0",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 221,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-89.794",
+      "bar": "221",
+      "entry": "128.69",
+      "profit": "89.794",
+      "exit": "127.69"
+    },
+    "result": "-89.794"
+  },
+  {
+    "bar": 222,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "6",
+      "bar": "222",
+      "pos": "0",
+      "closed": "9",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 222,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "profit": "-27.718",
+      "size": "55.436",
+      "bar": "222",
+      "entry": "210.07"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 223,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "6",
+      "wins": "3",
+      "bar": "223",
+      "closed": "9",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 223,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-27.718",
+      "exit": "209.57",
+      "entry": "210.07",
+      "size": "55.436",
+      "bar": "223"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 224,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "224",
+      "wins": "3",
+      "closed": "9",
+      "losses": "6",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 224,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "224",
+      "entry": "210.07",
+      "exit": "209.57",
+      "profit": "-27.718",
+      "size": "55.436"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 225,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "6",
+      "open": "0",
+      "wins": "3",
+      "pos": "0",
+      "bar": "225",
+      "closed": "9"
+    },
+    "result": ""
+  },
+  {
+    "bar": 225,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "profit": "-27.718",
+      "entry": "210.07",
+      "bar": "225",
+      "size": "55.436"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 226,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "226",
+      "wins": "3",
+      "losses": "6",
+      "open": "0",
+      "closed": "9",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 226,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "profit": "-27.718",
+      "size": "55.436",
+      "bar": "226",
+      "entry": "210.07"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 227,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "9",
+      "losses": "6",
+      "wins": "3",
+      "pos": "0",
+      "open": "0",
+      "bar": "227"
+    },
+    "result": ""
+  },
+  {
+    "bar": 227,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "profit": "-27.718",
+      "size": "55.436",
+      "bar": "227",
+      "entry": "210.07"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 228,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "3",
+      "losses": "6",
+      "bar": "228",
+      "pos": "0",
+      "closed": "9"
+    },
+    "result": ""
+  },
+  {
+    "bar": 228,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "profit": "-27.718",
+      "size": "55.436",
+      "entry": "210.07",
+      "bar": "228"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 229,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "bar": "229",
+      "closed": "9",
+      "pos": "0",
+      "open": "0",
+      "losses": "6"
+    },
+    "result": ""
+  },
+  {
+    "bar": 229,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-27.718",
+      "bar": "229",
+      "entry": "210.07",
+      "exit": "209.57",
+      "size": "55.436"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 230,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "230",
+      "pos": "0",
+      "wins": "3",
+      "losses": "6",
+      "closed": "9",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 230,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "210.07",
+      "size": "55.436",
+      "bar": "230",
+      "exit": "209.57",
+      "profit": "-27.718"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 231,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "9",
+      "losses": "6",
+      "pos": "0",
+      "wins": "3",
+      "bar": "231",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 231,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "55.436",
+      "bar": "231",
+      "entry": "210.07",
+      "profit": "-27.718",
+      "exit": "209.57"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 232,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "pos": "0",
+      "closed": "9",
+      "losses": "6",
+      "bar": "232",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 232,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-27.718",
+      "entry": "210.07",
+      "bar": "232",
+      "exit": "209.57",
+      "size": "55.436"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 233,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "bar": "233",
+      "pos": "0",
+      "losses": "6",
+      "open": "0",
+      "closed": "9"
+    },
+    "result": ""
+  },
+  {
+    "bar": 233,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "55.436",
+      "entry": "210.07",
+      "exit": "209.57",
+      "profit": "-27.718",
+      "bar": "233"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 234,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "3",
+      "losses": "6",
+      "open": "0",
+      "bar": "234",
+      "closed": "9"
+    },
+    "result": ""
+  },
+  {
+    "bar": 234,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "entry": "210.07",
+      "profit": "-27.718",
+      "size": "55.436",
+      "bar": "234"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 235,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "9",
+      "wins": "3",
+      "pos": "0",
+      "open": "0",
+      "losses": "6",
+      "bar": "235"
+    },
+    "result": ""
+  },
+  {
+    "bar": 235,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "bar": "235",
+      "entry": "210.07",
+      "profit": "-27.718",
+      "size": "55.436"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 236,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "bar": "236",
+      "pos": "0",
+      "open": "0",
+      "losses": "6",
+      "closed": "9"
+    },
+    "result": ""
+  },
+  {
+    "bar": 236,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "209.57",
+      "size": "55.436",
+      "entry": "210.07",
+      "profit": "-27.718",
+      "bar": "236"
+    },
+    "result": "55.436"
+  },
+  {
+    "bar": 237,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "3",
+      "losses": "7",
+      "bar": "237",
+      "open": "0",
+      "closed": "10"
+    },
+    "result": ""
+  },
+  {
+    "bar": 237,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "bar": "237",
+      "exit": "168.44",
+      "profit": "-34.589",
+      "size": "-69.178"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 238,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "wins": "3",
+      "open": "0",
+      "losses": "7",
+      "closed": "10",
+      "bar": "238"
+    },
+    "result": ""
+  },
+  {
+    "bar": 238,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "profit": "-34.589",
+      "size": "-69.178",
+      "exit": "168.44",
+      "bar": "238"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 239,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "10",
+      "losses": "7",
+      "pos": "0",
+      "wins": "3",
+      "bar": "239",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 239,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "bar": "239",
+      "exit": "168.44",
+      "profit": "-34.589",
+      "size": "-69.178"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 240,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "pos": "0",
+      "losses": "7",
+      "closed": "10",
+      "bar": "240",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 240,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "240",
+      "entry": "167.94",
+      "profit": "-34.589",
+      "size": "-69.178",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 241,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "241",
+      "pos": "0",
+      "open": "0",
+      "closed": "10",
+      "wins": "3",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 241,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-34.589",
+      "bar": "241",
+      "entry": "167.94",
+      "size": "-69.178",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 242,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "3",
+      "closed": "10",
+      "bar": "242",
+      "pos": "0",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 242,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-34.589",
+      "size": "-69.178",
+      "bar": "242",
+      "entry": "167.94",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 243,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "243",
+      "wins": "3",
+      "pos": "0",
+      "open": "0",
+      "losses": "7",
+      "closed": "10"
+    },
+    "result": ""
+  },
+  {
+    "bar": 243,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "profit": "-34.589",
+      "size": "-69.178",
+      "exit": "168.44",
+      "bar": "243"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 244,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "10",
+      "wins": "3",
+      "bar": "244",
+      "open": "0",
+      "pos": "0",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 244,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "exit": "168.44",
+      "bar": "244",
+      "size": "-69.178",
+      "profit": "-34.589"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 245,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "10",
+      "open": "0",
+      "pos": "0",
+      "losses": "7",
+      "wins": "3",
+      "bar": "245"
+    },
+    "result": ""
+  },
+  {
+    "bar": 245,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "-69.178",
+      "entry": "167.94",
+      "exit": "168.44",
+      "bar": "245",
+      "profit": "-34.589"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 246,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "10",
+      "wins": "3",
+      "open": "0",
+      "pos": "0",
+      "bar": "246",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 246,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "246",
+      "size": "-69.178",
+      "profit": "-34.589",
+      "entry": "167.94",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 247,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "closed": "10",
+      "bar": "247",
+      "wins": "3",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 247,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-34.589",
+      "size": "-69.178",
+      "bar": "247",
+      "exit": "168.44",
+      "entry": "167.94"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 248,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "closed": "10",
+      "pos": "0",
+      "open": "0",
+      "bar": "248",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 248,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "profit": "-34.589",
+      "size": "-69.178",
+      "bar": "248",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 249,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "losses": "7",
+      "pos": "0",
+      "closed": "10",
+      "wins": "3",
+      "bar": "249"
+    },
+    "result": ""
+  },
+  {
+    "bar": 249,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-34.589",
+      "size": "-69.178",
+      "exit": "168.44",
+      "entry": "167.94",
+      "bar": "249"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 250,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "250",
+      "closed": "10",
+      "losses": "7",
+      "open": "0",
+      "pos": "0",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 250,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-34.589",
+      "size": "-69.178",
+      "entry": "167.94",
+      "bar": "250",
+      "exit": "168.44"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 251,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "7",
+      "open": "0",
+      "bar": "251",
+      "closed": "10",
+      "wins": "3",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 251,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "251",
+      "exit": "168.44",
+      "entry": "167.94",
+      "profit": "-34.589",
+      "size": "-69.178"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 252,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "bar": "252",
+      "closed": "10",
+      "pos": "0",
+      "wins": "3",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 252,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "167.94",
+      "exit": "168.44",
+      "profit": "-34.589",
+      "size": "-69.178",
+      "bar": "252"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 253,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "closed": "10",
+      "wins": "3",
+      "bar": "253",
+      "losses": "7"
+    },
+    "result": ""
+  },
+  {
+    "bar": 253,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "253",
+      "entry": "167.94",
+      "exit": "168.44",
+      "profit": "-34.589",
+      "size": "-69.178"
+    },
+    "result": "-69.178"
+  },
+  {
+    "bar": 254,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "3",
+      "pos": "0",
+      "losses": "8",
+      "bar": "254",
+      "open": "0",
+      "closed": "11"
+    },
+    "result": ""
+  },
+  {
+    "bar": 254,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "131.71",
+      "exit": "131.21",
+      "size": "87.944",
+      "bar": "254",
+      "profit": "-43.972"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 255,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "pos": "0",
+      "open": "0",
+      "bar": "255",
+      "closed": "11",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 255,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "131.71",
+      "size": "87.944",
+      "profit": "-43.972",
+      "bar": "255",
+      "exit": "131.21"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 256,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "open": "0",
+      "losses": "8",
+      "closed": "11",
+      "bar": "256",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 256,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "size": "87.944",
+      "exit": "131.21",
+      "bar": "256",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 257,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "pos": "0",
+      "wins": "3",
+      "open": "0",
+      "bar": "257",
+      "closed": "11"
+    },
+    "result": ""
+  },
+  {
+    "bar": 257,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "131.71",
+      "exit": "131.21",
+      "profit": "-43.972",
+      "size": "87.944",
+      "bar": "257"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 258,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "11",
+      "wins": "3",
+      "bar": "258",
+      "losses": "8",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 258,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "258",
+      "entry": "131.71",
+      "size": "87.944",
+      "exit": "131.21",
+      "profit": "-43.972"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 259,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "closed": "11",
+      "bar": "259",
+      "wins": "3",
+      "pos": "0",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 259,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "131.21",
+      "profit": "-43.972",
+      "bar": "259",
+      "entry": "131.71",
+      "size": "87.944"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 260,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "wins": "3",
+      "closed": "11",
+      "pos": "0",
+      "bar": "260",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 260,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "131.71",
+      "profit": "-43.972",
+      "bar": "260",
+      "exit": "131.21",
+      "size": "87.944"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 261,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "11",
+      "pos": "0",
+      "open": "0",
+      "losses": "8",
+      "bar": "261",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 261,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "size": "87.944",
+      "bar": "261",
+      "entry": "131.71",
+      "exit": "131.21"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 262,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "bar": "262",
+      "losses": "8",
+      "open": "0",
+      "closed": "11",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 262,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "87.944",
+      "profit": "-43.972",
+      "exit": "131.21",
+      "bar": "262",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 263,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "3",
+      "losses": "8",
+      "pos": "0",
+      "closed": "11",
+      "bar": "263"
+    },
+    "result": ""
+  },
+  {
+    "bar": 263,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "263",
+      "entry": "131.71",
+      "size": "87.944",
+      "profit": "-43.972",
+      "exit": "131.21"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 264,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "264",
+      "pos": "0",
+      "losses": "8",
+      "wins": "3",
+      "closed": "11",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 264,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "264",
+      "entry": "131.71",
+      "exit": "131.21",
+      "profit": "-43.972",
+      "size": "87.944"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 265,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "11",
+      "bar": "265",
+      "pos": "0",
+      "open": "0",
+      "wins": "3",
+      "losses": "8"
+    },
+    "result": ""
+  },
+  {
+    "bar": 265,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "131.21",
+      "profit": "-43.972",
+      "size": "87.944",
+      "bar": "265",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 266,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "266",
+      "pos": "0",
+      "wins": "3",
+      "open": "0",
+      "closed": "11",
+      "losses": "8"
+    },
+    "result": ""
+  },
+  {
+    "bar": 266,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "size": "87.944",
+      "bar": "266",
+      "exit": "131.21",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 267,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "11",
+      "wins": "3",
+      "losses": "8",
+      "bar": "267",
+      "open": "0",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 267,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "131.21",
+      "profit": "-43.972",
+      "size": "87.944",
+      "bar": "267",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 268,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "268",
+      "pos": "0",
+      "closed": "11",
+      "open": "0",
+      "losses": "8",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 268,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "size": "87.944",
+      "exit": "131.21",
+      "bar": "268",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 269,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "wins": "3",
+      "losses": "8",
+      "bar": "269",
+      "closed": "11",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 269,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "entry": "131.71",
+      "size": "87.944",
+      "bar": "269",
+      "exit": "131.21"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 270,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "losses": "8",
+      "bar": "270",
+      "closed": "11",
+      "open": "0",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 270,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "size": "87.944",
+      "profit": "-43.972",
+      "entry": "131.71",
+      "exit": "131.21",
+      "bar": "270"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 271,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "271",
+      "wins": "3",
+      "open": "0",
+      "closed": "11",
+      "losses": "8",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 271,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "131.71",
+      "bar": "271",
+      "size": "87.944",
+      "exit": "131.21",
+      "profit": "-43.972"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 272,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "bar": "272",
+      "pos": "0",
+      "closed": "11",
+      "open": "0",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 272,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "272",
+      "entry": "131.71",
+      "exit": "131.21",
+      "size": "87.944",
+      "profit": "-43.972"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 273,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "pos": "0",
+      "closed": "11",
+      "losses": "8",
+      "open": "0",
+      "bar": "273",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 273,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "273",
+      "exit": "131.21",
+      "size": "87.944",
+      "profit": "-43.972",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 274,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "11",
+      "bar": "274",
+      "open": "0",
+      "losses": "8",
+      "wins": "3",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 274,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "bar": "274",
+      "exit": "131.21",
+      "size": "87.944",
+      "entry": "131.71"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 275,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "275",
+      "open": "0",
+      "pos": "0",
+      "closed": "11",
+      "losses": "8",
+      "wins": "3"
+    },
+    "result": ""
+  },
+  {
+    "bar": 275,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "-43.972",
+      "size": "87.944",
+      "entry": "131.71",
+      "exit": "131.21",
+      "bar": "275"
+    },
+    "result": "87.944"
+  },
+  {
+    "bar": 276,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "closed": "12",
+      "pos": "0",
+      "open": "0",
+      "wins": "4",
+      "losses": "8",
+      "bar": "276"
+    },
+    "result": ""
+  },
+  {
+    "bar": 276,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "129.58",
+      "bar": "276",
+      "profit": "88.368",
+      "size": "-88.368",
+      "entry": "130.58"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 277,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "wins": "4",
+      "closed": "12",
+      "losses": "8",
+      "pos": "0",
+      "bar": "277",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 277,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "profit": "88.368",
+      "exit": "129.58",
+      "size": "-88.368",
+      "bar": "277",
+      "entry": "130.58"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 278,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "closed": "12",
+      "wins": "4",
+      "open": "0",
+      "bar": "278",
+      "pos": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 278,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "130.58",
+      "size": "-88.368",
+      "profit": "88.368",
+      "bar": "278",
+      "exit": "129.58"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 279,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "279",
+      "wins": "4",
+      "pos": "0",
+      "closed": "12",
+      "losses": "8",
+      "open": "0"
+    },
+    "result": ""
+  },
+  {
+    "bar": 279,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "279",
+      "entry": "130.58",
+      "exit": "129.58",
+      "profit": "88.368",
+      "size": "-88.368"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 280,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "open": "0",
+      "pos": "0",
+      "closed": "12",
+      "losses": "8",
+      "wins": "4",
+      "bar": "280"
+    },
+    "result": ""
+  },
+  {
+    "bar": 280,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "exit": "129.58",
+      "profit": "88.368",
+      "entry": "130.58",
+      "size": "-88.368",
+      "bar": "280"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 281,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "losses": "8",
+      "open": "0",
+      "bar": "281",
+      "pos": "0",
+      "wins": "4",
+      "closed": "12"
+    },
+    "result": ""
+  },
+  {
+    "bar": 281,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "entry": "130.58",
+      "exit": "129.58",
+      "profit": "88.368",
+      "size": "-88.368",
+      "bar": "281"
+    },
+    "result": "-88.368"
+  },
+  {
+    "bar": 282,
+    "category": "strategy",
+    "func": "state",
+    "params": {
+      "bar": "282",
+      "wins": "4",
+      "losses": "8",
+      "open": "0",
+      "pos": "0",
+      "closed": "12"
+    },
+    "result": ""
+  },
+  {
+    "bar": 282,
+    "category": "strategy",
+    "func": "closedtrade",
+    "params": {
+      "bar": "282",
+      "profit": "88.368",
+      "entry": "130.58",
+      "size": "-88.368",
+      "exit": "129.58"
+    },
+    "result": "-88.368"
+  }
+]
