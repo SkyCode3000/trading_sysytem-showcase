@@ -1,0 +1,541 @@
+[TEST] cat=strategy func=state bar=0 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=1 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=2 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=3 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=4 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=5 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=6 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=7 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=8 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=9 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=10 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=11 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=12 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=13 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=14 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=15 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=16 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=17 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=18 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=19 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=20 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=21 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=22 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=23 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=24 pos=0 open=0 closed=0 wins=0 losses=0
+[TEST] cat=strategy func=state bar=25 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=25 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=26 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=26 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=27 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=27 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=28 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=28 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=29 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=29 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=30 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=30 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=31 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=31 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=32 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=32 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=33 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=33 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=34 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=34 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=35 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=35 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=36 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=36 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=37 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=37 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=38 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=38 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=39 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=39 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=40 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=40 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=41 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=41 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=42 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=42 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=43 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=43 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=44 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=44 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=45 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=45 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=46 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=46 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=47 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=47 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=48 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=48 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=49 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=49 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=50 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=50 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=51 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=51 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=52 pos=0 open=0 closed=1 wins=1 losses=0
+[TEST] cat=strategy func=closedtrade bar=52 entry=4.25 exit=5.25 profit=2,352.941 size=2,352.941
+[TEST] cat=strategy func=state bar=53 pos=0 open=0 closed=2 wins=2 losses=0
+[TEST] cat=strategy func=closedtrade bar=53 entry=53.53 exit=52.53 profit=230.766 size=-230.766
+[TEST] cat=strategy func=state bar=54 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=54 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=55 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=55 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=56 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=56 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=57 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=57 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=58 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=58 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=59 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=59 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=60 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=60 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=61 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=61 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=62 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=62 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=63 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=63 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=64 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=64 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=65 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=65 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=66 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=66 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=67 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=67 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=68 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=68 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=69 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=69 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=70 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=70 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=71 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=71 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=72 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=72 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=73 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=73 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=74 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=74 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=75 pos=0 open=0 closed=3 wins=2 losses=1
+[TEST] cat=strategy func=closedtrade bar=75 entry=72.78 exit=72.28 profit=-86.45 size=172.9
+[TEST] cat=strategy func=state bar=76 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=76 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=77 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=77 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=78 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=78 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=79 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=79 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=80 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=80 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=81 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=81 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=82 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=82 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=83 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=83 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=84 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=84 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=85 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=85 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=86 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=86 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=87 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=87 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=88 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=88 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=89 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=89 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=90 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=90 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=91 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=91 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=92 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=92 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=93 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=93 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=94 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=94 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=95 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=95 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=96 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=96 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=97 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=97 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=98 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=98 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=99 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=99 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=100 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=100 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=101 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=101 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=102 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=102 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=103 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=103 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=104 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=104 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=105 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=105 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=106 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=106 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=107 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=107 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=108 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=108 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=109 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=109 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=110 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=110 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=111 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=111 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=112 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=112 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=113 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=113 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=114 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=114 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=115 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=115 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=116 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=116 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=117 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=117 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=118 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=118 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=119 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=119 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=120 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=120 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=121 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=121 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=122 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=122 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=123 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=123 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=124 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=124 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=125 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=125 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=126 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=126 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=127 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=127 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=128 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=128 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=129 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=129 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=130 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=130 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=131 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=131 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=132 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=132 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=133 pos=0 open=0 closed=4 wins=2 losses=2
+[TEST] cat=strategy func=closedtrade bar=133 entry=99.78 exit=100.28 profit=-62.624 size=-125.248
+[TEST] cat=strategy func=state bar=134 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=134 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=135 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=135 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=136 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=136 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=137 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=137 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=138 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=138 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=139 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=139 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=140 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=140 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=141 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=141 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=142 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=142 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=143 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=143 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=144 pos=0 open=0 closed=5 wins=2 losses=3
+[TEST] cat=strategy func=closedtrade bar=144 entry=20.97 exit=20.47 profit=-296.486 size=592.972
+[TEST] cat=strategy func=state bar=145 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=145 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=146 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=146 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=147 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=147 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=148 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=148 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=149 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=149 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=150 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=150 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=151 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=151 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=152 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=152 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=153 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=153 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=154 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=154 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=155 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=155 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=156 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=156 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=157 pos=0 open=0 closed=6 wins=2 losses=4
+[TEST] cat=strategy func=closedtrade bar=157 entry=19.61 exit=20.11 profit=-309.488 size=-618.977
+[TEST] cat=strategy func=state bar=158 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=158 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=159 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=159 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=160 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=160 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=161 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=161 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=162 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=162 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=163 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=163 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=164 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=164 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=165 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=165 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=166 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=166 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=167 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=167 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=168 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=168 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=169 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=169 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=170 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=170 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=171 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=171 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=172 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=172 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=173 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=173 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=174 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=174 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=175 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=175 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=176 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=176 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=177 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=177 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=178 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=178 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=179 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=179 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=180 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=180 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=181 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=181 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=182 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=182 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=183 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=183 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=184 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=184 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=185 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=185 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=186 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=186 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=187 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=187 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=188 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=188 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=189 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=189 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=190 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=190 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=191 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=191 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=192 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=192 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=193 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=193 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=194 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=194 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=195 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=195 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=196 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=196 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=197 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=197 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=198 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=198 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=199 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=199 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=200 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=200 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=201 pos=0 open=0 closed=7 wins=2 losses=5
+[TEST] cat=strategy func=closedtrade bar=201 entry=21.77 exit=21.27 profit=-271.673 size=543.346
+[TEST] cat=strategy func=state bar=202 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=202 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=203 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=203 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=204 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=204 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=205 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=205 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=206 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=206 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=207 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=207 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=208 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=208 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=209 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=209 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=210 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=210 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=211 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=211 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=212 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=212 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=213 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=213 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=214 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=214 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=215 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=215 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=216 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=216 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=217 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=217 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=218 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=218 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=219 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=219 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=220 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=220 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=221 pos=0 open=0 closed=8 wins=3 losses=5
+[TEST] cat=strategy func=closedtrade bar=221 entry=128.69 exit=127.69 profit=89.804 size=-89.804
+[TEST] cat=strategy func=state bar=222 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=222 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=223 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=223 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=224 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=224 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=225 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=225 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=226 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=226 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=227 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=227 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=228 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=228 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=229 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=229 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=230 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=230 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=231 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=231 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=232 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=232 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=233 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=233 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=234 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=234 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=235 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=235 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=236 pos=0 open=0 closed=9 wins=3 losses=6
+[TEST] cat=strategy func=closedtrade bar=236 entry=210.07 exit=209.57 profit=-27.721 size=55.442
+[TEST] cat=strategy func=state bar=237 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=237 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=238 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=238 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=239 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=239 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=240 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=240 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=241 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=241 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=242 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=242 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=243 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=243 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=244 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=244 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=245 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=245 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=246 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=246 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=247 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=247 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=248 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=248 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=249 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=249 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=250 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=250 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=251 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=251 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=252 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=252 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=253 pos=0 open=0 closed=10 wins=3 losses=7
+[TEST] cat=strategy func=closedtrade bar=253 entry=167.94 exit=168.44 profit=-34.593 size=-69.185
+[TEST] cat=strategy func=state bar=254 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=254 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=255 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=255 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=256 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=256 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=257 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=257 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=258 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=258 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=259 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=259 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=260 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=260 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=261 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=261 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=262 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=262 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=263 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=263 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=264 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=264 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=265 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=265 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=266 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=266 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=267 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=267 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=268 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=268 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=269 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=269 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=270 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=270 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=271 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=271 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=272 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=272 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=273 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=273 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=274 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=274 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=275 pos=0 open=0 closed=11 wins=3 losses=8
+[TEST] cat=strategy func=closedtrade bar=275 entry=131.71 exit=131.21 profit=-43.977 size=87.954
+[TEST] cat=strategy func=state bar=276 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=276 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=277 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=277 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=278 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=278 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=279 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=279 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=280 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=280 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=281 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=281 entry=130.58 exit=129.58 profit=88.378 size=-88.378
+[TEST] cat=strategy func=state bar=282 pos=0 open=0 closed=12 wins=4 losses=8
+[TEST] cat=strategy func=closedtrade bar=282 entry=130.58 exit=129.58 profit=88.378 size=-88.378
