@@ -1,119 +1,119 @@
-[TEST] cat=chart func=label bar=0 x=na y=na text=
+[TEST] cat=chart func=label bar=0 x=na y=na text=na
 [TEST] cat=chart func=line bar=0 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=0 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=0 time=1597017600000 index=0 price=4.1387
 [TEST] cat=chart func=values bar=0 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=1 x=na y=na text=
+[TEST] cat=chart func=label bar=1 x=na y=na text=na
 [TEST] cat=chart func=line bar=1 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=1 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=1 time=1597622400000 index=1 price=3.7092
 [TEST] cat=chart func=values bar=1 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=2 x=na y=na text=
+[TEST] cat=chart func=label bar=2 x=na y=na text=na
 [TEST] cat=chart func=line bar=2 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=2 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=2 time=1598227200000 index=2 price=4.7117
 [TEST] cat=chart func=values bar=2 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=3 x=na y=na text=
+[TEST] cat=chart func=label bar=3 x=na y=na text=na
 [TEST] cat=chart func=line bar=3 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=3 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=3 time=1598832000000 index=3 price=4.9475
 [TEST] cat=chart func=values bar=3 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=4 x=na y=na text=
+[TEST] cat=chart func=label bar=4 x=na y=na text=na
 [TEST] cat=chart func=line bar=4 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=4 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=4 time=1599436800000 index=4 price=3.8838
 [TEST] cat=chart func=values bar=4 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=5 x=na y=na text=
+[TEST] cat=chart func=label bar=5 x=na y=na text=na
 [TEST] cat=chart func=line bar=5 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=5 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=5 time=1600041600000 index=5 price=3.5393
 [TEST] cat=chart func=values bar=5 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=6 x=na y=na text=
+[TEST] cat=chart func=label bar=6 x=na y=na text=na
 [TEST] cat=chart func=line bar=6 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=6 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=6 time=1600646400000 index=6 price=3.2766
 [TEST] cat=chart func=values bar=6 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=7 x=na y=na text=
+[TEST] cat=chart func=label bar=7 x=na y=na text=na
 [TEST] cat=chart func=line bar=7 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=7 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=7 time=1601251200000 index=7 price=3.2109
 [TEST] cat=chart func=values bar=7 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=8 x=na y=na text=
+[TEST] cat=chart func=label bar=8 x=na y=na text=na
 [TEST] cat=chart func=line bar=8 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=8 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=8 time=1601856000000 index=8 price=2.683
 [TEST] cat=chart func=values bar=8 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=9 x=na y=na text=
+[TEST] cat=chart func=label bar=9 x=na y=na text=na
 [TEST] cat=chart func=line bar=9 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=9 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=9 time=1602460800000 index=9 price=2.7044
 [TEST] cat=chart func=values bar=9 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=10 x=na y=na text=
+[TEST] cat=chart func=label bar=10 x=na y=na text=na
 [TEST] cat=chart func=line bar=10 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=10 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=10 time=1603065600000 index=10 price=2.2148
 [TEST] cat=chart func=values bar=10 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=11 x=na y=na text=
+[TEST] cat=chart func=label bar=11 x=na y=na text=na
 [TEST] cat=chart func=line bar=11 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=11 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=11 time=1603670400000 index=11 price=1.8685
 [TEST] cat=chart func=values bar=11 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=12 x=na y=na text=
+[TEST] cat=chart func=label bar=12 x=na y=na text=na
 [TEST] cat=chart func=line bar=12 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=12 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=12 time=1604275200000 index=12 price=2.4975
 [TEST] cat=chart func=values bar=12 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=13 x=na y=na text=
+[TEST] cat=chart func=label bar=13 x=na y=na text=na
 [TEST] cat=chart func=line bar=13 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=13 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=13 time=1604880000000 index=13 price=2.3257
 [TEST] cat=chart func=values bar=13 highest20=na lowest20=na rsi=na
-[TEST] cat=chart func=label bar=14 x=na y=na text=
+[TEST] cat=chart func=label bar=14 x=na y=na text=na
 [TEST] cat=chart func=line bar=14 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=14 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=14 time=1605484800000 index=14 price=2.51
 [TEST] cat=chart func=values bar=14 highest20=na lowest20=na rsi=39.4053063392
-[TEST] cat=chart func=label bar=15 x=na y=na text=
+[TEST] cat=chart func=label bar=15 x=na y=na text=na
 [TEST] cat=chart func=line bar=15 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=15 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=15 time=1606089600000 index=15 price=2.49
 [TEST] cat=chart func=values bar=15 highest20=na lowest20=na rsi=37.7608003707
-[TEST] cat=chart func=label bar=16 x=na y=na text=
+[TEST] cat=chart func=label bar=16 x=na y=na text=na
 [TEST] cat=chart func=line bar=16 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=16 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=16 time=1606694400000 index=16 price=2.2279
 [TEST] cat=chart func=values bar=16 highest20=na lowest20=na rsi=37.3006907415
-[TEST] cat=chart func=label bar=17 x=na y=na text=
+[TEST] cat=chart func=label bar=17 x=na y=na text=na
 [TEST] cat=chart func=line bar=17 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=17 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=17 time=1607299200000 index=17 price=1.899
 [TEST] cat=chart func=values bar=17 highest20=na lowest20=na rsi=35.2964982116
-[TEST] cat=chart func=label bar=18 x=na y=na text=
+[TEST] cat=chart func=label bar=18 x=na y=na text=na
 [TEST] cat=chart func=line bar=18 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=18 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=18 time=1607904000000 index=18 price=1.8064
 [TEST] cat=chart func=values bar=18 highest20=na lowest20=na rsi=35.2484902027
-[TEST] cat=chart func=label bar=19 x=na y=na text=
+[TEST] cat=chart func=label bar=19 x=na y=na text=na
 [TEST] cat=chart func=line bar=19 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=19 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=19 time=1608508800000 index=19 price=1.62
 [TEST] cat=chart func=values bar=19 highest20=4.9475 lowest20=1.0301 rsi=33.3269162721
-[TEST] cat=chart func=label bar=20 x=na y=na text=
+[TEST] cat=chart func=label bar=20 x=na y=na text=na
 [TEST] cat=chart func=line bar=20 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=20 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=20 time=1609113600000 index=20 price=2.38
 [TEST] cat=chart func=values bar=20 highest20=4.9475 lowest20=1.0301 rsi=44.3253409188
-[TEST] cat=chart func=label bar=21 x=na y=na text=
+[TEST] cat=chart func=label bar=21 x=na y=na text=na
 [TEST] cat=chart func=line bar=21 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=21 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=21 time=1609718400000 index=21 price=3.8
 [TEST] cat=chart func=values bar=21 highest20=4.9475 lowest20=1.0301 rsi=55.7542567878
-[TEST] cat=chart func=label bar=22 x=na y=na text=
+[TEST] cat=chart func=label bar=22 x=na y=na text=na
 [TEST] cat=chart func=line bar=22 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=22 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=22 time=1610323200000 index=22 price=3.9876
 [TEST] cat=chart func=values bar=22 highest20=4.9475 lowest20=1.0301 rsi=58.4822789507
-[TEST] cat=chart func=label bar=23 x=na y=na text=
+[TEST] cat=chart func=label bar=23 x=na y=na text=na
 [TEST] cat=chart func=line bar=23 x1=na y1=na x2=na y2=na
 [TEST] cat=chart func=box bar=23 left=na top=na right=na bottom=na
 [TEST] cat=chart func=point bar=23 time=1610928000000 index=23 price=4.17
