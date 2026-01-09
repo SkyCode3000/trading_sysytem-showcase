@@ -1,0 +1,1415 @@
+[TEST] cat=chart func=label bar=0 x=na y=na text=
+[TEST] cat=chart func=line bar=0 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=0 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=0 time=1597017600000 index=0 price=4.1387
+[TEST] cat=chart func=values bar=0 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=1 x=na y=na text=
+[TEST] cat=chart func=line bar=1 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=1 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=1 time=1597622400000 index=1 price=3.7092
+[TEST] cat=chart func=values bar=1 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=2 x=na y=na text=
+[TEST] cat=chart func=line bar=2 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=2 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=2 time=1598227200000 index=2 price=4.7117
+[TEST] cat=chart func=values bar=2 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=3 x=na y=na text=
+[TEST] cat=chart func=line bar=3 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=3 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=3 time=1598832000000 index=3 price=4.9475
+[TEST] cat=chart func=values bar=3 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=4 x=na y=na text=
+[TEST] cat=chart func=line bar=4 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=4 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=4 time=1599436800000 index=4 price=3.8838
+[TEST] cat=chart func=values bar=4 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=5 x=na y=na text=
+[TEST] cat=chart func=line bar=5 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=5 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=5 time=1600041600000 index=5 price=3.5393
+[TEST] cat=chart func=values bar=5 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=6 x=na y=na text=
+[TEST] cat=chart func=line bar=6 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=6 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=6 time=1600646400000 index=6 price=3.2766
+[TEST] cat=chart func=values bar=6 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=7 x=na y=na text=
+[TEST] cat=chart func=line bar=7 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=7 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=7 time=1601251200000 index=7 price=3.2109
+[TEST] cat=chart func=values bar=7 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=8 x=na y=na text=
+[TEST] cat=chart func=line bar=8 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=8 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=8 time=1601856000000 index=8 price=2.683
+[TEST] cat=chart func=values bar=8 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=9 x=na y=na text=
+[TEST] cat=chart func=line bar=9 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=9 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=9 time=1602460800000 index=9 price=2.7044
+[TEST] cat=chart func=values bar=9 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=10 x=na y=na text=
+[TEST] cat=chart func=line bar=10 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=10 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=10 time=1603065600000 index=10 price=2.2148
+[TEST] cat=chart func=values bar=10 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=11 x=na y=na text=
+[TEST] cat=chart func=line bar=11 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=11 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=11 time=1603670400000 index=11 price=1.8685
+[TEST] cat=chart func=values bar=11 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=12 x=na y=na text=
+[TEST] cat=chart func=line bar=12 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=12 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=12 time=1604275200000 index=12 price=2.4975
+[TEST] cat=chart func=values bar=12 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=13 x=na y=na text=
+[TEST] cat=chart func=line bar=13 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=13 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=13 time=1604880000000 index=13 price=2.3257
+[TEST] cat=chart func=values bar=13 highest20=na lowest20=na rsi=na
+[TEST] cat=chart func=label bar=14 x=na y=na text=
+[TEST] cat=chart func=line bar=14 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=14 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=14 time=1605484800000 index=14 price=2.51
+[TEST] cat=chart func=values bar=14 highest20=na lowest20=na rsi=39.4053063392
+[TEST] cat=chart func=label bar=15 x=na y=na text=
+[TEST] cat=chart func=line bar=15 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=15 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=15 time=1606089600000 index=15 price=2.49
+[TEST] cat=chart func=values bar=15 highest20=na lowest20=na rsi=37.7608003707
+[TEST] cat=chart func=label bar=16 x=na y=na text=
+[TEST] cat=chart func=line bar=16 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=16 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=16 time=1606694400000 index=16 price=2.2279
+[TEST] cat=chart func=values bar=16 highest20=na lowest20=na rsi=37.3006907415
+[TEST] cat=chart func=label bar=17 x=na y=na text=
+[TEST] cat=chart func=line bar=17 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=17 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=17 time=1607299200000 index=17 price=1.899
+[TEST] cat=chart func=values bar=17 highest20=na lowest20=na rsi=35.2964982116
+[TEST] cat=chart func=label bar=18 x=na y=na text=
+[TEST] cat=chart func=line bar=18 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=18 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=18 time=1607904000000 index=18 price=1.8064
+[TEST] cat=chart func=values bar=18 highest20=na lowest20=na rsi=35.2484902027
+[TEST] cat=chart func=label bar=19 x=na y=na text=
+[TEST] cat=chart func=line bar=19 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=19 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=19 time=1608508800000 index=19 price=1.62
+[TEST] cat=chart func=values bar=19 highest20=4.9475 lowest20=1.0301 rsi=33.3269162721
+[TEST] cat=chart func=label bar=20 x=na y=na text=
+[TEST] cat=chart func=line bar=20 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=20 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=20 time=1609113600000 index=20 price=2.38
+[TEST] cat=chart func=values bar=20 highest20=4.9475 lowest20=1.0301 rsi=44.3253409188
+[TEST] cat=chart func=label bar=21 x=na y=na text=
+[TEST] cat=chart func=line bar=21 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=21 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=21 time=1609718400000 index=21 price=3.8
+[TEST] cat=chart func=values bar=21 highest20=4.9475 lowest20=1.0301 rsi=55.7542567878
+[TEST] cat=chart func=label bar=22 x=na y=na text=
+[TEST] cat=chart func=line bar=22 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=22 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=22 time=1610323200000 index=22 price=3.9876
+[TEST] cat=chart func=values bar=22 highest20=4.9475 lowest20=1.0301 rsi=58.4822789507
+[TEST] cat=chart func=label bar=23 x=na y=na text=
+[TEST] cat=chart func=line bar=23 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=23 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=23 time=1610928000000 index=23 price=4.17
+[TEST] cat=chart func=values bar=23 highest20=4.17 lowest20=1.0301 rsi=56.5060064804
+[TEST] cat=chart func=label bar=24 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=24 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=24 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=24 time=1611532800000 index=24 price=4.805
+[TEST] cat=chart func=values bar=24 highest20=4.805 lowest20=1.0301 rsi=60.9653961372
+[TEST] cat=chart func=label bar=25 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=25 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=25 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=25 time=1612137600000 index=25 price=7.1438
+[TEST] cat=chart func=values bar=25 highest20=7.1438 lowest20=1.0301 rsi=72.7444591355
+[TEST] cat=chart func=label bar=26 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=26 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=26 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=26 time=1612742400000 index=26 price=9.93
+[TEST] cat=chart func=values bar=26 highest20=9.93 lowest20=1.0301 rsi=78.5090536877
+[TEST] cat=chart func=label bar=27 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=27 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=27 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=27 time=1613347200000 index=27 price=11.85
+[TEST] cat=chart func=values bar=27 highest20=11.85 lowest20=1.0301 rsi=83.0284130733
+[TEST] cat=chart func=label bar=28 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=28 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=28 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=28 time=1613952000000 index=28 price=18.2052
+[TEST] cat=chart func=values bar=28 highest20=18.2052 lowest20=1.0301 rsi=85.7769885366
+[TEST] cat=chart func=label bar=29 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=29 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=29 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=29 time=1614556800000 index=29 price=15.5469
+[TEST] cat=chart func=values bar=29 highest20=18.2052 lowest20=1.0301 rsi=86.6214825778
+[TEST] cat=chart func=label bar=30 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=30 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=30 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=30 time=1615161600000 index=30 price=16.5
+[TEST] cat=chart func=values bar=30 highest20=18.2052 lowest20=1.0301 rsi=87.3361207554
+[TEST] cat=chart func=label bar=31 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=31 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=31 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=31 time=1615766400000 index=31 price=14.9793
+[TEST] cat=chart func=values bar=31 highest20=18.2052 lowest20=1.0301 rsi=86.3833736532
+[TEST] cat=chart func=label bar=32 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=32 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=32 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=32 time=1616371200000 index=32 price=19.38
+[TEST] cat=chart func=values bar=32 highest20=19.38 lowest20=1.0301 rsi=89.9518680814
+[TEST] cat=chart func=label bar=33 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=33 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=33 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=33 time=1616976000000 index=33 price=25.5309
+[TEST] cat=chart func=values bar=33 highest20=25.5309 lowest20=1.0301 rsi=92.9852651212
+[TEST] cat=chart func=label bar=34 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=34 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=34 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=34 time=1617580800000 index=34 price=29
+[TEST] cat=chart func=values bar=34 highest20=29 lowest20=1.0301 rsi=94.3064289696
+[TEST] cat=chart func=label bar=35 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=35 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=35 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=35 time=1618185600000 index=35 price=32.99
+[TEST] cat=chart func=values bar=35 highest20=32.99 lowest20=1.0301 rsi=95.3450652827
+[TEST] cat=chart func=label bar=36 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=36 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=36 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=36 time=1618790400000 index=36 price=48.644
+[TEST] cat=chart func=values bar=36 highest20=48.644 lowest20=1.0301 rsi=97.1961675381
+[TEST] cat=chart func=label bar=37 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=37 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=37 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=37 time=1619395200000 index=37 price=49.99
+[TEST] cat=chart func=values bar=37 highest20=49.99 lowest20=1.0301 rsi=95.8129225618
+[TEST] cat=chart func=label bar=38 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=38 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=38 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=38 time=1620000000000 index=38 price=49
+[TEST] cat=chart func=values bar=38 highest20=49.99 lowest20=1.0301 rsi=88.9259947252
+[TEST] cat=chart func=label bar=39 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=39 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=39 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=39 time=1620604800000 index=39 price=52.6
+[TEST] cat=chart func=values bar=39 highest20=52.6 lowest20=1.2867 rsi=89.7080851765
+[TEST] cat=chart func=label bar=40 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=40 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=40 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=40 time=1621209600000 index=40 price=58.38
+[TEST] cat=chart func=values bar=40 highest20=58.38 lowest20=1.86 rsi=53.6062511341
+[TEST] cat=chart func=label bar=41 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=41 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=41 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=41 time=1621814400000 index=41 price=37.25
+[TEST] cat=chart func=values bar=41 highest20=58.38 lowest20=2.5295 rsi=56.9910524801
+[TEST] cat=chart func=label bar=42 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=42 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=42 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=42 time=1622419200000 index=42 price=43.4
+[TEST] cat=chart func=values bar=42 highest20=58.38 lowest20=2.5295 rsi=65.9750217567
+[TEST] cat=chart func=label bar=43 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=43 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=43 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=43 time=1623024000000 index=43 price=44.2
+[TEST] cat=chart func=values bar=43 highest20=58.38 lowest20=3.4398 rsi=62.3698078508
+[TEST] cat=chart func=label bar=44 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=44 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=44 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=44 time=1623628800000 index=44 price=41.75
+[TEST] cat=chart func=values bar=44 highest20=58.38 lowest20=4.1075 rsi=58.9502416161
+[TEST] cat=chart func=label bar=45 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=45 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=45 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=45 time=1624233600000 index=45 price=35.499
+[TEST] cat=chart func=values bar=45 highest20=58.38 lowest20=6.4554 rsi=55.7437957083
+[TEST] cat=chart func=label bar=46 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=46 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=46 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=46 time=1624838400000 index=46 price=36
+[TEST] cat=chart func=values bar=46 highest20=58.38 lowest20=7.5182 rsi=57.509038065
+[TEST] cat=chart func=label bar=47 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=47 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=47 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=47 time=1625443200000 index=47 price=38.1
+[TEST] cat=chart func=values bar=47 highest20=58.38 lowest20=9.1 rsi=55.4134240796
+[TEST] cat=chart func=label bar=48 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=48 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=48 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=48 time=1626048000000 index=48 price=32.696
+[TEST] cat=chart func=values bar=48 highest20=58.38 lowest20=11.9 rsi=50.236773025
+[TEST] cat=chart func=label bar=49 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=49 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=49 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=49 time=1626652800000 index=49 price=29.548
+[TEST] cat=chart func=values bar=49 highest20=58.38 lowest20=12.3043 rsi=51.6280698397
+[TEST] cat=chart func=label bar=50 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=50 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=50 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=50 time=1627257600000 index=50 price=37.004
+[TEST] cat=chart func=values bar=50 highest20=58.38 lowest20=12.3043 rsi=56.5436033645
+[TEST] cat=chart func=label bar=51 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=51 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=51 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=51 time=1627862400000 index=51 price=40.5
+[TEST] cat=chart func=values bar=51 highest20=58.38 lowest20=12.3043 rsi=59.1750171909
+[TEST] cat=chart func=label bar=52 x=24 y=4.805 text=▲ Cross Up
+[TEST] cat=chart func=line bar=52 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=52 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=52 time=1628467200000 index=52 price=54.8
+[TEST] cat=chart func=values bar=52 highest20=58.38 lowest20=17.6439 rsi=68.5274918727
+[TEST] cat=chart func=label bar=53 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=53 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=53 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=53 time=1629072000000 index=53 price=82
+[TEST] cat=chart func=values bar=53 highest20=82 lowest20=19.117 rsi=75.7708620301
+[TEST] cat=chart func=label bar=54 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=54 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=54 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=54 time=1629676800000 index=54 price=97.82
+[TEST] cat=chart func=values bar=54 highest20=97.82 lowest20=19.117 rsi=81.0165487514
+[TEST] cat=chart func=label bar=55 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=55 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=55 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=55 time=1630281600000 index=55 price=150.6
+[TEST] cat=chart func=values bar=55 highest20=150.6 lowest20=19.117 rsi=87.5037315868
+[TEST] cat=chart func=label bar=56 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=56 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=56 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=56 time=1630886400000 index=56 price=216
+[TEST] cat=chart func=values bar=56 highest20=216 lowest20=19.117 rsi=89.9930487715
+[TEST] cat=chart func=label bar=57 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=57 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=57 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=57 time=1631491200000 index=57 price=175
+[TEST] cat=chart func=values bar=57 highest20=216 lowest20=19.117 rsi=78.731251269
+[TEST] cat=chart func=label bar=58 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=58 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=58 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=58 time=1632096000000 index=58 price=153.43
+[TEST] cat=chart func=values bar=58 highest20=216 lowest20=19.117 rsi=71.110831107
+[TEST] cat=chart func=label bar=59 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=59 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=59 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=59 time=1632700800000 index=59 price=177.79
+[TEST] cat=chart func=values bar=59 highest20=216 lowest20=19.117 rsi=76.4620793152
+[TEST] cat=chart func=label bar=60 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=60 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=60 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=60 time=1633305600000 index=60 price=173.34
+[TEST] cat=chart func=values bar=60 highest20=216 lowest20=20.187 rsi=67.3167394469
+[TEST] cat=chart func=label bar=61 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=61 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=61 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=61 time=1633910400000 index=61 price=167.65
+[TEST] cat=chart func=values bar=61 highest20=216 lowest20=20.187 rsi=69.273088126
+[TEST] cat=chart func=label bar=62 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=62 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=62 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=62 time=1634515200000 index=62 price=215.1
+[TEST] cat=chart func=values bar=62 highest20=216 lowest20=20.187 rsi=74.7205475286
+[TEST] cat=chart func=label bar=63 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=63 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=63 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=63 time=1635120000000 index=63 price=218.93
+[TEST] cat=chart func=values bar=63 highest20=218.93 lowest20=20.187 rsi=74.7606849374
+[TEST] cat=chart func=label bar=64 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=64 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=64 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=64 time=1635724800000 index=64 price=259.9
+[TEST] cat=chart func=values bar=64 highest20=259.9 lowest20=20.187 rsi=79.4892540457
+[TEST] cat=chart func=label bar=65 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=65 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=65 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=65 time=1636329600000 index=65 price=253.3
+[TEST] cat=chart func=values bar=65 highest20=259.9 lowest20=22.1 rsi=75.9063587736
+[TEST] cat=chart func=label bar=66 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=66 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=66 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=66 time=1636934400000 index=66 price=246.36
+[TEST] cat=chart func=values bar=66 highest20=259.9 lowest20=22.1 rsi=73.2866284303
+[TEST] cat=chart func=label bar=67 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=67 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=67 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=67 time=1637539200000 index=67 price=231.99
+[TEST] cat=chart func=values bar=67 highest20=259.9 lowest20=22.1 rsi=64.494342056
+[TEST] cat=chart func=label bar=68 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=68 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=68 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=68 time=1638144000000 index=68 price=243.12
+[TEST] cat=chart func=values bar=68 highest20=259.9 lowest20=22.1 rsi=63.3255356106
+[TEST] cat=chart func=label bar=69 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=69 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=69 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=69 time=1638748800000 index=69 price=204.1
+[TEST] cat=chart func=values bar=69 highest20=259.9 lowest20=26.893 rsi=57.1397081141
+[TEST] cat=chart func=label bar=70 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=70 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=70 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=70 time=1639353600000 index=70 price=189.43
+[TEST] cat=chart func=values bar=70 highest20=259.9 lowest20=32.327 rsi=58.4583096837
+[TEST] cat=chart func=label bar=71 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=71 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=71 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=71 time=1639958400000 index=71 price=200.59
+[TEST] cat=chart func=values bar=71 highest20=259.9 lowest20=36.351 rsi=61.6450220755
+[TEST] cat=chart func=label bar=72 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=72 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=72 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=72 time=1640563200000 index=72 price=204.75
+[TEST] cat=chart func=values bar=72 highest20=259.9 lowest20=52.269 rsi=56.0841170379
+[TEST] cat=chart func=label bar=73 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=73 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=73 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=73 time=1641168000000 index=73 price=176.49
+[TEST] cat=chart func=values bar=73 highest20=259.9 lowest20=66.03 rsi=48.3133360917
+[TEST] cat=chart func=label bar=74 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=74 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=74 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=74 time=1641772800000 index=74 price=157.8
+[TEST] cat=chart func=values bar=74 highest20=259.9 lowest20=93.58 rsi=49.822162304
+[TEST] cat=chart func=label bar=75 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=75 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=75 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=75 time=1642377600000 index=75 price=148.29
+[TEST] cat=chart func=values bar=75 highest20=259.9 lowest20=87.73 rsi=41.1199116094
+[TEST] cat=chart func=label bar=76 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=76 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=76 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=76 time=1642982400000 index=76 price=104.43
+[TEST] cat=chart func=values bar=76 highest20=259.9 lowest20=80.83 rsi=40.1041753625
+[TEST] cat=chart func=label bar=77 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=77 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=77 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=77 time=1643587200000 index=77 price=118.6
+[TEST] cat=chart func=values bar=77 highest20=259.9 lowest20=80.83 rsi=45.0565126511
+[TEST] cat=chart func=label bar=78 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=78 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=78 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=78 time=1644192000000 index=78 price=121.93
+[TEST] cat=chart func=values bar=78 highest20=259.9 lowest20=80.83 rsi=41.3050110418
+[TEST] cat=chart func=label bar=79 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=79 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=79 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=79 time=1644796800000 index=79 price=105.77
+[TEST] cat=chart func=values bar=79 highest20=259.9 lowest20=80.83 rsi=40.9562700697
+[TEST] cat=chart func=label bar=80 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=80 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=80 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=80 time=1645401600000 index=80 price=96.14
+[TEST] cat=chart func=values bar=80 highest20=259.9 lowest20=75.35 rsi=40.0852901843
+[TEST] cat=chart func=label bar=81 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=81 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=81 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=81 time=1646006400000 index=81 price=106.43
+[TEST] cat=chart func=values bar=81 highest20=259.9 lowest20=75.35 rsi=39.895016319
+[TEST] cat=chart func=label bar=82 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=82 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=82 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=82 time=1646611200000 index=82 price=89.92
+[TEST] cat=chart func=values bar=82 highest20=259.9 lowest20=75.35 rsi=38.8022123539
+[TEST] cat=chart func=label bar=83 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=83 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=83 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=83 time=1647216000000 index=83 price=94.55
+[TEST] cat=chart func=values bar=83 highest20=259.9 lowest20=75.35 rsi=41.7139763463
+[TEST] cat=chart func=label bar=84 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=84 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=84 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=84 time=1647820800000 index=84 price=107.46
+[TEST] cat=chart func=values bar=84 highest20=253.3 lowest20=75.35 rsi=46.7917938032
+[TEST] cat=chart func=label bar=85 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=85 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=85 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=85 time=1648425600000 index=85 price=143.51
+[TEST] cat=chart func=values bar=85 highest20=246.36 lowest20=75.35 rsi=53.8158850188
+[TEST] cat=chart func=label bar=86 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=86 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=86 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=86 time=1649030400000 index=86 price=138.29
+[TEST] cat=chart func=values bar=86 highest20=243.12 lowest20=75.35 rsi=47.9224339931
+[TEST] cat=chart func=label bar=87 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=87 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=87 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=87 time=1649635200000 index=87 price=111.94
+[TEST] cat=chart func=values bar=87 highest20=243.12 lowest20=75.35 rsi=45.6465502736
+[TEST] cat=chart func=label bar=88 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=88 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=88 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=88 time=1650240000000 index=88 price=110.9
+[TEST] cat=chart func=values bar=88 highest20=204.75 lowest20=75.35 rsi=45.4507101175
+[TEST] cat=chart func=label bar=89 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=89 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=89 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=89 time=1650844800000 index=89 price=101.98
+[TEST] cat=chart func=values bar=89 highest20=204.75 lowest20=75.35 rsi=43.3705857552
+[TEST] cat=chart func=label bar=90 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=90 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=90 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=90 time=1651449600000 index=90 price=95.25
+[TEST] cat=chart func=values bar=90 highest20=204.75 lowest20=73.69 rsi=40.3897557859
+[TEST] cat=chart func=label bar=91 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=91 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=91 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=91 time=1652054400000 index=91 price=77.21
+[TEST] cat=chart func=values bar=91 highest20=204.75 lowest20=37.37 rsi=37.2028800996
+[TEST] cat=chart func=label bar=92 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=92 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=92 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=92 time=1652659200000 index=92 price=58.83
+[TEST] cat=chart func=values bar=92 highest20=176.49 lowest20=37.37 rsi=36.0282595644
+[TEST] cat=chart func=label bar=93 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=93 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=93 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=93 time=1653264000000 index=93 price=54.68
+[TEST] cat=chart func=values bar=93 highest20=157.8 lowest20=37.37 rsi=34.6372298736
+[TEST] cat=chart func=label bar=94 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=94 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=94 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=94 time=1653868800000 index=94 price=48.39
+[TEST] cat=chart func=values bar=94 highest20=148.29 lowest20=35.71 rsi=33.4396332562
+[TEST] cat=chart func=label bar=95 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=95 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=95 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=95 time=1654473600000 index=95 price=44.87
+[TEST] cat=chart func=values bar=95 highest20=143.51 lowest20=30.56 rsi=31.9815074764
+[TEST] cat=chart func=label bar=96 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=96 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=96 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=96 time=1655078400000 index=96 price=36
+[TEST] cat=chart func=values bar=96 highest20=143.51 lowest20=25.86 rsi=33.3970348541
+[TEST] cat=chart func=label bar=97 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=97 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=97 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=97 time=1655683200000 index=97 price=42.92
+[TEST] cat=chart func=values bar=97 highest20=143.51 lowest20=25.86 rsi=35.496831884
+[TEST] cat=chart func=label bar=98 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=98 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=98 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=98 time=1656288000000 index=98 price=41.25
+[TEST] cat=chart func=values bar=98 highest20=143.51 lowest20=25.86 rsi=34.1586443807
+[TEST] cat=chart func=label bar=99 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=99 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=99 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=99 time=1656892800000 index=99 price=39.72
+[TEST] cat=chart func=values bar=99 highest20=143.51 lowest20=25.86 rsi=35.6052474153
+[TEST] cat=chart func=label bar=100 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=100 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=100 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=100 time=1657497600000 index=100 price=41.09
+[TEST] cat=chart func=values bar=100 highest20=143.51 lowest20=25.86 rsi=36.4700344984
+[TEST] cat=chart func=label bar=101 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=101 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=101 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=101 time=1658102400000 index=101 price=47.36
+[TEST] cat=chart func=values bar=101 highest20=143.51 lowest20=25.86 rsi=37.5621534099
+[TEST] cat=chart func=label bar=102 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=102 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=102 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=102 time=1658707200000 index=102 price=46.65
+[TEST] cat=chart func=values bar=102 highest20=143.51 lowest20=25.86 rsi=38.2647172564
+[TEST] cat=chart func=label bar=103 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=103 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=103 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=103 time=1659312000000 index=103 price=43.26
+[TEST] cat=chart func=values bar=103 highest20=143.51 lowest20=25.86 rsi=37.7016853157
+[TEST] cat=chart func=label bar=104 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=104 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=104 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=104 time=1659916800000 index=104 price=48.38
+[TEST] cat=chart func=values bar=104 highest20=143.51 lowest20=25.86 rsi=40.0207356187
+[TEST] cat=chart func=label bar=105 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=105 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=105 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=105 time=1660521600000 index=105 price=47.24
+[TEST] cat=chart func=values bar=105 highest20=138.29 lowest20=25.86 rsi=37.0953105628
+[TEST] cat=chart func=label bar=106 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=106 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=106 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=106 time=1661126400000 index=106 price=36.56
+[TEST] cat=chart func=values bar=106 highest20=111.94 lowest20=25.86 rsi=35.1111722271
+[TEST] cat=chart func=label bar=107 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=107 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=107 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=107 time=1661731200000 index=107 price=33.16
+[TEST] cat=chart func=values bar=107 highest20=110.9 lowest20=25.86 rsi=36.1600889947
+[TEST] cat=chart func=label bar=108 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=108 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=108 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=108 time=1662336000000 index=108 price=36
+[TEST] cat=chart func=values bar=108 highest20=101.98 lowest20=25.86 rsi=37.9377195266
+[TEST] cat=chart func=label bar=109 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=109 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=109 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=109 time=1662940800000 index=109 price=39.01
+[TEST] cat=chart func=values bar=109 highest20=95.25 lowest20=25.86 rsi=36.4358706673
+[TEST] cat=chart func=label bar=110 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=110 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=110 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=110 time=1663545600000 index=110 price=34.79
+[TEST] cat=chart func=values bar=110 highest20=77.21 lowest20=25.86 rsi=37.2881101752
+[TEST] cat=chart func=label bar=111 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=111 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=111 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=111 time=1664150400000 index=111 price=35.41
+[TEST] cat=chart func=values bar=111 highest20=58.83 lowest20=25.86 rsi=37.1669311948
+[TEST] cat=chart func=label bar=112 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=112 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=112 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=112 time=1664755200000 index=112 price=34.5
+[TEST] cat=chart func=values bar=112 highest20=54.68 lowest20=25.86 rsi=37.8351625139
+[TEST] cat=chart func=label bar=113 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=113 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=113 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=113 time=1665360000000 index=113 price=33.46
+[TEST] cat=chart func=values bar=113 highest20=48.39 lowest20=25.86 rsi=36.4984681452
+[TEST] cat=chart func=label bar=114 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=114 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=114 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=114 time=1665964800000 index=114 price=31.48
+[TEST] cat=chart func=values bar=114 highest20=48.38 lowest20=25.86 rsi=36.0545139583
+[TEST] cat=chart func=label bar=115 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=115 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=115 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=115 time=1666569600000 index=115 price=33.84
+[TEST] cat=chart func=values bar=115 highest20=48.38 lowest20=25.86 rsi=39.3231195942
+[TEST] cat=chart func=label bar=116 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=116 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=116 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=116 time=1667174400000 index=116 price=38.79
+[TEST] cat=chart func=values bar=116 highest20=48.38 lowest20=26.84 rsi=39.1347681416
+[TEST] cat=chart func=label bar=117 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=117 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=117 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=117 time=1667779200000 index=117 price=33.13
+[TEST] cat=chart func=values bar=117 highest20=48.38 lowest20=12.37 rsi=29.7973039971
+[TEST] cat=chart func=label bar=118 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=118 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=118 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=118 time=1668384000000 index=118 price=15.1
+[TEST] cat=chart func=values bar=118 highest20=48.38 lowest20=12.07 rsi=29.4431595718
+[TEST] cat=chart func=label bar=119 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=119 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=119 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=119 time=1668988800000 index=119 price=14.98
+[TEST] cat=chart func=values bar=119 highest20=48.38 lowest20=10.94 rsi=31.2325350134
+[TEST] cat=chart func=label bar=120 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=120 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=120 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=120 time=1669593600000 index=120 price=14.32
+[TEST] cat=chart func=values bar=120 highest20=48.38 lowest20=10.94 rsi=31.0446268689
+[TEST] cat=chart func=label bar=121 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=121 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=121 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=121 time=1670198400000 index=121 price=14.38
+[TEST] cat=chart func=values bar=121 highest20=48.38 lowest20=10.94 rsi=30.9030025382
+[TEST] cat=chart func=label bar=122 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=122 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=122 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=122 time=1670803200000 index=122 price=14.96
+[TEST] cat=chart func=values bar=122 highest20=48.38 lowest20=10.94 rsi=30.3679615037
+[TEST] cat=chart func=label bar=123 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=123 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=123 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=123 time=1671408000000 index=123 price=12.59
+[TEST] cat=chart func=values bar=123 highest20=48.38 lowest20=10.94 rsi=29.8331062905
+[TEST] cat=chart func=label bar=124 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=124 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=124 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=124 time=1672012800000 index=124 price=11.49
+[TEST] cat=chart func=values bar=124 highest20=47.24 lowest20=8 rsi=29.0667743698
+[TEST] cat=chart func=label bar=125 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=125 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=125 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=125 time=1672617600000 index=125 price=14.89
+[TEST] cat=chart func=values bar=125 highest20=39.01 lowest20=8 rsi=34.8496020992
+[TEST] cat=chart func=label bar=126 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=126 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=126 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=126 time=1673222400000 index=126 price=25
+[TEST] cat=chart func=values bar=126 highest20=39.01 lowest20=8 rsi=44.1317390102
+[TEST] cat=chart func=label bar=127 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=127 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=127 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=127 time=1673827200000 index=127 price=26.6
+[TEST] cat=chart func=values bar=127 highest20=39.01 lowest20=8 rsi=45.4409624318
+[TEST] cat=chart func=label bar=128 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=128 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=128 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=128 time=1674432000000 index=128 price=26.8
+[TEST] cat=chart func=values bar=128 highest20=39.01 lowest20=8 rsi=47.3145042041
+[TEST] cat=chart func=label bar=129 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=129 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=129 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=129 time=1675036800000 index=129 price=26.31
+[TEST] cat=chart func=values bar=129 highest20=38.79 lowest20=8 rsi=44.9888422712
+[TEST] cat=chart func=label bar=130 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=130 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=130 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=130 time=1675641600000 index=130 price=24.24
+[TEST] cat=chart func=values bar=130 highest20=38.79 lowest20=8 rsi=43.2455498593
+[TEST] cat=chart func=label bar=131 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=131 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=131 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=131 time=1676246400000 index=131 price=25.64
+[TEST] cat=chart func=values bar=131 highest20=38.79 lowest20=8 rsi=46.9883854791
+[TEST] cat=chart func=label bar=132 x=53 y=82 text=▲ Cross Up
+[TEST] cat=chart func=line bar=132 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=132 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=132 time=1676851200000 index=132 price=27.12
+[TEST] cat=chart func=values bar=132 highest20=38.79 lowest20=8 rsi=45.4561330391
+[TEST] cat=chart func=label bar=133 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=133 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=133 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=133 time=1677456000000 index=133 price=23.41
+[TEST] cat=chart func=values bar=133 highest20=38.79 lowest20=8 rsi=43.2768298962
+[TEST] cat=chart func=label bar=134 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=134 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=134 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=134 time=1678060800000 index=134 price=21.19
+[TEST] cat=chart func=values bar=134 highest20=38.79 lowest20=8 rsi=42.5351547323
+[TEST] cat=chart func=label bar=135 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=135 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=135 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=135 time=1678665600000 index=135 price=22.94
+[TEST] cat=chart func=values bar=135 highest20=38.79 lowest20=8 rsi=44.7341154322
+[TEST] cat=chart func=label bar=136 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=136 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=136 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=136 time=1679270400000 index=136 price=23.91
+[TEST] cat=chart func=values bar=136 highest20=33.13 lowest20=8 rsi=43.7352403795
+[TEST] cat=chart func=label bar=137 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=137 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=137 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=137 time=1679875200000 index=137 price=21.67
+[TEST] cat=chart func=values bar=137 highest20=27.12 lowest20=8 rsi=43.2603336501
+[TEST] cat=chart func=label bar=138 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=138 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=138 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=138 time=1680480000000 index=138 price=21.34
+[TEST] cat=chart func=values bar=138 highest20=27.12 lowest20=8 rsi=42.9731756704
+[TEST] cat=chart func=label bar=139 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=139 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=139 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=139 time=1681084800000 index=139 price=25.49
+[TEST] cat=chart func=values bar=139 highest20=27.12 lowest20=8 rsi=50.4422467432
+[TEST] cat=chart func=label bar=140 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=140 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=140 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=140 time=1681689600000 index=140 price=26
+[TEST] cat=chart func=values bar=140 highest20=27.12 lowest20=8 rsi=45.5305103129
+[TEST] cat=chart func=label bar=141 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=141 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=141 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=141 time=1682294400000 index=141 price=23.99
+[TEST] cat=chart func=values bar=141 highest20=27.12 lowest20=8 rsi=47.3425911019
+[TEST] cat=chart func=label bar=142 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=142 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=142 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=142 time=1682899200000 index=142 price=23.23
+[TEST] cat=chart func=values bar=142 highest20=27.12 lowest20=8 rsi=45.9428525499
+[TEST] cat=chart func=label bar=143 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=143 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=143 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=143 time=1683504000000 index=143 price=21.81
+[TEST] cat=chart func=values bar=143 highest20=27.12 lowest20=8 rsi=44.974911287
+[TEST] cat=chart func=label bar=144 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=144 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=144 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=144 time=1684108800000 index=144 price=21.52
+[TEST] cat=chart func=values bar=144 highest20=27.12 lowest20=9.81 rsi=43.2024561953
+[TEST] cat=chart func=label bar=145 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=145 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=145 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=145 time=1684713600000 index=145 price=21.19
+[TEST] cat=chart func=values bar=145 highest20=27.12 lowest20=14.28 rsi=45.3124696966
+[TEST] cat=chart func=label bar=146 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=146 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=146 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=146 time=1685318400000 index=146 price=22.3
+[TEST] cat=chart func=values bar=146 highest20=27.12 lowest20=16 rsi=47.093969061
+[TEST] cat=chart func=label bar=147 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=147 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=147 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=147 time=1685923200000 index=147 price=22.06
+[TEST] cat=chart func=values bar=147 highest20=27.12 lowest20=12.8 rsi=38.6718216057
+[TEST] cat=chart func=label bar=148 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=148 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=148 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=148 time=1686528000000 index=148 price=16.12
+[TEST] cat=chart func=values bar=148 highest20=27.12 lowest20=12.8 rsi=38.5533982526
+[TEST] cat=chart func=label bar=149 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=149 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=149 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=149 time=1687132800000 index=149 price=17.75
+[TEST] cat=chart func=values bar=149 highest20=27.12 lowest20=12.8 rsi=41.4681182544
+[TEST] cat=chart func=label bar=150 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=150 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=150 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=150 time=1687737600000 index=150 price=20.03
+[TEST] cat=chart func=values bar=150 highest20=27.12 lowest20=12.8 rsi=46.0156325386
+[TEST] cat=chart func=label bar=151 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=151 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=151 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=151 time=1688342400000 index=151 price=22.5
+[TEST] cat=chart func=values bar=151 highest20=27.12 lowest20=12.8 rsi=49.2072460078
+[TEST] cat=chart func=label bar=152 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=152 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=152 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=152 time=1688947200000 index=152 price=32.13
+[TEST] cat=chart func=values bar=152 highest20=32.13 lowest20=12.8 rsi=57.9422185454
+[TEST] cat=chart func=label bar=153 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=153 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=153 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=153 time=1689552000000 index=153 price=28.49
+[TEST] cat=chart func=values bar=153 highest20=32.13 lowest20=12.8 rsi=53.6124754503
+[TEST] cat=chart func=label bar=154 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=154 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=154 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=154 time=1690156800000 index=154 price=25.68
+[TEST] cat=chart func=values bar=154 highest20=32.13 lowest20=12.8 rsi=52.79785278
+[TEST] cat=chart func=label bar=155 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=155 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=155 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=155 time=1690761600000 index=155 price=24.79
+[TEST] cat=chart func=values bar=155 highest20=32.13 lowest20=12.8 rsi=51.0770916076
+[TEST] cat=chart func=label bar=156 x=133 y=23.41 text=▲ Cross Up
+[TEST] cat=chart func=line bar=156 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=156 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=156 time=1691366400000 index=156 price=25.24
+[TEST] cat=chart func=values bar=156 highest20=32.13 lowest20=12.8 rsi=52.7054429213
+[TEST] cat=chart func=label bar=157 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=157 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=157 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=157 time=1691971200000 index=157 price=25.42
+[TEST] cat=chart func=values bar=157 highest20=32.13 lowest20=12.8 rsi=48.5492038583
+[TEST] cat=chart func=label bar=158 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=158 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=158 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=158 time=1692576000000 index=158 price=22.02
+[TEST] cat=chart func=values bar=158 highest20=32.13 lowest20=12.8 rsi=46.9604629649
+[TEST] cat=chart func=label bar=159 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=159 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=159 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=159 time=1693180800000 index=159 price=22.05
+[TEST] cat=chart func=values bar=159 highest20=32.13 lowest20=12.8 rsi=44.9867934247
+[TEST] cat=chart func=label bar=160 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=160 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=160 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=160 time=1693785600000 index=160 price=20.6
+[TEST] cat=chart func=values bar=160 highest20=32.13 lowest20=12.8 rsi=42.8714228451
+[TEST] cat=chart func=label bar=161 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=161 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=161 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=161 time=1694390400000 index=161 price=19.5
+[TEST] cat=chart func=values bar=161 highest20=32.13 lowest20=12.8 rsi=44.0849186534
+[TEST] cat=chart func=label bar=162 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=162 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=162 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=162 time=1694995200000 index=162 price=20.54
+[TEST] cat=chart func=values bar=162 highest20=32.13 lowest20=12.8 rsi=45.2924669821
+[TEST] cat=chart func=label bar=163 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=163 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=163 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=163 time=1695600000000 index=163 price=24.5
+[TEST] cat=chart func=values bar=163 highest20=32.13 lowest20=12.8 rsi=54.0547065931
+[TEST] cat=chart func=label bar=164 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=164 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=164 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=164 time=1696204800000 index=164 price=24.8
+[TEST] cat=chart func=values bar=164 highest20=32.13 lowest20=12.8 rsi=52.7435373728
+[TEST] cat=chart func=label bar=165 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=165 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=165 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=165 time=1696809600000 index=165 price=23.37
+[TEST] cat=chart func=values bar=165 highest20=32.13 lowest20=12.8 rsi=50.1439477735
+[TEST] cat=chart func=label bar=166 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=166 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=166 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=166 time=1697414400000 index=166 price=30.31
+[TEST] cat=chart func=values bar=166 highest20=32.13 lowest20=12.8 rsi=61.4404191936
+[TEST] cat=chart func=label bar=167 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=167 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=167 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=167 time=1698019200000 index=167 price=33.9
+[TEST] cat=chart func=values bar=167 highest20=33.9 lowest20=14.06 rsi=65.8627384362
+[TEST] cat=chart func=label bar=168 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=168 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=168 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=168 time=1698624000000 index=168 price=46.9
+[TEST] cat=chart func=values bar=168 highest20=46.9 lowest20=15.34 rsi=73.1594265964
+[TEST] cat=chart func=label bar=169 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=169 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=169 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=169 time=1699228800000 index=169 price=63.95
+[TEST] cat=chart func=values bar=169 highest20=63.95 lowest20=15.6 rsi=81.0795102051
+[TEST] cat=chart func=label bar=170 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=170 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=170 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=170 time=1699833600000 index=170 price=68.2
+[TEST] cat=chart func=values bar=170 highest20=68.2 lowest20=17.33 rsi=82.8188447859
+[TEST] cat=chart func=label bar=171 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=171 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=171 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=171 time=1700438400000 index=171 price=61.33
+[TEST] cat=chart func=values bar=171 highest20=68.2 lowest20=17.33 rsi=77.2200663922
+[TEST] cat=chart func=label bar=172 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=172 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=172 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=172 time=1701043200000 index=172 price=65.53
+[TEST] cat=chart func=values bar=172 highest20=68.2 lowest20=17.33 rsi=79.5066368523
+[TEST] cat=chart func=label bar=173 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=173 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=173 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=173 time=1701648000000 index=173 price=77.78
+[TEST] cat=chart func=values bar=173 highest20=77.78 lowest20=17.33 rsi=83.4407150415
+[TEST] cat=chart func=label bar=174 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=174 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=174 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=174 time=1702252800000 index=174 price=79.5
+[TEST] cat=chart func=values bar=174 highest20=79.5 lowest20=17.33 rsi=78.0148399322
+[TEST] cat=chart func=label bar=175 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=175 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=175 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=175 time=1702857600000 index=175 price=118.1
+[TEST] cat=chart func=values bar=175 highest20=118.1 lowest20=17.33 rsi=87.2767309202
+[TEST] cat=chart func=label bar=176 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=176 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=176 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=176 time=1703462400000 index=176 price=126.36
+[TEST] cat=chart func=values bar=176 highest20=126.36 lowest20=17.33 rsi=78.1295875699
+[TEST] cat=chart func=label bar=177 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=177 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=177 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=177 time=1704067200000 index=177 price=116.95
+[TEST] cat=chart func=values bar=177 highest20=126.36 lowest20=17.33 rsi=69.191892164
+[TEST] cat=chart func=label bar=178 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=178 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=178 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=178 time=1704672000000 index=178 price=107.32
+[TEST] cat=chart func=values bar=178 highest20=126.36 lowest20=17.33 rsi=70.4858155401
+[TEST] cat=chart func=label bar=179 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=179 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=179 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=179 time=1705276800000 index=179 price=103.59
+[TEST] cat=chart func=values bar=179 highest20=126.36 lowest20=17.33 rsi=68.5558039727
+[TEST] cat=chart func=label bar=180 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=180 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=180 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=180 time=1705881600000 index=180 price=99.44
+[TEST] cat=chart func=values bar=180 highest20=126.36 lowest20=17.33 rsi=70.1388354899
+[TEST] cat=chart func=label bar=181 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=181 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=181 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=181 time=1706486400000 index=181 price=106.49
+[TEST] cat=chart func=values bar=181 highest20=126.36 lowest20=18.58 rsi=69.7598465923
+[TEST] cat=chart func=label bar=182 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=182 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=182 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=182 time=1707091200000 index=182 price=110.86
+[TEST] cat=chart func=values bar=182 highest20=126.36 lowest20=18.73 rsi=73.5235124556
+[TEST] cat=chart func=label bar=183 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=183 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=183 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=183 time=1707696000000 index=183 price=118.69
+[TEST] cat=chart func=values bar=183 highest20=126.36 lowest20=20.93 rsi=74.8686341937
+[TEST] cat=chart func=label bar=184 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=184 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=184 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=184 time=1708300800000 index=184 price=114.87
+[TEST] cat=chart func=values bar=184 highest20=126.36 lowest20=20.93 rsi=68.038741597
+[TEST] cat=chart func=label bar=185 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=185 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=185 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=185 time=1708905600000 index=185 price=137.8
+[TEST] cat=chart func=values bar=185 highest20=137.8 lowest20=21.89 rsi=75.3951828284
+[TEST] cat=chart func=label bar=186 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=186 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=186 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=186 time=1709510400000 index=186 price=152.64
+[TEST] cat=chart func=values bar=186 highest20=152.64 lowest20=28.74 rsi=78.2672792089
+[TEST] cat=chart func=label bar=187 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=187 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=187 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=187 time=1710115200000 index=187 price=205.2
+[TEST] cat=chart func=values bar=187 highest20=205.2 lowest20=32.28 rsi=85.5854320717
+[TEST] cat=chart func=label bar=188 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=188 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=188 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=188 time=1710720000000 index=188 price=210.18
+[TEST] cat=chart func=values bar=188 highest20=210.18 lowest20=39.66 rsi=76.8647984174
+[TEST] cat=chart func=label bar=189 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=189 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=189 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=189 time=1711324800000 index=189 price=203.17
+[TEST] cat=chart func=values bar=189 highest20=210.18 lowest20=51.12 rsi=79.2198663121
+[TEST] cat=chart func=label bar=190 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=190 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=190 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=190 time=1711929600000 index=190 price=204.46
+[TEST] cat=chart func=values bar=190 highest20=210.18 lowest20=51.23 rsi=69.7747891323
+[TEST] cat=chart func=label bar=191 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=191 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=191 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=191 time=1712534400000 index=191 price=184.68
+[TEST] cat=chart func=values bar=191 highest20=210.18 lowest20=53.47 rsi=60.2390197534
+[TEST] cat=chart func=label bar=192 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=192 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=192 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=192 time=1713139200000 index=192 price=156.06
+[TEST] cat=chart func=values bar=192 highest20=210.18 lowest20=59.11 rsi=59.4803449786
+[TEST] cat=chart func=label bar=193 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=193 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=193 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=193 time=1713744000000 index=193 price=160
+[TEST] cat=chart func=values bar=193 highest20=210.18 lowest20=63.67 rsi=56.1217820198
+[TEST] cat=chart func=label bar=194 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=194 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=194 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=194 time=1714348800000 index=194 price=149.14
+[TEST] cat=chart func=values bar=194 highest20=210.18 lowest20=67 rsi=57.9524947389
+[TEST] cat=chart func=label bar=195 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=195 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=195 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=195 time=1714953600000 index=195 price=159.19
+[TEST] cat=chart func=values bar=195 highest20=210.18 lowest20=79 rsi=57.1889145884
+[TEST] cat=chart func=label bar=196 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=196 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=196 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=196 time=1715558400000 index=196 price=176.06
+[TEST] cat=chart func=values bar=196 highest20=210.18 lowest20=79 rsi=63.204524127
+[TEST] cat=chart func=label bar=197 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=197 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=197 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=197 time=1716163200000 index=197 price=188.89
+[TEST] cat=chart func=values bar=197 highest20=210.18 lowest20=79 rsi=60.9357968113
+[TEST] cat=chart func=label bar=198 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=198 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=198 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=198 time=1716768000000 index=198 price=173.93
+[TEST] cat=chart func=values bar=198 highest20=210.18 lowest20=79 rsi=60.8420086302
+[TEST] cat=chart func=label bar=199 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=199 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=199 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=199 time=1717372800000 index=199 price=175.6
+[TEST] cat=chart func=values bar=199 highest20=210.18 lowest20=79 rsi=60.4451047784
+[TEST] cat=chart func=label bar=200 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=200 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=200 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=200 time=1717977600000 index=200 price=163.18
+[TEST] cat=chart func=values bar=200 highest20=210.18 lowest20=92.88 rsi=56.2908395935
+[TEST] cat=chart func=label bar=201 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=201 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=201 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=201 time=1718582400000 index=201 price=151.79
+[TEST] cat=chart func=values bar=201 highest20=210.18 lowest20=92.88 rsi=48.7508122294
+[TEST] cat=chart func=label bar=202 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=202 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=202 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=202 time=1719187200000 index=202 price=151.21
+[TEST] cat=chart func=values bar=202 highest20=210.18 lowest20=98.48 rsi=54.0089357216
+[TEST] cat=chart func=label bar=203 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=203 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=203 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=203 time=1719792000000 index=203 price=155
+[TEST] cat=chart func=values bar=203 highest20=210.18 lowest20=98.48 rsi=49.4450468018
+[TEST] cat=chart func=label bar=204 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=204 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=204 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=204 time=1720396800000 index=204 price=148.56
+[TEST] cat=chart func=values bar=204 highest20=210.18 lowest20=100.29 rsi=53.9314601914
+[TEST] cat=chart func=label bar=205 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=205 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=205 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=205 time=1721001600000 index=205 price=185.17
+[TEST] cat=chart func=values bar=205 highest20=210.18 lowest20=105 rsi=62.2300747125
+[TEST] cat=chart func=label bar=206 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=206 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=206 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=206 time=1721606400000 index=206 price=188.33
+[TEST] cat=chart func=values bar=206 highest20=210.18 lowest20=116 rsi=62.3114658677
+[TEST] cat=chart func=label bar=207 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=207 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=207 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=207 time=1722211200000 index=207 price=193.98
+[TEST] cat=chart func=values bar=207 highest20=210.18 lowest20=116 rsi=49.3128228998
+[TEST] cat=chart func=label bar=208 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=208 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=208 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=208 time=1722816000000 index=208 price=163.7
+[TEST] cat=chart func=values bar=208 highest20=204.46 lowest20=110 rsi=50.0928616382
+[TEST] cat=chart func=label bar=209 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=209 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=209 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=209 time=1723420800000 index=209 price=152.18
+[TEST] cat=chart func=values bar=209 highest20=204.46 lowest20=110 rsi=50.3089120857
+[TEST] cat=chart func=label bar=210 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=210 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=210 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=210 time=1724025600000 index=210 price=162.3
+[TEST] cat=chart func=values bar=210 highest20=193.98 lowest20=110 rsi=54.4326928451
+[TEST] cat=chart func=label bar=211 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=211 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=211 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=211 time=1724630400000 index=211 price=162
+[TEST] cat=chart func=values bar=211 highest20=193.98 lowest20=110 rsi=46.7325848702
+[TEST] cat=chart func=label bar=212 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=212 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=212 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=212 time=1725235200000 index=212 price=138.13
+[TEST] cat=chart func=values bar=212 highest20=193.98 lowest20=110 rsi=47.1691350129
+[TEST] cat=chart func=label bar=213 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=213 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=213 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=213 time=1725840000000 index=213 price=139.8
+[TEST] cat=chart func=values bar=213 highest20=193.98 lowest20=110 rsi=47.5116628687
+[TEST] cat=chart func=label bar=214 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=214 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=214 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=214 time=1726444800000 index=214 price=152.5
+[TEST] cat=chart func=values bar=214 highest20=193.98 lowest20=110 rsi=51.2139667218
+[TEST] cat=chart func=label bar=215 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=215 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=215 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=215 time=1727049600000 index=215 price=161.78
+[TEST] cat=chart func=values bar=215 highest20=193.98 lowest20=110 rsi=54.7953873936
+[TEST] cat=chart func=label bar=216 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=216 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=216 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=216 time=1727654400000 index=216 price=159.77
+[TEST] cat=chart func=values bar=216 highest20=193.98 lowest20=110 rsi=51.283377206
+[TEST] cat=chart func=label bar=217 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=217 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=217 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=217 time=1728259200000 index=217 price=152.4
+[TEST] cat=chart func=values bar=217 highest20=193.98 lowest20=110 rsi=51.6344894323
+[TEST] cat=chart func=label bar=218 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=218 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=218 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=218 time=1728864000000 index=218 price=167.94
+[TEST] cat=chart func=values bar=218 highest20=193.98 lowest20=110 rsi=56.8591183167
+[TEST] cat=chart func=label bar=219 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=219 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=219 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=219 time=1729468800000 index=219 price=179.3
+[TEST] cat=chart func=values bar=219 highest20=193.98 lowest20=110 rsi=59.0932926833
+[TEST] cat=chart func=label bar=220 x=157 y=25.42 text=▲ Cross Up
+[TEST] cat=chart func=line bar=220 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=220 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=220 time=1730073600000 index=220 price=183.38
+[TEST] cat=chart func=values bar=220 highest20=193.98 lowest20=110 rsi=54.4539196949
+[TEST] cat=chart func=label bar=221 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=221 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=221 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=221 time=1730678400000 index=221 price=215.27
+[TEST] cat=chart func=values bar=221 highest20=215.27 lowest20=110 rsi=64.5574076447
+[TEST] cat=chart func=label bar=222 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=222 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=222 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=222 time=1731283200000 index=222 price=242.33
+[TEST] cat=chart func=values bar=222 highest20=242.33 lowest20=110 rsi=68.8468284652
+[TEST] cat=chart func=label bar=223 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=223 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=223 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=223 time=1731888000000 index=223 price=264.39
+[TEST] cat=chart func=values bar=223 highest20=264.39 lowest20=110 rsi=70.9551234012
+[TEST] cat=chart func=label bar=224 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=224 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=224 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=224 time=1732492800000 index=224 price=256.7
+[TEST] cat=chart func=values bar=224 highest20=264.39 lowest20=110 rsi=65.9384722141
+[TEST] cat=chart func=label bar=225 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=225 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=225 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=225 time=1733097600000 index=225 price=247
+[TEST] cat=chart func=values bar=225 highest20=264.39 lowest20=110 rsi=65.9742513151
+[TEST] cat=chart func=label bar=226 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=226 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=226 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=226 time=1733702400000 index=226 price=237.28
+[TEST] cat=chart func=values bar=226 highest20=264.39 lowest20=110 rsi=61.9151103064
+[TEST] cat=chart func=label bar=227 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=227 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=227 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=227 time=1734307200000 index=227 price=228.95
+[TEST] cat=chart func=values bar=227 highest20=264.39 lowest20=110 rsi=50.4458014063
+[TEST] cat=chart func=label bar=228 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=228 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=228 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=228 time=1734912000000 index=228 price=201.85
+[TEST] cat=chart func=values bar=228 highest20=264.39 lowest20=120 rsi=52.4866634857
+[TEST] cat=chart func=label bar=229 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=229 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=229 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=229 time=1735516800000 index=229 price=219.83
+[TEST] cat=chart func=values bar=229 highest20=264.39 lowest20=120 rsi=57.2146395044
+[TEST] cat=chart func=label bar=230 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=230 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=230 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=230 time=1736121600000 index=230 price=223.18
+[TEST] cat=chart func=values bar=230 highest20=264.39 lowest20=120 rsi=51.3738350813
+[TEST] cat=chart func=label bar=231 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=231 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=231 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=231 time=1736726400000 index=231 price=295.83
+[TEST] cat=chart func=values bar=231 highest20=295.83 lowest20=120 rsi=62.0752725975
+[TEST] cat=chart func=label bar=232 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=232 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=232 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=232 time=1737331200000 index=232 price=273.29
+[TEST] cat=chart func=values bar=232 highest20=295.83 lowest20=126.96 rsi=59.44744183
+[TEST] cat=chart func=label bar=233 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=233 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=233 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=233 time=1737936000000 index=233 price=244.7
+[TEST] cat=chart func=values bar=233 highest20=295.83 lowest20=127.07 rsi=52.0796168983
+[TEST] cat=chart func=label bar=234 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=234 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=234 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=234 time=1738540800000 index=234 price=219.97
+[TEST] cat=chart func=values bar=234 highest20=295.83 lowest20=133.11 rsi=51.5145369929
+[TEST] cat=chart func=label bar=235 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=235 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=235 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=235 time=1739145600000 index=235 price=209.05
+[TEST] cat=chart func=values bar=235 highest20=295.83 lowest20=133.11 rsi=49.2070445122
+[TEST] cat=chart func=label bar=236 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=236 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=236 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=236 time=1739750400000 index=236 price=189.72
+[TEST] cat=chart func=values bar=236 highest20=295.83 lowest20=135.52 rsi=45.54585988
+[TEST] cat=chart func=label bar=237 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=237 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=237 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=237 time=1740355200000 index=237 price=179.85
+[TEST] cat=chart func=values bar=237 highest20=295.83 lowest20=125.55 rsi=47.7632078707
+[TEST] cat=chart func=label bar=238 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=238 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=238 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=238 time=1740960000000 index=238 price=179.47
+[TEST] cat=chart func=values bar=238 highest20=295.83 lowest20=125.41 rsi=39.391008925
+[TEST] cat=chart func=label bar=239 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=239 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=239 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=239 time=1741564800000 index=239 price=136.71
+[TEST] cat=chart func=values bar=239 highest20=295.83 lowest20=112 rsi=39.3369528455
+[TEST] cat=chart func=label bar=240 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=240 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=240 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=240 time=1742169600000 index=240 price=136.12
+[TEST] cat=chart func=values bar=240 highest20=295.83 lowest20=112 rsi=40.879744737
+[TEST] cat=chart func=label bar=241 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=241 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=241 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=241 time=1742774400000 index=241 price=147.48
+[TEST] cat=chart func=values bar=241 highest20=295.83 lowest20=112 rsi=39.5839425595
+[TEST] cat=chart func=label bar=242 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=242 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=242 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=242 time=1743379200000 index=242 price=136.21
+[TEST] cat=chart func=values bar=242 highest20=295.83 lowest20=103.81 rsi=36.6352371832
+[TEST] cat=chart func=label bar=243 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=243 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=243 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=243 time=1743984000000 index=243 price=134.11
+[TEST] cat=chart func=values bar=243 highest20=295.83 lowest20=95.26 rsi=42.1498270968
+[TEST] cat=chart func=label bar=244 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=244 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=244 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=244 time=1744588800000 index=244 price=141.96
+[TEST] cat=chart func=values bar=244 highest20=295.83 lowest20=95.26 rsi=44.3503105246
+[TEST] cat=chart func=label bar=245 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=245 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=245 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=245 time=1745193600000 index=245 price=157
+[TEST] cat=chart func=values bar=245 highest20=295.83 lowest20=95.26 rsi=46.6818633663
+[TEST] cat=chart func=label bar=246 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=246 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=246 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=246 time=1745798400000 index=246 price=153.99
+[TEST] cat=chart func=values bar=246 highest20=295.83 lowest20=95.26 rsi=45.8579037387
+[TEST] cat=chart func=label bar=247 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=247 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=247 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=247 time=1746403200000 index=247 price=180.26
+[TEST] cat=chart func=values bar=247 highest20=295.83 lowest20=95.26 rsi=52.4199547983
+[TEST] cat=chart func=label bar=248 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=248 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=248 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=248 time=1747008000000 index=248 price=184.88
+[TEST] cat=chart func=values bar=248 highest20=295.83 lowest20=95.26 rsi=52.4433063741
+[TEST] cat=chart func=label bar=249 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=249 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=249 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=249 time=1747612800000 index=249 price=187.71
+[TEST] cat=chart func=values bar=249 highest20=295.83 lowest20=95.26 rsi=52.9943967121
+[TEST] cat=chart func=label bar=250 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=250 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=250 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=250 time=1748217600000 index=250 price=179.41
+[TEST] cat=chart func=values bar=250 highest20=295.83 lowest20=95.26 rsi=48.5132976619
+[TEST] cat=chart func=label bar=251 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=251 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=251 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=251 time=1748822400000 index=251 price=163.64
+[TEST] cat=chart func=values bar=251 highest20=273.29 lowest20=95.26 rsi=47.2668336953
+[TEST] cat=chart func=label bar=252 x=221 y=215.27 text=▲ Cross Up
+[TEST] cat=chart func=line bar=252 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=252 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=252 time=1749427200000 index=252 price=168.36
+[TEST] cat=chart func=values bar=252 highest20=244.7 lowest20=95.26 rsi=47.4115095226
+[TEST] cat=chart func=label bar=253 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=253 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=253 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=253 time=1750032000000 index=253 price=158.8
+[TEST] cat=chart func=values bar=253 highest20=219.97 lowest20=95.26 rsi=42.3015967506
+[TEST] cat=chart func=label bar=254 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=254 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=254 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=254 time=1750636800000 index=254 price=154.77
+[TEST] cat=chart func=values bar=254 highest20=209.05 lowest20=95.26 rsi=48.3904557573
+[TEST] cat=chart func=label bar=255 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=255 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=255 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=255 time=1751241600000 index=255 price=159.99
+[TEST] cat=chart func=values bar=255 highest20=189.72 lowest20=95.26 rsi=48.021739082
+[TEST] cat=chart func=label bar=256 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=256 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=256 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=256 time=1751846400000 index=256 price=168.2
+[TEST] cat=chart func=values bar=256 highest20=187.71 lowest20=95.26 rsi=50.6010196877
+[TEST] cat=chart func=label bar=257 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=257 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=257 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=257 time=1752451200000 index=257 price=184.67
+[TEST] cat=chart func=values bar=257 highest20=187.71 lowest20=95.26 rsi=55.7617557667
+[TEST] cat=chart func=label bar=258 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=258 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=258 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=258 time=1753056000000 index=258 price=206.3
+[TEST] cat=chart func=values bar=258 highest20=206.3 lowest20=95.26 rsi=57.4631727226
+[TEST] cat=chart func=label bar=259 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=259 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=259 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=259 time=1753660800000 index=259 price=195.26
+[TEST] cat=chart func=values bar=259 highest20=206.3 lowest20=95.26 rsi=49.82891618
+[TEST] cat=chart func=label bar=260 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=260 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=260 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=260 time=1754265600000 index=260 price=186.18
+[TEST] cat=chart func=values bar=260 highest20=206.3 lowest20=95.26 rsi=54.8412627998
+[TEST] cat=chart func=label bar=261 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=261 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=261 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=261 time=1754870400000 index=261 price=209.86
+[TEST] cat=chart func=values bar=261 highest20=209.86 lowest20=95.26 rsi=56.7161812266
+[TEST] cat=chart func=label bar=262 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=262 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=262 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=262 time=1755475200000 index=262 price=211.99
+[TEST] cat=chart func=values bar=262 highest20=211.99 lowest20=95.26 rsi=59.9394657295
+[TEST] cat=chart func=label bar=263 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=263 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=263 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=263 time=1756080000000 index=263 price=218
+[TEST] cat=chart func=values bar=263 highest20=218 lowest20=123.49 rsi=58.2685478534
+[TEST] cat=chart func=label bar=264 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=264 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=264 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=264 time=1756684800000 index=264 price=213.02
+[TEST] cat=chart func=values bar=264 highest20=218 lowest20=126 rsi=59.5662087503
+[TEST] cat=chart func=label bar=265 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=265 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=265 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=265 time=1757289600000 index=265 price=249.6
+[TEST] cat=chart func=values bar=265 highest20=249.6 lowest20=126 rsi=66.1714367189
+[TEST] cat=chart func=label bar=266 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=266 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=266 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=266 time=1757894400000 index=266 price=253.51
+[TEST] cat=chart func=values bar=266 highest20=253.51 lowest20=126 rsi=64.9404055433
+[TEST] cat=chart func=label bar=267 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=267 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=267 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=267 time=1758499200000 index=267 price=236.96
+[TEST] cat=chart func=values bar=267 highest20=253.51 lowest20=126 rsi=56.9170143043
+[TEST] cat=chart func=label bar=268 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=268 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=268 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=268 time=1759104000000 index=268 price=237.22
+[TEST] cat=chart func=values bar=268 highest20=253.51 lowest20=126 rsi=60.5875900779
+[TEST] cat=chart func=label bar=269 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=269 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=269 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=269 time=1759708800000 index=269 price=237.79
+[TEST] cat=chart func=values bar=269 highest20=253.51 lowest20=126 rsi=52.0815867096
+[TEST] cat=chart func=label bar=270 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=270 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=270 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=270 time=1760313600000 index=270 price=211.25
+[TEST] cat=chart func=values bar=270 highest20=253.51 lowest20=126 rsi=49.8968028656
+[TEST] cat=chart func=label bar=271 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=271 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=271 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=271 time=1760918400000 index=271 price=202.43
+[TEST] cat=chart func=values bar=271 highest20=253.51 lowest20=126 rsi=52.7396299994
+[TEST] cat=chart func=label bar=272 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=272 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=272 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=272 time=1761523200000 index=272 price=205.33
+[TEST] cat=chart func=values bar=272 highest20=253.51 lowest20=126 rsi=49.6673498622
+[TEST] cat=chart func=label bar=273 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=273 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=273 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=273 time=1762128000000 index=273 price=189.13
+[TEST] cat=chart func=values bar=273 highest20=253.51 lowest20=130.68 rsi=44.4237843987
+[TEST] cat=chart func=label bar=274 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=274 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=274 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=274 time=1762732800000 index=274 price=171.94
+[TEST] cat=chart func=values bar=274 highest20=253.51 lowest20=134.42 rsi=39.1676061938
+[TEST] cat=chart func=label bar=275 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=275 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=275 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=275 time=1763337600000 index=275 price=144.8
+[TEST] cat=chart func=values bar=275 highest20=253.51 lowest20=121.66 rsi=38.0013145777
+[TEST] cat=chart func=label bar=276 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=276 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=276 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=276 time=1763942400000 index=276 price=144.75
+[TEST] cat=chart func=values bar=276 highest20=253.51 lowest20=121.66 rsi=38.8640429994
+[TEST] cat=chart func=label bar=277 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=277 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=277 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=277 time=1764547200000 index=277 price=146.91
+[TEST] cat=chart func=values bar=277 highest20=253.51 lowest20=121.66 rsi=38.6166006469
+[TEST] cat=chart func=label bar=278 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=278 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=278 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=278 time=1765152000000 index=278 price=144.93
+[TEST] cat=chart func=values bar=278 highest20=253.51 lowest20=121.66 rsi=38.0195456749
+[TEST] cat=chart func=label bar=279 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=279 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=279 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=279 time=1765756800000 index=279 price=135.43
+[TEST] cat=chart func=values bar=279 highest20=253.51 lowest20=116.88 rsi=37.2829206828
+[TEST] cat=chart func=label bar=280 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=280 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=280 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=280 time=1766361600000 index=280 price=128.78
+[TEST] cat=chart func=values bar=280 highest20=253.51 lowest20=116.88 rsi=37.1083066919
+[TEST] cat=chart func=label bar=281 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=281 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=281 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=281 time=1766966400000 index=281 price=135.54
+[TEST] cat=chart func=values bar=281 highest20=253.51 lowest20=116.88 rsi=40.5972204954
+[TEST] cat=chart func=label bar=282 x=253 y=158.8 text=▲ Cross Up
+[TEST] cat=chart func=line bar=282 x1=na y1=na x2=na y2=na
+[TEST] cat=chart func=box bar=282 left=na top=na right=na bottom=na
+[TEST] cat=chart func=point bar=282 time=1767571200000 index=282 price=143.48
+[TEST] cat=chart func=values bar=282 highest20=253.51 lowest20=116.88 rsi=40.6292832362
