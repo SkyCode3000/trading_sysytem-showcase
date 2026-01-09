@@ -22,7 +22,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=0 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=0 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=0 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=0 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=0 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=0 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=0 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=0 sec=3600 result=60
@@ -70,7 +70,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=1 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=1 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=1 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=1 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=1 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=1 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=1 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=1 sec=3600 result=60
@@ -118,7 +118,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=2 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=2 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=2 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=2 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=2 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=2 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=2 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=2 sec=3600 result=60
@@ -166,7 +166,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=3 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=3 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=3 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=3 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=3 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=3 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=3 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=3 sec=3600 result=60
@@ -214,7 +214,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=4 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=4 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=4 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=4 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=4 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=4 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=4 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=4 sec=3600 result=60
@@ -262,7 +262,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=5 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=5 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=5 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=5 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=5 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=5 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=5 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=5 sec=3600 result=60
@@ -310,7 +310,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=6 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=6 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=6 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=6 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=6 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=6 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=6 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=6 sec=3600 result=60
@@ -358,7 +358,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=7 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=7 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=7 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=7 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=7 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=7 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=7 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=7 sec=3600 result=60
@@ -406,7 +406,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=8 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=8 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=8 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=8 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=8 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=8 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=8 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=8 sec=3600 result=60
@@ -454,7 +454,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=9 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=9 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=9 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=9 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=9 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=9 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=9 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=9 sec=3600 result=60
@@ -502,7 +502,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=10 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=10 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=10 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=10 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=10 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=10 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=10 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=10 sec=3600 result=60
@@ -550,7 +550,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=11 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=11 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=11 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=11 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=11 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=11 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=11 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=11 sec=3600 result=60
@@ -598,7 +598,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=12 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=12 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=12 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=12 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=12 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=12 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=12 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=12 sec=3600 result=60
@@ -646,7 +646,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=13 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=13 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=13 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=13 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=13 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=13 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=13 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=13 sec=3600 result=60
@@ -694,7 +694,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=14 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=14 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=14 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=14 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=14 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=14 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=14 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=14 sec=3600 result=60
@@ -742,7 +742,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=15 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=15 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=15 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=15 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=15 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=15 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=15 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=15 sec=3600 result=60
@@ -790,7 +790,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=16 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=16 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=16 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=16 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=16 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=16 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=16 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=16 sec=3600 result=60
@@ -838,7 +838,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=17 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=17 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=17 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=17 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=17 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=17 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=17 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=17 sec=3600 result=60
@@ -886,7 +886,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=18 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=18 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=18 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=18 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=18 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=18 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=18 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=18 sec=3600 result=60
@@ -934,7 +934,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=19 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=19 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=19 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=19 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=19 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=19 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=19 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=19 sec=3600 result=60
@@ -982,7 +982,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=20 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=20 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=20 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=20 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=20 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=20 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=20 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=20 sec=3600 result=60
@@ -1030,7 +1030,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=21 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=21 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=21 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=21 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=21 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=21 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=21 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=21 sec=3600 result=60
@@ -1078,7 +1078,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=22 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=22 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=22 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=22 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=22 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=22 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=22 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=22 sec=3600 result=60
@@ -1126,7 +1126,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=23 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=23 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=23 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=23 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=23 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=23 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=23 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=23 sec=3600 result=60
@@ -1174,7 +1174,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=24 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=24 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=24 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=24 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=24 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=24 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=24 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=24 sec=3600 result=60
@@ -1222,7 +1222,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=25 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=25 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=25 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=25 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=25 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=25 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=25 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=25 sec=3600 result=60
@@ -1270,7 +1270,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=26 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=26 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=26 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=26 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=26 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=26 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=26 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=26 sec=3600 result=60
@@ -1318,7 +1318,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=27 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=27 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=27 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=27 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=27 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=27 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=27 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=27 sec=3600 result=60
@@ -1366,7 +1366,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=28 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=28 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=28 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=28 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=28 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=28 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=28 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=28 sec=3600 result=60
@@ -1414,7 +1414,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=29 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=29 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=29 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=29 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=29 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=29 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=29 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=29 sec=3600 result=60
@@ -1462,7 +1462,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=30 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=30 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=30 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=30 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=30 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=30 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=30 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=30 sec=3600 result=60
@@ -1510,7 +1510,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=31 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=31 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=31 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=31 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=31 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=31 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=31 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=31 sec=3600 result=60
@@ -1558,7 +1558,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=32 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=32 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=32 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=32 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=32 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=32 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=32 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=32 sec=3600 result=60
@@ -1606,7 +1606,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=33 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=33 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=33 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=33 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=33 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=33 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=33 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=33 sec=3600 result=60
@@ -1654,7 +1654,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=34 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=34 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=34 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=34 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=34 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=34 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=34 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=34 sec=3600 result=60
@@ -1702,7 +1702,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=35 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=35 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=35 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=35 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=35 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=35 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=35 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=35 sec=3600 result=60
@@ -1750,7 +1750,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=36 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=36 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=36 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=36 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=36 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=36 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=36 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=36 sec=3600 result=60
@@ -1798,7 +1798,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=37 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=37 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=37 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=37 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=37 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=37 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=37 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=37 sec=3600 result=60
@@ -1846,7 +1846,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=38 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=38 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=38 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=38 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=38 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=38 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=38 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=38 sec=3600 result=60
@@ -1894,7 +1894,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=39 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=39 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=39 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=39 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=39 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=39 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=39 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=39 sec=3600 result=60
@@ -1942,7 +1942,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=40 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=40 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=40 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=40 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=40 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=40 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=40 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=40 sec=3600 result=60
@@ -1990,7 +1990,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=41 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=41 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=41 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=41 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=41 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=41 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=41 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=41 sec=3600 result=60
@@ -2038,7 +2038,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=42 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=42 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=42 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=42 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=42 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=42 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=42 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=42 sec=3600 result=60
@@ -2086,7 +2086,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=43 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=43 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=43 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=43 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=43 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=43 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=43 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=43 sec=3600 result=60
@@ -2134,7 +2134,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=44 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=44 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=44 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=44 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=44 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=44 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=44 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=44 sec=3600 result=60
@@ -2182,7 +2182,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=45 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=45 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=45 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=45 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=45 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=45 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=45 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=45 sec=3600 result=60
@@ -2230,7 +2230,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=46 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=46 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=46 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=46 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=46 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=46 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=46 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=46 sec=3600 result=60
@@ -2278,7 +2278,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=47 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=47 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=47 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=47 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=47 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=47 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=47 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=47 sec=3600 result=60
@@ -2326,7 +2326,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=48 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=48 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=48 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=48 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=48 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=48 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=48 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=48 sec=3600 result=60
@@ -2374,7 +2374,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=49 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=49 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=49 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=49 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=49 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=49 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=49 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=49 sec=3600 result=60
@@ -2422,7 +2422,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=50 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=50 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=50 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=50 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=50 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=50 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=50 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=50 sec=3600 result=60
@@ -2470,7 +2470,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=51 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=51 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=51 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=51 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=51 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=51 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=51 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=51 sec=3600 result=60
@@ -2518,7 +2518,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=52 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=52 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=52 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=52 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=52 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=52 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=52 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=52 sec=3600 result=60
@@ -2566,7 +2566,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=53 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=53 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=53 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=53 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=53 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=53 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=53 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=53 sec=3600 result=60
@@ -2614,7 +2614,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=54 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=54 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=54 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=54 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=54 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=54 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=54 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=54 sec=3600 result=60
@@ -2662,7 +2662,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=55 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=55 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=55 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=55 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=55 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=55 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=55 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=55 sec=3600 result=60
@@ -2710,7 +2710,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=56 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=56 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=56 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=56 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=56 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=56 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=56 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=56 sec=3600 result=60
@@ -2758,7 +2758,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=57 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=57 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=57 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=57 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=57 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=57 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=57 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=57 sec=3600 result=60
@@ -2806,7 +2806,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=58 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=58 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=58 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=58 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=58 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=58 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=58 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=58 sec=3600 result=60
@@ -2854,7 +2854,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=59 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=59 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=59 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=59 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=59 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=59 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=59 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=59 sec=3600 result=60
@@ -2902,7 +2902,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=60 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=60 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=60 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=60 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=60 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=60 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=60 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=60 sec=3600 result=60
@@ -2950,7 +2950,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=61 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=61 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=61 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=61 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=61 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=61 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=61 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=61 sec=3600 result=60
@@ -2998,7 +2998,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=62 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=62 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=62 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=62 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=62 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=62 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=62 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=62 sec=3600 result=60
@@ -3046,7 +3046,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=63 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=63 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=63 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=63 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=63 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=63 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=63 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=63 sec=3600 result=60
@@ -3094,7 +3094,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=64 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=64 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=64 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=64 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=64 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=64 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=64 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=64 sec=3600 result=60
@@ -3142,7 +3142,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=65 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=65 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=65 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=65 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=65 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=65 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=65 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=65 sec=3600 result=60
@@ -3190,7 +3190,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=66 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=66 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=66 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=66 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=66 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=66 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=66 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=66 sec=3600 result=60
@@ -3238,7 +3238,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=67 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=67 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=67 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=67 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=67 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=67 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=67 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=67 sec=3600 result=60
@@ -3286,7 +3286,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=68 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=68 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=68 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=68 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=68 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=68 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=68 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=68 sec=3600 result=60
@@ -3334,7 +3334,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=69 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=69 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=69 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=69 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=69 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=69 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=69 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=69 sec=3600 result=60
@@ -3382,7 +3382,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=70 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=70 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=70 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=70 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=70 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=70 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=70 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=70 sec=3600 result=60
@@ -3430,7 +3430,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=71 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=71 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=71 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=71 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=71 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=71 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=71 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=71 sec=3600 result=60
@@ -3478,7 +3478,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=72 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=72 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=72 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=72 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=72 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=72 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=72 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=72 sec=3600 result=60
@@ -3526,7 +3526,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=73 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=73 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=73 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=73 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=73 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=73 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=73 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=73 sec=3600 result=60
@@ -3574,7 +3574,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=74 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=74 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=74 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=74 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=74 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=74 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=74 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=74 sec=3600 result=60
@@ -3622,7 +3622,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=75 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=75 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=75 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=75 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=75 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=75 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=75 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=75 sec=3600 result=60
@@ -3670,7 +3670,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=76 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=76 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=76 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=76 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=76 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=76 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=76 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=76 sec=3600 result=60
@@ -3718,7 +3718,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=77 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=77 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=77 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=77 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=77 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=77 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=77 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=77 sec=3600 result=60
@@ -3766,7 +3766,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=78 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=78 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=78 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=78 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=78 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=78 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=78 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=78 sec=3600 result=60
@@ -3814,7 +3814,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=79 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=79 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=79 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=79 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=79 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=79 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=79 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=79 sec=3600 result=60
@@ -3862,7 +3862,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=80 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=80 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=80 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=80 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=80 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=80 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=80 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=80 sec=3600 result=60
@@ -3910,7 +3910,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=81 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=81 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=81 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=81 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=81 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=81 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=81 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=81 sec=3600 result=60
@@ -3958,7 +3958,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=82 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=82 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=82 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=82 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=82 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=82 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=82 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=82 sec=3600 result=60
@@ -4006,7 +4006,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=83 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=83 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=83 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=83 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=83 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=83 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=83 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=83 sec=3600 result=60
@@ -4054,7 +4054,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=84 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=84 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=84 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=84 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=84 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=84 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=84 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=84 sec=3600 result=60
@@ -4102,7 +4102,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=85 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=85 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=85 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=85 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=85 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=85 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=85 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=85 sec=3600 result=60
@@ -4150,7 +4150,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=86 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=86 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=86 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=86 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=86 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=86 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=86 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=86 sec=3600 result=60
@@ -4198,7 +4198,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=87 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=87 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=87 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=87 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=87 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=87 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=87 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=87 sec=3600 result=60
@@ -4246,7 +4246,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=88 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=88 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=88 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=88 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=88 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=88 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=88 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=88 sec=3600 result=60
@@ -4294,7 +4294,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=89 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=89 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=89 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=89 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=89 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=89 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=89 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=89 sec=3600 result=60
@@ -4342,7 +4342,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=90 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=90 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=90 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=90 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=90 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=90 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=90 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=90 sec=3600 result=60
@@ -4390,7 +4390,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=91 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=91 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=91 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=91 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=91 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=91 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=91 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=91 sec=3600 result=60
@@ -4438,7 +4438,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=92 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=92 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=92 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=92 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=92 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=92 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=92 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=92 sec=3600 result=60
@@ -4486,7 +4486,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=93 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=93 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=93 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=93 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=93 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=93 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=93 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=93 sec=3600 result=60
@@ -4534,7 +4534,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=94 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=94 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=94 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=94 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=94 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=94 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=94 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=94 sec=3600 result=60
@@ -4582,7 +4582,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=95 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=95 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=95 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=95 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=95 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=95 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=95 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=95 sec=3600 result=60
@@ -4630,7 +4630,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=96 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=96 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=96 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=96 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=96 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=96 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=96 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=96 sec=3600 result=60
@@ -4678,7 +4678,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=97 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=97 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=97 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=97 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=97 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=97 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=97 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=97 sec=3600 result=60
@@ -4726,7 +4726,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=98 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=98 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=98 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=98 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=98 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=98 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=98 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=98 sec=3600 result=60
@@ -4774,7 +4774,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=99 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=99 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=99 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=99 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=99 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=99 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=99 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=99 sec=3600 result=60
@@ -4822,7 +4822,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=100 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=100 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=100 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=100 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=100 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=100 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=100 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=100 sec=3600 result=60
@@ -4870,7 +4870,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=101 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=101 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=101 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=101 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=101 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=101 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=101 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=101 sec=3600 result=60
@@ -4918,7 +4918,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=102 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=102 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=102 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=102 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=102 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=102 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=102 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=102 sec=3600 result=60
@@ -4966,7 +4966,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=103 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=103 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=103 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=103 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=103 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=103 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=103 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=103 sec=3600 result=60
@@ -5014,7 +5014,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=104 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=104 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=104 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=104 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=104 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=104 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=104 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=104 sec=3600 result=60
@@ -5062,7 +5062,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=105 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=105 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=105 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=105 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=105 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=105 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=105 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=105 sec=3600 result=60
@@ -5110,7 +5110,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=106 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=106 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=106 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=106 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=106 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=106 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=106 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=106 sec=3600 result=60
@@ -5158,7 +5158,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=107 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=107 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=107 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=107 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=107 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=107 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=107 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=107 sec=3600 result=60
@@ -5206,7 +5206,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=108 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=108 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=108 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=108 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=108 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=108 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=108 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=108 sec=3600 result=60
@@ -5254,7 +5254,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=109 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=109 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=109 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=109 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=109 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=109 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=109 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=109 sec=3600 result=60
@@ -5302,7 +5302,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=110 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=110 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=110 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=110 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=110 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=110 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=110 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=110 sec=3600 result=60
@@ -5350,7 +5350,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=111 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=111 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=111 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=111 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=111 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=111 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=111 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=111 sec=3600 result=60
@@ -5398,7 +5398,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=112 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=112 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=112 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=112 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=112 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=112 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=112 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=112 sec=3600 result=60
@@ -5446,7 +5446,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=113 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=113 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=113 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=113 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=113 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=113 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=113 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=113 sec=3600 result=60
@@ -5494,7 +5494,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=114 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=114 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=114 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=114 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=114 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=114 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=114 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=114 sec=3600 result=60
@@ -5542,7 +5542,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=115 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=115 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=115 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=115 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=115 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=115 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=115 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=115 sec=3600 result=60
@@ -5590,7 +5590,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=116 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=116 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=116 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=116 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=116 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=116 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=116 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=116 sec=3600 result=60
@@ -5638,7 +5638,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=117 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=117 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=117 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=117 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=117 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=117 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=117 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=117 sec=3600 result=60
@@ -5686,7 +5686,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=118 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=118 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=118 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=118 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=118 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=118 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=118 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=118 sec=3600 result=60
@@ -5734,7 +5734,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=119 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=119 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=119 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=119 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=119 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=119 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=119 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=119 sec=3600 result=60
@@ -5782,7 +5782,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=120 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=120 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=120 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=120 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=120 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=120 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=120 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=120 sec=3600 result=60
@@ -5830,7 +5830,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=121 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=121 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=121 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=121 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=121 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=121 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=121 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=121 sec=3600 result=60
@@ -5878,7 +5878,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=122 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=122 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=122 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=122 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=122 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=122 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=122 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=122 sec=3600 result=60
@@ -5926,7 +5926,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=123 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=123 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=123 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=123 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=123 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=123 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=123 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=123 sec=3600 result=60
@@ -5974,7 +5974,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=124 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=124 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=124 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=124 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=124 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=124 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=124 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=124 sec=3600 result=60
@@ -6022,7 +6022,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=125 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=125 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=125 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=125 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=125 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=125 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=125 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=125 sec=3600 result=60
@@ -6070,7 +6070,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=126 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=126 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=126 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=126 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=126 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=126 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=126 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=126 sec=3600 result=60
@@ -6118,7 +6118,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=127 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=127 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=127 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=127 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=127 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=127 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=127 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=127 sec=3600 result=60
@@ -6166,7 +6166,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=128 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=128 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=128 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=128 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=128 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=128 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=128 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=128 sec=3600 result=60
@@ -6214,7 +6214,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=129 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=129 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=129 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=129 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=129 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=129 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=129 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=129 sec=3600 result=60
@@ -6262,7 +6262,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=130 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=130 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=130 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=130 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=130 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=130 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=130 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=130 sec=3600 result=60
@@ -6310,7 +6310,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=131 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=131 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=131 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=131 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=131 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=131 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=131 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=131 sec=3600 result=60
@@ -6358,7 +6358,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=132 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=132 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=132 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=132 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=132 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=132 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=132 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=132 sec=3600 result=60
@@ -6406,7 +6406,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=133 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=133 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=133 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=133 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=133 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=133 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=133 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=133 sec=3600 result=60
@@ -6454,7 +6454,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=134 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=134 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=134 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=134 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=134 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=134 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=134 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=134 sec=3600 result=60
@@ -6502,7 +6502,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=135 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=135 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=135 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=135 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=135 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=135 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=135 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=135 sec=3600 result=60
@@ -6550,7 +6550,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=136 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=136 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=136 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=136 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=136 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=136 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=136 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=136 sec=3600 result=60
@@ -6598,7 +6598,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=137 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=137 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=137 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=137 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=137 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=137 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=137 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=137 sec=3600 result=60
@@ -6646,7 +6646,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=138 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=138 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=138 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=138 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=138 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=138 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=138 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=138 sec=3600 result=60
@@ -6694,7 +6694,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=139 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=139 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=139 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=139 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=139 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=139 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=139 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=139 sec=3600 result=60
@@ -6742,7 +6742,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=140 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=140 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=140 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=140 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=140 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=140 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=140 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=140 sec=3600 result=60
@@ -6790,7 +6790,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=141 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=141 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=141 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=141 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=141 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=141 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=141 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=141 sec=3600 result=60
@@ -6838,7 +6838,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=142 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=142 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=142 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=142 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=142 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=142 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=142 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=142 sec=3600 result=60
@@ -6886,7 +6886,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=143 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=143 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=143 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=143 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=143 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=143 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=143 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=143 sec=3600 result=60
@@ -6934,7 +6934,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=144 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=144 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=144 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=144 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=144 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=144 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=144 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=144 sec=3600 result=60
@@ -6982,7 +6982,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=145 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=145 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=145 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=145 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=145 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=145 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=145 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=145 sec=3600 result=60
@@ -7030,7 +7030,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=146 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=146 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=146 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=146 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=146 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=146 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=146 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=146 sec=3600 result=60
@@ -7078,7 +7078,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=147 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=147 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=147 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=147 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=147 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=147 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=147 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=147 sec=3600 result=60
@@ -7126,7 +7126,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=148 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=148 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=148 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=148 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=148 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=148 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=148 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=148 sec=3600 result=60
@@ -7174,7 +7174,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=149 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=149 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=149 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=149 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=149 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=149 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=149 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=149 sec=3600 result=60
@@ -7222,7 +7222,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=150 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=150 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=150 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=150 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=150 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=150 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=150 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=150 sec=3600 result=60
@@ -7270,7 +7270,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=151 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=151 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=151 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=151 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=151 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=151 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=151 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=151 sec=3600 result=60
@@ -7318,7 +7318,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=152 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=152 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=152 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=152 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=152 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=152 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=152 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=152 sec=3600 result=60
@@ -7366,7 +7366,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=153 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=153 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=153 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=153 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=153 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=153 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=153 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=153 sec=3600 result=60
@@ -7414,7 +7414,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=154 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=154 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=154 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=154 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=154 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=154 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=154 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=154 sec=3600 result=60
@@ -7462,7 +7462,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=155 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=155 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=155 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=155 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=155 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=155 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=155 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=155 sec=3600 result=60
@@ -7510,7 +7510,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=156 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=156 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=156 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=156 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=156 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=156 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=156 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=156 sec=3600 result=60
@@ -7558,7 +7558,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=157 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=157 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=157 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=157 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=157 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=157 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=157 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=157 sec=3600 result=60
@@ -7606,7 +7606,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=158 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=158 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=158 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=158 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=158 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=158 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=158 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=158 sec=3600 result=60
@@ -7654,7 +7654,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=159 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=159 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=159 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=159 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=159 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=159 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=159 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=159 sec=3600 result=60
@@ -7702,7 +7702,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=160 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=160 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=160 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=160 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=160 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=160 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=160 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=160 sec=3600 result=60
@@ -7750,7 +7750,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=161 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=161 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=161 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=161 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=161 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=161 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=161 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=161 sec=3600 result=60
@@ -7798,7 +7798,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=162 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=162 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=162 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=162 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=162 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=162 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=162 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=162 sec=3600 result=60
@@ -7846,7 +7846,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=163 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=163 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=163 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=163 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=163 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=163 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=163 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=163 sec=3600 result=60
@@ -7894,7 +7894,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=164 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=164 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=164 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=164 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=164 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=164 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=164 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=164 sec=3600 result=60
@@ -7942,7 +7942,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=165 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=165 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=165 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=165 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=165 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=165 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=165 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=165 sec=3600 result=60
@@ -7990,7 +7990,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=166 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=166 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=166 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=166 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=166 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=166 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=166 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=166 sec=3600 result=60
@@ -8038,7 +8038,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=167 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=167 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=167 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=167 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=167 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=167 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=167 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=167 sec=3600 result=60
@@ -8086,7 +8086,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=168 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=168 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=168 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=168 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=168 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=168 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=168 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=168 sec=3600 result=60
@@ -8134,7 +8134,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=169 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=169 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=169 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=169 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=169 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=169 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=169 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=169 sec=3600 result=60
@@ -8182,7 +8182,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=170 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=170 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=170 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=170 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=170 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=170 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=170 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=170 sec=3600 result=60
@@ -8230,7 +8230,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=171 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=171 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=171 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=171 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=171 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=171 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=171 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=171 sec=3600 result=60
@@ -8278,7 +8278,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=172 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=172 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=172 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=172 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=172 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=172 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=172 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=172 sec=3600 result=60
@@ -8326,7 +8326,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=173 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=173 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=173 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=173 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=173 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=173 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=173 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=173 sec=3600 result=60
@@ -8374,7 +8374,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=174 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=174 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=174 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=174 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=174 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=174 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=174 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=174 sec=3600 result=60
@@ -8422,7 +8422,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=175 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=175 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=175 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=175 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=175 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=175 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=175 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=175 sec=3600 result=60
@@ -8470,7 +8470,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=176 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=176 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=176 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=176 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=176 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=176 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=176 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=176 sec=3600 result=60
@@ -8518,7 +8518,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=177 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=177 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=177 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=177 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=177 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=177 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=177 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=177 sec=3600 result=60
@@ -8566,7 +8566,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=178 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=178 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=178 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=178 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=178 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=178 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=178 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=178 sec=3600 result=60
@@ -8614,7 +8614,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=179 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=179 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=179 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=179 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=179 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=179 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=179 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=179 sec=3600 result=60
@@ -8662,7 +8662,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=180 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=180 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=180 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=180 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=180 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=180 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=180 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=180 sec=3600 result=60
@@ -8710,7 +8710,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=181 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=181 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=181 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=181 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=181 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=181 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=181 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=181 sec=3600 result=60
@@ -8758,7 +8758,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=182 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=182 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=182 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=182 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=182 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=182 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=182 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=182 sec=3600 result=60
@@ -8806,7 +8806,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=183 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=183 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=183 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=183 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=183 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=183 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=183 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=183 sec=3600 result=60
@@ -8854,7 +8854,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=184 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=184 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=184 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=184 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=184 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=184 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=184 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=184 sec=3600 result=60
@@ -8902,7 +8902,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=185 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=185 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=185 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=185 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=185 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=185 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=185 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=185 sec=3600 result=60
@@ -8950,7 +8950,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=186 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=186 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=186 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=186 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=186 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=186 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=186 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=186 sec=3600 result=60
@@ -8998,7 +8998,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=187 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=187 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=187 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=187 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=187 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=187 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=187 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=187 sec=3600 result=60
@@ -9046,7 +9046,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=188 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=188 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=188 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=188 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=188 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=188 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=188 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=188 sec=3600 result=60
@@ -9094,7 +9094,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=189 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=189 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=189 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=189 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=189 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=189 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=189 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=189 sec=3600 result=60
@@ -9142,7 +9142,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=190 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=190 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=190 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=190 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=190 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=190 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=190 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=190 sec=3600 result=60
@@ -9190,7 +9190,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=191 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=191 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=191 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=191 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=191 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=191 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=191 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=191 sec=3600 result=60
@@ -9238,7 +9238,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=192 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=192 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=192 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=192 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=192 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=192 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=192 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=192 sec=3600 result=60
@@ -9286,7 +9286,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=193 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=193 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=193 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=193 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=193 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=193 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=193 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=193 sec=3600 result=60
@@ -9334,7 +9334,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=194 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=194 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=194 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=194 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=194 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=194 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=194 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=194 sec=3600 result=60
@@ -9382,7 +9382,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=195 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=195 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=195 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=195 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=195 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=195 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=195 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=195 sec=3600 result=60
@@ -9430,7 +9430,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=196 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=196 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=196 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=196 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=196 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=196 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=196 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=196 sec=3600 result=60
@@ -9478,7 +9478,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=197 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=197 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=197 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=197 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=197 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=197 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=197 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=197 sec=3600 result=60
@@ -9526,7 +9526,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=198 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=198 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=198 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=198 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=198 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=198 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=198 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=198 sec=3600 result=60
@@ -9574,7 +9574,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=199 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=199 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=199 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=199 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=199 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=199 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=199 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=199 sec=3600 result=60
@@ -9622,7 +9622,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=200 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=200 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=200 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=200 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=200 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=200 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=200 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=200 sec=3600 result=60
@@ -9670,7 +9670,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=201 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=201 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=201 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=201 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=201 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=201 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=201 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=201 sec=3600 result=60
@@ -9718,7 +9718,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=202 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=202 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=202 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=202 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=202 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=202 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=202 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=202 sec=3600 result=60
@@ -9766,7 +9766,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=203 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=203 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=203 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=203 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=203 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=203 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=203 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=203 sec=3600 result=60
@@ -9814,7 +9814,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=204 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=204 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=204 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=204 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=204 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=204 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=204 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=204 sec=3600 result=60
@@ -9862,7 +9862,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=205 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=205 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=205 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=205 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=205 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=205 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=205 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=205 sec=3600 result=60
@@ -9910,7 +9910,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=206 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=206 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=206 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=206 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=206 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=206 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=206 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=206 sec=3600 result=60
@@ -9958,7 +9958,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=207 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=207 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=207 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=207 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=207 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=207 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=207 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=207 sec=3600 result=60
@@ -10006,7 +10006,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=208 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=208 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=208 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=208 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=208 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=208 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=208 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=208 sec=3600 result=60
@@ -10054,7 +10054,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=209 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=209 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=209 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=209 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=209 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=209 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=209 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=209 sec=3600 result=60
@@ -10102,7 +10102,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=210 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=210 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=210 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=210 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=210 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=210 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=210 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=210 sec=3600 result=60
@@ -10150,7 +10150,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=211 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=211 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=211 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=211 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=211 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=211 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=211 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=211 sec=3600 result=60
@@ -10198,7 +10198,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=212 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=212 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=212 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=212 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=212 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=212 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=212 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=212 sec=3600 result=60
@@ -10246,7 +10246,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=213 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=213 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=213 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=213 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=213 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=213 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=213 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=213 sec=3600 result=60
@@ -10294,7 +10294,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=214 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=214 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=214 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=214 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=214 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=214 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=214 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=214 sec=3600 result=60
@@ -10342,7 +10342,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=215 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=215 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=215 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=215 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=215 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=215 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=215 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=215 sec=3600 result=60
@@ -10390,7 +10390,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=216 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=216 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=216 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=216 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=216 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=216 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=216 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=216 sec=3600 result=60
@@ -10438,7 +10438,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=217 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=217 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=217 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=217 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=217 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=217 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=217 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=217 sec=3600 result=60
@@ -10486,7 +10486,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=218 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=218 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=218 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=218 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=218 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=218 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=218 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=218 sec=3600 result=60
@@ -10534,7 +10534,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=219 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=219 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=219 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=219 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=219 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=219 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=219 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=219 sec=3600 result=60
@@ -10582,7 +10582,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=220 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=220 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=220 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=220 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=220 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=220 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=220 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=220 sec=3600 result=60
@@ -10630,7 +10630,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=221 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=221 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=221 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=221 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=221 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=221 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=221 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=221 sec=3600 result=60
@@ -10678,7 +10678,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=222 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=222 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=222 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=222 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=222 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=222 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=222 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=222 sec=3600 result=60
@@ -10726,7 +10726,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=223 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=223 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=223 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=223 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=223 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=223 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=223 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=223 sec=3600 result=60
@@ -10774,7 +10774,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=224 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=224 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=224 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=224 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=224 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=224 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=224 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=224 sec=3600 result=60
@@ -10822,7 +10822,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=225 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=225 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=225 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=225 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=225 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=225 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=225 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=225 sec=3600 result=60
@@ -10870,7 +10870,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=226 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=226 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=226 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=226 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=226 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=226 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=226 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=226 sec=3600 result=60
@@ -10918,7 +10918,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=227 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=227 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=227 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=227 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=227 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=227 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=227 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=227 sec=3600 result=60
@@ -10966,7 +10966,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=228 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=228 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=228 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=228 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=228 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=228 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=228 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=228 sec=3600 result=60
@@ -11014,7 +11014,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=229 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=229 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=229 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=229 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=229 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=229 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=229 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=229 sec=3600 result=60
@@ -11062,7 +11062,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=230 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=230 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=230 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=230 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=230 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=230 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=230 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=230 sec=3600 result=60
@@ -11110,7 +11110,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=231 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=231 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=231 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=231 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=231 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=231 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=231 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=231 sec=3600 result=60
@@ -11158,7 +11158,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=232 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=232 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=232 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=232 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=232 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=232 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=232 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=232 sec=3600 result=60
@@ -11206,7 +11206,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=233 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=233 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=233 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=233 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=233 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=233 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=233 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=233 sec=3600 result=60
@@ -11254,7 +11254,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=234 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=234 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=234 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=234 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=234 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=234 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=234 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=234 sec=3600 result=60
@@ -11302,7 +11302,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=235 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=235 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=235 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=235 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=235 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=235 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=235 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=235 sec=3600 result=60
@@ -11350,7 +11350,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=236 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=236 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=236 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=236 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=236 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=236 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=236 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=236 sec=3600 result=60
@@ -11398,7 +11398,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=237 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=237 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=237 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=237 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=237 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=237 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=237 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=237 sec=3600 result=60
@@ -11446,7 +11446,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=238 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=238 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=238 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=238 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=238 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=238 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=238 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=238 sec=3600 result=60
@@ -11494,7 +11494,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=239 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=239 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=239 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=239 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=239 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=239 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=239 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=239 sec=3600 result=60
@@ -11542,7 +11542,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=240 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=240 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=240 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=240 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=240 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=240 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=240 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=240 sec=3600 result=60
@@ -11590,7 +11590,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=241 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=241 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=241 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=241 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=241 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=241 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=241 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=241 sec=3600 result=60
@@ -11638,7 +11638,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=242 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=242 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=242 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=242 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=242 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=242 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=242 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=242 sec=3600 result=60
@@ -11686,7 +11686,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=243 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=243 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=243 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=243 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=243 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=243 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=243 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=243 sec=3600 result=60
@@ -11734,7 +11734,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=244 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=244 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=244 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=244 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=244 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=244 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=244 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=244 sec=3600 result=60
@@ -11782,7 +11782,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=245 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=245 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=245 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=245 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=245 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=245 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=245 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=245 sec=3600 result=60
@@ -11830,7 +11830,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=246 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=246 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=246 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=246 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=246 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=246 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=246 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=246 sec=3600 result=60
@@ -11878,7 +11878,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=247 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=247 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=247 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=247 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=247 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=247 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=247 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=247 sec=3600 result=60
@@ -11926,7 +11926,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=248 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=248 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=248 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=248 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=248 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=248 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=248 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=248 sec=3600 result=60
@@ -11974,7 +11974,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=249 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=249 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=249 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=249 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=249 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=249 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=249 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=249 sec=3600 result=60
@@ -12022,7 +12022,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=250 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=250 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=250 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=250 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=250 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=250 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=250 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=250 sec=3600 result=60
@@ -12070,7 +12070,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=251 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=251 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=251 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=251 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=251 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=251 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=251 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=251 sec=3600 result=60
@@ -12118,7 +12118,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=252 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=252 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=252 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=252 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=252 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=252 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=252 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=252 sec=3600 result=60
@@ -12166,7 +12166,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=253 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=253 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=253 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=253 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=253 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=253 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=253 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=253 sec=3600 result=60
@@ -12214,7 +12214,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=254 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=254 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=254 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=254 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=254 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=254 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=254 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=254 sec=3600 result=60
@@ -12262,7 +12262,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=255 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=255 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=255 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=255 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=255 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=255 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=255 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=255 sec=3600 result=60
@@ -12310,7 +12310,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=256 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=256 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=256 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=256 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=256 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=256 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=256 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=256 sec=3600 result=60
@@ -12358,7 +12358,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=257 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=257 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=257 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=257 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=257 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=257 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=257 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=257 sec=3600 result=60
@@ -12406,7 +12406,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=258 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=258 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=258 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=258 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=258 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=258 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=258 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=258 sec=3600 result=60
@@ -12454,7 +12454,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=259 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=259 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=259 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=259 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=259 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=259 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=259 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=259 sec=3600 result=60
@@ -12502,7 +12502,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=260 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=260 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=260 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=260 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=260 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=260 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=260 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=260 sec=3600 result=60
@@ -12550,7 +12550,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=261 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=261 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=261 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=261 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=261 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=261 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=261 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=261 sec=3600 result=60
@@ -12598,7 +12598,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=262 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=262 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=262 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=262 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=262 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=262 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=262 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=262 sec=3600 result=60
@@ -12646,7 +12646,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=263 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=263 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=263 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=263 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=263 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=263 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=263 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=263 sec=3600 result=60
@@ -12694,7 +12694,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=264 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=264 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=264 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=264 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=264 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=264 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=264 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=264 sec=3600 result=60
@@ -12742,7 +12742,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=265 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=265 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=265 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=265 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=265 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=265 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=265 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=265 sec=3600 result=60
@@ -12790,7 +12790,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=266 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=266 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=266 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=266 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=266 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=266 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=266 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=266 sec=3600 result=60
@@ -12838,7 +12838,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=267 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=267 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=267 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=267 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=267 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=267 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=267 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=267 sec=3600 result=60
@@ -12886,7 +12886,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=268 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=268 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=268 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=268 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=268 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=268 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=268 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=268 sec=3600 result=60
@@ -12934,7 +12934,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=269 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=269 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=269 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=269 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=269 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=269 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=269 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=269 sec=3600 result=60
@@ -12982,7 +12982,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=270 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=270 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=270 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=270 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=270 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=270 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=270 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=270 sec=3600 result=60
@@ -13030,7 +13030,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=271 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=271 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=271 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=271 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=271 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=271 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=271 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=271 sec=3600 result=60
@@ -13078,7 +13078,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=272 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=272 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=272 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=272 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=272 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=272 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=272 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=272 sec=3600 result=60
@@ -13126,7 +13126,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=273 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=273 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=273 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=273 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=273 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=273 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=273 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=273 sec=3600 result=60
@@ -13174,7 +13174,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=274 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=274 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=274 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=274 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=274 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=274 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=274 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=274 sec=3600 result=60
@@ -13222,7 +13222,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=275 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=275 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=275 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=275 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=275 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=275 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=275 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=275 sec=3600 result=60
@@ -13270,7 +13270,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=276 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=276 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=276 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=276 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=276 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=276 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=276 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=276 sec=3600 result=60
@@ -13318,7 +13318,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=277 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=277 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=277 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=277 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=277 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=277 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=277 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=277 sec=3600 result=60
@@ -13366,7 +13366,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=278 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=278 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=278 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=278 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=278 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=278 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=278 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=278 sec=3600 result=60
@@ -13414,7 +13414,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=279 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=279 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=279 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=279 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=279 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=279 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=279 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=279 sec=3600 result=60
@@ -13462,7 +13462,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=280 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=280 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=280 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=280 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=280 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=280 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=280 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=280 sec=3600 result=60
@@ -13510,7 +13510,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=281 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=281 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=281 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=281 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=281 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=281 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=281 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=281 sec=3600 result=60
@@ -13558,7 +13558,7 @@
 [TEST] cat=time func=timeframe.in_seconds bar=282 tf=D result=86400
 [TEST] cat=time func=timeframe.in_seconds bar=282 tf=W result=604800
 [TEST] cat=time func=timeframe.in_seconds bar=282 tf=M result=2628003
-[TEST] cat=time func=timeframe.in_seconds bar=282 current result=na
+[TEST] cat=time func=timeframe.in_seconds bar=282 current result=604800
 [TEST] cat=time func=timeframe.from_seconds bar=282 sec=60 result=1
 [TEST] cat=time func=timeframe.from_seconds bar=282 sec=300 result=5
 [TEST] cat=time func=timeframe.from_seconds bar=282 sec=3600 result=60
