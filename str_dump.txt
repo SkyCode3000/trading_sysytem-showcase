@@ -217,7 +217,7 @@
 [TEST] cat=str func=split bar=9 space_size=3
 [TEST] cat=str func=concat bar=9 plus=Hello World multi=ABCD
 [TEST] cat=str func=compare bar=9 eq=true ne=true case=false
-[TEST] cat=str func=complex bar=9 price=2.21 info_len=33
+[TEST] cat=str func=complex bar=9 price=2.22 info_len=33
 [TEST] cat=str func=tostring bar=10 int=12345 neg=-9876 float=123.456
 [TEST] cat=str func=tostring bar=10 bool_t=true bool_f=false
 [TEST] cat=str func=tostring bar=10 fmt2=123.46 fmt4=123.4568 fmt0=123
@@ -547,7 +547,7 @@
 [TEST] cat=str func=split bar=24 space_size=3
 [TEST] cat=str func=concat bar=24 plus=Hello World multi=ABCD
 [TEST] cat=str func=compare bar=24 eq=true ne=true case=false
-[TEST] cat=str func=complex bar=24 price=4.25 info_len=34
+[TEST] cat=str func=complex bar=24 price=4.25 info_len=35
 [TEST] cat=str func=tostring bar=25 int=12345 neg=-9876 float=123.456
 [TEST] cat=str func=tostring bar=25 bool_t=true bool_f=false
 [TEST] cat=str func=tostring bar=25 fmt2=123.46 fmt4=123.4568 fmt0=123
@@ -943,7 +943,7 @@
 [TEST] cat=str func=split bar=42 space_size=3
 [TEST] cat=str func=concat bar=42 plus=Hello World multi=ABCD
 [TEST] cat=str func=compare bar=42 eq=true ne=true case=false
-[TEST] cat=str func=complex bar=42 price=42.2 info_len=37
+[TEST] cat=str func=complex bar=42 price=42.21 info_len=38
 [TEST] cat=str func=tostring bar=43 int=12345 neg=-9876 float=123.456
 [TEST] cat=str func=tostring bar=43 bool_t=true bool_f=false
 [TEST] cat=str func=tostring bar=43 fmt2=123.46 fmt4=123.4568 fmt0=123
@@ -1119,7 +1119,7 @@
 [TEST] cat=str func=split bar=50 space_size=3
 [TEST] cat=str func=concat bar=50 plus=Hello World multi=ABCD
 [TEST] cat=str func=compare bar=50 eq=true ne=true case=false
-[TEST] cat=str func=complex bar=50 price=34.16 info_len=36
+[TEST] cat=str func=complex bar=50 price=34.17 info_len=36
 [TEST] cat=str func=tostring bar=51 int=12345 neg=-9876 float=123.456
 [TEST] cat=str func=tostring bar=51 bool_t=true bool_f=false
 [TEST] cat=str func=tostring bar=51 fmt2=123.46 fmt4=123.4568 fmt0=123
