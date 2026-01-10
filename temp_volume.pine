@@ -1,0 +1,4 @@
+//@version=5
+indicator("Volume Test", overlay=false)
+f(float v) => na(v) ? "na" : str.tostring(v, "#.##########")
+log.info("[TEST] volume bar={0} result={1}", bar_index, f(volume))

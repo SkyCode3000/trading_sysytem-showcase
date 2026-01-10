@@ -1,0 +1,4 @@
+//@version=5
+indicator("OBV Debug", overlay=false)
+obv_val = ta.obv
+log.info("[TEST] obv bar={0} result={1}", bar_index, str.tostring(obv_val, "#.################"))
