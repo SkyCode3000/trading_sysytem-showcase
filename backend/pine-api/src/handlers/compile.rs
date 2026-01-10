@@ -90,6 +90,8 @@ pub async fn compile_handler(
         strict_mode,
         dynamic_requests,
         max_lookback: 5000,
+        library_paths: Vec::new(),
+        source_path: None,
     };
 
     let output = compile(&req.code, config).map_err(|e| {

@@ -7,7 +7,10 @@ use uuid::Uuid;
 
 use pine_runtime::interpreter::Interpreter;
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef};
-use pine_runtime::{Box, Label, Line, LineFill, Polyline, Syminfo, Table};
+use pine_runtime::{
+    AlertConditionDef, AlertConditionState, AlertEvent, Box, Label, Line, LineFill, Polyline,
+    Syminfo, Table,
+};
 
 use super::common::{debug_log, ErrorResponse};
 use crate::data::SymbolMetadata;
@@ -103,6 +106,12 @@ pub struct BacktestResponse {
     pub polylines: Vec<Polyline>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub linefills: Vec<LineFill>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub alerts: Vec<AlertEvent>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub alert_definitions: Vec<AlertConditionDef>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub alert_conditions: Vec<AlertConditionState>,
 }
 
 #[derive(Debug, Serialize)]
@@ -397,6 +406,9 @@ pub async fn backtest(
         tables: result.tables,
         polylines: result.polylines,
         linefills: result.linefills,
+        alerts: result.alerts,
+        alert_definitions: result.alert_definitions,
+        alert_conditions: result.alert_conditions,
     }))
 }
 
