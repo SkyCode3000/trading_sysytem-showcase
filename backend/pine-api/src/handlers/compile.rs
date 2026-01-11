@@ -39,6 +39,7 @@ pub struct CompileResponse {
 #[derive(Debug, Serialize, Clone)]
 pub struct InputSchema {
     pub id: String,
+    pub title: String,
     #[serde(rename = "type")]
     pub param_type: String,
     pub default: serde_json::Value,
@@ -49,7 +50,19 @@ pub struct InputSchema {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub step: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub options: Option<Vec<String>>,
+    pub options: Option<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inline: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub confirm: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -129,12 +142,19 @@ pub async fn compile_handler(
         .iter()
         .map(|input| InputSchema {
             id: input.id.clone(),
+            title: input.title.clone(),
             param_type: format!("{:?}", input.param_type).to_lowercase(),
             default: input.default_value.clone(),
             min: input.min,
             max: input.max,
             step: input.step,
             options: input.options.clone(),
+            tooltip: input.tooltip.clone(),
+            inline: input.inline.clone(),
+            group: input.group.clone(),
+            display: input.display,
+            confirm: input.confirm,
+            active: input.active,
         })
         .collect();
 
