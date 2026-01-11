@@ -4,6 +4,7 @@
 //! - `health` - Liveness and readiness probes
 //! - `compile` - Pine Script compilation
 //! - `backtest` - Strategy backtesting
+//! - `realtime` - Realtime execution sessions
 //! - `data` - OHLCV data access
 //! - `gpu` - GPU-accelerated operations
 //! - `strategy` - Strategy CRUD operations
@@ -12,6 +13,7 @@ mod common;
 mod health;
 mod compile;
 mod backtest;
+mod realtime;
 mod data;
 mod gpu;
 mod strategy;
@@ -21,6 +23,7 @@ pub use common::*;
 pub use health::*;
 pub use compile::*;
 pub use backtest::*;
+pub use realtime::*;
 pub use data::*;
 pub use gpu::*;
 pub use strategy::*;

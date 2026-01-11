@@ -10,6 +10,7 @@ mod config;
 mod data;
 mod handlers;
 mod logging;
+mod realtime_support;
 mod state;
 mod storage;
 
@@ -51,6 +52,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/ready", get(handlers::ready))
         .route("/v1/compile", post(handlers::compile_handler))
         .route("/v1/backtest", post(handlers::backtest))
+        .route("/v1/realtime/start", post(handlers::realtime_start))
+        .route("/v1/realtime/update", post(handlers::realtime_update))
+        .route("/v1/realtime/tick", post(handlers::realtime_tick))
+        .route("/v1/realtime/stream/:session_id", get(handlers::realtime_stream))
+        .route("/v1/realtime/stop", post(handlers::realtime_stop))
         .route("/v1/engine/compat", post(handlers::engine_compat))
         .route("/v1/data/:symbol/:timeframe", get(handlers::get_data))
         // Strategy CRUD
