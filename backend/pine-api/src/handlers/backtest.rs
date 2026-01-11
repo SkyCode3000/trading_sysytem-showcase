@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use pine_runtime::interpreter::Interpreter;
-use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef};
+use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box, Label, Line, LineFill, Polyline,
     Syminfo, Table,
@@ -94,6 +94,8 @@ pub struct BacktestResponse {
     pub plot_candles: Vec<CandlePlot>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub plot_bars: Vec<BarPlot>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plot_definitions: Vec<PlotDef>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -401,6 +403,7 @@ pub async fn backtest(
         barcolors: result.barcolors,
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
+        plot_definitions: result.plot_definitions,
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,
