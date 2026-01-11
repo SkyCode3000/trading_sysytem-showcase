@@ -6,6 +6,7 @@ use tokio::sync::RwLock;
 
 use pine_ir::IrProgram;
 
+use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig};
 use crate::data::DataProvider;
 use crate::storage::StrategyStorage;
 
@@ -22,11 +23,13 @@ struct AppStateInner {
     data_provider: DataProvider,
     /// Strategy storage
     strategy_storage: StrategyStorage,
+    /// Compiler configuration (API-level)
+    compiler_config: ApiCompilerConfig,
 }
 
 impl AppState {
     /// Create new app state
-    pub fn new() -> Self {
+    pub fn new(config: &AppConfig) -> Self {
         // Create data directory if it doesn't exist
         let data_dir = std::env::current_dir().unwrap_or_default().join("data");
         std::fs::create_dir_all(&data_dir).ok();
@@ -40,6 +43,7 @@ impl AppState {
                 ir_cache: RwLock::new(HashMap::new()),
                 data_provider: DataProvider::new(),
                 strategy_storage: storage,
+                compiler_config: config.compiler.clone(),
             }),
         }
     }
@@ -66,6 +70,11 @@ impl AppState {
         &self.inner.strategy_storage
     }
 
+    /// Get compiler configuration
+    pub fn compiler_config(&self) -> &ApiCompilerConfig {
+        &self.inner.compiler_config
+    }
+
     /// Check if state is ready (for readiness probe)
     pub async fn is_ready(&self) -> bool {
         // Try to acquire read lock on cache
@@ -76,6 +85,6 @@ impl AppState {
 
 impl Default for AppState {
     fn default() -> Self {
-        Self::new()
+        Self::new(&AppConfig::default())
     }
 }

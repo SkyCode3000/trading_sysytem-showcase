@@ -31,6 +31,8 @@ pub struct BacktestRequest {
     pub inputs: Option<serde_json::Value>,
     #[serde(default)]
     pub execution_model: Option<ExecutionModel>,
+    #[serde(default)]
+    pub realtime: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -322,7 +324,12 @@ pub async fn backtest(
         }
     }
 
-    let result = interpreter.run(&bars).map_err(|e| {
+    let result = if req.realtime {
+        interpreter.run_realtime(&bars)
+    } else {
+        interpreter.run(&bars)
+    }
+    .map_err(|e| {
         debug_log(&format!("EXECUTION ERROR: {}", e));
         (
             StatusCode::INTERNAL_SERVER_ERROR,

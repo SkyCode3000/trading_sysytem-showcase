@@ -1,6 +1,7 @@
 //! Configuration management for Pine API
 
 use std::env;
+use std::path::PathBuf;
 
 /// Server configuration
 #[derive(Debug, Clone)]
@@ -138,6 +139,8 @@ pub struct CompilerConfig {
     pub strict_mode: bool,
     /// IR cache size
     pub cache_size: usize,
+    /// Library search paths
+    pub library_paths: Vec<PathBuf>,
 }
 
 impl Default for CompilerConfig {
@@ -146,7 +149,19 @@ impl Default for CompilerConfig {
             max_lookback: 5000,
             strict_mode: false,
             cache_size: 100,
+            library_paths: Vec::new(),
         }
+    }
+}
+
+impl CompilerConfig {
+    /// Load compiler config from environment variables
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(paths) = env::var("PINE_LIBRARY_PATHS") {
+            config.library_paths = env::split_paths(&paths).collect();
+        }
+        config
     }
 }
 
@@ -177,7 +192,7 @@ impl AppConfig {
         Self {
             server: ServerConfig::from_env(),
             data: DataConfig::from_env(),
-            compiler: CompilerConfig::default(),
+            compiler: CompilerConfig::from_env(),
         }
     }
 }

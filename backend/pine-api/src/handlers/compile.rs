@@ -3,6 +3,7 @@
 use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::path::PathBuf;
 
 use pine_compiler::{compile, CompilerConfig};
 use pine_ir::program::PineVersion;
@@ -17,6 +18,10 @@ pub struct CompileRequest {
     pub pine_version: Option<String>,
     #[serde(default)]
     pub compiler_flags: Option<CompilerFlags>,
+    #[serde(default)]
+    pub library_paths: Option<Vec<String>>,
+    #[serde(default)]
+    pub source_path: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -91,20 +96,34 @@ pub async fn compile_handler(
         .compiler_flags
         .as_ref()
         .map(|f| f.strict_mode)
-        .unwrap_or(false);
+        .unwrap_or(state.compiler_config().strict_mode);
     let dynamic_requests = req
         .compiler_flags
         .as_ref()
         .map(|f| f.dynamic_requests)
         .unwrap_or(false);
 
+    let mut library_paths = state.compiler_config().library_paths.clone();
+    if let Some(paths) = req.library_paths.as_ref() {
+        for path in paths {
+            if !path.trim().is_empty() {
+                library_paths.push(PathBuf::from(path));
+            }
+        }
+    }
+
+    let source_path = req
+        .source_path
+        .as_ref()
+        .map(|path| PathBuf::from(path));
+
     let config = CompilerConfig {
         pine_version,
         strict_mode,
         dynamic_requests,
-        max_lookback: 5000,
-        library_paths: Vec::new(),
-        source_path: None,
+        max_lookback: state.compiler_config().max_lookback as u32,
+        library_paths,
+        source_path,
     };
 
     let output = compile(&req.code, config).map_err(|e| {

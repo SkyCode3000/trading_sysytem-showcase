@@ -37,7 +37,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     // Create app state
-    let state = AppState::new();
+    let state = AppState::new(&config);
 
     // CORS configuration
     let cors = CorsLayer::new()
