@@ -10,6 +10,7 @@ mod config;
 mod data;
 mod handlers;
 mod logging;
+mod runtime_provider;
 mod realtime_support;
 mod state;
 mod storage;

@@ -73,6 +73,16 @@ impl TimeframeSpec {
             }
         }
     }
+
+    fn bar_end(&self, start_ms: i64) -> Option<i64> {
+        match self.unit {
+            TimeframeUnit::Seconds => Some(start_ms + self.multiplier * 1000),
+            TimeframeUnit::Minutes => Some(start_ms + self.multiplier * 60 * 1000),
+            TimeframeUnit::Days => Some(start_ms + self.multiplier * 86_400_000),
+            TimeframeUnit::Weeks => Some(start_ms + self.multiplier * 7 * 86_400_000),
+            TimeframeUnit::Months => add_months(start_ms, self.multiplier),
+        }
+    }
 }
 
 fn chart_type_from_timeframe(timeframe: &str) -> ChartType {
@@ -144,6 +154,22 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
     Ok(TimeframeSpec { unit, multiplier })
 }
 
+pub fn timeframe_close_time_ms(timeframe: &str, start_ms: i64) -> Option<i64> {
+    let spec = parse_timeframe_spec(timeframe).ok()?;
+    spec.bar_end(start_ms)
+}
+
+fn add_months(start_ms: i64, months: i64) -> Option<i64> {
+    let dt = Utc.timestamp_millis_opt(start_ms).single()?;
+    let date = dt.date_naive();
+    let total_months = date.year() * 12 + date.month() as i32 - 1 + months as i32;
+    let year = total_months.div_euclid(12);
+    let month = total_months.rem_euclid(12) + 1;
+    let new_date = NaiveDate::from_ymd_opt(year, month as u32, 1)?;
+    let naive = NaiveDateTime::new(new_date, dt.time());
+    Some(naive.and_utc().timestamp_millis())
+}
+
 fn parse_tick_count(raw: &str) -> Result<u64, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -173,6 +199,8 @@ pub struct TickAggregation {
     pub is_new_bar: bool,
     pub confirmed_bar: Option<Bar>,
     pub is_confirmed: bool,
+    pub bar_close_time: Option<i64>,
+    pub confirmed_close_time: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -231,6 +259,7 @@ impl TickAggregator {
                     high: price,
                     low: price,
                     close: price,
+                    close_time: None,
                     volume,
                 };
                 Ok(TickAggregation {
@@ -238,6 +267,8 @@ impl TickAggregator {
                     is_new_bar: true,
                     confirmed_bar: None,
                     is_confirmed: false,
+                    bar_close_time: None,
+                    confirmed_close_time: None,
                 })
             }
             TickAggregationMode::TickBased {
@@ -259,6 +290,7 @@ impl TickAggregator {
                         high: price,
                         low: price,
                         close: price,
+                        close_time: None,
                         volume: 0.0,
                     }
                 });
@@ -286,6 +318,8 @@ impl TickAggregator {
                     is_new_bar,
                     confirmed_bar: None,
                     is_confirmed,
+                    bar_close_time: is_confirmed.then_some(time_ms),
+                    confirmed_close_time: None,
                 })
             }
             TickAggregationMode::TimeBased {
@@ -304,6 +338,7 @@ impl TickAggregator {
                             high: price,
                             low: price,
                             close: price,
+                            close_time: None,
                             volume,
                         };
                         *current_start = Some(start);
@@ -313,6 +348,8 @@ impl TickAggregator {
                             is_new_bar: true,
                             confirmed_bar: None,
                             is_confirmed: false,
+                            bar_close_time: None,
+                            confirmed_close_time: None,
                         })
                     }
                     Some(curr_start) if start == curr_start => {
@@ -322,6 +359,7 @@ impl TickAggregator {
                             high: price,
                             low: price,
                             close: price,
+                            close_time: None,
                             volume: 0.0,
                         });
                         if bar.time != start {
@@ -342,6 +380,8 @@ impl TickAggregator {
                             is_new_bar: false,
                             confirmed_bar: None,
                             is_confirmed: false,
+                            bar_close_time: None,
+                            confirmed_close_time: None,
                         })
                     }
                     Some(curr_start) if start > curr_start => {
@@ -352,6 +392,7 @@ impl TickAggregator {
                             high: price,
                             low: price,
                             close: price,
+                            close_time: None,
                             volume,
                         };
                         *current_start = Some(start);
@@ -361,6 +402,8 @@ impl TickAggregator {
                             is_new_bar: true,
                             confirmed_bar: confirmed,
                             is_confirmed: false,
+                            bar_close_time: None,
+                            confirmed_close_time: Some(start),
                         })
                     }
                     Some(_) => Err("Tick time is older than current bar".to_string()),

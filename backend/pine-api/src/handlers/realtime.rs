@@ -1,6 +1,7 @@
 //! Realtime execution endpoints
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use axum::{
@@ -21,13 +22,17 @@ use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box, Label, Line, LineFill, Polyline, Table,
 };
+use pine_runtime::Interpreter;
 use pine_runtime::{RealtimeSnapshot};
 
 use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, TimeRange};
 use super::common::{debug_log, error_response, ErrorResponse, HandlerError};
 use crate::data::BarData;
-use crate::realtime_support::{chart_suffix_from_timeframe, TickAggregation, TickAggregator};
-use crate::state::{AppState, RateLimitState, RealtimeSession};
+use crate::realtime_support::{
+    chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,
+};
+use crate::runtime_provider::RuntimeDataProvider;
+use crate::state::{AppState, ExecutionModelState, RateLimitState, RealtimeSession};
 
 #[derive(Debug, Deserialize)]
 pub struct RealtimeStartRequest {
@@ -57,6 +62,10 @@ pub struct RealtimeUpdateRequest {
     #[serde(default)]
     pub ask: Option<f64>,
     #[serde(default)]
+    pub chart_left_visible_bar_time: Option<i64>,
+    #[serde(default)]
+    pub chart_right_visible_bar_time: Option<i64>,
+    #[serde(default)]
     pub include_snapshot: bool,
 }
 
@@ -73,6 +82,10 @@ pub struct RealtimeTickRequest {
     pub ask: Option<f64>,
     #[serde(default)]
     pub is_confirmed: Option<bool>,
+    #[serde(default)]
+    pub chart_left_visible_bar_time: Option<i64>,
+    #[serde(default)]
+    pub chart_right_visible_bar_time: Option<i64>,
     #[serde(default)]
     pub include_snapshot: bool,
 }
@@ -180,6 +193,8 @@ struct RealtimeUpdateInput {
     is_confirmed: bool,
     bid: Option<f64>,
     ask: Option<f64>,
+    chart_left_visible_bar_time: Option<i64>,
+    chart_right_visible_bar_time: Option<i64>,
     include_snapshot: bool,
 }
 
@@ -191,6 +206,8 @@ struct RealtimeTickInput {
     bid: Option<f64>,
     ask: Option<f64>,
     is_confirmed: bool,
+    chart_left_visible_bar_time: Option<i64>,
+    chart_right_visible_bar_time: Option<i64>,
     include_snapshot: bool,
 }
 
@@ -215,6 +232,10 @@ enum RealtimeWsRequest {
         #[serde(default)]
         ask: Option<f64>,
         #[serde(default)]
+        chart_left_visible_bar_time: Option<i64>,
+        #[serde(default)]
+        chart_right_visible_bar_time: Option<i64>,
+        #[serde(default)]
         include_snapshot: bool,
     },
     Tick {
@@ -228,6 +249,10 @@ enum RealtimeWsRequest {
         ask: Option<f64>,
         #[serde(default)]
         is_confirmed: Option<bool>,
+        #[serde(default)]
+        chart_left_visible_bar_time: Option<i64>,
+        #[serde(default)]
+        chart_right_visible_bar_time: Option<i64>,
         #[serde(default)]
         include_snapshot: bool,
     },
@@ -250,6 +275,7 @@ fn bar_from_data(data: &BarData) -> Bar {
         high: data.high,
         low: data.low,
         close: data.close,
+        close_time: None,
         volume: data.volume,
     }
 }
@@ -571,6 +597,131 @@ fn touch_and_check_rate_limit(
     Ok(())
 }
 
+fn apply_execution_model(interpreter: &mut Interpreter, model: ExecutionModelState) {
+    if let Some(state) = interpreter.strategy_state_mut() {
+        if let Some(slippage_bps) = model.slippage_bps {
+            state.slippage = slippage_bps / 10000.0;
+        }
+        if let Some(fee_bps) = model.fee_bps {
+            state.commission_type = pine_ir::program::CommissionType::Percent;
+            state.commission = fee_bps / 100.0;
+        }
+    }
+}
+
+fn trim_history(history: &mut Vec<Bar>, limit: Option<usize>) {
+    let Some(limit) = limit else {
+        return;
+    };
+    if history.len() <= limit {
+        return;
+    }
+    let excess = history.len() - limit;
+    history.drain(0..excess);
+}
+
+fn update_history_with_confirmed_bar(session: &mut RealtimeSession, bar: &Bar) {
+    match session.history_bars.last_mut() {
+        Some(last) => {
+            if bar.time < last.time {
+                return;
+            }
+            if bar.time == last.time {
+                *last = bar.clone();
+            } else {
+                session.history_bars.push(bar.clone());
+            }
+        }
+        None => {
+            session.history_bars.push(bar.clone());
+        }
+    }
+    session.open_bar = false;
+    trim_history(&mut session.history_bars, session.history_limit);
+}
+
+fn update_history_with_bar(
+    session: &mut RealtimeSession,
+    bar: &Bar,
+    is_new_bar: bool,
+    is_confirmed: bool,
+) {
+    if is_new_bar {
+        match session.history_bars.last_mut() {
+            Some(last) => {
+                if bar.time <= last.time {
+                    *last = bar.clone();
+                } else {
+                    session.history_bars.push(bar.clone());
+                }
+            }
+            None => session.history_bars.push(bar.clone()),
+        }
+    } else if let Some(last) = session.history_bars.last_mut() {
+        if bar.time < last.time {
+            return;
+        }
+        *last = bar.clone();
+    } else {
+        session.history_bars.push(bar.clone());
+    }
+    session.open_bar = !is_confirmed;
+    trim_history(&mut session.history_bars, session.history_limit);
+}
+
+fn apply_viewport_update(
+    session: &mut RealtimeSession,
+    left: Option<i64>,
+    right: Option<i64>,
+) -> bool {
+    let mut changed = false;
+    if let Some(left) = left {
+        if session.chart_left_visible_bar_time != Some(left) {
+            session.chart_left_visible_bar_time = Some(left);
+            changed = true;
+        }
+    }
+    if let Some(right) = right {
+        if session.chart_right_visible_bar_time != Some(right) {
+            session.chart_right_visible_bar_time = Some(right);
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn rebuild_interpreter(session: &mut RealtimeSession) -> Result<(), HandlerError> {
+    let program = session.interpreter.program().clone();
+    let mut interpreter = Interpreter::new(program);
+    interpreter.set_data_provider(session.runtime_data_provider.clone());
+    interpreter.set_syminfo(session.syminfo.clone());
+    interpreter.set_chart_viewport_time(
+        session.chart_left_visible_bar_time,
+        session.chart_right_visible_bar_time,
+    );
+    for (id, value) in session.inputs.iter() {
+        interpreter.set_input(id, value.clone());
+    }
+    apply_execution_model(&mut interpreter, session.execution_model);
+    if !session.history_bars.is_empty() {
+        let result = if session.open_bar {
+            interpreter.run_realtime(&session.history_bars)
+        } else {
+            interpreter.run(&session.history_bars)
+        };
+        result.map_err(|e| {
+            error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "EXECUTION_ERROR",
+                e.to_string(),
+            )
+        })?;
+    }
+    session.interpreter = interpreter;
+    session.last_snapshot = None;
+    Ok(())
+}
+
 async fn apply_bar_update(
     state: &AppState,
     session_id: &str,
@@ -593,11 +744,28 @@ async fn apply_bar_update(
         state.realtime_config().rate_limit_per_sec,
     )?;
 
+    if apply_viewport_update(
+        session,
+        input.chart_left_visible_bar_time,
+        input.chart_right_visible_bar_time,
+    ) {
+        rebuild_interpreter(session)?;
+    }
+
     if input.bid.is_some() || input.ask.is_some() {
         session.interpreter.set_quote(input.bid, input.ask);
     }
 
-    let bar = bar_from_data(&input.bar);
+    let mut bar = bar_from_data(&input.bar);
+    if input.is_confirmed {
+        let close_time =
+            timeframe_close_time_ms(&session.timeframe, bar.time).or(Some(bar.time));
+        bar.close_time = close_time;
+        session.interpreter.set_realtime_bar_close_time(close_time);
+    } else {
+        session.interpreter.set_realtime_bar_close_time(None);
+    }
+    update_history_with_bar(session, &bar, input.is_new_bar, input.is_confirmed);
     session
         .interpreter
         .process_realtime_bar(bar, input.is_new_bar, input.is_confirmed)
@@ -628,6 +796,14 @@ async fn apply_tick_update(
         state.realtime_config().rate_limit_per_sec,
     )?;
 
+    if apply_viewport_update(
+        session,
+        input.chart_left_visible_bar_time,
+        input.chart_right_visible_bar_time,
+    ) {
+        rebuild_interpreter(session)?;
+    }
+
     if input.bid.is_some() || input.ask.is_some() {
         session.interpreter.set_quote(input.bid, input.ask);
     }
@@ -647,11 +823,18 @@ async fn apply_tick_update(
         is_new_bar,
         confirmed_bar,
         is_confirmed,
+        bar_close_time,
+        confirmed_close_time,
     } = aggregator
         .update_tick(input.time, input.price, input.volume)
         .map_err(|e| error_response(StatusCode::BAD_REQUEST, "TICK_ERROR", e))?;
 
-    if let Some(confirmed) = confirmed_bar {
+    if let Some(mut confirmed) = confirmed_bar {
+        confirmed.close_time = confirmed_close_time;
+        session
+            .interpreter
+            .set_realtime_bar_close_time(confirmed_close_time);
+        update_history_with_confirmed_bar(session, &confirmed);
         session
             .interpreter
             .process_realtime_bar(confirmed, false, true)
@@ -659,7 +842,16 @@ async fn apply_tick_update(
     }
 
     let effective_confirmed = input.is_confirmed || is_confirmed;
+    let mut bar = bar;
 
+    if effective_confirmed {
+        let close_time = bar_close_time.or(Some(input.time));
+        bar.close_time = close_time;
+        session.interpreter.set_realtime_bar_close_time(close_time);
+    } else {
+        session.interpreter.set_realtime_bar_close_time(None);
+    }
+    update_history_with_bar(session, &bar, is_new_bar, effective_confirmed);
     session
         .interpreter
         .process_realtime_bar(bar, is_new_bar, effective_confirmed)
@@ -688,6 +880,8 @@ pub async fn realtime_start(
     })?;
 
     let mut interpreter = pine_runtime::Interpreter::new(program.clone());
+    let runtime_provider = Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
+    interpreter.set_data_provider(runtime_provider.clone());
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
     let mut syminfo = build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref());
     if let Some(suffix) = chart_suffix_from_timeframe(&req.timeframe) {
@@ -696,26 +890,31 @@ pub async fn realtime_start(
             syminfo.main_tickerid = None;
         }
     }
-    interpreter.set_syminfo(syminfo);
+    interpreter.set_syminfo(syminfo.clone());
 
+    let mut inputs_map: HashMap<String, pine_ir::IrValue> = HashMap::new();
     if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
         for input in &program.inputs {
             if let Some(val) = inputs.get(&input.id) {
                 if let Some(ir_val) = json_to_ir_value(input.param_type, val) {
-                    interpreter.set_input(&input.id, ir_val);
+                    interpreter.set_input(&input.id, ir_val.clone());
+                    inputs_map.insert(input.id.clone(), ir_val);
                 }
             }
         }
     }
 
+    let mut execution_model = ExecutionModelState::default();
     if let Some(exec) = &req.execution_model {
         if let Some(state) = interpreter.strategy_state_mut() {
             if let Some(slippage_bps) = exec.slippage_bps {
                 state.slippage = slippage_bps / 10000.0;
+                execution_model.slippage_bps = Some(slippage_bps);
             }
             if let Some(fee_bps) = exec.fee_bps {
                 state.commission_type = pine_ir::program::CommissionType::Percent;
                 state.commission = fee_bps / 100.0;
+                execution_model.fee_bps = Some(fee_bps);
             }
         }
     }
@@ -762,6 +961,15 @@ pub async fn realtime_start(
                 broadcaster,
                 last_activity: now,
                 rate_limit: RateLimitState::new(now),
+                history_bars: history_bars.clone(),
+                history_limit: req.history_limit.map(|limit| limit as usize),
+                inputs: inputs_map,
+                execution_model,
+                chart_left_visible_bar_time: None,
+                chart_right_visible_bar_time: None,
+                open_bar: false,
+                runtime_data_provider: runtime_provider,
+                syminfo,
             },
         )
         .await;
@@ -789,6 +997,8 @@ pub async fn realtime_update(
         is_confirmed: req.is_confirmed,
         bid: req.bid,
         ask: req.ask,
+        chart_left_visible_bar_time: req.chart_left_visible_bar_time,
+        chart_right_visible_bar_time: req.chart_right_visible_bar_time,
         include_snapshot: req.include_snapshot,
     };
     let result = apply_bar_update(&state, &req.session_id, input).await?;
@@ -813,6 +1023,8 @@ pub async fn realtime_tick(
         bid: req.bid,
         ask: req.ask,
         is_confirmed: req.is_confirmed.unwrap_or(false),
+        chart_left_visible_bar_time: req.chart_left_visible_bar_time,
+        chart_right_visible_bar_time: req.chart_right_visible_bar_time,
         include_snapshot: req.include_snapshot,
     };
 
@@ -895,13 +1107,15 @@ async fn realtime_socket(
                                     }
                                 }
                             }
-                            Ok(RealtimeWsRequest::Update { bar, is_new_bar, is_confirmed, bid, ask, include_snapshot }) => {
+                            Ok(RealtimeWsRequest::Update { bar, is_new_bar, is_confirmed, bid, ask, chart_left_visible_bar_time, chart_right_visible_bar_time, include_snapshot }) => {
                                 let input = RealtimeUpdateInput {
                                     bar,
                                     is_new_bar,
                                     is_confirmed,
                                     bid,
                                     ask,
+                                    chart_left_visible_bar_time,
+                                    chart_right_visible_bar_time,
                                     include_snapshot,
                                 };
                                 if let Ok(result) = apply_bar_update(&state, &session_id, input).await {
@@ -917,7 +1131,7 @@ async fn realtime_socket(
                                     }
                                 }
                             }
-                            Ok(RealtimeWsRequest::Tick { time, price, volume, bid, ask, is_confirmed, include_snapshot }) => {
+                            Ok(RealtimeWsRequest::Tick { time, price, volume, bid, ask, is_confirmed, chart_left_visible_bar_time, chart_right_visible_bar_time, include_snapshot }) => {
                                 let input = RealtimeTickInput {
                                     time,
                                     price,
@@ -925,6 +1139,8 @@ async fn realtime_socket(
                                     bid,
                                     ask,
                                     is_confirmed: is_confirmed.unwrap_or(false),
+                                    chart_left_visible_bar_time,
+                                    chart_right_visible_bar_time,
                                     include_snapshot,
                                 };
                                 if let Ok(result) = apply_tick_update(&state, &session_id, input).await {

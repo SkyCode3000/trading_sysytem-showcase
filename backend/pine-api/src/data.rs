@@ -4,6 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc, Duration};
+use pine_runtime::data_provider::{
+    DividendData, EarningsData, FinancialData, SplitData, TimeSeriesData,
+};
 use pine_runtime::interpreter::Bar;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +22,22 @@ struct DataProviderInner {
     cache: RwLock<HashMap<String, Vec<Bar>>>,
     /// Cache for symbol metadata (symbol -> info)
     symbol_meta_cache: RwLock<HashMap<String, SymbolMetadata>>,
+    /// Cache for dividends
+    dividends_cache: RwLock<HashMap<String, Vec<DividendData>>>,
+    /// Cache for earnings
+    earnings_cache: RwLock<HashMap<String, Vec<EarningsData>>>,
+    /// Cache for splits
+    splits_cache: RwLock<HashMap<String, Vec<SplitData>>>,
+    /// Cache for financial data
+    financial_cache: RwLock<HashMap<String, Vec<FinancialData>>>,
+    /// Cache for economic data
+    economic_cache: RwLock<HashMap<String, Vec<TimeSeriesData>>>,
+    /// Cache for quandl data
+    quandl_cache: RwLock<HashMap<String, Vec<TimeSeriesData>>>,
+    /// Cache for currency rates
+    currency_cache: RwLock<HashMap<String, Vec<TimeSeriesData>>>,
+    /// Cache for seed bars
+    seed_cache: RwLock<HashMap<String, Vec<Bar>>>,
     /// HTTP client
     client: reqwest::Client,
 }
@@ -29,6 +49,14 @@ impl DataProvider {
             inner: Arc::new(DataProviderInner {
                 cache: RwLock::new(HashMap::new()),
                 symbol_meta_cache: RwLock::new(HashMap::new()),
+                dividends_cache: RwLock::new(HashMap::new()),
+                earnings_cache: RwLock::new(HashMap::new()),
+                splits_cache: RwLock::new(HashMap::new()),
+                financial_cache: RwLock::new(HashMap::new()),
+                economic_cache: RwLock::new(HashMap::new()),
+                quandl_cache: RwLock::new(HashMap::new()),
+                currency_cache: RwLock::new(HashMap::new()),
+                seed_cache: RwLock::new(HashMap::new()),
                 client: reqwest::Client::new(),
             }),
         }
@@ -44,6 +72,11 @@ impl DataProvider {
         end_time: Option<i64>,
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
+        if let Some(tick_count) = parse_tick_count(timeframe) {
+            return self
+                .get_tick_bars(symbol, tick_count, start_time, end_time, limit)
+                .await;
+        }
         let cache_key = format!(
             "{}:{}:{:?}:{:?}:{:?}",
             symbol, timeframe, start_time, end_time, limit
@@ -146,6 +179,7 @@ impl DataProvider {
                 high,
                 low,
                 close,
+                close_time: Some(k.close_time),
                 volume,
             });
         }
@@ -153,6 +187,107 @@ impl DataProvider {
         tracing::info!("Fetched {} bars for {}/{}", bars.len(), symbol, timeframe);
 
         Ok(bars)
+    }
+
+    async fn get_tick_bars(
+        &self,
+        symbol: &str,
+        ticks_per_bar: u64,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        limit: Option<u32>,
+    ) -> Result<Vec<Bar>, DataError> {
+        let cache_key = format!(
+            "{}:{}T:{:?}:{:?}:{:?}",
+            symbol,
+            ticks_per_bar,
+            start_time,
+            end_time,
+            limit
+        );
+        {
+            let cache = self.inner.cache.read().await;
+            if let Some(bars) = cache.get(&cache_key) {
+                return Ok(bars.clone());
+            }
+        }
+
+        let trades = self
+            .fetch_binance_agg_trades(symbol, start_time, end_time, limit, ticks_per_bar)
+            .await?;
+        let bars = build_tick_bars(&trades, ticks_per_bar, limit);
+
+        {
+            let mut cache = self.inner.cache.write().await;
+            cache.insert(cache_key, bars.clone());
+        }
+
+        Ok(bars)
+    }
+
+    async fn fetch_binance_agg_trades(
+        &self,
+        symbol: &str,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        limit: Option<u32>,
+        ticks_per_bar: u64,
+    ) -> Result<Vec<BinanceAggTrade>, DataError> {
+        let max_trades = limit
+            .map(|lim| lim as usize * ticks_per_bar as usize)
+            .unwrap_or(10_000);
+        let mut collected: Vec<BinanceAggTrade> = Vec::new();
+        let mut cursor = start_time;
+        loop {
+            let mut url = format!(
+                "https://api.binance.com/api/v3/aggTrades?symbol={}",
+                symbol.to_uppercase()
+            );
+            if let Some(start) = cursor {
+                url.push_str(&format!("&startTime={}", start));
+            }
+            if let Some(end) = end_time {
+                url.push_str(&format!("&endTime={}", end));
+            }
+            url.push_str("&limit=1000");
+
+            let response = self
+                .inner
+                .client
+                .get(&url)
+                .send()
+                .await
+                .map_err(|e| DataError::FetchError(e.to_string()))?;
+
+            if !response.status().is_success() {
+                let status = response.status();
+                let body = response.text().await.unwrap_or_default();
+                return Err(DataError::ApiError {
+                    status: status.as_u16(),
+                    message: body,
+                });
+            }
+
+            let trades: Vec<BinanceAggTrade> = response
+                .json()
+                .await
+                .map_err(|e| DataError::ParseError(e.to_string()))?;
+            if trades.is_empty() {
+                break;
+            }
+            cursor = trades.last().map(|t| t.time + 1);
+            collected.extend(trades);
+            if collected.len() >= max_trades {
+                break;
+            }
+            if let Some(end) = end_time {
+                if cursor.unwrap_or(end + 1) > end {
+                    break;
+                }
+            }
+        }
+
+        Ok(collected)
     }
 
     /// Get available symbols
@@ -199,6 +334,256 @@ impl DataProvider {
         Ok(meta)
     }
 
+    pub async fn get_syminfo(&self, symbol: &str) -> Result<pine_runtime::syminfo::Syminfo, DataError> {
+        let yahoo = yahoo_symbol(symbol);
+        let url = format!(
+            "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=summaryProfile,price,financialData,defaultKeyStatistics",
+            yahoo
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        let data = payload
+            .get("quoteSummary")
+            .and_then(|v| v.get("result"))
+            .and_then(|v| v.get(0))
+            .ok_or_else(|| DataError::ParseError("Missing quoteSummary data".to_string()))?;
+        let mut info = pine_runtime::syminfo::Syminfo::default();
+        info.ticker = Some(symbol.to_string());
+        info.tickerid = Some(symbol.to_string());
+        info.main_tickerid = Some(symbol.to_string());
+        if let Some(price) = data.get("price") {
+            info.currency = price.get("currency").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.prefix = price.get("exchangeName").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.symbol_type = price.get("quoteType").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.description = price.get("longName").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.timezone = price
+                .get("exchangeTimezoneName")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+        }
+        if let Some(profile) = data.get("summaryProfile") {
+            info.sector = profile.get("sector").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.industry = profile.get("industry").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.country = profile.get("country").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.employees = profile
+                .get("fullTimeEmployees")
+                .and_then(|v| v.as_i64());
+        }
+        if let Some(stats) = data.get("defaultKeyStatistics") {
+            info.shares_outstanding_total = stats
+                .get("sharesOutstanding")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+            info.shares_outstanding_float = stats
+                .get("floatShares")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+            info.earnings_per_share_ttm = stats
+                .get("trailingEps")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+        }
+        if let Some(financial) = data.get("financialData") {
+            info.target_price_average = financial
+                .get("targetMeanPrice")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+            info.target_price_high = financial
+                .get("targetHighPrice")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+            info.target_price_low = financial
+                .get("targetLowPrice")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+            info.target_price_median = financial
+                .get("targetMedianPrice")
+                .and_then(|v| v.get("raw"))
+                .and_then(|v| v.as_f64());
+        }
+        Ok(info)
+    }
+
+    pub async fn get_dividends(
+        &self,
+        symbol: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<Vec<DividendData>, DataError> {
+        let key = format!("{}:{start_time}:{end_time}", symbol.to_uppercase());
+        {
+            let cache = self.inner.dividends_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let events = self
+            .fetch_yahoo_events(symbol, start_time, end_time)
+            .await?;
+        let dividends = events.dividends;
+        let mut cache = self.inner.dividends_cache.write().await;
+        cache.insert(key, dividends.clone());
+        Ok(dividends)
+    }
+
+    pub async fn get_splits(
+        &self,
+        symbol: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<Vec<SplitData>, DataError> {
+        let key = format!("{}:{start_time}:{end_time}", symbol.to_uppercase());
+        {
+            let cache = self.inner.splits_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let events = self
+            .fetch_yahoo_events(symbol, start_time, end_time)
+            .await?;
+        let splits = events.splits;
+        let mut cache = self.inner.splits_cache.write().await;
+        cache.insert(key, splits.clone());
+        Ok(splits)
+    }
+
+    pub async fn get_earnings(
+        &self,
+        symbol: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<Vec<EarningsData>, DataError> {
+        let key = format!("{}:{start_time}:{end_time}", symbol.to_uppercase());
+        {
+            let cache = self.inner.earnings_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let earnings = self
+            .fetch_yahoo_earnings(symbol, start_time, end_time)
+            .await?;
+        let mut cache = self.inner.earnings_cache.write().await;
+        cache.insert(key, earnings.clone());
+        Ok(earnings)
+    }
+
+    pub async fn get_financial(
+        &self,
+        symbol: &str,
+        financial_id: &str,
+        period: &str,
+    ) -> Result<Vec<FinancialData>, DataError> {
+        let key = format!(
+            "{}:{}:{}",
+            symbol.to_uppercase(),
+            financial_id.to_uppercase(),
+            period.to_uppercase()
+        );
+        {
+            let cache = self.inner.financial_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let financial = self
+            .fetch_yahoo_financial(symbol, financial_id, period)
+            .await?;
+        let mut cache = self.inner.financial_cache.write().await;
+        cache.insert(key, financial.clone());
+        Ok(financial)
+    }
+
+    pub async fn get_economic(
+        &self,
+        country_code: &str,
+        field: &str,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let key = format!("{}:{}", country_code.to_uppercase(), field.to_uppercase());
+        {
+            let cache = self.inner.economic_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let series = self.fetch_fred_series(country_code, field).await?;
+        let mut cache = self.inner.economic_cache.write().await;
+        cache.insert(key, series.clone());
+        Ok(series)
+    }
+
+    pub async fn get_quandl(
+        &self,
+        ticker: &str,
+        index: i64,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let key = format!("{}:{}", ticker.to_uppercase(), index);
+        {
+            let cache = self.inner.quandl_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let series = self.fetch_quandl_series(ticker, index).await?;
+        let mut cache = self.inner.quandl_cache.write().await;
+        cache.insert(key, series.clone());
+        Ok(series)
+    }
+
+    pub async fn get_currency_rate(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let key = format!("{}:{}", from.to_uppercase(), to.to_uppercase());
+        {
+            let cache = self.inner.currency_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let series = self.fetch_currency_rates(from, to).await?;
+        let mut cache = self.inner.currency_cache.write().await;
+        cache.insert(key, series.clone());
+        Ok(series)
+    }
+
+    pub async fn get_seed_bars(
+        &self,
+        source: &str,
+        symbol: &str,
+    ) -> Result<Vec<Bar>, DataError> {
+        let key = format!("{}:{}", source, symbol);
+        {
+            let cache = self.inner.seed_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let bars = self.load_seed_bars(source, symbol).await?;
+        let mut cache = self.inner.seed_cache.write().await;
+        cache.insert(key, bars.clone());
+        Ok(bars)
+    }
+
     async fn fetch_binance_symbol_info(&self, symbol: &str) -> Result<SymbolInfo, DataError> {
         let url = format!(
             "https://api.binance.com/api/v3/exchangeInfo?symbol={}",
@@ -232,6 +617,375 @@ impl DataProvider {
             .find(|s| s.symbol == symbol)
             .ok_or_else(|| DataError::SymbolNotFound(symbol.to_string()))
     }
+
+    async fn fetch_yahoo_events(
+        &self,
+        symbol: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<YahooEvents, DataError> {
+        let yahoo_symbol = yahoo_symbol(symbol);
+        let (start_sec, end_sec) = normalize_time_range(start_time, end_time);
+        let url = format!(
+            "https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1d&events=div%2Csplits&includeAdjustedClose=true&period1={}&period2={}",
+            yahoo_symbol, start_sec, end_sec
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        let mut dividends = Vec::new();
+        let mut splits = Vec::new();
+        if let Some(events) = payload
+            .get("chart")
+            .and_then(|v| v.get("result"))
+            .and_then(|v| v.get(0))
+            .and_then(|v| v.get("events"))
+        {
+            if let Some(divs) = events.get("dividends").and_then(|v| v.as_object()) {
+                for entry in divs.values() {
+                    let date = entry.get("date").and_then(|v| v.as_i64()).unwrap_or(0);
+                    let amount = entry.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    dividends.push(DividendData {
+                        ex_date: date.saturating_mul(1000),
+                        pay_date: None,
+                        amount,
+                        currency: String::new(),
+                    });
+                }
+            }
+            if let Some(splits_map) = events.get("splits").and_then(|v| v.as_object()) {
+                for entry in splits_map.values() {
+                    let date = entry.get("date").and_then(|v| v.as_i64()).unwrap_or(0);
+                    let numerator = entry
+                        .get("numerator")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(1.0);
+                    let denominator = entry
+                        .get("denominator")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(1.0);
+                    splits.push(SplitData {
+                        date: date.saturating_mul(1000),
+                        numerator,
+                        denominator,
+                    });
+                }
+            }
+        }
+        Ok(YahooEvents { dividends, splits })
+    }
+
+    async fn fetch_yahoo_earnings(
+        &self,
+        symbol: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<Vec<EarningsData>, DataError> {
+        let yahoo_symbol = yahoo_symbol(symbol);
+        let url = format!(
+            "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=earningsHistory",
+            yahoo_symbol
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        let mut results = Vec::new();
+        if let Some(history) = payload
+            .get("quoteSummary")
+            .and_then(|v| v.get("result"))
+            .and_then(|v| v.get(0))
+            .and_then(|v| v.get("earningsHistory"))
+            .and_then(|v| v.get("history"))
+            .and_then(|v| v.as_array())
+        {
+            for entry in history {
+                let quarter = entry
+                    .get("quarter")
+                    .and_then(|v| v.get("raw"))
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0)
+                    .saturating_mul(1000);
+                if !time_in_range(quarter, start_time, end_time) {
+                    continue;
+                }
+                let actual = entry
+                    .get("epsActual")
+                    .and_then(|v| v.get("raw"))
+                    .and_then(|v| v.as_f64());
+                let estimate = entry
+                    .get("epsEstimate")
+                    .and_then(|v| v.get("raw"))
+                    .and_then(|v| v.as_f64());
+                let revenue = entry
+                    .get("revenue")
+                    .and_then(|v| v.get("raw"))
+                    .and_then(|v| v.as_f64());
+                results.push(EarningsData {
+                    report_date: quarter,
+                    actual,
+                    estimate,
+                    standardized: None,
+                    revenue,
+                    period_end_time: None,
+                });
+            }
+        }
+        Ok(results)
+    }
+
+    async fn fetch_yahoo_financial(
+        &self,
+        symbol: &str,
+        financial_id: &str,
+        period: &str,
+    ) -> Result<Vec<FinancialData>, DataError> {
+        let yahoo_symbol = yahoo_symbol(symbol);
+        let period_upper = period.trim().to_uppercase();
+        let modules = if period_upper == "FQ" {
+            "incomeStatementHistoryQuarterly,balanceSheetHistoryQuarterly,cashflowStatementHistoryQuarterly,price,financialData"
+        } else {
+            "incomeStatementHistory,balanceSheetHistory,cashflowStatementHistory,price,financialData"
+        };
+        let url = format!(
+            "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules={}",
+            yahoo_symbol, modules
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        let data = payload
+            .get("quoteSummary")
+            .and_then(|v| v.get("result"))
+            .and_then(|v| v.get(0))
+            .ok_or_else(|| DataError::ParseError("Missing quoteSummary data".to_string()))?;
+        let currency = data
+            .get("price")
+            .and_then(|v| v.get("currency"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let mut series_map: HashMap<String, Vec<FinancialData>> = HashMap::new();
+        collect_financial_section(
+            data.get("incomeStatementHistory")
+                .and_then(|v| v.get("incomeStatementHistory")),
+            &currency,
+            &mut series_map,
+        );
+        collect_financial_section(
+            data.get("incomeStatementHistoryQuarterly")
+                .and_then(|v| v.get("incomeStatementHistory")),
+            &currency,
+            &mut series_map,
+        );
+        collect_financial_section(
+            data.get("balanceSheetHistory")
+                .and_then(|v| v.get("balanceSheetStatements")),
+            &currency,
+            &mut series_map,
+        );
+        collect_financial_section(
+            data.get("balanceSheetHistoryQuarterly")
+                .and_then(|v| v.get("balanceSheetStatements")),
+            &currency,
+            &mut series_map,
+        );
+        collect_financial_section(
+            data.get("cashflowStatementHistory")
+                .and_then(|v| v.get("cashflowStatements")),
+            &currency,
+            &mut series_map,
+        );
+        collect_financial_section(
+            data.get("cashflowStatementHistoryQuarterly")
+                .and_then(|v| v.get("cashflowStatements")),
+            &currency,
+            &mut series_map,
+        );
+        if let Some(financial_data) = data.get("financialData") {
+            collect_financial_point(financial_data, &currency, &mut series_map);
+        }
+
+        let key = normalize_financial_id(financial_id);
+        let mut out = series_map.remove(&key).unwrap_or_default();
+        out.sort_by_key(|item| item.period_end);
+        Ok(out)
+    }
+
+    async fn fetch_fred_series(
+        &self,
+        country_code: &str,
+        field: &str,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let series_id = fred_series_id(country_code, field)?;
+        let end_date = Utc::now().date_naive();
+        let start_date = end_date
+            .with_year(end_date.year() - 10)
+            .unwrap_or(end_date);
+        let url = format!(
+            "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={}&coed={}",
+            start_date.format("%Y-%m-%d"),
+            end_date.format("%Y-%m-%d")
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let body = response
+            .text()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        Ok(parse_fred_csv(&body))
+    }
+
+    async fn fetch_quandl_series(
+        &self,
+        ticker: &str,
+        index: i64,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let api_key = std::env::var("NASDAQ_DATA_LINK_API_KEY")
+            .or_else(|_| std::env::var("QUANDL_API_KEY"))
+            .ok();
+        let mut url = format!(
+            "https://data.nasdaq.com/api/v3/datasets/{ticker}.json?order=asc&limit=10000"
+        );
+        if let Some(key) = api_key {
+            url.push_str(&format!("&api_key={}", key));
+        }
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        Ok(parse_quandl_dataset(&payload, index))
+    }
+
+    async fn fetch_currency_rates(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let end_date = Utc::now().date_naive();
+        let start_date = end_date
+            .checked_sub_signed(Duration::days(365))
+            .unwrap_or(end_date);
+        let url = format!(
+            "https://api.exchangerate.host/timeseries?start_date={}&end_date={}&base={}&symbols={}",
+            start_date.format("%Y-%m-%d"),
+            end_date.format("%Y-%m-%d"),
+            from.to_uppercase(),
+            to.to_uppercase()
+        );
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        Ok(parse_exchange_rates(&payload))
+    }
+
+    async fn load_seed_bars(&self, source: &str, symbol: &str) -> Result<Vec<Bar>, DataError> {
+        let mut path = std::path::PathBuf::from("data");
+        path.push("seed");
+        if source.starts_with("file:") {
+            let raw = source.trim_start_matches("file:");
+            path = std::path::PathBuf::from(raw);
+        } else if source.ends_with(".csv") {
+            path = std::path::PathBuf::from(source);
+        } else {
+            path.push(source);
+            path.push(format!("{symbol}.csv"));
+        }
+        let content = std::fs::read_to_string(&path)
+            .map_err(|e| DataError::InvalidRequest(e.to_string()))?;
+        Ok(parse_seed_csv(&content))
+    }
 }
 
 impl Default for DataProvider {
@@ -244,6 +998,7 @@ impl Default for DataProvider {
 #[derive(Debug)]
 struct BinanceKline {
     open_time: i64,
+    close_time: i64,
     open: String,
     high: String,
     low: String,
@@ -258,12 +1013,13 @@ impl<'de> Deserialize<'de> for BinanceKline {
         D: serde::Deserializer<'de>,
     {
         let arr: Vec<serde_json::Value> = Vec::deserialize(deserializer)?;
-        if arr.len() < 6 {
+        if arr.len() < 7 {
             return Err(serde::de::Error::custom("Invalid kline format"));
         }
 
         Ok(BinanceKline {
             open_time: arr[0].as_i64().unwrap_or(0),
+            close_time: arr[6].as_i64().unwrap_or(0),
             open: arr[1].as_str().unwrap_or("0").to_string(),
             high: arr[2].as_str().unwrap_or("0").to_string(),
             low: arr[3].as_str().unwrap_or("0").to_string(),
@@ -371,6 +1127,16 @@ enum SymbolFilter {
     Unknown,
 }
 
+#[derive(Debug, Deserialize)]
+struct BinanceAggTrade {
+    #[serde(rename = "p")]
+    price: String,
+    #[serde(rename = "q")]
+    qty: String,
+    #[serde(rename = "T")]
+    time: i64,
+}
+
 /// Data provider errors
 #[derive(Debug, thiserror::Error)]
 pub enum DataError {
@@ -385,6 +1151,12 @@ pub enum DataError {
 
     #[error("Symbol not found: {0}")]
     SymbolNotFound(String),
+
+    #[error("Provider not configured: {0}")]
+    NotConfigured(String),
+
+    #[error("Invalid request: {0}")]
+    InvalidRequest(String),
 }
 
 /// OHLCV response for API
@@ -404,6 +1176,399 @@ pub struct BarData {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+}
+
+fn parse_tick_count(raw: &str) -> Option<u64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let upper = trimmed.to_uppercase();
+    if !upper.ends_with('T') {
+        return None;
+    }
+    let number = &upper[..upper.len().saturating_sub(1)];
+    if number.is_empty() {
+        return Some(1);
+    }
+    let ticks = number.parse::<u64>().ok()?;
+    if ticks == 0 {
+        return None;
+    }
+    Some(ticks)
+}
+
+fn build_tick_bars(
+    trades: &[BinanceAggTrade],
+    ticks_per_bar: u64,
+    limit: Option<u32>,
+) -> Vec<Bar> {
+    let mut bars = Vec::new();
+    let mut open = 0.0;
+    let mut high = 0.0;
+    let mut low = 0.0;
+    let mut close = 0.0;
+    let mut volume = 0.0;
+    let mut bar_time = 0;
+    let mut bar_close_time = 0;
+    let mut ticks_in_bar = 0u64;
+
+    for trade in trades {
+        let price: f64 = trade.price.parse().unwrap_or(0.0);
+        let qty: f64 = trade.qty.parse().unwrap_or(0.0);
+        if ticks_in_bar == 0 {
+            bar_time = trade.time;
+            bar_close_time = trade.time;
+            open = price;
+            high = price;
+            low = price;
+            close = price;
+            volume = 0.0;
+        } else {
+            high = high.max(price);
+            low = low.min(price);
+            close = price;
+            bar_close_time = trade.time;
+        }
+        volume += qty;
+        ticks_in_bar += 1;
+
+        if ticks_in_bar >= ticks_per_bar {
+            bars.push(Bar {
+                time: bar_time,
+                open,
+                high,
+                low,
+                close,
+                close_time: Some(bar_close_time),
+                volume,
+            });
+            ticks_in_bar = 0;
+            if let Some(limit) = limit {
+                if bars.len() >= limit as usize {
+                    break;
+                }
+            }
+        }
+    }
+
+    if ticks_in_bar > 0 && limit.map(|lim| bars.len() < lim as usize).unwrap_or(true) {
+        bars.push(Bar {
+            time: bar_time,
+            open,
+            high,
+            low,
+            close,
+            close_time: Some(bar_close_time),
+            volume,
+        });
+    }
+
+    bars
+}
+
+struct YahooEvents {
+    dividends: Vec<DividendData>,
+    splits: Vec<SplitData>,
+}
+
+fn normalize_time_range(start_time: i64, end_time: i64) -> (i64, i64) {
+    let now_sec = Utc::now().timestamp();
+    let mut start_sec = if start_time > 0 {
+        start_time / 1000
+    } else {
+        now_sec.saturating_sub(10 * 365 * 86_400)
+    };
+    let mut end_sec = if end_time > 0 { end_time / 1000 } else { now_sec };
+    if start_sec >= end_sec {
+        std::mem::swap(&mut start_sec, &mut end_sec);
+    }
+    (start_sec, end_sec.max(start_sec + 1))
+}
+
+fn time_in_range(value: i64, start_time: i64, end_time: i64) -> bool {
+    if start_time > 0 && value < start_time {
+        return false;
+    }
+    if end_time > 0 && value > end_time {
+        return false;
+    }
+    true
+}
+
+fn yahoo_symbol(raw: &str) -> String {
+    let symbol = normalize_external_symbol(raw).to_uppercase();
+    if symbol.contains('-') || symbol.ends_with("=X") {
+        return symbol;
+    }
+    if symbol.len() == 6 && symbol.chars().all(|c| c.is_ascii_alphabetic()) {
+        return format!("{symbol}=X");
+    }
+    for quote in ["USDT", "USDC", "BUSD", "USD"] {
+        if symbol.ends_with(quote) && symbol.len() > quote.len() {
+            let base = &symbol[..symbol.len() - quote.len()];
+            let mapped_quote = if quote == "USD" { "USD" } else { "USD" };
+            return format!("{base}-{mapped_quote}");
+        }
+    }
+    symbol
+}
+
+fn normalize_external_symbol(raw: &str) -> String {
+    let mut value = raw.trim();
+    for ch in ['#', '$', '^', '~', '@'] {
+        if let Some(idx) = value.find(ch) {
+            value = &value[..idx];
+            break;
+        }
+    }
+    if let Some((_exchange, symbol)) = value.split_once(':') {
+        return symbol.to_string();
+    }
+    value.to_string()
+}
+
+fn normalize_financial_id(raw: &str) -> String {
+    raw.chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn collect_financial_section(
+    section: Option<&serde_json::Value>,
+    currency: &str,
+    out: &mut HashMap<String, Vec<FinancialData>>,
+) {
+    let Some(entries) = section.and_then(|v| v.as_array()) else {
+        return;
+    };
+    for entry in entries {
+        let end_date = entry
+            .get("endDate")
+            .and_then(|v| v.get("raw"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+            .saturating_mul(1000);
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
+        for (key, value) in obj {
+            if key == "endDate" {
+                continue;
+            }
+            let Some(number) = extract_raw_number(value) else {
+                continue;
+            };
+            let field_id = camel_to_upper_snake(key);
+            out.entry(field_id)
+                .or_default()
+                .push(FinancialData {
+                    period_end: end_date,
+                    value: number,
+                    currency: currency.to_string(),
+                });
+        }
+    }
+}
+
+fn collect_financial_point(
+    section: &serde_json::Value,
+    currency: &str,
+    out: &mut HashMap<String, Vec<FinancialData>>,
+) {
+    let Some(obj) = section.as_object() else {
+        return;
+    };
+    let period_end = Utc::now().timestamp_millis();
+    for (key, value) in obj {
+        let Some(number) = extract_raw_number(value) else {
+            continue;
+        };
+        let field_id = camel_to_upper_snake(key);
+        out.entry(field_id)
+            .or_default()
+            .push(FinancialData {
+                period_end,
+                value: number,
+                currency: currency.to_string(),
+            });
+    }
+}
+
+fn extract_raw_number(value: &serde_json::Value) -> Option<f64> {
+    if let Some(raw) = value.get("raw").and_then(|v| v.as_f64()) {
+        return Some(raw);
+    }
+    if let Some(raw) = value.as_f64() {
+        return Some(raw);
+    }
+    None
+}
+
+fn camel_to_upper_snake(raw: &str) -> String {
+    let mut out = String::new();
+    for (idx, ch) in raw.chars().enumerate() {
+        if ch.is_ascii_uppercase() && idx > 0 {
+            out.push('_');
+        }
+        out.push(ch.to_ascii_uppercase());
+    }
+    out
+}
+
+fn fred_series_id(country_code: &str, field: &str) -> Result<String, DataError> {
+    let field_upper = field.trim().to_uppercase();
+    if field_upper.is_empty() {
+        return Err(DataError::InvalidRequest("Empty economic field".to_string()));
+    }
+    if let Some((_, series)) = field_upper.split_once(':') {
+        return Ok(series.to_string());
+    }
+    let country_upper = country_code.trim().to_uppercase();
+    let id = match (country_upper.as_str(), field_upper.as_str()) {
+        ("US", "GDP") => "GDP",
+        ("US", "CPI") => "CPIAUCSL",
+        ("US", "UNEMPLOYMENT") => "UNRATE",
+        ("US", "FEDFUNDS") => "FEDFUNDS",
+        ("US", "INTEREST") => "FEDFUNDS",
+        ("US", "INFLATION") => "CPIAUCSL",
+        ("", series) => series,
+        _ => field_upper.as_str(),
+    };
+    Ok(id.to_string())
+}
+
+fn parse_fred_csv(body: &str) -> Vec<TimeSeriesData> {
+    let mut out = Vec::new();
+    for (idx, line) in body.lines().enumerate() {
+        if idx == 0 {
+            continue;
+        }
+        let mut parts = line.split(',');
+        let date_str = match parts.next() {
+            Some(value) => value.trim(),
+            None => continue,
+        };
+        let value_str = match parts.next() {
+            Some(value) => value.trim(),
+            None => continue,
+        };
+        if value_str == "." || value_str.is_empty() {
+            continue;
+        }
+        let date = match NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+            Ok(date) => date,
+            Err(_) => continue,
+        };
+        let value = match value_str.parse::<f64>() {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let time = NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
+            .and_utc()
+            .timestamp_millis();
+        out.push(TimeSeriesData { time, value });
+    }
+    out
+}
+
+fn parse_quandl_dataset(payload: &serde_json::Value, index: i64) -> Vec<TimeSeriesData> {
+    let mut out = Vec::new();
+    let data = payload
+        .get("dataset")
+        .and_then(|v| v.get("data"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let value_idx = if index < 0 { 1 } else { 1 + index as usize };
+    for row in data {
+        let Some(items) = row.as_array() else {
+            continue;
+        };
+        if items.len() <= value_idx {
+            continue;
+        }
+        let date_str = items.get(0).and_then(|v| v.as_str()).unwrap_or("");
+        let date = match NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+            Ok(date) => date,
+            Err(_) => continue,
+        };
+        let value = items
+            .get(value_idx)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let time = NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
+            .and_utc()
+            .timestamp_millis();
+        out.push(TimeSeriesData { time, value });
+    }
+    out
+}
+
+fn parse_exchange_rates(payload: &serde_json::Value) -> Vec<TimeSeriesData> {
+    let mut out = Vec::new();
+    let rates = payload.get("rates").and_then(|v| v.as_object());
+    let Some(rates) = rates else {
+        return out;
+    };
+    for (date_str, value_obj) in rates {
+        let date = match NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+            Ok(date) => date,
+            Err(_) => continue,
+        };
+        let value = value_obj
+            .as_object()
+            .and_then(|obj| obj.values().next())
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let time = NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
+            .and_utc()
+            .timestamp_millis();
+        out.push(TimeSeriesData { time, value });
+    }
+    out
+}
+
+fn parse_seed_csv(body: &str) -> Vec<Bar> {
+    let mut out = Vec::new();
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = trimmed.split(',').map(|p| p.trim()).collect();
+        if parts.len() < 6 {
+            continue;
+        }
+        if parts[0].chars().any(|c| !c.is_ascii_digit()) && parts[0].len() > 4 {
+            continue;
+        }
+        let time = parts[0].parse::<i64>().unwrap_or(0);
+        let open = parts[1].parse::<f64>().unwrap_or(0.0);
+        let high = parts[2].parse::<f64>().unwrap_or(0.0);
+        let low = parts[3].parse::<f64>().unwrap_or(0.0);
+        let close = parts[4].parse::<f64>().unwrap_or(0.0);
+        let volume = parts[5].parse::<f64>().unwrap_or(0.0);
+        out.push(Bar {
+            time,
+            open,
+            high,
+            low,
+            close,
+            close_time: None,
+            volume,
+        });
+    }
+    out
 }
 
 impl From<&Bar> for BarData {

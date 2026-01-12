@@ -5,8 +5,10 @@ use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{broadcast, RwLock};
 
-use pine_ir::IrProgram;
-use pine_runtime::interpreter::Interpreter;
+use pine_ir::{IrProgram, IrValue};
+use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
+use pine_runtime::interpreter::{Bar, Interpreter};
+use pine_runtime::syminfo::Syminfo;
 use pine_runtime::RealtimeSnapshot;
 
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
@@ -24,6 +26,21 @@ pub struct RealtimeSession {
     pub broadcaster: broadcast::Sender<serde_json::Value>,
     pub last_activity: Instant,
     pub rate_limit: RateLimitState,
+    pub history_bars: Vec<Bar>,
+    pub history_limit: Option<usize>,
+    pub inputs: HashMap<String, IrValue>,
+    pub execution_model: ExecutionModelState,
+    pub chart_left_visible_bar_time: Option<i64>,
+    pub chart_right_visible_bar_time: Option<i64>,
+    pub open_bar: bool,
+    pub runtime_data_provider: Arc<dyn RuntimeDataProvider>,
+    pub syminfo: Syminfo,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ExecutionModelState {
+    pub slippage_bps: Option<f64>,
+    pub fee_bps: Option<f64>,
 }
 
 #[derive(Debug, Clone)]

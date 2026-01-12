@@ -3,6 +3,7 @@
 use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use pine_runtime::interpreter::Interpreter;
@@ -14,6 +15,7 @@ use pine_runtime::{
 
 use super::common::{debug_log, ErrorResponse};
 use crate::data::SymbolMetadata;
+use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
 
 // ============ Types ============
@@ -299,6 +301,9 @@ pub async fn backtest(
 
     debug_log("Starting interpreter...");
     let mut interpreter = Interpreter::new(program.clone());
+    interpreter.set_data_provider(Arc::new(RuntimeDataProvider::new(
+        state.data_provider().clone(),
+    )));
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
     interpreter.set_syminfo(build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref()));
 
