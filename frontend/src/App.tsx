@@ -1,8 +1,9 @@
 import { useAppStore } from './store/appStore'
 import Header from './components/Header'
-import EditorPanel from './components/EditorPanel'
 import ChartPanel from './components/ChartPanel'
-import ResultsPanel from './components/ResultsPanel'
+import BottomPanel from './components/BottomPanel'
+import LeftToolbar from './components/LeftToolbar'
+import WatchlistPanel from './components/WatchlistPanel'
 
 function App() {
   const { isLoading } = useAppStore()
@@ -12,27 +13,23 @@ function App() {
       <Header />
       
       <main className="flex-1 flex overflow-hidden">
-        {/* Left: Editor */}
-        <div className="w-1/3 min-w-[400px] border-r border-border flex flex-col">
-          <EditorPanel />
+        <LeftToolbar />
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 min-h-0 h-full">
+            <ChartPanel />
+          </div>
+          <div className="h-80 border-t border-border">
+            <BottomPanel />
+          </div>
         </div>
-        
-        {/* Right: Chart */}
-        <div className="flex-1 flex flex-col">
-          <ChartPanel />
-        </div>
+        <WatchlistPanel />
       </main>
-      
-      {/* Bottom: Results */}
-      <div className="h-64 border-t border-border">
-        <ResultsPanel />
-      </div>
       
       {/* Loading overlay */}
       {isLoading && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-secondary p-6 rounded-lg flex items-center gap-3">
-            <div className="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-secondary px-5 py-3 rounded-lg flex items-center gap-3 text-sm">
+            <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
             <span>Running backtest...</span>
           </div>
         </div>

@@ -103,6 +103,8 @@ pub struct BacktestResponse {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub plot_definitions: Vec<PlotDef>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub logs: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<Label>,
@@ -405,6 +407,7 @@ pub async fn backtest(
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
         plot_definitions: result.plot_definitions,
+        logs: result.logs,
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,

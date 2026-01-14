@@ -8,20 +8,27 @@ export default function ResultsPanel() {
   const equityCurve = result?.equityCurve
   const equityOption = useMemo(() => {
     if (!equityCurve || equityCurve.length === 0) return null
+    const isUp = equityCurve[equityCurve.length - 1] >= equityCurve[0]
     return {
       backgroundColor: 'transparent',
       animation: false,
       grid: { left: 40, right: 10, top: 10, bottom: 20 },
       xAxis: { type: 'category', show: false, data: equityCurve.map((_: number, i: number) => i) },
-      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#333' } }, axisLabel: { fontSize: 10 } },
-      series: [{
-        type: 'line',
-        data: equityCurve,
-        smooth: true,
-        lineStyle: { color: equityCurve[equityCurve.length - 1] >= equityCurve[0] ? '#22c55e' : '#ef4444', width: 2 },
-        areaStyle: { color: equityCurve[equityCurve.length - 1] >= equityCurve[0] ? '#22c55e22' : '#ef444422' },
-        showSymbol: false,
-      }],
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#2A2E39' } },
+        axisLabel: { fontSize: 10, color: '#B2B5BE' },
+      },
+      series: [
+        {
+          type: 'line',
+          data: equityCurve,
+          smooth: true,
+          lineStyle: { color: isUp ? '#26A69A' : '#EF5350', width: 2 },
+          areaStyle: { color: isUp ? 'rgba(38, 166, 154, 0.15)' : 'rgba(239, 83, 80, 0.15)' },
+          showSymbol: false,
+        },
+      ],
     }
   }, [equityCurve])
 
@@ -48,7 +55,7 @@ export default function ResultsPanel() {
   const engineFallbackReason = result.engineFallbackReason
 
   return (
-    <div className="h-full flex">
+    <div className="h-full flex bg-background">
       {/* Metrics */}
       <div className="w-80 border-r border-border p-4 overflow-y-auto">
         <h3 className="font-bold mb-4">Performance</h3>

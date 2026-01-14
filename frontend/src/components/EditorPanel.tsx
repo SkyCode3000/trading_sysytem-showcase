@@ -1,12 +1,61 @@
 import Editor from '@monaco-editor/react'
+import { useEffect, useRef } from 'react'
 import { useAppStore } from '../store/appStore'
 
+type MonacoApi = {
+  editor: {
+    setModelMarkers: (model: unknown, owner: string, markers: unknown[]) => void
+  }
+  MarkerSeverity: {
+    Error: number
+    Warning: number
+    Hint: number
+  }
+}
+
+type MonacoEditor = {
+  getModel: () => unknown | null
+}
+
 export default function EditorPanel() {
-  const { code, setCode, inputsSchema, inputValues, setInputValue } = useAppStore()
+  const {
+    code,
+    setCode,
+    inputsSchema,
+    inputValues,
+    setInputValue,
+    compileDiagnostics,
+  } = useAppStore()
+  const editorRef = useRef<MonacoEditor | null>(null)
+  const monacoRef = useRef<MonacoApi | null>(null)
+
+  useEffect(() => {
+    const monaco = monacoRef.current
+    const editor = editorRef.current
+    if (!monaco || !editor) return
+    const model = editor.getModel()
+    if (!model) return
+
+    const markers = compileDiagnostics.map((diag) => ({
+      severity:
+        diag.severity === 'error'
+          ? monaco.MarkerSeverity.Error
+          : diag.severity === 'warn'
+            ? monaco.MarkerSeverity.Warning
+            : monaco.MarkerSeverity.Hint,
+      message: diag.message,
+      startLineNumber: diag.line || 1,
+      startColumn: diag.col || 1,
+      endLineNumber: diag.line || 1,
+      endColumn: (diag.col || 1) + 1,
+    }))
+
+    monaco.editor.setModelMarkers(model, 'pine', markers)
+  }, [compileDiagnostics])
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex-1 overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-hidden">
         <Editor
           height="100%"
           defaultLanguage="pine"
@@ -96,6 +145,10 @@ export default function EditorPanel() {
               },
             })
           }}
+          onMount={(editor, monaco) => {
+            editorRef.current = editor as MonacoEditor
+            monacoRef.current = monaco as MonacoApi
+          }}
         />
       </div>
       <div className="border-t border-border p-3 max-h-56 overflow-y-auto">
@@ -141,7 +194,7 @@ export default function EditorPanel() {
                   <span className="text-muted-foreground">{input.id}</span>
                   <input
                     type={input.type === 'string' ? 'text' : 'number'}
-                    value={value ?? ''}
+                    value={value === null || value === undefined ? '' : String(value)}
                     min={input.min}
                     max={input.max}
                     step={input.step}

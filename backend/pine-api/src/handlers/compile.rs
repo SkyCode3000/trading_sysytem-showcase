@@ -38,8 +38,41 @@ pub struct CompileResponse {
     pub ir_id: String,
     pub inputs_schema: Vec<InputSchema>,
     pub diagnostics: Vec<Diagnostic>,
+    pub compile_log: Vec<CompileLogEntry>,
+    pub script_metadata: ScriptMetadata,
     pub engine_version: String,
     pub engine_semantics_version: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompileLogEntry {
+    pub level: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub col: Option<u32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ScriptMetadata {
+    pub title: Option<String>,
+    pub shorttitle: Option<String>,
+    pub overlay: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub precision: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeframe_gaps: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explicit_plot_zorder: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub behind_chart: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -172,6 +205,19 @@ pub async fn compile_handler(
         })
         .collect();
 
+    let script_metadata = ScriptMetadata {
+        title: output.program.metadata.title.clone(),
+        shorttitle: output.program.metadata.shorttitle.clone(),
+        overlay: output.program.metadata.overlay,
+        format: output.program.metadata.format.clone(),
+        precision: output.program.metadata.precision,
+        scale: output.program.metadata.scale.clone(),
+        timeframe: output.program.metadata.timeframe.clone(),
+        timeframe_gaps: output.program.metadata.timeframe_gaps,
+        explicit_plot_zorder: output.program.metadata.explicit_plot_zorder,
+        behind_chart: output.program.metadata.behind_chart,
+    };
+
     state.store_ir(ir_id.clone(), output.program).await;
 
     let diagnostics: Vec<Diagnostic> = output
@@ -189,10 +235,31 @@ pub async fn compile_handler(
         })
         .collect();
 
+    let compile_log: Vec<CompileLogEntry> = if diagnostics.is_empty() {
+        vec![CompileLogEntry {
+            level: "info".to_string(),
+            message: "Compilation successful".to_string(),
+            line: None,
+            col: None,
+        }]
+    } else {
+        diagnostics
+            .iter()
+            .map(|d| CompileLogEntry {
+                level: d.severity.clone(),
+                message: d.message.clone(),
+                line: Some(d.line),
+                col: Some(d.col),
+            })
+            .collect()
+    };
+
     Ok(Json(CompileResponse {
         ir_id,
         inputs_schema,
         diagnostics,
+        compile_log,
+        script_metadata,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: "1.0.0".to_string(),
     }))

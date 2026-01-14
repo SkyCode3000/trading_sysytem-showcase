@@ -1,5 +1,21 @@
 import { create } from 'zustand'
-import type { InputSchema } from '../lib/api'
+import type {
+  CompileLogEntry,
+  Diagnostic,
+  HlineDef,
+  FillDef,
+  PlotDef,
+  CandlePlot,
+  BarPlot,
+  LineObject,
+  LabelObject,
+  BoxObject,
+  TableObject,
+  PolylineObject,
+  LineFillObject,
+  InputSchema,
+  ScriptMetadata,
+} from '../lib/api'
 
 interface BacktestResult {
   runId: string
@@ -21,6 +37,20 @@ interface BacktestResult {
   trades: Trade[]
   equityCurve: number[]
   plots: Record<string, (number | null)[]>
+  plotDefinitions: PlotDef[]
+  hlines: HlineDef[]
+  fills: FillDef[]
+  bgcolors: (number | null)[]
+  barcolors: (number | null)[]
+  plotCandles: CandlePlot[]
+  plotBars: BarPlot[]
+  lines: LineObject[]
+  labels: LabelObject[]
+  boxes: BoxObject[]
+  tables: TableObject[]
+  polylines: PolylineObject[]
+  linefills: LineFillObject[]
+  runtimeLogs: string[]
 }
 
 interface Trade {
@@ -86,6 +116,16 @@ interface AppState {
   // Loading state
   isLoading: boolean
   setIsLoading: (loading: boolean) => void
+
+  // Compile logs and diagnostics
+  compileLog: CompileLogEntry[]
+  setCompileLog: (entries: CompileLogEntry[]) => void
+  compileDiagnostics: Diagnostic[]
+  setCompileDiagnostics: (entries: Diagnostic[]) => void
+
+  // Script metadata
+  scriptMetadata: ScriptMetadata | null
+  setScriptMetadata: (metadata: ScriptMetadata | null) => void
   
   // Error
   error: string | null
@@ -161,6 +201,14 @@ export const useAppStore = create<AppState>((set) => ({
   
   isLoading: false,
   setIsLoading: (isLoading) => set({ isLoading }),
+
+  compileLog: [],
+  setCompileLog: (compileLog) => set({ compileLog }),
+  compileDiagnostics: [],
+  setCompileDiagnostics: (compileDiagnostics) => set({ compileDiagnostics }),
+
+  scriptMetadata: null,
+  setScriptMetadata: (scriptMetadata) => set({ scriptMetadata }),
   
   error: null,
   setError: (error) => set({ error }),
