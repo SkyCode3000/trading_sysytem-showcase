@@ -241,39 +241,7 @@ impl DataProvider for RuntimeDataProvider {
     }
 
     fn supported_timeframes(&self, _symbol: &str) -> Vec<String> {
-        vec![
-            "1".to_string(),
-            "3".to_string(),
-            "5".to_string(),
-            "15".to_string(),
-            "30".to_string(),
-            "60".to_string(),
-            "120".to_string(),
-            "240".to_string(),
-            "360".to_string(),
-            "480".to_string(),
-            "720".to_string(),
-            "1D".to_string(),
-            "3D".to_string(),
-            "1W".to_string(),
-            "1M".to_string(),
-            "1T".to_string(),
-            "1m".to_string(),
-            "3m".to_string(),
-            "5m".to_string(),
-            "15m".to_string(),
-            "30m".to_string(),
-            "1h".to_string(),
-            "2h".to_string(),
-            "4h".to_string(),
-            "6h".to_string(),
-            "8h".to_string(),
-            "12h".to_string(),
-            "1d".to_string(),
-            "3d".to_string(),
-            "1w".to_string(),
-            "1M".to_string(),
-        ]
+        supported_timeframes_list()
     }
 }
 
@@ -286,6 +254,41 @@ fn map_data_error(err: DataError) -> DataProviderError {
         DataError::NotConfigured(_) => DataProviderError::NotConfigured,
         DataError::InvalidRequest(msg) => DataProviderError::InvalidRequest(msg),
     }
+}
+
+pub fn supported_timeframes_list() -> Vec<String> {
+    vec![
+        "1".to_string(),
+        "3".to_string(),
+        "5".to_string(),
+        "15".to_string(),
+        "30".to_string(),
+        "60".to_string(),
+        "120".to_string(),
+        "240".to_string(),
+        "360".to_string(),
+        "480".to_string(),
+        "720".to_string(),
+        "1D".to_string(),
+        "3D".to_string(),
+        "1W".to_string(),
+        "1M".to_string(),
+        "1T".to_string(),
+        "1m".to_string(),
+        "3m".to_string(),
+        "5m".to_string(),
+        "15m".to_string(),
+        "30m".to_string(),
+        "1h".to_string(),
+        "2h".to_string(),
+        "4h".to_string(),
+        "6h".to_string(),
+        "8h".to_string(),
+        "12h".to_string(),
+        "1d".to_string(),
+        "3d".to_string(),
+        "1w".to_string(),
+    ]
 }
 
 fn normalize_binance_interval(raw: &str) -> Option<String> {

@@ -44,6 +44,7 @@ type CanvasRenderingTarget2D = {
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../store/appStore'
+import { api } from '../lib/api'
 import type {
   PlotDef,
   PlotStyle,
@@ -1332,13 +1333,28 @@ class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParamet
 }
 
 export default function ChartPanel() {
-  const { bars, result, scriptMetadata } = useAppStore()
+  const {
+    bars,
+    result,
+    scriptMetadata,
+    symbol,
+    timeframe,
+    prependBars,
+    realtimeSessionId,
+    applyRealtimeSnapshot,
+  } = useAppStore()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<any, any, any>[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const primitivesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; primitive: PaneObjectsPrimitive }>>([])
   const [chartReady, setChartReady] = useState(false)
+  const historyLoadingRef = useRef(false)
+  const pendingRangeRef = useRef<{ from: number; to: number; shift: number } | null>(null)
+  const lastHistoryTimeRef = useRef<number | null>(null)
+  const shouldFitRef = useRef(true)
+  const prevSymbolRef = useRef(symbol)
+  const prevTimeframeRef = useRef(timeframe)
 
   const hasData = bars.length > 0
 
@@ -1427,6 +1443,16 @@ export default function ChartPanel() {
       }
     }
   }, [chartOptions])
+
+  useEffect(() => {
+    if (prevSymbolRef.current !== symbol || prevTimeframeRef.current !== timeframe) {
+      shouldFitRef.current = true
+      prevSymbolRef.current = symbol
+      prevTimeframeRef.current = timeframe
+      pendingRangeRef.current = null
+      lastHistoryTimeRef.current = null
+    }
+  }, [symbol, timeframe])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -1833,14 +1859,92 @@ export default function ChartPanel() {
       }
     }
 
-    chart.timeScale().fitContent()
+    if (shouldFitRef.current && !pendingRangeRef.current) {
+      chart.timeScale().fitContent()
+      shouldFitRef.current = false
+    }
   }, [bars, hasData, result, scriptMetadata, chartReady])
+
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart || !chartReady) return
+    const timeScale = chart.timeScale()
+
+    const handleRangeChange = async () => {
+      if (historyLoadingRef.current) return
+      if (bars.length < 5) return
+      const range = timeScale.getVisibleLogicalRange()
+      if (!range) return
+      if (range.from > 10) return
+
+      const earliest = bars[0]?.time
+      if (!earliest) return
+      if (lastHistoryTimeRef.current === earliest) return
+
+      historyLoadingRef.current = true
+      lastHistoryTimeRef.current = earliest
+      pendingRangeRef.current = { from: range.from, to: range.to, shift: 0 }
+
+      try {
+        const endTime = earliest - 1
+        const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 500)
+        const newBars = dataRes.bars || []
+        if (newBars.length > 0) {
+          if (pendingRangeRef.current) {
+            pendingRangeRef.current.shift = newBars.length
+          }
+          prependBars(newBars)
+          if (realtimeSessionId) {
+            const historyRes = await api.realtimeHistory({
+              session_id: realtimeSessionId,
+              history: newBars,
+            })
+            applyRealtimeSnapshot(historyRes.snapshot)
+          }
+        } else {
+          pendingRangeRef.current = null
+        }
+      } catch {
+        // ignore history fetch errors
+      } finally {
+        historyLoadingRef.current = false
+      }
+    }
+
+    timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
+    return () => {
+      timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
+    }
+  }, [
+    chartReady,
+    bars,
+    symbol,
+    timeframe,
+    prependBars,
+    realtimeSessionId,
+    applyRealtimeSnapshot,
+  ])
+
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart || !pendingRangeRef.current) return
+    const range = pendingRangeRef.current
+    pendingRangeRef.current = null
+    if (Number.isFinite(range.from) && Number.isFinite(range.to)) {
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: range.from + range.shift, to: range.to + range.shift })
+    } else if (shouldFitRef.current) {
+      chart.timeScale().fitContent()
+      shouldFitRef.current = false
+    }
+  }, [bars.length])
 
   return (
     <div className="h-full w-full relative">
       {!hasData && (
         <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-          No data - run a backtest to load the chart
+          No data - loading market history...
         </div>
       )}
       <div ref={containerRef} className="absolute inset-0" />

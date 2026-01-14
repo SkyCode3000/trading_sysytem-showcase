@@ -58,8 +58,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/realtime/update", post(handlers::realtime_update))
         .route("/v1/realtime/tick", post(handlers::realtime_tick))
         .route("/v1/realtime/stream/:session_id", get(handlers::realtime_stream))
+        .route("/v1/realtime/history", post(handlers::realtime_history))
         .route("/v1/realtime/stop", post(handlers::realtime_stop))
         .route("/v1/engine/compat", post(handlers::engine_compat))
+        .route("/v1/symbols", get(handlers::get_symbols))
+        .route("/v1/timeframes", get(handlers::get_timeframes))
         .route("/v1/data/:symbol/:timeframe", get(handlers::get_data))
         // Strategy CRUD
         .route("/v1/strategies", get(handlers::list_strategies))

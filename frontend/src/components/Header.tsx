@@ -1,7 +1,7 @@
 ﻿import { Play, Settings, Save, FolderOpen, Zap } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { api } from '../lib/api'
-import { useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import GridOptimizer from './GridOptimizer'
 
 export default function Header() {
@@ -15,7 +15,6 @@ export default function Header() {
     setIsLoading,
     setResult,
     setError,
-    setBars,
     currentStrategy,
     setCurrentStrategy,
     strategies,
@@ -30,12 +29,26 @@ export default function Header() {
     setCompileDiagnostics,
     setScriptMetadata,
     scriptMetadata,
+    bars,
+    barsSymbol,
+    barsTimeframe,
+    setBars,
+    setBarsMeta,
+    realtimeSessionId,
+    setRealtimeSessionId,
+    applyRealtimeSnapshot,
   } = useAppStore()
 
   const [showSaveDialog, setShowSaveDialog] = useState(false)
   const [showLoadDialog, setShowLoadDialog] = useState(false)
   const [showOptimizer, setShowOptimizer] = useState(false)
   const [strategyName, setStrategyName] = useState('')
+  const [symbolOptions, setSymbolOptions] = useState<string[]>(['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT'])
+  const [timeframeOptions, setTimeframeOptions] = useState<string[]>(['1m', '5m', '15m', '1h', '4h', '1d'])
+  const uniqueTimeframeOptions = useMemo(
+    () => Array.from(new Set(timeframeOptions.map((item) => item.trim()))).filter(Boolean),
+    [timeframeOptions]
+  )
 
   // Load strategies on mount
   useEffect(() => {
@@ -54,6 +67,26 @@ export default function Header() {
       })
       .catch(() => {})
   }, [setStrategies])
+
+  useEffect(() => {
+    api
+      .getSymbols()
+      .then((res) => {
+        if (res.symbols && res.symbols.length > 0) {
+          setSymbolOptions(res.symbols.slice(0, 500))
+        }
+      })
+      .catch(() => {})
+
+    api
+      .getTimeframes()
+      .then((res) => {
+        if (res.timeframes && res.timeframes.length > 0) {
+          setTimeframeOptions(Array.from(new Set(res.timeframes)))
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const handleSave = async () => {
     const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
@@ -95,6 +128,11 @@ export default function Header() {
     setEngineNotice(null)
 
     try {
+      if (realtimeSessionId) {
+        await api.realtimeStop(realtimeSessionId)
+        setRealtimeSessionId(null)
+      }
+
       // 1. Compile
       const compileRes = await api.compile(code)
       const schema = compileRes.inputs_schema || []
@@ -120,8 +158,13 @@ export default function Header() {
       }
 
       // 2. Fetch data
-      const dataRes = await api.getData(symbol, timeframe)
-      setBars(dataRes.bars || [])
+      let historyBars = bars
+      if (!barsSymbol || !barsTimeframe || barsSymbol !== symbol || barsTimeframe !== timeframe) {
+        const dataRes = await api.getData(symbol, timeframe)
+        historyBars = dataRes.bars || []
+        setBars(historyBars)
+        setBarsMeta(symbol, timeframe)
+      }
 
       // 3. Run backtest
       const effectiveInputs = hasInputs ? inputValues : defaults
@@ -182,6 +225,18 @@ export default function Header() {
         linefills: backtestRes.linefills || [],
         runtimeLogs: backtestRes.logs || [],
       })
+
+      if (historyBars.length > 0) {
+        const realtimeRes = await api.realtimeStart({
+          ir_id: compileRes.ir_id,
+          symbol,
+          timeframe,
+          history: historyBars,
+          inputs: effectiveInputs,
+        })
+        setRealtimeSessionId(realtimeRes.session_id)
+        applyRealtimeSnapshot(realtimeRes.snapshot)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error')
     } finally {
@@ -202,10 +257,11 @@ export default function Header() {
             onChange={(e) => setSymbol(e.target.value)}
             className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
           >
-            <option value="BTCUSDT">BTCUSDT</option>
-            <option value="ETHUSDT">ETHUSDT</option>
-            <option value="BNBUSDT">BNBUSDT</option>
-            <option value="SOLUSDT">SOLUSDT</option>
+            {symbolOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
           </select>
 
           <select
@@ -213,12 +269,11 @@ export default function Header() {
             onChange={(e) => setTimeframe(e.target.value)}
             className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
           >
-            <option value="1m">1m</option>
-            <option value="5m">5m</option>
-            <option value="15m">15m</option>
-            <option value="1h">1h</option>
-            <option value="4h">4h</option>
-            <option value="1d">1d</option>
+            {uniqueTimeframeOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
           </select>
 
           <select

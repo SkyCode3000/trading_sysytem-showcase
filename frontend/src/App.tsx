@@ -4,6 +4,7 @@ import ChartPanel from './components/ChartPanel'
 import BottomPanel from './components/BottomPanel'
 import LeftToolbar from './components/LeftToolbar'
 import WatchlistPanel from './components/WatchlistPanel'
+import MarketDataController from './components/MarketDataController'
 
 function App() {
   const { isLoading } = useAppStore()
@@ -11,6 +12,7 @@ function App() {
   return (
     <div className="h-screen flex flex-col bg-background text-foreground">
       <Header />
+      <MarketDataController />
       
       <main className="flex-1 flex overflow-hidden">
         <LeftToolbar />

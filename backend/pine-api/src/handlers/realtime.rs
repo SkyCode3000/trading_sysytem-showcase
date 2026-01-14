@@ -97,6 +97,19 @@ pub struct RealtimeStopRequest {
     pub session_id: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct RealtimeHistoryRequest {
+    pub session_id: String,
+    #[serde(default)]
+    pub start_time: Option<i64>,
+    #[serde(default)]
+    pub end_time: Option<i64>,
+    #[serde(default)]
+    pub limit: Option<u32>,
+    #[serde(default)]
+    pub history: Option<Vec<BarData>>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct RealtimeStartResponse {
     pub session_id: String,
@@ -120,6 +133,13 @@ pub struct RealtimeUpdateResponse {
 #[derive(Debug, Serialize)]
 pub struct RealtimeStopResponse {
     pub removed: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RealtimeHistoryResponse {
+    pub session_id: String,
+    pub history_bars: usize,
+    pub snapshot: RealtimeSnapshot,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -623,6 +643,22 @@ fn trim_history(history: &mut Vec<Bar>, limit: Option<usize>) {
     history.drain(0..excess);
 }
 
+fn merge_history_bars(history: &mut Vec<Bar>, incoming: Vec<Bar>) {
+    if incoming.is_empty() {
+        return;
+    }
+    let mut map: HashMap<i64, Bar> = HashMap::new();
+    for bar in history.iter() {
+        map.insert(bar.time, bar.clone());
+    }
+    for bar in incoming {
+        map.insert(bar.time, bar);
+    }
+    let mut merged: Vec<Bar> = map.into_values().collect();
+    merged.sort_by_key(|bar| bar.time);
+    *history = merged;
+}
+
 fn update_history_with_confirmed_bar(session: &mut RealtimeSession, bar: &Bar) {
     match session.history_bars.last_mut() {
         Some(last) => {
@@ -1055,6 +1091,56 @@ pub async fn realtime_stop(
 ) -> Result<Json<RealtimeStopResponse>, (StatusCode, Json<ErrorResponse>)> {
     let removed = state.remove_realtime_session(&req.session_id).await.is_some();
     Ok(Json(RealtimeStopResponse { removed }))
+}
+
+/// Extend realtime history and rebuild interpreter
+pub async fn realtime_history(
+    State(state): State<AppState>,
+    Json(req): Json<RealtimeHistoryRequest>,
+) -> Result<Json<RealtimeHistoryResponse>, (StatusCode, Json<ErrorResponse>)> {
+    state.cleanup_realtime_sessions().await;
+    let mut sessions = state.realtime_sessions_mut().await;
+    let session = sessions.get_mut(&req.session_id).ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            format!("Realtime session {} not found.", req.session_id),
+            ErrorMetadata::default(),
+        )
+    })?;
+
+    let incoming = if let Some(history) = req.history {
+        history
+            .into_iter()
+            .map(|data| bar_from_data(&data))
+            .collect()
+    } else {
+        let limit = req.limit.or(Some(1000));
+        state
+            .data_provider()
+            .get_ohlcv(
+                &session.symbol,
+                &session.timeframe,
+                req.start_time,
+                req.end_time,
+                limit,
+            )
+            .await
+            .map_err(|e| error_response(ApiError::from(e)))?
+    };
+
+    merge_history_bars(&mut session.history_bars, incoming);
+    trim_history(&mut session.history_bars, session.history_limit);
+    rebuild_interpreter(session)?;
+
+    let snapshot = session.interpreter.snapshot(true);
+    session.last_snapshot = Some(snapshot.clone());
+
+    Ok(Json(RealtimeHistoryResponse {
+        session_id: req.session_id,
+        history_bars: session.history_bars.len(),
+        snapshot,
+    }))
 }
 
 /// WebSocket stream for realtime updates

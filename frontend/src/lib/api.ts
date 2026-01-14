@@ -1,7 +1,9 @@
 import axios from 'axios'
 
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001',
+  baseURL: API_BASE_URL,
   timeout: 60000,
 })
 
@@ -81,6 +83,116 @@ export interface BacktestResponse {
   tables?: TableObject[]
   polylines?: PolylineObject[]
   linefills?: LineFillObject[]
+}
+
+export interface SymbolsResponse {
+  symbols: string[]
+}
+
+export interface TimeframesResponse {
+  timeframes: string[]
+}
+
+export interface RealtimeStartResponse {
+  session_id: string
+  engine_version: string
+  engine_semantics_version: string
+  pine_version: string
+  ir_version: string
+  builtins_version: string
+  history_bars: number
+  snapshot: RealtimeSnapshot
+}
+
+export interface RealtimeUpdateResponse {
+  session_id: string
+  delta: RealtimeDelta
+  snapshot?: RealtimeSnapshot
+}
+
+export interface RealtimeHistoryResponse {
+  session_id: string
+  history_bars: number
+  snapshot: RealtimeSnapshot
+}
+
+export interface IndexedValue<T> {
+  index: number
+  value?: T | null
+}
+
+export interface ObjectDelta<T> {
+  added: T[]
+  updated: T[]
+  removed: number[]
+}
+
+export interface CandleDelta {
+  id: string
+  index: number
+  open?: number | null
+  high?: number | null
+  low?: number | null
+  close?: number | null
+  color?: number | null
+  wickcolor?: number | null
+  bordercolor?: number | null
+}
+
+export interface BarDelta {
+  id: string
+  index: number
+  open?: number | null
+  high?: number | null
+  low?: number | null
+  close?: number | null
+  color?: number | null
+}
+
+export interface RealtimeDelta {
+  bar_index: number
+  bar_time?: number | null
+  plots: Record<string, IndexedValue<number>[]>
+  bgcolors: IndexedValue<number>[]
+  barcolors: IndexedValue<number>[]
+  plot_candles: CandleDelta[]
+  plot_bars: BarDelta[]
+  hlines?: HlineDef[]
+  fills?: FillDef[]
+  plot_definitions?: PlotDef[]
+  lines: ObjectDelta<LineObject>
+  labels: ObjectDelta<LabelObject>
+  boxes: ObjectDelta<BoxObject>
+  tables: ObjectDelta<TableObject>
+  polylines: ObjectDelta<PolylineObject>
+  linefills: ObjectDelta<LineFillObject>
+  alerts: unknown[]
+  alert_definitions?: unknown[]
+  alert_conditions: unknown[]
+  strategy_state?: unknown
+}
+
+export interface RealtimeSnapshot {
+  bar_index: number
+  bar_time?: number | null
+  plots: Record<string, (number | null)[]>
+  hlines: HlineDef[]
+  fills: FillDef[]
+  bgcolors: (number | null)[]
+  barcolors: (number | null)[]
+  plot_candles: CandlePlot[]
+  plot_bars: BarPlot[]
+  plot_definitions: PlotDef[]
+  lines: LineObject[]
+  labels: LabelObject[]
+  boxes: BoxObject[]
+  tables: TableObject[]
+  polylines: PolylineObject[]
+  linefills: LineFillObject[]
+  alerts: unknown[]
+  alert_definitions: unknown[]
+  alert_conditions: unknown[]
+  strategy_state?: unknown
 }
 
 export interface EngineCompatResponse {
@@ -332,6 +444,16 @@ export interface StrategyResponse {
 }
 
 export const api = {
+  async getSymbols(): Promise<SymbolsResponse> {
+    const res = await client.get<SymbolsResponse>('/v1/symbols')
+    return res.data
+  },
+
+  async getTimeframes(): Promise<TimeframesResponse> {
+    const res = await client.get<TimeframesResponse>('/v1/timeframes')
+    return res.data
+  },
+
   async compile(code: string, pineVersion = 'v5'): Promise<CompileResponse> {
     const res = await client.post<CompileResponse>('/v1/compile', {
       code,
@@ -357,6 +479,49 @@ export const api = {
       engine,
     })
     return res.data
+  },
+
+  async realtimeStart(request: {
+    ir_id: string
+    symbol: string
+    timeframe: string
+    range?: { from: number; to: number }
+    history?: BarData[]
+    history_limit?: number
+    inputs?: Record<string, unknown>
+  }): Promise<RealtimeStartResponse> {
+    const res = await client.post<RealtimeStartResponse>('/v1/realtime/start', request)
+    return res.data
+  },
+
+  async realtimeUpdate(request: {
+    session_id: string
+    bar: BarData
+    is_new_bar: boolean
+    is_confirmed: boolean
+    bid?: number
+    ask?: number
+    chart_left_visible_bar_time?: number
+    chart_right_visible_bar_time?: number
+    include_snapshot?: boolean
+  }): Promise<RealtimeUpdateResponse> {
+    const res = await client.post<RealtimeUpdateResponse>('/v1/realtime/update', request)
+    return res.data
+  },
+
+  async realtimeHistory(request: {
+    session_id: string
+    start_time?: number
+    end_time?: number
+    limit?: number
+    history?: BarData[]
+  }): Promise<RealtimeHistoryResponse> {
+    const res = await client.post<RealtimeHistoryResponse>('/v1/realtime/history', request)
+    return res.data
+  },
+
+  async realtimeStop(sessionId: string): Promise<void> {
+    await client.post('/v1/realtime/stop', { session_id: sessionId })
   },
 
   async engineCompat(irId: string, engine: 'cpu' | 'gpu' | 'auto'): Promise<EngineCompatResponse> {
