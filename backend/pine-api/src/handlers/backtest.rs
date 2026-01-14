@@ -13,7 +13,9 @@ use pine_runtime::{
     Syminfo, Table,
 };
 
-use super::common::{debug_log, ErrorResponse};
+use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
+use crate::error::ApiError;
+use pine_ir::{ErrorCode, ErrorMetadata};
 use crate::data::SymbolMetadata;
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
@@ -251,12 +253,11 @@ pub async fn backtest(
 
     let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
         debug_log("ERROR: IR not found in cache!");
-        (
+        error_response_with_code(
             StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "IR_NOT_FOUND".to_string(),
-                message: format!("IR with id {} not found. Compile first.", req.ir_id),
-            }),
+            ErrorCode::ApiInvalidRequest,
+            format!("IR with id {} not found. Compile first.", req.ir_id),
+            ErrorMetadata::default(),
         )
     })?;
 
@@ -274,13 +275,7 @@ pub async fn backtest(
         .await
         .map_err(|e| {
             debug_log(&format!("DATA ERROR: {}", e));
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "DATA_ERROR".to_string(),
-                    message: e.to_string(),
-                }),
-            )
+            error_response(ApiError::from(e))
         })?;
 
     debug_log(&format!("Fetched {} bars", bars.len()));
@@ -336,13 +331,7 @@ pub async fn backtest(
     }
     .map_err(|e| {
         debug_log(&format!("EXECUTION ERROR: {}", e));
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "EXECUTION_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
+        error_response(ApiError::from(e))
     })?;
 
     debug_log(&format!("Trades count: {}", result.trades.len()));
@@ -434,12 +423,11 @@ pub async fn engine_compat(
     Json(req): Json<EngineCompatRequest>,
 ) -> Result<Json<EngineCompatResponse>, (StatusCode, Json<ErrorResponse>)> {
     let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
-        (
+        error_response_with_code(
             StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "IR_NOT_FOUND".to_string(),
-                message: format!("IR with id {} not found. Compile first.", req.ir_id),
-            }),
+            ErrorCode::ApiInvalidRequest,
+            format!("IR with id {} not found. Compile first.", req.ir_id),
+            ErrorMetadata::default(),
         )
     })?;
 

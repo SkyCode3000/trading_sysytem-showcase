@@ -7,8 +7,9 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::common::ErrorResponse;
+use super::common::{error_response, ErrorResponse};
 use crate::data::OhlcvResponse;
+use crate::error::ApiError;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -36,15 +37,7 @@ pub async fn get_data(
             query.limit,
         )
         .await
-        .map_err(|e| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "DATA_ERROR".to_string(),
-                    message: e.to_string(),
-                }),
-            )
-        })?;
+        .map_err(|e| error_response(ApiError::from(e)))?;
 
     let bar_data: Vec<crate::data::BarData> = bars
         .iter()

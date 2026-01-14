@@ -26,13 +26,15 @@ use pine_runtime::Interpreter;
 use pine_runtime::{RealtimeSnapshot};
 
 use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, TimeRange};
-use super::common::{debug_log, error_response, ErrorResponse, HandlerError};
+use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError};
+use crate::error::ApiError;
 use crate::data::BarData;
 use crate::realtime_support::{
     chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,
 };
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::{AppState, ExecutionModelState, RateLimitState, RealtimeSession};
+use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
 pub struct RealtimeStartRequest {
@@ -586,10 +588,11 @@ fn touch_and_check_rate_limit(
 ) -> Result<(), HandlerError> {
     if let Some(limit) = limit {
         if !session.rate_limit.allow(now, limit) {
-            return Err(error_response(
+            return Err(error_response_with_code(
                 StatusCode::TOO_MANY_REQUESTS,
-                "RATE_LIMIT",
+                ErrorCode::ApiInvalidRequest,
                 "Realtime update rate limit exceeded.",
+                ErrorMetadata::default(),
             ));
         }
     }
@@ -709,13 +712,7 @@ fn rebuild_interpreter(session: &mut RealtimeSession) -> Result<(), HandlerError
         } else {
             interpreter.run(&session.history_bars)
         };
-        result.map_err(|e| {
-            error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "EXECUTION_ERROR",
-                e.to_string(),
-            )
-        })?;
+        result.map_err(|e| error_response(ApiError::from(e)))?;
     }
     session.interpreter = interpreter;
     session.last_snapshot = None;
@@ -730,10 +727,11 @@ async fn apply_bar_update(
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(session_id).ok_or_else(|| {
-        error_response(
+        error_response_with_code(
             StatusCode::NOT_FOUND,
-            "SESSION_NOT_FOUND",
+            ErrorCode::ApiInvalidRequest,
             format!("Realtime session {} not found.", session_id),
+            ErrorMetadata::default(),
         )
     })?;
 
@@ -769,7 +767,7 @@ async fn apply_bar_update(
     session
         .interpreter
         .process_realtime_bar(bar, input.is_new_bar, input.is_confirmed)
-        .map_err(|e| error_response(StatusCode::INTERNAL_SERVER_ERROR, "EXECUTION_ERROR", e.to_string()))?;
+        .map_err(|e| error_response(ApiError::from(e)))?;
 
     Ok(update_from_snapshot(session_id, session, input.include_snapshot))
 }
@@ -782,10 +780,11 @@ async fn apply_tick_update(
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(session_id).ok_or_else(|| {
-        error_response(
+        error_response_with_code(
             StatusCode::NOT_FOUND,
-            "SESSION_NOT_FOUND",
+            ErrorCode::ApiInvalidRequest,
             format!("Realtime session {} not found.", session_id),
+            ErrorMetadata::default(),
         )
     })?;
 
@@ -812,7 +811,12 @@ async fn apply_tick_update(
         Some(agg) => agg,
         None => {
             let agg = TickAggregator::new(&session.timeframe).map_err(|e| {
-                error_response(StatusCode::BAD_REQUEST, "TIMEFRAME_ERROR", e)
+                error_response_with_code(
+                    StatusCode::BAD_REQUEST,
+                    ErrorCode::ApiInvalidRequest,
+                    e,
+                    ErrorMetadata::default(),
+                )
             })?;
             session.tick_aggregator.insert(agg)
         }
@@ -827,7 +831,14 @@ async fn apply_tick_update(
         confirmed_close_time,
     } = aggregator
         .update_tick(input.time, input.price, input.volume)
-        .map_err(|e| error_response(StatusCode::BAD_REQUEST, "TICK_ERROR", e))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::BAD_REQUEST,
+                ErrorCode::ApiInvalidRequest,
+                e,
+                ErrorMetadata::default(),
+            )
+        })?;
 
     if let Some(mut confirmed) = confirmed_bar {
         confirmed.close_time = confirmed_close_time;
@@ -838,7 +849,7 @@ async fn apply_tick_update(
         session
             .interpreter
             .process_realtime_bar(confirmed, false, true)
-            .map_err(|e| error_response(StatusCode::INTERNAL_SERVER_ERROR, "EXECUTION_ERROR", e.to_string()))?;
+            .map_err(|e| error_response(ApiError::from(e)))?;
     }
 
     let effective_confirmed = input.is_confirmed || is_confirmed;
@@ -855,7 +866,7 @@ async fn apply_tick_update(
     session
         .interpreter
         .process_realtime_bar(bar, is_new_bar, effective_confirmed)
-        .map_err(|e| error_response(StatusCode::INTERNAL_SERVER_ERROR, "EXECUTION_ERROR", e.to_string()))?;
+        .map_err(|e| error_response(ApiError::from(e)))?;
 
     Ok(update_from_snapshot(session_id, session, input.include_snapshot))
 }
@@ -872,10 +883,11 @@ pub async fn realtime_start(
     ));
 
     let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
-        error_response(
+        error_response_with_code(
             StatusCode::NOT_FOUND,
-            "IR_NOT_FOUND",
+            ErrorCode::ApiInvalidRequest,
             format!("IR with id {} not found. Compile first.", req.ir_id),
+            ErrorMetadata::default(),
         )
     })?;
 
@@ -934,15 +946,13 @@ pub async fn realtime_start(
                 limit,
             )
             .await
-            .map_err(|e| {
-                error_response(StatusCode::BAD_REQUEST, "DATA_ERROR", e.to_string())
-            })?;
+            .map_err(|e| error_response(ApiError::from(e)))?;
     }
 
     if !history_bars.is_empty() {
-        interpreter.run(&history_bars).map_err(|e| {
-            error_response(StatusCode::INTERNAL_SERVER_ERROR, "EXECUTION_ERROR", e.to_string())
-        })?;
+        interpreter
+            .run(&history_bars)
+            .map_err(|e| error_response(ApiError::from(e)))?;
     }
 
     let snapshot = interpreter.snapshot(true);
@@ -1055,10 +1065,11 @@ pub async fn realtime_stream(
 ) -> impl IntoResponse {
     let sender = state.realtime_session_sender(&session_id).await;
     let Some(sender) = sender else {
-        return error_response(
+        return error_response_with_code(
             StatusCode::NOT_FOUND,
-            "SESSION_NOT_FOUND",
+            ErrorCode::ApiInvalidRequest,
             format!("Realtime session {} not found.", session_id),
+            ErrorMetadata::default(),
         )
         .into_response();
     };

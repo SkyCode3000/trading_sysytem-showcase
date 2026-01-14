@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use pine_compiler::{compile, CompilerConfig};
 use pine_ir::program::PineVersion;
 
-use super::common::{debug_log, ErrorResponse};
+use super::common::{debug_log, error_response, ErrorResponse};
+use crate::error::ApiError;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -128,13 +129,7 @@ pub async fn compile_handler(
 
     let output = compile(&req.code, config).map_err(|e| {
         debug_log(&format!("COMPILE ERROR: {}", e));
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "COMPILE_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
+        error_response(ApiError::from(e))
     })?;
 
     debug_log("Compilation SUCCESS");

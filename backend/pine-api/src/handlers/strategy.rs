@@ -7,9 +7,11 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::common::ErrorResponse;
+use super::common::{error_response, error_response_with_code, ErrorResponse};
+use crate::error::ApiError;
 use crate::state::AppState;
 use crate::storage::Strategy;
+use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
 pub struct SaveStrategyRequest {
@@ -43,15 +45,10 @@ impl From<Strategy> for StrategyResponse {
 pub async fn list_strategies(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<StrategyResponse>>, (StatusCode, Json<ErrorResponse>)> {
-    let strategies = state.strategy_storage().list().map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "STORAGE_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
-    })?;
+    let strategies = state
+        .strategy_storage()
+        .list()
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     Ok(Json(
         strategies.into_iter().map(StrategyResponse::from).collect(),
@@ -63,24 +60,18 @@ pub async fn get_strategy(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<StrategyResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let strategy = state.strategy_storage().get(&id).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "STORAGE_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
-    })?;
+    let strategy = state
+        .strategy_storage()
+        .get(&id)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     match strategy {
         Some(s) => Ok(Json(StrategyResponse::from(s))),
-        None => Err((
+        None => Err(error_response_with_code(
             StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "NOT_FOUND".to_string(),
-                message: format!("Strategy {} not found", id),
-            }),
+            ErrorCode::ApiInvalidRequest,
+            format!("Strategy {} not found", id),
+            ErrorMetadata::default(),
         )),
     }
 }
@@ -101,15 +92,10 @@ pub async fn save_strategy(
         updated_at: now,
     };
 
-    state.strategy_storage().save(&strategy).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "STORAGE_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
-    })?;
+    state
+        .strategy_storage()
+        .save(&strategy)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     Ok(Json(StrategyResponse::from(strategy)))
 }
@@ -119,25 +105,19 @@ pub async fn delete_strategy(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
-    let deleted = state.strategy_storage().delete(&id).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "STORAGE_ERROR".to_string(),
-                message: e.to_string(),
-            }),
-        )
-    })?;
+    let deleted = state
+        .strategy_storage()
+        .delete(&id)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     if deleted {
         Ok(StatusCode::NO_CONTENT)
     } else {
-        Err((
+        Err(error_response_with_code(
             StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "NOT_FOUND".to_string(),
-                message: format!("Strategy {} not found", id),
-            }),
+            ErrorCode::ApiInvalidRequest,
+            format!("Strategy {} not found", id),
+            ErrorMetadata::default(),
         ))
     }
 }

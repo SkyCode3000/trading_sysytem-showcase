@@ -8,6 +8,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 mod config;
 mod data;
+mod error;
 mod handlers;
 mod logging;
 mod runtime_provider;
