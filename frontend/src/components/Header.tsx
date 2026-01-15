@@ -244,6 +244,7 @@ export default function Header() {
         })),
         equityCurve: backtestRes.equity_curve || [],
         plots: backtestRes.plots || {},
+        plotColors: backtestRes.plot_colors || {},
         plotDefinitions: backtestRes.plot_definitions || [],
         hlines: backtestRes.hlines || [],
         fills: backtestRes.fills || [],

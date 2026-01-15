@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { RealtimeSocketClient } from '../lib/realtimeSocket'
 import { useAppStore } from '../store/appStore'
 
-const INITIAL_HISTORY_LIMIT = 500
+const INITIAL_HISTORY_LIMIT = 1000
 
 const timeframeToMs = (timeframe: string): number => {
   const match = timeframe.trim().match(/^(\d+)([a-zA-Z])?$/)

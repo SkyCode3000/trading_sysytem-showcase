@@ -69,6 +69,7 @@ export interface BacktestResponse {
   trades: TradeResponse[]
   equity_curve: number[]
   plots: Record<string, (number | null)[]>
+  plot_colors?: Record<string, (number | null)[]>
   hlines?: HlineDef[]
   fills?: FillDef[]
   bgcolors?: (number | null)[]

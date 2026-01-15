@@ -402,14 +402,28 @@ const normalizePlotSeries = (
   plot: PlotDef,
   values: (number | null)[],
   bars: { time: number }[],
-  paletteIndex: number
+  paletteIndex: number,
+  plotColors?: (number | null)[]
 ): {
-  data: { time: UTCTimestamp; value?: number }[]
+  data: { time: UTCTimestamp; value?: number; color?: string }[]
   color: string
 } => {
-  const color = resolvePlotColor(plot, paletteIndex)
-  const data = buildPlotSeriesData(values, bars, plot.offset, plot.show_last ?? undefined)
-  return { data, color }
+  const baseColor = resolvePlotColor(plot, paletteIndex)
+  const rawData = buildPlotSeriesData(values, bars, plot.offset, plot.show_last ?? undefined)
+  
+  // Apply per-bar colors if available
+  if (plotColors && plotColors.length > 0) {
+    const dataWithColors = rawData.map((d, i) => {
+      const barColor = plotColors[i]
+      if (barColor !== null && barColor !== undefined) {
+        return { ...d, color: colorFromRgba(barColor) }
+      }
+      return d
+    })
+    return { data: dataWithColors, color: baseColor }
+  }
+  
+  return { data: rawData, color: baseColor }
 }
 
 const alignPlotValues = (
@@ -644,6 +658,7 @@ type PaneObjectsInput = {
 type SafeResult = {
   trades: { entryBar: number; exitBar: number; entryPrice: number; exitPrice: number }[]
   plots: Record<string, (number | null)[]>
+  plotColors: Record<string, (number | null)[]>
   plotDefinitions: PlotDef[]
   hlines: { price: number; title: string; color: number; linestyle: PlotStyle; linewidth: number }[]
   fills: { plot1_id: string; plot2_id: string; color: number }[]
@@ -1527,6 +1542,7 @@ export default function ChartPanel() {
       result ?? {
         trades: [],
         plots: {},
+        plotColors: {},
         plotDefinitions: [],
         hlines: [],
         fills: [],
@@ -1591,13 +1607,15 @@ export default function ChartPanel() {
 
     const plotDefs = safeResult.plotDefinitions || []
     const plotValues = safeResult.plots || {}
+    const plotColorsMap = safeResult.plotColors || {}
     const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
 
     plotDefs.forEach((plot, index) => {
       const values = plotValues[plot.id]
       if (!values) return
 
-      const { data, color } = normalizePlotSeries(plot, values, bars, index)
+      const colors = plotColorsMap[plot.id]
+      const { data, color } = normalizePlotSeries(plot, values, bars, index, colors)
       const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
 
       if (isHistogramPlot(plot.plot_type)) {
@@ -1931,7 +1949,7 @@ export default function ChartPanel() {
 
       try {
         const endTime = earliest - 1
-        const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 500)
+        const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
         const newBars = dataRes.bars || []
         if (newBars.length > 0) {
           if (pendingRangeRef.current) {

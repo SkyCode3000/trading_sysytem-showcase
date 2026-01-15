@@ -43,6 +43,7 @@ interface BacktestResult {
   trades: Trade[]
   equityCurve: number[]
   plots: Record<string, (number | null)[]>
+  plotColors: Record<string, (number | null)[]>
   plotDefinitions: PlotDef[]
   hlines: HlineDef[]
   fills: FillDef[]
@@ -335,6 +336,7 @@ export const useAppStore = create<AppState>((set) => ({
         trades: [],
         equityCurve: [],
         plots: {},
+        plotColors: {},
         plotDefinitions: [],
         hlines: [],
         fills: [],
@@ -379,6 +381,7 @@ export const useAppStore = create<AppState>((set) => ({
         trades: [],
         equityCurve: [],
         plots: {},
+        plotColors: {},
         plotDefinitions: [],
         hlines: [],
         fills: [],
