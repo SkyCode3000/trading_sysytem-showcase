@@ -1,6 +1,8 @@
-import Editor from '@monaco-editor/react'
+import Editor, { loader } from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '../store/appStore'
+
+loader.config({ paths: { vs: '/monaco/vs' } })
 
 type MonacoApi = {
   editor: {

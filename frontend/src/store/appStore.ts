@@ -288,10 +288,10 @@ export const useAppStore = create<AppState>((set) => ({
   code: DEFAULT_CODE,
   setCode: (code) => set({ code }),
   
-  symbol: 'BTCUSDT',
+  symbol: 'SOLUSDT',
   setSymbol: (symbol) => set({ symbol }),
   
-  timeframe: '1h',
+  timeframe: '5m',
   setTimeframe: (timeframe) => set({ timeframe }),
   
   bars: [],

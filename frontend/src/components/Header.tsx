@@ -20,6 +20,7 @@ export default function Header() {
     strategies,
     setStrategies,
     setInputsSchema,
+    inputsSchema,
     inputValues,
     setInputValues,
     backtestEngine,
@@ -37,6 +38,10 @@ export default function Header() {
     realtimeSessionId,
     setRealtimeSessionId,
     applyRealtimeSnapshot,
+    irId,
+    setIrId,
+    lastCompileKey,
+    setLastCompileKey,
   } = useAppStore()
 
   const [showSaveDialog, setShowSaveDialog] = useState(false)
@@ -73,7 +78,11 @@ export default function Header() {
       .getSymbols()
       .then((res) => {
         if (res.symbols && res.symbols.length > 0) {
-          setSymbolOptions(res.symbols.slice(0, 500))
+          const next = res.symbols.slice(0, 500)
+          setSymbolOptions(next)
+          if (!next.includes(symbol)) {
+            setSymbol(next[0])
+          }
         }
       })
       .catch(() => {})
@@ -82,7 +91,11 @@ export default function Header() {
       .getTimeframes()
       .then((res) => {
         if (res.timeframes && res.timeframes.length > 0) {
-          setTimeframeOptions(Array.from(new Set(res.timeframes)))
+          const next = Array.from(new Set(res.timeframes))
+          setTimeframeOptions(next)
+          if (!next.includes(timeframe)) {
+            setTimeframe(next[0])
+          }
         }
       })
       .catch(() => {})
@@ -133,22 +146,34 @@ export default function Header() {
         setRealtimeSessionId(null)
       }
 
-      // 1. Compile
-      const compileRes = await api.compile(code)
-      const schema = compileRes.inputs_schema || []
-      setInputsSchema(schema)
-      setCompileLog(compileRes.compile_log || [])
-      setCompileDiagnostics(compileRes.diagnostics || [])
-      setScriptMetadata(compileRes.script_metadata || null)
-      const defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
+      // 1. Compile (skip if cached for same code/version)
+      const pineVersion = 'v5'
+      const compileKey = `${pineVersion}:${code}`
+      let effectiveIrId = irId
+      let schema = inputsSchema
+      let defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
       const hasInputs = Object.keys(inputValues || {}).length > 0
+
+      if (!effectiveIrId || lastCompileKey !== compileKey) {
+        const compileRes = await api.compile(code, pineVersion)
+        schema = compileRes.inputs_schema || []
+        defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
+        setInputsSchema(schema)
+        setCompileLog(compileRes.compile_log || [])
+        setCompileDiagnostics(compileRes.diagnostics || [])
+        setScriptMetadata(compileRes.script_metadata || null)
+        effectiveIrId = compileRes.ir_id
+        setIrId(effectiveIrId)
+        setLastCompileKey(compileKey)
+      }
+
       if (!hasInputs) {
         setInputValues(defaults)
       }
 
-      if (backtestEngine !== 'cpu') {
+      if (backtestEngine !== 'cpu' && effectiveIrId) {
         try {
-          const compat = await api.engineCompat(compileRes.ir_id, backtestEngine)
+          const compat = await api.engineCompat(effectiveIrId, backtestEngine)
           if (!compat.supported && compat.reason) {
             setEngineNotice(`GPU not available: ${compat.reason}`)
           }
@@ -168,8 +193,12 @@ export default function Header() {
 
       // 3. Run backtest
       const effectiveInputs = hasInputs ? inputValues : defaults
+      if (!effectiveIrId) {
+        throw new Error('No compiled IR available for backtest')
+      }
+
       const backtestRes = await api.backtest(
-        compileRes.ir_id,
+        effectiveIrId,
         symbol,
         timeframe,
         undefined,
@@ -228,7 +257,7 @@ export default function Header() {
 
       if (historyBars.length > 0) {
         const realtimeRes = await api.realtimeStart({
-          ir_id: compileRes.ir_id,
+          ir_id: effectiveIrId,
           symbol,
           timeframe,
           history: historyBars,

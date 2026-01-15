@@ -1,6 +1,7 @@
 //! Real data provider - fetches from exchange APIs (NO MOCKS)
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
@@ -90,10 +91,23 @@ impl DataProvider {
             }
         }
 
-        // Fetch from Binance
-        let bars = self
+        // Fetch from Binance, fallback to cached bars if unavailable
+        let bars = match self
             .fetch_binance_klines(symbol, timeframe, start_time, end_time, limit)
-            .await?;
+            .await
+        {
+            Ok(bars) => bars,
+            Err(err) => {
+                if let Some(cached) = self
+                    .try_load_cached_bars(symbol, timeframe, start_time, end_time, limit)
+                    .await
+                {
+                    cached
+                } else {
+                    return Err(err);
+                }
+            }
+        };
 
         // Store in cache
         {
@@ -102,6 +116,43 @@ impl DataProvider {
         }
 
         Ok(bars)
+    }
+
+    async fn try_load_cached_bars(
+        &self,
+        symbol: &str,
+        timeframe: &str,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        limit: Option<u32>,
+    ) -> Option<Vec<Bar>> {
+        let cache_root = cache_root()?;
+        let path = pick_cached_file(&cache_root, symbol, timeframe)?;
+        let raw = tokio::fs::read_to_string(&path).await.ok()?;
+        let payload: CachedBarsFile = serde_json::from_str(&raw).ok()?;
+        let mut bars: Vec<Bar> = payload
+            .bars
+            .into_iter()
+            .filter_map(|bar| bar.to_bar())
+            .collect();
+        if bars.is_empty() {
+            return None;
+        }
+        bars.sort_by_key(|bar| bar.time);
+        let start = start_time.unwrap_or(0);
+        let end = end_time.unwrap_or(0);
+        bars.retain(|bar| time_in_range(bar.time, start, end));
+        if let Some(limit) = limit {
+            let limit = limit as usize;
+            if bars.len() > limit {
+                if end_time.is_some() || start_time.is_none() {
+                    bars = bars[bars.len().saturating_sub(limit)..].to_vec();
+                } else {
+                    bars.truncate(limit);
+                }
+            }
+        }
+        Some(bars)
     }
 
     /// Fetch klines from Binance API
@@ -294,18 +345,37 @@ impl DataProvider {
     pub async fn get_symbols(&self) -> Result<Vec<String>, DataError> {
         let url = "https://api.binance.com/api/v3/exchangeInfo";
 
-        let response = self
-            .inner
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        let response = match self.inner.client.get(url).send().await {
+            Ok(response) => response,
+            Err(err) => {
+                if let Some(symbols) = load_cached_symbols() {
+                    return Ok(symbols);
+                }
+                return Err(DataError::FetchError(err.to_string()));
+            }
+        };
 
-        let info: ExchangeInfo = response
-            .json()
-            .await
-            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            if let Some(symbols) = load_cached_symbols() {
+                return Ok(symbols);
+            }
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+
+        let info: ExchangeInfo = match response.json().await {
+            Ok(info) => info,
+            Err(err) => {
+                if let Some(symbols) = load_cached_symbols() {
+                    return Ok(symbols);
+                }
+                return Err(DataError::ParseError(err.to_string()));
+            }
+        };
 
         Ok(info.symbols.into_iter().map(|s| s.symbol).collect())
     }
@@ -992,6 +1062,191 @@ impl Default for DataProvider {
     fn default() -> Self {
         Self::new()
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct CachedBarsFile {
+    #[serde(default)]
+    symbol: Option<String>,
+    #[serde(default)]
+    timeframe: Option<String>,
+    #[serde(default)]
+    bars: Vec<CachedBar>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CachedBar {
+    time: i64,
+    #[serde(default)]
+    open: Option<f64>,
+    #[serde(default, rename = "o")]
+    open_short: Option<f64>,
+    #[serde(default)]
+    high: Option<f64>,
+    #[serde(default, rename = "h")]
+    high_short: Option<f64>,
+    #[serde(default)]
+    low: Option<f64>,
+    #[serde(default, rename = "l")]
+    low_short: Option<f64>,
+    #[serde(default)]
+    close: Option<f64>,
+    #[serde(default, rename = "c")]
+    close_short: Option<f64>,
+    #[serde(default)]
+    volume: Option<f64>,
+    #[serde(default, rename = "v")]
+    volume_short: Option<f64>,
+    #[serde(default, rename = "close_time")]
+    close_time: Option<i64>,
+}
+
+impl CachedBar {
+    fn to_bar(self) -> Option<Bar> {
+        let open = self.open.or(self.open_short)?;
+        let high = self.high.or(self.high_short)?;
+        let low = self.low.or(self.low_short)?;
+        let close = self.close.or(self.close_short)?;
+        let volume = self.volume.or(self.volume_short)?;
+        Some(Bar {
+            time: self.time,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            close_time: self.close_time,
+        })
+    }
+}
+
+fn cache_root() -> Option<PathBuf> {
+    if let Ok(raw) = std::env::var("PINE_CACHE_DIR") {
+        let path = PathBuf::from(raw);
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+    let mut current = std::env::current_dir().ok()?;
+    for _ in 0..6 {
+        let candidate = current.join("pine-test").join("data").join("cache");
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+        if !current.pop() {
+            break;
+        }
+    }
+    None
+}
+
+fn timeframe_candidates(timeframe: &str) -> Vec<String> {
+    let trimmed = timeframe.trim().to_lowercase();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![trimmed.clone()];
+    if let Some(stripped) = trimmed.strip_suffix('m') {
+        out.push(stripped.to_string());
+    }
+    if let Some(stripped) = trimmed.strip_suffix('h') {
+        if let Ok(hours) = stripped.parse::<u64>() {
+            out.push((hours * 60).to_string());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn pick_cached_file(cache_root: &Path, symbol: &str, timeframe: &str) -> Option<PathBuf> {
+    let symbol = normalize_external_symbol(symbol).to_lowercase();
+    let candidates = timeframe_candidates(timeframe);
+    if candidates.is_empty() {
+        return None;
+    }
+
+    let mut best: Option<(usize, usize, PathBuf)> = None;
+    let entries = std::fs::read_dir(cache_root).ok()?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !file_name.ends_with(".json") {
+            continue;
+        }
+        let file_lower = file_name.to_lowercase();
+        if !file_lower.starts_with(&symbol) {
+            continue;
+        }
+        let mut matched = None;
+        for candidate in &candidates {
+            let exact = format!("{}_{}.json", symbol, candidate);
+            if file_lower == exact {
+                matched = Some(0);
+                break;
+            }
+            if file_lower.contains(&format!("_{}", candidate)) {
+                matched = Some(1);
+            }
+        }
+        let Some(priority) = matched else {
+            continue;
+        };
+        let len = file_lower.len();
+        let replace = match best {
+            None => true,
+            Some((best_priority, best_len, _)) => {
+                priority < best_priority || (priority == best_priority && len < best_len)
+            }
+        };
+        if replace {
+            best = Some((priority, len, path));
+        }
+    }
+
+    best.map(|(_, _, path)| path)
+}
+
+fn load_cached_symbols() -> Option<Vec<String>> {
+    let cache_root = cache_root()?;
+    let entries = std::fs::read_dir(cache_root).ok()?;
+    let mut symbols = HashSet::new();
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !file_name.ends_with(".json") {
+            continue;
+        }
+        let stem = file_name.trim_end_matches(".json");
+        let symbol = stem.split('_').next().unwrap_or("");
+        if symbol.is_empty() {
+            continue;
+        }
+        let normalized = normalize_external_symbol(symbol).to_uppercase();
+        if !normalized.is_empty() {
+            symbols.insert(normalized);
+        }
+    }
+
+    if symbols.is_empty() {
+        return None;
+    }
+
+    let mut list: Vec<String> = symbols.into_iter().collect();
+    list.sort();
+    Some(list)
 }
 
 /// Binance kline response format
