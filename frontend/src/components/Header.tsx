@@ -197,11 +197,16 @@ export default function Header() {
         throw new Error('No compiled IR available for backtest')
       }
 
+      const backtestRange =
+        historyBars.length > 0
+          ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
+          : undefined
+
       const backtestRes = await api.backtest(
         effectiveIrId,
         symbol,
         timeframe,
-        undefined,
+        backtestRange,
         effectiveInputs,
         backtestEngine
       )
