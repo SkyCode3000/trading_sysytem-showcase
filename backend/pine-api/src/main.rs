@@ -64,6 +64,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/symbols", get(handlers::get_symbols))
         .route("/v1/timeframes", get(handlers::get_timeframes))
         .route("/v1/data/:symbol/:timeframe", get(handlers::get_data))
+        .route("/v1/render/chart", post(handlers::render_chart))
         // Strategy CRUD
         .route("/v1/strategies", get(handlers::list_strategies))
         .route("/v1/strategies", post(handlers::save_strategy))

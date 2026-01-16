@@ -8,6 +8,22 @@ import MarketDataController from './components/MarketDataController'
 
 function App() {
   const { isLoading } = useAppStore()
+  
+  // Visual test mode - show only chart when ?visualtest=1
+  const params = new URLSearchParams(window.location.search)
+  const isVisualTestMode = params.get('visualtest') === '1'
+
+  if (isVisualTestMode) {
+    return (
+      <div className="h-screen w-screen bg-background">
+        <MarketDataController />
+        <Header />
+        <div className="flex-1 h-[calc(100vh-48px)]">
+          <ChartPanel />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="h-screen flex flex-col bg-background text-foreground">

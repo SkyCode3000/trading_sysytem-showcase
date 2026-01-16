@@ -17,6 +17,7 @@ mod realtime;
 mod data;
 mod gpu;
 mod strategy;
+mod render;
 
 // Re-export all handlers and types
 pub use common::*;
@@ -27,3 +28,4 @@ pub use realtime::*;
 pub use data::*;
 pub use gpu::*;
 pub use strategy::*;
+pub use render::*;

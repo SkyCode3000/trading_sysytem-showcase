@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use pine_runtime::interpreter::Interpreter;
+use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box, Label, Line, LineFill, Polyline,
@@ -16,7 +16,7 @@ use pine_runtime::{
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
 use crate::error::ApiError;
 use pine_ir::{ErrorCode, ErrorMetadata};
-use crate::data::SymbolMetadata;
+use crate::data::{BarData, SymbolMetadata};
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
 
@@ -29,6 +29,8 @@ pub struct BacktestRequest {
     pub timeframe: String,
     #[serde(default)]
     pub range: Option<TimeRange>,
+    #[serde(default)]
+    pub bars: Option<Vec<BarData>>,
     #[serde(default)]
     pub engine: Option<String>,
     #[serde(default)]
@@ -267,20 +269,39 @@ pub async fn backtest(
 
     debug_log(&format!("Program loaded: {} instructions", program.instructions.len()));
 
-    let bars = state
-        .data_provider()
-        .get_ohlcv(
-            &req.symbol,
-            &req.timeframe,
-            req.range.as_ref().map(|r| r.from),
-            req.range.as_ref().map(|r| r.to),
-            Some(1000),
-        )
-        .await
-        .map_err(|e| {
-            debug_log(&format!("DATA ERROR: {}", e));
-            error_response(ApiError::from(e))
-        })?;
+    let mut bars = if let Some(custom) = req.bars.as_ref() {
+        custom
+            .iter()
+            .map(|b| Bar {
+                time: b.time,
+                open: b.open,
+                high: b.high,
+                low: b.low,
+                close: b.close,
+                close_time: None,
+                volume: b.volume,
+            })
+            .collect::<Vec<_>>()
+    } else {
+        state
+            .data_provider()
+            .get_ohlcv(
+                &req.symbol,
+                &req.timeframe,
+                req.range.as_ref().map(|r| r.from),
+                req.range.as_ref().map(|r| r.to),
+                Some(1000),
+            )
+            .await
+            .map_err(|e| {
+                debug_log(&format!("DATA ERROR: {}", e));
+                error_response(ApiError::from(e))
+            })?
+    };
+
+    if !bars.is_empty() {
+        bars.sort_by_key(|bar| bar.time);
+    }
 
     debug_log(&format!("Fetched {} bars", bars.len()));
 
@@ -354,6 +375,15 @@ pub async fn backtest(
     if let Some(ref range) = req.range {
         hasher.update(range.from.to_le_bytes());
         hasher.update(range.to.to_le_bytes());
+    }
+    if let Some(ref bars) = req.bars {
+        hasher.update((bars.len() as u64).to_le_bytes());
+        if let Some(first) = bars.first() {
+            hasher.update(first.time.to_le_bytes());
+        }
+        if let Some(last) = bars.last() {
+            hasher.update(last.time.to_le_bytes());
+        }
     }
     if let Some(inputs) = &req.inputs {
         hasher.update(canonical_json(inputs).as_bytes());

@@ -1,0 +1,217 @@
+{
+  "cookies": [
+    {
+      "name": "_sp_ses.cf1a",
+      "value": "*",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1768495985,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "cookiePrivacyPreferenceBannerProduction",
+      "value": "notApplicable",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1803048620.660426,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "cookiesSettings",
+      "value": "{\"analytics\":true,\"advertising\":true}",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1803048620.661451,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "GA1.1.390196839.1768488628",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1803054134.151524,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "sp",
+      "value": "a4124811-5ed3-4282-8171-e9e71e38df92",
+      "domain": "snowplow-pixel.tradingview.com",
+      "path": "/",
+      "expires": 1800030185.882315,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "NID",
+      "value": "528=ZGuDXXud0Ps5v1NYRIWhgQX1D32Phm7hkkx6-6Fwo3sKoOCldy2OuBliBC9LXEWvlKvJD8FlWhxp2wMGU8mViNoTz6ToAJxaJcHvnFZ6KV-guwkJU56B_SsgynkTkKbrLCe-YxaFW8n4LtpPcZ67JRNz1Bjc4-2Zio13FtRJhCk1UEjU32bRR_stfQN5ocHcYLkixyczW1ytrvjj",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1784299847.463608,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "g_state",
+      "value": "{\"i_l\":0,\"i_ll\":1768494134166,\"i_b\":\"kWzKw/FTo9LdFuzTuT+ebtUKnu8i0NW9vPyqvcs+4J8\",\"i_e\":{\"enable_itp_optimization\":0}}",
+      "domain": "www.tradingview.com",
+      "path": "/",
+      "expires": 1784046134,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_sp_id.cf1a",
+      "value": "d73d909f-efb8-464d-b81a-f6e0e67923a2.1768488621.1.1768494186..5fdcd289-a2e1-4253-a068-e045fb418f23..0d150441-a304-49ba-bad3-fc8062720f78.1768488620661.195",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1803054185.680759,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_ga_YVVRYGL0E0",
+      "value": "GS2.1.s1768488628$o1$g1$t1768494194$j59$l0$h0",
+      "domain": ".tradingview.com",
+      "path": "/",
+      "expires": 1803054194.814783,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://www.tradingview.com",
+      "localStorage": [
+        {
+          "name": "tradingview.hint.chartFloatingTooltipActivationHint",
+          "value": "false"
+        },
+        {
+          "name": "tradingview.globalNotification",
+          "value": "1014974"
+        },
+        {
+          "name": "tradingview.details.force_uncheck_bid_ask_03_2023",
+          "value": "true"
+        },
+        {
+          "name": "tradingview.pine_editor.versions_history.settings",
+          "value": "{\"isSideBySide\":true,\"selectedTab\":\"ALL\",\"isFullScreen\":false}"
+        },
+        {
+          "name": "tradingview.widgetbar.layout-settings",
+          "value": "{\"widgets\":{\"watchlist\":[{\"id\":\"watchlist.ve4OkZ2zapZ3\"}],\"detail\":[{\"id\":\"detail.pmJFXo68iVXq\"}],\"alerts\":[{\"id\":\"alerts.wB3vtIcVYcjJ\"}],\"object_tree\":[{\"id\":\"object_tree.WF4QH5BjDbCm\"}]},\"settings\":{\"width\":300,\"version\":2}}"
+        },
+        {
+          "name": "tvlocalstorage.available",
+          "value": "true"
+        },
+        {
+          "name": "first_visit_time",
+          "value": "1768489434978"
+        },
+        {
+          "name": "tradingview.trading.orderWidgetMode.",
+          "value": "panel"
+        },
+        {
+          "name": "editor_ui_size",
+          "value": "{\"Guest\":{\"editor\":551,\"console\":50}}"
+        },
+        {
+          "name": "tradingview.hint.pineEditorDialogMoved",
+          "value": "false"
+        },
+        {
+          "name": "tradingview.widgetbar.widget.object_tree.WF4QH5BjDbCm",
+          "value": "{\"selectedPage\":\"object_tree\"}"
+        },
+        {
+          "name": "editor_console_open",
+          "value": "{\"Guest\":true}"
+        },
+        {
+          "name": "tradingview.toggle_delete_locked_linetools",
+          "value": "false"
+        },
+        {
+          "name": "snowplowOutQueue_tv_cf_post2.expires",
+          "value": "1831566185681"
+        },
+        {
+          "name": "signupSourceMeta",
+          "value": "[\"Chart\"]"
+        },
+        {
+          "name": "tradingview.RightToolbarProducts.storeVersion",
+          "value": "1"
+        },
+        {
+          "name": "tradingview.chart.bottom-widgetbar",
+          "value": "{\"activeWidget\":\"paper_trading\",\"height\":320,\"mode\":\"minimized\"}"
+        },
+        {
+          "name": "featuretoggle_seed",
+          "value": "948162"
+        },
+        {
+          "name": "editor_status_key",
+          "value": "{\"Guest\":0}"
+        },
+        {
+          "name": "snowplowOutQueue_tv_cf_post2",
+          "value": "[]"
+        },
+        {
+          "name": "tradingview.editchart.model.style",
+          "value": "1"
+        },
+        {
+          "name": "tradingview.editchart.model.interval",
+          "value": "D"
+        },
+        {
+          "name": "last_edited_script",
+          "value": "{\"Guest\":{\"pineVersion\":6,\"scriptName\":\"Untitled script\",\"scriptTitle\":\"\",\"version\":\"0.0\",\"scriptSource\":\"// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/\\n\\n\\n//@version=6\\nindicator(\\\"My script\\\")\\nplot(close)\\n\",\"lastVersionMaj\":\"0.0\",\"cid\":\"60d36441-b484-4a00-aed6-c1f69e467702\"}}"
+        },
+        {
+          "name": "last-crosstab-monotonic-timestamp",
+          "value": "1768494133580"
+        },
+        {
+          "name": "tradingview.chartproperties.mainSeriesProperties",
+          "value": "{\"style\":1,\"esdShowDividends\":true,\"esdShowSplits\":true,\"esdShowEarnings\":true,\"esdShowBreaks\":false,\"showContinuousContractSwitches\":true,\"showContinuousContractSwitchesBreaks\":false,\"showFuturesContractExpiration\":true,\"showLastNews\":true,\"showCountdown\":true,\"showPriceLine\":true,\"priceLineWidth\":1,\"showPrevClosePriceLine\":false,\"prevClosePriceLineWidth\":1,\"minTick\":\"default\",\"dividendsAdjustment\":false,\"backAdjustment\":false,\"settlementAsClose\":true,\"sessionId\":\"regular\",\"bidAsk\":{\"visible\":false,\"lineStyle\":1,\"lineWidth\":1,\"bidLineColor\":\"#2962FF\",\"askLineColor\":\"#F7525F\"},\"prePostMarket\":{\"visible\":true,\"lineStyle\":1,\"lineWidth\":1,\"preMarketColor\":\"#FB8C00\",\"postMarketColor\":\"#2962FF\"},\"highLowAvgPrice\":{\"highLowPriceLinesVisible\":false,\"highLowPriceLabelsVisible\":false,\"averageClosePriceLineVisible\":false,\"averageClosePriceLabelVisible\":false,\"highLowPriceLinesWidth\":1,\"averagePriceLineWidth\":1,\"highLowPriceLinesColor\":\"\",\"averagePriceLineColor\":\"\"},\"statusViewStyle\":{\"fontSize\":16,\"showExchange\":true,\"showInterval\":true,\"symbolTextSource\":\"description\"},\"lineStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#2962FF\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"lineWithMarkersStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#2962FF\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"steplineStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#2962FF\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"baselineStyle\":{\"topLineWidth\":2,\"bottomLineWidth\":2,\"topLineStyle\":0,\"bottomLineStyle\":0,\"priceSource\":\"close\",\"transparency\":50,\"baseLevelPercentage\":50,\"baselineColor\":\"#8C8C8C\",\"topFillColor1\":\"rgba(8, 153, 129, 0.28)\",\"topFillColor2\":\"rgba(8, 153, 129, 0.05)\",\"bottomFillColor1\":\"rgba(242, 54, 69, 0.05)\",\"bottomFillColor2\":\"rgba(242, 54, 69, 0.28)\",\"topLineColor\":\"#089981\",\"bottomLineColor\":\"#F23645\"},\"areaStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"transparency\":100,\"color1\":\"rgba(41, 98, 255, 0.28)\",\"color2\":\"#2962FF\",\"linecolor\":\"#2962FF\"},\"hlcAreaStyle\":{\"highLineVisible\":true,\"highLineStyle\":0,\"highLineWidth\":2,\"lowLineVisible\":true,\"lowLineStyle\":0,\"lowLineWidth\":2,\"closeLineStyle\":0,\"closeLineWidth\":2,\"highLineColor\":\"#00bcd4\",\"lowLineColor\":\"#e91e63\",\"closeLineColor\":\"#2962FF\",\"highCloseFillColor\":\"rgba(0, 188, 212, 0.25)\",\"closeLowFillColor\":\"rgba(233, 30, 99, 0.25)\"},\"barStyle\":{\"barColorsOnPrevClose\":false,\"dontDrawOpen\":false,\"thinBars\":true,\"downColor\":\"#F23645\",\"upColor\":\"#089981\"},\"hlcBarsStyle\":{\"thinBars\":true,\"color\":\"#2962FF\"},\"candleStyle\":{\"drawWick\":true,\"drawBorder\":true,\"barColorsOnPrevClose\":false,\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"#089981\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\",\"downColor\":\"#F23645\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\"},\"volCandlesStyle\":{\"drawWick\":true,\"drawBorder\":true,\"barColorsOnPrevClose\":false,\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"#089981\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\",\"downColor\":\"#F23645\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\"},\"hollowCandleStyle\":{\"drawWick\":true,\"drawBorder\":true,\"drawBody\":true,\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"borderColor\":\"#378658\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\"},\"haStyle\":{\"drawWick\":true,\"drawBorder\":true,\"showRealLastPrice\":false,\"barColorsOnPrevClose\":false,\"inputs\":{},\"inputInfo\":{},\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"#089981\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\",\"downColor\":\"#F23645\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\"},\"hiloStyle\":{\"showBorders\":true,\"showLabels\":true,\"drawBody\":true,\"color\":\"#2962FF\",\"borderColor\":\"#2962FF\",\"labelColor\":\"#2962FF\"},\"columnStyle\":{\"barColorsOnPrevClose\":true,\"priceSource\":\"close\",\"baselinePosition\":\"bottom\",\"upColor\":\"rgba(8, 153, 129, 0.5)\",\"downColor\":\"rgba(242, 54, 69, 0.5)\"},\"renkoStyle\":{\"inputs\":{\"source\":\"close\",\"sources\":\"Close\",\"boxSize\":3,\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"wicks\":true},\"inputInfo\":{\"source\":{\"name\":\"Source\"},\"sources\":{\"name\":\"Source\"},\"boxSize\":{\"name\":\"Box size\"},\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"wicks\":{\"name\":\"Wicks\"}},\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\",\"upColorProjection\":\"#a9dcc3\",\"downColorProjection\":\"#f5a6ae\",\"borderUpColorProjection\":\"#a9dcc3\",\"borderDownColorProjection\":\"#f5a6ae\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\"},\"pbStyle\":{\"inputs\":{\"lb\":3},\"inputInfo\":{\"lb\":{\"name\":\"Number of line\"}},\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\",\"upColorProjection\":\"#a9dcc3\",\"downColorProjection\":\"#f5a6ae\",\"borderUpColorProjection\":\"#a9dcc3\",\"borderDownColorProjection\":\"#f5a6ae\"},\"kagiStyle\":{\"inputs\":{\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"reversalAmount\":1},\"inputInfo\":{\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"reversalAmount\":{\"name\":\"Reversal amount\"}},\"downColor\":\"#F23645\",\"upColor\":\"#089981\",\"upColorProjection\":\"#a9dcc3\",\"downColorProjection\":\"#f5a6ae\"},\"pnfStyle\":{\"inputs\":{\"sources\":\"Close\",\"reversalAmount\":3,\"boxSize\":1,\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"oneStepBackBuilding\":false},\"inputInfo\":{\"sources\":{\"name\":\"Source\"},\"boxSize\":{\"name\":\"Box size\"},\"reversalAmount\":{\"name\":\"Reversal amount\"},\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"oneStepBackBuilding\":{\"name\":\"One step back building\"}},\"downColor\":\"#F23645\",\"upColor\":\"#089981\",\"upColorProjection\":\"#a9dcc3\",\"downColorProjection\":\"#f5a6ae\"},\"rangeStyle\":{\"barStyle\":0,\"thinBars\":true,\"inputs\":{\"range\":10,\"phantomBars\":false},\"inputInfo\":{\"range\":{\"name\":\"Range\"},\"phantomBars\":{\"name\":\"Phantom bars\"}},\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"upColorProjection\":\"#a9dcc3\",\"downColorProjection\":\"#f5a6ae\",\"candlesUpColor\":\"#089981\",\"candlesDownColor\":\"#F23645\",\"candlesBorderUpColor\":\"#089981\",\"candlesBorderDownColor\":\"#F23645\",\"candlesWickUpColor\":\"#089981\",\"candlesWickDownColor\":\"#F23645\"},\"tpoStyle\":{\"color\":\"#2962FF\",\"linestyle\":0,\"linewidth\":2,\"styles\":{\"splitByBlocks\":false,\"splitByBlocksMode\":0},\"inputs\":{\"period\":\"Day\",\"periodsNum\":1,\"profilesSessions\":\"All\",\"customSession\":\"0930-1600\",\"customSession2\":\"\",\"customSession3\":\"\",\"customSession4\":\"\",\"customSession5\":\"\",\"rowSize\":\"Auto\",\"ticksPerRow\":100,\"vaPercent\":70,\"blockSize\":\"30m\",\"mergePoints\":\"[]\",\"extendPoorHigh\":false,\"extendPoorLow\":false,\"extendPOC\":false,\"extendTpoVah\":false,\"extendTpoVal\":false,\"extendVolumePoc\":false,\"extendVolumeVah\":false,\"extendVolumeVal\":false,\"extendSingleprints\":false},\"tpo\":{\"colors\":{\"gradientColors\":[\"#e91e63\",\"#00c853\",\"#00bcd4\",\"#651FFF\"]},\"showBlocks\":true,\"showLetters\":true,\"nonVaOpacity\":30},\"levels\":{\"showPOC\":true,\"pocColor\":\"#0F0F0F\",\"showPoorHigh\":false,\"poorHighColor\":\"#6200EA\",\"showPoorLow\":false,\"poorLowColor\":\"#6200EA\",\"showSingleprints\":false,\"singleprintsColor\":\"rgba(224, 64, 251, 0.15)\",\"showVAH\":true,\"vahColor\":\"#0F0F0F\",\"showVAL\":true,\"valColor\":\"#0F0F0F\",\"showMidpoint\":false,\"showOpenPrice\":false,\"showClosePrice\":false,\"initialBalanceRange\":{\"levels\":2,\"visible\":true}},\"volumeProfile\":{\"visible\":true,\"valuesColor\":\"#0F0F0F\",\"showValues\":true,\"vah\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":2,\"linewidth\":2},\"val\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":2,\"linewidth\":2},\"poc\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":0,\"linewidth\":2},\"volumeColor\":\"rgba(38, 198, 218, 0.5)\",\"valueAreaColor\":\"rgba(38, 198, 218, 0.75)\",\"placement\":\"left_to_right\"},\"summary\":{\"visible\":false,\"belowSeries\":true,\"infoBlocks\":{\"hlRange\":{\"visible\":false},\"pocPrice\":{\"visible\":false},\"rotationFactor\":{\"visible\":false},\"totalVolume\":{\"visible\":false},\"tpoCountAbovePoc\":{\"visible\":false},\"tpoCountBelowPoc\":{\"visible\":false},\"tpoCountTotal\":{\"visible\":false},\"vaRange\":{\"visible\":false},\"vahPrice\":{\"visible\":false},\"valPrice\":{\"visible\":false},\"initialBalanceHigh\":{\"visible\":false},\"initialBalanceLow\":{\"visible\":false},\"initialBalanceRange\":{\"visible\":false}}},\"priceSource\":\"close\"},\"svpStyle\":{\"inputs\":{\"profilesSessions\":\"All\",\"customSession\":\"0930-1600\",\"customSessionTZ\":\"Exchange\",\"volume\":\"Up/Down\",\"vaVolume\":70,\"extendPocRight\":false,\"extendVAHRight\":false,\"extendVALRight\":false,\"rowsLayout\":\"Number Of Rows\",\"rows\":24},\"volumeProfile\":{\"visible\":true,\"valuesColor\":\"#0F0F0F\",\"showValues\":false,\"volumeColorUp\":\"rgba(38, 198, 218, 0.5)\",\"volumeColorDown\":\"rgba(236, 64, 122, 0.5)\",\"valueAreaColorUp\":\"rgba(38, 198, 218, 0.75)\",\"valueAreaColorDown\":\"rgba(236, 64, 122, 0.75)\",\"histogramBoxColor\":\"rgba(38, 198, 218, 0.05)\",\"placement\":\"left_to_right\",\"percentWidth\":100},\"vah\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":2,\"linewidth\":2},\"val\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":2,\"linewidth\":2},\"poc\":{\"visible\":true,\"color\":\"#0F0F0F\",\"linestyle\":0,\"linewidth\":2},\"developingPoc\":{\"visible\":false,\"color\":\"#0F0F0F\",\"linestyle\":0,\"linewidth\":1},\"developingVA\":{\"visible\":false,\"color\":\"#00bcd4\",\"linestyle\":0,\"linewidth\":1}},\"volFootprintStyle\":{\"drawWick\":true,\"drawBorder\":true,\"barColorsOnPrevClose\":false,\"drawBody\":true,\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"borderColor\":\"#378658\",\"borderUpColor\":\"#089981\",\"borderDownColor\":\"#F23645\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\",\"deltaAdjust\":true,\"showSummary\":true,\"summaryMode\":0,\"extendedSummary\":{\"belowSeries\":true,\"blockInfo\":{\"volume\":{\"visible\":false},\"volumePercentage\":{\"visible\":false},\"buyVolume\":{\"visible\":false},\"buyVolumePercentage\":{\"visible\":false},\"sellVolume\":{\"visible\":false},\"sellVolumePercentage\":{\"visible\":false},\"delta\":{\"visible\":false},\"deltaPercentage\":{\"visible\":false},\"minDelta\":{\"visible\":false},\"maxDelta\":{\"visible\":false},\"sessionCVD\":{\"visible\":false},\"pocPrice\":{\"visible\":false},\"hlRange\":{\"visible\":false}},\"openInterestBlockInfo\":{\"openInterest\":{\"visible\":false}},\"extendedOpenInterestBlockInfo\":{\"openInterestHigh\":{\"visible\":false},\"openInterestLow\":{\"visible\":false}}},\"type\":\"Buy and sell\",\"displayMode\":0,\"pointOfControl\":true,\"bgColors\":{\"adjBuyBgColors\":[\"#70CCBD\",\"#22AB94\",\"#06806B\",\"#004D40\"],\"adjSellBgColors\":[\"#FAA1A4\",\"#F7525F\",\"#CC2F3C\",\"#802028\"],\"adjTotalBgColors\":[\"#90BFF9\",\"#3179F5\",\"#1E53E5\",\"#143EB2\"],\"buyBgColor\":\"#22AB94\",\"sellBgColor\":\"#F7525F\",\"totalBgColor\":\"#3179F5\",\"pocColor\":\"#000000\"},\"imbalanceHighlight\":{\"buyColor\":\"#089981\",\"sellColor\":\"#F23645\",\"visible\":true},\"inputs\":{\"rowSize\":\"Auto\",\"atrLength\":14,\"imbalancePercent\":300,\"ticksPerRow\":100,\"showVA\":true,\"vaPercent\":70,\"calcStackedImbalance\":false,\"stackedImbalanceCount\":3,\"ignore_zero_volume_for_imbalance_calc\":false,\"minimal_imbalance_volume\":0}},\"baseLineColor\":\"#B8B8B8\",\"prevClosePriceLineColor\":\"#555555\",\"priceLineColor\":\"\",\"timeframe\":\"\",\"shortName\":\"BTCUSDT\",\"unitId\":null,\"metricId\":null,\"symbol\":\"BINANCE:BTCUSDT\",\"interval\":\"D\",\"priceAxisProperties\":{\"autoScale\":true,\"autoScaleDisabled\":true,\"lockScale\":false,\"percentage\":true,\"percentageDisabled\":false,\"log\":false,\"logDisabled\":false,\"alignLabels\":true,\"isInverted\":false,\"indexedTo100\":false}}"
+        },
+        {
+          "name": "tradingview.details.force_uncheck_ranges_03_2023",
+          "value": "true"
+        },
+        {
+          "name": "tradingview.widgetbar.widget.alerts.wB3vtIcVYcjJ",
+          "value": "{}"
+        },
+        {
+          "name": "tradingview.editchart.model.symbol",
+          "value": "BINANCE:BTCUSDT"
+        },
+        {
+          "name": "signupSource",
+          "value": "Script add to chart"
+        }
+      ]
+    }
+  ]
+}

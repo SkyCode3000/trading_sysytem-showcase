@@ -23,7 +23,7 @@ import type {
   ScriptMetadata,
 } from '../lib/api'
 
-interface BacktestResult {
+export interface BacktestResult {
   runId: string
   runHash: string
   engineUsed?: string
@@ -73,7 +73,7 @@ interface Trade {
   id: string
 }
 
-interface OhlcvBar {
+export interface OhlcvBar {
   time: number
   open: number
   high: number

@@ -19,4 +19,12 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        render: path.resolve(__dirname, 'render.html'),
+      },
+    },
+  },
 })
