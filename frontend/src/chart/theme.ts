@@ -1,7 +1,7 @@
 export const TV_THEME = {
   background: '#131722',
-  backgroundTop: '#131722',
-  backgroundBottom: '#0B0E15',
+  backgroundTop: '#181C27',
+  backgroundBottom: '#131722',
   surface: '#1E222D',
   grid: '#2A2E39',
   axisBorder: '#2A2E39',

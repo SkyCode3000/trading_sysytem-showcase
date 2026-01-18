@@ -20,6 +20,8 @@ export type ChartRenderPayload = {
     toIndex?: number
   }
   priceRanges?: { main?: { min: number; max: number }; indicator?: { min: number; max: number } }
+  priceScaleMargins?: { top: number; bottom: number }
+  indicatorScaleMargins?: { top: number; bottom: number }
   showVolume?: boolean
   paneProportions?: { main: number; indicator: number }
   hideLabels?: boolean
@@ -80,6 +82,8 @@ export default function RenderApp() {
         contextKey={contextKey}
         viewRange={payload.viewRange}
         priceRanges={payload.priceRanges}
+        priceScaleMargins={payload.priceScaleMargins}
+        indicatorScaleMargins={payload.indicatorScaleMargins}
         showVolume={payload.showVolume ?? false}
         paneProportions={payload.paneProportions}
         hideLabels={payload.hideLabels ?? true}

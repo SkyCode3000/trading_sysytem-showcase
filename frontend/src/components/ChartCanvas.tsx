@@ -106,6 +106,19 @@ const normalizeOffsetToBars = (offset: number | null | undefined, barSpacing: nu
   return offset
 }
 
+const normalizeScaleMargins = (
+  margins?: { top: number; bottom: number } | null
+): { top: number; bottom: number } | undefined => {
+  if (!margins) return undefined
+  const top = Number(margins.top)
+  const bottom = Number(margins.bottom)
+  if (!Number.isFinite(top) || !Number.isFinite(bottom)) return undefined
+  const clampedTop = Math.min(Math.max(top, 0), 0.95)
+  const clampedBottom = Math.min(Math.max(bottom, 0), 0.95)
+  if (clampedTop + clampedBottom >= 1) return undefined
+  return { top: clampedTop, bottom: clampedBottom }
+}
+
 const resolveLineStyle = (style: PlotStyle): LineStyle => {
   switch (style) {
     case 'Dotted':
@@ -134,8 +147,21 @@ const isHistogramPlot = (plotType: PlotType): boolean =>
 const isAreaPlot = (plotType: PlotType): boolean =>
   plotType === 'Area' || plotType === 'AreaBr'
 
-const isPointPlot = (plotType: PlotType): boolean =>
-  plotType === 'Cross' || plotType === 'Circle'
+const markerShapeForPlot = (plotType: PlotType): PlotMarkerShape | null => {
+  switch (plotType) {
+    case 'Cross':
+      return 'cross'
+    case 'Circle':
+      return 'circle'
+    case 'SteplineWithDiamonds':
+      return 'diamond'
+    default:
+      return null
+  }
+}
+
+const lineVisibleForPlot = (plotType: PlotType): boolean =>
+  plotType !== 'Cross' && plotType !== 'Circle'
 
 const NA_I64_THRESHOLD = -9e18
 const NA_F64_THRESHOLD = -1e308
@@ -252,10 +278,11 @@ const buildPlotSeriesData = (
   values: (number | null)[],
   bars: { time: number }[],
   offset: number,
-  showLast?: number | null
-): { time: UTCTimestamp; value?: number }[] => {
+  showLast?: number | null,
+  plotColors?: (number | null)[]
+): { time: UTCTimestamp; value?: number; color?: string }[] => {
   const { start, end } = clampShowLast(values, showLast)
-  const data: { time: UTCTimestamp; value?: number }[] = []
+  const data: { time: UTCTimestamp; value?: number; color?: string }[] = []
 
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + offset
@@ -267,7 +294,8 @@ const buildPlotSeriesData = (
     if (value === null || value === undefined) {
       data.push({ time })
     } else {
-      data.push({ time, value })
+      const color = plotColors ? colorFromRgba(plotColors[i]) : undefined
+      data.push(color ? { time, value, color } : { time, value })
     }
   }
 
@@ -383,8 +411,8 @@ const resolvePlotColor = (plot: PlotDef, index: number): string =>
   colorFromRgba(plot.color) ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length]
 
 const resolveAreaColors = (base: string) => ({
-  top: withAlpha(base, 0.25),
-  bottom: withAlpha(base, 0.02),
+  top: base,
+  bottom: withAlpha(base, 0),
 })
 
 const normalizePlotSeries = (
@@ -398,20 +426,14 @@ const normalizePlotSeries = (
   color: string
 } => {
   const baseColor = resolvePlotColor(plot, paletteIndex)
-  const rawData = buildPlotSeriesData(values, bars, plot.offset, plot.show_last ?? undefined)
-  
-  // Apply per-bar colors if available
-  if (plotColors && plotColors.length > 0) {
-    const dataWithColors = rawData.map((d, i) => {
-      const barColor = plotColors[i]
-      if (barColor !== null && barColor !== undefined) {
-        return { ...d, color: colorFromRgba(barColor) }
-      }
-      return d
-    })
-    return { data: dataWithColors, color: baseColor }
-  }
-  
+  const rawData = buildPlotSeriesData(
+    values,
+    bars,
+    plot.offset,
+    plot.show_last ?? undefined,
+    plotColors
+  )
+
   return { data: rawData, color: baseColor }
 }
 
@@ -593,6 +615,24 @@ type RenderLineFill = {
   points1: { x: number; y: number }[]
   points2: { x: number; y: number }[]
   color: string
+}
+
+type PlotMarkerShape = 'cross' | 'circle' | 'diamond'
+
+type PlotMarkerInput = {
+  time: UTCTimestamp
+  value: number
+  color: string
+  shape: PlotMarkerShape
+  size: number
+}
+
+type RenderPlotMarker = {
+  x: number
+  y: number
+  color: string
+  shape: PlotMarkerShape
+  size: number
 }
 
 type RenderTableCell = {
@@ -1378,6 +1418,131 @@ class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParamet
   }
 }
 
+class PlotMarkersRenderer implements IPrimitivePaneRenderer {
+  constructor(private readonly getData: () => RenderPlotMarker[] | null) {}
+
+  draw(target: CanvasRenderingTarget2D): void {
+    const markers = this.getData()
+    if (!markers || markers.length === 0) return
+
+    target.useMediaCoordinateSpace(({ context }) => {
+      const ctx = context
+      ctx.save()
+      ctx.lineCap = 'butt'
+
+      for (const marker of markers) {
+        const size = marker.size
+        const half = size / 2
+        ctx.strokeStyle = marker.color
+        ctx.fillStyle = marker.color
+
+        switch (marker.shape) {
+          case 'circle':
+            ctx.beginPath()
+            ctx.arc(marker.x, marker.y, half, 0, Math.PI * 2)
+            ctx.fill()
+            break
+          case 'diamond':
+            ctx.beginPath()
+            ctx.moveTo(marker.x, marker.y - half)
+            ctx.lineTo(marker.x + half, marker.y)
+            ctx.lineTo(marker.x, marker.y + half)
+            ctx.lineTo(marker.x - half, marker.y)
+            ctx.closePath()
+            ctx.fill()
+            break
+          case 'cross':
+            ctx.lineWidth = Math.max(1, Math.round(size / 3))
+            ctx.beginPath()
+            ctx.moveTo(marker.x - half, marker.y)
+            ctx.lineTo(marker.x + half, marker.y)
+            ctx.moveTo(marker.x, marker.y - half)
+            ctx.lineTo(marker.x, marker.y + half)
+            ctx.stroke()
+            break
+          default:
+            break
+        }
+      }
+
+      ctx.restore()
+    })
+  }
+}
+
+class PlotMarkersView implements IPrimitivePaneView {
+  constructor(private readonly rendererInstance: PlotMarkersRenderer) {}
+
+  renderer(): IPrimitivePaneRenderer | null {
+    return this.rendererInstance
+  }
+}
+
+class PlotMarkersPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParameter<Time>> {
+  private chart: IChartApi | null = null
+  private series: ISeriesApi<any, any, any> | null = null
+  private requestUpdate?: () => void
+  private markers: PlotMarkerInput[] = []
+  private renderData: RenderPlotMarker[] | null = null
+  private readonly renderer = new PlotMarkersRenderer(() => this.renderData)
+  private readonly view = new PlotMarkersView(this.renderer)
+
+  constructor(markers: PlotMarkerInput[]) {
+    this.markers = markers
+  }
+
+  attached(param: SeriesAttachedParameter<Time>): void {
+    this.chart = param.chart as IChartApi
+    this.series = param.series as ISeriesApi<any, any, any>
+    this.requestUpdate = param.requestUpdate
+    this.recalculate()
+  }
+
+  detached(): void {
+    this.chart = null
+    this.series = null
+    this.requestUpdate = undefined
+  }
+
+  updateAllViews(): void {
+    this.recalculate()
+  }
+
+  paneViews(): readonly IPrimitivePaneView[] {
+    return [this.view]
+  }
+
+  setMarkers(markers: PlotMarkerInput[]): void {
+    this.markers = markers
+    this.recalculate()
+    if (this.requestUpdate) this.requestUpdate()
+  }
+
+  private recalculate(): void {
+    if (!this.chart || !this.series) {
+      this.renderData = null
+      return
+    }
+
+    const timeScale = this.chart.timeScale()
+    const renderMarkers: RenderPlotMarker[] = []
+    for (const marker of this.markers) {
+      const x = timeScale.timeToCoordinate(marker.time)
+      const y = this.series.priceToCoordinate(marker.value)
+      if (x === null || y === null) continue
+      renderMarkers.push({
+        x,
+        y,
+        color: marker.color,
+        shape: marker.shape,
+        size: marker.size,
+      })
+    }
+
+    this.renderData = renderMarkers
+  }
+}
+
 type TimeGridLinesData = {
   xs: number[]
   color: string
@@ -1612,6 +1777,8 @@ type ChartCanvasProps = {
   contextKey?: string
   viewRange?: ChartViewRange
   priceRanges?: ChartPriceRanges
+  priceScaleMargins?: { top: number; bottom: number }
+  indicatorScaleMargins?: { top: number; bottom: number }
   showVolume?: boolean
   paneProportions?: PaneProportions
   hideLabels?: boolean
@@ -1631,6 +1798,8 @@ export default function ChartCanvas({
   contextKey = '',
   viewRange,
   priceRanges,
+  priceScaleMargins,
+  indicatorScaleMargins,
   showVolume = true,
   paneProportions,
   hideLabels = false,
@@ -1659,6 +1828,8 @@ export default function ChartCanvas({
   const effectiveBarSpacing = viewRange?.barSpacing ?? 8
   const normalizedLeftOffset = normalizeOffsetToBars(viewRange?.leftOffset, effectiveBarSpacing)
   const normalizedRightOffset = normalizeOffsetToBars(viewRange?.rightOffset, effectiveBarSpacing)
+  const normalizedPriceScaleMargins = normalizeScaleMargins(priceScaleMargins)
+  const normalizedIndicatorScaleMargins = normalizeScaleMargins(indicatorScaleMargins)
   const viewRangeFromIndex = viewRange?.fromIndex
   const viewRangeToIndex = viewRange?.toIndex
   const hasLogicalRange = Boolean(
@@ -1735,6 +1906,7 @@ export default function ChartCanvas({
           priceScaleWidth && Number.isFinite(priceScaleWidth) && priceScaleWidth > 0
             ? Math.round(priceScaleWidth)
             : 0,
+        ...(normalizedPriceScaleMargins ? { scaleMargins: normalizedPriceScaleMargins } : {}),
       },
       timeScale: {
         borderColor: TV_THEME.axisBorder,
@@ -1764,6 +1936,7 @@ export default function ChartCanvas({
       useCustomVertGrid,
       useCustomHorzGrid,
       priceScaleWidth,
+      normalizedPriceScaleMargins,
     ]
   )
 
@@ -1771,13 +1944,8 @@ export default function ChartCanvas({
     if (!containerRef.current) return
 
     let chart: IChartApi | null = null
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry) return
-      const { width, height } = entry.contentRect
+    const initChart = (width: number, height: number) => {
       if (width === 0 || height === 0) return
-
       if (!chart && containerRef.current) {
         chart = createChart(containerRef.current, {
           ...chartOptions,
@@ -1789,8 +1957,17 @@ export default function ChartCanvas({
       } else if (chart) {
         chart.applyOptions({ width, height })
       }
+    }
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      initChart(width, height)
     })
     resizeObserver.observe(containerRef.current)
+    const initialRect = containerRef.current.getBoundingClientRect()
+    initChart(initialRect.width, initialRect.height)
 
     return () => {
       resizeObserver.disconnect()
@@ -1967,13 +2144,16 @@ export default function ChartCanvas({
     const plotValues = safeResult.plots || {}
     const plotColorsMap = safeResult.plotColors || {}
     const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
+    const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
+    const plotDefsForRender = [...plotDefs].reverse()
 
-    plotDefs.forEach((plot, index) => {
+    plotDefsForRender.forEach((plot, index) => {
       const values = plotValues[plot.id]
       if (!values) return
 
       const colors = plotColorsMap[plot.id]
-      const { data, color } = normalizePlotSeries(plot, values, bars, index, colors)
+      const paletteIndex = plotIndexById.get(plot.id) ?? index
+      const { data, color } = normalizePlotSeries(plot, values, bars, paletteIndex, colors)
       const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
 
       if (isHistogramPlot(plot.plot_type)) {
@@ -2023,6 +2203,7 @@ export default function ChartCanvas({
         return
       }
 
+      const markerShape = markerShapeForPlot(plot.plot_type)
       const series = chart.addSeries(
         LineSeries,
         {
@@ -2030,15 +2211,34 @@ export default function ChartCanvas({
           lineWidth: toLineWidth(plot.linewidth),
           lineStyle: resolveLineStyle(plot.style),
           lineType: resolveLineType(plot.plot_type),
+          lineVisible: lineVisibleForPlot(plot.plot_type),
           priceLineVisible: plot.trackprice && showSeriesLabels,
           lastValueVisible: showSeriesLabels,
-          pointMarkersVisible: isPointPlot(plot.plot_type),
-          pointMarkersRadius: isPointPlot(plot.plot_type) ? 2 : undefined,
+          pointMarkersVisible: false,
         },
         targetPaneIndex
       )
       series.setData(data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
       seriesRef.current.push(series)
+      if (markerShape) {
+        const markerSize = Math.max(4, Math.round(plot.linewidth * 2 + 2))
+        const markers = data
+          .filter((point): point is { time: UTCTimestamp; value: number; color?: string } =>
+            point.value !== undefined
+          )
+          .map((point) => ({
+            time: point.time,
+            value: point.value,
+            color: point.color ?? color,
+            shape: markerShape,
+            size: markerSize,
+          }))
+        if (markers.length > 0) {
+          const primitive = new PlotMarkersPrimitive(markers)
+          series.attachPrimitive(primitive)
+          primitivesRef.current.push({ series, primitive })
+        }
+      }
       if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
         indicatorSeries = series
         attachGridLines(series, 'indicator')
@@ -2325,6 +2525,10 @@ export default function ChartCanvas({
         to: priceRanges!.indicator!.max,
       })
     }
+    if (normalizedIndicatorScaleMargins && indicatorPaneIndex !== 0) {
+      const indicatorScale = chart.priceScale('right', indicatorPaneIndex)
+      indicatorScale.applyOptions({ scaleMargins: normalizedIndicatorScaleMargins })
+    }
 
     if (hasViewRange) {
       if (hasLogicalRange) {
@@ -2371,6 +2575,7 @@ export default function ChartCanvas({
     gridLineTimes,
     priceTicks,
     indicatorPriceTicks,
+    normalizedIndicatorScaleMargins,
   ])
 
   useEffect(() => {
