@@ -3,7 +3,6 @@
   CandlestickSeries,
   HistogramSeries,
   LineSeries,
-  AreaSeries,
   BarSeries,
   LineStyle,
   LineType,
@@ -16,7 +15,6 @@
   type CandlestickData,
   type HistogramData,
   type LineData,
-  type AreaData,
   type BarData,
   type SeriesMarker,
   type Time,
@@ -73,24 +71,6 @@ const colorFromRgba = (value?: number | null, alphaOverride?: number): string | 
   const a = alphaOverride ?? (value & 0xff) / 255
   const clamped = Math.min(Math.max(a, 0), 1)
   return `rgba(${r}, ${g}, ${b}, ${clamped})`
-}
-
-const withAlpha = (color: string, alpha: number): string => {
-  const clamped = Math.min(Math.max(alpha, 0), 1)
-  if (color.startsWith('#')) {
-    const hex = color.slice(1)
-    if (hex.length === 6) {
-      const r = parseInt(hex.slice(0, 2), 16)
-      const g = parseInt(hex.slice(2, 4), 16)
-      const b = parseInt(hex.slice(4, 6), 16)
-      return `rgba(${r}, ${g}, ${b}, ${clamped})`
-    }
-  }
-  const rgbMatch = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i)
-  if (rgbMatch) {
-    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${clamped})`
-  }
-  return color
 }
 
 const toLineWidth = (width: number): LineWidth => {
@@ -414,10 +394,18 @@ const buildTradeMarkers = (
 const resolvePlotColor = (plot: PlotDef, index: number): string =>
   colorFromRgba(plot.color) ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length]
 
-const resolveAreaColors = (base: string) => ({
-  top: base,
-  bottom: withAlpha(base, 0),
-})
+const resolveHistogramBarWidth = (
+  plotType: PlotType,
+  lineWidth: number,
+  barSpacing: number
+): number => {
+  const base = Math.round(lineWidth * 2 + (plotType === 'Columns' ? 2 : 1))
+  if (!Number.isFinite(barSpacing) || barSpacing <= 0) {
+    return Math.max(1, base)
+  }
+  const maxWidth = Math.max(1, Math.floor(barSpacing))
+  return Math.max(1, Math.min(base, maxWidth))
+}
 
 const normalizePlotSeries = (
   plot: PlotDef,
@@ -541,7 +529,8 @@ class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, CustomSe
     data: PaneRendererCustomData<Time, FillBandData>,
     seriesOptions: CustomSeriesOptions
   ) {
-    this.rendererInstance.update(data.bars, withAlpha(seriesOptions.color, 0.2))
+    const fillColor = seriesOptions.color ?? 'rgba(0, 0, 0, 0.2)'
+    this.rendererInstance.update(data.bars, fillColor)
   }
 
   priceValueBuilder(plotRow: FillBandData): CustomSeriesPricePlotValues {
@@ -555,6 +544,100 @@ class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, CustomSe
 
   defaultOptions(): CustomSeriesOptions {
     return { ...customSeriesDefaultOptions }
+  }
+}
+
+type HistogramBarData = { time: UTCTimestamp; value?: number; color?: string }
+
+type HistogramSeriesOptions = CustomSeriesOptions & {
+  baseValue: number
+  barWidth: number
+}
+
+class HistogramBarsRenderer implements ICustomSeriesPaneRenderer {
+  private bars: readonly CustomBarItemData<Time, HistogramBarData>[] = []
+  private baseValue = 0
+  private barWidth = 4
+  private defaultColor = TV_THEME.textStrong
+
+  update(
+    bars: readonly CustomBarItemData<Time, HistogramBarData>[],
+    baseValue: number,
+    barWidth: number,
+    defaultColor: string
+  ) {
+    this.bars = bars
+    this.baseValue = baseValue
+    this.barWidth = barWidth
+    this.defaultColor = defaultColor
+  }
+
+  draw(
+    target: CanvasRenderingTarget2D,
+    priceConverter: PriceToCoordinateConverter
+  ): void {
+    if (this.bars.length === 0) return
+
+    target.useMediaCoordinateSpace(({ context }) => {
+      const ctx = context
+      const baseY = priceConverter(this.baseValue)
+      if (baseY === null) return
+      const width = Math.max(1, Math.round(this.barWidth))
+      const half = width / 2
+
+      ctx.save()
+      for (const bar of this.bars) {
+        const value = bar.originalData.value
+        if (value === undefined) continue
+        const y = priceConverter(value)
+        if (y === null) continue
+        const top = Math.min(y, baseY)
+        const height = Math.max(1, Math.abs(baseY - y))
+        ctx.fillStyle = bar.originalData.color ?? this.defaultColor
+        ctx.fillRect(Math.round(bar.x - half), Math.round(top), width, Math.round(height))
+      }
+      ctx.restore()
+    })
+  }
+}
+
+class HistogramBarsView
+  implements ICustomSeriesPaneView<Time, HistogramBarData, HistogramSeriesOptions>
+{
+  private rendererInstance = new HistogramBarsRenderer()
+  private baseValue = 0
+
+  renderer(): ICustomSeriesPaneRenderer {
+    return this.rendererInstance
+  }
+
+  update(
+    data: PaneRendererCustomData<Time, HistogramBarData>,
+    seriesOptions: HistogramSeriesOptions
+  ) {
+    const baseValue = Number.isFinite(seriesOptions.baseValue) ? seriesOptions.baseValue : 0
+    const barWidth = Number.isFinite(seriesOptions.barWidth) ? seriesOptions.barWidth : 4
+    const defaultColor = seriesOptions.color ?? TV_THEME.textStrong
+    this.baseValue = baseValue
+    this.rendererInstance.update(data.bars, baseValue, barWidth, defaultColor)
+  }
+
+  priceValueBuilder(plotRow: HistogramBarData): CustomSeriesPricePlotValues {
+    if (plotRow.value === undefined) return []
+    return [plotRow.value, this.baseValue]
+  }
+
+  isWhitespace(data: HistogramBarData): data is HistogramBarData {
+    return data.value === undefined
+  }
+
+  defaultOptions(): HistogramSeriesOptions {
+    return {
+      ...customSeriesDefaultOptions,
+      baseValue: 0,
+      barWidth: 4,
+      color: TV_THEME.textStrong,
+    }
   }
 }
 
@@ -1408,7 +1491,7 @@ class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParamet
           { x: line2.x1, y: line2.y1 },
           { x: line2.x2, y: line2.y2 },
         ],
-        color: withAlpha(colorFromRgba(fill.color) ?? TV_THEME.textStrong, 0.2),
+        color: colorFromRgba(fill.color) ?? TV_THEME.textStrong,
       })
     })
 
@@ -1862,6 +1945,7 @@ export default function ChartCanvas({
       (indicatorPriceTicks && indicatorPriceTicks.length > 0)
   )
 
+  const showScales = !hideLabels
   const chartOptions = useMemo(
     () => ({
       layout: {
@@ -1873,7 +1957,7 @@ export default function ChartCanvas({
         textColor: TV_THEME.text,
         fontFamily: TV_THEME_FONT,
         panes: {
-          separatorColor: hideLabels ? 'transparent' : TV_THEME.grid,
+          separatorColor: TV_THEME.grid,
           separatorHoverColor: 'transparent',
         },
       },
@@ -1910,9 +1994,9 @@ export default function ChartCanvas({
       rightPriceScale: {
         borderColor: TV_THEME.axisBorder,
         textColor: hideLabels ? 'transparent' : TV_THEME.text,
-        visible: true,
-        borderVisible: !hideLabels,
-        ticksVisible: !hideLabels,
+        visible: showScales,
+        borderVisible: showScales,
+        ticksVisible: showScales,
         minimumWidth:
           priceScaleWidth && Number.isFinite(priceScaleWidth) && priceScaleWidth > 0
             ? Math.round(priceScaleWidth)
@@ -1921,7 +2005,8 @@ export default function ChartCanvas({
       },
       timeScale: {
         borderColor: TV_THEME.axisBorder,
-        timeVisible: !hideLabels,
+        visible: showScales,
+        timeVisible: showScales,
         secondsVisible: false,
         rightOffset: effectiveRightOffset,
         barSpacing: effectiveBarSpacing,
@@ -1948,6 +2033,7 @@ export default function ChartCanvas({
       useCustomHorzGrid,
       priceScaleWidth,
       normalizedPriceScaleMargins,
+      showScales,
     ]
   )
 
@@ -2156,7 +2242,7 @@ export default function ChartCanvas({
     const plotColorsMap = safeResult.plotColors || {}
     const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
     const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
-    const plotDefsForRender = [...plotDefs].reverse()
+    const plotDefsForRender = plotDefs
 
     plotDefsForRender.forEach((plot, index) => {
       const values = plotValues[plot.id]
@@ -2168,17 +2254,27 @@ export default function ChartCanvas({
       const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
 
       if (isHistogramPlot(plot.plot_type)) {
-        const series = chart.addSeries(
-          HistogramSeries,
+        const baseValue = plot.histbase ?? 0
+        const barWidth = resolveHistogramBarWidth(
+          plot.plot_type,
+          plot.linewidth,
+          effectiveBarSpacing
+        )
+        const series = chart.addCustomSeries(
+          new HistogramBarsView(),
           {
             color,
-            base: plot.histbase ?? 0,
-            priceLineVisible: false,
-            lastValueVisible: showSeriesLabels,
-          },
+            baseValue,
+            barWidth,
+          } as HistogramSeriesOptions,
           targetPaneIndex
         )
-        series.setData(data as Array<HistogramData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
+        const histData: HistogramBarData[] = data.map((point) =>
+          point.value === undefined
+            ? { time: point.time }
+            : { time: point.time, value: point.value, color: point.color ?? color }
+        )
+        series.setData(histData)
         seriesRef.current.push(series)
         if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
           indicatorSeries = series
@@ -2189,13 +2285,29 @@ export default function ChartCanvas({
       }
 
       if (isAreaPlot(plot.plot_type)) {
-        const areaColors = resolveAreaColors(color)
-        const series = chart.addSeries(
-          AreaSeries,
+        const baseValue = plot.histbase ?? 0
+        const fillData: FillBandData[] = data.map((point) =>
+          point.value === undefined
+            ? { time: point.time }
+            : {
+                time: point.time,
+                upper: point.value,
+                lower: baseValue,
+              }
+        )
+
+        const fillSeries = chart.addCustomSeries(
+          new FillBandView(),
+          { color },
+          targetPaneIndex
+        )
+        fillSeries.setData(fillData)
+        seriesRef.current.push(fillSeries)
+
+        const lineSeries = chart.addSeries(
+          LineSeries,
           {
-            lineColor: color,
-            topColor: areaColors.top,
-            bottomColor: areaColors.bottom,
+            color,
             lineWidth: toLineWidth(plot.linewidth),
             lineStyle: resolveLineStyle(plot.style),
             lineType: resolveLineType(plot.plot_type),
@@ -2204,12 +2316,12 @@ export default function ChartCanvas({
           },
           targetPaneIndex
         )
-        series.setData(data as Array<AreaData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
-        seriesRef.current.push(series)
+        lineSeries.setData(data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
+        seriesRef.current.push(lineSeries)
         if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
-          indicatorSeries = series
-          attachGridLines(series, 'indicator')
-          attachPriceGridLines(series, 'indicator', indicatorPriceTicks)
+          indicatorSeries = lineSeries
+          attachGridLines(lineSeries, 'indicator')
+          attachPriceGridLines(lineSeries, 'indicator', indicatorPriceTicks)
         }
         return
       }
@@ -2267,7 +2379,7 @@ export default function ChartCanvas({
 
       const aligned1 = alignPlotValues(plot1, values1, bars.length)
       const aligned2 = alignPlotValues(plot2, values2, bars.length)
-      const fillColor = withAlpha(colorFromRgba(fill.color) ?? TV_THEME.text, 0.2)
+      const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
       const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
 
       const fillData: FillBandData[] = bars.map((bar, idx) => {
@@ -2594,6 +2706,7 @@ export default function ChartCanvas({
     indicatorPriceTicks,
     normalizedIndicatorScaleMargins,
     barIndexOffset,
+    effectiveBarSpacing,
   ])
 
   useEffect(() => {
