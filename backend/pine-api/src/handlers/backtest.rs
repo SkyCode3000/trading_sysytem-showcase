@@ -32,6 +32,8 @@ pub struct BacktestRequest {
     #[serde(default)]
     pub bars: Option<Vec<BarData>>,
     #[serde(default)]
+    pub bar_index_offset: Option<usize>,
+    #[serde(default)]
     pub engine: Option<String>,
     #[serde(default)]
     pub inputs: Option<serde_json::Value>,
@@ -326,6 +328,9 @@ pub async fn backtest(
     )));
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
     interpreter.set_syminfo(build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref()));
+    if let Some(offset) = req.bar_index_offset {
+        interpreter.set_bar_index_offset(offset);
+    }
 
     if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
         for input in &program.inputs {

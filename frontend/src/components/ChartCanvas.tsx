@@ -71,7 +71,8 @@ const colorFromRgba = (value?: number | null, alphaOverride?: number): string | 
   const g = (value >>> 16) & 0xff
   const b = (value >>> 8) & 0xff
   const a = alphaOverride ?? (value & 0xff) / 255
-  return `rgba(${r}, ${g}, ${b}, ${Math.min(Math.max(a, 0), 1).toFixed(3)})`
+  const clamped = Math.min(Math.max(a, 0), 1)
+  return `rgba(${r}, ${g}, ${b}, ${clamped})`
 }
 
 const withAlpha = (color: string, alpha: number): string => {
@@ -82,12 +83,12 @@ const withAlpha = (color: string, alpha: number): string => {
       const r = parseInt(hex.slice(0, 2), 16)
       const g = parseInt(hex.slice(2, 4), 16)
       const b = parseInt(hex.slice(4, 6), 16)
-      return `rgba(${r}, ${g}, ${b}, ${clamped.toFixed(3)})`
+      return `rgba(${r}, ${g}, ${b}, ${clamped})`
     }
   }
   const rgbMatch = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i)
   if (rgbMatch) {
-    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${clamped.toFixed(3)})`
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${clamped})`
   }
   return color
 }
@@ -359,13 +360,15 @@ const findBarIndexByTime = (bars: { time: number }[], targetTime?: number | null
 const resolveTradeIndex = (
   bars: { time: number }[],
   time?: number | null,
-  fallback?: number
+  fallback?: number,
+  barIndexOffset: number = 0
 ): number | null => {
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
-  if (fallback < 0 || fallback >= bars.length) return null
-  return fallback
+  const adjusted = Math.round(fallback - barIndexOffset)
+  if (adjusted < 0 || adjusted >= bars.length) return null
+  return adjusted
 }
 
 const buildTradeMarkers = (
@@ -377,12 +380,13 @@ const buildTradeMarkers = (
     exitTime?: number
     entryPrice: number
     exitPrice: number
-  }[]
+  }[],
+  barIndexOffset: number = 0
 ): SeriesMarker<Time>[] => {
   const markers: SeriesMarker<Time>[] = []
 
   for (const trade of trades) {
-    const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar)
+    const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
     if (entryIndex !== null) {
       markers.push({
         time: toTimestamp(bars[entryIndex].time),
@@ -392,7 +396,7 @@ const buildTradeMarkers = (
         text: `BUY ${trade.entryPrice.toFixed(2)}`,
       })
     }
-    const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar)
+    const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
     if (exitIndex !== null) {
       markers.push({
         time: toTimestamp(bars[exitIndex].time),
@@ -675,6 +679,7 @@ type RenderData = {
 
 type PaneObjectsInput = {
   bars: { time: number; open: number; high: number; low: number; close: number }[]
+  barIndexOffset?: number
   bgcolors: (number | null)[]
   lines: LineObject[]
   labels: LabelObject[]
@@ -1207,13 +1212,17 @@ class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParamet
       timeIndex.set(bar.time, index)
     })
 
+    const barIndexOffsetValue = Number.isFinite(this.input.barIndexOffset)
+      ? (this.input.barIndexOffset as number)
+      : 0
+
     const resolveX = (x: number, xloc?: string | null) => {
       if (isNaI64(x)) return null
       const loc = resolveXloc(xloc)
       if (loc === 'bar_time') {
         return toCoord(timeScale.timeToCoordinate(toTimestamp(x)))
       }
-      return toCoord(timeScale.logicalToCoordinate(x as unknown as Logical))
+      return toCoord(timeScale.logicalToCoordinate((x - barIndexOffsetValue) as unknown as Logical))
     }
 
     const resolveBarIndex = (x: number, xloc?: string | null) => {
@@ -1222,7 +1231,7 @@ class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParamet
       if (loc === 'bar_time') {
         return timeIndex.get(x) ?? null
       }
-      return Math.round(x)
+      return Math.round(x - barIndexOffsetValue)
     }
 
     const resolvePrice = (value: number) => {
@@ -1779,6 +1788,7 @@ type ChartCanvasProps = {
   priceRanges?: ChartPriceRanges
   priceScaleMargins?: { top: number; bottom: number }
   indicatorScaleMargins?: { top: number; bottom: number }
+  barIndexOffset?: number
   showVolume?: boolean
   paneProportions?: PaneProportions
   hideLabels?: boolean
@@ -1800,6 +1810,7 @@ export default function ChartCanvas({
   priceRanges,
   priceScaleMargins,
   indicatorScaleMargins,
+  barIndexOffset,
   showVolume = true,
   paneProportions,
   hideLabels = false,
@@ -2358,7 +2369,11 @@ export default function ChartCanvas({
       seriesRef.current.push(series)
     })
 
-    const markers = buildTradeMarkers(bars, safeResult.trades)
+    const markers = buildTradeMarkers(
+      bars,
+      safeResult.trades,
+      Number.isFinite(barIndexOffset) ? (barIndexOffset as number) : 0
+    )
     if (markers.length > 0) {
       markersRef.current = createSeriesMarkers(candleSeries, markers)
     }
@@ -2423,6 +2438,7 @@ export default function ChartCanvas({
 
     const mainInput: PaneObjectsInput = {
       bars,
+      barIndexOffset,
       bgcolors: overlayEnabled ? bgcolors : [],
       lines: mainLines,
       labels: mainLabels,
@@ -2434,6 +2450,7 @@ export default function ChartCanvas({
 
     const indicatorInput: PaneObjectsInput = {
       bars,
+      barIndexOffset,
       bgcolors: overlayEnabled ? [] : bgcolors,
       lines: indicatorLines,
       labels: indicatorLabels,
@@ -2576,6 +2593,7 @@ export default function ChartCanvas({
     priceTicks,
     indicatorPriceTicks,
     normalizedIndicatorScaleMargins,
+    barIndexOffset,
   ])
 
   useEffect(() => {
