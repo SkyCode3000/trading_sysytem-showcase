@@ -73,6 +73,28 @@ const colorFromRgba = (value?: number | null, alphaOverride?: number): string | 
   return `rgba(${r}, ${g}, ${b}, ${clamped})`
 }
 
+const withAlpha = (color: string, alpha: number): string => {
+  const clamped = Math.min(Math.max(alpha, 0), 1)
+  const trimmed = color.trim()
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1)
+    if (hex.length === 6 || hex.length === 8) {
+      const r = Number.parseInt(hex.slice(0, 2), 16)
+      const g = Number.parseInt(hex.slice(2, 4), 16)
+      const b = Number.parseInt(hex.slice(4, 6), 16)
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${clamped})`
+      }
+    }
+    return trimmed
+  }
+  const match = trimmed.match(/^rgba?\(([^)]+)\)$/i)
+  if (!match) return trimmed
+  const parts = match[1].split(',').map((part) => Number(part.trim()))
+  if (parts.length < 3 || parts.some((value) => !Number.isFinite(value))) return trimmed
+  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${clamped})`
+}
+
 const toLineWidth = (width: number): LineWidth => {
   const rounded = Math.round(width)
   if (rounded <= 1) return 1
@@ -449,14 +471,23 @@ const alignPlotValues = (
 }
 
 type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number }
+type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' | 'gradient' }
 
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, FillBandData>[] = []
   private color = 'rgba(0, 0, 0, 0.2)'
+  private fillMode: 'solid' | 'gradient' = 'solid'
+  private transparentColor = 'rgba(0, 0, 0, 0)'
 
-  update(bars: readonly CustomBarItemData<Time, FillBandData>[], color: string) {
+  update(
+    bars: readonly CustomBarItemData<Time, FillBandData>[],
+    color: string,
+    fillMode: 'solid' | 'gradient'
+  ) {
     this.bars = bars
     this.color = color
+    this.fillMode = fillMode
+    this.transparentColor = fillMode === 'gradient' ? withAlpha(color, 0) : color
   }
 
   draw(
@@ -468,17 +499,20 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
     target.useMediaCoordinateSpace(({ context }) => {
       const ctx = context
       ctx.save()
-      ctx.fillStyle = this.color
 
       let xs: number[] = []
       let upper: number[] = []
       let lower: number[] = []
+      let minY = Infinity
+      let maxY = -Infinity
 
       const flush = () => {
         if (xs.length < 2) {
           xs = []
           upper = []
           lower = []
+          minY = Infinity
+          maxY = -Infinity
           return
         }
         ctx.beginPath()
@@ -489,10 +523,20 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           ctx.lineTo(xs[i], lower[i])
         }
         ctx.closePath()
+        if (this.fillMode === 'gradient' && Number.isFinite(minY) && Number.isFinite(maxY)) {
+          const gradient = ctx.createLinearGradient(0, minY, 0, maxY)
+          gradient.addColorStop(0, this.color)
+          gradient.addColorStop(1, this.transparentColor)
+          ctx.fillStyle = gradient
+        } else {
+          ctx.fillStyle = this.color
+        }
         ctx.fill()
         xs = []
         upper = []
         lower = []
+        minY = Infinity
+        maxY = -Infinity
       }
 
       for (const bar of this.bars) {
@@ -510,6 +554,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
         xs.push(bar.x)
         upper.push(upperY)
         lower.push(lowerY)
+        minY = Math.min(minY, upperY, lowerY)
+        maxY = Math.max(maxY, upperY, lowerY)
       }
 
       flush()
@@ -518,7 +564,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
   }
 }
 
-class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, CustomSeriesOptions> {
+class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, FillBandSeriesOptions> {
   private rendererInstance = new FillBandRenderer()
 
   renderer(): ICustomSeriesPaneRenderer {
@@ -527,10 +573,11 @@ class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, CustomSe
 
   update(
     data: PaneRendererCustomData<Time, FillBandData>,
-    seriesOptions: CustomSeriesOptions
+    seriesOptions: FillBandSeriesOptions
   ) {
     const fillColor = seriesOptions.color ?? 'rgba(0, 0, 0, 0.2)'
-    this.rendererInstance.update(data.bars, fillColor)
+    const fillMode = seriesOptions.fillMode ?? 'solid'
+    this.rendererInstance.update(data.bars, fillColor, fillMode)
   }
 
   priceValueBuilder(plotRow: FillBandData): CustomSeriesPricePlotValues {
@@ -542,8 +589,8 @@ class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, CustomSe
     return data.upper === undefined || data.lower === undefined
   }
 
-  defaultOptions(): CustomSeriesOptions {
-    return { ...customSeriesDefaultOptions }
+  defaultOptions(): FillBandSeriesOptions {
+    return { ...customSeriesDefaultOptions, fillMode: 'solid' }
   }
 }
 
@@ -593,7 +640,7 @@ class HistogramBarsRenderer implements ICustomSeriesPaneRenderer {
         if (y === null) continue
         const top = Math.min(y, baseY)
         const height = Math.max(1, Math.abs(baseY - y))
-        ctx.fillStyle = bar.originalData.color ?? this.defaultColor
+        ctx.fillStyle = bar.originalData.color ?? bar.barColor ?? this.defaultColor
         ctx.fillRect(Math.round(bar.x - half), Math.round(top), width, Math.round(height))
       }
       ctx.restore()
@@ -2298,7 +2345,7 @@ export default function ChartCanvas({
 
         const fillSeries = chart.addCustomSeries(
           new FillBandView(),
-          { color },
+          { color, fillMode: 'gradient' },
           targetPaneIndex
         )
         fillSeries.setData(fillData)
@@ -2395,7 +2442,11 @@ export default function ChartCanvas({
         }
       })
 
-      const series = chart.addCustomSeries(new FillBandView(), { color: fillColor }, targetPaneIndex)
+      const series = chart.addCustomSeries(
+        new FillBandView(),
+        { color: fillColor, fillMode: 'solid' },
+        targetPaneIndex
+      )
       series.setData(fillData)
       seriesRef.current.push(series)
     })
