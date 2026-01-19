@@ -12,6 +12,50 @@ use pine_runtime::data_provider::{
 use pine_runtime::interpreter::Bar;
 use serde::{Deserialize, Serialize};
 
+/// Normalize timeframe to Binance-compatible interval format
+fn normalize_binance_interval(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let last = trimmed.chars().last()?;
+    let number = &trimmed[..trimmed.len().saturating_sub(1)];
+    let multiplier = if number.is_empty() {
+        1
+    } else {
+        number.parse::<i64>().ok()?
+    };
+    match last {
+        'm' => map_minutes_interval(multiplier),
+        'h' | 'H' => map_minutes_interval(multiplier * 60),
+        'd' | 'D' => match multiplier {
+            1 => Some("1d".to_string()),
+            3 => Some("3d".to_string()),
+            _ => None,
+        },
+        'w' | 'W' => (multiplier == 1).then_some("1w".to_string()),
+        'M' => (multiplier == 1).then_some("1M".to_string()),
+        _ => None,
+    }
+}
+
+fn map_minutes_interval(minutes: i64) -> Option<String> {
+    match minutes {
+        1 | 3 | 5 | 15 | 30 => Some(format!("{minutes}m")),
+        60 => Some("1h".to_string()),
+        120 => Some("2h".to_string()),
+        240 => Some("4h".to_string()),
+        360 => Some("6h".to_string()),
+        480 => Some("8h".to_string()),
+        720 => Some("12h".to_string()),
+        1440 => Some("1d".to_string()),
+        4320 => Some("3d".to_string()),
+        10080 => Some("1w".to_string()),
+        43200 => Some("1M".to_string()),
+        _ => None,
+    }
+}
+
 /// Data provider for real market data
 #[derive(Clone)]
 pub struct DataProvider {
@@ -78,9 +122,14 @@ impl DataProvider {
                 .get_tick_bars(symbol, tick_count, start_time, end_time, limit)
                 .await;
         }
+
+        // Normalize timeframe to Binance format (e.g., "1W" -> "1w")
+        let binance_interval = normalize_binance_interval(timeframe)
+            .ok_or_else(|| DataError::InvalidTimeframe(timeframe.to_string()))?;
+
         let cache_key = format!(
             "{}:{}:{:?}:{:?}:{:?}",
-            symbol, timeframe, start_time, end_time, limit
+            symbol, binance_interval, start_time, end_time, limit
         );
 
         // Check cache first
@@ -93,7 +142,7 @@ impl DataProvider {
 
         // Fetch from Binance, fallback to cached bars if unavailable
         let bars = match self
-            .fetch_binance_klines(symbol, timeframe, start_time, end_time, limit)
+            .fetch_binance_klines(symbol, &binance_interval, start_time, end_time, limit)
             .await
         {
             Ok(bars) => bars,
@@ -1424,6 +1473,9 @@ pub enum DataError {
 
     #[error("Invalid request: {0}")]
     InvalidRequest(String),
+
+    #[error("Invalid timeframe: {0}")]
+    InvalidTimeframe(String),
 }
 
 /// OHLCV response for API

@@ -192,10 +192,17 @@ const buildPriceFormatOptions = (format: SeriesPriceFormat | null) =>
       }
     : {}
 
+const roundToStep = (value: number, step: number) => {
+  if (!Number.isFinite(step) || step <= 0) return value
+  const rounded = Math.round(value / step) * step
+  return Math.abs(rounded) < 1e-12 ? 0 : rounded
+}
+
 const formatPriceValue = (value: number, format: SeriesPriceFormat | null) => {
   if (!Number.isFinite(value)) return String(value)
   if (!format) return value.toString()
-  return value.toFixed(format.precision)
+  const rounded = roundToStep(value, format.minMove)
+  return rounded.toFixed(format.precision)
 }
 
 const splitByOverlay = <T extends { force_overlay?: boolean }>(

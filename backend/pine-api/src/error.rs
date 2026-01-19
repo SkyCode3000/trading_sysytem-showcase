@@ -83,7 +83,9 @@ impl From<pine_runtime::RuntimeError> for ApiError {
 impl From<DataError> for ApiError {
     fn from(err: DataError) -> Self {
         let (status, code) = match err {
-            DataError::InvalidRequest(_) | DataError::SymbolNotFound(_) => {
+            DataError::InvalidRequest(_)
+            | DataError::SymbolNotFound(_)
+            | DataError::InvalidTimeframe(_) => {
                 (StatusCode::BAD_REQUEST, ErrorCode::ApiInvalidRequest)
             }
             DataError::NotConfigured(_) => (StatusCode::BAD_REQUEST, ErrorCode::ApiInvalidRequest),
