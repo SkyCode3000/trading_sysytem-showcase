@@ -102,6 +102,7 @@ impl RuntimeDataProvider {
         info.main_tickerid = info.tickerid.clone();
         info.basecurrency = meta.basecurrency.clone();
         info.currency = meta.currency.clone();
+        info.timezone = meta.timezone.clone();
         info.mintick = meta.mintick;
         info.pricescale = meta.pricescale;
         info.minmove = meta.minmove;

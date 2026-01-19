@@ -395,8 +395,8 @@ impl DataProvider {
             }
         }
 
-        let info = self.fetch_binance_symbol_info(&key).await?;
-        let meta = info.metadata();
+        let (info, timezone) = self.fetch_binance_symbol_info(&key).await?;
+        let meta = info.metadata(timezone.as_deref());
 
         let mut cache = self.inner.symbol_meta_cache.write().await;
         cache.insert(key, meta.clone());
@@ -654,7 +654,10 @@ impl DataProvider {
         Ok(bars)
     }
 
-    async fn fetch_binance_symbol_info(&self, symbol: &str) -> Result<SymbolInfo, DataError> {
+    async fn fetch_binance_symbol_info(
+        &self,
+        symbol: &str,
+    ) -> Result<(SymbolInfo, Option<String>), DataError> {
         let url = format!(
             "https://api.binance.com/api/v3/exchangeInfo?symbol={}",
             symbol.to_uppercase()
@@ -682,10 +685,14 @@ impl DataProvider {
             .await
             .map_err(|e| DataError::ParseError(e.to_string()))?;
 
-        info.symbols
+        let timezone = info.timezone.clone();
+        let symbol_info = info
+            .symbols
             .into_iter()
             .find(|s| s.symbol == symbol)
-            .ok_or_else(|| DataError::SymbolNotFound(symbol.to_string()))
+            .ok_or_else(|| DataError::SymbolNotFound(symbol.to_string()))?;
+
+        Ok((symbol_info, timezone))
     }
 
     async fn fetch_yahoo_events(
@@ -1287,6 +1294,8 @@ impl<'de> Deserialize<'de> for BinanceKline {
 /// Exchange info response
 #[derive(Debug, Deserialize)]
 struct ExchangeInfo {
+    #[serde(default)]
+    timezone: Option<String>,
     symbols: Vec<SymbolInfo>,
 }
 
@@ -1303,10 +1312,11 @@ struct SymbolInfo {
 }
 
 impl SymbolInfo {
-    fn metadata(&self) -> SymbolMetadata {
+    fn metadata(&self, exchange_timezone: Option<&str>) -> SymbolMetadata {
         let mut meta = SymbolMetadata::default();
         meta.basecurrency = self.base_asset.clone();
         meta.currency = self.quote_asset.clone();
+        meta.timezone = exchange_timezone.map(str::to_string);
 
         if let Some(tick_size) = self.tick_size() {
             if let Some(info) = SymbolMetadata::from_tick_size(tick_size) {
@@ -1335,6 +1345,7 @@ pub struct SymbolMetadata {
     pub pricescale: Option<i64>,
     pub basecurrency: Option<String>,
     pub currency: Option<String>,
+    pub timezone: Option<String>,
 }
 
 impl SymbolMetadata {
@@ -1365,6 +1376,7 @@ impl SymbolMetadata {
             pricescale: Some(pricescale),
             basecurrency: None,
             currency: None,
+            timezone: None,
         })
     }
 }
@@ -1845,14 +1857,15 @@ mod tests {
 
     #[test]
     fn test_symbolinfo_metadata_parse() {
-        let json = r#"{"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.00100000"}]}]}"#;
+        let json = r#"{"timezone":"UTC","symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.00100000"}]}]}"#;
         let info: ExchangeInfo = serde_json::from_str(json).unwrap();
-        let meta = info.symbols[0].metadata();
+        let meta = info.symbols[0].metadata(info.timezone.as_deref());
         assert_eq!(meta.mintick, Some(0.001));
         assert_eq!(meta.minmove, Some(1));
         assert_eq!(meta.pricescale, Some(1000));
         assert_eq!(meta.basecurrency.as_deref(), Some("BTC"));
         assert_eq!(meta.currency.as_deref(), Some("USDT"));
+        assert_eq!(meta.timezone.as_deref(), Some("UTC"));
     }
 
     #[test]

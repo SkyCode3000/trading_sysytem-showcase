@@ -162,12 +162,11 @@ pub struct TradeResponse {
 // ============ Helpers ============
 
 const DEFAULT_EXCHANGE_PREFIX: &str = "BINANCE";
-const DEFAULT_TIMEZONE: &str = "UTC";
-const DEFAULT_SESSION: &str = "0000-0000";
 
 pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMetadata>) -> Syminfo {
     let basecurrency = metadata.and_then(|meta| meta.basecurrency.clone());
     let currency = metadata.and_then(|meta| meta.currency.clone());
+    let timezone = metadata.and_then(|meta| meta.timezone.clone());
     let description = match (&basecurrency, &currency) {
         (Some(base), Some(quote)) => Some(format!("{base} / {quote}")),
         (Some(base), None) => Some(base.clone()),
@@ -184,12 +183,11 @@ pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMeta
         basecurrency,
         symbol_type: Some("crypto".to_string()),
         volumetype: Some("base".to_string()),
-        timezone: Some(DEFAULT_TIMEZONE.to_string()),
-        session: Some(DEFAULT_SESSION.to_string()),
+        timezone,
         mintick: metadata.and_then(|meta| meta.mintick),
         pricescale: metadata.and_then(|meta| meta.pricescale),
         minmove: metadata.and_then(|meta| meta.minmove),
-        pointvalue: Some(1.0),
+        pointvalue: None,
         period: Some(timeframe.to_string()),
         ..Syminfo::default()
     }
