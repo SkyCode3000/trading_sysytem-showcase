@@ -21,6 +21,7 @@ import type {
   ObjectDelta,
   InputSchema,
   ScriptMetadata,
+  Syminfo,
 } from '../lib/api'
 
 export interface BacktestResult {
@@ -29,6 +30,7 @@ export interface BacktestResult {
   engineUsed?: string
   engineAttempted?: string
   engineFallbackReason?: string
+  syminfo?: Syminfo | null
   metrics: {
     netProfit: number
     netProfitPercent: number
@@ -332,6 +334,7 @@ export const useAppStore = create<AppState>((set) => ({
       const base = state.result ?? {
         runId: '',
         runHash: '',
+        syminfo: null,
         metrics: null,
         trades: [],
         equityCurve: [],
@@ -355,6 +358,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         result: {
           ...base,
+          syminfo: snapshot.syminfo ?? base.syminfo ?? null,
           plots: snapshot.plots,
           plotDefinitions: snapshot.plot_definitions,
           hlines: snapshot.hlines,
@@ -377,6 +381,7 @@ export const useAppStore = create<AppState>((set) => ({
       const base = state.result ?? {
         runId: '',
         runHash: '',
+        syminfo: null,
         metrics: null,
         trades: [],
         equityCurve: [],
@@ -404,6 +409,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         result: {
           ...base,
+          syminfo: base.syminfo ?? null,
           plots: nextPlots,
           bgcolors: applyIndexedValues(base.bgcolors ?? [], delta.bgcolors || []),
           barcolors: applyIndexedValues(base.barcolors ?? [], delta.barcolors || []),

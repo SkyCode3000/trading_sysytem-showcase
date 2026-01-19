@@ -37,6 +37,22 @@ export interface ScriptMetadata {
   behind_chart?: boolean | null
 }
 
+export interface Syminfo {
+  mintick?: number | null
+  minmove?: number | null
+  pricescale?: number | null
+  timezone?: string | null
+  session?: string | null
+  ticker?: string | null
+  tickerid?: string | null
+  prefix?: string | null
+  currency?: string | null
+  basecurrency?: string | null
+  description?: string | null
+  symbol_type?: string | null
+  volumetype?: string | null
+}
+
 export interface InputSchema {
   id: string
   type: string
@@ -65,6 +81,7 @@ export interface BacktestResponse {
   engine_used?: string
   engine_attempted?: string
   engine_fallback_reason?: string
+  syminfo?: Syminfo
   metrics: MetricsResponse | null
   trades: TradeResponse[]
   equity_curve: number[]
@@ -176,6 +193,7 @@ export interface RealtimeDelta {
 export interface RealtimeSnapshot {
   bar_index: number
   bar_time?: number | null
+  syminfo?: Syminfo
   plots: Record<string, (number | null)[]>
   hlines: HlineDef[]
   fills: FillDef[]

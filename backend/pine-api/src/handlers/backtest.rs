@@ -84,6 +84,7 @@ pub struct BacktestResponse {
     pub ir_version: String,
     pub builtins_version: String,
     pub engine_used: String,
+    pub syminfo: Syminfo,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub engine_attempted: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -325,7 +326,8 @@ pub async fn backtest(
         state.data_provider().clone(),
     )));
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
-    interpreter.set_syminfo(build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref()));
+    let syminfo = build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref());
+    interpreter.set_syminfo(syminfo.clone());
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
     }
@@ -402,6 +404,7 @@ pub async fn backtest(
         ir_version: program.ir_version,
         builtins_version: program.builtins_version,
         engine_used,
+        syminfo,
         engine_attempted,
         engine_fallback_reason,
         metrics: result.metrics.map(|m| MetricsResponse {

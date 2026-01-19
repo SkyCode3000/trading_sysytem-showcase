@@ -168,9 +168,11 @@ export const buildTradeMarkers = (
     entryPrice: number
     exitPrice: number
   }[],
-  barIndexOffset: number = 0
+  barIndexOffset: number = 0,
+  formatPrice?: (value: number) => string
 ): SeriesMarker<Time>[] => {
   const markers: SeriesMarker<Time>[] = []
+  const format = formatPrice ?? ((value: number) => value.toFixed(2))
 
   for (const trade of trades) {
     const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
@@ -180,7 +182,7 @@ export const buildTradeMarkers = (
         position: 'belowBar',
         color: TV_THEME.up,
         shape: 'arrowUp',
-        text: `BUY ${trade.entryPrice.toFixed(2)}`,
+        text: `BUY ${format(trade.entryPrice)}`,
       })
     }
     const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
@@ -190,7 +192,7 @@ export const buildTradeMarkers = (
         position: 'aboveBar',
         color: TV_THEME.down,
         shape: 'arrowDown',
-        text: `SELL ${trade.exitPrice.toFixed(2)}`,
+        text: `SELL ${format(trade.exitPrice)}`,
       })
     }
   }

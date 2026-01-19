@@ -217,6 +217,7 @@ export default function Header() {
         engineUsed: backtestRes.engine_used,
         engineAttempted: backtestRes.engine_attempted,
         engineFallbackReason: backtestRes.engine_fallback_reason,
+        syminfo: backtestRes.syminfo ?? null,
         metrics: backtestRes.metrics
           ? {
               netProfit: backtestRes.metrics.net_profit || 0,

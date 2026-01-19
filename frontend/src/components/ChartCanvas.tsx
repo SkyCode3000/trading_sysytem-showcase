@@ -32,6 +32,7 @@ import type {
   PlotStyle,
   PolylineObject,
   ScriptMetadata,
+  Syminfo,
   TableObject,
 } from '../lib/api'
 import {
@@ -115,6 +116,86 @@ const DEFAULT_SAFE_RESULT: SafeResult = {
   tables: [],
   polylines: [],
   linefills: [],
+}
+
+type SeriesPriceFormat = {
+  minMove: number
+  precision: number
+}
+
+const normalizePrecision = (precision: number) => {
+  if (!Number.isFinite(precision)) return 0
+  const rounded = Math.round(precision)
+  if (rounded < 0) return 0
+  return Math.min(rounded, 10)
+}
+
+const precisionFromPricescale = (pricescale: number) => {
+  if (!Number.isFinite(pricescale) || pricescale <= 0) return null
+  const log10 = Math.log10(pricescale)
+  if (!Number.isFinite(log10)) return null
+  const rounded = Math.round(log10)
+  const pow = Math.pow(10, rounded)
+  if (!Number.isFinite(pow) || Math.abs(pow - pricescale) > 1e-6) return null
+  return normalizePrecision(rounded)
+}
+
+const precisionFromMinMove = (minMove: number) => {
+  if (!Number.isFinite(minMove) || minMove <= 0) return null
+  const fixed = minMove.toFixed(12)
+  const trimmed = fixed.replace(/0+$/, '').replace(/\.$/, '')
+  const dot = trimmed.indexOf('.')
+  if (dot === -1) return 0
+  return normalizePrecision(trimmed.length - dot - 1)
+}
+
+const resolveSyminfoPriceFormat = (syminfo?: Syminfo | null): SeriesPriceFormat | null => {
+  if (!syminfo) return null
+  const pricescale = syminfo.pricescale ?? null
+  const minmove = syminfo.minmove ?? null
+  if (Number.isFinite(pricescale) && Number.isFinite(minmove) && pricescale && minmove) {
+    const minMove = minmove / pricescale
+    if (Number.isFinite(minMove) && minMove > 0) {
+      const precision =
+        precisionFromPricescale(pricescale) ?? precisionFromMinMove(minMove) ?? 2
+      return { minMove, precision }
+    }
+  }
+  const mintick = syminfo.mintick ?? null
+  if (Number.isFinite(mintick) && mintick && mintick > 0) {
+    const precision = precisionFromMinMove(mintick) ?? 2
+    return { minMove: mintick, precision }
+  }
+  return null
+}
+
+const resolvePlotPriceFormat = (
+  plot: PlotDef,
+  paneIndex: number,
+  mainFormat: SeriesPriceFormat | null
+): SeriesPriceFormat | null => {
+  if (paneIndex === 0) return mainFormat
+  if (plot.precision === null || plot.precision === undefined) return null
+  const precision = normalizePrecision(plot.precision)
+  const minMove = Math.pow(10, -precision)
+  return { minMove, precision }
+}
+
+const buildPriceFormatOptions = (format: SeriesPriceFormat | null) =>
+  format
+    ? {
+        priceFormat: {
+          type: 'price',
+          minMove: format.minMove,
+          precision: format.precision,
+        },
+      }
+    : {}
+
+const formatPriceValue = (value: number, format: SeriesPriceFormat | null) => {
+  if (!Number.isFinite(value)) return String(value)
+  if (!format) return value.toString()
+  return value.toFixed(format.precision)
 }
 
 const splitByOverlay = <T extends { force_overlay?: boolean }>(
@@ -251,6 +332,12 @@ export default function ChartCanvas({
   const readyNotifiedRef = useRef(false)
 
   const safeResult = useMemo(() => result ?? DEFAULT_SAFE_RESULT, [result])
+  const syminfo = result?.syminfo ?? null
+  const mainPriceFormat = useMemo(() => resolveSyminfoPriceFormat(syminfo), [syminfo])
+  const priceLabelFormatter = useMemo(
+    () => (value: number) => formatPriceValue(value, mainPriceFormat),
+    [mainPriceFormat]
+  )
   const hasData = bars.length > 0
   const effectiveBarSpacing = viewRange?.barSpacing ?? 8
   const normalizedLeftOffset = normalizeOffsetToBars(viewRange?.leftOffset, effectiveBarSpacing)
@@ -293,8 +380,6 @@ export default function ChartCanvas({
       },
       localization: {
         locale: 'en-US',
-        priceFormatter: (value: number) =>
-          value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
       },
       grid: {
         vertLines: hideGrid
@@ -441,6 +526,7 @@ export default function ChartCanvas({
       return
     }
 
+    const mainPriceFormatOptions = buildPriceFormatOptions(mainPriceFormat)
     const gridLinesAttached = { main: false, indicator: false, volume: false }
     const priceGridLinesAttached = { main: false, indicator: false }
     const attachGridLines = (
@@ -503,6 +589,7 @@ export default function ChartCanvas({
         borderDownColor: TV_THEME.down,
         priceLineVisible: showSeriesLabels,
         lastValueVisible: showSeriesLabels,
+        ...mainPriceFormatOptions,
       },
       0
     )
@@ -546,6 +633,8 @@ export default function ChartCanvas({
       const paletteIndex = plotIndexById.get(plot.id) ?? index
       const { data, color } = normalizePlotSeries(plot, values, bars, paletteIndex, colors)
       const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+      const plotPriceFormat = resolvePlotPriceFormat(plot, targetPaneIndex, mainPriceFormat)
+      const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
 
       if (isHistogramPlot(plot.plot_type)) {
         const baseValue = plot.histbase ?? 0
@@ -560,6 +649,7 @@ export default function ChartCanvas({
             color,
             baseValue,
             barWidth,
+            ...plotPriceFormatOptions,
           } as HistogramSeriesOptions,
           targetPaneIndex
         )
@@ -592,7 +682,7 @@ export default function ChartCanvas({
 
         const fillSeries = chart.addCustomSeries(
           new FillBandView(),
-          { color, fillMode: 'gradient' },
+          { color, fillMode: 'gradient', ...plotPriceFormatOptions },
           targetPaneIndex
         )
         fillSeries.setData(fillData)
@@ -607,6 +697,7 @@ export default function ChartCanvas({
             lineType: resolveLineType(plot.plot_type),
             priceLineVisible: plot.trackprice && showSeriesLabels,
             lastValueVisible: showSeriesLabels,
+            ...plotPriceFormatOptions,
           },
           targetPaneIndex
         )
@@ -632,6 +723,7 @@ export default function ChartCanvas({
           priceLineVisible: plot.trackprice && showSeriesLabels,
           lastValueVisible: showSeriesLabels,
           pointMarkersVisible: false,
+          ...plotPriceFormatOptions,
         },
         targetPaneIndex
       )
@@ -675,6 +767,8 @@ export default function ChartCanvas({
       const aligned2 = alignPlotValues(plot2, values2, bars.length)
       const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
       const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+      const fillPriceFormat = resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
+      const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
 
       const fillData: FillBandData[] = bars.map((bar, idx) => {
         const v1 = aligned1[idx]
@@ -691,7 +785,7 @@ export default function ChartCanvas({
 
       const series = chart.addCustomSeries(
         new FillBandView(),
-        { color: fillColor, fillMode: 'solid' },
+        { color: fillColor, fillMode: 'solid', ...fillPriceFormatOptions },
         targetPaneIndex
       )
       series.setData(fillData)
@@ -717,6 +811,7 @@ export default function ChartCanvas({
         {
           priceLineVisible: false,
           lastValueVisible: showSeriesLabels,
+          ...mainPriceFormatOptions,
         },
         0
       )
@@ -730,6 +825,7 @@ export default function ChartCanvas({
         {
           priceLineVisible: false,
           lastValueVisible: showSeriesLabels,
+          ...mainPriceFormatOptions,
         },
         0
       )
@@ -737,7 +833,12 @@ export default function ChartCanvas({
       seriesRef.current.push(series)
     })
 
-    const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffsetValue)
+    const markers = buildTradeMarkers(
+      bars,
+      safeResult.trades,
+      barIndexOffsetValue,
+      priceLabelFormatter
+    )
     if (markers.length > 0) {
       markersRef.current = createSeriesMarkers(candleSeries, markers)
     }
@@ -935,6 +1036,8 @@ export default function ChartCanvas({
     hideLabels,
     normalizedLeftOffset,
     normalizedRightOffset,
+    mainPriceFormat,
+    priceLabelFormatter,
     hasLogicalRange,
     useLogicalRange,
     viewRangeFromIndex,
