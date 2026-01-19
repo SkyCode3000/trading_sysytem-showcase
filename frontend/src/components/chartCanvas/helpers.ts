@@ -1,0 +1,180 @@
+import { LineStyle, type LineWidth, type UTCTimestamp } from 'lightweight-charts'
+
+export const toTimestamp = (timeMs: number): UTCTimestamp =>
+  Math.floor(timeMs / 1000) as UTCTimestamp
+
+export const colorFromRgba = (value?: number | null, alphaOverride?: number): string | undefined => {
+  if (value === null || value === undefined) return undefined
+  const r = (value >>> 24) & 0xff
+  const g = (value >>> 16) & 0xff
+  const b = (value >>> 8) & 0xff
+  const a = alphaOverride ?? (value & 0xff) / 255
+  const clamped = Math.min(Math.max(a, 0), 1)
+  return `rgba(${r}, ${g}, ${b}, ${clamped})`
+}
+
+export const withAlpha = (color: string, alpha: number): string => {
+  const clamped = Math.min(Math.max(alpha, 0), 1)
+  const trimmed = color.trim()
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1)
+    if (hex.length === 6 || hex.length === 8) {
+      const r = Number.parseInt(hex.slice(0, 2), 16)
+      const g = Number.parseInt(hex.slice(2, 4), 16)
+      const b = Number.parseInt(hex.slice(4, 6), 16)
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${clamped})`
+      }
+    }
+    return trimmed
+  }
+  const match = trimmed.match(/^rgba?\(([^)]+)\)$/i)
+  if (!match) return trimmed
+  const parts = match[1].split(',').map((part) => Number(part.trim()))
+  if (parts.length < 3 || parts.some((value) => !Number.isFinite(value))) return trimmed
+  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${clamped})`
+}
+
+export const toLineWidth = (width: number): LineWidth => {
+  const rounded = Math.round(width)
+  if (rounded <= 1) return 1
+  if (rounded === 2) return 2
+  if (rounded === 3) return 3
+  return 4
+}
+
+export const normalizeOffsetToBars = (
+  offset: number | null | undefined,
+  barSpacing: number
+): number => {
+  if (offset === null || offset === undefined || !Number.isFinite(offset)) return 0
+  if (barSpacing > 0 && offset > barSpacing * 2) return offset / barSpacing
+  return offset
+}
+
+export const normalizeScaleMargins = (
+  margins?: { top: number; bottom: number } | null
+): { top: number; bottom: number } | undefined => {
+  if (!margins) return undefined
+  const top = Number(margins.top)
+  const bottom = Number(margins.bottom)
+  if (!Number.isFinite(top) || !Number.isFinite(bottom)) return undefined
+  const clampedTop = Math.min(Math.max(top, 0), 0.95)
+  const clampedBottom = Math.min(Math.max(bottom, 0), 0.95)
+  if (clampedTop + clampedBottom >= 1) return undefined
+  return { top: clampedTop, bottom: clampedBottom }
+}
+
+const NA_I64_THRESHOLD = -9e18
+const NA_F64_THRESHOLD = -1e308
+
+export const isNaI64 = (value?: number | null): boolean =>
+  value === null || value === undefined || value <= NA_I64_THRESHOLD
+
+export const isNaF64 = (value?: number | null): boolean =>
+  value === null || value === undefined || !Number.isFinite(value) || value <= NA_F64_THRESHOLD
+
+export const resolveXloc = (xloc?: string | null) =>
+  xloc === 'bar_time' ? 'bar_time' : 'bar_index'
+
+export const resolveYloc = (yloc?: string | null) =>
+  yloc === 'abovebar' || yloc === 'belowbar' ? yloc : 'price'
+
+export const sizeToPx = (size?: number | null): number => {
+  switch (size) {
+    case 0:
+      return 9
+    case 1:
+      return 11
+    case 2:
+      return 12
+    case 3:
+      return 14
+    case 4:
+      return 18
+    case 5:
+      return 12
+    default:
+      return 12
+  }
+}
+
+export const textAlignFromCode = (align?: number | null): CanvasTextAlign => {
+  switch (align) {
+    case 0:
+      return 'left'
+    case 2:
+      return 'right'
+    default:
+      return 'center'
+  }
+}
+
+export const textValignFromCode = (align?: number | null): CanvasTextBaseline => {
+  switch (align) {
+    case 0:
+      return 'top'
+    case 2:
+      return 'bottom'
+    default:
+      return 'middle'
+  }
+}
+
+export const textFormatStyle = (format?: number | null): string => {
+  switch (format) {
+    case 0:
+      return 'bold'
+    case 1:
+      return 'italic'
+    default:
+      return 'normal'
+  }
+}
+
+export const resolveLineStyleCode = (style?: number | null): LineStyle => {
+  switch (style) {
+    case 3:
+      return LineStyle.Dashed
+    case 4:
+      return LineStyle.Dotted
+    default:
+      return LineStyle.Solid
+  }
+}
+
+export const resolveArrowStyle = (style?: number | null) => ({
+  start: style === 1 || style === 0,
+  end: style === 2 || style === 0,
+})
+
+export const resolveLabelPointer = (
+  style?: number | null
+): 'up' | 'down' | 'left' | 'right' | null => {
+  switch (style) {
+    case 3:
+    case 7:
+    case 9:
+      return 'up'
+    case 4:
+    case 8:
+    case 10:
+      return 'down'
+    case 11:
+    case 13:
+    case 15:
+      return 'left'
+    case 12:
+    case 14:
+    case 16:
+      return 'right'
+    default:
+      return null
+  }
+}
+
+export const clampShowLast = (values: (number | null)[], showLast?: number | null) => {
+  if (!showLast || showLast <= 0) return { start: 0, end: values.length }
+  const start = Math.max(values.length - showLast, 0)
+  return { start, end: values.length }
+}
