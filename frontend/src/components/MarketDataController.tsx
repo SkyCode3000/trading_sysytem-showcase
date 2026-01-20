@@ -139,6 +139,8 @@ export default function MarketDataController() {
   const stoppedRef = useRef(false)
   const socketRef = useRef<RealtimeSocketClient | null>(null)
   const lastTickTimeRef = useRef<number | null>(null)
+  const lastTickSentRef = useRef<number | null>(null)
+  const lastTickSignatureRef = useRef<string | null>(null)
 
   if (!socketRef.current) {
     socketRef.current = new RealtimeSocketClient()
@@ -154,6 +156,8 @@ export default function MarketDataController() {
 
   useEffect(() => {
     lastTickTimeRef.current = null
+    lastTickSentRef.current = null
+    lastTickSignatureRef.current = null
   }, [symbol, timeframe])
 
   useEffect(() => {
@@ -204,6 +208,33 @@ export default function MarketDataController() {
         })
       if (sent) return
       const updateRes = await api.realtimeUpdate(request)
+      applyRealtimeDelta(updateRes.delta)
+      if (updateRes.snapshot) {
+        applyRealtimeSnapshot(updateRes.snapshot)
+      }
+    },
+    [applyRealtimeDelta, applyRealtimeSnapshot]
+  )
+
+  const dispatchRealtimeTick = useCallback(
+    async (request: Parameters<typeof api.realtimeTick>[0]) => {
+      const socket = socketRef.current
+      const sent =
+        socket?.isOpenFor(request.session_id) &&
+        socket.send({
+          type: 'tick',
+          time: request.time,
+          price: request.price,
+          volume: request.volume,
+          bid: request.bid,
+          ask: request.ask,
+          is_confirmed: request.is_confirmed,
+          chart_left_visible_bar_time: request.chart_left_visible_bar_time,
+          chart_right_visible_bar_time: request.chart_right_visible_bar_time,
+          include_snapshot: request.include_snapshot,
+        })
+      if (sent) return
+      const updateRes = await api.realtimeTick(request)
       applyRealtimeDelta(updateRes.delta)
       if (updateRes.snapshot) {
         applyRealtimeSnapshot(updateRes.snapshot)
@@ -274,19 +305,41 @@ export default function MarketDataController() {
           setBars(latestBars)
         } else if (last.time === previous.time) {
           updateLastBar(last)
-          const sessionId = sessionRef.current
-          if (sessionId) {
+        } else if (last.time > previous.time) {
+          const tfMs = timeframeToMs(timeframe)
+          const gap = last.time - previous.time
+          if (gap > tfMs) {
+            const fillRes = await api.getData(
+              symbol,
+              timeframe,
+              previous.time + tfMs,
+              last.time,
+              1000
+            )
+            const fillBars = fillRes.bars || []
+            if (fillBars.length > 0) {
+              appendBars(fillBars)
+            } else {
+              appendBars(latestBars)
+            }
+          } else {
+            appendBars(latestBars)
+          }
+        }
+
+        const sessionId = sessionRef.current
+        const hasFreshTicks =
+          lastTickSentRef.current !== null &&
+          Date.now() - lastTickSentRef.current < 30_000
+        if (sessionId && !hasFreshTicks) {
+          if (last.time === previous?.time) {
             await dispatchRealtimeUpdate({
               session_id: sessionId,
               bar: last,
               is_new_bar: false,
               is_confirmed: false,
             })
-          }
-        } else if (last.time > previous.time) {
-          appendBars(latestBars)
-          const sessionId = sessionRef.current
-          if (sessionId) {
+          } else if (previous && last.time > previous.time) {
             await dispatchRealtimeUpdate({
               session_id: sessionId,
               bar: previous,
@@ -338,14 +391,26 @@ export default function MarketDataController() {
       if (inFlight) return
       inFlight = true
       try {
-        const startTime =
-          lastTickTimeRef.current !== null ? lastTickTimeRef.current + 1 : undefined
+        const startTime = lastTickTimeRef.current !== null ? lastTickTimeRef.current : undefined
         const tickRes = await api.getMarketTicks(symbol, startTime, undefined, 1000)
         const ticks = tickRes.ticks || []
         if (ticks.length === 0) return
 
         const sortedTicks = ticks.slice().sort((a, b) => a.time - b.time)
-        lastTickTimeRef.current = sortedTicks[sortedTicks.length - 1].time
+        const filteredTicks = sortedTicks.filter((tick) => {
+          const lastTime = lastTickTimeRef.current
+          if (lastTime === null || tick.time > lastTime) {
+            lastTickSignatureRef.current = `${tick.time}:${tick.price}:${tick.volume}`
+            return true
+          }
+          if (tick.time < lastTime) return false
+          const signature = `${tick.time}:${tick.price}:${tick.volume}`
+          if (signature === lastTickSignatureRef.current) return false
+          lastTickSignatureRef.current = signature
+          return true
+        })
+        if (filteredTicks.length === 0) return
+        lastTickTimeRef.current = filteredTicks[filteredTicks.length - 1].time
 
         const currentBars = barsRef.current
         if (currentBars.length === 0) return
@@ -353,15 +418,17 @@ export default function MarketDataController() {
         let lastBar = currentBars[currentBars.length - 1]
         let updatedBar = lastBar
         let previousBar: typeof lastBar | null = null
+        let priorBarToUpdate: typeof lastBar | null = null
         const newBars: typeof lastBar[] = []
 
-        for (const tick of sortedTicks) {
+        const sessionId = sessionRef.current
+        for (const tick of filteredTicks) {
           const barStart = alignBarStart(tick.time, spec)
           if (barStart === null) continue
 
           if (!lastBar || barStart > lastBar.time) {
-            if (lastBar) {
-              previousBar = updatedBar
+            if (lastBar && !priorBarToUpdate) {
+              priorBarToUpdate = updatedBar
             }
             const freshBar = {
               time: barStart,
@@ -384,38 +451,39 @@ export default function MarketDataController() {
             }
             lastBar = updatedBar
           }
+
+          if (sessionId) {
+            if (socketRef.current?.isOpenFor(sessionId)) {
+              socketRef.current.send({
+                type: 'tick',
+                time: tick.time,
+                price: tick.price,
+                volume: tick.volume,
+              })
+            } else {
+              await dispatchRealtimeTick({
+                session_id: sessionId,
+                time: tick.time,
+                price: tick.price,
+                volume: tick.volume,
+              })
+            }
+          }
         }
 
-        if (newBars.length > 0 && previousBar) {
-          updateLastBar(previousBar)
+        if (newBars.length > 0) {
+          if (priorBarToUpdate) {
+            updateLastBar(priorBarToUpdate)
+          } else if (previousBar) {
+            updateLastBar(previousBar)
+          }
           appendBars(newBars)
         } else if (updatedBar && updatedBar.time === currentBars[currentBars.length - 1].time) {
           updateLastBar(updatedBar)
         }
 
-        const sessionId = sessionRef.current
-        if (sessionId && updatedBar) {
-          if (newBars.length > 0 && previousBar) {
-            await dispatchRealtimeUpdate({
-              session_id: sessionId,
-              bar: previousBar,
-              is_new_bar: false,
-              is_confirmed: true,
-            })
-            await dispatchRealtimeUpdate({
-              session_id: sessionId,
-              bar: updatedBar,
-              is_new_bar: true,
-              is_confirmed: false,
-            })
-          } else {
-            await dispatchRealtimeUpdate({
-              session_id: sessionId,
-              bar: updatedBar,
-              is_new_bar: false,
-              is_confirmed: false,
-            })
-          }
+        if (sessionId && filteredTicks.length > 0) {
+          lastTickSentRef.current = Date.now()
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Tick update failed')
@@ -424,7 +492,7 @@ export default function MarketDataController() {
       }
     }
 
-    timer = window.setInterval(pollTicks, 250)
+    timer = window.setInterval(pollTicks, 200)
     pollTicks()
 
     return () => {
@@ -432,7 +500,7 @@ export default function MarketDataController() {
         window.clearInterval(timer)
       }
     }
-  }, [symbol, timeframe, updateLastBar, appendBars, dispatchRealtimeUpdate, setError])
+  }, [symbol, timeframe, updateLastBar, appendBars, dispatchRealtimeTick, setError])
 
   return null
 }

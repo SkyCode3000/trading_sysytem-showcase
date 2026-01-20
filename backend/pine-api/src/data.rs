@@ -1501,6 +1501,9 @@ impl SymbolInfo {
             meta.max_qty = max_qty;
             meta.qty_step = step;
         }
+        if let Some(min_notional) = self.min_notional() {
+            meta.min_notional = Some(min_notional);
+        }
 
         meta
     }
@@ -1508,7 +1511,10 @@ impl SymbolInfo {
     fn tick_size(&self) -> Option<&str> {
         self.filters.iter().find_map(|filter| match filter {
             SymbolFilter::PriceFilter { tick_size } => Some(tick_size.as_str()),
-            SymbolFilter::LotSize { .. } | SymbolFilter::Unknown => None,
+            SymbolFilter::LotSize { .. }
+            | SymbolFilter::MinNotional { .. }
+            | SymbolFilter::Notional { .. }
+            | SymbolFilter::Unknown => None,
         })
     }
 
@@ -1524,7 +1530,20 @@ impl SymbolInfo {
                 let step = step_size.parse::<f64>().ok();
                 Some((min, max, step))
             }
-            SymbolFilter::PriceFilter { .. } | SymbolFilter::Unknown => None,
+            SymbolFilter::PriceFilter { .. }
+            | SymbolFilter::MinNotional { .. }
+            | SymbolFilter::Notional { .. }
+            | SymbolFilter::Unknown => None,
+        })
+    }
+
+    fn min_notional(&self) -> Option<f64> {
+        self.filters.iter().find_map(|filter| match filter {
+            SymbolFilter::MinNotional { min_notional } => min_notional.parse::<f64>().ok(),
+            SymbolFilter::Notional { min_notional } => min_notional.parse::<f64>().ok(),
+            SymbolFilter::PriceFilter { .. }
+            | SymbolFilter::LotSize { .. }
+            | SymbolFilter::Unknown => None,
         })
     }
 }
@@ -1538,6 +1557,7 @@ pub struct SymbolMetadata {
     pub min_qty: Option<f64>,
     pub max_qty: Option<f64>,
     pub qty_step: Option<f64>,
+    pub min_notional: Option<f64>,
     pub basecurrency: Option<String>,
     pub currency: Option<String>,
     pub timezone: Option<String>,
@@ -1585,6 +1605,7 @@ impl SymbolMetadata {
             min_qty: None,
             max_qty: None,
             qty_step: None,
+            min_notional: None,
             basecurrency: None,
             currency: None,
             timezone: None,
@@ -1662,6 +1683,7 @@ impl SymbolMetadata {
             min_qty: None,
             max_qty: None,
             qty_step: None,
+            min_notional: None,
             basecurrency: None,
             currency: None,
             timezone: None,
@@ -1697,6 +1719,27 @@ impl SymbolMetadata {
         let mintick = Self::infer_mintick_from_values(&values)?;
         Self::from_mintick_value(mintick)
     }
+
+    pub fn merge_missing(&mut self, mut other: SymbolMetadata) {
+        macro_rules! merge_field {
+            ($field:ident) => {
+                if self.$field.is_none() {
+                    self.$field = other.$field.take();
+                }
+            };
+        }
+
+        merge_field!(mintick);
+        merge_field!(minmove);
+        merge_field!(pricescale);
+        merge_field!(min_qty);
+        merge_field!(max_qty);
+        merge_field!(qty_step);
+        merge_field!(min_notional);
+        merge_field!(basecurrency);
+        merge_field!(currency);
+        merge_field!(timezone);
+    }
 }
 
 /// Symbol filter (subset)
@@ -1716,6 +1759,16 @@ enum SymbolFilter {
         max_qty: String,
         #[serde(rename = "stepSize")]
         step_size: String,
+    },
+    #[serde(rename = "MIN_NOTIONAL")]
+    MinNotional {
+        #[serde(rename = "minNotional")]
+        min_notional: String,
+    },
+    #[serde(rename = "NOTIONAL")]
+    Notional {
+        #[serde(rename = "minNotional")]
+        min_notional: String,
     },
     #[serde(other)]
     Unknown,

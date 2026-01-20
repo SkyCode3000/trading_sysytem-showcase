@@ -1,15 +1,29 @@
 ﻿import { useMemo } from 'react'
 import { useAppStore } from '../store/appStore'
+import { formatPriceValue, mergeSyminfo, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 
 const WATCHLIST = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 
 export default function WatchlistPanel() {
-  const { symbol, setSymbol, bars } = useAppStore()
+  const { symbol, setSymbol, bars, marketSyminfo, result } = useAppStore()
 
   const lastClose = useMemo(() => {
     if (bars.length === 0) return null
     return bars[bars.length - 1].close
   }, [bars])
+
+  const syminfo = useMemo(
+    () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
+    [marketSyminfo, result?.syminfo]
+  )
+  const mainPriceFormat = useMemo(
+    () => resolveMainPriceFormat(syminfo, bars),
+    [syminfo, bars]
+  )
+  const formatPrice = useMemo(
+    () => (value: number) => formatPriceValue(value, mainPriceFormat),
+    [mainPriceFormat]
+  )
 
   return (
     <div className="w-64 border-l border-border bg-background flex flex-col">
@@ -19,7 +33,7 @@ export default function WatchlistPanel() {
       <div className="flex-1 overflow-auto">
         {WATCHLIST.map((item) => {
           const active = item === symbol
-          const price = active && lastClose != null ? lastClose.toFixed(2) : '--'
+          const price = active && lastClose != null ? formatPrice(lastClose) : '--'
           return (
             <button
               key={item}

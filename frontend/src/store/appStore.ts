@@ -331,9 +331,8 @@ export const useAppStore = create<AppState>((set) => ({
   
   result: null,
   setResult: (result) =>
-    set((state) => ({
+    set(() => ({
       result,
-      marketSyminfo: result?.syminfo ?? state.marketSyminfo ?? null,
     })),
   applyRealtimeSnapshot: (snapshot) =>
     set((state) => {
@@ -380,7 +379,7 @@ export const useAppStore = create<AppState>((set) => ({
           polylines: snapshot.polylines,
           linefills: snapshot.linefills,
         },
-        marketSyminfo: snapshot.syminfo ?? state.marketSyminfo ?? null,
+        marketSyminfo: state.marketSyminfo ?? snapshot.syminfo ?? null,
       }
     }),
   applyRealtimeDelta: (delta) =>

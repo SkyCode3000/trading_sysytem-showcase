@@ -201,6 +201,57 @@ impl RealtimeConfig {
     }
 }
 
+/// Paper trade configuration
+#[derive(Debug, Clone)]
+pub struct PaperTradeSettings {
+    /// Default maker fee (basis points)
+    pub maker_fee_bps: f64,
+    /// Default taker fee (basis points)
+    pub taker_fee_bps: f64,
+    /// Default slippage (basis points)
+    pub slippage_bps: f64,
+    /// Allow short selling (spot should be false)
+    pub allow_short: bool,
+}
+
+impl Default for PaperTradeSettings {
+    fn default() -> Self {
+        Self {
+            maker_fee_bps: 10.0,
+            taker_fee_bps: 10.0,
+            slippage_bps: 0.0,
+            allow_short: false,
+        }
+    }
+}
+
+impl PaperTradeSettings {
+    /// Load paper trade config from environment variables
+    pub fn from_env() -> Self {
+        let mut settings = Self::default();
+        if let Ok(value) = env::var("PAPER_TRADE_MAKER_FEE_BPS") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.maker_fee_bps = parsed.max(0.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_TAKER_FEE_BPS") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.taker_fee_bps = parsed.max(0.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_SLIPPAGE_BPS") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.slippage_bps = parsed.max(0.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_ALLOW_SHORT") {
+            let normalized = value.trim().to_ascii_lowercase();
+            settings.allow_short = matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
+        }
+        settings
+    }
+}
+
 /// Full application configuration
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -212,6 +263,8 @@ pub struct AppConfig {
     pub compiler: CompilerConfig,
     /// Realtime settings
     pub realtime: RealtimeConfig,
+    /// Paper trade settings
+    pub paper_trade: PaperTradeSettings,
 }
 
 impl Default for AppConfig {
@@ -221,6 +274,7 @@ impl Default for AppConfig {
             data: DataConfig::default(),
             compiler: CompilerConfig::default(),
             realtime: RealtimeConfig::default(),
+            paper_trade: PaperTradeSettings::default(),
         }
     }
 }
@@ -233,6 +287,7 @@ impl AppConfig {
             data: DataConfig::from_env(),
             compiler: CompilerConfig::from_env(),
             realtime: RealtimeConfig::from_env(),
+            paper_trade: PaperTradeSettings::from_env(),
         }
     }
 }

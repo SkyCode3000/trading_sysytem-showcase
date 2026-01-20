@@ -13,7 +13,7 @@ use pine_runtime::RealtimeSnapshot;
 
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
 use crate::data::DataProvider;
-use crate::paper_trade::PaperTradeService;
+use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::realtime_support::TickAggregator;
 use crate::storage::StrategyStorage;
 
@@ -105,13 +105,20 @@ impl AppState {
         let storage =
             StrategyStorage::new(&db_path).expect("Failed to initialize strategy storage");
 
+        let paper_trade_config = PaperTradeConfig {
+            maker_fee_bps: config.paper_trade.maker_fee_bps,
+            taker_fee_bps: config.paper_trade.taker_fee_bps,
+            slippage_bps: config.paper_trade.slippage_bps,
+            allow_short: config.paper_trade.allow_short,
+        };
+
         Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
                 data_provider: DataProvider::new(),
                 strategy_storage: storage,
-                paper_trade: PaperTradeService::new(),
+                paper_trade: PaperTradeService::with_config(paper_trade_config),
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
             }),

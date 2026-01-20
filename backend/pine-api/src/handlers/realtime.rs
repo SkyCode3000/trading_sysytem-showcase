@@ -977,8 +977,17 @@ pub async fn realtime_start(
             .map_err(|e| error_response(ApiError::from(e)))?;
     }
 
-    let inferred_metadata = metadata.or_else(|| SymbolMetadata::infer_from_bars(&history_bars));
-    let mut syminfo = build_syminfo(&req.symbol, &req.timeframe, inferred_metadata.as_ref());
+    let inferred = SymbolMetadata::infer_from_bars(&history_bars);
+    let merged_metadata = match (metadata, inferred) {
+        (Some(mut meta), Some(inferred)) => {
+            meta.merge_missing(inferred);
+            Some(meta)
+        }
+        (Some(meta), None) => Some(meta),
+        (None, Some(inferred)) => Some(inferred),
+        (None, None) => None,
+    };
+    let mut syminfo = build_syminfo(&req.symbol, &req.timeframe, merged_metadata.as_ref());
     if let Some(suffix) = chart_suffix_from_timeframe(&req.timeframe) {
         if let Some(tickerid) = syminfo.tickerid.clone() {
             syminfo.tickerid = Some(format!("{tickerid}@{suffix}"));

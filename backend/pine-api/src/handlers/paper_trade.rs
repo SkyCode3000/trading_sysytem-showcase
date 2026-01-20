@@ -22,6 +22,7 @@ async fn hydrate_symbol_rules(state: &AppState, symbol: &str) {
             min_qty: meta.min_qty,
             max_qty: meta.max_qty,
             qty_step: meta.qty_step,
+            min_notional: meta.min_notional,
         };
         state.paper_trade().set_symbol_rules(symbol, rules).await;
     }

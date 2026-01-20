@@ -535,6 +535,22 @@ export const api = {
     return res.data
   },
 
+  async realtimeTick(request: {
+    session_id: string
+    time: number
+    price: number
+    volume?: number
+    bid?: number
+    ask?: number
+    is_confirmed?: boolean
+    chart_left_visible_bar_time?: number
+    chart_right_visible_bar_time?: number
+    include_snapshot?: boolean
+  }): Promise<RealtimeUpdateResponse> {
+    const res = await client.post<RealtimeUpdateResponse>('/v1/realtime/tick', request)
+    return res.data
+  },
+
   async realtimeHistory(request: {
     session_id: string
     start_time?: number

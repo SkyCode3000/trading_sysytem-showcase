@@ -172,7 +172,13 @@ export const buildTradeMarkers = (
   formatPrice?: (value: number) => string
 ): SeriesMarker<Time>[] => {
   const markers: SeriesMarker<Time>[] = []
-  const format = formatPrice ?? ((value: number) => value.toFixed(2))
+  const format =
+    formatPrice ??
+    ((value: number) => {
+      if (!Number.isFinite(value)) return String(value)
+      const fixed = value.toFixed(8)
+      return fixed.replace(/0+$/, '').replace(/\.$/, '')
+    })
 
   for (const trade of trades) {
     const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)

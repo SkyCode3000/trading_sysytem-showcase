@@ -19,6 +19,18 @@ export type RealtimeWsRequest =
       chart_right_visible_bar_time?: number
       include_snapshot?: boolean
     }
+  | {
+      type: 'tick'
+      time: number
+      price: number
+      volume?: number
+      bid?: number
+      ask?: number
+      is_confirmed?: boolean
+      chart_left_visible_bar_time?: number
+      chart_right_visible_bar_time?: number
+      include_snapshot?: boolean
+    }
   | { type: 'snapshot' }
   | { type: 'ping' }
 

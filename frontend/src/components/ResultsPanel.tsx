@@ -1,11 +1,24 @@
 import ReactECharts from 'echarts-for-react'
-import { useAppStore } from '../store/appStore'
 import { useMemo } from 'react'
+import { useAppStore } from '../store/appStore'
+import { formatPriceValue, mergeSyminfo, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 
 export default function ResultsPanel() {
-  const { result, error, engineNotice } = useAppStore()
+  const { result, error, engineNotice, bars, marketSyminfo } = useAppStore()
   
   const equityCurve = result?.equityCurve
+  const syminfo = useMemo(
+    () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
+    [marketSyminfo, result?.syminfo]
+  )
+  const mainPriceFormat = useMemo(
+    () => resolveMainPriceFormat(syminfo, bars),
+    [syminfo, bars]
+  )
+  const formatPrice = useMemo(
+    () => (value: number) => formatPriceValue(value, mainPriceFormat),
+    [mainPriceFormat]
+  )
   const equityOption = useMemo(() => {
     if (!equityCurve || equityCurve.length === 0) return null
     const isUp = equityCurve[equityCurve.length - 1] >= equityCurve[0]
@@ -139,8 +152,8 @@ export default function ResultsPanel() {
                 <td className={trade.direction === 'Long' ? 'text-green-500' : 'text-red-500'}>
                   {trade.direction || 'N/A'}
                 </td>
-                <td>${(trade.entryPrice || 0).toFixed(2)}</td>
-                <td>${(trade.exitPrice || 0).toFixed(2)}</td>
+                <td>${formatPrice(trade.entryPrice || 0)}</td>
+                <td>${formatPrice(trade.exitPrice || 0)}</td>
                 <td>{trade.qty || 0}</td>
                 <td className={(trade.pnl || 0) >= 0 ? 'text-green-500' : 'text-red-500'}>
                   ${(trade.pnl || 0).toFixed(2)}

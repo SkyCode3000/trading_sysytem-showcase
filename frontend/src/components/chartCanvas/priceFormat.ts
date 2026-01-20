@@ -14,10 +14,28 @@ export const mergeSyminfo = (
   fallback?: Syminfo | null
 ): Syminfo | null => {
   if (!primary && !fallback) return null
+  const primaryPairComplete =
+    primary?.minmove !== null &&
+    primary?.minmove !== undefined &&
+    primary?.pricescale !== null &&
+    primary?.pricescale !== undefined
+  const fallbackPairComplete =
+    fallback?.minmove !== null &&
+    fallback?.minmove !== undefined &&
+    fallback?.pricescale !== null &&
+    fallback?.pricescale !== undefined
   return {
     mintick: mergeValue(primary?.mintick, fallback?.mintick),
-    minmove: mergeValue(primary?.minmove, fallback?.minmove),
-    pricescale: mergeValue(primary?.pricescale, fallback?.pricescale),
+    minmove: primaryPairComplete
+      ? primary?.minmove ?? null
+      : fallbackPairComplete
+        ? fallback?.minmove ?? null
+        : mergeValue(primary?.minmove, fallback?.minmove),
+    pricescale: primaryPairComplete
+      ? primary?.pricescale ?? null
+      : fallbackPairComplete
+        ? fallback?.pricescale ?? null
+        : mergeValue(primary?.pricescale, fallback?.pricescale),
     timezone: mergeValue(primary?.timezone, fallback?.timezone),
     session: mergeValue(primary?.session, fallback?.session),
     ticker: mergeValue(primary?.ticker, fallback?.ticker),
@@ -110,6 +128,11 @@ export const resolveSyminfoPriceFormat = (
   syminfo?: Syminfo | null
 ): SeriesPriceFormat | null => {
   if (!syminfo) return null
+  const mintick = syminfo.mintick ?? null
+  if (Number.isFinite(mintick) && mintick && mintick > 0) {
+    const precision = precisionFromMinMove(mintick) ?? 2
+    return { minMove: mintick, precision }
+  }
   const pricescale = syminfo.pricescale ?? null
   const minmove = syminfo.minmove ?? null
   if (Number.isFinite(pricescale) && Number.isFinite(minmove) && pricescale && minmove) {
@@ -119,11 +142,6 @@ export const resolveSyminfoPriceFormat = (
         precisionFromPricescale(pricescale) ?? precisionFromMinMove(minMove) ?? 2
       return { minMove, precision }
     }
-  }
-  const mintick = syminfo.mintick ?? null
-  if (Number.isFinite(mintick) && mintick && mintick > 0) {
-    const precision = precisionFromMinMove(mintick) ?? 2
-    return { minMove: mintick, precision }
   }
   return null
 }

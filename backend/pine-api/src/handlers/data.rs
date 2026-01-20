@@ -99,7 +99,16 @@ pub async fn get_data(
         .collect();
 
     let metadata = state.data_provider().get_symbol_metadata(&symbol).await.ok();
-    let metadata = metadata.or_else(|| SymbolMetadata::infer_from_bar_data(&bar_data));
+    let inferred = SymbolMetadata::infer_from_bar_data(&bar_data);
+    let metadata = match (metadata, inferred) {
+        (Some(mut meta), Some(inferred)) => {
+            meta.merge_missing(inferred);
+            Some(meta)
+        }
+        (Some(meta), None) => Some(meta),
+        (None, Some(inferred)) => Some(inferred),
+        (None, None) => None,
+    };
     let syminfo = metadata.as_ref().map(|meta| build_syminfo(&symbol, &timeframe, Some(meta)));
 
     Ok(Json(OhlcvResponse {
