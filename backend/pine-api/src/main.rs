@@ -11,6 +11,7 @@ mod data;
 mod error;
 mod handlers;
 mod logging;
+mod paper_trade;
 mod runtime_provider;
 mod realtime_support;
 mod state;
@@ -64,7 +65,20 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/symbols", get(handlers::get_symbols))
         .route("/v1/timeframes", get(handlers::get_timeframes))
         .route("/v1/data/:symbol/:timeframe", get(handlers::get_data))
+        .route("/v1/market/ticks/:symbol", get(handlers::get_market_ticks))
         .route("/v1/render/chart", post(handlers::render_chart))
+        .route("/v1/paper/accounts", post(handlers::paper_upsert_account))
+        .route("/v1/paper/accounts/:account_id", get(handlers::paper_get_account))
+        .route("/v1/paper/snapshot/:account_id", get(handlers::paper_snapshot))
+        .route(
+            "/v1/paper/orders",
+            post(handlers::paper_submit_order).get(handlers::paper_list_orders),
+        )
+        .route("/v1/paper/orders/:order_id/cancel", post(handlers::paper_cancel_order))
+        .route("/v1/paper/positions", get(handlers::paper_list_positions))
+        .route("/v1/paper/fills", get(handlers::paper_list_fills))
+        .route("/v1/paper/market/bar", post(handlers::paper_process_bar))
+        .route("/v1/paper/market/tick", post(handlers::paper_process_tick))
         // Strategy CRUD
         .route("/v1/strategies", get(handlers::list_strategies))
         .route("/v1/strategies", post(handlers::save_strategy))

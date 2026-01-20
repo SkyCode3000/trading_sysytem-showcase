@@ -164,7 +164,32 @@ pub struct TradeResponse {
 
 const DEFAULT_EXCHANGE_PREFIX: &str = "BINANCE";
 
+fn split_symbol_parts(raw: &str) -> (String, String) {
+    let mut trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return (DEFAULT_EXCHANGE_PREFIX.to_string(), String::new());
+    }
+    for ch in ['#', '$', '^', '~', '@'] {
+        if let Some(idx) = trimmed.find(ch) {
+            trimmed = &trimmed[..idx];
+            break;
+        }
+    }
+    if let Some((exchange, symbol)) = trimmed.split_once(':') {
+        let exchange = exchange.trim();
+        let symbol = symbol.trim();
+        let normalized_exchange = if exchange.is_empty() {
+            DEFAULT_EXCHANGE_PREFIX.to_string()
+        } else {
+            exchange.to_string()
+        };
+        return (normalized_exchange, symbol.to_string());
+    }
+    (DEFAULT_EXCHANGE_PREFIX.to_string(), trimmed.to_string())
+}
+
 pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMetadata>) -> Syminfo {
+    let (exchange, symbol) = split_symbol_parts(symbol);
     let basecurrency = metadata.and_then(|meta| meta.basecurrency.clone());
     let currency = metadata.and_then(|meta| meta.currency.clone());
     let timezone = metadata.and_then(|meta| meta.timezone.clone());
@@ -175,11 +200,11 @@ pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMeta
     };
 
     Syminfo {
-        prefix: Some(DEFAULT_EXCHANGE_PREFIX.to_string()),
+        prefix: Some(exchange.clone()),
         description,
         ticker: Some(symbol.to_string()),
         root: basecurrency.clone(),
-        tickerid: Some(format!("{}:{}", DEFAULT_EXCHANGE_PREFIX, symbol)),
+        tickerid: Some(format!("{exchange}:{symbol}")),
         currency,
         basecurrency,
         symbol_type: Some("crypto".to_string()),
@@ -326,7 +351,8 @@ pub async fn backtest(
         state.data_provider().clone(),
     )));
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
-    let syminfo = build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref());
+    let inferred_metadata = metadata.or_else(|| SymbolMetadata::infer_from_bars(&bars));
+    let syminfo = build_syminfo(&req.symbol, &req.timeframe, inferred_metadata.as_ref());
     interpreter.set_syminfo(syminfo.clone());
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);

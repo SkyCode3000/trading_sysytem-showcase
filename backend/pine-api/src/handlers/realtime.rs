@@ -28,7 +28,7 @@ use pine_runtime::{RealtimeSnapshot};
 use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, TimeRange};
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError};
 use crate::error::ApiError;
-use crate::data::BarData;
+use crate::data::{BarData, SymbolMetadata};
 use crate::realtime_support::{
     chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,
 };
@@ -931,14 +931,6 @@ pub async fn realtime_start(
     let runtime_provider = Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
     interpreter.set_data_provider(runtime_provider.clone());
     let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
-    let mut syminfo = build_syminfo(&req.symbol, &req.timeframe, metadata.as_ref());
-    if let Some(suffix) = chart_suffix_from_timeframe(&req.timeframe) {
-        if let Some(tickerid) = syminfo.tickerid.clone() {
-            syminfo.tickerid = Some(format!("{tickerid}@{suffix}"));
-            syminfo.main_tickerid = None;
-        }
-    }
-    interpreter.set_syminfo(syminfo.clone());
 
     let mut inputs_map: HashMap<String, pine_ir::IrValue> = HashMap::new();
     if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
@@ -984,6 +976,16 @@ pub async fn realtime_start(
             .await
             .map_err(|e| error_response(ApiError::from(e)))?;
     }
+
+    let inferred_metadata = metadata.or_else(|| SymbolMetadata::infer_from_bars(&history_bars));
+    let mut syminfo = build_syminfo(&req.symbol, &req.timeframe, inferred_metadata.as_ref());
+    if let Some(suffix) = chart_suffix_from_timeframe(&req.timeframe) {
+        if let Some(tickerid) = syminfo.tickerid.clone() {
+            syminfo.tickerid = Some(format!("{tickerid}@{suffix}"));
+            syminfo.main_tickerid = None;
+        }
+    }
+    interpreter.set_syminfo(syminfo.clone());
 
     if !history_bars.is_empty() {
         interpreter

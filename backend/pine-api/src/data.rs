@@ -9,8 +9,21 @@ use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc, Duration};
 use pine_runtime::data_provider::{
     DividendData, EarningsData, FinancialData, SplitData, TimeSeriesData,
 };
+use pine_runtime::syminfo::Syminfo;
 use pine_runtime::interpreter::Bar;
 use serde::{Deserialize, Serialize};
+
+const REALTIME_CACHE_LIMIT: u32 = 5;
+
+fn should_use_cache(start_time: Option<i64>, end_time: Option<i64>, limit: Option<u32>) -> bool {
+    if start_time.is_some() || end_time.is_some() {
+        return true;
+    }
+    match limit {
+        Some(limit) => limit > REALTIME_CACHE_LIMIT,
+        None => true,
+    }
+}
 
 /// Normalize timeframe to Binance-compatible interval format
 fn normalize_binance_interval(raw: &str) -> Option<String> {
@@ -54,6 +67,22 @@ fn map_minutes_interval(minutes: i64) -> Option<String> {
         43200 => Some("1M".to_string()),
         _ => None,
     }
+}
+
+fn normalize_binance_symbol(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let without_prefix = trimmed
+        .split_once(':')
+        .map(|(_, symbol)| symbol)
+        .unwrap_or(trimmed);
+    let without_suffix = without_prefix
+        .split('@')
+        .next()
+        .unwrap_or(without_prefix);
+    without_suffix.trim().to_uppercase()
 }
 
 /// Data provider for real market data
@@ -117,9 +146,13 @@ impl DataProvider {
         end_time: Option<i64>,
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         if let Some(tick_count) = parse_tick_count(timeframe) {
             return self
-                .get_tick_bars(symbol, tick_count, start_time, end_time, limit)
+                .get_tick_bars(symbol.as_str(), tick_count, start_time, end_time, limit)
                 .await;
         }
 
@@ -132,8 +165,10 @@ impl DataProvider {
             symbol, binance_interval, start_time, end_time, limit
         );
 
+        let use_cache = should_use_cache(start_time, end_time, limit);
+
         // Check cache first
-        {
+        if use_cache {
             let cache = self.inner.cache.read().await;
             if let Some(bars) = cache.get(&cache_key) {
                 return Ok(bars.clone());
@@ -142,13 +177,13 @@ impl DataProvider {
 
         // Fetch from Binance, fallback to cached bars if unavailable
         let bars = match self
-            .fetch_binance_klines(symbol, &binance_interval, start_time, end_time, limit)
+            .fetch_binance_klines(symbol.as_str(), &binance_interval, start_time, end_time, limit)
             .await
         {
             Ok(bars) => bars,
             Err(err) => {
                 if let Some(cached) = self
-                    .try_load_cached_bars(symbol, timeframe, start_time, end_time, limit)
+                    .try_load_cached_bars(symbol.as_str(), timeframe, start_time, end_time, limit)
                     .await
                 {
                     cached
@@ -159,12 +194,78 @@ impl DataProvider {
         };
 
         // Store in cache
-        {
+        if use_cache {
             let mut cache = self.inner.cache.write().await;
             cache.insert(cache_key, bars.clone());
         }
 
         Ok(bars)
+    }
+
+    pub async fn get_market_ticks(
+        &self,
+        symbol: &str,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        limit: Option<u32>,
+    ) -> Result<Vec<MarketTick>, DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
+        let mut url = format!(
+            "https://api.binance.com/api/v3/aggTrades?symbol={}",
+            symbol
+        );
+        if let Some(start) = start_time {
+            url.push_str(&format!("&startTime={}", start));
+        }
+        if let Some(end) = end_time {
+            url.push_str(&format!("&endTime={}", end));
+        }
+        let capped = limit.unwrap_or(500).min(1000);
+        url.push_str(&format!("&limit={}", capped));
+
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| DataError::FetchError(e.to_string()))?;
+
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+
+        let trades: Vec<BinanceAggTrade> = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+
+        let mut ticks = Vec::with_capacity(trades.len());
+        for trade in trades {
+            let price: f64 = trade
+                .price
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            let volume: f64 = trade
+                .qty
+                .parse()
+                .map_err(|e: std::num::ParseFloatError| DataError::ParseError(e.to_string()))?;
+            ticks.push(MarketTick {
+                time: trade.time,
+                price,
+                volume,
+            });
+        }
+
+        Ok(ticks)
     }
 
     async fn try_load_cached_bars(
@@ -213,9 +314,13 @@ impl DataProvider {
         end_time: Option<i64>,
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         let mut url = format!(
             "https://api.binance.com/api/v3/klines?symbol={}&interval={}",
-            symbol.to_uppercase(),
+            symbol,
             timeframe
         );
 
@@ -297,6 +402,10 @@ impl DataProvider {
         end_time: Option<i64>,
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         let cache_key = format!(
             "{}:{}T:{:?}:{:?}:{:?}",
             symbol,
@@ -305,7 +414,9 @@ impl DataProvider {
             end_time,
             limit
         );
-        {
+        let use_cache = should_use_cache(start_time, end_time, limit);
+
+        if use_cache {
             let cache = self.inner.cache.read().await;
             if let Some(bars) = cache.get(&cache_key) {
                 return Ok(bars.clone());
@@ -313,11 +424,11 @@ impl DataProvider {
         }
 
         let trades = self
-            .fetch_binance_agg_trades(symbol, start_time, end_time, limit, ticks_per_bar)
+            .fetch_binance_agg_trades(symbol.as_str(), start_time, end_time, limit, ticks_per_bar)
             .await?;
         let bars = build_tick_bars(&trades, ticks_per_bar, limit);
 
-        {
+        if use_cache {
             let mut cache = self.inner.cache.write().await;
             cache.insert(cache_key, bars.clone());
         }
@@ -333,6 +444,10 @@ impl DataProvider {
         limit: Option<u32>,
         ticks_per_bar: u64,
     ) -> Result<Vec<BinanceAggTrade>, DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         let max_trades = limit
             .map(|lim| lim as usize * ticks_per_bar as usize)
             .unwrap_or(10_000);
@@ -341,7 +456,7 @@ impl DataProvider {
         loop {
             let mut url = format!(
                 "https://api.binance.com/api/v3/aggTrades?symbol={}",
-                symbol.to_uppercase()
+                symbol
             );
             if let Some(start) = cursor {
                 url.push_str(&format!("&startTime={}", start));
@@ -436,7 +551,10 @@ impl DataProvider {
 
     /// Get symbol metadata if available
     pub async fn get_symbol_metadata(&self, symbol: &str) -> Result<SymbolMetadata, DataError> {
-        let key = symbol.to_uppercase();
+        let key = normalize_binance_symbol(symbol);
+        if key.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         {
             let cache = self.inner.symbol_meta_cache.read().await;
             if let Some(value) = cache.get(&key) {
@@ -707,9 +825,13 @@ impl DataProvider {
         &self,
         symbol: &str,
     ) -> Result<(SymbolInfo, Option<String>), DataError> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
+        }
         let url = format!(
             "https://api.binance.com/api/v3/exchangeInfo?symbol={}",
-            symbol.to_uppercase()
+            symbol
         );
 
         let response = self
@@ -1374,6 +1496,11 @@ impl SymbolInfo {
                 meta.pricescale = info.pricescale;
             }
         }
+        if let Some((min_qty, max_qty, step)) = self.lot_size() {
+            meta.min_qty = min_qty;
+            meta.max_qty = max_qty;
+            meta.qty_step = step;
+        }
 
         meta
     }
@@ -1381,7 +1508,23 @@ impl SymbolInfo {
     fn tick_size(&self) -> Option<&str> {
         self.filters.iter().find_map(|filter| match filter {
             SymbolFilter::PriceFilter { tick_size } => Some(tick_size.as_str()),
-            SymbolFilter::Unknown => None,
+            SymbolFilter::LotSize { .. } | SymbolFilter::Unknown => None,
+        })
+    }
+
+    fn lot_size(&self) -> Option<(Option<f64>, Option<f64>, Option<f64>)> {
+        self.filters.iter().find_map(|filter| match filter {
+            SymbolFilter::LotSize {
+                min_qty,
+                max_qty,
+                step_size,
+            } => {
+                let min = min_qty.parse::<f64>().ok();
+                let max = max_qty.parse::<f64>().ok();
+                let step = step_size.parse::<f64>().ok();
+                Some((min, max, step))
+            }
+            SymbolFilter::PriceFilter { .. } | SymbolFilter::Unknown => None,
         })
     }
 }
@@ -1392,12 +1535,105 @@ pub struct SymbolMetadata {
     pub mintick: Option<f64>,
     pub minmove: Option<i64>,
     pub pricescale: Option<i64>,
+    pub min_qty: Option<f64>,
+    pub max_qty: Option<f64>,
+    pub qty_step: Option<f64>,
     pub basecurrency: Option<String>,
     pub currency: Option<String>,
     pub timezone: Option<String>,
 }
 
 impl SymbolMetadata {
+    const MAX_DECIMALS: usize = 8;
+
+    fn decimals_from_value(value: f64) -> usize {
+        if !value.is_finite() {
+            return 0;
+        }
+        let fixed = format!("{value:.8}");
+        let trimmed = fixed.trim_end_matches('0').trim_end_matches('.');
+        if let Some(dot) = trimmed.find('.') {
+            trimmed.len().saturating_sub(dot + 1)
+        } else {
+            0
+        }
+    }
+
+    fn from_mintick_value(mintick: f64) -> Option<Self> {
+        if !mintick.is_finite() || mintick <= 0.0 {
+            return None;
+        }
+        let fixed = format!("{mintick:.8}");
+        let trimmed = fixed.trim_end_matches('0').trim_end_matches('.');
+        let (minmove, pricescale) = if let Some((_, frac)) = trimmed.split_once('.') {
+            if frac.is_empty() {
+                (mintick.round().max(1.0) as i64, 1)
+            } else {
+                let digits = frac.len().min(Self::MAX_DECIMALS);
+                let pricescale = 10_i64.pow(digits as u32);
+                let minmove = (mintick * pricescale as f64).round() as i64;
+                (minmove.max(1), pricescale.max(1))
+            }
+        } else {
+            (mintick.round().max(1.0) as i64, 1)
+        };
+
+        Some(SymbolMetadata {
+            mintick: Some(mintick),
+            minmove: Some(minmove),
+            pricescale: Some(pricescale),
+            min_qty: None,
+            max_qty: None,
+            qty_step: None,
+            basecurrency: None,
+            currency: None,
+            timezone: None,
+        })
+    }
+
+    fn infer_mintick_from_values(values: &[f64]) -> Option<f64> {
+        if values.is_empty() {
+            return None;
+        }
+        let mut max_decimals = 0usize;
+        let mut numeric = Vec::new();
+        for value in values {
+            if !value.is_finite() {
+                continue;
+            }
+            numeric.push(*value);
+            max_decimals = max_decimals.max(Self::decimals_from_value(*value));
+        }
+        if numeric.is_empty() {
+            return None;
+        }
+        let decimals = max_decimals.min(Self::MAX_DECIMALS) as i32;
+        let scale = 10_f64.powi(decimals);
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
+        let mut scaled: Vec<i64> = numeric
+            .into_iter()
+            .map(|value| (value * scale).round() as i64)
+            .collect();
+        scaled.sort_unstable();
+        scaled.dedup();
+        if scaled.len() < 2 {
+            return Some(1.0 / scale);
+        }
+        let mut min_diff = i64::MAX;
+        for window in scaled.windows(2) {
+            let diff = window[1] - window[0];
+            if diff > 0 && diff < min_diff {
+                min_diff = diff;
+            }
+        }
+        if min_diff == i64::MAX || min_diff <= 0 {
+            return Some(1.0 / scale);
+        }
+        Some(min_diff as f64 / scale)
+    }
+
     fn from_tick_size(tick_size: &str) -> Option<Self> {
         let trimmed = tick_size.trim();
         let mintick = trimmed.parse::<f64>().ok()?;
@@ -1423,10 +1659,43 @@ impl SymbolMetadata {
             mintick: Some(mintick),
             minmove: Some(minmove),
             pricescale: Some(pricescale),
+            min_qty: None,
+            max_qty: None,
+            qty_step: None,
             basecurrency: None,
             currency: None,
             timezone: None,
         })
+    }
+
+    pub fn infer_from_bars(bars: &[Bar]) -> Option<Self> {
+        if bars.is_empty() {
+            return None;
+        }
+        let mut values = Vec::with_capacity(bars.len() * 4);
+        for bar in bars {
+            values.push(bar.open);
+            values.push(bar.high);
+            values.push(bar.low);
+            values.push(bar.close);
+        }
+        let mintick = Self::infer_mintick_from_values(&values)?;
+        Self::from_mintick_value(mintick)
+    }
+
+    pub fn infer_from_bar_data(bars: &[BarData]) -> Option<Self> {
+        if bars.is_empty() {
+            return None;
+        }
+        let mut values = Vec::with_capacity(bars.len() * 4);
+        for bar in bars {
+            values.push(bar.open);
+            values.push(bar.high);
+            values.push(bar.low);
+            values.push(bar.close);
+        }
+        let mintick = Self::infer_mintick_from_values(&values)?;
+        Self::from_mintick_value(mintick)
     }
 }
 
@@ -1438,6 +1707,15 @@ enum SymbolFilter {
     PriceFilter {
         #[serde(rename = "tickSize")]
         tick_size: String,
+    },
+    #[serde(rename = "LOT_SIZE")]
+    LotSize {
+        #[serde(rename = "minQty")]
+        min_qty: String,
+        #[serde(rename = "maxQty")]
+        max_qty: String,
+        #[serde(rename = "stepSize")]
+        step_size: String,
     },
     #[serde(other)]
     Unknown,
@@ -1484,6 +1762,15 @@ pub struct OhlcvResponse {
     pub symbol: String,
     pub timeframe: String,
     pub bars: Vec<BarData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub syminfo: Option<Syminfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MarketTick {
+    pub time: i64,
+    pub price: f64,
+    pub volume: f64,
 }
 
 /// Bar data for API response

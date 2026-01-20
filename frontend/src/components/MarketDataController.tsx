@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { RealtimeSocketClient } from '../lib/realtimeSocket'
 import { useAppStore } from '../store/appStore'
 
-const INITIAL_HISTORY_LIMIT = 1000
+const INITIAL_HISTORY_LIMIT = 3000
 
 const timeframeToMs = (timeframe: string): number => {
   const match = timeframe.trim().match(/^(\d+)([a-zA-Z])?$/)
@@ -33,7 +33,86 @@ const timeframeToMs = (timeframe: string): number => {
 
 const pollingIntervalMs = (timeframe: string): number => {
   const tfMs = timeframeToMs(timeframe)
-  return Math.min(Math.max(Math.round(tfMs / 10), 2000), 30000)
+  return Math.min(Math.max(Math.round(tfMs / 120), 250), 15000)
+}
+
+type TimeframeUnit = 'seconds' | 'minutes' | 'days' | 'weeks' | 'months'
+
+const parseTimeframeSpec = (
+  timeframe: string
+): { unit: TimeframeUnit; multiplier: number } | null => {
+  const trimmed = timeframe.trim()
+  if (!trimmed) return null
+  if (/T$/i.test(trimmed)) return null
+  const match = trimmed.match(/^(\d+)?([a-zA-Z])?$/)
+  if (!match) return null
+  const value = Number(match[1] || 1)
+  if (!Number.isFinite(value) || value <= 0) return null
+  const unit = match[2] ?? 'm'
+  switch (unit) {
+    case 's':
+    case 'S':
+      return { unit: 'seconds', multiplier: value }
+    case 'h':
+    case 'H':
+      return { unit: 'minutes', multiplier: value * 60 }
+    case 'd':
+    case 'D':
+      return { unit: 'days', multiplier: value }
+    case 'w':
+    case 'W':
+      return { unit: 'weeks', multiplier: value }
+    case 'M':
+      return { unit: 'months', multiplier: value }
+    case 'm':
+    default:
+      return { unit: 'minutes', multiplier: value }
+  }
+}
+
+const alignBarStart = (timeMs: number, spec: { unit: TimeframeUnit; multiplier: number }) => {
+  if (!Number.isFinite(timeMs)) return null
+  const { unit, multiplier } = spec
+  switch (unit) {
+    case 'seconds': {
+      const stepMs = multiplier * 1000
+      return Math.floor(timeMs / stepMs) * stepMs
+    }
+    case 'minutes': {
+      const stepMs = multiplier * 60 * 1000
+      return Math.floor(timeMs / stepMs) * stepMs
+    }
+    case 'days': {
+      const date = new Date(timeMs)
+      const utcMidnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      const daysSinceEpoch = Math.floor(utcMidnight / 86_400_000)
+      const alignedDays = Math.floor(daysSinceEpoch / multiplier) * multiplier
+      return alignedDays * 86_400_000
+    }
+    case 'weeks': {
+      const date = new Date(timeMs)
+      const utcMidnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      const dayOfWeek = new Date(utcMidnight).getUTCDay()
+      const weekday = (dayOfWeek + 6) % 7
+      const weekStart = utcMidnight - weekday * 86_400_000
+      const epochMonday = Date.UTC(1970, 0, 5)
+      const weeksSinceEpoch = Math.floor((weekStart - epochMonday) / (7 * 86_400_000))
+      const alignedWeeks = Math.floor(weeksSinceEpoch / multiplier) * multiplier
+      return epochMonday + alignedWeeks * 7 * 86_400_000
+    }
+    case 'months': {
+      const date = new Date(timeMs)
+      const year = date.getUTCFullYear()
+      const month = date.getUTCMonth()
+      const monthsSinceEpoch = (year - 1970) * 12 + month
+      const alignedMonths = Math.floor(monthsSinceEpoch / multiplier) * multiplier
+      const alignedYear = 1970 + Math.floor(alignedMonths / 12)
+      const alignedMonth = alignedMonths % 12
+      return Date.UTC(alignedYear, alignedMonth, 1)
+    }
+    default:
+      return null
+  }
 }
 
 export default function MarketDataController() {
@@ -47,6 +126,7 @@ export default function MarketDataController() {
     updateLastBar,
     appendBars,
     bars,
+    setMarketSyminfo,
     realtimeSessionId,
     setRealtimeSessionId,
     applyRealtimeDelta,
@@ -58,6 +138,7 @@ export default function MarketDataController() {
   const pollingRef = useRef(false)
   const stoppedRef = useRef(false)
   const socketRef = useRef<RealtimeSocketClient | null>(null)
+  const lastTickTimeRef = useRef<number | null>(null)
 
   if (!socketRef.current) {
     socketRef.current = new RealtimeSocketClient()
@@ -70,6 +151,10 @@ export default function MarketDataController() {
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
+
+  useEffect(() => {
+    lastTickTimeRef.current = null
+  }, [symbol, timeframe])
 
   useEffect(() => {
     const socket = socketRef.current
@@ -144,6 +229,7 @@ export default function MarketDataController() {
         if (stoppedRef.current) return
         setBars(dataRes.bars || [])
         setBarsMeta(symbol, timeframe)
+        setMarketSyminfo(dataRes.syminfo ?? null)
       } catch (err) {
         if (!stoppedRef.current) {
           setError(err instanceof Error ? err.message : 'Failed to load market data')
@@ -156,7 +242,16 @@ export default function MarketDataController() {
     return () => {
       stoppedRef.current = true
     }
-  }, [symbol, timeframe, setBars, setBarsMeta, setResult, setError, setRealtimeSessionId])
+  }, [
+    symbol,
+    timeframe,
+    setBars,
+    setBarsMeta,
+    setResult,
+    setError,
+    setRealtimeSessionId,
+    setMarketSyminfo,
+  ])
 
   useEffect(() => {
     let timer: number | null = null
@@ -168,6 +263,9 @@ export default function MarketDataController() {
       try {
         const dataRes = await api.getData(symbol, timeframe, undefined, undefined, 2)
         const latestBars = dataRes.bars || []
+        if (dataRes.syminfo) {
+          setMarketSyminfo(dataRes.syminfo)
+        }
         if (latestBars.length === 0) return
         const last = latestBars[latestBars.length - 1]
         const previous = barsRef.current[barsRef.current.length - 1]
@@ -226,7 +324,115 @@ export default function MarketDataController() {
     updateLastBar,
     setError,
     dispatchRealtimeUpdate,
+    setMarketSyminfo,
   ])
+
+  useEffect(() => {
+    const spec = parseTimeframeSpec(timeframe)
+    if (!spec) return
+
+    let timer: number | null = null
+    let inFlight = false
+
+    const pollTicks = async () => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        const startTime =
+          lastTickTimeRef.current !== null ? lastTickTimeRef.current + 1 : undefined
+        const tickRes = await api.getMarketTicks(symbol, startTime, undefined, 1000)
+        const ticks = tickRes.ticks || []
+        if (ticks.length === 0) return
+
+        const sortedTicks = ticks.slice().sort((a, b) => a.time - b.time)
+        lastTickTimeRef.current = sortedTicks[sortedTicks.length - 1].time
+
+        const currentBars = barsRef.current
+        if (currentBars.length === 0) return
+
+        let lastBar = currentBars[currentBars.length - 1]
+        let updatedBar = lastBar
+        let previousBar: typeof lastBar | null = null
+        const newBars: typeof lastBar[] = []
+
+        for (const tick of sortedTicks) {
+          const barStart = alignBarStart(tick.time, spec)
+          if (barStart === null) continue
+
+          if (!lastBar || barStart > lastBar.time) {
+            if (lastBar) {
+              previousBar = updatedBar
+            }
+            const freshBar = {
+              time: barStart,
+              open: tick.price,
+              high: tick.price,
+              low: tick.price,
+              close: tick.price,
+              volume: tick.volume,
+            }
+            newBars.push(freshBar)
+            lastBar = freshBar
+            updatedBar = freshBar
+          } else if (barStart === lastBar.time) {
+            updatedBar = {
+              ...lastBar,
+              high: Math.max(lastBar.high, tick.price),
+              low: Math.min(lastBar.low, tick.price),
+              close: tick.price,
+              volume: lastBar.volume + tick.volume,
+            }
+            lastBar = updatedBar
+          }
+        }
+
+        if (newBars.length > 0 && previousBar) {
+          updateLastBar(previousBar)
+          appendBars(newBars)
+        } else if (updatedBar && updatedBar.time === currentBars[currentBars.length - 1].time) {
+          updateLastBar(updatedBar)
+        }
+
+        const sessionId = sessionRef.current
+        if (sessionId && updatedBar) {
+          if (newBars.length > 0 && previousBar) {
+            await dispatchRealtimeUpdate({
+              session_id: sessionId,
+              bar: previousBar,
+              is_new_bar: false,
+              is_confirmed: true,
+            })
+            await dispatchRealtimeUpdate({
+              session_id: sessionId,
+              bar: updatedBar,
+              is_new_bar: true,
+              is_confirmed: false,
+            })
+          } else {
+            await dispatchRealtimeUpdate({
+              session_id: sessionId,
+              bar: updatedBar,
+              is_new_bar: false,
+              is_confirmed: false,
+            })
+          }
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Tick update failed')
+      } finally {
+        inFlight = false
+      }
+    }
+
+    timer = window.setInterval(pollTicks, 250)
+    pollTicks()
+
+    return () => {
+      if (timer !== null) {
+        window.clearInterval(timer)
+      }
+    }
+  }, [symbol, timeframe, updateLastBar, appendBars, dispatchRealtimeUpdate, setError])
 
   return null
 }

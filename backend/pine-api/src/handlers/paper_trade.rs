@@ -1,0 +1,184 @@
+//! Paper trading handlers
+
+use axum::{
+    extract::{Path, Query, State},
+    http::StatusCode,
+    Json,
+};
+use serde::Deserialize;
+
+use super::common::{error_response_with_code, ErrorResponse};
+use crate::paper_trade::{
+    PaperAccount, PaperMarketBar, PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderRequest,
+    PaperTradeSnapshot, SymbolRules,
+};
+use crate::state::AppState;
+use pine_ir::{ErrorCode, ErrorMetadata};
+
+async fn hydrate_symbol_rules(state: &AppState, symbol: &str) {
+    if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
+        let rules = SymbolRules {
+            mintick: meta.mintick,
+            min_qty: meta.min_qty,
+            max_qty: meta.max_qty,
+            qty_step: meta.qty_step,
+        };
+        state.paper_trade().set_symbol_rules(symbol, rules).await;
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperAccountRequest {
+    pub account_id: String,
+    pub currency: String,
+    pub balance: f64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperMarketBarRequest {
+    pub symbol: String,
+    pub bar: PaperMarketBar,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperMarketTickRequest {
+    pub symbol: String,
+    pub tick: PaperMarketTick,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperAccountQuery {
+    pub account_id: Option<String>,
+}
+
+pub async fn paper_upsert_account(
+    State(state): State<AppState>,
+    Json(req): Json<PaperAccountRequest>,
+) -> Result<Json<PaperAccount>, (StatusCode, Json<ErrorResponse>)> {
+    let account = state
+        .paper_trade()
+        .upsert_account(&req.account_id, &req.currency, req.balance)
+        .await;
+    Ok(Json(account))
+}
+
+pub async fn paper_get_account(
+    State(state): State<AppState>,
+    Path(account_id): Path<String>,
+) -> Result<Json<PaperAccount>, (StatusCode, Json<ErrorResponse>)> {
+    let account = state.paper_trade().get_account(&account_id).await.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            format!("Paper account {account_id} not found."),
+            ErrorMetadata::default(),
+        )
+    })?;
+    Ok(Json(account))
+}
+
+pub async fn paper_submit_order(
+    State(state): State<AppState>,
+    Json(req): Json<PaperOrderRequest>,
+) -> Result<Json<PaperOrder>, (StatusCode, Json<ErrorResponse>)> {
+    hydrate_symbol_rules(&state, &req.symbol).await;
+    let order = state.paper_trade().submit_order(req).await;
+    if order.status == crate::paper_trade::PaperOrderStatus::Rejected {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Order rejected.",
+            ErrorMetadata::default(),
+        ));
+    }
+    Ok(Json(order))
+}
+
+pub async fn paper_cancel_order(
+    State(state): State<AppState>,
+    Path(order_id): Path<String>,
+) -> Result<Json<PaperOrder>, (StatusCode, Json<ErrorResponse>)> {
+    let order = state.paper_trade().cancel_order(&order_id).await.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            format!("Paper order {order_id} not found."),
+            ErrorMetadata::default(),
+        )
+    })?;
+    Ok(Json(order))
+}
+
+pub async fn paper_snapshot(
+    State(state): State<AppState>,
+    Path(account_id): Path<String>,
+) -> Result<Json<PaperTradeSnapshot>, (StatusCode, Json<ErrorResponse>)> {
+    let account = state.paper_trade().get_account(&account_id).await.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            format!("Paper account {account_id} not found."),
+            ErrorMetadata::default(),
+        )
+    })?;
+    let orders = state.paper_trade().list_orders(Some(&account_id)).await;
+    let positions = state.paper_trade().list_positions(Some(&account_id)).await;
+    let fills = state.paper_trade().list_fills(Some(&account_id)).await;
+    Ok(Json(PaperTradeSnapshot {
+        accounts: vec![account],
+        orders,
+        positions,
+        fills,
+    }))
+}
+
+pub async fn paper_list_orders(
+    State(state): State<AppState>,
+    Query(query): Query<PaperAccountQuery>,
+) -> Result<Json<Vec<PaperOrder>>, (StatusCode, Json<ErrorResponse>)> {
+    let orders = state
+        .paper_trade()
+        .list_orders(query.account_id.as_deref())
+        .await;
+    Ok(Json(orders))
+}
+
+pub async fn paper_list_positions(
+    State(state): State<AppState>,
+    Query(query): Query<PaperAccountQuery>,
+) -> Result<Json<Vec<crate::paper_trade::PaperPosition>>, (StatusCode, Json<ErrorResponse>)> {
+    let positions = state
+        .paper_trade()
+        .list_positions(query.account_id.as_deref())
+        .await;
+    Ok(Json(positions))
+}
+
+pub async fn paper_list_fills(
+    State(state): State<AppState>,
+    Query(query): Query<PaperAccountQuery>,
+) -> Result<Json<Vec<crate::paper_trade::PaperFill>>, (StatusCode, Json<ErrorResponse>)> {
+    let fills = state
+        .paper_trade()
+        .list_fills(query.account_id.as_deref())
+        .await;
+    Ok(Json(fills))
+}
+
+pub async fn paper_process_bar(
+    State(state): State<AppState>,
+    Json(req): Json<PaperMarketBarRequest>,
+) -> Result<Json<PaperMarketUpdate>, (StatusCode, Json<ErrorResponse>)> {
+    hydrate_symbol_rules(&state, &req.symbol).await;
+    let update = state.paper_trade().process_bar(&req.symbol, req.bar).await;
+    Ok(Json(update))
+}
+
+pub async fn paper_process_tick(
+    State(state): State<AppState>,
+    Json(req): Json<PaperMarketTickRequest>,
+) -> Result<Json<PaperMarketUpdate>, (StatusCode, Json<ErrorResponse>)> {
+    hydrate_symbol_rules(&state, &req.symbol).await;
+    let update = state.paper_trade().process_tick(&req.symbol, req.tick).await;
+    Ok(Json(update))
+}

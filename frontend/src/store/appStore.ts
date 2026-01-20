@@ -118,6 +118,8 @@ interface AppState {
   setResult: (result: BacktestResult | null) => void
   applyRealtimeSnapshot: (snapshot: RealtimeSnapshot) => void
   applyRealtimeDelta: (delta: RealtimeDelta) => void
+  marketSyminfo: Syminfo | null
+  setMarketSyminfo: (syminfo: Syminfo | null) => void
 
   // Realtime session
   realtimeSessionId: string | null
@@ -328,7 +330,11 @@ export const useAppStore = create<AppState>((set) => ({
   setBarsMeta: (symbol, timeframe) => set({ barsSymbol: symbol, barsTimeframe: timeframe }),
   
   result: null,
-  setResult: (result) => set({ result }),
+  setResult: (result) =>
+    set((state) => ({
+      result,
+      marketSyminfo: result?.syminfo ?? state.marketSyminfo ?? null,
+    })),
   applyRealtimeSnapshot: (snapshot) =>
     set((state) => {
       const base = state.result ?? {
@@ -374,6 +380,7 @@ export const useAppStore = create<AppState>((set) => ({
           polylines: snapshot.polylines,
           linefills: snapshot.linefills,
         },
+        marketSyminfo: snapshot.syminfo ?? state.marketSyminfo ?? null,
       }
     }),
   applyRealtimeDelta: (delta) =>
@@ -427,6 +434,9 @@ export const useAppStore = create<AppState>((set) => ({
         },
       }
     }),
+
+  marketSyminfo: null,
+  setMarketSyminfo: (marketSyminfo) => set({ marketSyminfo }),
 
   realtimeSessionId: null,
   setRealtimeSessionId: (realtimeSessionId) => set({ realtimeSessionId }),

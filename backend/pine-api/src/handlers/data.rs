@@ -7,14 +7,24 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::backtest::build_syminfo;
 use super::common::{error_response, ErrorResponse};
-use crate::data::OhlcvResponse;
+use crate::data::{MarketTick, OhlcvResponse, SymbolMetadata};
 use crate::error::ApiError;
 use crate::state::AppState;
 use crate::runtime_provider::supported_timeframes_list;
 
 #[derive(Debug, Deserialize)]
 pub struct DataQuery {
+    #[serde(rename = "startTime")]
+    pub start_time: Option<i64>,
+    #[serde(rename = "endTime")]
+    pub end_time: Option<i64>,
+    pub limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MarketTicksQuery {
     #[serde(rename = "startTime")]
     pub start_time: Option<i64>,
     #[serde(rename = "endTime")]
@@ -30,6 +40,12 @@ pub struct SymbolsResponse {
 #[derive(Debug, Serialize)]
 pub struct TimeframesResponse {
     pub timeframes: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MarketTicksResponse {
+    pub symbol: String,
+    pub ticks: Vec<MarketTick>,
 }
 
 /// Get available symbols for the data provider
@@ -82,9 +98,29 @@ pub async fn get_data(
         })
         .collect();
 
+    let metadata = state.data_provider().get_symbol_metadata(&symbol).await.ok();
+    let metadata = metadata.or_else(|| SymbolMetadata::infer_from_bar_data(&bar_data));
+    let syminfo = metadata.as_ref().map(|meta| build_syminfo(&symbol, &timeframe, Some(meta)));
+
     Ok(Json(OhlcvResponse {
         symbol: symbol.clone(),
         timeframe: timeframe.clone(),
         bars: bar_data,
+        syminfo,
     }))
+}
+
+/// Get recent aggregated trades for realtime ticks
+pub async fn get_market_ticks(
+    State(state): State<AppState>,
+    Path(symbol): Path<String>,
+    Query(query): Query<MarketTicksQuery>,
+) -> Result<Json<MarketTicksResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let ticks = state
+        .data_provider()
+        .get_market_ticks(&symbol, query.start_time, query.end_time, query.limit)
+        .await
+        .map_err(|e| error_response(ApiError::from(e)))?;
+
+    Ok(Json(MarketTicksResponse { symbol, ticks }))
 }

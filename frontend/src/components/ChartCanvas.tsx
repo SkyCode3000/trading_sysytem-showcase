@@ -1,40 +1,22 @@
 ﻿import {
   BarSeries,
   CandlestickSeries,
-  ColorType,
   HistogramSeries,
   LineSeries,
-  LineStyle,
-  createChart,
   createSeriesMarkers,
-  type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type ISeriesPrimitiveBase,
   type LineData,
-  type LineWidth,
   type SeriesAttachedParameter,
   type Time,
   type UTCTimestamp,
   type WhitespaceData,
 } from 'lightweight-charts'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { TV_THEME, TV_THEME_FONT } from '../chart/theme'
+import { useEffect, useMemo, useRef } from 'react'
+import { TV_THEME } from '../chart/theme'
 import type { BacktestResult, OhlcvBar } from '../store/appStore'
-import type {
-  BarPlot,
-  BoxObject,
-  CandlePlot,
-  LabelObject,
-  LineFillObject,
-  LineObject,
-  PlotDef,
-  PlotStyle,
-  PolylineObject,
-  ScriptMetadata,
-  Syminfo,
-  TableObject,
-} from '../lib/api'
+import type { LineFillObject, ScriptMetadata, Syminfo } from '../lib/api'
 import {
   colorFromRgba,
   normalizeOffsetToBars,
@@ -74,186 +56,23 @@ import {
 } from './chartCanvas/objects'
 import { PlotMarkersPrimitive } from './chartCanvas/markers'
 import { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './chartCanvas/gridLines'
-
-type SafeResult = {
-  trades: { entryBar: number; exitBar: number; entryPrice: number; exitPrice: number }[]
-  plots: Record<string, (number | null)[]>
-  plotColors: Record<string, (number | null)[]>
-  plotDefinitions: PlotDef[]
-  hlines: { price: number; title: string; color: number; linestyle: PlotStyle; linewidth: number }[]
-  fills: { plot1_id: string; plot2_id: string; color: number }[]
-  bgcolors: (number | null)[]
-  barcolors: (number | null)[]
-  plotCandles: CandlePlot[]
-  plotBars: BarPlot[]
-  lines: LineObject[]
-  labels: LabelObject[]
-  boxes: BoxObject[]
-  tables: TableObject[]
-  polylines: PolylineObject[]
-  linefills: LineFillObject[]
-}
-
-type OverlaySplit<T> = {
-  main: T[]
-  indicator: T[]
-}
-
-const DEFAULT_SAFE_RESULT: SafeResult = {
-  trades: [],
-  plots: {},
-  plotColors: {},
-  plotDefinitions: [],
-  hlines: [],
-  fills: [],
-  bgcolors: [],
-  barcolors: [],
-  plotCandles: [],
-  plotBars: [],
-  lines: [],
-  labels: [],
-  boxes: [],
-  tables: [],
-  polylines: [],
-  linefills: [],
-}
-
-type SeriesPriceFormat = {
-  minMove: number
-  precision: number
-}
-
-const normalizePrecision = (precision: number) => {
-  if (!Number.isFinite(precision)) return 0
-  const rounded = Math.round(precision)
-  if (rounded < 0) return 0
-  return Math.min(rounded, 10)
-}
-
-const precisionFromPricescale = (pricescale: number) => {
-  if (!Number.isFinite(pricescale) || pricescale <= 0) return null
-  const log10 = Math.log10(pricescale)
-  if (!Number.isFinite(log10)) return null
-  const rounded = Math.round(log10)
-  const pow = Math.pow(10, rounded)
-  if (!Number.isFinite(pow) || Math.abs(pow - pricescale) > 1e-6) return null
-  return normalizePrecision(rounded)
-}
-
-const precisionFromMinMove = (minMove: number) => {
-  if (!Number.isFinite(minMove) || minMove <= 0) return null
-  const fixed = minMove.toFixed(12)
-  const trimmed = fixed.replace(/0+$/, '').replace(/\.$/, '')
-  const dot = trimmed.indexOf('.')
-  if (dot === -1) return 0
-  return normalizePrecision(trimmed.length - dot - 1)
-}
-
-const resolveSyminfoPriceFormat = (syminfo?: Syminfo | null): SeriesPriceFormat | null => {
-  if (!syminfo) return null
-  const pricescale = syminfo.pricescale ?? null
-  const minmove = syminfo.minmove ?? null
-  if (Number.isFinite(pricescale) && Number.isFinite(minmove) && pricescale && minmove) {
-    const minMove = minmove / pricescale
-    if (Number.isFinite(minMove) && minMove > 0) {
-      const precision =
-        precisionFromPricescale(pricescale) ?? precisionFromMinMove(minMove) ?? 2
-      return { minMove, precision }
-    }
-  }
-  const mintick = syminfo.mintick ?? null
-  if (Number.isFinite(mintick) && mintick && mintick > 0) {
-    const precision = precisionFromMinMove(mintick) ?? 2
-    return { minMove: mintick, precision }
-  }
-  return null
-}
-
-const resolvePlotPriceFormat = (
-  plot: PlotDef,
-  paneIndex: number,
-  mainFormat: SeriesPriceFormat | null
-): SeriesPriceFormat | null => {
-  if (paneIndex === 0) return mainFormat
-  if (plot.precision === null || plot.precision === undefined) return null
-  const precision = normalizePrecision(plot.precision)
-  const minMove = Math.pow(10, -precision)
-  return { minMove, precision }
-}
-
-const buildPriceFormatOptions = (format: SeriesPriceFormat | null) =>
-  format
-    ? {
-        priceFormat: {
-          type: 'price',
-          minMove: format.minMove,
-          precision: format.precision,
-        },
-      }
-    : {}
-
-const roundToStep = (value: number, step: number) => {
-  if (!Number.isFinite(step) || step <= 0) return value
-  const rounded = Math.round(value / step) * step
-  return Math.abs(rounded) < 1e-12 ? 0 : rounded
-}
-
-const formatPriceValue = (value: number, format: SeriesPriceFormat | null) => {
-  if (!Number.isFinite(value)) return String(value)
-  if (!format) return value.toString()
-  const rounded = roundToStep(value, format.minMove)
-  return rounded.toFixed(format.precision)
-}
-
-const splitByOverlay = <T extends { force_overlay?: boolean }>(
-  items: T[],
-  overlayEnabled: boolean
-): OverlaySplit<T> => {
-  const main: T[] = []
-  const indicator: T[] = []
-  for (const item of items) {
-    if (overlayEnabled || item.force_overlay) {
-      main.push(item)
-    } else {
-      indicator.push(item)
-    }
-  }
-  return { main, indicator }
-}
-
-const splitLinesByPane = (lines: LineObject[], overlayEnabled: boolean) => {
-  const main: LineObject[] = []
-  const indicator: LineObject[] = []
-  const linePane = new Map<number, 'main' | 'indicator'>()
-  for (const line of lines) {
-    const isMain = overlayEnabled || line.force_overlay
-    linePane.set(line.id, isMain ? 'main' : 'indicator')
-    if (isMain) {
-      main.push(line)
-    } else {
-      indicator.push(line)
-    }
-  }
-  return { main, indicator, linePane }
-}
-
-const resolvePaneStretch = (
-  paneProportions: PaneProportions | undefined,
-  hasIndicatorPane: boolean,
-  hasVolumePane: boolean
-) => {
-  if (paneProportions && hasIndicatorPane) {
-    const total = 1000
-    return {
-      mainStretch: Math.max(1, Math.round(paneProportions.main * total)),
-      indicatorStretch: Math.max(1, Math.round(paneProportions.indicator * total)),
-    }
-  }
-
-  const mainStretch = hasIndicatorPane ? (hasVolumePane ? 5 : 6) : hasVolumePane ? 9 : 10
-  const indicatorStretch = hasVolumePane ? 3 : 4
-  return { mainStretch, indicatorStretch }
-}
+import { buildSafeResult } from './chartCanvas/safeResult'
+import {
+  buildPriceFormatOptions,
+  formatPriceValue,
+  mergeSyminfo,
+  resolveMainPriceFormat,
+  resolvePlotPriceFormat,
+} from './chartCanvas/priceFormat'
+import {
+  resolvePaneStretch,
+  splitByOverlay,
+  splitLinesByPane,
+  type PaneProportions,
+} from './chartCanvas/panes'
+import { buildStructureKey } from './chartCanvas/structureKey'
+import { buildChartOptions } from './chartCanvas/chartOptions'
+import { useChartInstance } from './chartCanvas/useChartInstance'
 
 type HistoryRequest = {
   earliestTime: number
@@ -275,16 +94,35 @@ type ChartPriceRanges = {
   indicator?: { min: number; max: number }
 }
 
-type PaneProportions = {
-  main: number
-  indicator: number
-}
-
 type ChartPrimitive = ISeriesPrimitiveBase<SeriesAttachedParameter<Time>>
+type LogicalRange = { from: number; to: number }
+type PriceLineHandle = ReturnType<ISeriesApi<any, any, any>['createPriceLine']>
+
+type PlotSeriesState =
+  | { kind: 'histogram'; series: ISeriesApi<any, any, any> }
+  | {
+      kind: 'area'
+      fillSeries: ISeriesApi<any, any, any>
+      lineSeries: ISeriesApi<any, any, any>
+    }
+  | { kind: 'line'; series: ISeriesApi<any, any, any> }
+
+type ChartStructure = {
+  candleSeries: ISeriesApi<any, any, any>
+  volumeSeries: ISeriesApi<any, any, any> | null
+  indicatorSeries: ISeriesApi<any, any, any> | null
+  indicatorPaneIndex: number
+  volumePaneIndex: number | null
+  plotSeries: Map<string, PlotSeriesState>
+  plotBars: Map<string, ISeriesApi<any, any, any>>
+  plotCandles: Map<string, ISeriesApi<any, any, any>>
+  fillSeries: Map<string, ISeriesApi<any, any, any>>
+}
 
 type ChartCanvasProps = {
   bars: OhlcvBar[]
   result: BacktestResult | null
+  marketSyminfo?: Syminfo | null
   scriptMetadata: ScriptMetadata | null
   contextKey?: string
   viewRange?: ChartViewRange
@@ -307,6 +145,7 @@ type ChartCanvasProps = {
 export default function ChartCanvas({
   bars,
   result,
+  marketSyminfo,
   scriptMetadata,
   contextKey = '',
   viewRange,
@@ -325,28 +164,38 @@ export default function ChartCanvas({
   onRequestMoreHistory,
   onReady,
 }: ChartCanvasProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<any, any, any>[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const primitivesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; primitive: ChartPrimitive }>>([])
-  const [chartReady, setChartReady] = useState(false)
+  const structureRef = useRef<ChartStructure | null>(null)
+  const structureKeyRef = useRef<string | null>(null)
+  const persistedRangeRef = useRef<LogicalRange | null>(null)
+  const autoScrollRef = useRef(true)
+  const barsRef = useRef<OhlcvBar[]>(bars)
+  const needsRangeRestoreRef = useRef(false)
+  const priceLinesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>>(
+    []
+  )
   const historyLoadingRef = useRef(false)
   const pendingRangeRef = useRef<{ from: number; to: number; shift: number } | null>(null)
   const lastHistoryTimeRef = useRef<number | null>(null)
+  const lastBarTimeRef = useRef<number | null>(null)
   const shouldFitRef = useRef(true)
   const prevContextRef = useRef(contextKey)
   const readyNotifiedRef = useRef(false)
 
-  const safeResult = useMemo(() => result ?? DEFAULT_SAFE_RESULT, [result])
-  const syminfo = result?.syminfo ?? null
-  const mainPriceFormat = useMemo(() => resolveSyminfoPriceFormat(syminfo), [syminfo])
+  const safeResult = useMemo(() => buildSafeResult(result), [result])
+  const syminfo = useMemo(
+    () => mergeSyminfo(result?.syminfo ?? null, marketSyminfo ?? null),
+    [result?.syminfo, marketSyminfo]
+  )
+  const mainPriceFormat = useMemo(() => resolveMainPriceFormat(syminfo, bars), [syminfo, bars])
   const priceLabelFormatter = useMemo(
     () => (value: number) => formatPriceValue(value, mainPriceFormat),
     [mainPriceFormat]
   )
   const hasData = bars.length > 0
-  const effectiveBarSpacing = viewRange?.barSpacing ?? 8
+  const effectiveBarSpacing = viewRange?.barSpacing ?? 6
   const normalizedLeftOffset = normalizeOffsetToBars(viewRange?.leftOffset, effectiveBarSpacing)
   const normalizedRightOffset = normalizeOffsetToBars(viewRange?.rightOffset, effectiveBarSpacing)
   const normalizedPriceScaleMargins = normalizeScaleMargins(priceScaleMargins)
@@ -369,83 +218,31 @@ export default function ChartCanvas({
   )
   const showScales = !hideLabels
   const barIndexOffsetValue = Number.isFinite(barIndexOffset) ? (barIndexOffset as number) : 0
+  const structureKey = useMemo(
+    () =>
+      buildStructureKey({
+        safeResult,
+        scriptMetadata,
+        showVolume,
+        paneProportions,
+      }),
+    [safeResult, scriptMetadata, showVolume, paneProportions]
+  )
 
   const chartOptions = useMemo(
-    () => ({
-      layout: {
-        background: {
-          type: ColorType.VerticalGradient,
-          topColor: TV_THEME.backgroundTop,
-          bottomColor: TV_THEME.backgroundBottom,
-        },
-        textColor: TV_THEME.text,
-        fontFamily: TV_THEME_FONT,
-        panes: {
-          separatorColor: TV_THEME.grid,
-          separatorHoverColor: 'transparent',
-        },
-      },
-      localization: {
-        locale: 'en-US',
-      },
-      grid: {
-        vertLines: hideGrid
-          ? { color: 'transparent', visible: false }
-          : useCustomVertGrid
-            ? { color: TV_THEME.grid, visible: false }
-            : { color: TV_THEME.grid },
-        horzLines: hideGrid
-          ? { color: 'transparent', visible: false }
-          : useCustomHorzGrid
-            ? { color: TV_THEME.grid, visible: false }
-            : { color: TV_THEME.grid },
-      },
-      crosshair: {
-        mode: 0,
-        vertLine: {
-          color: TV_THEME.crosshair,
-          width: 1 as LineWidth,
-          style: LineStyle.Dashed,
-        },
-        horzLine: {
-          color: TV_THEME.crosshair,
-          width: 1 as LineWidth,
-          style: LineStyle.Dashed,
-        },
-      },
-      rightPriceScale: {
-        borderColor: TV_THEME.axisBorder,
-        textColor: hideLabels ? 'transparent' : TV_THEME.text,
-        visible: showScales,
-        borderVisible: showScales,
-        ticksVisible: showScales,
-        minimumWidth:
-          priceScaleWidth && Number.isFinite(priceScaleWidth) && priceScaleWidth > 0
-            ? Math.round(priceScaleWidth)
-            : 0,
-        ...(normalizedPriceScaleMargins ? { scaleMargins: normalizedPriceScaleMargins } : {}),
-      },
-      timeScale: {
-        borderColor: TV_THEME.axisBorder,
-        visible: showScales,
-        timeVisible: showScales,
-        secondsVisible: false,
+    () =>
+      buildChartOptions({
+        hideLabels,
+        hideGrid,
+        showScales,
+        useCustomVertGrid,
+        useCustomHorzGrid,
+        priceScaleWidth,
+        priceScaleMargins: normalizedPriceScaleMargins ?? null,
         rightOffset: effectiveRightOffset,
         barSpacing: effectiveBarSpacing,
-        minBarSpacing: 4,
-      },
-      handleScroll: {
-        mouseWheel: true,
-        pressedMouseMove: true,
-        horzTouchDrag: true,
-        vertTouchDrag: true,
-      },
-      handleScale: {
-        mouseWheel: true,
-        pinch: true,
-        axisPressedMouseMove: true,
-      },
-    }),
+        minBarSpacing: 0.05,
+      }),
     [
       effectiveBarSpacing,
       effectiveRightOffset,
@@ -458,45 +255,11 @@ export default function ChartCanvas({
       showScales,
     ]
   )
+  const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
 
   useEffect(() => {
-    if (!containerRef.current) return
-
-    let chart: IChartApi | null = null
-    const initChart = (width: number, height: number) => {
-      if (width === 0 || height === 0) return
-      if (!chart && containerRef.current) {
-        chart = createChart(containerRef.current, {
-          ...chartOptions,
-          width,
-          height,
-        })
-        chartRef.current = chart
-        setChartReady(true)
-      } else if (chart) {
-        chart.applyOptions({ width, height })
-      }
-    }
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry) return
-      const { width, height } = entry.contentRect
-      initChart(width, height)
-    })
-    resizeObserver.observe(containerRef.current)
-    const initialRect = containerRef.current.getBoundingClientRect()
-    initChart(initialRect.width, initialRect.height)
-
-    return () => {
-      resizeObserver.disconnect()
-      if (chart) {
-        chart.remove()
-        chartRef.current = null
-        setChartReady(false)
-      }
-    }
-  }, [chartOptions])
+    barsRef.current = bars
+  }, [bars])
 
   useEffect(() => {
     if (prevContextRef.current !== contextKey) {
@@ -504,34 +267,292 @@ export default function ChartCanvas({
       prevContextRef.current = contextKey
       pendingRangeRef.current = null
       lastHistoryTimeRef.current = null
+      lastBarTimeRef.current = null
       readyNotifiedRef.current = false
+      structureKeyRef.current = null
+      structureRef.current = null
+      persistedRangeRef.current = null
+      needsRangeRestoreRef.current = false
     }
   }, [contextKey])
 
   useEffect(() => {
     const chart = chartRef.current
+    if (!chart || !chartReady || viewRange) return
+    const timeScale = chart.timeScale()
+    const handleRangeChange = (range: LogicalRange | null) => {
+      if (!range) return
+      if (!Number.isFinite(range.from) || !Number.isFinite(range.to)) return
+      persistedRangeRef.current = { from: range.from, to: range.to }
+      const lastIndex = barsRef.current.length - 1
+      if (lastIndex >= 0) {
+        autoScrollRef.current = range.to >= lastIndex - 1
+      } else {
+        autoScrollRef.current = true
+      }
+    }
+    timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
+    return () => timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
+  }, [chartReady, viewRange])
+
+  useEffect(() => {
+    const chart = chartRef.current
     if (!chart || !chartReady) return
+    const latestBarTime = bars[bars.length - 1]?.time ?? null
+    const prevBarTime = lastBarTimeRef.current
+    const newBarAdded =
+      latestBarTime !== null && prevBarTime !== null && latestBarTime > prevBarTime
+
+    const clearChart = () => {
+      primitivesRef.current.forEach(({ series, primitive }) => {
+        series.detachPrimitive(primitive)
+      })
+      primitivesRef.current = []
+
+      if (markersRef.current) {
+        markersRef.current.detach()
+        markersRef.current = null
+      }
+
+      priceLinesRef.current.forEach(({ series, line }) => {
+        series.removePriceLine(line)
+      })
+      priceLinesRef.current = []
+
+      seriesRef.current.forEach((series) => chart.removeSeries(series))
+      seriesRef.current = []
+
+      const panes = chart.panes()
+      for (let i = panes.length - 1; i >= 1; i -= 1) {
+        chart.removePane(i)
+      }
+    }
+
+    if (!hasData) {
+      clearChart()
+      structureRef.current = null
+      structureKeyRef.current = null
+      return
+    }
+
+    if (structureKeyRef.current !== structureKey) {
+      if (!viewRange) {
+        const currentRange = chart.timeScale().getVisibleLogicalRange()
+        if (currentRange && Number.isFinite(currentRange.from) && Number.isFinite(currentRange.to)) {
+          persistedRangeRef.current = { from: currentRange.from, to: currentRange.to }
+        }
+      }
+
+      clearChart()
+
+      const mainPane = chart.panes()[0]
+      const hasIndicatorPane = Boolean(scriptMetadata && !scriptMetadata.overlay)
+      const hasVolumePane = showVolume
+      const { mainStretch, indicatorStretch } = resolvePaneStretch(
+        paneProportions,
+        hasIndicatorPane,
+        hasVolumePane
+      )
+      mainPane.setStretchFactor(mainStretch)
+
+      let indicatorPaneIndex = 0
+      if (hasIndicatorPane) {
+        const indicatorPane = chart.addPane()
+        indicatorPane.setStretchFactor(indicatorStretch)
+        indicatorPaneIndex = indicatorPane.paneIndex()
+      }
+
+      let volumePaneIndex: number | null = null
+      if (hasVolumePane) {
+        const volumePane = chart.addPane()
+        volumePane.setStretchFactor(1)
+        volumePaneIndex = volumePane.paneIndex()
+      }
+
+      const candleSeries = chart.addSeries(
+        CandlestickSeries,
+        {
+          upColor: TV_THEME.up,
+          downColor: TV_THEME.down,
+          wickUpColor: TV_THEME.up,
+          wickDownColor: TV_THEME.down,
+          borderUpColor: TV_THEME.up,
+          borderDownColor: TV_THEME.down,
+        },
+        0
+      )
+      seriesRef.current.push(candleSeries)
+
+      let volumeSeries: ISeriesApi<any, any, any> | null = null
+      if (volumePaneIndex !== null) {
+        volumeSeries = chart.addSeries(
+          HistogramSeries,
+          {
+            priceScaleId: 'volume',
+            base: 0,
+            priceLineVisible: false,
+            lastValueVisible: false,
+          },
+          volumePaneIndex
+        )
+        seriesRef.current.push(volumeSeries)
+      }
+
+      const plotSeries = new Map<string, PlotSeriesState>()
+      const plotDefs = safeResult.plotDefinitions || []
+      let indicatorSeries: ISeriesApi<any, any, any> | null = null
+
+      plotDefs.forEach((plot) => {
+        const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+        const plotPriceFormat = resolvePlotPriceFormat(plot, targetPaneIndex, mainPriceFormat)
+        const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
+
+        if (isHistogramPlot(plot.plot_type)) {
+          const barWidth = resolveHistogramBarWidth(
+            plot.plot_type,
+            plot.linewidth,
+            effectiveBarSpacing
+          )
+          const series = chart.addCustomSeries(
+            new HistogramBarsView(),
+            {
+              color: TV_THEME.text,
+              baseValue: plot.histbase ?? 0,
+              barWidth,
+              ...plotPriceFormatOptions,
+            } as HistogramSeriesOptions,
+            targetPaneIndex
+          )
+          seriesRef.current.push(series)
+          plotSeries.set(plot.id, { kind: 'histogram', series })
+          if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+            indicatorSeries = series
+          }
+          return
+        }
+
+        if (isAreaPlot(plot.plot_type)) {
+          const fillSeries = chart.addCustomSeries(
+            new FillBandView(),
+            { color: TV_THEME.text, fillMode: 'gradient', ...plotPriceFormatOptions },
+            targetPaneIndex
+          )
+          seriesRef.current.push(fillSeries)
+
+          const lineSeries = chart.addSeries(
+            LineSeries,
+            {
+              color: TV_THEME.text,
+              lineWidth: toLineWidth(plot.linewidth),
+              lineStyle: resolveLineStyle(plot.style),
+              lineType: resolveLineType(plot.plot_type),
+              ...plotPriceFormatOptions,
+            },
+            targetPaneIndex
+          )
+          seriesRef.current.push(lineSeries)
+          plotSeries.set(plot.id, { kind: 'area', fillSeries, lineSeries })
+          if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+            indicatorSeries = lineSeries
+          }
+          return
+        }
+
+        const series = chart.addSeries(
+          LineSeries,
+          {
+            color: TV_THEME.text,
+            lineWidth: toLineWidth(plot.linewidth),
+            lineStyle: resolveLineStyle(plot.style),
+            lineType: resolveLineType(plot.plot_type),
+            lineVisible: lineVisibleForPlot(plot.plot_type),
+            pointMarkersVisible: false,
+            ...plotPriceFormatOptions,
+          },
+          targetPaneIndex
+        )
+        seriesRef.current.push(series)
+        plotSeries.set(plot.id, { kind: 'line', series })
+        if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+          indicatorSeries = series
+        }
+      })
+
+      const plotBars = new Map<string, ISeriesApi<any, any, any>>()
+      safeResult.plotBars.forEach((plot) => {
+        const series = chart.addSeries(
+          BarSeries,
+          {
+            priceLineVisible: false,
+            lastValueVisible: false,
+          },
+          0
+        )
+        seriesRef.current.push(series)
+        plotBars.set(plot.id, series)
+      })
+
+      const plotCandles = new Map<string, ISeriesApi<any, any, any>>()
+      safeResult.plotCandles.forEach((plot) => {
+        const series = chart.addSeries(
+          CandlestickSeries,
+          {
+            priceLineVisible: false,
+            lastValueVisible: false,
+          },
+          0
+        )
+        seriesRef.current.push(series)
+        plotCandles.set(plot.id, series)
+      })
+
+      const fillSeries = new Map<string, ISeriesApi<any, any, any>>()
+      const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
+      safeResult.fills.forEach((fill) => {
+        const plot1 = plotDefMap.get(fill.plot1_id)
+        if (!plot1) return
+        const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+        const fillPriceFormat = resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
+        const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
+        const series = chart.addCustomSeries(
+          new FillBandView(),
+          { color: TV_THEME.text, fillMode: 'solid', ...fillPriceFormatOptions },
+          targetPaneIndex
+        )
+        seriesRef.current.push(series)
+        fillSeries.set(`${fill.plot1_id}:${fill.plot2_id}`, series)
+      })
+
+      structureRef.current = {
+        candleSeries,
+        volumeSeries,
+        indicatorSeries,
+        indicatorPaneIndex,
+        volumePaneIndex,
+        plotSeries,
+        plotBars,
+        plotCandles,
+        fillSeries,
+      }
+      structureKeyRef.current = structureKey
+      needsRangeRestoreRef.current = true
+    }
+
+    const structure = structureRef.current
+    if (!structure) return
 
     primitivesRef.current.forEach(({ series, primitive }) => {
       series.detachPrimitive(primitive)
     })
     primitivesRef.current = []
-
-    seriesRef.current.forEach((series) => chart.removeSeries(series))
-    seriesRef.current = []
     if (markersRef.current) {
       markersRef.current.detach()
       markersRef.current = null
     }
-
-    const panes = chart.panes()
-    for (let i = panes.length - 1; i >= 1; i -= 1) {
-      chart.removePane(i)
-    }
-
-    if (!hasData) {
-      return
-    }
+    priceLinesRef.current.forEach(({ series, line }) => {
+      series.removePriceLine(line)
+    })
+    priceLinesRef.current = []
 
     const mainPriceFormatOptions = buildPriceFormatOptions(mainPriceFormat)
     const gridLinesAttached = { main: false, indicator: false, volume: false }
@@ -558,72 +579,34 @@ export default function ChartCanvas({
       priceGridLinesAttached[pane] = true
     }
 
-    const mainPane = chart.panes()[0]
-    const hasIndicatorPane = Boolean(scriptMetadata && !scriptMetadata.overlay)
-    const hasVolumePane = showVolume
-    const { mainStretch, indicatorStretch } = resolvePaneStretch(
-      paneProportions,
-      hasIndicatorPane,
-      hasVolumePane
-    )
-    mainPane.setStretchFactor(mainStretch)
-
-    let indicatorPaneIndex = 0
-    let indicatorSeries: ISeriesApi<any, any, any> | null = null
-    if (hasIndicatorPane) {
-      const indicatorPane = chart.addPane()
-      indicatorPane.setStretchFactor(indicatorStretch)
-      indicatorPaneIndex = indicatorPane.paneIndex()
-    }
-
-    let volumePaneIndex: number | null = null
-    let volumeSeries: ISeriesApi<any, any, any> | null = null
-    if (hasVolumePane) {
-      const volumePane = chart.addPane()
-      volumePane.setStretchFactor(1)
-      volumePaneIndex = volumePane.paneIndex()
-    }
-
     const showSeriesLabels = !hideLabels
-    const candleSeries = chart.addSeries(
-      CandlestickSeries,
-      {
-        upColor: TV_THEME.up,
-        downColor: TV_THEME.down,
-        wickUpColor: TV_THEME.up,
-        wickDownColor: TV_THEME.down,
-        borderUpColor: TV_THEME.up,
-        borderDownColor: TV_THEME.down,
-        priceLineVisible: showSeriesLabels,
-        lastValueVisible: showSeriesLabels,
-        ...mainPriceFormatOptions,
-      },
-      0
-    )
-    candleSeries.setData(buildCandles(bars, safeResult.barcolors))
-    seriesRef.current.push(candleSeries)
-    attachGridLines(candleSeries, 'main')
-    attachPriceGridLines(candleSeries, 'main', priceTicks)
+    structure.candleSeries.applyOptions({
+      upColor: TV_THEME.up,
+      downColor: TV_THEME.down,
+      wickUpColor: TV_THEME.up,
+      wickDownColor: TV_THEME.down,
+      borderUpColor: TV_THEME.up,
+      borderDownColor: TV_THEME.down,
+      priceLineVisible: showSeriesLabels,
+      lastValueVisible: showSeriesLabels,
+      ...mainPriceFormatOptions,
+    })
+    structure.candleSeries.setData(buildCandles(bars, safeResult.barcolors))
+    attachGridLines(structure.candleSeries, 'main')
+    attachPriceGridLines(structure.candleSeries, 'main', priceTicks)
 
-    if (volumePaneIndex !== null) {
-      volumeSeries = chart.addSeries(
-        HistogramSeries,
-        {
-          priceScaleId: 'volume',
-          base: 0,
-          priceLineVisible: false,
-          lastValueVisible: showSeriesLabels,
-        },
-        volumePaneIndex
-      )
-      volumeSeries.setData(buildVolume(bars))
-      const volumeScale = chart.priceScale('volume', volumePaneIndex)
+    if (structure.volumeSeries && structure.volumePaneIndex !== null) {
+      structure.volumeSeries.applyOptions({
+        priceLineVisible: false,
+        lastValueVisible: showSeriesLabels,
+      })
+      structure.volumeSeries.setData(buildVolume(bars))
+      const volumeScale = chart.priceScale('volume', structure.volumePaneIndex)
       volumeScale.applyOptions({
         scaleMargins: { top: 0.1, bottom: 0 },
         visible: false,
       })
-      seriesRef.current.push(volumeSeries)
-      attachGridLines(volumeSeries, 'volume')
+      attachGridLines(structure.volumeSeries, 'volume')
     }
 
     const plotDefs = safeResult.plotDefinitions || []
@@ -631,51 +614,57 @@ export default function ChartCanvas({
     const plotColorsMap = safeResult.plotColors || {}
     const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
     const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
+    let indicatorSeries = structure.indicatorSeries
 
     plotDefs.forEach((plot, index) => {
       const values = plotValues[plot.id]
       if (!values) return
 
+      const seriesState = structure.plotSeries.get(plot.id)
+      if (!seriesState) return
+
       const colors = plotColorsMap[plot.id]
       const paletteIndex = plotIndexById.get(plot.id) ?? index
       const { data, color } = normalizePlotSeries(plot, values, bars, paletteIndex, colors)
-      const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+      const targetPaneIndex =
+        plot.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
       const plotPriceFormat = resolvePlotPriceFormat(plot, targetPaneIndex, mainPriceFormat)
       const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
 
-      if (isHistogramPlot(plot.plot_type)) {
+      if (seriesState.kind === 'histogram') {
         const baseValue = plot.histbase ?? 0
         const barWidth = resolveHistogramBarWidth(
           plot.plot_type,
           plot.linewidth,
           effectiveBarSpacing
         )
-        const series = chart.addCustomSeries(
-          new HistogramBarsView(),
-          {
-            color,
-            baseValue,
-            barWidth,
-            ...plotPriceFormatOptions,
-          } as HistogramSeriesOptions,
-          targetPaneIndex
-        )
+        seriesState.series.applyOptions({
+          color,
+          baseValue,
+          barWidth,
+          ...plotPriceFormatOptions,
+        } as HistogramSeriesOptions)
         const histData: HistogramBarData[] = data.map((point) =>
           point.value === undefined
             ? { time: point.time }
             : { time: point.time, value: point.value, color: point.color ?? color }
         )
-        series.setData(histData)
-        seriesRef.current.push(series)
-        if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
-          indicatorSeries = series
-          attachGridLines(series, 'indicator')
-          attachPriceGridLines(series, 'indicator', indicatorPriceTicks)
+        seriesState.series.setData(histData)
+        if (
+          structure.indicatorPaneIndex !== 0 &&
+          targetPaneIndex === structure.indicatorPaneIndex &&
+          !indicatorSeries
+        ) {
+          indicatorSeries = seriesState.series
+        }
+        if (indicatorSeries === seriesState.series) {
+          attachGridLines(seriesState.series, 'indicator')
+          attachPriceGridLines(seriesState.series, 'indicator', indicatorPriceTicks)
         }
         return
       }
 
-      if (isAreaPlot(plot.plot_type)) {
+      if (seriesState.kind === 'area') {
         const baseValue = plot.histbase ?? 0
         const fillData: FillBandData[] = data.map((point) =>
           point.value === undefined
@@ -686,56 +675,53 @@ export default function ChartCanvas({
                 lower: baseValue,
               }
         )
-
-        const fillSeries = chart.addCustomSeries(
-          new FillBandView(),
-          { color, fillMode: 'gradient', ...plotPriceFormatOptions },
-          targetPaneIndex
+        seriesState.fillSeries.applyOptions({
+          color,
+          fillMode: 'gradient',
+          ...plotPriceFormatOptions,
+        })
+        seriesState.fillSeries.setData(fillData)
+        seriesState.lineSeries.applyOptions({
+          color,
+          lineWidth: toLineWidth(plot.linewidth),
+          lineStyle: resolveLineStyle(plot.style),
+          lineType: resolveLineType(plot.plot_type),
+          priceLineVisible: plot.trackprice && showSeriesLabels,
+          lastValueVisible: showSeriesLabels,
+          ...plotPriceFormatOptions,
+        })
+        seriesState.lineSeries.setData(
+          data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>
         )
-        fillSeries.setData(fillData)
-        seriesRef.current.push(fillSeries)
-
-        const lineSeries = chart.addSeries(
-          LineSeries,
-          {
-            color,
-            lineWidth: toLineWidth(plot.linewidth),
-            lineStyle: resolveLineStyle(plot.style),
-            lineType: resolveLineType(plot.plot_type),
-            priceLineVisible: plot.trackprice && showSeriesLabels,
-            lastValueVisible: showSeriesLabels,
-            ...plotPriceFormatOptions,
-          },
-          targetPaneIndex
-        )
-        lineSeries.setData(data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
-        seriesRef.current.push(lineSeries)
-        if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
-          indicatorSeries = lineSeries
-          attachGridLines(lineSeries, 'indicator')
-          attachPriceGridLines(lineSeries, 'indicator', indicatorPriceTicks)
+        if (
+          structure.indicatorPaneIndex !== 0 &&
+          targetPaneIndex === structure.indicatorPaneIndex &&
+          !indicatorSeries
+        ) {
+          indicatorSeries = seriesState.lineSeries
+        }
+        if (indicatorSeries === seriesState.lineSeries) {
+          attachGridLines(seriesState.lineSeries, 'indicator')
+          attachPriceGridLines(seriesState.lineSeries, 'indicator', indicatorPriceTicks)
         }
         return
       }
 
       const markerShape = markerShapeForPlot(plot.plot_type)
-      const series = chart.addSeries(
-        LineSeries,
-        {
-          color,
-          lineWidth: toLineWidth(plot.linewidth),
-          lineStyle: resolveLineStyle(plot.style),
-          lineType: resolveLineType(plot.plot_type),
-          lineVisible: lineVisibleForPlot(plot.plot_type),
-          priceLineVisible: plot.trackprice && showSeriesLabels,
-          lastValueVisible: showSeriesLabels,
-          pointMarkersVisible: false,
-          ...plotPriceFormatOptions,
-        },
-        targetPaneIndex
+      seriesState.series.applyOptions({
+        color,
+        lineWidth: toLineWidth(plot.linewidth),
+        lineStyle: resolveLineStyle(plot.style),
+        lineType: resolveLineType(plot.plot_type),
+        lineVisible: lineVisibleForPlot(plot.plot_type),
+        priceLineVisible: plot.trackprice && showSeriesLabels,
+        lastValueVisible: showSeriesLabels,
+        pointMarkersVisible: false,
+        ...plotPriceFormatOptions,
+      })
+      seriesState.series.setData(
+        data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>
       )
-      series.setData(data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
-      seriesRef.current.push(series)
       if (markerShape) {
         const markerSize = Math.max(4, Math.round(plot.linewidth * 2 + 2))
         const markers = data
@@ -751,16 +737,25 @@ export default function ChartCanvas({
           }))
         if (markers.length > 0) {
           const primitive = new PlotMarkersPrimitive(markers)
-          series.attachPrimitive(primitive)
-          primitivesRef.current.push({ series, primitive })
+          seriesState.series.attachPrimitive(primitive)
+          primitivesRef.current.push({ series: seriesState.series, primitive })
         }
       }
-      if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
-        indicatorSeries = series
-        attachGridLines(series, 'indicator')
-        attachPriceGridLines(series, 'indicator', indicatorPriceTicks)
+      if (
+        structure.indicatorPaneIndex !== 0 &&
+        targetPaneIndex === structure.indicatorPaneIndex &&
+        !indicatorSeries
+      ) {
+        indicatorSeries = seriesState.series
+      }
+      if (indicatorSeries === seriesState.series) {
+        attachGridLines(seriesState.series, 'indicator')
+        attachPriceGridLines(seriesState.series, 'indicator', indicatorPriceTicks)
       }
     })
+    if (!structure.indicatorSeries && indicatorSeries) {
+      structure.indicatorSeries = indicatorSeries
+    }
 
     safeResult.fills.forEach((fill) => {
       const plot1 = plotDefMap.get(fill.plot1_id)
@@ -770,10 +765,14 @@ export default function ChartCanvas({
 
       if (!plot1 || !plot2 || !values1 || !values2) return
 
+      const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
+      if (!fillSeries) return
+
       const aligned1 = alignPlotValues(plot1, values1, bars.length)
       const aligned2 = alignPlotValues(plot2, values2, bars.length)
       const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
-      const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
+      const targetPaneIndex =
+        plot1.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
       const fillPriceFormat = resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
       const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
 
@@ -790,19 +789,39 @@ export default function ChartCanvas({
         }
       })
 
-      const series = chart.addCustomSeries(
-        new FillBandView(),
-        { color: fillColor, fillMode: 'solid', ...fillPriceFormatOptions },
-        targetPaneIndex
-      )
-      series.setData(fillData)
-      seriesRef.current.push(series)
+      fillSeries.applyOptions({ color: fillColor, fillMode: 'solid', ...fillPriceFormatOptions })
+      fillSeries.setData(fillData)
     })
 
+    safeResult.plotBars.forEach((plot) => {
+      const series = structure.plotBars.get(plot.id)
+      if (!series) return
+      series.applyOptions({
+        priceLineVisible: false,
+        lastValueVisible: showSeriesLabels,
+        ...mainPriceFormatOptions,
+      })
+      series.setData(buildBarPlotData(bars, plot))
+    })
+
+    safeResult.plotCandles.forEach((plot) => {
+      const series = structure.plotCandles.get(plot.id)
+      if (!series) return
+      series.applyOptions({
+        priceLineVisible: false,
+        lastValueVisible: showSeriesLabels,
+        ...mainPriceFormatOptions,
+      })
+      series.setData(buildCandlePlotData(bars, plot))
+    })
+
+    const overlayEnabled = scriptMetadata?.overlay ?? true
     const hlineSeries =
-      hasIndicatorPane && !scriptMetadata?.overlay && indicatorSeries ? indicatorSeries : candleSeries
+      structure.indicatorPaneIndex !== 0 && !overlayEnabled && indicatorSeries
+        ? indicatorSeries
+        : structure.candleSeries
     safeResult.hlines.forEach((hline) => {
-      hlineSeries.createPriceLine({
+      const line = hlineSeries.createPriceLine({
         price: hline.price,
         color: colorFromRgba(hline.color) ?? TV_THEME.text,
         lineWidth: toLineWidth(hline.linewidth),
@@ -810,34 +829,7 @@ export default function ChartCanvas({
         axisLabelVisible: showSeriesLabels,
         title: showSeriesLabels ? hline.title : '',
       })
-    })
-
-    safeResult.plotBars.forEach((plot) => {
-      const series = chart.addSeries(
-        BarSeries,
-        {
-          priceLineVisible: false,
-          lastValueVisible: showSeriesLabels,
-          ...mainPriceFormatOptions,
-        },
-        0
-      )
-      series.setData(buildBarPlotData(bars, plot))
-      seriesRef.current.push(series)
-    })
-
-    safeResult.plotCandles.forEach((plot) => {
-      const series = chart.addSeries(
-        CandlestickSeries,
-        {
-          priceLineVisible: false,
-          lastValueVisible: showSeriesLabels,
-          ...mainPriceFormatOptions,
-        },
-        0
-      )
-      series.setData(buildCandlePlotData(bars, plot))
-      seriesRef.current.push(series)
+      priceLinesRef.current.push({ series: hlineSeries, line })
     })
 
     const markers = buildTradeMarkers(
@@ -847,10 +839,9 @@ export default function ChartCanvas({
       priceLabelFormatter
     )
     if (markers.length > 0) {
-      markersRef.current = createSeriesMarkers(candleSeries, markers)
+      markersRef.current = createSeriesMarkers(structure.candleSeries, markers)
     }
 
-    const overlayEnabled = scriptMetadata?.overlay ?? true
     const allLines = safeResult.lines ?? []
     const allLabels = safeResult.labels ?? []
     const allBoxes = safeResult.boxes ?? []
@@ -915,11 +906,11 @@ export default function ChartCanvas({
 
     if (hasPaneObjects(mainInput)) {
       const primitive = new PaneObjectsPrimitive(mainInput)
-      candleSeries.attachPrimitive(primitive)
-      primitivesRef.current.push({ series: candleSeries, primitive })
+      structure.candleSeries.attachPrimitive(primitive)
+      primitivesRef.current.push({ series: structure.candleSeries, primitive })
     }
 
-    if (!overlayEnabled && indicatorPaneIndex !== 0 && hasPaneObjects(indicatorInput)) {
+    if (!overlayEnabled && structure.indicatorPaneIndex !== 0 && hasPaneObjects(indicatorInput)) {
       let targetSeries: ISeriesApi<any, any, any> | null = indicatorSeries
       if (!targetSeries) {
         const range = collectPanePriceRange(indicatorInput)
@@ -932,7 +923,7 @@ export default function ChartCanvas({
             lastValueVisible: false,
             priceLineVisible: false,
           },
-          indicatorPaneIndex
+          structure.indicatorPaneIndex
         )
         const dummyData: Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = bars.map(
           (bar, index) => {
@@ -947,6 +938,7 @@ export default function ChartCanvas({
         attachGridLines(dummySeries, 'indicator')
         attachPriceGridLines(dummySeries, 'indicator', indicatorPriceTicks)
         targetSeries = dummySeries
+        structure.indicatorSeries = dummySeries
       }
       if (targetSeries) {
         const primitive = new PaneObjectsPrimitive(indicatorInput)
@@ -956,9 +948,7 @@ export default function ChartCanvas({
     }
 
     const hasViewRange =
-      viewRange &&
-      Number.isFinite(viewRange.from) &&
-      Number.isFinite(viewRange.to)
+      viewRange && Number.isFinite(viewRange.from) && Number.isFinite(viewRange.to)
     const hasMainRange =
       priceRanges?.main &&
       Number.isFinite(priceRanges.main.min) &&
@@ -978,16 +968,16 @@ export default function ChartCanvas({
         to: priceRanges!.main!.max,
       })
     }
-    if (hasIndicatorRange && indicatorPaneIndex !== 0) {
-      const indicatorScale = chart.priceScale('right', indicatorPaneIndex)
+    if (hasIndicatorRange && structure.indicatorPaneIndex !== 0) {
+      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
       indicatorScale.applyOptions({ autoScale: false })
       indicatorScale.setVisibleRange({
         from: priceRanges!.indicator!.min,
         to: priceRanges!.indicator!.max,
       })
     }
-    if (normalizedIndicatorScaleMargins && indicatorPaneIndex !== 0) {
-      const indicatorScale = chart.priceScale('right', indicatorPaneIndex)
+    if (normalizedIndicatorScaleMargins && structure.indicatorPaneIndex !== 0) {
+      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
       indicatorScale.applyOptions({ scaleMargins: normalizedIndicatorScaleMargins })
     }
 
@@ -1013,10 +1003,31 @@ export default function ChartCanvas({
         }
       }
       shouldFitRef.current = false
+    } else if (
+      needsRangeRestoreRef.current &&
+      persistedRangeRef.current &&
+      !pendingRangeRef.current
+    ) {
+      chart.timeScale().setVisibleLogicalRange(persistedRangeRef.current)
+      needsRangeRestoreRef.current = false
+      shouldFitRef.current = false
+    } else if (
+      persistedRangeRef.current &&
+      !pendingRangeRef.current &&
+      !autoScrollRef.current
+    ) {
+      chart.timeScale().setVisibleLogicalRange(persistedRangeRef.current)
+      shouldFitRef.current = false
     } else if (shouldFitRef.current && !pendingRangeRef.current) {
       chart.timeScale().fitContent()
       shouldFitRef.current = false
+    } else if (!pendingRangeRef.current && autoScrollRef.current && newBarAdded) {
+      const timeScale = chart.timeScale()
+      if (typeof timeScale.scrollToRealTime === 'function') {
+        timeScale.scrollToRealTime()
+      }
     }
+    lastBarTimeRef.current = latestBarTime
     if (hasData && !readyNotifiedRef.current) {
       readyNotifiedRef.current = true
       if (onReady) {
@@ -1041,6 +1052,7 @@ export default function ChartCanvas({
     effectiveBarSpacing,
     paneProportions,
     hideLabels,
+    hideGrid,
     normalizedLeftOffset,
     normalizedRightOffset,
     mainPriceFormat,
@@ -1049,8 +1061,8 @@ export default function ChartCanvas({
     useLogicalRange,
     viewRangeFromIndex,
     viewRangeToIndex,
+    structureKey,
   ])
-
   useEffect(() => {
     if (!onRequestMoreHistory) return
     const chart = chartRef.current

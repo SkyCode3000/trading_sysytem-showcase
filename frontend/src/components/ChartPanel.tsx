@@ -16,6 +16,7 @@ export default function ChartPanel() {
     symbol,
     timeframe,
     prependBars,
+    marketSyminfo,
     realtimeSessionId,
     applyRealtimeSnapshot,
   } = useAppStore()
@@ -48,6 +49,7 @@ export default function ChartPanel() {
     <ChartCanvas
       bars={bars}
       result={result}
+      marketSyminfo={marketSyminfo}
       scriptMetadata={scriptMetadata}
       contextKey={`${symbol}:${timeframe}`}
       onRequestMoreHistory={handleRequestMoreHistory}

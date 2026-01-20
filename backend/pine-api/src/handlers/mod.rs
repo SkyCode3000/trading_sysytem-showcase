@@ -18,6 +18,7 @@ mod data;
 mod gpu;
 mod strategy;
 mod render;
+mod paper_trade;
 
 // Re-export all handlers and types
 pub use common::*;
@@ -29,3 +30,4 @@ pub use data::*;
 pub use gpu::*;
 pub use strategy::*;
 pub use render::*;
+pub use paper_trade::*;

@@ -443,6 +443,7 @@ export interface DataResponse {
   symbol: string
   timeframe: string
   bars: BarData[]
+  syminfo?: Syminfo
 }
 
 export interface BarData {
@@ -451,6 +452,12 @@ export interface BarData {
   high: number
   low: number
   close: number
+  volume: number
+}
+
+export interface MarketTick {
+  time: number
+  price: number
   volume: number
 }
 
@@ -565,6 +572,22 @@ export const api = {
 
     const res = await client.get<DataResponse>(
       `/v1/data/${symbol}/${timeframe}?${params.toString()}`
+    )
+    return res.data
+  },
+
+  async getMarketTicks(
+    symbol: string,
+    startTime?: number,
+    endTime?: number,
+    limit?: number
+  ): Promise<{ symbol: string; ticks: MarketTick[] }> {
+    const params = new URLSearchParams()
+    if (startTime) params.set('startTime', startTime.toString())
+    if (endTime) params.set('endTime', endTime.toString())
+    if (limit) params.set('limit', limit.toString())
+    const res = await client.get<{ symbol: string; ticks: MarketTick[] }>(
+      `/v1/market/ticks/${symbol}?${params.toString()}`
     )
     return res.data
   },

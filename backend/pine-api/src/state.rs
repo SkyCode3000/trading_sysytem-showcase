@@ -13,6 +13,7 @@ use pine_runtime::RealtimeSnapshot;
 
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
 use crate::data::DataProvider;
+use crate::paper_trade::PaperTradeService;
 use crate::realtime_support::TickAggregator;
 use crate::storage::StrategyStorage;
 
@@ -85,6 +86,8 @@ struct AppStateInner {
     data_provider: DataProvider,
     /// Strategy storage
     strategy_storage: StrategyStorage,
+    /// Paper trading service
+    paper_trade: PaperTradeService,
     /// Compiler configuration (API-level)
     compiler_config: ApiCompilerConfig,
     /// Realtime configuration
@@ -108,6 +111,7 @@ impl AppState {
                 realtime_sessions: RwLock::new(HashMap::new()),
                 data_provider: DataProvider::new(),
                 strategy_storage: storage,
+                paper_trade: PaperTradeService::new(),
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
             }),
@@ -168,6 +172,11 @@ impl AppState {
     /// Get strategy storage
     pub fn strategy_storage(&self) -> &StrategyStorage {
         &self.inner.strategy_storage
+    }
+
+    /// Get paper trading service
+    pub fn paper_trade(&self) -> &PaperTradeService {
+        &self.inner.paper_trade
     }
 
     /// Get compiler configuration
