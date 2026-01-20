@@ -1,8 +1,8 @@
-﻿import { Play, Settings, Save, FolderOpen, Zap } from 'lucide-react'
+import { Play, Settings, Save, FolderOpen } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { api } from '../lib/api'
+import { runBacktest } from '../lib/backtestRunner'
 import { useMemo, useState, useEffect } from 'react'
-import GridOptimizer from './GridOptimizer'
 
 export default function Header() {
   const {
@@ -12,41 +12,18 @@ export default function Header() {
     setTimeframe,
     code,
     setCode,
-    setIsLoading,
-    setResult,
     setError,
     currentStrategy,
     setCurrentStrategy,
     strategies,
     setStrategies,
-    setInputsSchema,
-    inputsSchema,
-    inputValues,
-    setInputValues,
     backtestEngine,
     setBacktestEngine,
-    setEngineNotice,
-    setCompileLog,
-    setCompileDiagnostics,
-    setScriptMetadata,
     scriptMetadata,
-    bars,
-    barsSymbol,
-    barsTimeframe,
-    setBars,
-    setBarsMeta,
-    realtimeSessionId,
-    setRealtimeSessionId,
-    applyRealtimeSnapshot,
-    irId,
-    setIrId,
-    lastCompileKey,
-    setLastCompileKey,
   } = useAppStore()
 
   const [showSaveDialog, setShowSaveDialog] = useState(false)
   const [showLoadDialog, setShowLoadDialog] = useState(false)
-  const [showOptimizer, setShowOptimizer] = useState(false)
   const [strategyName, setStrategyName] = useState('')
   const [symbolOptions, setSymbolOptions] = useState<string[]>(['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT'])
   const [timeframeOptions, setTimeframeOptions] = useState<string[]>(['1m', '5m', '15m', '1h', '4h', '1d'])
@@ -136,148 +113,7 @@ export default function Header() {
   }
 
   const handleRun = async () => {
-    setIsLoading(true)
-    setError(null)
-    setEngineNotice(null)
-
-    try {
-      if (realtimeSessionId) {
-        await api.realtimeStop(realtimeSessionId)
-        setRealtimeSessionId(null)
-      }
-
-      // 1. Compile (skip if cached for same code/version)
-      const pineVersion = 'v5'
-      const compileKey = `${pineVersion}:${code}`
-      let effectiveIrId = irId
-      let schema = inputsSchema
-      let defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
-      const hasInputs = Object.keys(inputValues || {}).length > 0
-
-      if (!effectiveIrId || lastCompileKey !== compileKey) {
-        const compileRes = await api.compile(code, pineVersion)
-        schema = compileRes.inputs_schema || []
-        defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
-        setInputsSchema(schema)
-        setCompileLog(compileRes.compile_log || [])
-        setCompileDiagnostics(compileRes.diagnostics || [])
-        setScriptMetadata(compileRes.script_metadata || null)
-        effectiveIrId = compileRes.ir_id
-        setIrId(effectiveIrId)
-        setLastCompileKey(compileKey)
-      }
-
-      if (!hasInputs) {
-        setInputValues(defaults)
-      }
-
-      if (backtestEngine !== 'cpu' && effectiveIrId) {
-        try {
-          const compat = await api.engineCompat(effectiveIrId, backtestEngine)
-          if (!compat.supported && compat.reason) {
-            setEngineNotice(`GPU not available: ${compat.reason}`)
-          }
-        } catch (err) {
-          setEngineNotice(err instanceof Error ? err.message : 'GPU compatibility check failed')
-        }
-      }
-
-      // 2. Fetch data
-      let historyBars = bars
-      if (!barsSymbol || !barsTimeframe || barsSymbol !== symbol || barsTimeframe !== timeframe) {
-        const dataRes = await api.getData(symbol, timeframe)
-        historyBars = dataRes.bars || []
-        setBars(historyBars)
-        setBarsMeta(symbol, timeframe)
-      }
-
-      // 3. Run backtest
-      const effectiveInputs = hasInputs ? inputValues : defaults
-      if (!effectiveIrId) {
-        throw new Error('No compiled IR available for backtest')
-      }
-
-      const backtestRange =
-        historyBars.length > 0
-          ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
-          : undefined
-
-      const backtestRes = await api.backtest(
-        effectiveIrId,
-        symbol,
-        timeframe,
-        backtestRange,
-        effectiveInputs,
-        backtestEngine
-      )
-
-      setResult({
-        runId: backtestRes.run_id || '',
-        runHash: backtestRes.run_hash || '',
-        engineUsed: backtestRes.engine_used,
-        engineAttempted: backtestRes.engine_attempted,
-        engineFallbackReason: backtestRes.engine_fallback_reason,
-        syminfo: backtestRes.syminfo ?? null,
-        metrics: backtestRes.metrics
-          ? {
-              netProfit: backtestRes.metrics.net_profit || 0,
-              netProfitPercent: backtestRes.metrics.net_profit_percent || 0,
-              totalTrades: backtestRes.metrics.total_trades || 0,
-              winningTrades: backtestRes.metrics.winning_trades || 0,
-              losingTrades: backtestRes.metrics.losing_trades || 0,
-              winRate: backtestRes.metrics.win_rate || 0,
-              profitFactor: backtestRes.metrics.profit_factor || 0,
-              maxDrawdown: backtestRes.metrics.max_drawdown || 0,
-              maxDrawdownPercent: backtestRes.metrics.max_drawdown_percent || 0,
-            }
-          : null,
-        trades: (backtestRes.trades || []).map((t) => ({
-          entryBar: t.entry_bar || 0,
-          entryTime: t.entry_time || 0,
-          entryPrice: t.entry_price || 0,
-          exitBar: t.exit_bar || 0,
-          exitTime: t.exit_time || 0,
-          exitPrice: t.exit_price || 0,
-          qty: t.qty || 0,
-          direction: t.direction || 'Long',
-          pnl: t.pnl || 0,
-          id: t.id || '',
-        })),
-        equityCurve: backtestRes.equity_curve || [],
-        plots: backtestRes.plots || {},
-        plotColors: backtestRes.plot_colors || {},
-        plotDefinitions: backtestRes.plot_definitions || [],
-        hlines: backtestRes.hlines || [],
-        fills: backtestRes.fills || [],
-        bgcolors: backtestRes.bgcolors || [],
-        barcolors: backtestRes.barcolors || [],
-        plotCandles: backtestRes.plot_candles || [],
-        plotBars: backtestRes.plot_bars || [],
-        lines: backtestRes.lines || [],
-        labels: backtestRes.labels || [],
-        boxes: backtestRes.boxes || [],
-        tables: backtestRes.tables || [],
-        polylines: backtestRes.polylines || [],
-        linefills: backtestRes.linefills || [],
-        runtimeLogs: backtestRes.logs || [],
-      })
-
-      if (historyBars.length > 0) {
-        const realtimeRes = await api.realtimeStart({
-          ir_id: effectiveIrId,
-          symbol,
-          timeframe,
-          history: historyBars,
-          inputs: effectiveInputs,
-        })
-        setRealtimeSessionId(realtimeRes.session_id)
-        applyRealtimeSnapshot(realtimeRes.snapshot)
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
-    } finally {
-      setIsLoading(false)
-    }
+    await runBacktest()
   }
 
   return (
@@ -346,14 +182,6 @@ export default function Header() {
         </button>
 
         <button
-          onClick={() => setShowOptimizer(true)}
-          className="flex items-center gap-2 bg-[#f4bf50] text-black px-2 py-1.5 rounded hover:brightness-95"
-          title="Grid Optimizer"
-        >
-          <Zap size={16} />
-        </button>
-
-        <button
           onClick={handleRun}
           className="flex items-center gap-2 bg-[#2962ff] text-white px-3 py-1.5 rounded hover:brightness-110"
         >
@@ -394,8 +222,6 @@ export default function Header() {
           </div>
         </div>
       )}
-
-      {showOptimizer && <GridOptimizer onClose={() => setShowOptimizer(false)} />}
 
       {showLoadDialog && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">

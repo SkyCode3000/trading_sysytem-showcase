@@ -13,9 +13,15 @@ use pine_runtime::RealtimeSnapshot;
 
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
 use crate::data::DataProvider;
+use crate::auth::AuthService;
+use crate::bot_manager::BotManager;
+use crate::db::Database;
+use crate::passwords::PasswordService;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
+use crate::repositories::strategy_repo::StrategyRepository;
+use crate::repositories::user_repo::UserRepository;
+use crate::repositories::session_repo::SessionRepository;
 use crate::realtime_support::TickAggregator;
-use crate::storage::StrategyStorage;
 
 /// Active realtime session state
 pub struct RealtimeSession {
@@ -84,8 +90,20 @@ struct AppStateInner {
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
     /// Data provider for real market data
     data_provider: DataProvider,
-    /// Strategy storage
-    strategy_storage: StrategyStorage,
+    /// Auth service
+    auth: AuthService,
+    /// Password hashing service
+    passwords: PasswordService,
+    /// User repository
+    user_repo: UserRepository,
+    /// Session repository
+    session_repo: SessionRepository,
+    /// Database
+    db: Database,
+    /// Strategy repository
+    strategy_repo: StrategyRepository,
+    /// Bot manager
+    bot_manager: BotManager,
     /// Paper trading service
     paper_trade: PaperTradeService,
     /// Compiler configuration (API-level)
@@ -96,14 +114,19 @@ struct AppStateInner {
 
 impl AppState {
     /// Create new app state
-    pub fn new(config: &AppConfig) -> Self {
+    pub async fn new(config: &AppConfig) -> anyhow::Result<Self> {
         // Create data directory if it doesn't exist
         let data_dir = std::env::current_dir().unwrap_or_default().join("data");
         std::fs::create_dir_all(&data_dir).ok();
-        let db_path = data_dir.join("strategies.db");
+        let _db_path = data_dir.join("strategies.db");
 
-        let storage =
-            StrategyStorage::new(&db_path).expect("Failed to initialize strategy storage");
+        let db = Database::connect(&config.database).await?;
+        let pool = db.pool().clone();
+        let strategy_repo = StrategyRepository::new(pool.clone());
+        let user_repo = UserRepository::new(pool.clone());
+        let session_repo = SessionRepository::new(pool.clone());
+        let auth = AuthService::new(&config.auth);
+        let passwords = PasswordService::default();
 
         let paper_trade_config = PaperTradeConfig {
             maker_fee_bps: config.paper_trade.maker_fee_bps,
@@ -112,17 +135,23 @@ impl AppState {
             allow_short: config.paper_trade.allow_short,
         };
 
-        Self {
+        Ok(Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
                 data_provider: DataProvider::new(),
-                strategy_storage: storage,
+                auth,
+                passwords,
+                user_repo,
+                session_repo,
+                db,
+                strategy_repo,
+                bot_manager: BotManager::default(),
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
             }),
-        }
+        })
     }
 
     /// Store compiled IR
@@ -176,9 +205,39 @@ impl AppState {
         &self.inner.data_provider
     }
 
-    /// Get strategy storage
-    pub fn strategy_storage(&self) -> &StrategyStorage {
-        &self.inner.strategy_storage
+    /// Get database
+    pub fn db(&self) -> &Database {
+        &self.inner.db
+    }
+
+    /// Auth service
+    pub fn auth(&self) -> &AuthService {
+        &self.inner.auth
+    }
+
+    /// Password hashing service
+    pub fn passwords(&self) -> &PasswordService {
+        &self.inner.passwords
+    }
+
+    /// User repository
+    pub fn user_repo(&self) -> &UserRepository {
+        &self.inner.user_repo
+    }
+
+    /// Session repository
+    pub fn session_repo(&self) -> &SessionRepository {
+        &self.inner.session_repo
+    }
+
+    /// Get strategy repository
+    pub fn strategy_repo(&self) -> &StrategyRepository {
+        &self.inner.strategy_repo
+    }
+
+    /// Bot manager
+    pub fn bot_manager(&self) -> &BotManager {
+        &self.inner.bot_manager
     }
 
     /// Get paper trading service
@@ -211,11 +270,5 @@ impl AppState {
         // Try to acquire read lock on cache
         let _cache = self.inner.ir_cache.read().await;
         true
-    }
-}
-
-impl Default for AppState {
-    fn default() -> Self {
-        Self::new(&AppConfig::default())
     }
 }

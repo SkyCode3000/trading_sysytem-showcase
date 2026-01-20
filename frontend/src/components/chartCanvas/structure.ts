@@ -5,7 +5,6 @@ import {
   LineSeries,
   type IChartApi,
   type ISeriesApi,
-  type Time,
 } from 'lightweight-charts'
 import type { ScriptMetadata } from '../../lib/api'
 import { TV_THEME } from '../../chart/theme'

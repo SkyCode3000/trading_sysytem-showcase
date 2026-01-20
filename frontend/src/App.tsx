@@ -1,17 +1,27 @@
+import { useEffect, useState } from 'react'
 import { useAppStore } from './store/appStore'
+import { useAuthStore } from './store/authStore'
 import Header from './components/Header'
-import ChartPanel from './components/ChartPanel'
-import BottomPanel from './components/BottomPanel'
-import LeftToolbar from './components/LeftToolbar'
-import WatchlistPanel from './components/WatchlistPanel'
+import AuthScreen from './components/AuthScreen'
+import WorkspaceTabs from './components/WorkspaceTabs'
 import MarketDataController from './components/MarketDataController'
+import EditorWorkspace from './components/workspaces/EditorWorkspace'
+import OptimizerWorkspace from './components/workspaces/OptimizerWorkspace'
+import BotsWorkspace from './components/workspaces/BotsWorkspace'
+import ChartPanel from './components/ChartPanel'
 
 function App() {
   const { isLoading } = useAppStore()
+  const { isReady, user, initialize } = useAuthStore()
+  const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
   
   // Visual test mode - show only chart when ?visualtest=1
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
+
+  useEffect(() => {
+    initialize()
+  }, [initialize])
 
   if (isVisualTestMode) {
     return (
@@ -25,23 +35,28 @@ function App() {
     )
   }
 
+  if (!isReady) {
+    return (
+      <div className="h-screen w-screen bg-background flex items-center justify-center text-muted-foreground text-sm">
+        Loading...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthScreen />
+  }
+
   return (
     <div className="h-screen flex flex-col bg-background text-foreground">
       <Header />
       <MarketDataController />
-      
-      <main className="flex-1 flex overflow-hidden">
-        <LeftToolbar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 min-h-0 h-full">
-            <ChartPanel />
-          </div>
-          <div className="h-80 border-t border-border">
-            <BottomPanel />
-          </div>
-        </div>
-        <WatchlistPanel />
-      </main>
+
+      <WorkspaceTabs activeTab={activeTab} onChange={setActiveTab} />
+
+      {activeTab === 'editor' && <EditorWorkspace />}
+      {activeTab === 'optimizer' && <OptimizerWorkspace />}
+      {activeTab === 'bots' && <BotsWorkspace />}
       
       {/* Loading overlay */}
       {isLoading && (

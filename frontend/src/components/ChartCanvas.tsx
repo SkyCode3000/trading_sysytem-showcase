@@ -137,7 +137,6 @@ export default function ChartCanvas({
       (indicatorPriceTicks && indicatorPriceTicks.length > 0)
   )
   const showScales = !hideLabels
-  const barIndexOffsetValue = Number.isFinite(barIndexOffset) ? (barIndexOffset as number) : 0
   const structureKey = useMemo(
     () =>
       buildStructureKey({

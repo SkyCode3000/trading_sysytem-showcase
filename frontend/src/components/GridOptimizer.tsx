@@ -26,7 +26,13 @@ interface ParamOverride {
   step: number
 }
 
-export default function GridOptimizer({ onClose }: { onClose: () => void }) {
+interface GridOptimizerProps {
+  onClose?: () => void
+  embedded?: boolean
+  onSelectResult?: (result: GridResult) => void
+}
+
+export default function GridOptimizer({ onClose, embedded, onSelectResult }: GridOptimizerProps) {
   const { code } = useAppStore()
   
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(['BTCUSDT'])
@@ -44,10 +50,12 @@ export default function GridOptimizer({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [showParams, setShowParams] = useState(true)
 
-  // Extract inputs from code on mount
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+
+  // Extract inputs from code on mount or change
   useEffect(() => {
     loadInputs()
-  }, [])
+  }, [code])
 
   const loadInputs = async () => {
     setIsLoadingInputs(true)
@@ -147,61 +155,62 @@ export default function GridOptimizer({ onClose }: { onClose: () => void }) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-background border border-border rounded-lg w-[90vw] max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <Zap className="text-yellow-500" size={20} />
-            Grid Optimizer
-          </h2>
+  const content = (
+    <div className={`bg-background border border-border rounded-lg overflow-hidden flex flex-col ${embedded ? 'h-full' : 'w-[90vw] max-w-5xl max-h-[90vh]'}`}>
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b border-border">
+        <h2 className="text-lg font-bold flex items-center gap-2">
+          <Zap className="text-yellow-500" size={20} />
+          Grid Optimizer
+        </h2>
+        {onClose && !embedded && (
           <button onClick={onClose} className="p-1 hover:bg-secondary rounded">
             <X size={20} />
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-auto p-4 space-y-4">
-          {/* Symbols & Timeframes */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Symbols</label>
-              <div className="flex flex-wrap gap-2">
-                {SYMBOLS.map(s => (
-                  <button
-                    key={s}
-                    onClick={() => toggleSymbol(s)}
-                    className={`px-3 py-1 rounded text-sm ${
-                      selectedSymbols.includes(s) 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-secondary'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-2 block">Timeframes</label>
-              <div className="flex flex-wrap gap-2">
-                {TIMEFRAMES.map(tf => (
-                  <button
-                    key={tf}
-                    onClick={() => toggleTimeframe(tf)}
-                    className={`px-3 py-1 rounded text-sm ${
-                      selectedTimeframes.includes(tf) 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-secondary'
-                    }`}
-                  >
-                    {tf}
-                  </button>
-                ))}
-              </div>
+      {/* Content */}
+      <div className="flex-1 overflow-auto p-4 space-y-4">
+        {/* Symbols & Timeframes */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-sm font-medium mb-2 block">Symbols</label>
+            <div className="flex flex-wrap gap-2">
+              {SYMBOLS.map(s => (
+                <button
+                  key={s}
+                  onClick={() => toggleSymbol(s)}
+                  className={`px-3 py-1 rounded text-sm ${
+                    selectedSymbols.includes(s) 
+                      ? 'bg-primary text-primary-foreground' 
+                      : 'bg-secondary'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
             </div>
           </div>
+          <div>
+            <label className="text-sm font-medium mb-2 block">Timeframes</label>
+            <div className="flex flex-wrap gap-2">
+              {TIMEFRAMES.map(tf => (
+                <button
+                  key={tf}
+                  onClick={() => toggleTimeframe(tf)}
+                  className={`px-3 py-1 rounded text-sm ${
+                    selectedTimeframes.includes(tf) 
+                      ? 'bg-primary text-primary-foreground' 
+                      : 'bg-secondary'
+                  }`}
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
           {/* Parameters */}
           <div className="border border-border rounded-lg">
@@ -348,7 +357,16 @@ export default function GridOptimizer({ onClose }: { onClose: () => void }) {
                     </thead>
                     <tbody>
                       {results.map((r, i) => (
-                        <tr key={i} className="border-t border-border hover:bg-secondary/50">
+                        <tr
+                          key={i}
+                          className={`border-t border-border hover:bg-secondary/50 ${
+                            selectedIndex === i ? 'bg-secondary/60' : ''
+                          }`}
+                          onClick={() => {
+                            setSelectedIndex(i)
+                            onSelectResult?.(r)
+                          }}
+                        >
                           <td className="px-3 py-2">{i + 1}</td>
                           <td className="px-3 py-2">{r.symbol}</td>
                           <td className="px-3 py-2">{r.timeframe}</td>
@@ -371,8 +389,17 @@ export default function GridOptimizer({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           )}
-        </div>
       </div>
+    </div>
+  )
+
+  if (embedded) {
+    return <div className="h-full">{content}</div>
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+      {content}
     </div>
   )
 }

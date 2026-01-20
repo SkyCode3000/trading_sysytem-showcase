@@ -1,0 +1,143 @@
+//! User repository
+
+use chrono::{DateTime, Utc};
+use sqlx::{postgres::PgPool, Row};
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct UserRecord {
+    pub id: Uuid,
+    pub email: String,
+    pub password_hash: String,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserProfileRecord {
+    pub user_id: Uuid,
+    pub display_name: Option<String>,
+    pub locale: Option<String>,
+    pub timezone: Option<String>,
+    pub theme_id: Option<String>,
+}
+
+pub struct UserRepository {
+    pool: PgPool,
+}
+
+impl UserRepository {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn create_user(
+        &self,
+        email: &str,
+        password_hash: &str,
+        display_name: Option<&str>,
+    ) -> Result<UserRecord, sqlx::Error> {
+        let now = Utc::now();
+        let id = Uuid::new_v4();
+        sqlx::query(
+            r#"
+            INSERT INTO users (id, email, password_hash, status, created_at, updated_at)
+            VALUES ($1, $2, $3, 'active', $4, $4)
+            "#,
+        )
+        .bind(id)
+        .bind(email)
+        .bind(password_hash)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+
+        sqlx::query(
+            r#"
+            INSERT INTO user_profiles (user_id, display_name, updated_at)
+            VALUES ($1, $2, $3)
+            "#,
+        )
+        .bind(id)
+        .bind(display_name)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(UserRecord {
+            id,
+            email: email.to_string(),
+            password_hash: password_hash.to_string(),
+            status: "active".to_string(),
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    pub async fn get_by_email(&self, email: &str) -> Result<Option<UserRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, email, password_hash, status, created_at, updated_at
+            FROM users
+            WHERE email = $1
+            "#,
+        )
+        .bind(email)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_user).transpose()?)
+    }
+
+    pub async fn get_by_id(&self, id: Uuid) -> Result<Option<UserRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, email, password_hash, status, created_at, updated_at
+            FROM users
+            WHERE id = $1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_user).transpose()?)
+    }
+
+    pub async fn get_profile(&self, id: Uuid) -> Result<Option<UserProfileRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT user_id, display_name, locale, timezone, theme_id
+            FROM user_profiles
+            WHERE user_id = $1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_profile).transpose()?)
+    }
+}
+
+fn row_to_user(row: sqlx::postgres::PgRow) -> Result<UserRecord, sqlx::Error> {
+    Ok(UserRecord {
+        id: row.get("id"),
+        email: row.get("email"),
+        password_hash: row.get("password_hash"),
+        status: row.get("status"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    })
+}
+
+fn row_to_profile(row: sqlx::postgres::PgRow) -> Result<UserProfileRecord, sqlx::Error> {
+    Ok(UserProfileRecord {
+        user_id: row.get("user_id"),
+        display_name: row.get("display_name"),
+        locale: row.get("locale"),
+        timezone: row.get("timezone"),
+        theme_id: row.get("theme_id"),
+    })
+}

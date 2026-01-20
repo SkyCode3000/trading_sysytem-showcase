@@ -130,6 +130,58 @@ impl DataConfig {
     }
 }
 
+/// Database configuration
+#[derive(Debug, Clone)]
+pub struct DatabaseConfig {
+    /// Postgres connection string
+    pub url: String,
+    /// Max connections in pool
+    pub max_connections: u32,
+    /// Min connections in pool
+    pub min_connections: u32,
+    /// Connect timeout in seconds
+    pub connect_timeout_secs: u64,
+}
+
+impl Default for DatabaseConfig {
+    fn default() -> Self {
+        Self {
+            url: "postgres://postgres:postgres@localhost:5432/pine".to_string(),
+            max_connections: 20,
+            min_connections: 2,
+            connect_timeout_secs: 10,
+        }
+    }
+}
+
+impl DatabaseConfig {
+    /// Load database config from environment variables
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(url) = env::var("DATABASE_URL") {
+            if !url.trim().is_empty() {
+                config.url = url;
+            }
+        }
+        if let Ok(value) = env::var("DATABASE_MAX_CONNECTIONS") {
+            if let Ok(parsed) = value.parse::<u32>() {
+                config.max_connections = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("DATABASE_MIN_CONNECTIONS") {
+            if let Ok(parsed) = value.parse::<u32>() {
+                config.min_connections = parsed.min(config.max_connections);
+            }
+        }
+        if let Ok(value) = env::var("DATABASE_CONNECT_TIMEOUT_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.connect_timeout_secs = parsed.max(1);
+            }
+        }
+        config
+    }
+}
+
 /// Compiler configuration
 #[derive(Debug, Clone)]
 pub struct CompilerConfig {
@@ -160,6 +212,49 @@ impl CompilerConfig {
         let mut config = Self::default();
         if let Ok(paths) = env::var("PINE_LIBRARY_PATHS") {
             config.library_paths = env::split_paths(&paths).collect();
+        }
+        config
+    }
+}
+
+/// Authentication configuration
+#[derive(Debug, Clone)]
+pub struct AuthConfig {
+    /// JWT secret (HMAC)
+    pub jwt_secret: String,
+    /// Access token TTL in minutes
+    pub access_ttl_minutes: i64,
+    /// Refresh token TTL in days
+    pub refresh_ttl_days: i64,
+}
+
+impl Default for AuthConfig {
+    fn default() -> Self {
+        Self {
+            jwt_secret: "dev-secret-change-me".to_string(),
+            access_ttl_minutes: 15,
+            refresh_ttl_days: 30,
+        }
+    }
+}
+
+impl AuthConfig {
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(value) = env::var("AUTH_JWT_SECRET") {
+            if !value.trim().is_empty() {
+                config.jwt_secret = value;
+            }
+        }
+        if let Ok(value) = env::var("AUTH_ACCESS_TTL_MINUTES") {
+            if let Ok(parsed) = value.parse::<i64>() {
+                config.access_ttl_minutes = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("AUTH_REFRESH_TTL_DAYS") {
+            if let Ok(parsed) = value.parse::<i64>() {
+                config.refresh_ttl_days = parsed.max(1);
+            }
         }
         config
     }
@@ -259,8 +354,12 @@ pub struct AppConfig {
     pub server: ServerConfig,
     /// Data provider settings
     pub data: DataConfig,
+    /// Database settings
+    pub database: DatabaseConfig,
     /// Compiler settings
     pub compiler: CompilerConfig,
+    /// Authentication settings
+    pub auth: AuthConfig,
     /// Realtime settings
     pub realtime: RealtimeConfig,
     /// Paper trade settings
@@ -272,7 +371,9 @@ impl Default for AppConfig {
         Self {
             server: ServerConfig::default(),
             data: DataConfig::default(),
+            database: DatabaseConfig::default(),
             compiler: CompilerConfig::default(),
+            auth: AuthConfig::default(),
             realtime: RealtimeConfig::default(),
             paper_trade: PaperTradeSettings::default(),
         }
@@ -285,7 +386,9 @@ impl AppConfig {
         Self {
             server: ServerConfig::from_env(),
             data: DataConfig::from_env(),
+            database: DatabaseConfig::from_env(),
             compiler: CompilerConfig::from_env(),
+            auth: AuthConfig::from_env(),
             realtime: RealtimeConfig::from_env(),
             paper_trade: PaperTradeSettings::from_env(),
         }

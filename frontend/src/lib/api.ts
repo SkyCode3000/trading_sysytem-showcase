@@ -1,4 +1,5 @@
-import axios from 'axios'
+import axios, { AxiosError, type AxiosRequestConfig } from 'axios'
+import { authTokens } from './authTokens'
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 
@@ -6,6 +7,71 @@ const client = axios.create({
   baseURL: API_BASE_URL,
   timeout: 60000,
 })
+
+let refreshPromise: Promise<string | null> | null = null
+
+const shouldSkipRefresh = (url?: string) => {
+  if (!url) return false
+  return url.includes('/v1/auth/login') || url.includes('/v1/auth/register') || url.includes('/v1/auth/refresh')
+}
+
+const refreshAccessToken = async (): Promise<string | null> => {
+  const refreshToken = authTokens.getRefreshToken()
+  if (!refreshToken) {
+    authTokens.clear()
+    return null
+  }
+
+  if (!refreshPromise) {
+    refreshPromise = client
+      .post<AuthResponse>('/v1/auth/refresh', { refresh_token: refreshToken })
+      .then((res) => {
+        authTokens.setTokens(res.data.access_token, res.data.refresh_token)
+        return res.data.access_token
+      })
+      .catch(() => {
+        authTokens.clear()
+        return null
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+
+  return refreshPromise
+}
+
+client.interceptors.request.use((config) => {
+  const token = authTokens.getAccessToken()
+  if (token) {
+    config.headers = config.headers ?? {}
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+client.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const response = error.response
+    const config = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
+    if (
+      response?.status === 401 &&
+      config &&
+      !config._retry &&
+      !shouldSkipRefresh(config.url)
+    ) {
+      config._retry = true
+      const newToken = await refreshAccessToken()
+      if (newToken) {
+        config.headers = config.headers ?? {}
+        config.headers.Authorization = `Bearer ${newToken}`
+        return client(config)
+      }
+    }
+    return Promise.reject(error)
+  }
+)
 
 export interface CompileResponse {
   ir_id: string
@@ -51,6 +117,18 @@ export interface Syminfo {
   description?: string | null
   symbol_type?: string | null
   volumetype?: string | null
+}
+
+export interface AuthResponse {
+  access_token: string
+  refresh_token: string
+  expires_in: number
+}
+
+export interface MeResponse {
+  id: string
+  email: string
+  display_name?: string | null
 }
 
 export interface InputSchema {
@@ -465,11 +543,50 @@ export interface StrategyResponse {
   id: string
   name: string
   code: string
+  kind: string
+  is_public: boolean
+  version: number
+  created_at: number
+  updated_at: number
+}
+
+export interface BotResponse {
+  id: string
+  strategy_id?: string | null
+  status: string
+  symbol: string
+  timeframe: string
+  mode: string
+  config: Record<string, unknown>
   created_at: number
   updated_at: number
 }
 
 export const api = {
+  async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/register', {
+      email,
+      password,
+      display_name: displayName,
+    })
+    return res.data
+  },
+
+  async login(email: string, password: string): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/login', { email, password })
+    return res.data
+  },
+
+  async refresh(refreshToken: string): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/refresh', { refresh_token: refreshToken })
+    return res.data
+  },
+
+  async me(): Promise<MeResponse> {
+    const res = await client.get<MeResponse>('/v1/auth/me')
+    return res.data
+  },
+
   async getSymbols(): Promise<SymbolsResponse> {
     const res = await client.get<SymbolsResponse>('/v1/symbols')
     return res.data
@@ -619,8 +736,20 @@ export const api = {
     return res.data
   },
 
-  async saveStrategy(name: string, code: string, id?: string): Promise<StrategyResponse> {
-    const res = await client.post<StrategyResponse>('/v1/strategies', { id, name, code })
+  async saveStrategy(
+    name: string,
+    code: string,
+    id?: string,
+    options?: { kind?: string; is_public?: boolean; inputs_schema?: Record<string, unknown> }
+  ): Promise<StrategyResponse> {
+    const res = await client.post<StrategyResponse>('/v1/strategies', {
+      id,
+      name,
+      code,
+      kind: options?.kind,
+      is_public: options?.is_public,
+      inputs_schema: options?.inputs_schema,
+    })
     return res.data
   },
 
@@ -637,6 +766,30 @@ export const api = {
   async extractInputs(code: string): Promise<ExtractInputsResponse> {
     const res = await client.post<ExtractInputsResponse>('/v1/extract-inputs', { code })
     return res.data
+  },
+
+  async listBots(): Promise<BotResponse[]> {
+    const res = await client.get<BotResponse[]>('/v1/bots')
+    return res.data
+  },
+
+  async createBot(request: {
+    strategy_id?: string | null
+    symbol: string
+    timeframe: string
+    mode?: string
+    config?: Record<string, unknown>
+  }): Promise<BotResponse> {
+    const res = await client.post<BotResponse>('/v1/bots', request)
+    return res.data
+  },
+
+  async startBot(id: string): Promise<void> {
+    await client.post(`/v1/bots/${id}/start`)
+  },
+
+  async stopBot(id: string): Promise<void> {
+    await client.post(`/v1/bots/${id}/stop`)
   },
 }
 

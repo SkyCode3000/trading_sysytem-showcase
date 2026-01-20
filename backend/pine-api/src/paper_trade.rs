@@ -102,6 +102,7 @@ pub struct PaperFill {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PaperOrderRequest {
+    #[serde(default)]
     pub account_id: String,
     pub symbol: String,
     pub side: PaperSide,
