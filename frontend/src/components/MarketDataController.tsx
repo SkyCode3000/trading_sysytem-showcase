@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
 import { RealtimeSocketClient } from '../lib/realtimeSocket'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 import type { OhlcvBar } from '../store/appStore'
 
 const INITIAL_HISTORY_LIMIT = 5000
@@ -20,7 +21,23 @@ export default function MarketDataController() {
     setRealtimeSessionId,
     applyRealtimeDelta,
     applyRealtimeSnapshot,
-  } = useAppStore()
+  } = useAppStore(
+    (state) => ({
+      symbol: state.symbol,
+      timeframe: state.timeframe,
+      setBars: state.setBars,
+      setBarsMeta: state.setBarsMeta,
+      setResult: state.setResult,
+      setError: state.setError,
+      updateLastBar: state.updateLastBar,
+      setMarketSyminfo: state.setMarketSyminfo,
+      realtimeSessionId: state.realtimeSessionId,
+      setRealtimeSessionId: state.setRealtimeSessionId,
+      applyRealtimeDelta: state.applyRealtimeDelta,
+      applyRealtimeSnapshot: state.applyRealtimeSnapshot,
+    }),
+    shallow
+  )
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)

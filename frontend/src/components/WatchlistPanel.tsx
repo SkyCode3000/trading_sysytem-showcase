@@ -1,12 +1,22 @@
 ﻿import { useMemo } from 'react'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
 
 const WATCHLIST = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 
 export default function WatchlistPanel() {
-  const { symbol, setSymbol, bars, marketSyminfo, result } = useAppStore()
+  const { symbol, setSymbol, bars, marketSyminfo, result } = useAppStore(
+    (state) => ({
+      symbol: state.symbol,
+      setSymbol: state.setSymbol,
+      bars: state.bars,
+      marketSyminfo: state.marketSyminfo,
+      result: state.result,
+    }),
+    shallow
+  )
 
   const lastClose = useMemo(() => {
     if (bars.length === 0) return null

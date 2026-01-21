@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { api } from '../lib/api'
 import ChartCanvas from './ChartCanvas'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 
 type HistoryRequest = {
   earliestTime: number
@@ -19,7 +20,20 @@ export default function ChartPanel() {
     marketSyminfo,
     realtimeSessionId,
     applyRealtimeSnapshot,
-  } = useAppStore()
+  } = useAppStore(
+    (state) => ({
+      bars: state.bars,
+      result: state.result,
+      scriptMetadata: state.scriptMetadata,
+      symbol: state.symbol,
+      timeframe: state.timeframe,
+      prependBars: state.prependBars,
+      marketSyminfo: state.marketSyminfo,
+      realtimeSessionId: state.realtimeSessionId,
+      applyRealtimeSnapshot: state.applyRealtimeSnapshot,
+    }),
+    shallow
+  )
 
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest) => {

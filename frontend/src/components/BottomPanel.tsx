@@ -12,18 +12,21 @@ export default function BottomPanel() {
         <button
           onClick={() => setTab('editor')}
           className={`px-2 py-1 rounded ${tab === 'editor' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+          type="button"
         >
           Pine Editor
         </button>
         <button
           onClick={() => setTab('tester')}
           className={`px-2 py-1 rounded ${tab === 'tester' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+          type="button"
         >
           Strategy Tester
         </button>
         <button
           onClick={() => setTab('console')}
           className={`px-2 py-1 rounded ${tab === 'console' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+          type="button"
         >
           Console
         </button>

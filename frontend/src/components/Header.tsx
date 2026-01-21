@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { useMemo, useState, useEffect } from 'react'
 import { useThemeStore } from '../store/themeStore'
+import { shallow } from 'zustand/shallow'
 
 export default function Header() {
   const {
@@ -21,8 +22,35 @@ export default function Header() {
     backtestEngine,
     setBacktestEngine,
     scriptMetadata,
-  } = useAppStore()
-  const { themeId, themes, setTheme } = useThemeStore()
+    isLoading,
+  } = useAppStore(
+    (state) => ({
+      symbol: state.symbol,
+      setSymbol: state.setSymbol,
+      timeframe: state.timeframe,
+      setTimeframe: state.setTimeframe,
+      code: state.code,
+      setCode: state.setCode,
+      setError: state.setError,
+      currentStrategy: state.currentStrategy,
+      setCurrentStrategy: state.setCurrentStrategy,
+      strategies: state.strategies,
+      setStrategies: state.setStrategies,
+      backtestEngine: state.backtestEngine,
+      setBacktestEngine: state.setBacktestEngine,
+      scriptMetadata: state.scriptMetadata,
+      isLoading: state.isLoading,
+    }),
+    shallow
+  )
+  const { themeId, themes, setTheme } = useThemeStore(
+    (state) => ({
+      themeId: state.themeId,
+      themes: state.themes,
+      setTheme: state.setTheme,
+    }),
+    shallow
+  )
 
   const [showSaveDialog, setShowSaveDialog] = useState(false)
   const [showLoadDialog, setShowLoadDialog] = useState(false)
@@ -51,6 +79,18 @@ export default function Header() {
       })
       .catch(() => {})
   }, [setStrategies])
+
+  useEffect(() => {
+    if (!showSaveDialog && !showLoadDialog) return
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowSaveDialog(false)
+        setShowLoadDialog(false)
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [showSaveDialog, showLoadDialog])
 
   useEffect(() => {
     api
@@ -119,8 +159,8 @@ export default function Header() {
   }
 
   return (
-    <header className="h-12 border-b border-border flex items-center justify-between px-4 bg-background">
-      <div className="flex items-center gap-4">
+    <header className="min-h-12 sm:h-12 border-b border-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 py-2 sm:py-0 bg-background">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-sm font-semibold tracking-wide text-foreground">
           {scriptMetadata?.title || 'Pine Terminal'}
         </h1>
@@ -130,6 +170,7 @@ export default function Header() {
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
             className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
+            aria-label="Symbol"
           >
             {symbolOptions.map((item) => (
               <option key={item} value={item}>
@@ -142,6 +183,7 @@ export default function Header() {
             value={timeframe}
             onChange={(e) => setTimeframe(e.target.value)}
             className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
+            aria-label="Timeframe"
           >
             {uniqueTimeframeOptions.map((item) => (
               <option key={item} value={item}>
@@ -155,6 +197,7 @@ export default function Header() {
             onChange={(e) => setBacktestEngine(e.target.value as 'cpu' | 'gpu' | 'auto')}
             className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
             title="Backtest engine"
+            aria-label="Backtest engine"
           >
             <option value="cpu">CPU</option>
             <option value="gpu">GPU</option>
@@ -163,11 +206,12 @@ export default function Header() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setShowLoadDialog(true)}
           className="flex items-center gap-2 bg-secondary text-foreground px-2 py-1.5 rounded hover:bg-secondary/80"
           title="Load Strategy"
+          aria-label="Load strategy"
         >
           <FolderOpen size={16} />
         </button>
@@ -179,16 +223,22 @@ export default function Header() {
           }}
           className="flex items-center gap-2 bg-secondary text-foreground px-2 py-1.5 rounded hover:bg-secondary/80"
           title="Save Strategy"
+          aria-label="Save strategy"
         >
           <Save size={16} />
         </button>
 
         <button
           onClick={handleRun}
-          className="flex items-center gap-2 bg-[#2962ff] text-white px-3 py-1.5 rounded hover:brightness-110"
+          disabled={isLoading}
+          className="flex items-center gap-2 bg-[#2962ff] text-white px-3 py-1.5 rounded hover:brightness-110 disabled:opacity-60"
         >
-          <Play size={16} />
-          Run Backtest
+          {isLoading ? (
+            <span className="h-4 w-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <Play size={16} />
+          )}
+          {isLoading ? 'Running...' : 'Run Backtest'}
         </button>
 
         <select
@@ -206,32 +256,46 @@ export default function Header() {
           ))}
         </select>
 
-        <button className="p-2 hover:bg-secondary rounded transition-colors">
+        <button className="p-2 hover:bg-secondary rounded transition-colors" aria-label="Settings">
           <Settings size={20} />
         </button>
       </div>
 
       {showSaveDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-background border border-border rounded-lg p-4 w-80">
-            <h3 className="font-bold mb-4">Save Strategy</h3>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => setShowSaveDialog(false)}
+        >
+          <div
+            className="bg-background border border-border rounded-lg p-4 w-80"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="save-strategy-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="save-strategy-title" className="font-bold mb-4">
+              Save Strategy
+            </h3>
             <input
               type="text"
               value={strategyName}
               onChange={(e) => setStrategyName(e.target.value)}
               placeholder="Strategy name"
               className="w-full px-3 py-2 bg-secondary border border-border rounded-md mb-4"
+              autoFocus
             />
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowSaveDialog(false)}
                 className="px-4 py-2 bg-secondary rounded-md"
+                type="button"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSave}
                 className="px-4 py-2 bg-primary text-primary-foreground rounded-md"
+                type="button"
               >
                 Save
               </button>
@@ -241,9 +305,20 @@ export default function Header() {
       )}
 
       {showLoadDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-background border border-border rounded-lg p-4 w-96 max-h-96">
-            <h3 className="font-bold mb-4">Load Strategy</h3>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => setShowLoadDialog(false)}
+        >
+          <div
+            className="bg-background border border-border rounded-lg p-4 w-96 max-h-96"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="load-strategy-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="load-strategy-title" className="font-bold mb-4">
+              Load Strategy
+            </h3>
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {strategies.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No saved strategies</p>
@@ -253,6 +328,7 @@ export default function Header() {
                     key={s.id}
                     onClick={() => handleLoad(s)}
                     className="w-full text-left px-3 py-2 bg-secondary rounded-md hover:bg-secondary/80"
+                    type="button"
                   >
                     <div className="font-medium">{s.name}</div>
                     <div className="text-xs text-muted-foreground">
@@ -266,6 +342,7 @@ export default function Header() {
               <button
                 onClick={() => setShowLoadDialog(false)}
                 className="px-4 py-2 bg-secondary rounded-md"
+                type="button"
               >
                 Cancel
               </button>

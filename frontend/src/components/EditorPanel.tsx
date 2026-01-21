@@ -1,6 +1,7 @@
 import Editor, { loader } from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
 
 loader.config({ paths: { vs: '/monaco/vs' } })
@@ -28,8 +29,18 @@ export default function EditorPanel() {
     inputValues,
     setInputValue,
     compileDiagnostics,
-  } = useAppStore()
-  const { themeId } = useThemeStore()
+  } = useAppStore(
+    (state) => ({
+      code: state.code,
+      setCode: state.setCode,
+      inputsSchema: state.inputsSchema,
+      inputValues: state.inputValues,
+      setInputValue: state.setInputValue,
+      compileDiagnostics: state.compileDiagnostics,
+    }),
+    shallow
+  )
+  const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const editorRef = useRef<MonacoEditor | null>(null)
   const monacoRef = useRef<MonacoApi | null>(null)
 

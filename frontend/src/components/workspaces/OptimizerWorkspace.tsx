@@ -4,8 +4,8 @@ import { runBacktest } from '../../lib/backtestRunner'
 
 export default function OptimizerWorkspace() {
   return (
-    <main className="flex-1 flex overflow-hidden">
-      <div className="w-[420px] min-w-[360px] border-r border-border bg-background/60">
+    <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="w-full lg:w-[420px] lg:min-w-[360px] border-b lg:border-b-0 lg:border-r border-border bg-background/60">
         <GridOptimizer
           embedded
           onSelectResult={(result) =>

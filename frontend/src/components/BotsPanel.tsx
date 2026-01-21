@@ -9,6 +9,7 @@ import {
   BotLogRecord,
 } from '../lib/api'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import { shallow } from 'zustand/shallow'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
@@ -35,7 +36,13 @@ export default function BotsPanel() {
   const [isBotDetailsLoading, setIsBotDetailsLoading] = useState(false)
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
   const [isClosingPosition, setIsClosingPosition] = useState(false)
-  const { selectedBotId, setSelectedBotId } = useBotWorkspaceStore()
+  const { selectedBotId, setSelectedBotId } = useBotWorkspaceStore(
+    (state) => ({
+      selectedBotId: state.selectedBotId,
+      setSelectedBotId: state.setSelectedBotId,
+    }),
+    shallow
+  )
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === strategyId) ?? null,
@@ -256,6 +263,15 @@ export default function BotsPanel() {
     return 'text-emerald-300'
   }
 
+  const statusDotClass = (status: string) => {
+    const normalized = status.toLowerCase()
+    if (normalized === 'running') return 'bg-emerald-400'
+    if (normalized === 'starting') return 'bg-amber-300'
+    if (normalized === 'stopped') return 'bg-slate-400'
+    if (normalized === 'error' || normalized === 'failed') return 'bg-red-400'
+    return 'bg-slate-500'
+  }
+
   const isBotRunning =
     selectedBot?.status === 'running' || selectedBot?.status === 'starting'
   const canManagePosition = Boolean(
@@ -269,10 +285,14 @@ export default function BotsPanel() {
   return (
     <aside className="h-full flex flex-col p-4 gap-4 overflow-y-auto">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Bots</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold">Bots</h2>
+          {isLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
+        </div>
         <button
           onClick={loadData}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-60"
+          disabled={isLoading}
         >
           Refresh
         </button>
@@ -286,11 +306,17 @@ export default function BotsPanel() {
             onChange={(e) => setStrategyId(e.target.value)}
             className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
           >
-            {strategies.map((strategy) => (
-              <option key={strategy.id} value={strategy.id}>
-                {strategy.name}
+            {strategies.length === 0 ? (
+              <option value="" disabled>
+                No strategies available
               </option>
-            ))}
+            ) : (
+              strategies.map((strategy) => (
+                <option key={strategy.id} value={strategy.id}>
+                  {strategy.name}
+                </option>
+              ))
+            )}
           </select>
         </div>
         <div className="flex gap-2">
@@ -301,11 +327,17 @@ export default function BotsPanel() {
               onChange={(e) => setSymbol(e.target.value)}
               className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
             >
-              {symbols.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {symbols.length === 0 ? (
+                <option value="" disabled>
+                  No symbols available
                 </option>
-              ))}
+              ) : (
+                symbols.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))
+              )}
             </select>
           </div>
           <div className="flex-1">
@@ -315,11 +347,17 @@ export default function BotsPanel() {
               onChange={(e) => setTimeframe(e.target.value)}
               className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
             >
-              {timeframes.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {timeframes.length === 0 ? (
+                <option value="" disabled>
+                  No timeframes available
                 </option>
-              ))}
+              ) : (
+                timeframes.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))
+              )}
             </select>
           </div>
         </div>
@@ -330,6 +368,8 @@ export default function BotsPanel() {
               type="number"
               value={pollInterval}
               onChange={(e) => setPollInterval(parseInt(e.target.value) || DEFAULT_POLL_INTERVAL)}
+              min={1000}
+              step={500}
               className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
             />
           </div>
@@ -339,6 +379,8 @@ export default function BotsPanel() {
               type="number"
               value={historyLimit}
               onChange={(e) => setHistoryLimit(parseInt(e.target.value) || DEFAULT_HISTORY_LIMIT)}
+              min={100}
+              step={50}
               className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
             />
           </div>
@@ -406,7 +448,10 @@ export default function BotsPanel() {
       )}
 
       {error && (
-        <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-2 py-2">
+        <div
+          className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-2 py-2"
+          role="alert"
+        >
           {error}
         </div>
       )}
@@ -432,6 +477,10 @@ export default function BotsPanel() {
               : stats.realized_pnl + stats.unrealized_pnl - stats.fees_paid
             : null
           const isSelected = selectedBotId === bot.id
+          const statusValue = bot.status ?? 'unknown'
+          const statusNormalized = statusValue.toLowerCase()
+          const canStart = !['running', 'starting'].includes(statusNormalized)
+          const canStop = ['running', 'starting'].includes(statusNormalized)
           return (
             <div
               key={bot.id}
@@ -442,7 +491,10 @@ export default function BotsPanel() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-medium">{bot.symbol} - {bot.timeframe}</div>
-                  <div className="text-xs text-muted-foreground">Status: {bot.status}</div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${statusDotClass(statusValue)}`} />
+                    Status: {statusValue}
+                  </div>
                   {stats && (
                     <div className="text-xs text-muted-foreground">
                       PnL: {formatNumber(netPnl)} - Pos: {formatNumber(stats.position_qty)} @ {formatNumber(stats.position_avg_price)}
@@ -458,13 +510,17 @@ export default function BotsPanel() {
                   </button>
                   <button
                     onClick={() => handleStart(bot.id)}
-                    className="px-2 py-1 text-xs bg-green-600/20 text-green-300 rounded"
+                    disabled={!canStart}
+                    className="px-2 py-1 text-xs bg-green-600/20 text-green-300 rounded disabled:opacity-60"
+                    title={canStart ? 'Start bot' : 'Bot already running'}
                   >
                     Start
                   </button>
                   <button
                     onClick={() => handleStop(bot.id)}
-                    className="px-2 py-1 text-xs bg-red-600/20 text-red-300 rounded"
+                    disabled={!canStop}
+                    className="px-2 py-1 text-xs bg-red-600/20 text-red-300 rounded disabled:opacity-60"
+                    title={canStop ? 'Stop bot' : 'Bot not running'}
                   >
                     Stop
                   </button>

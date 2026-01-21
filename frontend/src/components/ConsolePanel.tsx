@@ -1,5 +1,6 @@
 ﻿import { useMemo, useState, useRef, useCallback, useEffect } from 'react'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 
 const LEVEL_STYLE: Record<string, string> = {
   error: 'text-red-400',
@@ -75,7 +76,13 @@ function VirtualList({ items, rowHeight }: VirtualListProps) {
 }
 
 export default function ConsolePanel() {
-  const { compileLog, result } = useAppStore()
+  const { compileLog, result } = useAppStore(
+    (state) => ({
+      compileLog: state.compileLog,
+      result: state.result,
+    }),
+    shallow
+  )
   const [tab, setTab] = useState<'compile' | 'runtime'>('compile')
 
   const compileEntries = useMemo(() => compileLog || [], [compileLog])
@@ -87,12 +94,14 @@ export default function ConsolePanel() {
         <button
           onClick={() => setTab('compile')}
           className={`px-2 py-1 rounded ${tab === 'compile' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+          type="button"
         >
           Compile ({compileEntries.length})
         </button>
         <button
           onClick={() => setTab('runtime')}
           className={`px-2 py-1 rounded ${tab === 'runtime' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+          type="button"
         >
           Runtime ({runtimeEntries.length})
         </button>

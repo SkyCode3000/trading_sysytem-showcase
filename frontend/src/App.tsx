@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from './store/appStore'
+import { shallow } from 'zustand/shallow'
 import { useAuthStore } from './store/authStore'
 import { useThemeStore } from './store/themeStore'
 import Header from './components/Header'
@@ -12,9 +13,26 @@ import BotsWorkspace from './components/workspaces/BotsWorkspace'
 import ChartPanel from './components/ChartPanel'
 
 function App() {
-  const { isLoading } = useAppStore()
-  const { isReady, user, initialize } = useAuthStore()
-  const { initialize: initializeTheme } = useThemeStore()
+  const { isLoading, error, setError } = useAppStore(
+    (state) => ({
+      isLoading: state.isLoading,
+      error: state.error,
+      setError: state.setError,
+    }),
+    shallow
+  )
+  const { isReady, user, initialize } = useAuthStore(
+    (state) => ({
+      isReady: state.isReady,
+      user: state.user,
+      initialize: state.initialize,
+    }),
+    shallow
+  )
+  const { initialize: initializeTheme } = useThemeStore(
+    (state) => ({ initialize: state.initialize }),
+    shallow
+  )
   const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
   
   // Visual test mode - show only chart when ?visualtest=1
@@ -33,10 +51,10 @@ function App() {
 
   if (isVisualTestMode) {
     return (
-      <div className="h-screen w-screen bg-background">
+      <div className="h-screen w-screen bg-background flex flex-col">
         <MarketDataController />
         <Header />
-        <div className="flex-1 h-[calc(100vh-48px)]">
+        <div className="flex-1 min-h-0">
           <ChartPanel />
         </div>
       </div>
@@ -58,6 +76,21 @@ function App() {
   return (
     <div className="h-screen flex flex-col bg-background text-foreground">
       <Header />
+      {error && (
+        <div
+          className="border-b border-border bg-destructive/10 text-destructive text-xs px-4 py-2 flex items-center justify-between"
+          role="alert"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-xs px-2 py-1 rounded bg-destructive/20 hover:bg-destructive/30"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <MarketDataController />
 
       <WorkspaceTabs activeTab={activeTab} onChange={setActiveTab} />

@@ -1,8 +1,17 @@
 import { useState } from 'react'
 import { useAuthStore } from '../store/authStore'
+import { shallow } from 'zustand/shallow'
 
 export default function AuthScreen() {
-  const { login, register, isLoading, error } = useAuthStore()
+  const { login, register, isLoading, error } = useAuthStore(
+    (state) => ({
+      login: state.login,
+      register: state.register,
+      isLoading: state.isLoading,
+      error: state.error,
+    }),
+    shallow
+  )
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,6 +45,8 @@ export default function AuthScreen() {
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="mt-2 w-full rounded-lg bg-background border border-border px-3 py-2 text-sm"
                 placeholder="Trader"
+                name="displayName"
+                autoComplete="name"
               />
             </div>
           )}
@@ -48,6 +59,8 @@ export default function AuthScreen() {
               onChange={(e) => setEmail(e.target.value)}
               className="mt-2 w-full rounded-lg bg-background border border-border px-3 py-2 text-sm"
               placeholder="you@example.com"
+              name="email"
+              autoComplete="email"
             />
           </div>
           <div>
@@ -60,11 +73,16 @@ export default function AuthScreen() {
               onChange={(e) => setPassword(e.target.value)}
               className="mt-2 w-full rounded-lg bg-background border border-border px-3 py-2 text-sm"
               placeholder="••••••••"
+              name="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             />
           </div>
 
           {error && (
-            <div className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+            <div
+              className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+              role="alert"
+            >
               {error}
             </div>
           )}

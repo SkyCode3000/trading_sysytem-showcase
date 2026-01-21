@@ -4,11 +4,15 @@ import { RealtimeSocketClient } from '../lib/realtimeSocket'
 import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import { shallow } from 'zustand/shallow'
 
 const INITIAL_HISTORY_LIMIT = 4000
 
 export default function BotMarketDataController() {
-  const { selectedBotId } = useBotWorkspaceStore()
+  const { selectedBotId } = useBotWorkspaceStore(
+    (state) => ({ selectedBotId: state.selectedBotId }),
+    shallow
+  )
   const {
     setSymbol,
     setTimeframe,
@@ -23,7 +27,24 @@ export default function BotMarketDataController() {
     applyRealtimeSnapshot,
     setScriptMetadata,
     reset,
-  } = useBotChartStore()
+  } = useBotChartStore(
+    (state) => ({
+      setSymbol: state.setSymbol,
+      setTimeframe: state.setTimeframe,
+      setBars: state.setBars,
+      setBarsMeta: state.setBarsMeta,
+      setResult: state.setResult,
+      updateLastBar: state.updateLastBar,
+      setMarketSyminfo: state.setMarketSyminfo,
+      realtimeSessionId: state.realtimeSessionId,
+      setRealtimeSessionId: state.setRealtimeSessionId,
+      applyRealtimeDelta: state.applyRealtimeDelta,
+      applyRealtimeSnapshot: state.applyRealtimeSnapshot,
+      setScriptMetadata: state.setScriptMetadata,
+      reset: state.reset,
+    }),
+    shallow
+  )
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)

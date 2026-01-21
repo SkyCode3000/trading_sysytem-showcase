@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAppStore } from '../store/appStore'
+import { shallow } from 'zustand/shallow'
 import { api, GridResult, InputSchemaItem } from '../lib/api'
 import { Zap, X, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 
@@ -33,7 +34,7 @@ interface GridOptimizerProps {
 }
 
 export default function GridOptimizer({ onClose, embedded, onSelectResult }: GridOptimizerProps) {
-  const { code } = useAppStore()
+  const { code } = useAppStore((state) => ({ code: state.code }), shallow)
   
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(['BTCUSDT'])
   const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>(['1h'])

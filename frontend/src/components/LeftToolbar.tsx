@@ -18,13 +18,18 @@ export default function LeftToolbar() {
             key={tool.id}
             className="h-9 w-9 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
             title={tool.label}
+            aria-label={tool.label}
           >
             <Icon size={16} />
           </button>
         )
       })}
       <div className="flex-1" />
-      <button className="h-9 w-9 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground" title="Settings">
+      <button
+        className="h-9 w-9 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
+        title="Settings"
+        aria-label="Settings"
+      >
         <Settings size={16} />
       </button>
     </div>
