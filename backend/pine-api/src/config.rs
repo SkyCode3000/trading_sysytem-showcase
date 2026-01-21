@@ -96,8 +96,14 @@ pub struct DataConfig {
     pub binance_api_url: String,
     /// Request timeout in seconds
     pub timeout_secs: u64,
+    /// Connect timeout in seconds
+    pub connect_timeout_secs: u64,
     /// Max retries for failed requests
     pub max_retries: u32,
+    /// Circuit breaker failure threshold
+    pub circuit_breaker_failures: u32,
+    /// Circuit breaker cooldown in seconds
+    pub circuit_breaker_cooldown_secs: u64,
 }
 
 impl Default for DataConfig {
@@ -105,7 +111,10 @@ impl Default for DataConfig {
         Self {
             binance_api_url: "https://api.binance.com".to_string(),
             timeout_secs: 30,
+            connect_timeout_secs: 10,
             max_retries: 3,
+            circuit_breaker_failures: 5,
+            circuit_breaker_cooldown_secs: 30,
         }
     }
 }
@@ -119,15 +128,30 @@ impl DataConfig {
             .ok()
             .and_then(|t| t.parse().ok())
             .unwrap_or(30);
+        let connect_timeout_secs = env::var("DATA_CONNECT_TIMEOUT_SECS")
+            .ok()
+            .and_then(|t| t.parse().ok())
+            .unwrap_or(10);
         let max_retries = env::var("DATA_MAX_RETRIES")
             .ok()
             .and_then(|r| r.parse().ok())
             .unwrap_or(3);
+        let circuit_breaker_failures = env::var("DATA_CIRCUIT_BREAKER_FAILURES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(5);
+        let circuit_breaker_cooldown_secs = env::var("DATA_CIRCUIT_BREAKER_COOLDOWN_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(30);
 
         Self {
             binance_api_url,
             timeout_secs,
+            connect_timeout_secs,
             max_retries,
+            circuit_breaker_failures,
+            circuit_breaker_cooldown_secs,
         }
     }
 }
@@ -256,6 +280,46 @@ impl AuthConfig {
         if let Ok(value) = env::var("AUTH_REFRESH_TTL_DAYS") {
             if let Ok(parsed) = value.parse::<i64>() {
                 config.refresh_ttl_days = parsed.max(1);
+            }
+        }
+        config
+    }
+}
+
+/// OAuth configuration
+#[derive(Debug, Clone)]
+pub struct OAuthConfig {
+    pub google_client_id: Option<String>,
+    pub google_client_secret: Option<String>,
+    pub google_redirect_url: Option<String>,
+}
+
+impl Default for OAuthConfig {
+    fn default() -> Self {
+        Self {
+            google_client_id: None,
+            google_client_secret: None,
+            google_redirect_url: None,
+        }
+    }
+}
+
+impl OAuthConfig {
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(value) = env::var("PINE_GOOGLE_OAUTH_CLIENT_ID") {
+            if !value.trim().is_empty() {
+                config.google_client_id = Some(value);
+            }
+        }
+        if let Ok(value) = env::var("PINE_GOOGLE_OAUTH_CLIENT_SECRET") {
+            if !value.trim().is_empty() {
+                config.google_client_secret = Some(value);
+            }
+        }
+        if let Ok(value) = env::var("PINE_GOOGLE_OAUTH_REDIRECT_URL") {
+            if !value.trim().is_empty() {
+                config.google_redirect_url = Some(value);
             }
         }
         config
@@ -488,6 +552,8 @@ pub struct PartitionConfig {
     pub ticks_retention_days: i32,
     pub ohlcv_lookahead_months: i32,
     pub ticks_lookahead_days: i32,
+    pub archive_enabled: bool,
+    pub archive_schema: String,
 }
 
 impl Default for PartitionConfig {
@@ -498,6 +564,8 @@ impl Default for PartitionConfig {
             ticks_retention_days: 30,
             ohlcv_lookahead_months: 3,
             ticks_lookahead_days: 7,
+            archive_enabled: true,
+            archive_schema: "archive".to_string(),
         }
     }
 }
@@ -528,6 +596,15 @@ impl PartitionConfig {
         if let Ok(value) = env::var("PINE_TICKS_LOOKAHEAD_DAYS") {
             if let Ok(parsed) = value.parse::<i32>() {
                 config.ticks_lookahead_days = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("PINE_PARTITION_ARCHIVE_ENABLED") {
+            let normalized = value.trim().to_ascii_lowercase();
+            config.archive_enabled = matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
+        }
+        if let Ok(value) = env::var("PINE_PARTITION_ARCHIVE_SCHEMA") {
+            if !value.trim().is_empty() {
+                config.archive_schema = value;
             }
         }
         config
@@ -584,6 +661,8 @@ pub struct AppConfig {
     pub compiler: CompilerConfig,
     /// Authentication settings
     pub auth: AuthConfig,
+    /// OAuth settings
+    pub oauth: OAuthConfig,
     /// Realtime settings
     pub realtime: RealtimeConfig,
     /// Paper trade settings
@@ -606,6 +685,7 @@ impl Default for AppConfig {
             database: DatabaseConfig::default(),
             compiler: CompilerConfig::default(),
             auth: AuthConfig::default(),
+            oauth: OAuthConfig::default(),
             realtime: RealtimeConfig::default(),
             paper_trade: PaperTradeSettings::default(),
             api_limits: ApiLimitsConfig::default(),
@@ -625,6 +705,7 @@ impl AppConfig {
             database: DatabaseConfig::from_env(),
             compiler: CompilerConfig::from_env(),
             auth: AuthConfig::from_env(),
+            oauth: OAuthConfig::from_env(),
             realtime: RealtimeConfig::from_env(),
             paper_trade: PaperTradeSettings::from_env(),
             api_limits: ApiLimitsConfig::from_env(),

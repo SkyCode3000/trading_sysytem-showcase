@@ -3,9 +3,12 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use std::time::{Duration as StdDuration, Instant};
+use tokio::sync::{Mutex, RwLock};
+use tokio::time::sleep;
 
 use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc, Duration};
+use rand::Rng;
 use pine_runtime::data_provider::{
     DividendData, EarningsData, FinancialData, SplitData, TimeSeriesData,
 };
@@ -77,6 +80,47 @@ struct TickRow {
     volume: f64,
 }
 
+struct CircuitBreaker {
+    failures: u32,
+    opened_at: Option<Instant>,
+    threshold: u32,
+    cooldown: StdDuration,
+}
+
+impl CircuitBreaker {
+    fn new(threshold: u32, cooldown: StdDuration) -> Self {
+        Self {
+            failures: 0,
+            opened_at: None,
+            threshold: threshold.max(1),
+            cooldown,
+        }
+    }
+
+    fn allow(&mut self) -> bool {
+        if let Some(opened_at) = self.opened_at {
+            if opened_at.elapsed() < self.cooldown {
+                return false;
+            }
+            self.opened_at = None;
+            self.failures = 0;
+        }
+        true
+    }
+
+    fn record_success(&mut self) {
+        self.failures = 0;
+        self.opened_at = None;
+    }
+
+    fn record_failure(&mut self) {
+        self.failures = self.failures.saturating_add(1);
+        if self.failures >= self.threshold {
+            self.opened_at = Some(Instant::now());
+        }
+    }
+}
+
 fn should_use_cache(start_time: Option<i64>, end_time: Option<i64>, limit: Option<u32>) -> bool {
     if start_time.is_some() || end_time.is_some() {
         return true;
@@ -85,6 +129,39 @@ fn should_use_cache(start_time: Option<i64>, end_time: Option<i64>, limit: Optio
         Some(limit) => limit > REALTIME_CACHE_LIMIT,
         None => true,
     }
+}
+
+fn should_retry_status(status: reqwest::StatusCode) -> bool {
+    status.as_u16() == 429 || status.is_server_error()
+}
+
+fn retry_after_delay(response: &reqwest::Response) -> Option<StdDuration> {
+    let header = response.headers().get(reqwest::header::RETRY_AFTER)?;
+    let value = header.to_str().ok()?.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if let Ok(seconds) = value.parse::<u64>() {
+        return Some(StdDuration::from_secs(seconds.min(60)));
+    }
+    None
+}
+
+async fn sleep_with_backoff(attempt: usize, retry_after: Option<StdDuration>) {
+    if let Some(delay) = retry_after {
+        sleep(delay).await;
+        return;
+    }
+    let base_ms = 200_u64;
+    let max_ms = 2_000_u64;
+    let exp = 1_u64 << attempt.min(6);
+    let mut delay_ms = base_ms.saturating_mul(exp);
+    if delay_ms > max_ms {
+        delay_ms = max_ms;
+    }
+    let jitter_ms = rand::thread_rng().gen_range(0..=100);
+    delay_ms = delay_ms.saturating_add(jitter_ms);
+    sleep(StdDuration::from_millis(delay_ms)).await;
 }
 
 /// Normalize timeframe to Binance-compatible interval format
@@ -202,6 +279,10 @@ struct DataProviderInner {
     cache_store: Arc<CacheStore>,
     /// Cache settings
     cache_config: CacheConfig,
+    /// Max retries for external requests
+    max_retries: u32,
+    /// Circuit breaker state
+    circuit_breaker: Mutex<CircuitBreaker>,
     /// Database pool for market data cache
     db_pool: Option<PgPool>,
     /// HTTP client
@@ -224,6 +305,13 @@ impl DataProvider {
         cache_config: CacheConfig,
         db_pool: Option<PgPool>,
     ) -> Self {
+        let timeout = StdDuration::from_secs(config.timeout_secs.max(1));
+        let connect_timeout = StdDuration::from_secs(config.connect_timeout_secs.max(1));
+        let client = reqwest::Client::builder()
+            .timeout(timeout)
+            .connect_timeout(connect_timeout)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         Self {
             inner: Arc::new(DataProviderInner {
                 cache: RwLock::new(HashMap::new()),
@@ -237,8 +325,13 @@ impl DataProvider {
                 seed_cache: RwLock::new(HashMap::new()),
                 cache_store,
                 cache_config,
+                max_retries: config.max_retries.max(1),
+                circuit_breaker: Mutex::new(CircuitBreaker::new(
+                    config.circuit_breaker_failures,
+                    StdDuration::from_secs(config.circuit_breaker_cooldown_secs.max(1)),
+                )),
                 db_pool,
-                client: reqwest::Client::new(),
+                client,
                 binance_api_url: config.binance_api_url.trim_end_matches('/').to_string(),
             }),
         }
@@ -276,6 +369,67 @@ impl DataProvider {
 
     fn db_pool(&self) -> Option<&PgPool> {
         self.inner.db_pool.as_ref()
+    }
+
+    async fn request_with_retry<F>(&self, mut build: F) -> Result<reqwest::Response, DataError>
+    where
+        F: FnMut() -> reqwest::RequestBuilder,
+    {
+        {
+            let mut breaker = self.inner.circuit_breaker.lock().await;
+            if !breaker.allow() {
+                return Err(DataError::FetchError("Circuit breaker open".to_string()));
+            }
+        }
+
+        let attempts = self.inner.max_retries.max(1) as usize;
+        let mut last_error = None;
+
+        for attempt in 0..attempts {
+            let response = build().send().await;
+            match response {
+                Ok(resp) => {
+                    if resp.status().is_success() {
+                        let mut breaker = self.inner.circuit_breaker.lock().await;
+                        breaker.record_success();
+                        return Ok(resp);
+                    }
+
+                    let status = resp.status();
+                    if should_retry_status(status) && attempt + 1 < attempts {
+                        let retry_after = retry_after_delay(&resp);
+                        sleep_with_backoff(attempt, retry_after).await;
+                        continue;
+                    }
+
+                    let body = resp.text().await.unwrap_or_default();
+                    let mut breaker = self.inner.circuit_breaker.lock().await;
+                    breaker.record_failure();
+                    return Err(DataError::ApiError {
+                        status: status.as_u16(),
+                        message: body,
+                    });
+                }
+                Err(err) => {
+                    last_error = Some(err.to_string());
+                    if attempt + 1 < attempts {
+                        sleep_with_backoff(attempt, None).await;
+                        continue;
+                    }
+                    let mut breaker = self.inner.circuit_breaker.lock().await;
+                    breaker.record_failure();
+                    return Err(DataError::FetchError(
+                        last_error.unwrap_or_else(|| "Request failed".to_string()),
+                    ));
+                }
+            }
+        }
+
+        let mut breaker = self.inner.circuit_breaker.lock().await;
+        breaker.record_failure();
+        Err(DataError::FetchError(
+            last_error.unwrap_or_else(|| "Request failed".to_string()),
+        ))
     }
 
     /// Get OHLCV data for symbol and timeframe
@@ -553,13 +707,7 @@ impl DataProvider {
 
         tracing::debug!("Fetching data from Binance: {}", url);
 
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
 
         if !response.status().is_success() {
             let status = response.status();
@@ -753,22 +901,7 @@ impl DataProvider {
             }
             url.push_str(&format!("&limit={}", request_limit));
 
-            let response = self
-                .inner
-                .client
-                .get(&url)
-                .send()
-                .await
-                .map_err(|e| DataError::FetchError(e.to_string()))?;
-
-            if !response.status().is_success() {
-                let status = response.status();
-                let body = response.text().await.unwrap_or_default();
-                return Err(DataError::ApiError {
-                    status: status.as_u16(),
-                    message: body,
-                });
-            }
+            let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
 
             let trades: Vec<BinanceAggTrade> = response
                 .json()
@@ -1006,7 +1139,7 @@ impl DataProvider {
 
         let url = self.binance_url("api/v3/exchangeInfo");
 
-        let response = match self.inner.client.get(url).send().await {
+        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
             Ok(response) => response,
             Err(err) => {
                 if let Some(symbols) = load_cached_symbols() {
@@ -1018,7 +1151,7 @@ impl DataProvider {
                     }
                     return Ok(symbols);
                 }
-                return Err(DataError::FetchError(err.to_string()));
+                return Err(err);
             }
         };
 
@@ -1109,13 +1242,7 @@ impl DataProvider {
             "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=summaryProfile,price,financialData,defaultKeyStatistics",
             yahoo
         );
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
         if !response.status().is_success() {
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
@@ -1367,22 +1494,7 @@ impl DataProvider {
             symbol
         );
 
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
-
-        if !response.status().is_success() {
-            let status = response.status();
-            let body = response.text().await.unwrap_or_default();
-            return Err(DataError::ApiError {
-                status: status.as_u16(),
-                message: body,
-            });
-        }
+        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
 
         let info: ExchangeInfo = response
             .json()

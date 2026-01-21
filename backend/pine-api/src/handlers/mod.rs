@@ -22,6 +22,7 @@ mod paper_trade;
 mod auth;
 mod bots;
 mod profile;
+mod optimizer;
 
 // Re-export all handlers and types
 pub use common::*;
@@ -37,3 +38,4 @@ pub use paper_trade::*;
 pub use auth::*;
 pub use bots::*;
 pub use profile::*;
+pub use optimizer::*;

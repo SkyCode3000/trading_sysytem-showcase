@@ -13,7 +13,7 @@ use pine_runtime::syminfo::Syminfo;
 use pine_runtime::RealtimeSnapshot;
 
 use crate::cache::CacheStore;
-use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
+use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig};
 use crate::data::DataProvider;
 use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
@@ -114,6 +114,8 @@ struct AppStateInner {
     compiler_config: ApiCompilerConfig,
     /// Realtime configuration
     realtime_config: RealtimeConfig,
+    /// OAuth configuration
+    oauth_config: OAuthConfig,
 }
 
 impl AppState {
@@ -170,6 +172,7 @@ impl AppState {
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
+                oauth_config: config.oauth.clone(),
             }),
         };
 
@@ -182,6 +185,19 @@ impl AppState {
                 loop {
                     interval.tick().await;
                     cache.cleanup().await;
+                }
+            });
+        }
+
+        if config.cache.exchange_info_ttl_secs > 0 {
+            let data_provider = state.inner.data_provider.clone();
+            let interval_secs = config.cache.exchange_info_ttl_secs;
+            tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    let _ = data_provider.get_symbols().await;
                 }
             });
         }
@@ -324,6 +340,11 @@ impl AppState {
     /// Get realtime configuration
     pub fn realtime_config(&self) -> &RealtimeConfig {
         &self.inner.realtime_config
+    }
+
+    /// OAuth configuration
+    pub fn oauth_config(&self) -> &OAuthConfig {
+        &self.inner.oauth_config
     }
 
     /// Cleanup expired realtime sessions

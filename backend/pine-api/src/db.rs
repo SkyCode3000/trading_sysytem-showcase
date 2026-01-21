@@ -34,12 +34,14 @@ impl Database {
         config: &PartitionConfig,
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
-            "SELECT run_partition_maintenance($1, $2, $3, $4)",
+            "SELECT run_partition_maintenance($1, $2, $3, $4, $5, $6)",
         )
         .bind(config.ohlcv_retention_days)
         .bind(config.ticks_retention_days)
         .bind(config.ohlcv_lookahead_months)
         .bind(config.ticks_lookahead_days)
+        .bind(config.archive_enabled)
+        .bind(&config.archive_schema)
         .execute(&self.pool)
         .await?;
         Ok(())

@@ -18,7 +18,15 @@ BEGIN
             ALTER TABLE ticks ADD COLUMN agg_id BIGINT;
         END IF;
 
-        UPDATE ticks SET agg_id = time WHERE agg_id IS NULL;
+        WITH ranked AS (
+            SELECT ctid, row_number() OVER (PARTITION BY symbol, time ORDER BY ctid) AS rn
+            FROM ticks
+            WHERE agg_id IS NULL
+        )
+        UPDATE ticks t
+        SET agg_id = (t.time * 1000) + (ranked.rn - 1)
+        FROM ranked
+        WHERE t.ctid = ranked.ctid;
         ALTER TABLE ticks ALTER COLUMN agg_id SET NOT NULL;
 
         SELECT c.conname

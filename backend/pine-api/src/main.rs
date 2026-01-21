@@ -16,6 +16,7 @@ mod db;
 mod error;
 mod handlers;
 mod logging;
+mod metrics;
 mod paper_trade;
 mod passwords;
 mod runtime_provider;
@@ -25,6 +26,7 @@ mod state;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};
+use metrics::{init_metrics, metrics_handler, metrics_middleware};
 use state::AppState;
 
 #[tokio::main]
@@ -38,6 +40,7 @@ async fn main() -> anyhow::Result<()> {
         _ => LogConfig::development(),
     };
     init_logging(&log_config);
+    init_metrics();
 
     tracing::info!(
         environment = ?config.server.environment,
@@ -59,11 +62,14 @@ async fn main() -> anyhow::Result<()> {
     let mut app = Router::new()
         .route("/health", get(handlers::health))
         .route("/ready", get(handlers::ready))
+        .route("/metrics", get(metrics_handler))
         .route("/v1/compile", post(handlers::compile_handler))
         .route("/v1/auth/register", post(handlers::register))
         .route("/v1/auth/login", post(handlers::login))
         .route("/v1/auth/refresh", post(handlers::refresh))
         .route("/v1/auth/me", get(handlers::me))
+        .route("/v1/auth/oauth/google", get(handlers::oauth_google_start))
+        .route("/v1/auth/oauth/google/callback", get(handlers::oauth_google_callback))
         .route("/v1/profile", get(handlers::get_profile).patch(handlers::update_profile))
         .route("/v1/backtest", post(handlers::backtest))
         .route("/v1/realtime/start", post(handlers::realtime_start))
@@ -111,8 +117,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/gpu/status", get(handlers::gpu_status))
         .route("/v1/gpu/backtest", post(handlers::gpu_backtest))
         .route("/v1/gpu/optimize", post(handlers::gpu_grid_optimize))
+        .route("/v1/optimizer/run", post(handlers::optimizer_run))
+        .route("/v1/optimizer/runs", get(handlers::optimizer_list))
+        .route("/v1/optimizer/runs/:id", get(handlers::optimizer_get))
+        .route("/v1/optimizer/runs/:id/repeat", post(handlers::optimizer_repeat))
         .route("/v1/extract-inputs", post(handlers::extract_inputs))
         .layer(RequestBodyLimitLayer::new(config.api_limits.max_body_bytes as usize))
+        .layer(axum::middleware::from_fn(metrics_middleware))
         .layer(cors)
         .with_state(state);
     // TODO: Rate limiting with tower_governor requires complex type handling with axum 0.7
