@@ -1,9 +1,17 @@
 import type { BarData, RealtimeDelta, RealtimeSnapshot } from './api'
 import { API_BASE_URL } from './api'
 
+export type RealtimeBarUpdate = {
+  bar: BarData
+  is_new_bar: boolean
+  is_confirmed: boolean
+  confirmed_bar?: BarData | null
+}
+
 export type RealtimeWsEvent =
   | { type: 'delta'; session_id: string; delta: RealtimeDelta }
   | { type: 'snapshot'; session_id: string; snapshot: RealtimeSnapshot }
+  | { type: 'bar'; session_id: string } & RealtimeBarUpdate
   | { type: 'pong' }
   | { type: 'error'; message: string }
 
@@ -38,6 +46,7 @@ export type RealtimeSocketHandlers = {
   onDelta: (delta: RealtimeDelta) => void
   onSnapshot: (snapshot: RealtimeSnapshot) => void
   onError: (message: string) => void
+  onBar?: (update: RealtimeBarUpdate) => void
   onOpen?: () => void
   onClose?: () => void
 }
@@ -58,6 +67,9 @@ const parseRealtimeEvent = (payload: string): RealtimeWsEvent | null => {
         return null
       case 'snapshot':
         if (typeof data.session_id === 'string' && data.snapshot) return data as RealtimeWsEvent
+        return null
+      case 'bar':
+        if (typeof data.session_id === 'string' && data.bar) return data as RealtimeWsEvent
         return null
       case 'pong':
         return { type: 'pong' }
@@ -143,6 +155,15 @@ export class RealtimeSocketClient {
       }
       if (parsed.type === 'snapshot') {
         this.handlers?.onSnapshot(parsed.snapshot)
+        return
+      }
+      if (parsed.type === 'bar') {
+        this.handlers?.onBar?.({
+          bar: parsed.bar,
+          is_new_bar: parsed.is_new_bar,
+          is_confirmed: parsed.is_confirmed,
+          confirmed_bar: parsed.confirmed_bar ?? null,
+        })
         return
       }
       if (parsed.type === 'error') {

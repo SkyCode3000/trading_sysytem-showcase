@@ -1,5 +1,6 @@
 import type { ISeriesApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
 import { useEffect, useMemo, useRef } from 'react'
+import { useThemeStore } from '../store/themeStore'
 import type { BacktestResult, OhlcvBar } from '../store/appStore'
 import type { ScriptMetadata, Syminfo } from '../lib/api'
 import { normalizeOffsetToBars, normalizeScaleMargins, toTimestamp } from './chartCanvas/helpers'
@@ -84,6 +85,7 @@ export default function ChartCanvas({
   onRequestMoreHistory,
   onReady,
 }: ChartCanvasProps) {
+  const { themeId } = useThemeStore()
   const seriesRef = useRef<ISeriesApi<any, any, any>[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const primitivesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; primitive: ChartPrimitive }>>([])
@@ -172,6 +174,7 @@ export default function ChartCanvas({
       priceScaleWidth,
       normalizedPriceScaleMargins,
       showScales,
+      themeId,
     ]
   )
   const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
@@ -430,6 +433,7 @@ export default function ChartCanvas({
     viewRangeFromIndex,
     viewRangeToIndex,
     structureKey,
+    themeId,
   ])
   useEffect(() => {
     if (!onRequestMoreHistory) return

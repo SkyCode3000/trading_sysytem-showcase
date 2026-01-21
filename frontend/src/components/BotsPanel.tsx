@@ -1,8 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
-import { api, BotResponse, StrategyResponse, InputSchemaItem } from '../lib/api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  api,
+  BotResponse,
+  StrategyResponse,
+  InputSchemaItem,
+  BotOrderRecord,
+  BotFillRecord,
+} from '../lib/api'
+import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
+const BOT_REFRESH_INTERVAL = 5000
 
 export default function BotsPanel() {
   const [bots, setBots] = useState<BotResponse[]>([])
@@ -19,12 +28,39 @@ export default function BotsPanel() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
+  const [botOrders, setBotOrders] = useState<BotOrderRecord[]>([])
+  const [botFills, setBotFills] = useState<BotFillRecord[]>([])
+  const [isBotDetailsLoading, setIsBotDetailsLoading] = useState(false)
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
+  const [isClosingPosition, setIsClosingPosition] = useState(false)
+  const { selectedBotId, setSelectedBotId } = useBotWorkspaceStore()
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === strategyId) ?? null,
     [strategies, strategyId]
   )
 
+  const refreshBots = useCallback(async () => {
+    const botsRes = await api.listBots()
+    setBots(botsRes)
+  }, [])
+
+
+  const loadBotDetails = useCallback(async (botId: string) => {
+    setIsBotDetailsLoading(true)
+    try {
+      const [orders, fills] = await Promise.all([
+        api.listBotOrders(botId),
+        api.listBotFills(botId),
+      ])
+      setBotOrders(orders)
+      setBotFills(fills)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load bot details')
+    } finally {
+      setIsBotDetailsLoading(false)
+    }
+  }, [])
   const loadData = async () => {
     setIsLoading(true)
     setError(null)
@@ -60,6 +96,19 @@ export default function BotsPanel() {
   }, [])
 
   useEffect(() => {
+    if (selectedBotId && !bots.some((bot) => bot.id === selectedBotId)) {
+      setSelectedBotId(null)
+    }
+  }, [bots, selectedBotId, setSelectedBotId])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshBots().catch(() => undefined)
+    }, BOT_REFRESH_INTERVAL)
+    return () => clearInterval(interval)
+  }, [refreshBots])
+
+  useEffect(() => {
     const loadInputs = async () => {
       if (!selectedStrategy) {
         setInputSchema([])
@@ -83,6 +132,15 @@ export default function BotsPanel() {
     loadInputs()
   }, [selectedStrategy])
 
+  useEffect(() => {
+    if (!selectedBotId) {
+      setBotOrders([])
+      setBotFills([])
+      return
+    }
+    loadBotDetails(selectedBotId)
+  }, [selectedBotId, loadBotDetails])
+
   const updateInputValue = (id: string, value: unknown) => {
     setInputValues((prev) => ({ ...prev, [id]: value }))
   }
@@ -95,7 +153,7 @@ export default function BotsPanel() {
     setIsCreating(true)
     setError(null)
     try {
-      await api.createBot({
+      const newBot = await api.createBot({
         strategy_id: strategyId,
         symbol,
         timeframe,
@@ -106,6 +164,7 @@ export default function BotsPanel() {
           history_limit: historyLimit,
         },
       })
+      setSelectedBotId(newBot.id)
       await loadData()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create bot')
@@ -118,7 +177,7 @@ export default function BotsPanel() {
     setError(null)
     try {
       await api.startBot(botId)
-      await loadData()
+      await refreshBots()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start bot')
     }
@@ -128,10 +187,62 @@ export default function BotsPanel() {
     setError(null)
     try {
       await api.stopBot(botId)
-      await loadData()
+      await refreshBots()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to stop bot')
     }
+  }
+
+  const handleCancelOrder = async (orderId: string) => {
+    if (!selectedBotId) return
+    setCancelingOrderId(orderId)
+    setError(null)
+    try {
+      await api.cancelBotOrder(selectedBotId, orderId)
+      await loadBotDetails(selectedBotId)
+      await refreshBots()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel order')
+    } finally {
+      setCancelingOrderId(null)
+    }
+  }
+
+  const handleClosePosition = async () => {
+    if (!selectedBotId) return
+    setIsClosingPosition(true)
+    setError(null)
+    try {
+      await api.closeBotPosition(selectedBotId)
+      await loadBotDetails(selectedBotId)
+      await refreshBots()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to close position')
+    } finally {
+      setIsClosingPosition(false)
+    }
+  }
+
+  const selectedBot = useMemo(
+    () => bots.find((bot) => bot.id === selectedBotId) ?? null,
+    [bots, selectedBotId]
+  )
+
+  const formatNumber = (value?: number | null, fractionDigits = 4) => {
+    if (value === null || value === undefined || !Number.isFinite(value)) {
+      return 'n/a'
+    }
+    return value.toFixed(fractionDigits)
+  }
+
+  const isBotRunning =
+    selectedBot?.status === 'running' || selectedBot?.status === 'starting'
+  const canManagePosition = Boolean(
+    selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0
+  )
+
+  const handleSelectBot = (botId: string) => {
+    setSelectedBotId(selectedBotId === botId ? null : botId)
   }
 
   return (
@@ -292,31 +403,159 @@ export default function BotsPanel() {
         {bots.length === 0 && (
           <p className="text-xs text-muted-foreground">No bots created yet.</p>
         )}
-        {bots.map((bot) => (
-          <div key={bot.id} className="border border-border rounded-lg p-3 bg-background/40">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium">{bot.symbol} · {bot.timeframe}</div>
-                <div className="text-xs text-muted-foreground">Status: {bot.status}</div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleStart(bot.id)}
-                  className="px-2 py-1 text-xs bg-green-600/20 text-green-300 rounded"
-                >
-                  Start
-                </button>
-                <button
-                  onClick={() => handleStop(bot.id)}
-                  className="px-2 py-1 text-xs bg-red-600/20 text-red-300 rounded"
-                >
-                  Stop
-                </button>
+        {bots.map((bot) => {
+          const stats = bot.stats
+          const netPnl = stats
+            ? Number.isFinite(stats.net_pnl)
+              ? stats.net_pnl
+              : stats.realized_pnl + stats.unrealized_pnl - stats.fees_paid
+            : null
+          const isSelected = selectedBotId === bot.id
+          return (
+            <div
+              key={bot.id}
+              className={`border border-border rounded-lg p-3 bg-background/40 ${
+                isSelected ? 'ring-1 ring-primary/40' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-medium">{bot.symbol} - {bot.timeframe}</div>
+                  <div className="text-xs text-muted-foreground">Status: {bot.status}</div>
+                  {stats && (
+                    <div className="text-xs text-muted-foreground">
+                      PnL: {formatNumber(netPnl)} - Pos: {formatNumber(stats.position_qty)} @ {formatNumber(stats.position_avg_price)}
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleSelectBot(bot.id)}
+                    className="px-2 py-1 text-xs bg-secondary text-foreground rounded"
+                  >
+                    {isSelected ? 'Hide' : 'Details'}
+                  </button>
+                  <button
+                    onClick={() => handleStart(bot.id)}
+                    className="px-2 py-1 text-xs bg-green-600/20 text-green-300 rounded"
+                  >
+                    Start
+                  </button>
+                  <button
+                    onClick={() => handleStop(bot.id)}
+                    className="px-2 py-1 text-xs bg-red-600/20 text-red-300 rounded"
+                  >
+                    Stop
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
+
+      {selectedBot && (
+        <div className="border border-border rounded-lg p-3 bg-background/40 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium">
+                Details: {selectedBot.symbol} - {selectedBot.timeframe}
+              </div>
+              <div className="text-xs text-muted-foreground">Status: {selectedBot.status}</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleClosePosition}
+                disabled={!canManagePosition || isClosingPosition}
+                className="px-2 py-1 text-xs bg-amber-500/20 text-amber-200 rounded disabled:opacity-60"
+              >
+                {isClosingPosition ? 'Closing...' : 'Close Position'}
+              </button>
+              <button
+                onClick={() => selectedBotId && loadBotDetails(selectedBotId)}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Refresh
+              </button>
+            </div>
+          </div>
+          {isBotRunning && (
+            <div className="text-xs text-muted-foreground">
+              Actions apply live while the bot is running.
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1">
+              <div className="text-muted-foreground">Realized PnL: {formatNumber(selectedBot.stats?.realized_pnl)}</div>
+              <div className="text-muted-foreground">Unrealized PnL: {formatNumber(selectedBot.stats?.unrealized_pnl)}</div>
+              <div className="text-muted-foreground">Fees Paid: {formatNumber(selectedBot.stats?.fees_paid)}</div>
+              <div className="text-muted-foreground">Trades: {selectedBot.stats?.trades ?? 0}</div>
+            </div>
+            <div className="space-y-1">
+              <div className="text-muted-foreground">Net PnL: {formatNumber(selectedBot.stats?.net_pnl)}</div>
+              <div className="text-muted-foreground">Position Qty: {formatNumber(selectedBot.stats?.position_qty)}</div>
+              <div className="text-muted-foreground">Avg Price: {formatNumber(selectedBot.stats?.position_avg_price)}</div>
+              <div className="text-muted-foreground">Orders: {selectedBot.stats?.orders ?? 0}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="space-y-2">
+              <div className="text-muted-foreground font-medium">Recent Orders</div>
+              {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+              {!isBotDetailsLoading && botOrders.length === 0 && (
+                <div className="text-muted-foreground">No orders yet.</div>
+              )}
+              {!isBotDetailsLoading && botOrders.length > 0 && (
+                <div className="space-y-1">
+                  {botOrders.slice(0, 6).map((order) => {
+                    const status = order.status.toLowerCase()
+                    const canCancel =
+                      order.order_id &&
+                      (status === 'new' || status === 'partially_filled')
+                    return (
+                      <div key={order.id} className="flex items-center justify-between gap-2">
+                        <span>{order.side.toUpperCase()} {formatNumber(order.qty)}</span>
+                        <span>{order.status}</span>
+                        <div className="flex items-center gap-2">
+                          <span>{formatNumber(order.avg_fill_price ?? order.price)}</span>
+                          <button
+                            onClick={() => order.order_id && handleCancelOrder(order.order_id)}
+                            disabled={!canCancel || cancelingOrderId === order.order_id}
+                            className="px-2 py-0.5 text-[10px] bg-secondary text-foreground rounded disabled:opacity-60"
+                          >
+                            {cancelingOrderId === order.order_id ? '...' : 'Cancel'}
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <div className="text-muted-foreground font-medium">Recent Fills</div>
+              {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+              {!isBotDetailsLoading && botFills.length === 0 && (
+                <div className="text-muted-foreground">No fills yet.</div>
+              )}
+              {!isBotDetailsLoading && botFills.length > 0 && (
+                <div className="space-y-1">
+                  {botFills.slice(0, 6).map((fill) => (
+                    <div key={fill.id} className="flex justify-between gap-2">
+                      <span>{formatNumber(fill.qty)}</span>
+                      <span>{formatNumber(fill.price)}</span>
+                      <span>{formatNumber(fill.fee)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
     </aside>
   )
 }

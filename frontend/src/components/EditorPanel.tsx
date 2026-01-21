@@ -1,6 +1,7 @@
 import Editor, { loader } from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '../store/appStore'
+import { useThemeStore } from '../store/themeStore'
 
 loader.config({ paths: { vs: '/monaco/vs' } })
 
@@ -28,8 +29,12 @@ export default function EditorPanel() {
     setInputValue,
     compileDiagnostics,
   } = useAppStore()
+  const { themeId } = useThemeStore()
   const editorRef = useRef<MonacoEditor | null>(null)
   const monacoRef = useRef<MonacoApi | null>(null)
+
+  const monacoTheme =
+    themeId === 'light-pro' ? 'vs' : themeId === 'contrast' ? 'hc-black' : 'vs-dark'
 
   useEffect(() => {
     const monaco = monacoRef.current
@@ -61,7 +66,7 @@ export default function EditorPanel() {
         <Editor
           height="100%"
           defaultLanguage="pine"
-          theme="vs-dark"
+          theme={monacoTheme}
           value={code}
           onChange={(value) => setCode(value || '')}
           options={{

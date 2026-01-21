@@ -200,6 +200,18 @@ impl AppState {
         sessions.get(id).and_then(|s| s.last_snapshot.clone())
     }
 
+    /// Get realtime session metadata (symbol, timeframe, last bar time)
+    pub async fn realtime_session_info(&self, id: &str) -> Option<(String, String, Option<i64>)> {
+        let sessions = self.inner.realtime_sessions.read().await;
+        sessions.get(id).map(|session| {
+            (
+                session.symbol.clone(),
+                session.timeframe.clone(),
+                session.history_bars.last().map(|bar| bar.time),
+            )
+        })
+    }
+
     /// Get data provider
     pub fn data_provider(&self) -> &DataProvider {
         &self.inner.data_provider

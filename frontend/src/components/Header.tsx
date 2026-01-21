@@ -3,6 +3,7 @@ import { useAppStore } from '../store/appStore'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { useMemo, useState, useEffect } from 'react'
+import { useThemeStore } from '../store/themeStore'
 
 export default function Header() {
   const {
@@ -21,6 +22,7 @@ export default function Header() {
     setBacktestEngine,
     scriptMetadata,
   } = useAppStore()
+  const { themeId, themes, setTheme } = useThemeStore()
 
   const [showSaveDialog, setShowSaveDialog] = useState(false)
   const [showLoadDialog, setShowLoadDialog] = useState(false)
@@ -188,6 +190,21 @@ export default function Header() {
           <Play size={16} />
           Run Backtest
         </button>
+
+        <select
+          value={themeId}
+          onChange={(e) => {
+            void setTheme(e.target.value)
+          }}
+          className="bg-secondary text-foreground px-2 py-1.5 rounded border border-border text-sm"
+          title="Theme"
+        >
+          {themes.map((theme) => (
+            <option key={theme.id} value={theme.id}>
+              {theme.label}
+            </option>
+          ))}
+        </select>
 
         <button className="p-2 hover:bg-secondary rounded transition-colors">
           <Settings size={20} />

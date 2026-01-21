@@ -1,5 +1,5 @@
-import ChartPanel from '../ChartPanel'
-import BottomPanel from '../BottomPanel'
+import BotChartPanel from '../BotChartPanel'
+import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
 import WatchlistPanel from '../WatchlistPanel'
 
@@ -10,11 +10,9 @@ export default function BotsWorkspace() {
         <BotsPanel />
       </div>
       <div className="flex-1 flex flex-col min-w-0">
+        <BotMarketDataController />
         <div className="flex-1 min-h-0 h-full">
-          <ChartPanel />
-        </div>
-        <div className="h-72 border-t border-border">
-          <BottomPanel />
+          <BotChartPanel />
         </div>
       </div>
       <WatchlistPanel />

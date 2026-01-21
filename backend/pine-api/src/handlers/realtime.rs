@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::{
     extract::{
@@ -91,6 +91,7 @@ pub struct RealtimeTickRequest {
     #[serde(default)]
     pub include_snapshot: bool,
 }
+
 
 #[derive(Debug, Deserialize)]
 pub struct RealtimeStopRequest {
@@ -233,11 +234,27 @@ struct RealtimeTickInput {
     include_snapshot: bool,
 }
 
+#[derive(Debug, Clone)]
+struct BarUpdate {
+    bar: BarData,
+    is_new_bar: bool,
+    is_confirmed: bool,
+    confirmed_bar: Option<BarData>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum RealtimeWsEvent {
     Delta { session_id: String, delta: RealtimeDelta },
     Snapshot { session_id: String, snapshot: RealtimeSnapshot },
+    Bar {
+        session_id: String,
+        bar: BarData,
+        is_new_bar: bool,
+        is_confirmed: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        confirmed_bar: Option<BarData>,
+    },
     Pong,
     Error { message: String },
 }
@@ -286,7 +303,7 @@ enum RealtimeWsRequest {
 struct UpdateResult {
     delta: RealtimeDelta,
     snapshot: Option<RealtimeSnapshot>,
-    event: serde_json::Value,
+    events: Vec<serde_json::Value>,
     broadcaster: broadcast::Sender<serde_json::Value>,
 }
 
@@ -299,6 +316,17 @@ fn bar_from_data(data: &BarData) -> Bar {
         close: data.close,
         close_time: None,
         volume: data.volume,
+    }
+}
+
+fn bar_to_data(bar: &Bar) -> BarData {
+    BarData {
+        time: bar.time,
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume,
     }
 }
 
@@ -583,20 +611,34 @@ fn update_from_snapshot(
     session_id: &str,
     session: &mut RealtimeSession,
     include_snapshot: bool,
+    bar_update: Option<BarUpdate>,
 ) -> UpdateResult {
     let snapshot = session.interpreter.snapshot(true);
     let delta = compute_delta(session.last_snapshot.as_ref(), &snapshot);
     session.last_snapshot = Some(snapshot.clone());
-    let event = serde_json::to_value(RealtimeWsEvent::Delta {
+    let mut events = Vec::new();
+    if let Some(bar_update) = bar_update {
+        let bar_event = serde_json::to_value(RealtimeWsEvent::Bar {
+            session_id: session_id.to_string(),
+            bar: bar_update.bar,
+            is_new_bar: bar_update.is_new_bar,
+            is_confirmed: bar_update.is_confirmed,
+            confirmed_bar: bar_update.confirmed_bar,
+        })
+        .unwrap_or_else(|_| serde_json::json!({"type": "error", "message": "Failed to serialize bar"}));
+        events.push(bar_event);
+    }
+    let delta_event = serde_json::to_value(RealtimeWsEvent::Delta {
         session_id: session_id.to_string(),
         delta: delta.clone(),
     })
     .unwrap_or_else(|_| serde_json::json!({"type": "error", "message": "Failed to serialize delta"}));
+    events.push(delta_event);
 
     UpdateResult {
         delta,
         snapshot: if include_snapshot { Some(snapshot) } else { None },
-        event,
+        events,
         broadcaster: session.broadcaster.clone(),
     }
 }
@@ -805,7 +847,19 @@ async fn apply_bar_update(
         .process_realtime_bar(bar, input.is_new_bar, input.is_confirmed)
         .map_err(|e| error_response(ApiError::from(e)))?;
 
-    Ok(update_from_snapshot(session_id, session, input.include_snapshot))
+    let bar_update = BarUpdate {
+        bar: input.bar.clone(),
+        is_new_bar: input.is_new_bar,
+        is_confirmed: input.is_confirmed,
+        confirmed_bar: None,
+    };
+
+    Ok(update_from_snapshot(
+        session_id,
+        session,
+        input.include_snapshot,
+        Some(bar_update),
+    ))
 }
 
 async fn apply_tick_update(
@@ -876,6 +930,7 @@ async fn apply_tick_update(
             )
         })?;
 
+    let confirmed_data = confirmed_bar.as_ref().map(bar_to_data);
     if let Some(mut confirmed) = confirmed_bar {
         confirmed.close_time = confirmed_close_time;
         session
@@ -904,7 +959,19 @@ async fn apply_tick_update(
         .process_realtime_bar(bar, is_new_bar, effective_confirmed)
         .map_err(|e| error_response(ApiError::from(e)))?;
 
-    Ok(update_from_snapshot(session_id, session, input.include_snapshot))
+    let bar_update = BarUpdate {
+        bar: bar_to_data(&bar),
+        is_new_bar,
+        is_confirmed: effective_confirmed,
+        confirmed_bar: confirmed_data,
+    };
+
+    Ok(update_from_snapshot(
+        session_id,
+        session,
+        input.include_snapshot,
+        Some(bar_update),
+    ))
 }
 
 /// Start realtime execution session (optional history warmup)
@@ -1031,6 +1098,8 @@ pub async fn realtime_start(
         )
         .await;
 
+    spawn_realtime_market_driver(state.clone(), session_id.clone());
+
     Ok(Json(RealtimeStartResponse {
         session_id,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -1059,7 +1128,9 @@ pub async fn realtime_update(
         include_snapshot: req.include_snapshot,
     };
     let result = apply_bar_update(&state, &req.session_id, input).await?;
-    let _ = result.broadcaster.send(result.event);
+    for event in result.events {
+        let _ = result.broadcaster.send(event);
+    }
 
     Ok(Json(RealtimeUpdateResponse {
         session_id: req.session_id,
@@ -1086,7 +1157,9 @@ pub async fn realtime_tick(
     };
 
     let result = apply_tick_update(&state, &req.session_id, input).await?;
-    let _ = result.broadcaster.send(result.event);
+    for event in result.events {
+        let _ = result.broadcaster.send(event);
+    }
 
     Ok(Json(RealtimeUpdateResponse {
         session_id: req.session_id,
@@ -1152,6 +1225,87 @@ pub async fn realtime_history(
         history_bars: session.history_bars.len(),
         snapshot,
     }))
+}
+
+fn spawn_realtime_market_driver(state: AppState, session_id: String) {
+    tokio::spawn(async move {
+        let mut last_tick_time = state
+            .realtime_session_info(&session_id)
+            .await
+            .and_then(|(_, _, last_bar_time)| last_bar_time);
+        let mut last_signature: Option<String> = None;
+        let mut interval = tokio::time::interval(Duration::from_millis(200));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        loop {
+            interval.tick().await;
+            let Some((symbol, _timeframe, _)) = state.realtime_session_info(&session_id).await else {
+                break;
+            };
+
+            let ticks = match state
+                .data_provider()
+                .get_market_ticks(&symbol, last_tick_time, None, Some(1000))
+                .await
+            {
+                Ok(ticks) => ticks,
+                Err(_) => continue,
+            };
+            if ticks.is_empty() {
+                continue;
+            }
+
+            let mut sorted = ticks;
+            sorted.sort_by_key(|tick| tick.time);
+
+            let mut filtered = Vec::with_capacity(sorted.len());
+            for tick in sorted {
+                match last_tick_time {
+                    None => {
+                        last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                        filtered.push(tick);
+                    }
+                    Some(last_time) if tick.time > last_time => {
+                        last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                        filtered.push(tick);
+                    }
+                    Some(last_time) if tick.time < last_time => continue,
+                    Some(_) => {
+                        let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                        if Some(signature.clone()) == last_signature {
+                            continue;
+                        }
+                        last_signature = Some(signature);
+                        filtered.push(tick);
+                    }
+                }
+            }
+
+            if filtered.is_empty() {
+                continue;
+            }
+            last_tick_time = filtered.last().map(|tick| tick.time);
+
+            for tick in filtered {
+                let input = RealtimeTickInput {
+                    time: tick.time,
+                    price: tick.price,
+                    volume: tick.volume,
+                    bid: None,
+                    ask: None,
+                    is_confirmed: false,
+                    chart_left_visible_bar_time: None,
+                    chart_right_visible_bar_time: None,
+                    include_snapshot: false,
+                };
+                if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
+                    for event in result.events {
+                        let _ = result.broadcaster.send(event);
+                    }
+                }
+            }
+        }
+    });
 }
 
 /// WebSocket stream for realtime updates
@@ -1227,7 +1381,9 @@ async fn realtime_socket(
                                     include_snapshot,
                                 };
                                 if let Ok(result) = apply_bar_update(&state, &session_id, input).await {
-                                    let _ = result.broadcaster.send(result.event);
+                                    for event in result.events {
+                                        let _ = result.broadcaster.send(event);
+                                    }
                                     if let Some(snapshot) = result.snapshot {
                                         let event = RealtimeWsEvent::Snapshot {
                                             session_id: session_id.clone(),
@@ -1252,7 +1408,9 @@ async fn realtime_socket(
                                     include_snapshot,
                                 };
                                 if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
-                                    let _ = result.broadcaster.send(result.event);
+                                    for event in result.events {
+                                        let _ = result.broadcaster.send(event);
+                                    }
                                     if let Some(snapshot) = result.snapshot {
                                         let event = RealtimeWsEvent::Snapshot {
                                             session_id: session_id.clone(),

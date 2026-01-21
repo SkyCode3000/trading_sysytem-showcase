@@ -1,6 +1,7 @@
 //! User repository
 
 use chrono::{DateTime, Utc};
+use serde_json::Value;
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
 
@@ -21,6 +22,7 @@ pub struct UserProfileRecord {
     pub locale: Option<String>,
     pub timezone: Option<String>,
     pub theme_id: Option<String>,
+    pub settings: Value,
 }
 
 pub struct UserRepository {
@@ -108,12 +110,47 @@ impl UserRepository {
     pub async fn get_profile(&self, id: Uuid) -> Result<Option<UserProfileRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT user_id, display_name, locale, timezone, theme_id
+            SELECT user_id, display_name, locale, timezone, theme_id, settings
             FROM user_profiles
             WHERE user_id = $1
             "#,
         )
         .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_profile).transpose()?)
+    }
+
+    pub async fn update_profile(
+        &self,
+        id: Uuid,
+        display_name: Option<String>,
+        locale: Option<String>,
+        timezone: Option<String>,
+        theme_id: Option<String>,
+        settings: Option<Value>,
+    ) -> Result<Option<UserProfileRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            UPDATE user_profiles
+            SET display_name = COALESCE($2, display_name),
+                locale = COALESCE($3, locale),
+                timezone = COALESCE($4, timezone),
+                theme_id = COALESCE($5, theme_id),
+                settings = COALESCE($6, settings),
+                updated_at = $7
+            WHERE user_id = $1
+            RETURNING user_id, display_name, locale, timezone, theme_id, settings
+            "#,
+        )
+        .bind(id)
+        .bind(display_name)
+        .bind(locale)
+        .bind(timezone)
+        .bind(theme_id)
+        .bind(settings)
+        .bind(Utc::now())
         .fetch_optional(&self.pool)
         .await?;
 
@@ -139,5 +176,6 @@ fn row_to_profile(row: sqlx::postgres::PgRow) -> Result<UserProfileRecord, sqlx:
         locale: row.get("locale"),
         timezone: row.get("timezone"),
         theme_id: row.get("theme_id"),
+        settings: row.get("settings"),
     })
 }

@@ -62,6 +62,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/auth/login", post(handlers::login))
         .route("/v1/auth/refresh", post(handlers::refresh))
         .route("/v1/auth/me", get(handlers::me))
+        .route("/v1/profile", get(handlers::get_profile).patch(handlers::update_profile))
         .route("/v1/backtest", post(handlers::backtest))
         .route("/v1/realtime/start", post(handlers::realtime_start))
         .route("/v1/realtime/update", post(handlers::realtime_update))
@@ -90,6 +91,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/bots", post(handlers::create_bot).get(handlers::list_bots))
         .route("/v1/bots/:id/start", post(handlers::start_bot))
         .route("/v1/bots/:id/stop", post(handlers::stop_bot))
+        .route("/v1/bots/:id/orders", get(handlers::list_bot_orders))
+        .route(
+            "/v1/bots/:id/orders/:order_id/cancel",
+            post(handlers::cancel_bot_order),
+        )
+        .route("/v1/bots/:id/fills", get(handlers::list_bot_fills))
+        .route("/v1/bots/:id/positions/close", post(handlers::close_bot_position))
         // Strategy CRUD
         .route("/v1/strategies", get(handlers::list_strategies))
         .route("/v1/strategies", post(handlers::save_strategy))

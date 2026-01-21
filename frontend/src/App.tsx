@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from './store/appStore'
 import { useAuthStore } from './store/authStore'
+import { useThemeStore } from './store/themeStore'
 import Header from './components/Header'
 import AuthScreen from './components/AuthScreen'
 import WorkspaceTabs from './components/WorkspaceTabs'
@@ -13,6 +14,7 @@ import ChartPanel from './components/ChartPanel'
 function App() {
   const { isLoading } = useAppStore()
   const { isReady, user, initialize } = useAuthStore()
+  const { initialize: initializeTheme } = useThemeStore()
   const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
   
   // Visual test mode - show only chart when ?visualtest=1
@@ -22,6 +24,12 @@ function App() {
   useEffect(() => {
     initialize()
   }, [initialize])
+
+  useEffect(() => {
+    if (user) {
+      initializeTheme()
+    }
+  }, [user, initializeTheme])
 
   if (isVisualTestMode) {
     return (

@@ -131,6 +131,16 @@ export interface MeResponse {
   display_name?: string | null
 }
 
+export interface ProfileResponse {
+  id: string
+  email: string
+  display_name?: string | null
+  locale?: string | null
+  timezone?: string | null
+  theme_id?: string | null
+  settings?: Record<string, unknown>
+}
+
 export interface InputSchema {
   id: string
   type: string
@@ -560,6 +570,47 @@ export interface BotResponse {
   config: Record<string, unknown>
   created_at: number
   updated_at: number
+  stats?: BotStats | null
+}
+
+export interface BotStats {
+  realized_pnl: number
+  unrealized_pnl: number
+  net_pnl: number
+  position_qty: number
+  position_avg_price: number
+  fees_paid: number
+  orders: number
+  trades: number
+  last_price?: number | null
+  last_update?: number | null
+}
+
+export interface BotOrderRecord {
+  id: string
+  order_id?: string | null
+  side: string
+  order_type: string
+  qty: number
+  price?: number | null
+  status: string
+  filled_qty: number
+  avg_fill_price?: number | null
+  created_at: number
+}
+
+export interface BotFillRecord {
+  id: string
+  order_id?: string | null
+  price: number
+  qty: number
+  fee: number
+  timestamp: number
+}
+
+export interface BotPositionActionResponse {
+  order: BotOrderRecord
+  fills: BotFillRecord[]
 }
 
 export const api = {
@@ -584,6 +635,22 @@ export const api = {
 
   async me(): Promise<MeResponse> {
     const res = await client.get<MeResponse>('/v1/auth/me')
+    return res.data
+  },
+
+  async getProfile(): Promise<ProfileResponse> {
+    const res = await client.get<ProfileResponse>('/v1/profile')
+    return res.data
+  },
+
+  async updateProfile(payload: {
+    display_name?: string | null
+    locale?: string | null
+    timezone?: string | null
+    theme_id?: string | null
+    settings?: Record<string, unknown>
+  }): Promise<ProfileResponse> {
+    const res = await client.patch<ProfileResponse>('/v1/profile', payload)
     return res.data
   },
 
@@ -790,6 +857,26 @@ export const api = {
 
   async stopBot(id: string): Promise<void> {
     await client.post(`/v1/bots/${id}/stop`)
+  },
+
+  async listBotOrders(id: string, limit = 100): Promise<BotOrderRecord[]> {
+    const res = await client.get<BotOrderRecord[]>(`/v1/bots/${id}/orders?limit=${limit}`)
+    return res.data
+  },
+
+  async listBotFills(id: string, limit = 100): Promise<BotFillRecord[]> {
+    const res = await client.get<BotFillRecord[]>(`/v1/bots/${id}/fills?limit=${limit}`)
+    return res.data
+  },
+
+  async cancelBotOrder(id: string, orderId: string): Promise<BotOrderRecord> {
+    const res = await client.post<BotOrderRecord>(`/v1/bots/${id}/orders/${orderId}/cancel`)
+    return res.data
+  },
+
+  async closeBotPosition(id: string): Promise<BotPositionActionResponse> {
+    const res = await client.post<BotPositionActionResponse>(`/v1/bots/${id}/positions/close`)
+    return res.data
   },
 }
 
