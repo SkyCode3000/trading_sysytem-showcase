@@ -8,6 +8,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 
 mod config;
+mod cache;
 mod auth;
 mod bot_manager;
 mod data;
@@ -87,6 +88,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/paper/orders/:order_id/cancel", post(handlers::paper_cancel_order))
         .route("/v1/paper/positions", get(handlers::paper_list_positions))
         .route("/v1/paper/fills", get(handlers::paper_list_fills))
+        .route("/v1/paper/metrics", get(handlers::paper_metrics))
         .route("/v1/paper/market/bar", post(handlers::paper_process_bar))
         .route("/v1/paper/market/tick", post(handlers::paper_process_tick))
         .route("/v1/bots", post(handlers::create_bot).get(handlers::list_bots))

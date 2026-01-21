@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
-use crate::config::DatabaseConfig;
+use crate::config::{DatabaseConfig, PartitionConfig};
 
+#[derive(Clone)]
 pub struct Database {
     pool: PgPool,
 }
@@ -26,5 +27,21 @@ impl Database {
 
     pub fn pool(&self) -> &PgPool {
         &self.pool
+    }
+
+    pub async fn run_partition_maintenance(
+        &self,
+        config: &PartitionConfig,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            "SELECT run_partition_maintenance($1, $2, $3, $4)",
+        )
+        .bind(config.ohlcv_retention_days)
+        .bind(config.ticks_retention_days)
+        .bind(config.ohlcv_lookahead_months)
+        .bind(config.ticks_lookahead_days)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 }

@@ -10,8 +10,8 @@ use serde::Deserialize;
 use super::common::{error_response_with_code, ErrorResponse};
 use crate::auth::AuthUser;
 use crate::paper_trade::{
-    PaperAccount, PaperMarketBar, PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderRequest,
-    PaperTradeSnapshot, SymbolRules,
+    PaperAccount, PaperAccountMetrics, PaperMarketBar, PaperMarketTick, PaperMarketUpdate,
+    PaperOrder, PaperOrderRequest, PaperTradeSnapshot, SymbolRules,
 };
 use crate::repositories::paper_repo::PaperRepository;
 use crate::state::AppState;
@@ -184,11 +184,13 @@ pub async fn paper_snapshot(
     let orders = state.paper_trade().list_orders(Some(&account_id)).await;
     let positions = state.paper_trade().list_positions(Some(&account_id)).await;
     let fills = state.paper_trade().list_fills(Some(&account_id)).await;
+    let metrics = state.paper_trade().get_metrics(&account_id).await;
     Ok(Json(PaperTradeSnapshot {
         accounts: vec![account],
         orders,
         positions,
         fills,
+        metrics,
     }))
 }
 
@@ -244,6 +246,31 @@ pub async fn paper_list_fills(
     }
     let fills = state.paper_trade().list_fills(Some(&account_id)).await;
     Ok(Json(fills))
+}
+
+pub async fn paper_metrics(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<PaperAccountQuery>,
+) -> Result<Json<PaperAccountMetrics>, (StatusCode, Json<ErrorResponse>)> {
+    let account_id = query.account_id.unwrap_or_else(|| auth.id.to_string());
+    if account_id != auth.id.to_string() {
+        return Err(error_response_with_code(
+            StatusCode::FORBIDDEN,
+            ErrorCode::ApiInvalidRequest,
+            "Forbidden".to_string(),
+            ErrorMetadata::default(),
+        ));
+    }
+    let metrics = state.paper_trade().get_metrics(&account_id).await.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            format!("Paper account {account_id} not found."),
+            ErrorMetadata::default(),
+        )
+    })?;
+    Ok(Json(metrics))
 }
 
 pub async fn paper_process_bar(

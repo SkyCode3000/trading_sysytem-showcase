@@ -3,6 +3,8 @@
 use std::env;
 use std::path::PathBuf;
 
+use serde::Deserialize;
+
 /// Server configuration
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -351,6 +353,10 @@ pub struct PaperTradeSettings {
     pub slippage_bps: f64,
     /// Allow short selling (spot should be false)
     pub allow_short: bool,
+    /// Optional fee tiers based on rolling volume
+    pub fee_tiers: Vec<PaperFeeTier>,
+    /// Rolling fee tier window in days
+    pub fee_tier_window_days: u64,
 }
 
 impl Default for PaperTradeSettings {
@@ -360,7 +366,171 @@ impl Default for PaperTradeSettings {
             taker_fee_bps: 10.0,
             slippage_bps: 0.0,
             allow_short: false,
+            fee_tiers: Vec::new(),
+            fee_tier_window_days: 30,
         }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PaperFeeTier {
+    pub min_volume: f64,
+    pub maker_fee_bps: f64,
+    pub taker_fee_bps: f64,
+}
+
+/// Redis configuration
+#[derive(Debug, Clone)]
+pub struct RedisConfig {
+    pub url: Option<String>,
+    pub key_prefix: String,
+    pub connect_timeout_secs: u64,
+}
+
+impl Default for RedisConfig {
+    fn default() -> Self {
+        Self {
+            url: None,
+            key_prefix: "pine".to_string(),
+            connect_timeout_secs: 2,
+        }
+    }
+}
+
+impl RedisConfig {
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(value) = env::var("PINE_REDIS_URL") {
+            if !value.trim().is_empty() {
+                config.url = Some(value);
+            }
+        }
+        if let Ok(value) = env::var("PINE_REDIS_KEY_PREFIX") {
+            if !value.trim().is_empty() {
+                config.key_prefix = value;
+            }
+        }
+        if let Ok(value) = env::var("PINE_REDIS_CONNECT_TIMEOUT_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.connect_timeout_secs = parsed.max(1);
+            }
+        }
+        config
+    }
+}
+
+/// Cache configuration
+#[derive(Debug, Clone)]
+pub struct CacheConfig {
+    pub exchange_info_ttl_secs: u64,
+    pub symbol_meta_ttl_secs: u64,
+    pub ohlcv_ttl_secs: u64,
+    pub ticks_ttl_secs: u64,
+    pub cleanup_interval_secs: u64,
+    pub local_max_entries: usize,
+}
+
+impl Default for CacheConfig {
+    fn default() -> Self {
+        Self {
+            exchange_info_ttl_secs: 600,
+            symbol_meta_ttl_secs: 24 * 60 * 60,
+            ohlcv_ttl_secs: 10,
+            ticks_ttl_secs: 2,
+            cleanup_interval_secs: 300,
+            local_max_entries: 10_000,
+        }
+    }
+}
+
+impl CacheConfig {
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(value) = env::var("PINE_CACHE_EXCHANGE_INFO_TTL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.exchange_info_ttl_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_SYMBOL_META_TTL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.symbol_meta_ttl_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_OHLCV_TTL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.ohlcv_ttl_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_TICKS_TTL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.ticks_ttl_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_CLEANUP_INTERVAL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.cleanup_interval_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_LOCAL_MAX_ENTRIES") {
+            if let Ok(parsed) = value.parse::<usize>() {
+                config.local_max_entries = parsed.max(1);
+            }
+        }
+        config
+    }
+}
+
+/// Partitioning configuration for market data tables
+#[derive(Debug, Clone)]
+pub struct PartitionConfig {
+    pub maintenance_interval_secs: u64,
+    pub ohlcv_retention_days: i32,
+    pub ticks_retention_days: i32,
+    pub ohlcv_lookahead_months: i32,
+    pub ticks_lookahead_days: i32,
+}
+
+impl Default for PartitionConfig {
+    fn default() -> Self {
+        Self {
+            maintenance_interval_secs: 3600,
+            ohlcv_retention_days: 365,
+            ticks_retention_days: 30,
+            ohlcv_lookahead_months: 3,
+            ticks_lookahead_days: 7,
+        }
+    }
+}
+
+impl PartitionConfig {
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(value) = env::var("PINE_PARTITION_MAINTENANCE_INTERVAL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.maintenance_interval_secs = parsed.max(60);
+            }
+        }
+        if let Ok(value) = env::var("PINE_OHLCV_RETENTION_DAYS") {
+            if let Ok(parsed) = value.parse::<i32>() {
+                config.ohlcv_retention_days = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("PINE_TICKS_RETENTION_DAYS") {
+            if let Ok(parsed) = value.parse::<i32>() {
+                config.ticks_retention_days = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("PINE_OHLCV_LOOKAHEAD_MONTHS") {
+            if let Ok(parsed) = value.parse::<i32>() {
+                config.ohlcv_lookahead_months = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("PINE_TICKS_LOOKAHEAD_DAYS") {
+            if let Ok(parsed) = value.parse::<i32>() {
+                config.ticks_lookahead_days = parsed.max(1);
+            }
+        }
+        config
     }
 }
 
@@ -387,6 +557,16 @@ impl PaperTradeSettings {
             let normalized = value.trim().to_ascii_lowercase();
             settings.allow_short = matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
         }
+        if let Ok(value) = env::var("PAPER_TRADE_FEE_TIERS") {
+            if let Ok(parsed) = serde_json::from_str::<Vec<PaperFeeTier>>(&value) {
+                settings.fee_tiers = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_FEE_WINDOW_DAYS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                settings.fee_tier_window_days = parsed.max(1);
+            }
+        }
         settings
     }
 }
@@ -410,6 +590,12 @@ pub struct AppConfig {
     pub paper_trade: PaperTradeSettings,
     /// API limits
     pub api_limits: ApiLimitsConfig,
+    /// Redis settings
+    pub redis: RedisConfig,
+    /// Cache settings
+    pub cache: CacheConfig,
+    /// Partitioning settings
+    pub partition: PartitionConfig,
 }
 
 impl Default for AppConfig {
@@ -423,6 +609,9 @@ impl Default for AppConfig {
             realtime: RealtimeConfig::default(),
             paper_trade: PaperTradeSettings::default(),
             api_limits: ApiLimitsConfig::default(),
+            redis: RedisConfig::default(),
+            cache: CacheConfig::default(),
+            partition: PartitionConfig::default(),
         }
     }
 }
@@ -439,6 +628,9 @@ impl AppConfig {
             realtime: RealtimeConfig::from_env(),
             paper_trade: PaperTradeSettings::from_env(),
             api_limits: ApiLimitsConfig::from_env(),
+            redis: RedisConfig::from_env(),
+            cache: CacheConfig::from_env(),
+            partition: PartitionConfig::from_env(),
         }
     }
 }

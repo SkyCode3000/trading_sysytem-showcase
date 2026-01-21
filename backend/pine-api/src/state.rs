@@ -2,8 +2,9 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
+use tracing::warn;
 
 use pine_ir::{IrProgram, IrValue};
 use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
@@ -11,6 +12,7 @@ use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::syminfo::Syminfo;
 use pine_runtime::RealtimeSnapshot;
 
+use crate::cache::CacheStore;
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, RealtimeConfig};
 use crate::data::DataProvider;
 use crate::auth::AuthService;
@@ -90,6 +92,8 @@ struct AppStateInner {
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
     /// Data provider for real market data
     data_provider: DataProvider,
+    /// Cache store
+    cache: Arc<CacheStore>,
     /// Auth service
     auth: AuthService,
     /// Password hashing service
@@ -127,19 +131,35 @@ impl AppState {
         let session_repo = SessionRepository::new(pool.clone());
         let auth = AuthService::new(&config.auth);
         let passwords = PasswordService::default();
+        let cache = Arc::new(CacheStore::new(&config.redis, &config.cache).await);
+        let data_provider = DataProvider::with_config(
+            &config.data,
+            cache.clone(),
+            config.cache.clone(),
+            Some(pool.clone()),
+        );
+        let db_for_partition = db.clone();
+        let partition_config = config.partition.clone();
 
+        let fee_window_ms = config
+            .paper_trade
+            .fee_tier_window_days
+            .saturating_mul(24 * 60 * 60 * 1000);
         let paper_trade_config = PaperTradeConfig {
             maker_fee_bps: config.paper_trade.maker_fee_bps,
             taker_fee_bps: config.paper_trade.taker_fee_bps,
             slippage_bps: config.paper_trade.slippage_bps,
             allow_short: config.paper_trade.allow_short,
+            fee_tiers: config.paper_trade.fee_tiers.clone(),
+            fee_tier_window_ms: fee_window_ms as i64,
         };
 
-        Ok(Self {
+        let state = Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
-                data_provider: DataProvider::with_config(&config.data),
+                data_provider,
+                cache: cache.clone(),
                 auth,
                 passwords,
                 user_repo,
@@ -151,7 +171,41 @@ impl AppState {
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
             }),
-        })
+        };
+
+        if config.cache.cleanup_interval_secs > 0 {
+            let cache = cache.clone();
+            let interval_secs = config.cache.cleanup_interval_secs;
+            tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    cache.cleanup().await;
+                }
+            });
+        }
+
+        if partition_config.maintenance_interval_secs > 0 {
+            let interval_secs = partition_config.maintenance_interval_secs;
+            let db = db_for_partition.clone();
+            let config = partition_config.clone();
+            tokio::spawn(async move {
+                if let Err(err) = db.run_partition_maintenance(&config).await {
+                    warn!("Partition maintenance failed: {}", err);
+                }
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    if let Err(err) = db.run_partition_maintenance(&config).await {
+                        warn!("Partition maintenance failed: {}", err);
+                    }
+                }
+            });
+        }
+
+        Ok(state)
     }
 
     /// Store compiled IR
@@ -215,6 +269,11 @@ impl AppState {
     /// Get data provider
     pub fn data_provider(&self) -> &DataProvider {
         &self.inner.data_provider
+    }
+
+    /// Cache store
+    pub fn cache(&self) -> &CacheStore {
+        &self.inner.cache
     }
 
     /// Get database
