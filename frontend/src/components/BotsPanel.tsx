@@ -6,6 +6,7 @@ import {
   InputSchemaItem,
   BotOrderRecord,
   BotFillRecord,
+  BotLogRecord,
 } from '../lib/api'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 
@@ -30,6 +31,7 @@ export default function BotsPanel() {
   const [isCreating, setIsCreating] = useState(false)
   const [botOrders, setBotOrders] = useState<BotOrderRecord[]>([])
   const [botFills, setBotFills] = useState<BotFillRecord[]>([])
+  const [botLogs, setBotLogs] = useState<BotLogRecord[]>([])
   const [isBotDetailsLoading, setIsBotDetailsLoading] = useState(false)
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
   const [isClosingPosition, setIsClosingPosition] = useState(false)
@@ -49,12 +51,14 @@ export default function BotsPanel() {
   const loadBotDetails = useCallback(async (botId: string) => {
     setIsBotDetailsLoading(true)
     try {
-      const [orders, fills] = await Promise.all([
+      const [orders, fills, logs] = await Promise.all([
         api.listBotOrders(botId),
         api.listBotFills(botId),
+        api.listBotLogs(botId),
       ])
       setBotOrders(orders)
       setBotFills(fills)
+      setBotLogs(logs)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bot details')
     } finally {
@@ -136,6 +140,7 @@ export default function BotsPanel() {
     if (!selectedBotId) {
       setBotOrders([])
       setBotFills([])
+      setBotLogs([])
       return
     }
     loadBotDetails(selectedBotId)
@@ -233,6 +238,22 @@ export default function BotsPanel() {
       return 'n/a'
     }
     return value.toFixed(fractionDigits)
+  }
+
+  const formatLogTime = (timestamp: number) =>
+    new Date(timestamp).toLocaleTimeString()
+
+  const formatLogContext = (context: Record<string, unknown>) => {
+    const text = JSON.stringify(context)
+    if (!text || text === '{}') return ''
+    return text.length > 140 ? `${text.slice(0, 140)}...` : text
+  }
+
+  const logLevelClass = (level: string) => {
+    const normalized = level.toLowerCase()
+    if (normalized === 'error') return 'text-red-400'
+    if (normalized === 'warn' || normalized === 'warning') return 'text-amber-300'
+    return 'text-emerald-300'
   }
 
   const isBotRunning =
@@ -552,6 +573,37 @@ export default function BotsPanel() {
                 </div>
               )}
             </div>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="text-muted-foreground font-medium">Recent Logs</div>
+            {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+            {!isBotDetailsLoading && botLogs.length === 0 && (
+              <div className="text-muted-foreground">No logs yet.</div>
+            )}
+            {!isBotDetailsLoading && botLogs.length > 0 && (
+              <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                {botLogs.slice(0, 20).map((log) => {
+                  const contextText = formatLogContext(log.context)
+                  return (
+                    <div key={log.id} className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-muted-foreground">
+                          {formatLogTime(log.created_at)}
+                        </span>
+                        <span className={`text-[10px] uppercase ${logLevelClass(log.level)}`}>
+                          {log.level}
+                        </span>
+                        <span className="text-xs text-foreground">{log.message}</span>
+                      </div>
+                      {contextText && (
+                        <div className="text-[10px] text-muted-foreground">{contextText}</div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

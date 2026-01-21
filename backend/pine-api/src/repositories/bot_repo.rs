@@ -56,6 +56,17 @@ pub struct BotFillRecord {
     pub timestamp: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone)]
+pub struct BotLogRecord {
+    pub id: Uuid,
+    pub bot_id: Uuid,
+    pub run_id: Option<Uuid>,
+    pub level: String,
+    pub message: String,
+    pub context: Value,
+    pub created_at: DateTime<Utc>,
+}
+
 pub struct BotRepository {
     pool: PgPool,
 }
@@ -378,6 +389,72 @@ impl BotRepository {
 
         rows.into_iter().map(row_to_fill).collect()
     }
+
+    pub async fn insert_log(
+        &self,
+        bot_id: Uuid,
+        run_id: Option<Uuid>,
+        level: &str,
+        message: &str,
+        context: Value,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+            INSERT INTO bot_logs (id, bot_id, run_id, level, message, context, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, NOW())
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(bot_id)
+        .bind(run_id)
+        .bind(level)
+        .bind(message)
+        .bind(context)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn list_logs(
+        &self,
+        bot_id: Uuid,
+        limit: i64,
+        before: Option<DateTime<Utc>>,
+    ) -> Result<Vec<BotLogRecord>, sqlx::Error> {
+        let limit = limit.clamp(1, 500);
+        let rows = if let Some(before) = before {
+            sqlx::query(
+                r#"
+                SELECT id, bot_id, run_id, level, message, context, created_at
+                FROM bot_logs
+                WHERE bot_id = $1 AND created_at < $2
+                ORDER BY created_at DESC
+                LIMIT $3
+                "#,
+            )
+            .bind(bot_id)
+            .bind(before)
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await?
+        } else {
+            sqlx::query(
+                r#"
+                SELECT id, bot_id, run_id, level, message, context, created_at
+                FROM bot_logs
+                WHERE bot_id = $1
+                ORDER BY created_at DESC
+                LIMIT $2
+                "#,
+            )
+            .bind(bot_id)
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await?
+        };
+
+        rows.into_iter().map(row_to_log).collect()
+    }
 }
 
 fn row_to_bot(row: sqlx::postgres::PgRow) -> Result<BotRecord, sqlx::Error> {
@@ -432,5 +509,17 @@ fn row_to_fill(row: sqlx::postgres::PgRow) -> Result<BotFillRecord, sqlx::Error>
         qty: row.get("qty"),
         fee: row.get("fee"),
         timestamp: row.get("timestamp"),
+    })
+}
+
+fn row_to_log(row: sqlx::postgres::PgRow) -> Result<BotLogRecord, sqlx::Error> {
+    Ok(BotLogRecord {
+        id: row.get("id"),
+        bot_id: row.get("bot_id"),
+        run_id: row.get("run_id"),
+        level: row.get("level"),
+        message: row.get("message"),
+        context: row.get("context"),
+        created_at: row.get("created_at"),
     })
 }

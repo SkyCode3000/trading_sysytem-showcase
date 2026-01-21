@@ -219,6 +219,16 @@ pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMeta
     }
 }
 
+fn round_to_mintick(value: f64, mintick: Option<f64>) -> f64 {
+    if let Some(step) = mintick {
+        if step.is_finite() && step > 0.0 && value.is_finite() {
+            let rounded = (value / step).round() * step;
+            return if rounded.abs() < 1e-12 { 0.0 } else { rounded };
+        }
+    }
+    value
+}
+
 pub fn json_to_ir_value(
     param_type: pine_ir::program::InputType,
     value: &serde_json::Value,
@@ -362,6 +372,7 @@ pub async fn backtest(
         (None, None) => None,
     };
     let syminfo = build_syminfo(&req.symbol, &req.timeframe, merged_metadata.as_ref());
+    let mintick = syminfo.resolve_mintick();
     interpreter.set_syminfo(syminfo.clone());
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
@@ -461,10 +472,10 @@ pub async fn backtest(
             .map(|t| TradeResponse {
                 entry_bar: t.entry_bar,
                 entry_time: t.entry_time,
-                entry_price: t.entry_price,
+                entry_price: round_to_mintick(t.entry_price, mintick),
                 exit_bar: t.exit_bar,
                 exit_time: t.exit_time,
-                exit_price: t.exit_price,
+                exit_price: round_to_mintick(t.exit_price, mintick),
                 qty: t.qty,
                 direction: format!("{:?}", t.direction),
                 pnl: t.pnl,

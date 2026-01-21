@@ -23,6 +23,7 @@ import type {
   ScriptMetadata,
   Syminfo,
 } from '../lib/api'
+import { mergeSyminfo } from '../lib/syminfo'
 
 export interface BacktestResult {
   runId: string
@@ -363,7 +364,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         result: {
           ...base,
-          syminfo: snapshot.syminfo ?? base.syminfo ?? null,
+          syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
           plots: snapshot.plots,
           plotDefinitions: snapshot.plot_definitions,
           hlines: snapshot.hlines,
@@ -379,7 +380,7 @@ export const useAppStore = create<AppState>((set) => ({
           polylines: snapshot.polylines,
           linefills: snapshot.linefills,
         },
-        marketSyminfo: state.marketSyminfo ?? snapshot.syminfo ?? null,
+        marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
       }
     }),
   applyRealtimeDelta: (delta) =>
@@ -435,7 +436,10 @@ export const useAppStore = create<AppState>((set) => ({
     }),
 
   marketSyminfo: null,
-  setMarketSyminfo: (marketSyminfo) => set({ marketSyminfo }),
+  setMarketSyminfo: (marketSyminfo) =>
+    set((state) => ({
+      marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, marketSyminfo ?? null),
+    })),
 
   realtimeSessionId: null,
   setRealtimeSessionId: (realtimeSessionId) => set({ realtimeSessionId }),

@@ -956,7 +956,7 @@ async fn apply_tick_update(
     update_history_with_bar(session, &bar, is_new_bar, effective_confirmed);
     session
         .interpreter
-        .process_realtime_bar(bar, is_new_bar, effective_confirmed)
+        .process_realtime_bar(bar.clone(), is_new_bar, effective_confirmed)
         .map_err(|e| error_response(ApiError::from(e)))?;
 
     let bar_update = BarUpdate {
@@ -1234,7 +1234,7 @@ fn spawn_realtime_market_driver(state: AppState, session_id: String) {
             .await
             .and_then(|(_, _, last_bar_time)| last_bar_time);
         let mut last_signature: Option<String> = None;
-        let mut interval = tokio::time::interval(Duration::from_millis(200));
+        let mut interval = tokio::time::interval(Duration::from_millis(100));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {

@@ -13,6 +13,8 @@ use pine_runtime::syminfo::Syminfo;
 use pine_runtime::interpreter::Bar;
 use serde::{Deserialize, Serialize};
 
+use crate::config::DataConfig;
+
 const REALTIME_CACHE_LIMIT: u32 = 5;
 
 fn should_use_cache(start_time: Option<i64>, end_time: Option<i64>, limit: Option<u32>) -> bool {
@@ -114,11 +116,17 @@ struct DataProviderInner {
     seed_cache: RwLock<HashMap<String, Vec<Bar>>>,
     /// HTTP client
     client: reqwest::Client,
+    /// Binance API base URL
+    binance_api_url: String,
 }
 
 impl DataProvider {
     /// Create new data provider
     pub fn new() -> Self {
+        Self::with_config(&DataConfig::default())
+    }
+
+    pub fn with_config(config: &DataConfig) -> Self {
         Self {
             inner: Arc::new(DataProviderInner {
                 cache: RwLock::new(HashMap::new()),
@@ -132,8 +140,14 @@ impl DataProvider {
                 currency_cache: RwLock::new(HashMap::new()),
                 seed_cache: RwLock::new(HashMap::new()),
                 client: reqwest::Client::new(),
+                binance_api_url: config.binance_api_url.trim_end_matches('/').to_string(),
             }),
         }
+    }
+
+    fn binance_url(&self, path: &str) -> String {
+        let path = path.trim_start_matches('/');
+        format!("{}/{}", self.inner.binance_api_url, path)
     }
 
     /// Get OHLCV data for symbol and timeframe
@@ -214,7 +228,8 @@ impl DataProvider {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
         let mut url = format!(
-            "https://api.binance.com/api/v3/aggTrades?symbol={}",
+            "{}?symbol={}",
+            self.binance_url("api/v3/aggTrades"),
             symbol
         );
         if let Some(start) = start_time {
@@ -319,7 +334,8 @@ impl DataProvider {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
         let mut url = format!(
-            "https://api.binance.com/api/v3/klines?symbol={}&interval={}",
+            "{}?symbol={}&interval={}",
+            self.binance_url("api/v3/klines"),
             symbol,
             timeframe
         );
@@ -455,7 +471,8 @@ impl DataProvider {
         let mut cursor = start_time;
         loop {
             let mut url = format!(
-                "https://api.binance.com/api/v3/aggTrades?symbol={}",
+                "{}?symbol={}",
+                self.binance_url("api/v3/aggTrades"),
                 symbol
             );
             if let Some(start) = cursor {
@@ -507,7 +524,7 @@ impl DataProvider {
 
     /// Get available symbols
     pub async fn get_symbols(&self) -> Result<Vec<String>, DataError> {
-        let url = "https://api.binance.com/api/v3/exchangeInfo";
+        let url = self.binance_url("api/v3/exchangeInfo");
 
         let response = match self.inner.client.get(url).send().await {
             Ok(response) => response,
@@ -830,7 +847,8 @@ impl DataProvider {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
         let url = format!(
-            "https://api.binance.com/api/v3/exchangeInfo?symbol={}",
+            "{}?symbol={}",
+            self.binance_url("api/v3/exchangeInfo"),
             symbol
         );
 

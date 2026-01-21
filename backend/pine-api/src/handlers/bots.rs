@@ -5,6 +5,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
+use chrono::{TimeZone, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -65,6 +66,12 @@ pub struct BotListQuery {
     pub limit: Option<i64>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct BotLogsQuery {
+    pub limit: Option<i64>,
+    pub before: Option<i64>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct BotOrderResponse {
     pub id: String,
@@ -87,6 +94,16 @@ pub struct BotFillResponse {
     pub qty: f64,
     pub fee: f64,
     pub timestamp: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BotLogResponse {
+    pub id: String,
+    pub run_id: Option<String>,
+    pub level: String,
+    pub message: String,
+    pub context: serde_json::Value,
+    pub created_at: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -407,6 +424,64 @@ pub async fn list_bot_fills(
             qty: fill.qty,
             fee: fill.fee,
             timestamp: fill.timestamp.timestamp_millis(),
+        })
+        .collect();
+    Ok(Json(response))
+}
+
+pub async fn list_bot_logs(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+    Query(query): Query<BotLogsQuery>,
+) -> Result<Json<Vec<BotLogResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let bot_id = Uuid::parse_str(&id).map_err(|_| {
+        error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Invalid bot id".to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+    let repo = BotRepository::new(state.db().pool().clone());
+    let bot = repo
+        .get(bot_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let bot = bot.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            "Bot not found".to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+    if bot.owner_id != auth.id {
+        return Err(error_response_with_code(
+            StatusCode::FORBIDDEN,
+            ErrorCode::ApiInvalidRequest,
+            "Forbidden".to_string(),
+            ErrorMetadata::default(),
+        ));
+    }
+
+    let limit = query.limit.unwrap_or(200).clamp(1, 500);
+    let before = query
+        .before
+        .and_then(|ms| Utc.timestamp_millis_opt(ms).single());
+    let logs = repo
+        .list_logs(bot_id, limit, before)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let response = logs
+        .into_iter()
+        .map(|log| BotLogResponse {
+            id: log.id.to_string(),
+            run_id: log.run_id.map(|id| id.to_string()),
+            level: log.level,
+            message: log.message,
+            context: log.context,
+            created_at: log.created_at.timestamp_millis(),
         })
         .collect();
     Ok(Json(response))

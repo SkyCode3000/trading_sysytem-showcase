@@ -1,0 +1,19 @@
+export type HistoryRequest = {
+  earliestTime: number
+  range: { from: number; to: number }
+}
+
+export type ChartViewRange = {
+  from: number
+  to: number
+  barSpacing?: number
+  rightOffset?: number
+  leftOffset?: number
+  fromIndex?: number
+  toIndex?: number
+}
+
+export type ChartPriceRanges = {
+  main?: { min: number; max: number }
+  indicator?: { min: number; max: number }
+}

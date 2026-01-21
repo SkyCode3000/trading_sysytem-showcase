@@ -158,6 +158,19 @@ impl BotRuntimeStats {
     }
 }
 
+async fn log_bot_event(
+    bot_repo: &BotRepository,
+    bot_id: Uuid,
+    run_id: Option<Uuid>,
+    level: &str,
+    message: &str,
+    context: serde_json::Value,
+) {
+    let _ = bot_repo
+        .insert_log(bot_id, run_id, level, message, context)
+        .await;
+}
+
 async fn run_bot_loop(
     state: AppState,
     bot_id: Uuid,
@@ -213,10 +226,46 @@ async fn run_bot_loop(
     };
 
     let run_id = bot_repo.create_run(bot_id, "running").await.ok().map(|run| run.id);
+    log_bot_event(
+        &bot_repo,
+        bot_id,
+        run_id,
+        "info",
+        "run_started",
+        json!({
+            "symbol": bot.symbol,
+            "timeframe": bot.timeframe,
+            "mode": bot.mode,
+            "strategy_id": strategy_id,
+        }),
+    )
+    .await;
 
     let compiled = match compile(&strategy.code, compiler_config) {
-        Ok(output) => output,
-        Err(_) => {
+        Ok(output) => {
+            log_bot_event(
+                &bot_repo,
+                bot_id,
+                run_id,
+                "info",
+                "compile_ok",
+                json!({
+                    "inputs": output.program.inputs.len(),
+                }),
+            )
+            .await;
+            output
+        }
+        Err(err) => {
+            log_bot_event(
+                &bot_repo,
+                bot_id,
+                run_id,
+                "error",
+                "compile_error",
+                json!({ "error": err.to_string() }),
+            )
+            .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
             if let Some(run_id) = run_id {
                 let _ = bot_repo.update_run_status(run_id, "error", Some("compile_error")).await;
@@ -234,7 +283,16 @@ async fn run_bot_loop(
             bars.sort_by_key(|b| b.time);
             bars
         }
-        Err(_) => {
+        Err(err) => {
+            log_bot_event(
+                &bot_repo,
+                bot_id,
+                run_id,
+                "error",
+                "data_load_error",
+                json!({ "error": err.to_string() }),
+            )
+            .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
             if let Some(run_id) = run_id {
                 let _ = bot_repo.update_run_status(run_id, "error", Some("data_error")).await;
@@ -268,6 +326,15 @@ async fn run_bot_loop(
     let mut stats = BotRuntimeStats::default();
     let mut last_bar_time = bars.last().map(|b| b.time).unwrap_or(0);
     let _ = bot_repo.update_status(bot_id, owner_id, "running").await;
+    log_bot_event(
+        &bot_repo,
+        bot_id,
+        run_id,
+        "info",
+        "run_running",
+        json!({ "last_bar_time": last_bar_time }),
+    )
+    .await;
 
     let mut interval = tokio::time::interval(Duration::from_millis(poll_interval_ms));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -280,6 +347,15 @@ async fn run_bot_loop(
                     let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
                     let _ = bot_repo.update_run_status(run_id, "stopped", None).await;
                 }
+                log_bot_event(
+                    &bot_repo,
+                    bot_id,
+                    run_id,
+                    "info",
+                    "run_stopped",
+                    json!({ "reason": "stop_signal" }),
+                )
+                .await;
                 break;
             }
             command = command_rx.recv() => {
@@ -355,6 +431,7 @@ async fn run_bot_loop(
                             &bot_repo,
                             bot_id,
                             &order,
+                            run_id,
                             &mut bot_orders,
                             &mut bot_order_ids,
                             &mut stats,
@@ -364,6 +441,7 @@ async fn run_bot_loop(
                             &bot_repo,
                             bot_id,
                             &update,
+                            run_id,
                             &bot_order_ids,
                             &mut bot_orders,
                             &mut position_state,
@@ -398,6 +476,7 @@ async fn run_bot_loop(
                             &bot_repo,
                             bot_id,
                             &order,
+                            run_id,
                             &mut bot_orders,
                             &mut bot_order_ids,
                             &mut stats,
@@ -407,6 +486,7 @@ async fn run_bot_loop(
                             &bot_repo,
                             bot_id,
                             &update,
+                            run_id,
                             &bot_order_ids,
                             &mut bot_orders,
                             &mut position_state,
@@ -516,6 +596,7 @@ async fn record_bot_order(
     bot_repo: &BotRepository,
     bot_id: Uuid,
     order: &PaperOrder,
+    run_id: Option<Uuid>,
     bot_orders: &mut HashMap<String, BotOrderMeta>,
     bot_order_ids: &mut HashSet<String>,
     stats: &mut BotRuntimeStats,
@@ -547,12 +628,29 @@ async fn record_bot_order(
             order.avg_fill_price,
         )
         .await;
+    log_bot_event(
+        bot_repo,
+        bot_id,
+        run_id,
+        "info",
+        "order_submitted",
+        json!({
+            "order_id": order.id,
+            "side": side,
+            "order_type": order_type,
+            "qty": order.qty,
+            "price": order.price,
+            "status": status,
+        }),
+    )
+    .await;
 }
 
 async fn record_bot_updates(
     bot_repo: &BotRepository,
     bot_id: Uuid,
     update: &crate::paper_trade::PaperMarketUpdate,
+    run_id: Option<Uuid>,
     bot_order_ids: &HashSet<String>,
     bot_orders: &mut HashMap<String, BotOrderMeta>,
     position: &mut BotPositionState,
@@ -605,6 +703,27 @@ async fn record_bot_updates(
     if !bot_fills.is_empty() {
         let _ = bot_repo.insert_bot_fills(bot_id, &bot_fills).await;
         stats.trades = stats.trades.saturating_add(bot_fills.len() as u64);
+        for fill in &bot_fills {
+            let side = bot_orders
+                .get(&fill.order_id)
+                .map(|meta| format!("{:?}", meta.side).to_lowercase());
+            log_bot_event(
+                bot_repo,
+                bot_id,
+                run_id,
+                "info",
+                "order_fill",
+                json!({
+                    "order_id": fill.order_id,
+                    "side": side,
+                    "qty": fill.qty,
+                    "price": fill.price,
+                    "fee": fill.commission,
+                    "time": fill.timestamp,
+                }),
+            )
+            .await;
+        }
     }
 
     stats.position_qty = position.qty;
@@ -697,6 +816,34 @@ async fn handle_bot_command(
                 &order_id,
             )
             .await;
+            match &result {
+                Ok(order) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "info",
+                        "order_canceled",
+                        json!({
+                            "order_id": order.id,
+                            "side": format!("{:?}", order.side).to_lowercase(),
+                            "status": format!("{:?}", order.status).to_lowercase(),
+                        }),
+                    )
+                    .await;
+                }
+                Err(message) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "error",
+                        "order_cancel_failed",
+                        json!({ "order_id": order_id, "error": message }),
+                    )
+                    .await;
+                }
+            }
             let _ = respond.send(result);
         }
         BotCommand::ClosePosition { respond } => {
@@ -713,6 +860,34 @@ async fn handle_bot_command(
                 stats,
             )
             .await;
+            match &result {
+                Ok(action) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "info",
+                        "position_closed",
+                        json!({
+                            "order_id": action.order.id,
+                            "fills": action.fills.len(),
+                            "qty": action.order.qty,
+                        }),
+                    )
+                    .await;
+                }
+                Err(message) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "error",
+                        "position_close_failed",
+                        json!({ "error": message }),
+                    )
+                    .await;
+                }
+            }
             let _ = respond.send(result);
         }
     }
@@ -883,11 +1058,21 @@ async fn close_bot_position_runtime(
         .await
         .map_err(|e| format!("Failed to persist order updates: {e}"))?;
 
-    let _ = record_bot_order(bot_repo, bot.id, &order, bot_orders, bot_order_ids, stats).await;
+    let _ = record_bot_order(
+        bot_repo,
+        bot.id,
+        &order,
+        run_id,
+        bot_orders,
+        bot_order_ids,
+        stats,
+    )
+    .await;
     record_bot_updates(
         bot_repo,
         bot.id,
         &update,
+        run_id,
         bot_order_ids,
         bot_orders,
         position_state,

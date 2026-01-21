@@ -139,7 +139,7 @@ impl AppState {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
-                data_provider: DataProvider::new(),
+                data_provider: DataProvider::with_config(&config.data),
                 auth,
                 passwords,
                 user_repo,

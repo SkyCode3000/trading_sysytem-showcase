@@ -4,7 +4,7 @@ import { RealtimeSocketClient } from '../lib/realtimeSocket'
 import { useAppStore } from '../store/appStore'
 import type { OhlcvBar } from '../store/appStore'
 
-const INITIAL_HISTORY_LIMIT = 3000
+const INITIAL_HISTORY_LIMIT = 5000
 
 export default function MarketDataController() {
   const {

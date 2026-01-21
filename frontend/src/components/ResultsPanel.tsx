@@ -1,7 +1,8 @@
 import ReactECharts from 'echarts-for-react'
 import { useMemo } from 'react'
 import { useAppStore } from '../store/appStore'
-import { formatPriceValue, mergeSyminfo, resolveMainPriceFormat } from './chartCanvas/priceFormat'
+import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
+import { mergeSyminfo } from '../lib/syminfo'
 
 export default function ResultsPanel() {
   const { result, error, engineNotice, bars, marketSyminfo } = useAppStore()

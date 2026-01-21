@@ -5,6 +5,7 @@ use axum::{
     Router,
 };
 use tower_http::cors::{Any, CorsLayer};
+use tower_http::limit::RequestBodyLimitLayer;
 
 mod config;
 mod auth;
@@ -54,7 +55,7 @@ async fn main() -> anyhow::Result<()> {
         .allow_headers(Any);
 
     // Build router
-    let app = Router::new()
+    let mut app = Router::new()
         .route("/health", get(handlers::health))
         .route("/ready", get(handlers::ready))
         .route("/v1/compile", post(handlers::compile_handler))
@@ -92,6 +93,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/bots/:id/start", post(handlers::start_bot))
         .route("/v1/bots/:id/stop", post(handlers::stop_bot))
         .route("/v1/bots/:id/orders", get(handlers::list_bot_orders))
+        .route("/v1/bots/:id/logs", get(handlers::list_bot_logs))
         .route(
             "/v1/bots/:id/orders/:order_id/cancel",
             post(handlers::cancel_bot_order),
@@ -108,8 +110,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/gpu/backtest", post(handlers::gpu_backtest))
         .route("/v1/gpu/optimize", post(handlers::gpu_grid_optimize))
         .route("/v1/extract-inputs", post(handlers::extract_inputs))
+        .layer(RequestBodyLimitLayer::new(config.api_limits.max_body_bytes as usize))
         .layer(cors)
         .with_state(state);
+    // TODO: Rate limiting with tower_governor requires complex type handling with axum 0.7
+    // Consider using axum-governor or middleware approach in future
 
     // Start server
     let addr = config.server.socket_addr();

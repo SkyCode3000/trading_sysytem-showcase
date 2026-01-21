@@ -608,6 +608,15 @@ export interface BotFillRecord {
   timestamp: number
 }
 
+export interface BotLogRecord {
+  id: string
+  run_id?: string | null
+  level: string
+  message: string
+  context: Record<string, unknown>
+  created_at: number
+}
+
 export interface BotPositionActionResponse {
   order: BotOrderRecord
   fills: BotFillRecord[]
@@ -866,6 +875,14 @@ export const api = {
 
   async listBotFills(id: string, limit = 100): Promise<BotFillRecord[]> {
     const res = await client.get<BotFillRecord[]>(`/v1/bots/${id}/fills?limit=${limit}`)
+    return res.data
+  },
+
+  async listBotLogs(id: string, limit = 200, before?: number): Promise<BotLogRecord[]> {
+    const params = new URLSearchParams()
+    params.set('limit', limit.toString())
+    if (before) params.set('before', before.toString())
+    const res = await client.get<BotLogRecord[]>(`/v1/bots/${id}/logs?${params.toString()}`)
     return res.data
   },
 

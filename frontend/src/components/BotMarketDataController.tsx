@@ -5,7 +5,7 @@ import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 
-const INITIAL_HISTORY_LIMIT = 2000
+const INITIAL_HISTORY_LIMIT = 4000
 
 export default function BotMarketDataController() {
   const { selectedBotId } = useBotWorkspaceStore()

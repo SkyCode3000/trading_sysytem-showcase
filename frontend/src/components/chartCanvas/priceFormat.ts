@@ -6,49 +6,6 @@ export type SeriesPriceFormat = {
   precision: number
 }
 
-const mergeValue = <T>(primary?: T | null, fallback?: T | null): T | null =>
-  primary ?? fallback ?? null
-
-export const mergeSyminfo = (
-  primary?: Syminfo | null,
-  fallback?: Syminfo | null
-): Syminfo | null => {
-  if (!primary && !fallback) return null
-  const primaryPairComplete =
-    primary?.minmove !== null &&
-    primary?.minmove !== undefined &&
-    primary?.pricescale !== null &&
-    primary?.pricescale !== undefined
-  const fallbackPairComplete =
-    fallback?.minmove !== null &&
-    fallback?.minmove !== undefined &&
-    fallback?.pricescale !== null &&
-    fallback?.pricescale !== undefined
-  return {
-    mintick: mergeValue(primary?.mintick, fallback?.mintick),
-    minmove: primaryPairComplete
-      ? primary?.minmove ?? null
-      : fallbackPairComplete
-        ? fallback?.minmove ?? null
-        : mergeValue(primary?.minmove, fallback?.minmove),
-    pricescale: primaryPairComplete
-      ? primary?.pricescale ?? null
-      : fallbackPairComplete
-        ? fallback?.pricescale ?? null
-        : mergeValue(primary?.pricescale, fallback?.pricescale),
-    timezone: mergeValue(primary?.timezone, fallback?.timezone),
-    session: mergeValue(primary?.session, fallback?.session),
-    ticker: mergeValue(primary?.ticker, fallback?.ticker),
-    tickerid: mergeValue(primary?.tickerid, fallback?.tickerid),
-    prefix: mergeValue(primary?.prefix, fallback?.prefix),
-    currency: mergeValue(primary?.currency, fallback?.currency),
-    basecurrency: mergeValue(primary?.basecurrency, fallback?.basecurrency),
-    description: mergeValue(primary?.description, fallback?.description),
-    symbol_type: mergeValue(primary?.symbol_type, fallback?.symbol_type),
-    volumetype: mergeValue(primary?.volumetype, fallback?.volumetype),
-  }
-}
-
 const SAMPLE_LIMIT = 300
 const MAX_DECIMALS = 8
 
@@ -151,13 +108,16 @@ export const resolveMainPriceFormat = (
   bars: OhlcvBar[]
 ): SeriesPriceFormat | null => {
   const fromSyminfo = resolveSyminfoPriceFormat(syminfo)
-  if (fromSyminfo) return fromSyminfo
-  const minMove = inferMinMoveFromBars(bars)
-  if (minMove && minMove > 0) {
-    const precision = precisionFromMinMove(minMove) ?? 2
-    return { minMove, precision }
+  const minMoveFromBars = inferMinMoveFromBars(bars)
+  const fromBars =
+    minMoveFromBars && minMoveFromBars > 0
+      ? { minMove: minMoveFromBars, precision: precisionFromMinMove(minMoveFromBars) ?? 2 }
+      : null
+  if (fromSyminfo && fromBars) {
+    return fromBars.minMove < fromSyminfo.minMove ? fromBars : fromSyminfo
   }
-  return null
+  if (fromSyminfo) return fromSyminfo
+  return fromBars
 }
 
 export const resolvePlotPriceFormat = (

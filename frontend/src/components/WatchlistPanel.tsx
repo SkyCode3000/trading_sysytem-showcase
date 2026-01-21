@@ -1,6 +1,7 @@
 ﻿import { useMemo } from 'react'
 import { useAppStore } from '../store/appStore'
-import { formatPriceValue, mergeSyminfo, resolveMainPriceFormat } from './chartCanvas/priceFormat'
+import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
+import { mergeSyminfo } from '../lib/syminfo'
 
 const WATCHLIST = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 
