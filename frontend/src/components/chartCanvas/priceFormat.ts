@@ -108,16 +108,11 @@ export const resolveMainPriceFormat = (
   bars: OhlcvBar[]
 ): SeriesPriceFormat | null => {
   const fromSyminfo = resolveSyminfoPriceFormat(syminfo)
-  const minMoveFromBars = inferMinMoveFromBars(bars)
-  const fromBars =
-    minMoveFromBars && minMoveFromBars > 0
-      ? { minMove: minMoveFromBars, precision: precisionFromMinMove(minMoveFromBars) ?? 2 }
-      : null
-  if (fromSyminfo && fromBars) {
-    return fromBars.minMove < fromSyminfo.minMove ? fromBars : fromSyminfo
-  }
   if (fromSyminfo) return fromSyminfo
-  return fromBars
+  const minMoveFromBars = inferMinMoveFromBars(bars)
+  return minMoveFromBars && minMoveFromBars > 0
+    ? { minMove: minMoveFromBars, precision: precisionFromMinMove(minMoveFromBars) ?? 2 }
+    : null
 }
 
 export const resolvePlotPriceFormat = (

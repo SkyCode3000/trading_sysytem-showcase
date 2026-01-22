@@ -1234,7 +1234,7 @@ fn spawn_realtime_market_driver(state: AppState, session_id: String) {
             .await
             .and_then(|(_, _, last_bar_time)| last_bar_time);
         let mut last_signature: Option<String> = None;
-        let mut interval = tokio::time::interval(Duration::from_millis(100));
+        let mut interval = tokio::time::interval(Duration::from_millis(500));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {
@@ -1245,7 +1245,7 @@ fn spawn_realtime_market_driver(state: AppState, session_id: String) {
 
             let ticks = match state
                 .data_provider()
-                .get_market_ticks(&symbol, last_tick_time, None, Some(1000))
+                .get_market_ticks_live(&symbol, last_tick_time, None, Some(1000))
                 .await
             {
                 Ok(ticks) => ticks,

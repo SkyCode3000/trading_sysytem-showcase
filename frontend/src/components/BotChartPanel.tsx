@@ -4,10 +4,33 @@ import ChartCanvas from './ChartCanvas'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
+import type { OhlcvBar } from '../store/appStore'
 
 type HistoryRequest = {
   earliestTime: number
   range: { from: number; to: number }
+}
+
+const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
+  if (incoming.length === 0) return existing.slice()
+  const map = new Map<number, OhlcvBar>()
+  existing.forEach((bar) => map.set(bar.time, bar))
+  incoming.forEach((bar) => map.set(bar.time, bar))
+  return Array.from(map.values()).sort((a, b) => a.time - b.time)
+}
+
+const mergeBarsWithShift = (existing: OhlcvBar[], incoming: OhlcvBar[]) => {
+  const previousFirstTime = existing[0]?.time ?? null
+  const merged = mergeBars(existing, incoming)
+  if (!previousFirstTime) {
+    return { merged, shift: 0 }
+  }
+  const shiftIndex = merged.findIndex((bar) => bar.time === previousFirstTime)
+  if (shiftIndex > 0) {
+    return { merged, shift: shiftIndex }
+  }
+  const fallbackShift = Math.max(merged.length - existing.length, 0)
+  return { merged, shift: fallbackShift }
 }
 
 export default function BotChartPanel() {
@@ -17,7 +40,7 @@ export default function BotChartPanel() {
     scriptMetadata,
     symbol,
     timeframe,
-    prependBars,
+    setBars,
     marketSyminfo,
     realtimeSessionId,
     applyRealtimeSnapshot,
@@ -28,7 +51,7 @@ export default function BotChartPanel() {
       scriptMetadata: state.scriptMetadata,
       symbol: state.symbol,
       timeframe: state.timeframe,
-      prependBars: state.prependBars,
+      setBars: state.setBars,
       marketSyminfo: state.marketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
@@ -50,7 +73,8 @@ export default function BotChartPanel() {
         const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
         const newBars = dataRes.bars || []
         if (newBars.length > 0) {
-          prependBars(newBars)
+          const { merged, shift } = mergeBarsWithShift(bars, newBars)
+          setBars(merged)
           if (realtimeSessionId) {
             const historyRes = await api.realtimeHistory({
               session_id: realtimeSessionId,
@@ -58,13 +82,14 @@ export default function BotChartPanel() {
             })
             applyRealtimeSnapshot(historyRes.snapshot)
           }
+          return shift
         }
         return newBars.length
       } catch {
         return 0
       }
     },
-    [symbol, timeframe, prependBars, realtimeSessionId, applyRealtimeSnapshot]
+    [symbol, timeframe, bars, setBars, realtimeSessionId, applyRealtimeSnapshot]
   )
 
   const contextKey = selectedBotId ? `bot:${selectedBotId}:${symbol ?? ''}:${timeframe ?? ''}` : 'bot:none'

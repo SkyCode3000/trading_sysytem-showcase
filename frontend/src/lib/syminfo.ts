@@ -3,12 +3,13 @@ import type { Syminfo } from './api'
 const mergeValue = <T>(primary?: T | null, fallback?: T | null): T | null =>
   primary ?? fallback ?? null
 
+const isValidTick = (value?: number | null): value is number =>
+  value !== undefined && value !== null && Number.isFinite(value) && value > 0
+
 const pickMintick = (primary?: number | null, fallback?: number | null): number | null => {
-  const candidates = [primary, fallback].filter(
-    (value): value is number => value !== undefined && value !== null && Number.isFinite(value) && value > 0
-  )
-  if (candidates.length === 0) return mergeValue(primary, fallback)
-  return Math.min(...candidates)
+  if (isValidTick(primary)) return primary
+  if (isValidTick(fallback)) return fallback
+  return mergeValue(primary, fallback)
 }
 
 const pairToMinMove = (minmove?: number | null, pricescale?: number | null) => {
