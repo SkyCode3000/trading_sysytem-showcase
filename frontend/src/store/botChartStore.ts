@@ -12,6 +12,7 @@ import type {
   Syminfo,
 } from '../lib/api'
 import type { BacktestResult, OhlcvBar } from './appStore'
+import { mergeSyminfo } from '../lib/syminfo'
 
 interface BotChartState {
   symbol: string | null
@@ -50,6 +51,25 @@ const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
   existing.forEach((bar) => map.set(bar.time, bar))
   incoming.forEach((bar) => map.set(bar.time, bar))
   return Array.from(map.values()).sort((a, b) => a.time - b.time)
+}
+
+const findBarIndexByTime = (bars: OhlcvBar[], time: number) => {
+  if (!bars.length || !Number.isFinite(time)) return null
+  let lo = 0
+  let hi = bars.length - 1
+  if (time <= bars[0].time) return time === bars[0].time ? 0 : null
+  if (time >= bars[hi].time) return time === bars[hi].time ? hi : null
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    const midTime = bars[mid].time
+    if (midTime === time) return mid
+    if (midTime < time) {
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return null
 }
 
 const applyIndexedValues = <T>(values: (T | null)[], updates: IndexedValue<T>[]) => {
@@ -191,7 +211,13 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       if (bar.time > last.time) {
         return { bars: [...state.bars, bar] }
       }
-      return { bars: state.bars }
+      const index = findBarIndexByTime(state.bars, bar.time)
+      if (index === null) {
+        return { bars: state.bars }
+      }
+      const next = state.bars.slice()
+      next[index] = bar
+      return { bars: next }
     }),
   barsSymbol: null,
   barsTimeframe: null,
@@ -205,7 +231,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       return {
         result: {
           ...base,
-          syminfo: snapshot.syminfo ?? base.syminfo ?? null,
+          syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
           plots: snapshot.plots,
           plotDefinitions: snapshot.plot_definitions,
           hlines: snapshot.hlines,
@@ -221,7 +247,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
           polylines: snapshot.polylines,
           linefills: snapshot.linefills,
         },
-        marketSyminfo: state.marketSyminfo ?? snapshot.syminfo ?? null,
+        marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
       }
     }),
   applyRealtimeDelta: (delta) =>
@@ -256,7 +282,10 @@ export const useBotChartStore = create<BotChartState>((set) => ({
   scriptMetadata: null,
   setScriptMetadata: (scriptMetadata) => set({ scriptMetadata }),
   marketSyminfo: null,
-  setMarketSyminfo: (marketSyminfo) => set({ marketSyminfo }),
+  setMarketSyminfo: (marketSyminfo) =>
+    set((state) => ({
+      marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, marketSyminfo ?? null),
+    })),
 
   realtimeSessionId: null,
   setRealtimeSessionId: (realtimeSessionId) => set({ realtimeSessionId }),

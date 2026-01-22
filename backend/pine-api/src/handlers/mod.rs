@@ -23,6 +23,9 @@ mod auth;
 mod bots;
 mod profile;
 mod optimizer;
+mod events;
+mod ws;
+mod ws_gateway;
 
 // Re-export all handlers and types
 pub use common::*;
@@ -39,3 +42,5 @@ pub use auth::*;
 pub use bots::*;
 pub use profile::*;
 pub use optimizer::*;
+pub use events::*;
+pub use ws_gateway::*;

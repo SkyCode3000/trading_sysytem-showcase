@@ -4,39 +4,53 @@
 
 @layer base {
   :root {
-    --background: 224 28% 10%;
-    --foreground: 224 14% 84%;
-    --primary: 224 100% 58%;
+    /* TradingView exact dark colors */
+    --background: 220 20% 3%;          /* #080A0D - almost black */
+    --foreground: 220 9% 84%;          /* #D1D4DC */
+    --primary: 224 100% 58%;           /* #2962FF */
     --primary-foreground: 0 0% 100%;
-    --secondary: 224 20% 15%;
-    --secondary-foreground: 224 14% 84%;
-    --muted: 224 15% 19%;
-    --muted-foreground: 225 8% 72%;
-    --accent: 224 15% 19%;
-    --accent-foreground: 224 14% 84%;
-    --destructive: 1 83% 62%;
+    --secondary: 225 35% 7%;           /* #131722 - panels */
+    --secondary-foreground: 220 9% 84%;
+    --muted: 225 24% 14%;              /* #1E222D */
+    --muted-foreground: 223 6% 50%;    /* #787B86 */
+    --accent: 225 24% 14%;
+    --accent-foreground: 220 9% 84%;
+    --destructive: 4 82% 60%;          /* #EF5350 */
     --destructive-foreground: 0 0% 100%;
-    --border: 224 15% 19%;
-    --ring: 224 14% 84%;
-    --radius: 0.375rem;
+    --border: 225 24% 14%;             /* #1E222D */
+    --ring: 220 9% 84%;
+    --radius: 0.25rem;
+    /* TradingView specific */
+    --tv-green: 165 56% 50%;           /* #26A69A */
+    --tv-red: 4 82% 60%;               /* #EF5350 */
+    --tv-blue: 224 100% 58%;           /* #2962FF */
+    --chart-bg: 220 20% 3%;            /* #080A0D */
+    --panel-bg: 225 35% 7%;            /* #131722 */
+    --panel-border: 225 24% 14%;       /* #1E222D */
   }
 
   :root[data-theme='dark-pro'] {
-    --background: 224 28% 10%;
-    --foreground: 224 14% 84%;
+    --background: 220 20% 3%;
+    --foreground: 220 9% 84%;
     --primary: 224 100% 58%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 224 20% 15%;
-    --secondary-foreground: 224 14% 84%;
-    --muted: 224 15% 19%;
-    --muted-foreground: 225 8% 72%;
-    --accent: 224 15% 19%;
-    --accent-foreground: 224 14% 84%;
-    --destructive: 1 83% 62%;
+    --secondary: 225 35% 7%;
+    --secondary-foreground: 220 9% 84%;
+    --muted: 225 24% 14%;
+    --muted-foreground: 223 6% 50%;
+    --accent: 225 24% 14%;
+    --accent-foreground: 220 9% 84%;
+    --destructive: 4 82% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 224 15% 19%;
-    --ring: 224 14% 84%;
-    --radius: 0.375rem;
+    --border: 225 24% 14%;
+    --ring: 220 9% 84%;
+    --radius: 0.25rem;
+    --tv-green: 165 56% 50%;
+    --tv-red: 4 82% 60%;
+    --tv-blue: 224 100% 58%;
+    --chart-bg: 220 20% 3%;
+    --panel-bg: 225 35% 7%;
+    --panel-border: 225 24% 14%;
   }
 
   :root[data-theme='light-pro'] {

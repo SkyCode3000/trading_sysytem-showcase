@@ -23,6 +23,8 @@ mod runtime_provider;
 mod realtime_support;
 mod repositories;
 mod state;
+mod events;
+mod optimizer_queue;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};
@@ -78,6 +80,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/realtime/stream/:session_id", get(handlers::realtime_stream))
         .route("/v1/realtime/history", post(handlers::realtime_history))
         .route("/v1/realtime/stop", post(handlers::realtime_stop))
+        .route("/v1/ws", get(handlers::ws_gateway))
         .route("/v1/engine/compat", post(handlers::engine_compat))
         .route("/v1/symbols", get(handlers::get_symbols))
         .route("/v1/timeframes", get(handlers::get_timeframes))
@@ -121,6 +124,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route("/v1/optimizer/runs/:id", get(handlers::optimizer_get))
         .route("/v1/optimizer/runs/:id/repeat", post(handlers::optimizer_repeat))
+        .route("/v1/optimizer/runs/:id/cancel", post(handlers::optimizer_cancel))
+        .route("/v1/events/stream", get(handlers::events_stream))
         .route("/v1/extract-inputs", post(handlers::extract_inputs))
         .layer(RequestBodyLimitLayer::new(config.api_limits.max_body_bytes as usize))
         .layer(axum::middleware::from_fn(metrics_middleware))

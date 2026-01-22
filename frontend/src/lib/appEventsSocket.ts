@@ -1,0 +1,191 @@
+import { API_BASE_URL } from './api'
+
+export type OptimizerUpdateEvent = {
+  type: 'optimizer_update'
+  run_id: string
+  status: string
+  processed_configs?: number | null
+  total_configs?: number | null
+  progress?: number | null
+  execution_time_ms?: number | null
+  queued_at?: number | null
+  started_at?: number | null
+  finished_at?: number | null
+  error?: string | null
+  seq?: number
+  server_time?: number
+}
+
+export type BotUpdateEvent = {
+  type: 'bot_update'
+  bot_id: string
+  status: string
+  stats: Record<string, unknown> | null
+  updated_at: number
+  seq?: number
+  server_time?: number
+}
+
+export type AppEvent = OptimizerUpdateEvent | BotUpdateEvent
+
+export type AppEventsHandlers = {
+  onEvent: (event: AppEvent) => void
+  onError?: (message: string) => void
+  onOpen?: () => void
+  onClose?: () => void
+}
+
+const buildWsUrl = (path: string): string => {
+  const base = new URL(API_BASE_URL)
+  base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
+  return new URL(path, base).toString()
+}
+
+type AppEventsEnvelope = {
+  type: string
+  payload?: unknown
+  seq?: number
+  server_time?: number
+  request_id?: string
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const unwrapEnvelope = (data: unknown): AppEventsEnvelope | null => {
+  if (!isRecord(data)) return null
+  if (typeof data.type !== 'string') return null
+  if ('payload' in data) {
+    return {
+      type: data.type,
+      payload: data.payload,
+      seq: typeof data.seq === 'number' ? data.seq : undefined,
+      server_time: typeof data.server_time === 'number' ? data.server_time : undefined,
+      request_id: typeof data.request_id === 'string' ? data.request_id : undefined,
+    }
+  }
+  return {
+    type: data.type,
+    payload: data,
+    seq: typeof data.seq === 'number' ? data.seq : undefined,
+    server_time: typeof data.server_time === 'number' ? data.server_time : undefined,
+  }
+}
+
+const parseEvent = (payload: string): AppEvent | null => {
+  try {
+    const data = JSON.parse(payload)
+    const envelope = unwrapEnvelope(data)
+    if (!envelope) return null
+    const payloadValue = envelope.payload
+    const payloadObj = isRecord(payloadValue) ? payloadValue : null
+    const meta = {
+      seq:
+        envelope.seq ??
+        (payloadObj && typeof payloadObj.seq === 'number' ? payloadObj.seq : undefined),
+      server_time:
+        envelope.server_time ??
+        (payloadObj && typeof payloadObj.server_time === 'number' ? payloadObj.server_time : undefined),
+    }
+    if (envelope.type === 'optimizer_update' && payloadObj && typeof payloadObj.run_id === 'string') {
+      return {
+        ...(payloadObj as Omit<OptimizerUpdateEvent, 'type'>),
+        type: 'optimizer_update',
+        ...meta,
+      }
+    }
+    if (envelope.type === 'bot_update' && payloadObj && typeof payloadObj.bot_id === 'string') {
+      return {
+        ...(payloadObj as Omit<BotUpdateEvent, 'type'>),
+        type: 'bot_update',
+        ...meta,
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export class AppEventsSocketClient {
+  private socket: WebSocket | null = null
+  private handlers: AppEventsHandlers | null = null
+  private reconnectAttempts = 0
+  private reconnectTimer: number | null = null
+  private shouldReconnect = false
+  private tokenProvider: (() => string | null) | null = null
+  private lastSeq: number | null = null
+
+  connect(tokenProvider: () => string | null, handlers: AppEventsHandlers) {
+    this.tokenProvider = tokenProvider
+    this.handlers = handlers
+    this.shouldReconnect = true
+    this.lastSeq = null
+    this.open()
+  }
+
+  disconnect() {
+    this.shouldReconnect = false
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    if (this.socket) {
+      this.socket.onopen = null
+      this.socket.onmessage = null
+      this.socket.onclose = null
+      this.socket.onerror = null
+      this.socket.close()
+      this.socket = null
+    }
+    this.handlers = null
+    this.tokenProvider = null
+    this.lastSeq = null
+  }
+
+  private open() {
+    if (!this.tokenProvider || !this.handlers) return
+    const token = this.tokenProvider()
+    if (!token) return
+    const wsUrl = buildWsUrl(`/v1/events/stream?token=${encodeURIComponent(token)}`)
+    const socket = new WebSocket(wsUrl)
+    this.socket = socket
+
+    socket.onopen = () => {
+      if (this.socket !== socket) return
+      this.reconnectAttempts = 0
+      this.lastSeq = null
+      this.handlers?.onOpen?.()
+    }
+
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return
+      const parsed = parseEvent(event.data)
+      if (!parsed) return
+      if (!this.acceptSeq(parsed.seq)) return
+      this.handlers?.onEvent(parsed)
+    }
+
+    socket.onclose = () => {
+      if (this.socket !== socket) return
+      this.handlers?.onClose?.()
+      if (!this.shouldReconnect) return
+      if (this.reconnectAttempts >= 5) return
+      this.reconnectAttempts += 1
+      const delay = Math.min(5000, 500 * 2 ** (this.reconnectAttempts - 1))
+      this.reconnectTimer = window.setTimeout(() => this.open(), delay)
+    }
+
+    socket.onerror = () => {
+      if (this.socket !== socket) return
+      this.handlers?.onError?.('Events socket error')
+    }
+  }
+
+  private acceptSeq(seq?: number): boolean {
+    if (typeof seq !== 'number' || !Number.isFinite(seq)) return true
+    if (this.lastSeq !== null && seq <= this.lastSeq) return false
+    this.lastSeq = seq
+    return true
+  }
+}

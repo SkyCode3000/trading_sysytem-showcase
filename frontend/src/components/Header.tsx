@@ -1,10 +1,11 @@
-import { Play, Settings, Save, FolderOpen } from 'lucide-react'
+import { Play, Settings, Save, FolderOpen, BarChart2, Bell, RotateCcw } from 'lucide-react'
 import { useAppStore } from '../store/appStore'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
-import { useMemo, useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useThemeStore } from '../store/themeStore'
 import { shallow } from 'zustand/shallow'
+import TimeframeSelector from './TimeframeSelector'
 
 export default function Header() {
   const {
@@ -23,6 +24,8 @@ export default function Header() {
     setBacktestEngine,
     scriptMetadata,
     isLoading,
+    realtimeSessionId,
+    setRealtimeSessionId,
   } = useAppStore(
     (state) => ({
       symbol: state.symbol,
@@ -40,6 +43,8 @@ export default function Header() {
       setBacktestEngine: state.setBacktestEngine,
       scriptMetadata: state.scriptMetadata,
       isLoading: state.isLoading,
+      realtimeSessionId: state.realtimeSessionId,
+      setRealtimeSessionId: state.setRealtimeSessionId,
     }),
     shallow
   )
@@ -56,11 +61,38 @@ export default function Header() {
   const [showLoadDialog, setShowLoadDialog] = useState(false)
   const [strategyName, setStrategyName] = useState('')
   const [symbolOptions, setSymbolOptions] = useState<string[]>(['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT'])
-  const [timeframeOptions, setTimeframeOptions] = useState<string[]>(['1m', '5m', '15m', '1h', '4h', '1d'])
-  const uniqueTimeframeOptions = useMemo(
-    () => Array.from(new Set(timeframeOptions.map((item) => item.trim()))).filter(Boolean),
-    [timeframeOptions]
-  )
+  
+  // Track if initial load is complete to avoid auto-backtest on mount
+  const isInitialMount = useRef(true)
+  const prevSymbol = useRef(symbol)
+  const prevTimeframe = useRef(timeframe)
+  
+  // Auto-run backtest when symbol or timeframe changes
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false
+      return
+    }
+    
+    const symbolChanged = prevSymbol.current !== symbol
+    const timeframeChanged = prevTimeframe.current !== timeframe
+    
+    if (symbolChanged || timeframeChanged) {
+      prevSymbol.current = symbol
+      prevTimeframe.current = timeframe
+      
+      // Stop existing realtime session immediately
+      if (realtimeSessionId) {
+        api.realtimeStop(realtimeSessionId).catch(() => {})
+        setRealtimeSessionId(null)
+      }
+      
+      // Run backtest with new params if we have code
+      if (code && !isLoading) {
+        runBacktest({ symbol, timeframe })
+      }
+    }
+  }, [symbol, timeframe, code, isLoading, realtimeSessionId, setRealtimeSessionId])
 
   // Load strategies on mount
   useEffect(() => {
@@ -106,18 +138,6 @@ export default function Header() {
       })
       .catch(() => {})
 
-    api
-      .getTimeframes()
-      .then((res) => {
-        if (res.timeframes && res.timeframes.length > 0) {
-          const next = Array.from(new Set(res.timeframes))
-          setTimeframeOptions(next)
-          if (!next.includes(timeframe)) {
-            setTimeframe(next[0])
-          }
-        }
-      })
-      .catch(() => {})
   }, [])
 
   const handleSave = async () => {
@@ -159,61 +179,60 @@ export default function Header() {
   }
 
   return (
-    <header className="min-h-12 sm:h-12 border-b border-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 py-2 sm:py-0 bg-background">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-sm font-semibold tracking-wide text-foreground">
-          {scriptMetadata?.title || 'Pine Terminal'}
-        </h1>
-
-        <div className="flex items-center gap-2">
+    <header className="h-10 border-b border-border flex items-center justify-between px-2 bg-background">
+      {/* Left section: Symbol + Timeframe */}
+      <div className="flex items-center gap-1">
+        {/* Symbol selector */}
+        <button className="flex items-center gap-1.5 px-2 py-1.5 rounded hover:bg-secondary text-foreground">
+          <span className="w-5 h-5 rounded-full bg-[#F0B90B] flex items-center justify-center text-[10px] font-bold text-black">
+            ₿
+          </span>
           <select
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
-            className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
+            className="bg-transparent text-foreground text-sm font-medium cursor-pointer outline-none appearance-none pr-4"
             aria-label="Symbol"
           >
             {symbolOptions.map((item) => (
-              <option key={item} value={item}>
+              <option key={item} value={item} className="bg-background">
                 {item}
               </option>
             ))}
           </select>
+        </button>
 
-          <select
-            value={timeframe}
-            onChange={(e) => setTimeframe(e.target.value)}
-            className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
-            aria-label="Timeframe"
-          >
-            {uniqueTimeframeOptions.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
+        <div className="w-px h-5 bg-border mx-1" />
 
-          <select
-            value={backtestEngine}
-            onChange={(e) => setBacktestEngine(e.target.value as 'cpu' | 'gpu' | 'auto')}
-            className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm"
-            title="Backtest engine"
-            aria-label="Backtest engine"
-          >
-            <option value="cpu">CPU</option>
-            <option value="gpu">GPU</option>
-            <option value="auto">Auto</option>
-          </select>
-        </div>
+        {/* Timeframe selector */}
+        <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+
+        <div className="w-px h-5 bg-border mx-1" />
+
+        {/* Toolbar buttons */}
+        <button className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground" title="Indicators">
+          <BarChart2 size={18} />
+        </button>
+        <button className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground" title="Alerts">
+          <Bell size={18} />
+        </button>
+        <button className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground" title="Replay">
+          <RotateCcw size={18} />
+        </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Center: Title */}
+      <div className="absolute left-1/2 -translate-x-1/2 text-xs text-muted-foreground">
+        {scriptMetadata?.title || 'Untitled'}
+      </div>
+
+      {/* Right section: Actions */}
+      <div className="flex items-center gap-1">
         <button
           onClick={() => setShowLoadDialog(true)}
-          className="flex items-center gap-2 bg-secondary text-foreground px-2 py-1.5 rounded hover:bg-secondary/80"
+          className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
           title="Load Strategy"
-          aria-label="Load strategy"
         >
-          <FolderOpen size={16} />
+          <FolderOpen size={18} />
         </button>
 
         <button
@@ -221,43 +240,55 @@ export default function Header() {
             setStrategyName(currentStrategy?.name || '')
             setShowSaveDialog(true)
           }}
-          className="flex items-center gap-2 bg-secondary text-foreground px-2 py-1.5 rounded hover:bg-secondary/80"
+          className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
           title="Save Strategy"
-          aria-label="Save strategy"
         >
-          <Save size={16} />
+          <Save size={18} />
         </button>
+
+        <div className="w-px h-5 bg-border mx-1" />
+
+        <select
+          value={backtestEngine}
+          onChange={(e) => setBacktestEngine(e.target.value as 'cpu' | 'gpu' | 'auto')}
+          className="bg-secondary text-foreground px-2 py-1 rounded text-xs cursor-pointer outline-none"
+          title="Backtest engine"
+        >
+          <option value="cpu">CPU</option>
+          <option value="gpu">GPU</option>
+          <option value="auto">Auto</option>
+        </select>
 
         <button
           onClick={handleRun}
           disabled={isLoading}
-          className="flex items-center gap-2 bg-[#2962ff] text-white px-3 py-1.5 rounded hover:brightness-110 disabled:opacity-60"
+          className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
         >
           {isLoading ? (
-            <span className="h-4 w-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
+            <span className="h-3.5 w-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
           ) : (
-            <Play size={16} />
+            <Play size={14} fill="currentColor" />
           )}
-          {isLoading ? 'Running...' : 'Run Backtest'}
+          {isLoading ? 'Running...' : 'Run'}
         </button>
+
+        <div className="w-px h-5 bg-border mx-1" />
 
         <select
           value={themeId}
-          onChange={(e) => {
-            void setTheme(e.target.value)
-          }}
-          className="bg-secondary text-foreground px-2 py-1.5 rounded border border-border text-sm"
+          onChange={(e) => void setTheme(e.target.value)}
+          className="bg-transparent text-muted-foreground text-xs cursor-pointer outline-none"
           title="Theme"
         >
           {themes.map((theme) => (
-            <option key={theme.id} value={theme.id}>
+            <option key={theme.id} value={theme.id} className="bg-background">
               {theme.label}
             </option>
           ))}
         </select>
 
-        <button className="p-2 hover:bg-secondary rounded transition-colors" aria-label="Settings">
-          <Settings size={20} />
+        <button className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground" title="Settings">
+          <Settings size={18} />
         </button>
       </div>
 

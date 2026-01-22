@@ -46,6 +46,33 @@ const decimalsFromValue = (value: number) => {
 
 const trimTrailingZeros = (value: string) => value.replace(/0+$/, '').replace(/\.$/, '')
 
+const collectSampleValues = (bars: OhlcvBar[]) => {
+  if (!bars.length) return []
+  const sample = bars.length > SAMPLE_LIMIT ? bars.slice(-SAMPLE_LIMIT) : bars
+  const values: number[] = []
+  for (const bar of sample) {
+    const candidates = [bar.open, bar.high, bar.low, bar.close]
+    for (const value of candidates) {
+      if (!Number.isFinite(value)) continue
+      values.push(value)
+    }
+  }
+  return values
+}
+
+const alignmentScore = (values: number[], step: number) => {
+  if (!values.length || !Number.isFinite(step) || step <= 0) return 0
+  const tolerance = Math.max(step * 1e-6, 1e-9)
+  let aligned = 0
+  for (const value of values) {
+    const rounded = Math.round(value / step) * step
+    if (Math.abs(value - rounded) <= tolerance) {
+      aligned += 1
+    }
+  }
+  return aligned / values.length
+}
+
 const inferMinMoveFromBars = (bars: OhlcvBar[]) => {
   if (!bars.length) return null
   const sample = bars.length > SAMPLE_LIMIT ? bars.slice(-SAMPLE_LIMIT) : bars
@@ -108,11 +135,28 @@ export const resolveMainPriceFormat = (
   bars: OhlcvBar[]
 ): SeriesPriceFormat | null => {
   const fromSyminfo = resolveSyminfoPriceFormat(syminfo)
-  if (fromSyminfo) return fromSyminfo
   const minMoveFromBars = inferMinMoveFromBars(bars)
-  return minMoveFromBars && minMoveFromBars > 0
-    ? { minMove: minMoveFromBars, precision: precisionFromMinMove(minMoveFromBars) ?? 2 }
-    : null
+  const fromBars =
+    minMoveFromBars && minMoveFromBars > 0
+      ? { minMove: minMoveFromBars, precision: precisionFromMinMove(minMoveFromBars) ?? 2 }
+      : null
+
+  if (!fromSyminfo) return fromBars
+  if (!fromBars) return fromSyminfo
+
+  const values = collectSampleValues(bars)
+  if (!values.length) return fromSyminfo
+
+  const syminfoScore = alignmentScore(values, fromSyminfo.minMove)
+  const barsScore = alignmentScore(values, fromBars.minMove)
+
+  if (syminfoScore >= 0.98 && syminfoScore >= barsScore - 0.01) {
+    return fromSyminfo
+  }
+  if (barsScore >= 0.98) {
+    return fromBars
+  }
+  return syminfoScore >= barsScore ? fromSyminfo : fromBars
 }
 
 export const resolvePlotPriceFormat = (

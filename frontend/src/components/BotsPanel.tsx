@@ -2,24 +2,41 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   api,
   BotResponse,
+  BotStats,
   StrategyResponse,
   InputSchemaItem,
   BotOrderRecord,
   BotFillRecord,
   BotLogRecord,
 } from '../lib/api'
+import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
+import { useAppEventsStore } from '../store/appEventsStore'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
-const BOT_REFRESH_INTERVAL = 5000
+
+const isBotStats = (value: unknown): value is BotStats => {
+  if (!value || typeof value !== 'object') return false
+  const stats = value as BotStats
+  return (
+    typeof stats.realized_pnl === 'number' &&
+    typeof stats.unrealized_pnl === 'number' &&
+    typeof stats.net_pnl === 'number' &&
+    typeof stats.position_qty === 'number' &&
+    typeof stats.position_avg_price === 'number' &&
+    typeof stats.fees_paid === 'number' &&
+    typeof stats.orders === 'number' &&
+    typeof stats.trades === 'number'
+  )
+}
 
 export default function BotsPanel() {
   const [bots, setBots] = useState<BotResponse[]>([])
   const [strategies, setStrategies] = useState<StrategyResponse[]>([])
   const [symbols, setSymbols] = useState<string[]>([])
-  const [timeframes, setTimeframes] = useState<string[]>([])
+  // timeframes handled by TimeframeSelector component
   const [strategyId, setStrategyId] = useState<string | null>(null)
   const [symbol, setSymbol] = useState<string>('BTCUSDT')
   const [timeframe, setTimeframe] = useState<string>('1h')
@@ -41,6 +58,10 @@ export default function BotsPanel() {
       selectedBotId: state.selectedBotId,
       setSelectedBotId: state.setSelectedBotId,
     }),
+    shallow
+  )
+  const { lastBotUpdate } = useAppEventsStore(
+    (state) => ({ lastBotUpdate: state.lastBotUpdate }),
     shallow
   )
 
@@ -76,24 +97,19 @@ export default function BotsPanel() {
     setIsLoading(true)
     setError(null)
     try {
-      const [botsRes, strategiesRes, symbolsRes, timeframesRes] = await Promise.all([
+      const [botsRes, strategiesRes, symbolsRes] = await Promise.all([
         api.listBots(),
         api.listStrategies(),
         api.getSymbols(),
-        api.getTimeframes(),
       ])
       setBots(botsRes)
       setStrategies(strategiesRes)
       setSymbols(symbolsRes.symbols ?? [])
-      setTimeframes(timeframesRes.timeframes ?? [])
       if (!strategyId && strategiesRes.length > 0) {
         setStrategyId(strategiesRes[0].id)
       }
       if (symbolsRes.symbols?.length) {
         setSymbol(symbolsRes.symbols[0])
-      }
-      if (timeframesRes.timeframes?.length) {
-        setTimeframe(timeframesRes.timeframes[0])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bots')
@@ -113,11 +129,19 @@ export default function BotsPanel() {
   }, [bots, selectedBotId, setSelectedBotId])
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      refreshBots().catch(() => undefined)
-    }, BOT_REFRESH_INTERVAL)
-    return () => clearInterval(interval)
-  }, [refreshBots])
+    if (!lastBotUpdate) return
+    setBots((prev) =>
+      prev.map((bot) =>
+        bot.id === lastBotUpdate.bot_id
+          ? {
+              ...bot,
+              status: lastBotUpdate.status,
+              stats: (isBotStats(lastBotUpdate.stats) ? lastBotUpdate.stats : null) ?? bot.stats,
+            }
+          : bot
+      )
+    )
+  }, [lastBotUpdate])
 
   useEffect(() => {
     const loadInputs = async () => {
@@ -342,23 +366,9 @@ export default function BotsPanel() {
           </div>
           <div className="flex-1">
             <label className="text-xs text-muted-foreground">Timeframe</label>
-            <select
-              value={timeframe}
-              onChange={(e) => setTimeframe(e.target.value)}
-              className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-            >
-              {timeframes.length === 0 ? (
-                <option value="" disabled>
-                  No timeframes available
-                </option>
-              ) : (
-                timeframes.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))
-              )}
-            </select>
+            <div className="mt-1">
+              <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+            </div>
           </div>
         </div>
         <div className="flex gap-2">

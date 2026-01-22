@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
-import { RealtimeSocketClient } from '../lib/realtimeSocket'
+import { gatewaySocket } from '../lib/wsGatewaySocket'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { OhlcvBar } from '../store/appStore'
@@ -18,7 +18,6 @@ export default function MarketDataController() {
     updateLastBar,
     setMarketSyminfo,
     realtimeSessionId,
-    setRealtimeSessionId,
     applyRealtimeDelta,
     applyRealtimeSnapshot,
   } = useAppStore(
@@ -32,7 +31,6 @@ export default function MarketDataController() {
       updateLastBar: state.updateLastBar,
       setMarketSyminfo: state.setMarketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
-      setRealtimeSessionId: state.setRealtimeSessionId,
       applyRealtimeDelta: state.applyRealtimeDelta,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
     }),
@@ -41,18 +39,13 @@ export default function MarketDataController() {
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)
-  const socketRef = useRef<RealtimeSocketClient | null>(null)
-
-  if (!socketRef.current) {
-    socketRef.current = new RealtimeSocketClient()
-  }
-
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
 
   const handleBarUpdate = useCallback(
     (update: { bar: OhlcvBar; is_new_bar: boolean; confirmed_bar?: OhlcvBar | null }) => {
+      console.log('[MarketDataController] handleBarUpdate', update.bar.time, update.bar.close, update.is_new_bar)
       if (update.confirmed_bar) {
         updateLastBar(update.confirmed_bar)
       }
@@ -62,14 +55,11 @@ export default function MarketDataController() {
   )
 
   useEffect(() => {
-    const socket = socketRef.current
-    if (!socket) return
     if (!realtimeSessionId) {
-      socket.disconnect()
       return
     }
 
-    socket.connect(realtimeSessionId, {
+    gatewaySocket.subscribeRealtime(realtimeSessionId, {
       onDelta: applyRealtimeDelta,
       onSnapshot: applyRealtimeSnapshot,
       onBar: handleBarUpdate,
@@ -77,17 +67,14 @@ export default function MarketDataController() {
     })
 
     return () => {
-      socket.disconnect()
+      gatewaySocket.unsubscribeRealtime(realtimeSessionId)
     }
   }, [realtimeSessionId, applyRealtimeDelta, applyRealtimeSnapshot, handleBarUpdate, setError])
 
   useEffect(() => {
-    const socket = socketRef.current
-    if (!socket || !realtimeSessionId) return
+    if (!realtimeSessionId) return
     const timer = window.setInterval(() => {
-      if (socket.isOpenFor(realtimeSessionId)) {
-        socket.send({ type: 'ping' })
-      }
+      gatewaySocket.ping()
     }, 20000)
     return () => window.clearInterval(timer)
   }, [realtimeSessionId])
@@ -95,19 +82,25 @@ export default function MarketDataController() {
   useEffect(() => {
     stoppedRef.current = false
     const loadInitial = async () => {
+      // Check store directly for realtime session (not stale closure value)
+      const currentSessionId = useAppStore.getState().realtimeSessionId
+      // Skip loading fresh data if a realtime session is already running
+      // (backtest has already set the correct bars for the realtime session)
+      if (currentSessionId) {
+        return
+      }
       try {
         setBars([])
         setBarsMeta(symbol, timeframe)
         setResult(null)
-        if (sessionRef.current) {
-          await api.realtimeStop(sessionRef.current)
-          if (!stoppedRef.current) {
-            setRealtimeSessionId(null)
-          }
-        }
         const dataRes = await api.getData(symbol, timeframe, undefined, undefined, INITIAL_HISTORY_LIMIT)
         if (stoppedRef.current) return
-        setBars(dataRes.bars || [])
+        // Check again after async call - session might have started
+        if (useAppStore.getState().realtimeSessionId) {
+          return
+        }
+        const sortedBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
+        setBars(sortedBars)
         setBarsMeta(symbol, timeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
       } catch (err) {
@@ -129,7 +122,6 @@ export default function MarketDataController() {
     setBarsMeta,
     setResult,
     setError,
-    setRealtimeSessionId,
     setMarketSyminfo,
   ])
 

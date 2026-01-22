@@ -206,6 +206,25 @@ const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
   return Array.from(map.values()).sort((a, b) => a.time - b.time)
 }
 
+const findBarIndexByTime = (bars: OhlcvBar[], time: number) => {
+  if (!bars.length || !Number.isFinite(time)) return null
+  let lo = 0
+  let hi = bars.length - 1
+  if (time <= bars[0].time) return time === bars[0].time ? 0 : null
+  if (time >= bars[hi].time) return time === bars[hi].time ? hi : null
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    const midTime = bars[mid].time
+    if (midTime === time) return mid
+    if (midTime < time) {
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return null
+}
+
 const applyIndexedValues = <T>(values: (T | null)[], updates: IndexedValue<T>[]) => {
   const next = values.slice()
   updates.forEach((update) => {
@@ -313,18 +332,29 @@ export const useAppStore = create<AppState>((set) => ({
   updateLastBar: (bar) =>
     set((state) => {
       if (state.bars.length === 0) {
+        console.log('[updateLastBar] bars empty, adding first bar', bar.time, bar.close)
         return { bars: [bar] }
       }
       const last = state.bars[state.bars.length - 1]
       if (last.time === bar.time) {
+        console.log('[updateLastBar] updating last bar', bar.time, bar.close, 'prev close:', last.close)
         const next = state.bars.slice()
         next[next.length - 1] = bar
         return { bars: next }
       }
       if (bar.time > last.time) {
+        console.log('[updateLastBar] adding new bar', bar.time, bar.close)
         return { bars: [...state.bars, bar] }
       }
-      return { bars: state.bars }
+      console.log('[updateLastBar] bar.time < last.time, searching index', bar.time, 'last:', last.time)
+      const index = findBarIndexByTime(state.bars, bar.time)
+      if (index === null) {
+        console.log('[updateLastBar] index not found, skipping')
+        return { bars: state.bars }
+      }
+      const next = state.bars.slice()
+      next[index] = bar
+      return { bars: next }
     }),
   barsSymbol: null,
   barsTimeframe: null,

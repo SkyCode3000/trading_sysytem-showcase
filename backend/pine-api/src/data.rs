@@ -17,11 +17,38 @@ use pine_runtime::interpreter::Bar;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, QueryBuilder};
 use tracing::warn;
+use metrics::{counter, histogram};
 
 use crate::cache::CacheStore;
 use crate::config::{CacheConfig, DataConfig};
 
 const REALTIME_CACHE_LIMIT: u32 = 5;
+
+fn record_cache_result(dataset: &'static str, layer: &'static str, hit: bool) {
+    let result = if hit { "hit" } else { "miss" };
+    let labels = [("dataset", dataset), ("layer", layer), ("result", result)];
+    counter!("cache_requests_total", &labels).increment(1);
+}
+
+fn record_cache_error(dataset: &'static str, layer: &'static str) {
+    let labels = [("dataset", dataset), ("layer", layer)];
+    counter!("cache_errors_total", &labels).increment(1);
+}
+
+fn record_external_latency(
+    provider: &'static str,
+    endpoint: &'static str,
+    outcome: &'static str,
+    elapsed_secs: f64,
+) {
+    let labels = [
+        ("provider", provider),
+        ("endpoint", endpoint),
+        ("outcome", outcome),
+    ];
+    counter!("external_api_requests_total", &labels).increment(1);
+    histogram!("external_api_latency_seconds", &labels).record(elapsed_secs);
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct CachedBar {
@@ -234,7 +261,7 @@ fn timeframe_millis(raw: &str) -> Option<i64> {
     minutes.checked_mul(60_000)
 }
 
-fn normalize_binance_symbol(raw: &str) -> String {
+pub(crate) fn normalize_binance_symbol(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return String::new();
@@ -371,6 +398,10 @@ impl DataProvider {
         self.inner.db_pool.as_ref()
     }
 
+    pub fn ticks_cache_ttl_secs(&self) -> u64 {
+        self.inner.cache_config.ticks_ttl_secs
+    }
+
     async fn request_with_retry<F>(&self, mut build: F) -> Result<reqwest::Response, DataError>
     where
         F: FnMut() -> reqwest::RequestBuilder,
@@ -434,6 +465,16 @@ impl DataProvider {
 
     /// Get OHLCV data for symbol and timeframe
     /// Fetches from Binance API (real data, no mocks)
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            timeframe = %timeframe,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit
+        )
+    )]
     pub async fn get_ohlcv(
         &self,
         symbol: &str,
@@ -475,6 +516,7 @@ impl DataProvider {
                 .get_json::<Vec<CachedBar>>(&cache_key, cache_ttl)
                 .await
             {
+                record_cache_result("ohlcv", "cache_store", true);
                 let bars: Vec<Bar> = cached.into_iter().map(Bar::from).collect();
                 if historical && use_cache {
                     let mut cache = self.inner.cache.write().await;
@@ -482,13 +524,16 @@ impl DataProvider {
                 }
                 return Ok(bars);
             }
+            record_cache_result("ohlcv", "cache_store", false);
         }
 
         if historical && use_cache {
             let cache = self.inner.cache.read().await;
             if let Some(bars) = cache.get(&cache_key) {
+                record_cache_result("ohlcv", "memory", true);
                 return Ok(bars.clone());
             }
+            record_cache_result("ohlcv", "memory", false);
         }
 
         match self
@@ -502,21 +547,49 @@ impl DataProvider {
             .await
         {
             Ok(Some(bars)) => {
-                if cache_ttl > 0 {
-                    let cached: Vec<CachedBar> = bars.iter().map(CachedBar::from).collect();
-                    self.inner
-                        .cache_store
-                        .set_json(&cache_key, &cached, cache_ttl)
-                        .await;
+                // For live requests (no end_time), check if data is fresh enough
+                let is_fresh = if !historical {
+                    // Check if last bar is within 2x timeframe interval from now
+                    let now_ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as i64)
+                        .unwrap_or(0);
+                    let tf_ms = timeframe_millis(&binance_interval).unwrap_or(60_000);
+                    let max_age = tf_ms * 2;
+                    bars.last().map(|b| now_ms - b.time < max_age).unwrap_or(false)
+                } else {
+                    true
+                };
+                
+                if is_fresh {
+                    record_cache_result("ohlcv", "db", true);
+                    if cache_ttl > 0 {
+                        let cached: Vec<CachedBar> = bars.iter().map(CachedBar::from).collect();
+                        self.inner
+                            .cache_store
+                            .set_json(&cache_key, &cached, cache_ttl)
+                            .await;
+                    }
+                    if historical && use_cache {
+                        let mut cache = self.inner.cache.write().await;
+                        cache.insert(cache_key.clone(), bars.clone());
+                    }
+                    return Ok(bars);
+                } else {
+                    tracing::debug!(
+                        symbol = %symbol,
+                        timeframe = %binance_interval,
+                        last_bar_time = ?bars.last().map(|b| b.time),
+                        "DB cache stale for live request, fetching fresh data"
+                    );
+                    record_cache_result("ohlcv", "db", false);
                 }
-                if historical && use_cache {
-                    let mut cache = self.inner.cache.write().await;
-                    cache.insert(cache_key.clone(), bars.clone());
-                }
-                return Ok(bars);
             }
-            Ok(None) => {}
+            Ok(None) => {
+                record_cache_result("ohlcv", "db", false);
+            }
             Err(err) => {
+                record_cache_error("ohlcv", "db");
                 warn!("DB OHLCV cache read failed: {}", err);
             }
         }
@@ -544,8 +617,10 @@ impl DataProvider {
                     )
                     .await
                 {
+                    record_cache_result("ohlcv", "file", true);
                     cached
                 } else {
+                    record_cache_result("ohlcv", "file", false);
                     return Err(err);
                 }
             }
@@ -594,6 +669,16 @@ impl DataProvider {
             .await
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit,
+            use_cache = use_cache
+        )
+    )]
     async fn get_market_ticks_internal(
         &self,
         symbol: &str,
@@ -619,8 +704,10 @@ impl DataProvider {
                 .get_json::<Vec<MarketTick>>(cache_key, cache_ttl)
                 .await
             {
+                record_cache_result("ticks", "cache_store", true);
                 return Ok(cached);
             }
+            record_cache_result("ticks", "cache_store", false);
         }
 
         if use_cache {
@@ -634,6 +721,7 @@ impl DataProvider {
                 .await
             {
                 Ok(Some(trades)) => {
+                    record_cache_result("ticks", "db", true);
                     let ticks: Vec<MarketTick> =
                         trades.iter().map(|trade| trade.to_tick()).collect();
                     if let Some(cache_key) = cache_key.as_ref() {
@@ -644,8 +732,11 @@ impl DataProvider {
                     }
                     return Ok(ticks);
                 }
-                Ok(None) => {}
+                Ok(None) => {
+                    record_cache_result("ticks", "db", false);
+                }
                 Err(err) => {
+                    record_cache_error("ticks", "db");
                     warn!("DB ticks cache read failed: {}", err);
                 }
             }
@@ -711,6 +802,16 @@ impl DataProvider {
     }
 
     /// Fetch klines from Binance API
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            timeframe = %timeframe,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit
+        )
+    )]
     async fn fetch_binance_klines(
         &self,
         symbol: &str,
@@ -740,7 +841,22 @@ impl DataProvider {
 
         tracing::debug!("Fetching data from Binance: {}", url);
 
-        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
+        let start = Instant::now();
+        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+            Ok(response) => {
+                record_external_latency("binance", "klines", "ok", start.elapsed().as_secs_f64());
+                response
+            }
+            Err(err) => {
+                record_external_latency(
+                    "binance",
+                    "klines",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                return Err(err);
+            }
+        };
 
         if !response.status().is_success() {
             let status = response.status();
@@ -794,6 +910,16 @@ impl DataProvider {
         Ok(bars)
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            ticks_per_bar = ticks_per_bar,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit
+        )
+    )]
     async fn get_tick_bars(
         &self,
         symbol: &str,
@@ -825,6 +951,7 @@ impl DataProvider {
                 .get_json::<Vec<CachedBar>>(&cache_key, cache_ttl)
                 .await
             {
+                record_cache_result("tick_bars", "cache_store", true);
                 let bars: Vec<Bar> = cached.into_iter().map(Bar::from).collect();
                 if historical && use_cache {
                     let mut cache = self.inner.cache.write().await;
@@ -832,13 +959,16 @@ impl DataProvider {
                 }
                 return Ok(bars);
             }
+            record_cache_result("tick_bars", "cache_store", false);
         }
 
         if historical && use_cache {
             let cache = self.inner.cache.read().await;
             if let Some(bars) = cache.get(&cache_key) {
+                record_cache_result("tick_bars", "memory", true);
                 return Ok(bars.clone());
             }
+            record_cache_result("tick_bars", "memory", false);
         }
 
         let trade_limit = match limit {
@@ -853,6 +983,7 @@ impl DataProvider {
             .await
         {
             Ok(Some(trades)) => {
+                record_cache_result("tick_bars", "db", true);
                 let bars = build_tick_bars(&trades, ticks_per_bar, limit);
                 if cache_ttl > 0 {
                     let cached: Vec<CachedBar> = bars.iter().map(CachedBar::from).collect();
@@ -867,8 +998,11 @@ impl DataProvider {
                 }
                 return Ok(bars);
             }
-            Ok(None) => {}
+            Ok(None) => {
+                record_cache_result("tick_bars", "db", false);
+            }
             Err(err) => {
+                record_cache_error("tick_bars", "db");
                 warn!("DB ticks cache read failed: {}", err);
             }
         }
@@ -896,6 +1030,16 @@ impl DataProvider {
         Ok(bars)
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit,
+            ticks_per_bar = ticks_per_bar
+        )
+    )]
     async fn fetch_binance_agg_trades(
         &self,
         symbol: &str,
@@ -934,7 +1078,27 @@ impl DataProvider {
             }
             url.push_str(&format!("&limit={}", request_limit));
 
-            let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
+            let start = Instant::now();
+            let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+                Ok(response) => {
+                    record_external_latency(
+                        "binance",
+                        "agg_trades",
+                        "ok",
+                        start.elapsed().as_secs_f64(),
+                    );
+                    response
+                }
+                Err(err) => {
+                    record_external_latency(
+                        "binance",
+                        "agg_trades",
+                        "error",
+                        start.elapsed().as_secs_f64(),
+                    );
+                    return Err(err);
+                }
+            };
 
             let trades: Vec<BinanceAggTrade> = response
                 .json()
@@ -1157,6 +1321,7 @@ impl DataProvider {
     }
 
     /// Get available symbols
+    #[tracing::instrument(skip(self))]
     pub async fn get_symbols(&self) -> Result<Vec<String>, DataError> {
         let cache_ttl = self.inner.cache_config.exchange_info_ttl_secs;
         if cache_ttl > 0 {
@@ -1166,16 +1331,34 @@ impl DataProvider {
                 .get_json("binance:exchange_symbols", cache_ttl)
                 .await
             {
+                record_cache_result("exchange_symbols", "cache_store", true);
                 return Ok(symbols);
             }
+            record_cache_result("exchange_symbols", "cache_store", false);
         }
 
         let url = self.binance_url("api/v3/exchangeInfo");
 
+        let start = Instant::now();
         let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
-            Ok(response) => response,
+            Ok(response) => {
+                record_external_latency(
+                    "binance",
+                    "exchange_info",
+                    "ok",
+                    start.elapsed().as_secs_f64(),
+                );
+                response
+            }
             Err(err) => {
+                record_external_latency(
+                    "binance",
+                    "exchange_info",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
                 if let Some(symbols) = load_cached_symbols() {
+                    record_cache_result("exchange_symbols", "file", true);
                     if cache_ttl > 0 {
                         self.inner
                             .cache_store
@@ -1184,6 +1367,7 @@ impl DataProvider {
                     }
                     return Ok(symbols);
                 }
+                record_cache_result("exchange_symbols", "file", false);
                 return Err(err);
             }
         };
@@ -1192,6 +1376,7 @@ impl DataProvider {
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             if let Some(symbols) = load_cached_symbols() {
+                record_cache_result("exchange_symbols", "file", true);
                 if cache_ttl > 0 {
                     self.inner
                         .cache_store
@@ -1200,6 +1385,7 @@ impl DataProvider {
                 }
                 return Ok(symbols);
             }
+            record_cache_result("exchange_symbols", "file", false);
             return Err(DataError::ApiError {
                 status: status.as_u16(),
                 message: body,
@@ -1210,6 +1396,7 @@ impl DataProvider {
             Ok(info) => info,
             Err(err) => {
                 if let Some(symbols) = load_cached_symbols() {
+                    record_cache_result("exchange_symbols", "file", true);
                     if cache_ttl > 0 {
                         self.inner
                             .cache_store
@@ -1218,6 +1405,7 @@ impl DataProvider {
                     }
                     return Ok(symbols);
                 }
+                record_cache_result("exchange_symbols", "file", false);
                 return Err(DataError::ParseError(err.to_string()));
             }
         };
@@ -1238,6 +1426,7 @@ impl DataProvider {
     }
 
     /// Get symbol metadata if available
+    #[tracing::instrument(skip(self), fields(symbol = %symbol))]
     pub async fn get_symbol_metadata(&self, symbol: &str) -> Result<SymbolMetadata, DataError> {
         let key = normalize_binance_symbol(symbol);
         if key.is_empty() {
@@ -1252,8 +1441,10 @@ impl DataProvider {
                 .get_json(&cache_key, cache_ttl)
                 .await
             {
+                record_cache_result("symbol_meta", "cache_store", true);
                 return Ok(value);
             }
+            record_cache_result("symbol_meta", "cache_store", false);
         }
 
         let (info, timezone) = self.fetch_binance_symbol_info(&key).await?;
@@ -1269,13 +1460,34 @@ impl DataProvider {
         Ok(meta)
     }
 
+    #[tracing::instrument(skip(self), fields(symbol = %symbol))]
     pub async fn get_syminfo(&self, symbol: &str) -> Result<pine_runtime::syminfo::Syminfo, DataError> {
         let yahoo = yahoo_symbol(symbol);
         let url = format!(
             "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=summaryProfile,price,financialData,defaultKeyStatistics",
             yahoo
         );
-        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
+        let start = Instant::now();
+        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+            Ok(response) => {
+                record_external_latency(
+                    "binance",
+                    "exchange_info",
+                    "ok",
+                    start.elapsed().as_secs_f64(),
+                );
+                response
+            }
+            Err(err) => {
+                record_external_latency(
+                    "binance",
+                    "exchange_info",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                return Err(err);
+            }
+        };
         if !response.status().is_success() {
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
@@ -1513,6 +1725,7 @@ impl DataProvider {
         Ok(bars)
     }
 
+    #[tracing::instrument(skip(self), fields(symbol = %symbol))]
     async fn fetch_binance_symbol_info(
         &self,
         symbol: &str,
@@ -1527,7 +1740,27 @@ impl DataProvider {
             symbol
         );
 
-        let response = self.request_with_retry(|| self.inner.client.get(&url)).await?;
+        let start = Instant::now();
+        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+            Ok(response) => {
+                record_external_latency(
+                    "yahoo",
+                    "quote_summary",
+                    "ok",
+                    start.elapsed().as_secs_f64(),
+                );
+                response
+            }
+            Err(err) => {
+                record_external_latency(
+                    "yahoo",
+                    "quote_summary",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                return Err(err);
+            }
+        };
 
         let info: ExchangeInfo = response
             .json()
@@ -1544,6 +1777,10 @@ impl DataProvider {
         Ok((symbol_info, timezone))
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(symbol = %symbol, start_time = start_time, end_time = end_time)
+    )]
     async fn fetch_yahoo_events(
         &self,
         symbol: &str,
@@ -1556,14 +1793,25 @@ impl DataProvider {
             "https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1d&events=div%2Csplits&includeAdjustedClose=true&period1={}&period2={}",
             yahoo_symbol, start_sec, end_sec
         );
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "yahoo",
+                    "events",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("yahoo", "events", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1571,6 +1819,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("yahoo", "events", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await
@@ -1617,6 +1866,10 @@ impl DataProvider {
         Ok(YahooEvents { dividends, splits })
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(symbol = %symbol, start_time = start_time, end_time = end_time)
+    )]
     async fn fetch_yahoo_earnings(
         &self,
         symbol: &str,
@@ -1628,14 +1881,25 @@ impl DataProvider {
             "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=earningsHistory",
             yahoo_symbol
         );
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "yahoo",
+                    "earnings_history",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("yahoo", "earnings_history", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1643,6 +1907,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("yahoo", "earnings_history", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await
@@ -1691,6 +1956,10 @@ impl DataProvider {
         Ok(results)
     }
 
+    #[tracing::instrument(
+        skip(self),
+        fields(symbol = %symbol, financial_id = %financial_id, period = %period)
+    )]
     async fn fetch_yahoo_financial(
         &self,
         symbol: &str,
@@ -1708,14 +1977,25 @@ impl DataProvider {
             "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules={}",
             yahoo_symbol, modules
         );
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "yahoo",
+                    "financials",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("yahoo", "financials", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1723,6 +2003,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("yahoo", "financials", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await
@@ -1785,6 +2066,7 @@ impl DataProvider {
         Ok(out)
     }
 
+    #[tracing::instrument(skip(self), fields(country_code = %country_code, field = %field))]
     async fn fetch_fred_series(
         &self,
         country_code: &str,
@@ -1800,14 +2082,25 @@ impl DataProvider {
             start_date.format("%Y-%m-%d"),
             end_date.format("%Y-%m-%d")
         );
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "fred",
+                    "series",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("fred", "series", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1815,6 +2108,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("fred", "series", "ok", elapsed);
         let body = response
             .text()
             .await
@@ -1822,6 +2116,7 @@ impl DataProvider {
         Ok(parse_fred_csv(&body))
     }
 
+    #[tracing::instrument(skip(self), fields(ticker = %ticker, index = index))]
     async fn fetch_quandl_series(
         &self,
         ticker: &str,
@@ -1836,14 +2131,25 @@ impl DataProvider {
         if let Some(key) = api_key {
             url.push_str(&format!("&api_key={}", key));
         }
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "quandl",
+                    "dataset",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("quandl", "dataset", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1851,6 +2157,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("quandl", "dataset", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await
@@ -1858,6 +2165,7 @@ impl DataProvider {
         Ok(parse_quandl_dataset(&payload, index))
     }
 
+    #[tracing::instrument(skip(self), fields(from = %from, to = %to))]
     async fn fetch_currency_rates(
         &self,
         from: &str,
@@ -1874,14 +2182,25 @@ impl DataProvider {
             from.to_uppercase(),
             to.to_uppercase()
         );
+        let start = Instant::now();
         let response = self
             .inner
             .client
             .get(&url)
             .send()
             .await
-            .map_err(|e| DataError::FetchError(e.to_string()))?;
+            .map_err(|e| {
+                record_external_latency(
+                    "exchangerate",
+                    "timeseries",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
+            record_external_latency("exchangerate", "timeseries", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -1889,6 +2208,7 @@ impl DataProvider {
                 message: body,
             });
         }
+        record_external_latency("exchangerate", "timeseries", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
-import { RealtimeSocketClient } from '../lib/realtimeSocket'
+import { gatewaySocket } from '../lib/wsGatewaySocket'
 import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
@@ -48,12 +48,6 @@ export default function BotMarketDataController() {
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)
-  const socketRef = useRef<RealtimeSocketClient | null>(null)
-
-  if (!socketRef.current) {
-    socketRef.current = new RealtimeSocketClient()
-  }
-
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
@@ -69,14 +63,11 @@ export default function BotMarketDataController() {
   )
 
   useEffect(() => {
-    const socket = socketRef.current
-    if (!socket) return
     if (!realtimeSessionId) {
-      socket.disconnect()
       return
     }
 
-    socket.connect(realtimeSessionId, {
+    gatewaySocket.subscribeRealtime(realtimeSessionId, {
       onDelta: applyRealtimeDelta,
       onSnapshot: applyRealtimeSnapshot,
       onBar: handleBarUpdate,
@@ -84,17 +75,14 @@ export default function BotMarketDataController() {
     })
 
     return () => {
-      socket.disconnect()
+      gatewaySocket.unsubscribeRealtime(realtimeSessionId)
     }
   }, [realtimeSessionId, applyRealtimeDelta, applyRealtimeSnapshot, handleBarUpdate])
 
   useEffect(() => {
-    const socket = socketRef.current
-    if (!socket || !realtimeSessionId) return
+    if (!realtimeSessionId) return
     const timer = window.setInterval(() => {
-      if (socket.isOpenFor(realtimeSessionId)) {
-        socket.send({ type: 'ping' })
-      }
+      gatewaySocket.ping()
     }, 20000)
     return () => window.clearInterval(timer)
   }, [realtimeSessionId])
@@ -145,7 +133,7 @@ export default function BotMarketDataController() {
           INITIAL_HISTORY_LIMIT
         )
         if (stoppedRef.current) return
-        const historyBars = dataRes.bars || []
+        const historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
         setBars(historyBars)
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)

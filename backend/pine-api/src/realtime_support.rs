@@ -117,6 +117,10 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
     if trimmed.is_empty() {
         return Err("Empty timeframe".to_string());
     }
+    
+    // Check original case for the last character to distinguish 'm' (minutes) from 'M' (months)
+    let original_last = trimmed.chars().last().unwrap_or('0');
+    
     let upper = trimmed.to_uppercase();
     if upper.ends_with('T') {
         return Err("Tick-based timeframe not supported for time aggregation".to_string());
@@ -144,13 +148,24 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
         return Err("Invalid timeframe".to_string());
     }
 
-    let unit = match last {
-        'S' => TimeframeUnit::Seconds,
-        'D' => TimeframeUnit::Days,
-        'W' => TimeframeUnit::Weeks,
-        'M' => TimeframeUnit::Months,
+    // Use original case to distinguish 'm' (minutes) from 'M' (months)
+    let unit = match original_last {
+        's' | 'S' => TimeframeUnit::Seconds,
+        'm' => TimeframeUnit::Minutes,  // lowercase 'm' = minutes
+        'h' | 'H' => TimeframeUnit::Minutes,  // hours -> convert to minutes
+        'd' | 'D' => TimeframeUnit::Days,
+        'w' | 'W' => TimeframeUnit::Weeks,
+        'M' => TimeframeUnit::Months,   // uppercase 'M' = months
         _ => return Err("Invalid timeframe".to_string()),
     };
+    
+    // Convert hours to minutes
+    let multiplier = if original_last == 'h' || original_last == 'H' {
+        multiplier * 60
+    } else {
+        multiplier
+    };
+    
     Ok(TimeframeSpec { unit, multiplier })
 }
 
@@ -417,6 +432,33 @@ impl TickAggregator {
             TickAggregationMode::TimeBased { current_bar, .. } => current_bar.as_ref(),
             TickAggregationMode::TickBased { current_bar, .. } => current_bar.as_ref(),
             TickAggregationMode::PriceBased => None,
+        }
+    }
+
+    /// Seed the aggregator with an existing bar (e.g., last historical bar)
+    /// so that incoming ticks continue updating that bar instead of creating a new one
+    pub fn seed_with_bar(&mut self, bar: Bar) {
+        match &mut self.mode {
+            TickAggregationMode::TimeBased {
+                current_start,
+                current_bar,
+                ..
+            } => {
+                *current_start = Some(bar.time);
+                *current_bar = Some(bar);
+            }
+            TickAggregationMode::TickBased {
+                current_bar,
+                ticks_in_bar,
+                ..
+            } => {
+                *current_bar = Some(bar);
+                // Assume 1 tick already in the bar
+                *ticks_in_bar = 1;
+            }
+            TickAggregationMode::PriceBased => {
+                // Price-based doesn't maintain state
+            }
         }
     }
 }

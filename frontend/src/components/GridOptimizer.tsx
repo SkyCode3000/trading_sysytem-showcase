@@ -1,8 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
-import { api, GridResult, InputSchemaItem } from '../lib/api'
+import {
+  api,
+  GridResult,
+  InputSchemaItem,
+  OptimizerRunDetailResponse,
+  OptimizerRunSummary,
+} from '../lib/api'
 import { Zap, X, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { useAppEventsStore } from '../store/appEventsStore'
 
 const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d']
@@ -19,6 +26,20 @@ const EXEC_MODES = [
   { value: 'hybrid', label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy' },
   { value: 'gpu', label: 'Full GPU', description: 'Only for SMA crossover strategies' },
 ]
+
+const toLocalDateInput = (timestamp: number) => {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return ''
+  const offset = date.getTimezoneOffset() * 60_000
+  return new Date(timestamp - offset).toISOString().slice(0, 16)
+}
+
+const parseDateInput = (value: string) => {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.getTime()
+}
 
 interface ParamOverride {
   enabled: boolean
@@ -50,13 +71,102 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
   const [isLoadingInputs, setIsLoadingInputs] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showParams, setShowParams] = useState(true)
+  const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const [runStatus, setRunStatus] = useState<string | null>(null)
+  const [runProgress, setRunProgress] = useState<number | null>(null)
+  const [runError, setRunError] = useState<string | null>(null)
+  const [runHistory, setRunHistory] = useState<OptimizerRunSummary[]>([])
+  const [isLoadingRuns, setIsLoadingRuns] = useState(false)
+  const [rangeFrom, setRangeFrom] = useState<string>('')
+  const [rangeTo, setRangeTo] = useState<string>('')
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const lastDetailRunIdRef = useRef<string | null>(null)
+  const { optimizerRuns, lastOptimizerUpdate } = useAppEventsStore(
+    (state) => ({
+      optimizerRuns: state.optimizerRuns,
+      lastOptimizerUpdate: state.lastOptimizerUpdate,
+    }),
+    shallow
+  )
 
   // Extract inputs from code on mount or change
   useEffect(() => {
     loadInputs()
   }, [code])
+
+  useEffect(() => {
+    loadRuns()
+  }, [])
+
+  const activeRunUpdate = useMemo(
+    () => (activeRunId ? optimizerRuns[activeRunId] ?? null : null),
+    [activeRunId, optimizerRuns]
+  )
+
+  useEffect(() => {
+    if (!activeRunUpdate) return
+    setRunStatus(activeRunUpdate.status)
+    setRunError(activeRunUpdate.error ?? null)
+    const status = activeRunUpdate.status
+    setIsRunning(status === 'running' || status === 'queued' || status === 'canceling')
+    const progress =
+      activeRunUpdate.progress ??
+      (activeRunUpdate.processed_configs && activeRunUpdate.total_configs
+        ? activeRunUpdate.processed_configs / activeRunUpdate.total_configs
+        : null)
+    setRunProgress(progress)
+    if (activeRunUpdate.total_configs) {
+      setTotalConfigs(activeRunUpdate.total_configs)
+    }
+    if (activeRunUpdate.execution_time_ms) {
+      setExecutionTime(activeRunUpdate.execution_time_ms)
+    }
+
+    if (status === 'completed' && activeRunId && lastDetailRunIdRef.current !== activeRunId) {
+      lastDetailRunIdRef.current = activeRunId
+      loadRunDetail(activeRunId)
+    } else if (status === 'failed' || status === 'canceled') {
+      setIsRunning(false)
+    }
+  }, [activeRunUpdate, activeRunId])
+
+  useEffect(() => {
+    if (!lastOptimizerUpdate) return
+    setRunHistory((prev) => {
+      const index = prev.findIndex((run) => run.id === lastOptimizerUpdate.run_id)
+      if (index === -1) {
+        return [
+          {
+            id: lastOptimizerUpdate.run_id,
+            status: lastOptimizerUpdate.status,
+            total_configs: lastOptimizerUpdate.total_configs ?? null,
+            processed_configs: lastOptimizerUpdate.processed_configs ?? null,
+            progress: lastOptimizerUpdate.progress ?? null,
+            execution_time_ms: lastOptimizerUpdate.execution_time_ms ?? null,
+            created_at: Date.now(),
+            queued_at: lastOptimizerUpdate.queued_at ?? Date.now(),
+            started_at: lastOptimizerUpdate.started_at ?? null,
+            finished_at: lastOptimizerUpdate.finished_at ?? null,
+          },
+          ...prev,
+        ]
+      }
+      const next = prev.slice()
+      const existing = next[index]
+      next[index] = {
+        ...existing,
+        status: lastOptimizerUpdate.status,
+        processed_configs: lastOptimizerUpdate.processed_configs ?? existing.processed_configs,
+        total_configs: lastOptimizerUpdate.total_configs ?? existing.total_configs,
+        progress: lastOptimizerUpdate.progress ?? existing.progress,
+        execution_time_ms: lastOptimizerUpdate.execution_time_ms ?? existing.execution_time_ms,
+        finished_at: lastOptimizerUpdate.finished_at ?? existing.finished_at ?? null,
+        started_at: lastOptimizerUpdate.started_at ?? existing.started_at ?? null,
+      }
+      return next
+    })
+  }, [lastOptimizerUpdate])
 
   const loadInputs = async () => {
     setIsLoadingInputs(true)
@@ -85,6 +195,41 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
       setError(err instanceof Error ? err.message : 'Failed to extract inputs')
     } finally {
       setIsLoadingInputs(false)
+    }
+  }
+
+  const loadRuns = async () => {
+    setIsLoadingRuns(true)
+    try {
+      const response = await api.optimizerList()
+      setRunHistory(response.runs || [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
+    } finally {
+      setIsLoadingRuns(false)
+    }
+  }
+
+  const applyRunDetail = (detail: OptimizerRunDetailResponse) => {
+    const result = detail.result
+    setResults(result?.results ?? [])
+    setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
+    setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
+    setRunStatus(detail.status)
+    setRunError(detail.error ?? null)
+    setSelectedIndex(null)
+    if (detail.request?.range?.from && detail.request?.range?.to) {
+      setRangeFrom(toLocalDateInput(detail.request.range.from))
+      setRangeTo(toLocalDateInput(detail.request.range.to))
+    }
+  }
+
+  const loadRunDetail = async (runId: string) => {
+    try {
+      const detail = await api.optimizerGet(runId)
+      applyRunDetail(detail)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load optimizer run')
     }
   }
 
@@ -127,6 +272,7 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     setIsRunning(true)
     setError(null)
     setResults([])
+    setRunError(null)
 
     try {
       const overrides: Record<string, { min: number; max: number; step: number }> = {}
@@ -136,24 +282,58 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
         }
       }
 
-      const response = await api.gridOptimize({
-        code,
-        symbols: selectedSymbols,
-        timeframes: selectedTimeframes,
-        param_overrides: overrides,
-        top_k: topK,
-        sort_by: sortBy,
-        execution_mode: execMode,
+      const from = parseDateInput(rangeFrom)
+      const to = parseDateInput(rangeTo)
+      const range = from && to ? { from, to } : undefined
+
+      const response = await api.optimizerRun({
+        request: {
+          code,
+          symbols: selectedSymbols,
+          timeframes: selectedTimeframes,
+          range,
+          param_overrides: overrides,
+          top_k: topK,
+          sort_by: sortBy,
+          execution_mode: execMode,
+        },
       })
 
-      setResults(response.results)
-      setTotalConfigs(response.total_configs)
-      setExecutionTime(response.execution_time_ms)
+      setActiveRunId(response.run_id)
+      setRunStatus(response.status)
+      setRunProgress(0)
+      lastDetailRunIdRef.current = null
+      setRunHistory((prev) => [
+        {
+          id: response.run_id,
+          status: response.status,
+          created_at: Date.now(),
+          queued_at: response.queued_at,
+        },
+        ...prev,
+      ])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Optimization failed')
-    } finally {
       setIsRunning(false)
     }
+  }
+
+  const handleCancel = async () => {
+    if (!activeRunId) return
+    setRunStatus('canceling')
+    try {
+      const response = await api.optimizerCancel(activeRunId)
+      setRunStatus(response.status)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel optimizer run')
+    }
+  }
+
+  const handleSelectRun = async (runId: string) => {
+    setActiveRunId(runId)
+    setSelectedIndex(null)
+    lastDetailRunIdRef.current = null
+    await loadRunDetail(runId)
   }
 
   const content = (
@@ -210,6 +390,28 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* Date Range */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-sm font-medium mb-2 block">From</label>
+            <input
+              type="datetime-local"
+              value={rangeFrom}
+              onChange={(e) => setRangeFrom(e.target.value)}
+              className="w-full px-3 py-2 bg-secondary border border-border rounded text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-2 block">To</label>
+            <input
+              type="datetime-local"
+              value={rangeTo}
+              onChange={(e) => setRangeTo(e.target.value)}
+              className="w-full px-3 py-2 bg-secondary border border-border rounded text-sm"
+            />
           </div>
         </div>
 
@@ -312,19 +514,46 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
                 ))}
               </select>
             </div>
+            {runStatus && (
+              <div className="text-sm text-muted-foreground">
+                Status: <span className="text-foreground">{runStatus}</span>
+              </div>
+            )}
             <button
               onClick={handleRun}
               disabled={isRunning}
               className="px-4 py-2 bg-primary text-primary-foreground rounded hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
             >
               <Zap size={16} />
-              {isRunning ? 'Running...' : 'Run Optimization'}
+              {isRunning ? 'Queued...' : 'Run Optimization'}
             </button>
+            {isRunning && (
+              <button
+                onClick={handleCancel}
+                className="px-3 py-2 border border-border rounded text-sm hover:bg-secondary/70"
+              >
+                Cancel
+              </button>
+            )}
           </div>
 
-          {error && (
+          {isRunning && (
+            <div className="mt-3 flex items-center gap-3">
+              <div className="flex-1 h-2 bg-secondary rounded overflow-hidden">
+                <div
+                  className="h-2 bg-primary transition-all"
+                  style={{ width: `${Math.round((runProgress ?? 0) * 100)}%` }}
+                />
+              </div>
+              <div className="text-xs text-muted-foreground w-12 text-right">
+                {Math.round((runProgress ?? 0) * 100)}%
+              </div>
+            </div>
+          )}
+
+          {(error || runError) && (
             <div className="p-3 bg-red-500/20 border border-red-500/50 rounded text-red-400 text-sm">
-              {error}
+              {error ?? runError}
             </div>
           )}
 
@@ -390,6 +619,47 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
               </div>
             </div>
           )}
+
+          {/* Run History */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-medium">Run History</h3>
+              {isLoadingRuns && (
+                <span className="text-xs text-muted-foreground">Loading...</span>
+              )}
+            </div>
+            <div className="border border-border rounded-lg overflow-hidden">
+              {runHistory.length === 0 ? (
+                <div className="p-4 text-sm text-muted-foreground">No runs yet.</div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {runHistory.map((run) => (
+                    <button
+                      key={run.id}
+                      type="button"
+                      onClick={() => handleSelectRun(run.id)}
+                      className={`w-full text-left px-4 py-3 text-sm hover:bg-secondary/50 ${
+                        run.id === activeRunId ? 'bg-secondary/60' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="font-medium">
+                          {run.name ?? run.id.slice(0, 8)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {run.status}
+                        </div>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {run.total_configs ? `${run.total_configs} configs` : 'Pending'}
+                        {run.execution_time_ms ? ` - ${run.execution_time_ms}ms` : ''}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
       </div>
     </div>
   )

@@ -1,6 +1,19 @@
 import { api } from './api'
 import { useAppStore } from '../store/appStore'
 
+const getTimeframeMs = (tf: string): number => {
+  const num = parseInt(tf) || 1
+  const unit = tf.replace(/\d/g, '').toLowerCase()
+  switch (unit) {
+    case 'm': return num * 60 * 1000
+    case 'h': return num * 60 * 60 * 1000
+    case 'd': return num * 24 * 60 * 60 * 1000
+    case 'w': return num * 7 * 24 * 60 * 60 * 1000
+    case '': return num * 60 * 1000 // Default to minutes
+    default: return 60 * 1000
+  }
+}
+
 interface RunBacktestParams {
   symbol?: string
   timeframe?: string
@@ -76,16 +89,24 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     let historyBars = state.bars
+    console.log('[backtestRunner] state.bars length:', state.bars.length, 'barsSymbol:', state.barsSymbol, 'barsTimeframe:', state.barsTimeframe)
+    if (state.bars.length > 0) {
+      console.log('[backtestRunner] state.bars first:', state.bars[0].time, 'last:', state.bars[state.bars.length - 1].time)
+    }
     if (
       !state.barsSymbol ||
       !state.barsTimeframe ||
       state.barsSymbol !== symbol ||
       state.barsTimeframe !== timeframe
     ) {
+      console.log('[backtestRunner] Loading fresh data for', symbol, timeframe)
       const dataRes = await api.getData(symbol, timeframe)
-      historyBars = dataRes.bars || []
+      historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
+      console.log('[backtestRunner] Loaded bars:', historyBars.length, 'last:', historyBars[historyBars.length - 1]?.time)
       state.setBars(historyBars)
       state.setBarsMeta(symbol, timeframe)
+    } else {
+      console.log('[backtestRunner] Using existing state.bars')
     }
 
     const effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
@@ -159,6 +180,27 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     })
 
     if (historyBars.length > 0) {
+      // Fetch any missing bars between last historical bar and current time
+      const lastBarTime = historyBars[historyBars.length - 1].time
+      const now = Date.now()
+      const tfMs = getTimeframeMs(timeframe)
+      const expectedBars = Math.floor((now - lastBarTime) / tfMs)
+      
+      if (expectedBars > 1) {
+        console.log('[backtestRunner] Fetching missing bars, expected:', expectedBars, 'from:', lastBarTime, 'to:', now)
+        try {
+          const gapRes = await api.getData(symbol, timeframe, lastBarTime + tfMs, now, expectedBars + 1)
+          const gapBars = (gapRes.bars || []).filter(b => b.time > lastBarTime)
+          if (gapBars.length > 0) {
+            console.log('[backtestRunner] Fetched', gapBars.length, 'missing bars')
+            historyBars = [...historyBars, ...gapBars].sort((a, b) => a.time - b.time)
+            state.setBars(historyBars)
+          }
+        } catch (e) {
+          console.warn('[backtestRunner] Failed to fetch missing bars:', e)
+        }
+      }
+      
       const realtimeRes = await api.realtimeStart({
         ir_id: effectiveIrId,
         symbol,

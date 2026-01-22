@@ -3,6 +3,33 @@ import { authTokens } from './authTokens'
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 
+export interface ApiErrorPayload {
+  error: string
+  message: string
+  span?: { line: number; col: number }
+  trace?: string[]
+}
+
+export interface ApiRateLimitHeaders {
+  limit?: number
+  remaining?: number
+  reset?: number
+  retryAfter?: number
+}
+
+export class ApiClientError extends Error {
+  code?: string
+  status?: number
+  span?: ApiErrorPayload['span']
+  trace?: string[]
+  rateLimit?: ApiRateLimitHeaders
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'ApiClientError'
+  }
+}
+
 const client = axios.create({
   baseURL: API_BASE_URL,
   timeout: 60000,
@@ -41,6 +68,90 @@ const refreshAccessToken = async (): Promise<string | null> => {
   return refreshPromise
 }
 
+const isApiErrorPayload = (value: unknown): value is ApiErrorPayload => {
+  if (!value || typeof value !== 'object') return false
+  const payload = value as Record<string, unknown>
+  return typeof payload.error === 'string' && typeof payload.message === 'string'
+}
+
+const parseHeaderNumber = (value: unknown): number | undefined => {
+  if (Array.isArray(value)) {
+    return parseHeaderNumber(value[0])
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined
+  }
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
+}
+
+const readHeader = (headers: Record<string, unknown> | undefined, name: string) => {
+  if (!headers) return undefined
+  return headers[name.toLowerCase()]
+}
+
+const parseRateLimitHeaders = (headers: Record<string, unknown> | undefined): ApiRateLimitHeaders | undefined => {
+  if (!headers) return undefined
+  const limit = parseHeaderNumber(readHeader(headers, 'ratelimit-limit'))
+  const remaining = parseHeaderNumber(readHeader(headers, 'ratelimit-remaining'))
+  const reset = parseHeaderNumber(readHeader(headers, 'ratelimit-reset'))
+  const retryAfter = parseHeaderNumber(readHeader(headers, 'retry-after'))
+  if (limit === undefined && remaining === undefined && reset === undefined && retryAfter === undefined) {
+    return undefined
+  }
+  return { limit, remaining, reset, retryAfter }
+}
+
+const formatRateLimitMessage = (message: string, rateLimit?: ApiRateLimitHeaders) => {
+  if (!rateLimit) return message
+  const details: string[] = []
+  if (rateLimit.retryAfter !== undefined) {
+    details.push(`retry after ${rateLimit.retryAfter}s`)
+  } else if (rateLimit.reset !== undefined) {
+    details.push(`reset in ${rateLimit.reset}s`)
+  }
+  if (rateLimit.limit !== undefined) {
+    const remaining = rateLimit.remaining ?? 0
+    details.push(`limit ${rateLimit.limit}/s, remaining ${remaining}`)
+  }
+  if (details.length === 0) return message
+  return `${message} (${details.join(', ')})`
+}
+
+const normalizeApiError = (error: AxiosError): Error => {
+  const response = error.response
+  const rateLimit = parseRateLimitHeaders(response?.headers as Record<string, unknown> | undefined)
+  const payload = response?.data
+  const apiPayload = isApiErrorPayload(payload) ? payload : undefined
+  const status = response?.status
+
+  if (apiPayload) {
+    const formattedMessage =
+      apiPayload.error === 'API_RATE_LIMIT'
+        ? `API_RATE_LIMIT: ${formatRateLimitMessage(apiPayload.message, rateLimit)}`
+        : apiPayload.message
+    const apiError = new ApiClientError(formattedMessage)
+    apiError.code = apiPayload.error
+    apiError.status = status
+    apiError.span = apiPayload.span
+    apiError.trace = apiPayload.trace
+    apiError.rateLimit = rateLimit
+    return apiError
+  }
+
+  if (status) {
+    const apiError = new ApiClientError(error.message || `Request failed (${status})`)
+    apiError.status = status
+    apiError.rateLimit = rateLimit
+    return apiError
+  }
+
+  return new ApiClientError(error.message || 'Network error')
+}
+
 client.interceptors.request.use((config) => {
   const token = authTokens.getAccessToken()
   if (token) {
@@ -69,7 +180,7 @@ client.interceptors.response.use(
         return client(config)
       }
     }
-    return Promise.reject(error)
+    return Promise.reject(normalizeApiError(error))
   }
 )
 
@@ -220,6 +331,7 @@ export interface RealtimeHistoryResponse {
   session_id: string
   history_bars: number
   snapshot: RealtimeSnapshot
+  bars?: BarData[]
 }
 
 export interface IndexedValue<T> {
@@ -839,6 +951,31 @@ export const api = {
     return res.data
   },
 
+  async optimizerRun(request: OptimizerRunRequest): Promise<OptimizerRunResponse> {
+    const res = await client.post<OptimizerRunResponse>('/v1/optimizer/run', request)
+    return res.data
+  },
+
+  async optimizerList(limit = 50): Promise<OptimizerRunsResponse> {
+    const res = await client.get<OptimizerRunsResponse>(`/v1/optimizer/runs?limit=${limit}`)
+    return res.data
+  },
+
+  async optimizerGet(id: string): Promise<OptimizerRunDetailResponse> {
+    const res = await client.get<OptimizerRunDetailResponse>(`/v1/optimizer/runs/${id}`)
+    return res.data
+  },
+
+  async optimizerCancel(id: string): Promise<OptimizerRunSummary> {
+    const res = await client.post<OptimizerRunSummary>(`/v1/optimizer/runs/${id}/cancel`)
+    return res.data
+  },
+
+  async optimizerRepeat(id: string, body: { name?: string } = {}): Promise<OptimizerRunResponse> {
+    const res = await client.post<OptimizerRunResponse>(`/v1/optimizer/runs/${id}/repeat`, body)
+    return res.data
+  },
+
   async extractInputs(code: string): Promise<ExtractInputsResponse> {
     const res = await client.post<ExtractInputsResponse>('/v1/extract-inputs', { code })
     return res.data
@@ -906,6 +1043,7 @@ export interface GridOptimizeRequest {
   code: string
   symbols: string[]
   timeframes: string[]
+  range?: { from: number; to: number }
   param_overrides?: Record<string, ParamRangeOverride>
   top_k?: number
   sort_by?: string
@@ -921,6 +1059,52 @@ export interface GridOptimizeResponse {
   execution_time_ms: number
   input_schema: InputSchemaItem[]
   results: GridResult[]
+}
+
+export interface OptimizerRunRequest {
+  name?: string
+  request: GridOptimizeRequest
+}
+
+export interface OptimizerRunResponse {
+  run_id: string
+  status: string
+  queued_at: number
+}
+
+export interface OptimizerRunSummary {
+  id: string
+  name?: string | null
+  status: string
+  total_configs?: number | null
+  processed_configs?: number | null
+  progress?: number | null
+  execution_time_ms?: number | null
+  created_at: number
+  queued_at: number
+  started_at?: number | null
+  finished_at?: number | null
+}
+
+export interface OptimizerRunsResponse {
+  runs: OptimizerRunSummary[]
+}
+
+export interface OptimizerRunDetailResponse {
+  id: string
+  name?: string | null
+  status: string
+  request: GridOptimizeRequest
+  result?: GridOptimizeResponse | null
+  total_configs?: number | null
+  processed_configs?: number | null
+  progress?: number | null
+  execution_time_ms?: number | null
+  created_at: number
+  queued_at: number
+  started_at?: number | null
+  finished_at?: number | null
+  error?: string | null
 }
 
 export interface InputSchemaItem {

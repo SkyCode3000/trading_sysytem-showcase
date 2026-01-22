@@ -14,14 +14,14 @@ export type ChartTheme = {
 
 export const CHART_THEMES: Record<string, ChartTheme> = {
   'dark-pro': {
-    background: '#131722',
-    backgroundTop: '#181C27',
-    backgroundBottom: '#131722',
-    surface: '#1E222D',
-    grid: '#2A2E39',
-    axisBorder: '#2A2E39',
+    background: '#0A0B0D',
+    backgroundTop: '#0D0E12',
+    backgroundBottom: '#0A0B0D',
+    surface: '#131722',
+    grid: '#1E222D',
+    axisBorder: '#1E222D',
     crosshair: '#758696',
-    text: '#B2B5BE',
+    text: '#787B86',
     textStrong: '#D1D4DC',
     up: '#089981',
     down: '#F23645',

@@ -9,7 +9,7 @@ const isValidTick = (value?: number | null): value is number =>
 const pickMintick = (primary?: number | null, fallback?: number | null): number | null => {
   if (isValidTick(primary)) return primary
   if (isValidTick(fallback)) return fallback
-  return mergeValue(primary, fallback)
+  return mergeValue(primary ?? null, fallback ?? null)
 }
 
 const pairToMinMove = (minmove?: number | null, pricescale?: number | null) => {

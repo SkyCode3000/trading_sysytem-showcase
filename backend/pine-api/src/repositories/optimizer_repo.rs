@@ -16,6 +16,13 @@ pub struct OptimizerRunRecord {
     pub total_configs: Option<i64>,
     pub execution_time_ms: Option<i64>,
     pub created_at: DateTime<Utc>,
+    pub queued_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub updated_at: DateTime<Utc>,
+    pub processed_configs: Option<i64>,
+    pub progress: Option<f64>,
+    pub error: Option<String>,
 }
 
 pub struct OptimizerRepository {
@@ -32,19 +39,21 @@ impl OptimizerRepository {
         user_id: Uuid,
         name: Option<&str>,
         request: &Value,
-        result: Option<&Value>,
         total_configs: Option<i64>,
-        execution_time_ms: Option<i64>,
     ) -> Result<OptimizerRunRecord, sqlx::Error> {
         let id = Uuid::new_v4();
-        let status = "completed";
+        let status = "queued";
         let now = Utc::now();
         sqlx::query(
             r#"
             INSERT INTO optimizer_runs
-                (id, user_id, name, status, request, result, total_configs, execution_time_ms, created_at)
+                (
+                    id, user_id, name, status, request, result, total_configs,
+                    execution_time_ms, created_at, queued_at, updated_at,
+                    processed_configs, progress, error, started_at, finished_at
+                )
             VALUES
-                ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                ($1, $2, $3, $4, $5, NULL, $6, NULL, $7, $7, $7, 0, 0, NULL, NULL, NULL)
             "#,
         )
         .bind(id)
@@ -52,9 +61,7 @@ impl OptimizerRepository {
         .bind(name)
         .bind(status)
         .bind(request)
-        .bind(result)
         .bind(total_configs)
-        .bind(execution_time_ms)
         .bind(now)
         .execute(&self.pool)
         .await?;
@@ -65,11 +72,111 @@ impl OptimizerRepository {
             name: name.map(|s| s.to_string()),
             status: status.to_string(),
             request: request.clone(),
-            result: result.cloned(),
+            result: None,
             total_configs,
-            execution_time_ms,
+            execution_time_ms: None,
             created_at: now,
+            queued_at: now,
+            started_at: None,
+            finished_at: None,
+            updated_at: now,
+            processed_configs: Some(0),
+            progress: Some(0.0),
+            error: None,
         })
+    }
+
+    pub async fn update_status(
+        &self,
+        run_id: Uuid,
+        status: &str,
+        started_at: Option<DateTime<Utc>>,
+        finished_at: Option<DateTime<Utc>>,
+        error: Option<&str>,
+    ) -> Result<(), sqlx::Error> {
+        let now = Utc::now();
+        sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET status = $2,
+                started_at = COALESCE($3, started_at),
+                finished_at = COALESCE($4, finished_at),
+                error = COALESCE($5, error),
+                updated_at = $6
+            WHERE id = $1
+            "#,
+        )
+        .bind(run_id)
+        .bind(status)
+        .bind(started_at)
+        .bind(finished_at)
+        .bind(error)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn update_progress(
+        &self,
+        run_id: Uuid,
+        processed_configs: i64,
+        total_configs: Option<i64>,
+    ) -> Result<(), sqlx::Error> {
+        let now = Utc::now();
+        let progress = total_configs
+            .and_then(|total| (total > 0).then_some(processed_configs as f64 / total as f64))
+            .unwrap_or(0.0);
+        sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET processed_configs = $2,
+                total_configs = COALESCE($3, total_configs),
+                progress = $4,
+                updated_at = $5
+            WHERE id = $1
+            "#,
+        )
+        .bind(run_id)
+        .bind(processed_configs)
+        .bind(total_configs)
+        .bind(progress)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn complete_run(
+        &self,
+        run_id: Uuid,
+        result: &Value,
+        total_configs: i64,
+        execution_time_ms: i64,
+    ) -> Result<(), sqlx::Error> {
+        let now = Utc::now();
+        sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET status = 'completed',
+                result = $2,
+                total_configs = $3,
+                processed_configs = $3,
+                progress = 1.0,
+                execution_time_ms = $4,
+                finished_at = $5,
+                updated_at = $5
+            WHERE id = $1
+            "#,
+        )
+        .bind(run_id)
+        .bind(result)
+        .bind(total_configs)
+        .bind(execution_time_ms)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn list_runs(
@@ -80,7 +187,9 @@ impl OptimizerRepository {
         let limit = limit.max(1).min(200);
         sqlx::query_as::<_, OptimizerRunRecord>(
             r#"
-            SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms, created_at
+            SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms,
+                   created_at, queued_at, started_at, finished_at, updated_at,
+                   processed_configs, progress, error
             FROM optimizer_runs
             WHERE user_id = $1
             ORDER BY created_at DESC
@@ -100,7 +209,9 @@ impl OptimizerRepository {
     ) -> Result<Option<OptimizerRunRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerRunRecord>(
             r#"
-            SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms, created_at
+            SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms,
+                   created_at, queued_at, started_at, finished_at, updated_at,
+                   processed_configs, progress, error
             FROM optimizer_runs
             WHERE user_id = $1 AND id = $2
             "#,

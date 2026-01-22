@@ -29,6 +29,7 @@ export default function EditorPanel() {
     inputValues,
     setInputValue,
     compileDiagnostics,
+    scriptMetadata,
   } = useAppStore(
     (state) => ({
       code: state.code,
@@ -37,6 +38,7 @@ export default function EditorPanel() {
       inputValues: state.inputValues,
       setInputValue: state.setInputValue,
       compileDiagnostics: state.compileDiagnostics,
+      scriptMetadata: state.scriptMetadata,
     }),
     shallow
   )
@@ -45,7 +47,7 @@ export default function EditorPanel() {
   const monacoRef = useRef<MonacoApi | null>(null)
 
   const monacoTheme =
-    themeId === 'light-pro' ? 'vs' : themeId === 'contrast' ? 'hc-black' : 'vs-dark'
+    themeId === 'light-pro' ? 'vs' : themeId === 'contrast' ? 'hc-black' : 'tv-dark'
 
   useEffect(() => {
     const monaco = monacoRef.current
@@ -72,7 +74,19 @@ export default function EditorPanel() {
   }, [compileDiagnostics])
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden bg-[#0D0E12]">
+      {/* Title bar */}
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#1E222D] bg-[#131722]">
+        <div className="flex items-center gap-2">
+          <span className="text-[#D1D4DC] text-xs truncate max-w-[180px]">
+            {scriptMetadata?.title || 'Untitled Script'}
+          </span>
+          <span className="text-[9px] px-1 py-0.5 bg-[#2962FF] text-white rounded flex-shrink-0">v5</span>
+        </div>
+        <button className="text-[11px] text-[#2962FF] hover:text-[#5B8DEF] flex-shrink-0">Publish script</button>
+      </div>
+      
+      {/* Editor */}
       <div className="flex-1 min-h-0 overflow-hidden">
         <Editor
           height="100%"
@@ -90,6 +104,44 @@ export default function EditorPanel() {
             wordWrap: 'on',
           }}
           beforeMount={(monaco) => {
+            // Define TradingView dark theme
+            monaco.editor.defineTheme('tv-dark', {
+              base: 'vs-dark',
+              inherit: true,
+              rules: [
+                { token: 'comment', foreground: '6A6E7A', fontStyle: 'italic' },
+                { token: 'keyword', foreground: 'CC7832' },
+                { token: 'type', foreground: '26A69A' },
+                { token: 'variable.predefined', foreground: '2962FF' },
+                { token: 'string', foreground: '6A8759' },
+                { token: 'number', foreground: '6897BB' },
+                { token: 'number.float', foreground: '6897BB' },
+                { token: 'operator', foreground: 'D1D4DC' },
+                { token: 'identifier', foreground: 'D1D4DC' },
+                { token: 'annotation', foreground: 'BBB529' },
+              ],
+              colors: {
+                'editor.background': '#0D0E12',
+                'editor.foreground': '#D1D4DC',
+                'editor.lineHighlightBackground': '#1E222D',
+                'editor.selectionBackground': '#264F78',
+                'editorCursor.foreground': '#D1D4DC',
+                'editorLineNumber.foreground': '#4E5258',
+                'editorLineNumber.activeForeground': '#787B86',
+                'editor.selectionHighlightBackground': '#264F7855',
+                'editorIndentGuide.background': '#2A2E39',
+                'editorIndentGuide.activeBackground': '#3D4148',
+                'editorWidget.background': '#131722',
+                'editorWidget.border': '#1E222D',
+                'editorSuggestWidget.background': '#131722',
+                'editorSuggestWidget.border': '#1E222D',
+                'editorSuggestWidget.selectedBackground': '#2A2E39',
+                'scrollbarSlider.background': '#2A2E3980',
+                'scrollbarSlider.hoverBackground': '#3D414880',
+                'scrollbarSlider.activeBackground': '#787B8680',
+              },
+            })
+            
             // Register Pine Script language
             monaco.languages.register({ id: 'pine' })
             
@@ -169,27 +221,23 @@ export default function EditorPanel() {
           }}
         />
       </div>
-      <div className="border-t border-border p-3 max-h-56 overflow-y-auto">
-        <div className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Inputs</div>
-        {inputsSchema.length === 0 ? (
-          <div className="text-sm text-muted-foreground">No inputs detected</div>
-        ) : (
+      {/* Inputs section */}
+      {inputsSchema.length > 0 && (
+        <div className="border-t border-[#2A2E39] p-3 max-h-48 overflow-y-auto">
           <div className="space-y-2">
             {inputsSchema.map((input) => {
               const value = inputValues[input.id] ?? input.default
               if (input.options && input.options.length > 0) {
                 return (
-                  <label key={input.id} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-muted-foreground">{input.id}</span>
+                  <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-[#787B86]">{input.id}</span>
                     <select
                       value={String(value ?? '')}
                       onChange={(e) => setInputValue(input.id, e.target.value)}
-                      className="bg-secondary text-foreground px-2 py-1 rounded-md border border-border text-sm"
+                      className="bg-[#2A2E39] text-[#D1D4DC] px-2 py-1 rounded text-xs outline-none"
                     >
                       {input.options.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
+                        <option key={opt} value={opt}>{opt}</option>
                       ))}
                     </select>
                   </label>
@@ -197,19 +245,20 @@ export default function EditorPanel() {
               }
               if (input.type === 'bool') {
                 return (
-                  <label key={input.id} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-muted-foreground">{input.id}</span>
+                  <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-[#787B86]">{input.id}</span>
                     <input
                       type="checkbox"
                       checked={Boolean(value)}
                       onChange={(e) => setInputValue(input.id, e.target.checked)}
+                      className="accent-[#2962FF]"
                     />
                   </label>
                 )
               }
               return (
-                <label key={input.id} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-muted-foreground">{input.id}</span>
+                <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="text-[#787B86]">{input.id}</span>
                   <input
                     type={input.type === 'string' ? 'text' : 'number'}
                     value={value === null || value === undefined ? '' : String(value)}
@@ -225,14 +274,14 @@ export default function EditorPanel() {
                         setInputValue(input.id, raw)
                       }
                     }}
-                    className="bg-secondary text-foreground px-2 py-1 rounded-md border border-border text-sm w-32"
+                    className="bg-[#2A2E39] text-[#D1D4DC] px-2 py-1 rounded text-xs w-24 outline-none"
                   />
                 </label>
               )
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

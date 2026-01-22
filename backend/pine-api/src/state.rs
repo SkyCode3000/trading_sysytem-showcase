@@ -1,7 +1,10 @@
 //! Application state
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
 use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
 use tracing::warn;
@@ -14,7 +17,7 @@ use pine_runtime::RealtimeSnapshot;
 
 use crate::cache::CacheStore;
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig};
-use crate::data::DataProvider;
+use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
 use crate::db::Database;
@@ -24,6 +27,8 @@ use crate::repositories::strategy_repo::StrategyRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::realtime_support::TickAggregator;
+use crate::events::AppEvent;
+use crate::optimizer_queue::OptimizerQueue;
 
 /// Active realtime session state
 pub struct RealtimeSession {
@@ -52,6 +57,14 @@ pub struct ExecutionModelState {
     pub fee_bps: Option<f64>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct RateLimitInfo {
+    pub limit: u32,
+    pub remaining: u32,
+    pub reset_after_secs: u64,
+    pub allowed: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct RateLimitState {
     window_start: Instant,
@@ -66,17 +79,50 @@ impl RateLimitState {
         }
     }
 
-    pub fn allow(&mut self, now: Instant, limit: u32) -> bool {
+    pub fn check(&mut self, now: Instant, limit: u32) -> RateLimitInfo {
         if limit == 0 {
-            return true;
+            return RateLimitInfo {
+                limit,
+                remaining: 0,
+                reset_after_secs: 0,
+                allowed: true,
+            };
         }
         if now.duration_since(self.window_start).as_secs() >= 1 {
             self.window_start = now;
             self.count = 0;
         }
         self.count = self.count.saturating_add(1);
-        self.count <= limit
+        let allowed = self.count <= limit;
+        let remaining = limit.saturating_sub(self.count);
+        let window_end = self.window_start + Duration::from_secs(1);
+        let reset_after = window_end.saturating_duration_since(now);
+        let reset_after_secs = reset_after.as_secs_f64().ceil() as u64;
+        RateLimitInfo {
+            limit,
+            remaining,
+            reset_after_secs,
+            allowed,
+        }
     }
+
+    pub fn allow(&mut self, now: Instant, limit: u32) -> bool {
+        self.check(now, limit).allowed
+    }
+}
+
+#[derive(Clone)]
+struct MarketTickStreamHandle {
+    sender: broadcast::Sender<MarketTick>,
+    subscribers: Arc<AtomicUsize>,
+}
+
+#[derive(Clone)]
+struct MarketTickCacheEntry {
+    last_tick_time: Option<i64>,
+    last_signature: Option<String>,
+    cached_at: Instant,
+    ticks: Vec<MarketTick>,
 }
 
 /// Shared application state
@@ -90,6 +136,10 @@ struct AppStateInner {
     ir_cache: RwLock<HashMap<String, IrProgram>>,
     /// Active realtime sessions (session_id -> state)
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
+    /// Market tick streams (symbol -> stream handle)
+    market_tick_streams: RwLock<HashMap<String, MarketTickStreamHandle>>,
+    /// Last tick cache per symbol
+    market_tick_cache: RwLock<HashMap<String, MarketTickCacheEntry>>,
     /// Data provider for real market data
     data_provider: DataProvider,
     /// Cache store
@@ -116,6 +166,10 @@ struct AppStateInner {
     realtime_config: RealtimeConfig,
     /// OAuth configuration
     oauth_config: OAuthConfig,
+    /// Optimizer queue
+    optimizer_queue: OptimizerQueue,
+    /// Application event broadcaster
+    event_tx: broadcast::Sender<AppEvent>,
 }
 
 impl AppState {
@@ -156,10 +210,15 @@ impl AppState {
             fee_tier_window_ms: fee_window_ms as i64,
         };
 
+        let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
+        let (event_tx, _event_rx) = broadcast::channel(256);
+
         let state = Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
+                market_tick_streams: RwLock::new(HashMap::new()),
+                market_tick_cache: RwLock::new(HashMap::new()),
                 data_provider,
                 cache: cache.clone(),
                 auth,
@@ -173,8 +232,12 @@ impl AppState {
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
                 oauth_config: config.oauth.clone(),
+                optimizer_queue,
+                event_tx,
             }),
         };
+
+        state.optimizer_queue().start(state.clone(), optimizer_rx);
 
         if config.cache.cleanup_interval_secs > 0 {
             let cache = cache.clone();
@@ -245,7 +308,13 @@ impl AppState {
     /// Remove realtime session
     pub async fn remove_realtime_session(&self, id: &str) -> Option<RealtimeSession> {
         let mut sessions = self.inner.realtime_sessions.write().await;
-        sessions.remove(id)
+        let session = sessions.remove(id);
+        let symbol = session.as_ref().map(|session| session.symbol.clone());
+        drop(sessions);
+        if let Some(symbol) = symbol {
+            self.unsubscribe_market_ticks(&symbol).await;
+        }
+        session
     }
 
     /// Access realtime sessions map for mutation
@@ -280,6 +349,132 @@ impl AppState {
                 session.history_bars.last().map(|bar| bar.time),
             )
         })
+    }
+
+    pub async fn has_realtime_session(&self, id: &str) -> bool {
+        let sessions = self.inner.realtime_sessions.read().await;
+        sessions.contains_key(id)
+    }
+
+    pub async fn subscribe_market_ticks(&self, symbol: &str) -> broadcast::Receiver<MarketTick> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            let (_tx, rx) = broadcast::channel(1);
+            return rx;
+        }
+
+        let mut streams = self.inner.market_tick_streams.write().await;
+        if let Some(handle) = streams.get(&symbol) {
+            handle.subscribers.fetch_add(1, Ordering::Relaxed);
+            return handle.sender.subscribe();
+        }
+
+        let (sender, _) = broadcast::channel(2048);
+        let subscribers = Arc::new(AtomicUsize::new(1));
+        let handle = MarketTickStreamHandle {
+            sender: sender.clone(),
+            subscribers: subscribers.clone(),
+        };
+        streams.insert(symbol.clone(), handle.clone());
+        drop(streams);
+
+        let cache_entry = self.market_tick_cache_entry(&symbol).await;
+        let state = self.clone();
+        tokio::spawn(async move {
+            run_market_tick_stream(state, symbol, handle, cache_entry).await;
+        });
+
+        sender.subscribe()
+    }
+
+    pub async fn unsubscribe_market_ticks(&self, symbol: &str) {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return;
+        }
+        let streams = self.inner.market_tick_streams.read().await;
+        if let Some(handle) = streams.get(&symbol) {
+            decrement_counter(&handle.subscribers);
+        }
+    }
+
+    pub async fn cached_market_ticks_since(
+        &self,
+        symbol: &str,
+        since_time: Option<i64>,
+    ) -> Vec<MarketTick> {
+        let symbol = normalize_binance_symbol(symbol);
+        if symbol.is_empty() {
+            return Vec::new();
+        }
+        let entry = self.market_tick_cache_entry(&symbol).await;
+        let Some(entry) = entry else {
+            return Vec::new();
+        };
+        let mut ticks = entry.ticks;
+        if let Some(since_time) = since_time {
+            ticks.retain(|tick| tick.time > since_time);
+        }
+        ticks
+    }
+
+    async fn market_tick_cache_entry(&self, symbol: &str) -> Option<MarketTickCacheEntry> {
+        let ttl_secs = self.data_provider().ticks_cache_ttl_secs();
+        if ttl_secs == 0 {
+            return None;
+        }
+        let ttl = Duration::from_secs(ttl_secs);
+        let mut cache = self.inner.market_tick_cache.write().await;
+        match cache.get(symbol) {
+            Some(entry) if entry.cached_at.elapsed() <= ttl => Some(entry.clone()),
+            Some(_) => {
+                cache.remove(symbol);
+                None
+            }
+            None => None,
+        }
+    }
+
+    async fn update_market_tick_cache(
+        &self,
+        symbol: &str,
+        last_tick_time: Option<i64>,
+        last_signature: Option<String>,
+        ticks: Vec<MarketTick>,
+    ) {
+        let ttl_secs = self.data_provider().ticks_cache_ttl_secs();
+        if ttl_secs == 0 {
+            return;
+        }
+        let mut cache = self.inner.market_tick_cache.write().await;
+        cache.insert(
+            symbol.to_string(),
+            MarketTickCacheEntry {
+                last_tick_time,
+                last_signature,
+                cached_at: Instant::now(),
+                ticks,
+            },
+        );
+    }
+
+    async fn remove_market_tick_stream_if_idle(
+        &self,
+        symbol: &str,
+        handle: &MarketTickStreamHandle,
+    ) {
+        if handle.subscribers.load(Ordering::Relaxed) != 0 {
+            return;
+        }
+        let mut streams = self.inner.market_tick_streams.write().await;
+        let Some(current) = streams.get(symbol) else {
+            return;
+        };
+        if Arc::ptr_eq(&current.subscribers, &handle.subscribers)
+            && current.subscribers.load(Ordering::Relaxed) == 0
+        {
+            streams.remove(symbol);
+        }
     }
 
     /// Get data provider
@@ -347,6 +542,21 @@ impl AppState {
         &self.inner.oauth_config
     }
 
+    /// Optimizer queue
+    pub fn optimizer_queue(&self) -> &OptimizerQueue {
+        &self.inner.optimizer_queue
+    }
+
+    /// App events broadcaster
+    pub fn events(&self) -> broadcast::Sender<AppEvent> {
+        self.inner.event_tx.clone()
+    }
+
+    /// Emit app event
+    pub fn emit_event(&self, event: AppEvent) {
+        let _ = self.inner.event_tx.send(event);
+    }
+
     /// Cleanup expired realtime sessions
     pub async fn cleanup_realtime_sessions(&self) {
         let Some(ttl) = self.inner.realtime_config.session_ttl_secs else {
@@ -354,7 +564,19 @@ impl AppState {
         };
         let now = Instant::now();
         let mut sessions = self.inner.realtime_sessions.write().await;
-        sessions.retain(|_, session| now.duration_since(session.last_activity).as_secs() <= ttl);
+        let mut expired = Vec::new();
+        sessions.retain(|_, session| {
+            if now.duration_since(session.last_activity).as_secs() <= ttl {
+                true
+            } else {
+                expired.push(session.symbol.clone());
+                false
+            }
+        });
+        drop(sessions);
+        for symbol in expired {
+            self.unsubscribe_market_ticks(&symbol).await;
+        }
     }
 
     /// Check if state is ready (for readiness probe)
@@ -362,5 +584,156 @@ impl AppState {
         // Try to acquire read lock on cache
         let _cache = self.inner.ir_cache.read().await;
         true
+    }
+}
+
+fn decrement_counter(counter: &AtomicUsize) {
+    let mut current = counter.load(Ordering::Relaxed);
+    loop {
+        if current == 0 {
+            break;
+        }
+        let next = current - 1;
+        match counter.compare_exchange(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => break,
+            Err(updated) => current = updated,
+        }
+    }
+}
+
+fn next_tick_backoff(current: Duration, err: &DataError) -> Duration {
+    let base = match err {
+        DataError::ApiError { status, .. } if *status == 429 => Duration::from_secs(2),
+        DataError::FetchError(msg) if msg.contains("Circuit breaker") => Duration::from_secs(2),
+        _ => Duration::from_millis(500),
+    };
+    if current.is_zero() {
+        base
+    } else {
+        current.saturating_mul(2).min(Duration::from_secs(10))
+    }
+}
+
+async fn run_market_tick_stream(
+    state: AppState,
+    symbol: String,
+    handle: MarketTickStreamHandle,
+    cache_entry: Option<MarketTickCacheEntry>,
+) {
+    // Get current time and ensure we start from recent time, not old cache
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let max_age_ms = 5 * 60 * 1000; // 5 minutes
+    let cached_time = cache_entry.as_ref().and_then(|entry| entry.last_tick_time);
+    // If cache is stale or missing, start from 10 seconds ago to get recent ticks
+    let mut last_tick_time = cached_time
+        .filter(|&t| now_ms - t < max_age_ms)
+        .or_else(|| Some(now_ms - 10_000)); // Start from 10 seconds ago if no valid cache
+    let mut last_signature = if cached_time.filter(|&t| now_ms - t < max_age_ms).is_some() {
+        cache_entry.and_then(|entry| entry.last_signature)
+    } else {
+        None
+    };
+    let mut last_cached_ticks: Vec<MarketTick> = Vec::new();
+    let mut backoff = Duration::from_millis(0);
+    let mut next_fetch_at: Option<Instant> = None;
+    let mut interval = tokio::time::interval(Duration::from_millis(500));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    loop {
+        interval.tick().await;
+        if handle.subscribers.load(Ordering::Relaxed) == 0 {
+            if !last_cached_ticks.is_empty() {
+                state
+                    .update_market_tick_cache(
+                        &symbol,
+                        last_tick_time,
+                        last_signature,
+                        last_cached_ticks,
+                    )
+                    .await;
+            }
+            state.remove_market_tick_stream_if_idle(&symbol, &handle).await;
+            break;
+        }
+
+        if let Some(next_fetch) = next_fetch_at {
+            if Instant::now() < next_fetch {
+                continue;
+            }
+        }
+
+        let ticks = match state
+            .data_provider()
+            .get_market_ticks_live(&symbol, last_tick_time, None, Some(1000))
+            .await
+        {
+            Ok(ticks) => {
+                backoff = Duration::from_millis(0);
+                next_fetch_at = None;
+                ticks
+            }
+            Err(err) => {
+                backoff = next_tick_backoff(backoff, &err);
+                next_fetch_at = Some(Instant::now() + backoff);
+                warn!("Market tick stream error for {}: {}", symbol, err);
+                continue;
+            }
+        };
+
+        if ticks.is_empty() {
+            continue;
+        }
+
+        let mut sorted = ticks;
+        sorted.sort_by_key(|tick| tick.time);
+
+        let mut filtered = Vec::with_capacity(sorted.len());
+        for tick in sorted {
+            match last_tick_time {
+                None => {
+                    last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                    filtered.push(tick);
+                }
+                Some(last_time) if tick.time > last_time => {
+                    last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                    filtered.push(tick);
+                }
+                Some(last_time) if tick.time < last_time => continue,
+                Some(_) => {
+                    let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                    if Some(signature.clone()) == last_signature {
+                        continue;
+                    }
+                    last_signature = Some(signature);
+                    filtered.push(tick);
+                }
+            }
+        }
+
+        if filtered.is_empty() {
+            continue;
+        }
+
+        last_tick_time = filtered.last().map(|tick| tick.time);
+
+        last_cached_ticks = filtered.clone();
+        if !filtered.is_empty() {
+            tracing::debug!(symbol = %symbol, ticks_count = filtered.len(), "Sending ticks through broadcast");
+        }
+        for tick in filtered {
+            let _ = handle.sender.send(tick);
+        }
+
+        state
+            .update_market_tick_cache(
+                &symbol,
+                last_tick_time,
+                last_signature.clone(),
+                last_cached_ticks.clone(),
+            )
+            .await;
     }
 }

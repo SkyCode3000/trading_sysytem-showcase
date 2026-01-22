@@ -9,8 +9,8 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, State,
     },
-    http::StatusCode,
-    response::IntoResponse,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -27,13 +27,14 @@ use pine_runtime::{RealtimeSnapshot};
 
 use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, TimeRange};
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError};
+use crate::handlers::ws::build_ws_envelope;
 use crate::error::ApiError;
-use crate::data::{BarData, SymbolMetadata};
+use crate::data::{BarData, MarketTick, SymbolMetadata};
 use crate::realtime_support::{
     chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,
 };
 use crate::runtime_provider::RuntimeDataProvider;
-use crate::state::{AppState, ExecutionModelState, RateLimitState, RealtimeSession};
+use crate::state::{AppState, ExecutionModelState, RateLimitInfo, RateLimitState, RealtimeSession};
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
@@ -141,6 +142,8 @@ pub struct RealtimeHistoryResponse {
     pub session_id: String,
     pub history_bars: usize,
     pub snapshot: RealtimeSnapshot,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bars: Vec<BarData>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -305,6 +308,7 @@ struct UpdateResult {
     snapshot: Option<RealtimeSnapshot>,
     events: Vec<serde_json::Value>,
     broadcaster: broadcast::Sender<serde_json::Value>,
+    rate_limit: Option<RateLimitInfo>,
 }
 
 fn bar_from_data(data: &BarData) -> Bar {
@@ -612,6 +616,7 @@ fn update_from_snapshot(
     session: &mut RealtimeSession,
     include_snapshot: bool,
     bar_update: Option<BarUpdate>,
+    rate_limit: Option<RateLimitInfo>,
 ) -> UpdateResult {
     let snapshot = session.interpreter.snapshot(true);
     let delta = compute_delta(session.last_snapshot.as_ref(), &snapshot);
@@ -640,6 +645,36 @@ fn update_from_snapshot(
         snapshot: if include_snapshot { Some(snapshot) } else { None },
         events,
         broadcaster: session.broadcaster.clone(),
+        rate_limit,
+    }
+}
+
+fn handler_error_to_response(err: HandlerError) -> Response {
+    err.into_response()
+}
+
+fn header_value_from_u64(value: u64) -> Option<HeaderValue> {
+    HeaderValue::from_str(&value.to_string()).ok()
+}
+
+fn insert_rate_limit_headers(headers: &mut HeaderMap, info: RateLimitInfo) {
+    if let Some(value) = header_value_from_u64(info.limit as u64) {
+        headers.insert(
+            axum::http::HeaderName::from_static("ratelimit-limit"),
+            value,
+        );
+    }
+    if let Some(value) = header_value_from_u64(info.remaining as u64) {
+        headers.insert(
+            axum::http::HeaderName::from_static("ratelimit-remaining"),
+            value,
+        );
+    }
+    if let Some(value) = header_value_from_u64(info.reset_after_secs) {
+        headers.insert(
+            axum::http::HeaderName::from_static("ratelimit-reset"),
+            value,
+        );
     }
 }
 
@@ -647,19 +682,29 @@ fn touch_and_check_rate_limit(
     session: &mut RealtimeSession,
     now: Instant,
     limit: Option<u32>,
-) -> Result<(), HandlerError> {
+) -> Result<Option<RateLimitInfo>, Response> {
     if let Some(limit) = limit {
-        if !session.rate_limit.allow(now, limit) {
-            return Err(error_response_with_code(
+        let info = session.rate_limit.check(now, limit);
+        if !info.allowed {
+            let mut response = error_response_with_code(
                 StatusCode::TOO_MANY_REQUESTS,
-                ErrorCode::ApiInvalidRequest,
+                ErrorCode::ApiRateLimit,
                 "Realtime update rate limit exceeded.",
                 ErrorMetadata::default(),
-            ));
+            )
+            .into_response();
+            let headers = response.headers_mut();
+            insert_rate_limit_headers(headers, info);
+            if let Some(value) = header_value_from_u64(info.reset_after_secs) {
+                headers.insert(header::RETRY_AFTER, value);
+            }
+            return Err(response);
         }
+        session.last_activity = now;
+        return Ok(Some(info));
     }
     session.last_activity = now;
-    Ok(())
+    Ok(None)
 }
 
 fn apply_execution_model(interpreter: &mut Interpreter, model: ExecutionModelState) {
@@ -801,7 +846,7 @@ async fn apply_bar_update(
     state: &AppState,
     session_id: &str,
     input: RealtimeUpdateInput,
-) -> Result<UpdateResult, HandlerError> {
+) -> Result<UpdateResult, Response> {
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(session_id).ok_or_else(|| {
@@ -811,10 +856,11 @@ async fn apply_bar_update(
             format!("Realtime session {} not found.", session_id),
             ErrorMetadata::default(),
         )
+        .into_response()
     })?;
 
     let now = Instant::now();
-    touch_and_check_rate_limit(
+    let rate_limit = touch_and_check_rate_limit(
         session,
         now,
         state.realtime_config().rate_limit_per_sec,
@@ -825,7 +871,7 @@ async fn apply_bar_update(
         input.chart_left_visible_bar_time,
         input.chart_right_visible_bar_time,
     ) {
-        rebuild_interpreter(session)?;
+        rebuild_interpreter(session).map_err(handler_error_to_response)?;
     }
 
     if input.bid.is_some() || input.ask.is_some() {
@@ -845,7 +891,7 @@ async fn apply_bar_update(
     session
         .interpreter
         .process_realtime_bar(bar, input.is_new_bar, input.is_confirmed)
-        .map_err(|e| error_response(ApiError::from(e)))?;
+        .map_err(|e| error_response(ApiError::from(e)).into_response())?;
 
     let bar_update = BarUpdate {
         bar: input.bar.clone(),
@@ -859,6 +905,7 @@ async fn apply_bar_update(
         session,
         input.include_snapshot,
         Some(bar_update),
+        rate_limit,
     ))
 }
 
@@ -866,7 +913,7 @@ async fn apply_tick_update(
     state: &AppState,
     session_id: &str,
     input: RealtimeTickInput,
-) -> Result<UpdateResult, HandlerError> {
+) -> Result<UpdateResult, Response> {
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(session_id).ok_or_else(|| {
@@ -876,10 +923,11 @@ async fn apply_tick_update(
             format!("Realtime session {} not found.", session_id),
             ErrorMetadata::default(),
         )
+        .into_response()
     })?;
 
     let now = Instant::now();
-    touch_and_check_rate_limit(
+    let rate_limit = touch_and_check_rate_limit(
         session,
         now,
         state.realtime_config().rate_limit_per_sec,
@@ -890,7 +938,7 @@ async fn apply_tick_update(
         input.chart_left_visible_bar_time,
         input.chart_right_visible_bar_time,
     ) {
-        rebuild_interpreter(session)?;
+        rebuild_interpreter(session).map_err(handler_error_to_response)?;
     }
 
     if input.bid.is_some() || input.ask.is_some() {
@@ -907,6 +955,7 @@ async fn apply_tick_update(
                     e,
                     ErrorMetadata::default(),
                 )
+                .into_response()
             })?;
             session.tick_aggregator.insert(agg)
         }
@@ -928,7 +977,16 @@ async fn apply_tick_update(
                 e,
                 ErrorMetadata::default(),
             )
+            .into_response()
         })?;
+    
+    tracing::debug!(
+        session_id = %session_id,
+        input_time = input.time,
+        bar_time = bar.time,
+        is_new_bar = is_new_bar,
+        "TickAggregator result"
+    );
 
     let confirmed_data = confirmed_bar.as_ref().map(bar_to_data);
     if let Some(mut confirmed) = confirmed_bar {
@@ -940,7 +998,7 @@ async fn apply_tick_update(
         session
             .interpreter
             .process_realtime_bar(confirmed, false, true)
-            .map_err(|e| error_response(ApiError::from(e)))?;
+            .map_err(|e| error_response(ApiError::from(e)).into_response())?;
     }
 
     let effective_confirmed = input.is_confirmed || is_confirmed;
@@ -957,7 +1015,7 @@ async fn apply_tick_update(
     session
         .interpreter
         .process_realtime_bar(bar.clone(), is_new_bar, effective_confirmed)
-        .map_err(|e| error_response(ApiError::from(e)))?;
+        .map_err(|e| error_response(ApiError::from(e)).into_response())?;
 
     let bar_update = BarUpdate {
         bar: bar_to_data(&bar),
@@ -971,10 +1029,15 @@ async fn apply_tick_update(
         session,
         input.include_snapshot,
         Some(bar_update),
+        rate_limit,
     ))
 }
 
 /// Start realtime execution session (optional history warmup)
+#[tracing::instrument(
+    skip(state, req),
+    fields(symbol = %req.symbol, timeframe = %req.timeframe, ir_id = %req.ir_id)
+)]
 pub async fn realtime_start(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStartRequest>,
@@ -1073,6 +1136,20 @@ pub async fn realtime_start(
     let session_id = Uuid::new_v4().to_string();
     let (broadcaster, _rx) = broadcast::channel(256);
     let now = Instant::now();
+    
+    // Initialize tick aggregator with last historical bar so realtime continues from it
+    let tick_aggregator = if let Some(last_bar) = history_bars.last().cloned() {
+        match TickAggregator::new(&req.timeframe) {
+            Ok(mut agg) => {
+                agg.seed_with_bar(last_bar);
+                Some(agg)
+            }
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
+    
     state
         .insert_realtime_session(
             session_id.clone(),
@@ -1080,7 +1157,7 @@ pub async fn realtime_start(
                 interpreter,
                 symbol: req.symbol.clone(),
                 timeframe: req.timeframe.clone(),
-                tick_aggregator: None,
+                tick_aggregator,
                 last_snapshot: Some(snapshot.clone()),
                 broadcaster,
                 last_activity: now,
@@ -1098,7 +1175,8 @@ pub async fn realtime_start(
         )
         .await;
 
-    spawn_realtime_market_driver(state.clone(), session_id.clone());
+    let tick_rx = state.subscribe_market_ticks(&req.symbol).await;
+    spawn_realtime_market_driver(state.clone(), session_id.clone(), req.symbol.clone(), tick_rx);
 
     Ok(Json(RealtimeStartResponse {
         session_id,
@@ -1113,10 +1191,11 @@ pub async fn realtime_start(
 }
 
 /// Update realtime bar (explicit bar data)
+#[tracing::instrument(skip(state, req), fields(session_id = %req.session_id))]
 pub async fn realtime_update(
     State(state): State<AppState>,
     Json(req): Json<RealtimeUpdateRequest>,
-) -> Result<Json<RealtimeUpdateResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, Response> {
     let input = RealtimeUpdateInput {
         bar: req.bar,
         is_new_bar: req.is_new_bar,
@@ -1132,18 +1211,24 @@ pub async fn realtime_update(
         let _ = result.broadcaster.send(event);
     }
 
-    Ok(Json(RealtimeUpdateResponse {
+    let mut response = Json(RealtimeUpdateResponse {
         session_id: req.session_id,
         delta: result.delta,
         snapshot: result.snapshot,
-    }))
+    })
+    .into_response();
+    if let Some(rate_limit) = result.rate_limit {
+        insert_rate_limit_headers(response.headers_mut(), rate_limit);
+    }
+    Ok(response)
 }
 
 /// Update realtime bar from tick stream
+#[tracing::instrument(skip(state, req), fields(session_id = %req.session_id))]
 pub async fn realtime_tick(
     State(state): State<AppState>,
     Json(req): Json<RealtimeTickRequest>,
-) -> Result<Json<RealtimeUpdateResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, Response> {
     let input = RealtimeTickInput {
         time: req.time,
         price: req.price,
@@ -1161,14 +1246,20 @@ pub async fn realtime_tick(
         let _ = result.broadcaster.send(event);
     }
 
-    Ok(Json(RealtimeUpdateResponse {
+    let mut response = Json(RealtimeUpdateResponse {
         session_id: req.session_id,
         delta: result.delta,
         snapshot: result.snapshot,
-    }))
+    })
+    .into_response();
+    if let Some(rate_limit) = result.rate_limit {
+        insert_rate_limit_headers(response.headers_mut(), rate_limit);
+    }
+    Ok(response)
 }
 
 /// Stop realtime session
+#[tracing::instrument(skip(state, req), fields(session_id = %req.session_id))]
 pub async fn realtime_stop(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStopRequest>,
@@ -1178,6 +1269,7 @@ pub async fn realtime_stop(
 }
 
 /// Extend realtime history and rebuild interpreter
+#[tracing::instrument(skip(state, req), fields(session_id = %req.session_id))]
 pub async fn realtime_history(
     State(state): State<AppState>,
     Json(req): Json<RealtimeHistoryRequest>,
@@ -1193,7 +1285,7 @@ pub async fn realtime_history(
         )
     })?;
 
-    let incoming = if let Some(history) = req.history {
+    let mut incoming = if let Some(history) = req.history {
         history
             .into_iter()
             .map(|data| bar_from_data(&data))
@@ -1213,6 +1305,12 @@ pub async fn realtime_history(
             .map_err(|e| error_response(ApiError::from(e)))?
     };
 
+    if !incoming.is_empty() {
+        incoming.sort_by_key(|bar| bar.time);
+        incoming.dedup_by_key(|bar| bar.time);
+    }
+    let response_bars: Vec<BarData> = incoming.iter().map(bar_to_data).collect();
+
     merge_history_bars(&mut session.history_bars, incoming);
     trim_history(&mut session.history_bars, session.history_limit);
     rebuild_interpreter(session)?;
@@ -1224,83 +1322,146 @@ pub async fn realtime_history(
         session_id: req.session_id,
         history_bars: session.history_bars.len(),
         snapshot,
+        bars: response_bars,
     }))
 }
 
-fn spawn_realtime_market_driver(state: AppState, session_id: String) {
+fn spawn_realtime_market_driver(
+    state: AppState,
+    session_id: String,
+    symbol: String,
+    mut tick_rx: broadcast::Receiver<MarketTick>,
+) {
     tokio::spawn(async move {
         let mut last_tick_time = state
             .realtime_session_info(&session_id)
             .await
             .and_then(|(_, _, last_bar_time)| last_bar_time);
         let mut last_signature: Option<String> = None;
-        let mut interval = tokio::time::interval(Duration::from_millis(500));
-        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
-        loop {
-            interval.tick().await;
-            let Some((symbol, _timeframe, _)) = state.realtime_session_info(&session_id).await else {
-                break;
-            };
-
-            let ticks = match state
+        if let Some(start_time) = last_tick_time {
+            let cached = state.cached_market_ticks_since(&symbol, Some(start_time)).await;
+            if !cached.is_empty() {
+                let cached_last = cached.last().map(|tick| tick.time);
+                for tick in cached {
+                    last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                    let input = RealtimeTickInput {
+                        time: tick.time,
+                        price: tick.price,
+                        volume: tick.volume,
+                        bid: None,
+                        ask: None,
+                        is_confirmed: false,
+                        chart_left_visible_bar_time: None,
+                        chart_right_visible_bar_time: None,
+                        include_snapshot: false,
+                    };
+                    if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
+                        for event in result.events {
+                            let _ = result.broadcaster.send(event);
+                        }
+                    }
+                }
+                last_tick_time = cached_last;
+            } else if let Ok(ticks) = state
                 .data_provider()
                 .get_market_ticks_live(&symbol, last_tick_time, None, Some(1000))
                 .await
             {
-                Ok(ticks) => ticks,
-                Err(_) => continue,
-            };
-            if ticks.is_empty() {
-                continue;
-            }
-
-            let mut sorted = ticks;
-            sorted.sort_by_key(|tick| tick.time);
-
-            let mut filtered = Vec::with_capacity(sorted.len());
-            for tick in sorted {
-                match last_tick_time {
-                    None => {
-                        last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
-                        filtered.push(tick);
-                    }
-                    Some(last_time) if tick.time > last_time => {
-                        last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
-                        filtered.push(tick);
-                    }
-                    Some(last_time) if tick.time < last_time => continue,
-                    Some(_) => {
-                        let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
-                        if Some(signature.clone()) == last_signature {
-                            continue;
+                let mut sorted = ticks;
+                sorted.sort_by_key(|tick| tick.time);
+                for tick in sorted {
+                    match last_tick_time {
+                        None => {
+                            last_signature =
+                                Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
                         }
-                        last_signature = Some(signature);
-                        filtered.push(tick);
+                        Some(last_time) if tick.time > last_time => {
+                            last_signature =
+                                Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                        }
+                        Some(last_time) if tick.time < last_time => continue,
+                        Some(_) => {
+                            let signature =
+                                format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                            if Some(signature.clone()) == last_signature {
+                                continue;
+                            }
+                            last_signature = Some(signature);
+                        }
                     }
+                    let input = RealtimeTickInput {
+                        time: tick.time,
+                        price: tick.price,
+                        volume: tick.volume,
+                        bid: None,
+                        ask: None,
+                        is_confirmed: false,
+                        chart_left_visible_bar_time: None,
+                        chart_right_visible_bar_time: None,
+                        include_snapshot: false,
+                    };
+                    if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
+                        for event in result.events {
+                            let _ = result.broadcaster.send(event);
+                        }
+                    }
+                    last_tick_time = Some(tick.time);
                 }
             }
+        }
 
-            if filtered.is_empty() {
-                continue;
-            }
-            last_tick_time = filtered.last().map(|tick| tick.time);
+        let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
-            for tick in filtered {
-                let input = RealtimeTickInput {
-                    time: tick.time,
-                    price: tick.price,
-                    volume: tick.volume,
-                    bid: None,
-                    ask: None,
-                    is_confirmed: false,
-                    chart_left_visible_bar_time: None,
-                    chart_right_visible_bar_time: None,
-                    include_snapshot: false,
-                };
-                if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
-                    for event in result.events {
-                        let _ = result.broadcaster.send(event);
+        loop {
+            tokio::select! {
+                _ = heartbeat.tick() => {
+                    if !state.has_realtime_session(&session_id).await {
+                        break;
+                    }
+                }
+                recv = tick_rx.recv() => {
+                    match recv {
+                        Ok(tick) => {
+                            tracing::debug!(session_id = %session_id, tick_time = tick.time, tick_price = tick.price, "Received tick in realtime driver");
+                            match last_tick_time {
+                                None => {
+                                    last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                                }
+                                Some(last_time) if tick.time > last_time => {
+                                    last_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                                }
+                                Some(last_time) if tick.time < last_time => continue,
+                                Some(_) => {
+                                    let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                                    if Some(signature.clone()) == last_signature {
+                                        continue;
+                                    }
+                                    last_signature = Some(signature);
+                                }
+                            }
+                            last_tick_time = Some(tick.time);
+                            let input = RealtimeTickInput {
+                                time: tick.time,
+                                price: tick.price,
+                                volume: tick.volume,
+                                bid: None,
+                                ask: None,
+                                is_confirmed: false,
+                                chart_left_visible_bar_time: None,
+                                chart_right_visible_bar_time: None,
+                                include_snapshot: false,
+                            };
+                            if let Ok(result) = apply_tick_update(&state, &session_id, input).await {
+                                tracing::debug!(session_id = %session_id, events_count = result.events.len(), "Broadcasting bar events");
+                                for event in result.events {
+                                    let _ = result.broadcaster.send(event);
+                                }
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(broadcast::error::RecvError::Closed) => break,
                     }
                 }
             }
@@ -1335,14 +1496,22 @@ async fn realtime_socket(
     sender: broadcast::Sender<serde_json::Value>,
 ) {
     let mut rx = sender.subscribe();
+    let mut seq: u64 = 0;
+
+    fn to_ws_text(value: serde_json::Value, seq: &mut u64) -> Option<String> {
+        let value = build_ws_envelope(value, seq);
+        serde_json::to_string(&value).ok()
+    }
 
     if let Some(snapshot) = state.realtime_session_snapshot(&session_id).await {
         let event = RealtimeWsEvent::Snapshot {
             session_id: session_id.clone(),
             snapshot,
         };
-        if let Ok(text) = serde_json::to_string(&event) {
-            let _ = socket.send(Message::Text(text)).await;
+        if let Ok(value) = serde_json::to_value(&event) {
+            if let Some(text) = to_ws_text(value, &mut seq) {
+                let _ = socket.send(Message::Text(text)).await;
+            }
         }
     }
 
@@ -1354,9 +1523,12 @@ async fn realtime_socket(
                     Ok(Message::Text(text)) => {
                         match serde_json::from_str::<RealtimeWsRequest>(&text) {
                             Ok(RealtimeWsRequest::Ping) => {
-                                let _ = socket.send(Message::Text(
-                                    serde_json::to_string(&RealtimeWsEvent::Pong).unwrap_or_else(|_| "{\"type\":\"pong\"}".to_string())
-                                )).await;
+                                let event = RealtimeWsEvent::Pong;
+                                if let Ok(value) = serde_json::to_value(&event) {
+                                    if let Some(text) = to_ws_text(value, &mut seq) {
+                                        let _ = socket.send(Message::Text(text)).await;
+                                    }
+                                }
                             }
                             Ok(RealtimeWsRequest::Snapshot) => {
                                 if let Some(snapshot) = state.realtime_session_snapshot(&session_id).await {
@@ -1364,8 +1536,10 @@ async fn realtime_socket(
                                         session_id: session_id.clone(),
                                         snapshot,
                                     };
-                                    if let Ok(text) = serde_json::to_string(&event) {
-                                        let _ = socket.send(Message::Text(text)).await;
+                                    if let Ok(value) = serde_json::to_value(&event) {
+                                        if let Some(text) = to_ws_text(value, &mut seq) {
+                                            let _ = socket.send(Message::Text(text)).await;
+                                        }
                                     }
                                 }
                             }
@@ -1389,8 +1563,10 @@ async fn realtime_socket(
                                             session_id: session_id.clone(),
                                             snapshot,
                                         };
-                                        if let Ok(text) = serde_json::to_string(&event) {
-                                            let _ = socket.send(Message::Text(text)).await;
+                                        if let Ok(value) = serde_json::to_value(&event) {
+                                            if let Some(text) = to_ws_text(value, &mut seq) {
+                                                let _ = socket.send(Message::Text(text)).await;
+                                            }
                                         }
                                     }
                                 }
@@ -1416,16 +1592,20 @@ async fn realtime_socket(
                                             session_id: session_id.clone(),
                                             snapshot,
                                         };
-                                        if let Ok(text) = serde_json::to_string(&event) {
-                                            let _ = socket.send(Message::Text(text)).await;
+                                        if let Ok(value) = serde_json::to_value(&event) {
+                                            if let Some(text) = to_ws_text(value, &mut seq) {
+                                                let _ = socket.send(Message::Text(text)).await;
+                                            }
                                         }
                                     }
                                 }
                             }
                             Err(err) => {
                                 let event = RealtimeWsEvent::Error { message: format!("Invalid request: {err}") };
-                                if let Ok(text) = serde_json::to_string(&event) {
-                                    let _ = socket.send(Message::Text(text)).await;
+                                if let Ok(value) = serde_json::to_value(&event) {
+                                    if let Some(text) = to_ws_text(value, &mut seq) {
+                                        let _ = socket.send(Message::Text(text)).await;
+                                    }
                                 }
                             }
                         }
@@ -1438,7 +1618,7 @@ async fn realtime_socket(
             recv = rx.recv() => {
                 match recv {
                     Ok(value) => {
-                        if let Ok(text) = serde_json::to_string(&value) {
+                        if let Some(text) = to_ws_text(value, &mut seq) {
                             let _ = socket.send(Message::Text(text)).await;
                         }
                     }

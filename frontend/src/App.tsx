@@ -7,6 +7,7 @@ import Header from './components/Header'
 import AuthScreen from './components/AuthScreen'
 import WorkspaceTabs from './components/WorkspaceTabs'
 import MarketDataController from './components/MarketDataController'
+import AppEventsController from './components/AppEventsController'
 import EditorWorkspace from './components/workspaces/EditorWorkspace'
 import OptimizerWorkspace from './components/workspaces/OptimizerWorkspace'
 import BotsWorkspace from './components/workspaces/BotsWorkspace'
@@ -92,6 +93,7 @@ function App() {
         </div>
       )}
       <MarketDataController />
+      <AppEventsController />
 
       <WorkspaceTabs activeTab={activeTab} onChange={setActiveTab} />
 

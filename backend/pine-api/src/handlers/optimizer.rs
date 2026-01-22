@@ -1,16 +1,18 @@
 //! Optimizer run persistence endpoints.
 
 use axum::{extract::{Path, Query, State}, http::StatusCode, Json};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{run_grid_optimize, GridOptimizeApiRequest, GridOptimizeApiResponse};
+use crate::handlers::gpu::{GridOptimizeApiRequest, GridOptimizeApiResponse};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
+use crate::events::{AppEvent, AppEventPayload};
 
 #[derive(Debug, Deserialize)]
 pub struct OptimizeRunRequest {
@@ -32,7 +34,8 @@ pub struct OptimizeRepeatRequest {
 #[derive(Debug, Serialize)]
 pub struct OptimizeRunResponse {
     pub run_id: String,
-    pub result: GridOptimizeApiResponse,
+    pub status: String,
+    pub queued_at: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -41,8 +44,13 @@ pub struct OptimizeRunSummary {
     pub name: Option<String>,
     pub status: String,
     pub total_configs: Option<i64>,
+    pub processed_configs: Option<i64>,
+    pub progress: Option<f64>,
     pub execution_time_ms: Option<i64>,
     pub created_at: i64,
+    pub queued_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,10 +64,16 @@ pub struct OptimizeRunDetailResponse {
     pub name: Option<String>,
     pub status: String,
     pub request: serde_json::Value,
-    pub result: Option<serde_json::Value>,
+    pub result: Option<GridOptimizeApiResponse>,
     pub total_configs: Option<i64>,
+    pub processed_configs: Option<i64>,
+    pub progress: Option<f64>,
     pub execution_time_ms: Option<i64>,
     pub created_at: i64,
+    pub queued_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+    pub error: Option<String>,
 }
 
 pub async fn optimizer_run(
@@ -67,10 +81,7 @@ pub async fn optimizer_run(
     auth: AuthUser,
     Json(req): Json<OptimizeRunRequest>,
 ) -> Result<Json<OptimizeRunResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let result = run_grid_optimize(&state, &req.request).await?;
     let request_json = serde_json::to_value(&req.request)
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let result_json = serde_json::to_value(&result)
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let record = repo
@@ -78,16 +89,35 @@ pub async fn optimizer_run(
             auth.id,
             req.name.as_deref(),
             &request_json,
-            Some(&result_json),
-            Some(result.total_configs as i64),
-            Some(result.execution_time_ms as i64),
+            None,
         )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    state
+        .optimizer_queue()
+        .enqueue(record.id, auth.id, req.request)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    state.emit_event(AppEvent::new(
+        auth.id,
+        AppEventPayload::OptimizerUpdate {
+            run_id: record.id.to_string(),
+            status: record.status.clone(),
+            processed_configs: record.processed_configs,
+            total_configs: record.total_configs,
+            progress: record.progress,
+            execution_time_ms: record.execution_time_ms,
+            queued_at: Some(record.queued_at.timestamp_millis()),
+            started_at: record.started_at.map(|value| value.timestamp_millis()),
+            finished_at: record.finished_at.map(|value| value.timestamp_millis()),
+            error: record.error.clone(),
+        },
+    ));
 
     Ok(Json(OptimizeRunResponse {
         run_id: record.id.to_string(),
-        result,
+        status: record.status,
+        queued_at: record.queued_at.timestamp_millis(),
     }))
 }
 
@@ -109,8 +139,13 @@ pub async fn optimizer_list(
             name: run.name,
             status: run.status,
             total_configs: run.total_configs,
+            processed_configs: run.processed_configs,
+            progress: run.progress,
             execution_time_ms: run.execution_time_ms,
-            created_at: run.created_at.timestamp(),
+            created_at: run.created_at.timestamp_millis(),
+            queued_at: run.queued_at.timestamp_millis(),
+            started_at: run.started_at.map(|value| value.timestamp_millis()),
+            finished_at: run.finished_at.map(|value| value.timestamp_millis()),
         })
         .collect();
 
@@ -143,16 +178,26 @@ pub async fn optimizer_get(
                 ErrorMetadata::default(),
             )
         })?;
+    let result = run
+        .result
+        .as_ref()
+        .and_then(|value| serde_json::from_value(value.clone()).ok());
 
     Ok(Json(OptimizeRunDetailResponse {
         id: run.id.to_string(),
         name: run.name,
         status: run.status,
         request: run.request,
-        result: run.result,
+        result,
         total_configs: run.total_configs,
+        processed_configs: run.processed_configs,
+        progress: run.progress,
         execution_time_ms: run.execution_time_ms,
-        created_at: run.created_at.timestamp(),
+        created_at: run.created_at.timestamp_millis(),
+        queued_at: run.queued_at.timestamp_millis(),
+        started_at: run.started_at.map(|value| value.timestamp_millis()),
+        finished_at: run.finished_at.map(|value| value.timestamp_millis()),
+        error: run.error,
     }))
 }
 
@@ -188,9 +233,6 @@ pub async fn optimizer_repeat(
     let run_name = run.name.clone();
     let request: GridOptimizeApiRequest = serde_json::from_value(run_request.clone())
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let result = run_grid_optimize(&state, &request).await?;
-    let result_json = serde_json::to_value(&result)
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let name = body
         .name
         .as_deref()
@@ -203,15 +245,114 @@ pub async fn optimizer_repeat(
             auth.id,
             name.as_deref(),
             &run_request,
-            Some(&result_json),
-            Some(result.total_configs as i64),
-            Some(result.execution_time_ms as i64),
+            None,
         )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    state
+        .optimizer_queue()
+        .enqueue(record.id, auth.id, request)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    state.emit_event(AppEvent::new(
+        auth.id,
+        AppEventPayload::OptimizerUpdate {
+            run_id: record.id.to_string(),
+            status: record.status.clone(),
+            processed_configs: record.processed_configs,
+            total_configs: record.total_configs,
+            progress: record.progress,
+            execution_time_ms: record.execution_time_ms,
+            queued_at: Some(record.queued_at.timestamp_millis()),
+            started_at: record.started_at.map(|value| value.timestamp_millis()),
+            finished_at: record.finished_at.map(|value| value.timestamp_millis()),
+            error: record.error.clone(),
+        },
+    ));
 
     Ok(Json(OptimizeRunResponse {
         run_id: record.id.to_string(),
-        result,
+        status: record.status,
+        queued_at: record.queued_at.timestamp_millis(),
+    }))
+}
+
+pub async fn optimizer_cancel(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<OptimizeRunSummary>, (StatusCode, Json<ErrorResponse>)> {
+    let run_id = Uuid::parse_str(&id).map_err(|_| {
+        error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Invalid run id".to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+    let repo = OptimizerRepository::new(state.db().pool().clone());
+    let run = repo
+        .get_run(auth.id, run_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+        .ok_or_else(|| {
+            error_response_with_code(
+                StatusCode::NOT_FOUND,
+                ErrorCode::ApiInvalidRequest,
+                "Run not found".to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
+    let status = run.status.as_str();
+    if status == "completed" || status == "failed" || status == "canceled" {
+        return Ok(Json(OptimizeRunSummary {
+            id: run.id.to_string(),
+            name: run.name,
+        status: run.status,
+        total_configs: run.total_configs,
+        processed_configs: run.processed_configs,
+        progress: run.progress,
+        execution_time_ms: run.execution_time_ms,
+        created_at: run.created_at.timestamp_millis(),
+        queued_at: run.queued_at.timestamp_millis(),
+        started_at: run.started_at.map(|value| value.timestamp_millis()),
+        finished_at: run.finished_at.map(|value| value.timestamp_millis()),
+    }));
+    }
+
+    let new_status = if status == "queued" { "canceled" } else { "canceling" };
+    let finished_at = (new_status == "canceled").then_some(Utc::now());
+    repo.update_status(run_id, new_status, None, finished_at, None)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    state.optimizer_queue().cancel(run_id).await;
+    state.emit_event(AppEvent::new(
+        auth.id,
+        AppEventPayload::OptimizerUpdate {
+            run_id: run_id.to_string(),
+            status: new_status.to_string(),
+            processed_configs: run.processed_configs,
+            total_configs: run.total_configs,
+            progress: run.progress,
+            execution_time_ms: run.execution_time_ms,
+            queued_at: Some(run.queued_at.timestamp_millis()),
+            started_at: run.started_at.map(|value| value.timestamp_millis()),
+            finished_at: finished_at.map(|value| value.timestamp_millis()),
+            error: None,
+        },
+    ));
+
+    Ok(Json(OptimizeRunSummary {
+        id: run.id.to_string(),
+        name: run.name,
+        status: new_status.to_string(),
+        total_configs: run.total_configs,
+        processed_configs: run.processed_configs,
+        progress: run.progress,
+        execution_time_ms: run.execution_time_ms,
+        created_at: run.created_at.timestamp_millis(),
+        queued_at: run.queued_at.timestamp_millis(),
+        started_at: run.started_at.map(|value| value.timestamp_millis()),
+        finished_at: finished_at.map(|value| value.timestamp_millis()),
     }))
 }

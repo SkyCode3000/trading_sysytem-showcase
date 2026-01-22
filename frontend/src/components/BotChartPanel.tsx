@@ -70,18 +70,29 @@ export default function BotChartPanel() {
       }
       const endTime = earliestTime - 1
       try {
+        if (realtimeSessionId) {
+          const historyRes = await api.realtimeHistory({
+            session_id: realtimeSessionId,
+            end_time: endTime,
+            limit: 1000,
+          })
+          const newBars = historyRes.bars || []
+          if (newBars.length > 0) {
+            const currentBars = useBotChartStore.getState().bars
+            const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
+            setBars(merged)
+            applyRealtimeSnapshot(historyRes.snapshot)
+            return shift
+          }
+          return 0
+        }
+
         const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
         const newBars = dataRes.bars || []
         if (newBars.length > 0) {
-          const { merged, shift } = mergeBarsWithShift(bars, newBars)
+          const currentBars = useBotChartStore.getState().bars
+          const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
           setBars(merged)
-          if (realtimeSessionId) {
-            const historyRes = await api.realtimeHistory({
-              session_id: realtimeSessionId,
-              history: newBars,
-            })
-            applyRealtimeSnapshot(historyRes.snapshot)
-          }
           return shift
         }
         return newBars.length
@@ -89,7 +100,7 @@ export default function BotChartPanel() {
         return 0
       }
     },
-    [symbol, timeframe, bars, setBars, realtimeSessionId, applyRealtimeSnapshot]
+    [symbol, timeframe, setBars, realtimeSessionId, applyRealtimeSnapshot]
   )
 
   const contextKey = selectedBotId ? `bot:${selectedBotId}:${symbol ?? ''}:${timeframe ?? ''}` : 'bot:none'

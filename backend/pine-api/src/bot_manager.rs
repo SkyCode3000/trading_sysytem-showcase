@@ -20,6 +20,7 @@ use crate::paper_trade::{
 };
 use crate::repositories::{bot_repo::BotRepository, strategy_repo::StrategyRepository, paper_repo::PaperRepository};
 use crate::state::AppState;
+use crate::events::{AppEvent, AppEventPayload};
 
 struct BotHandle {
     stop: oneshot::Sender<()>,
@@ -158,6 +159,27 @@ impl BotRuntimeStats {
     }
 }
 
+fn emit_bot_update(
+    state: &AppState,
+    owner_id: Uuid,
+    bot_id: Uuid,
+    status: &str,
+    stats: Option<&BotRuntimeStats>,
+) {
+    let payload_stats = stats
+        .map(|value| value.to_json())
+        .unwrap_or_else(|| json!({}));
+    state.emit_event(AppEvent::new(
+        owner_id,
+        AppEventPayload::BotUpdate {
+            bot_id: bot_id.to_string(),
+            status: status.to_string(),
+            stats: payload_stats,
+            updated_at: Utc::now().timestamp_millis(),
+        },
+    ));
+}
+
 async fn log_bot_event(
     bot_repo: &BotRepository,
     bot_id: Uuid,
@@ -189,12 +211,14 @@ async fn run_bot_loop(
 
     let Some(strategy_id) = bot.strategy_id else {
         let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
+        emit_bot_update(&state, owner_id, bot_id, "error", None);
         return;
     };
     let strategy = match strategy_repo.get(strategy_id).await.ok().flatten() {
         Some(strategy) => strategy,
         None => {
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
+            emit_bot_update(&state, owner_id, bot_id, "error", None);
             return;
         }
     };
@@ -326,6 +350,7 @@ async fn run_bot_loop(
     let mut stats = BotRuntimeStats::default();
     let mut last_bar_time = bars.last().map(|b| b.time).unwrap_or(0);
     let _ = bot_repo.update_status(bot_id, owner_id, "running").await;
+    emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
     log_bot_event(
         &bot_repo,
         bot_id,
@@ -347,6 +372,7 @@ async fn run_bot_loop(
                     let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
                     let _ = bot_repo.update_run_status(run_id, "stopped", None).await;
                 }
+                emit_bot_update(&state, owner_id, bot_id, "stopped", Some(&stats));
                 log_bot_event(
                     &bot_repo,
                     bot_id,
@@ -452,6 +478,7 @@ async fn run_bot_loop(
                         .await;
                         if let Some(run_id) = run_id {
                             let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
+                            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
                         }
                     }
                 }
@@ -497,6 +524,7 @@ async fn run_bot_loop(
                         .await;
                         if let Some(run_id) = run_id {
                             let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
+                            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
                         }
                     }
                 }
@@ -510,6 +538,7 @@ async fn run_bot_loop(
         stats.last_update = last_bar.time;
         if let Some(run_id) = run_id {
             let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
+            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
         }
     }
 }
@@ -1083,6 +1112,7 @@ async fn close_bot_position_runtime(
     .await;
     if let Some(run_id) = run_id {
         let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
+        emit_bot_update(&state, owner_id, bot.id, "running", Some(&stats));
     }
 
     let updated_order = update
