@@ -13,17 +13,21 @@ import {
   isAreaPlot,
   isHistogramPlot,
   lineVisibleForPlot,
+  plotStyleFromLineStyle,
+  resolvePlotTypeOverride,
+  resolvePlotColor,
   resolveHistogramBarWidth,
   resolveLineStyle,
   resolveLineType,
 } from './plotSeries'
-import { toLineWidth } from './helpers'
+import { toLineWidth, withAlpha } from './helpers'
 import {
   FillBandView,
   HistogramBarsView,
   type HistogramSeriesOptions,
 } from './customSeries'
 import type { SafeResult } from './safeResult'
+import type { PlotStyle as PlotStyleOverride } from '../../store/appStore'
 import {
   buildPriceFormatOptions,
   resolvePlotPriceFormat,
@@ -59,6 +63,7 @@ type BuildChartStructureInput = {
   paneProportions?: PaneProportions
   effectiveBarSpacing: number
   mainPriceFormat: SeriesPriceFormat | null
+  plotStyles?: Record<string, PlotStyleOverride> | null
 }
 
 type BuildChartStructureResult = {
@@ -74,6 +79,7 @@ export const buildChartStructure = ({
   paneProportions,
   effectiveBarSpacing,
   mainPriceFormat,
+  plotStyles,
 }: BuildChartStructureInput): BuildChartStructureResult => {
   const mainPane = chart.panes()[0]
   const hasIndicatorPane = Boolean(scriptMetadata && !scriptMetadata.overlay)
@@ -134,21 +140,28 @@ export const buildChartStructure = ({
   const plotDefs = safeResult.plotDefinitions || []
   let indicatorSeries: ISeriesApi<any, any, any> | null = null
 
-  plotDefs.forEach((plot) => {
+  plotDefs.forEach((plot, index) => {
+    const plotStyle = plotStyles?.[plot.id]
+    const effectivePlotType = resolvePlotTypeOverride(plot.plot_type, plotStyle?.seriesType)
+    const baseColor = resolvePlotColor(plot, index)
+    const opacity = Math.min(Math.max(plotStyle?.opacity ?? 100, 0), 100) / 100
+    const color = withAlpha(plotStyle?.color ?? baseColor, opacity)
+    const lineWidth = plotStyle?.thickness ?? plot.linewidth
+    const lineStyle = plotStyleFromLineStyle(plotStyle?.lineStyle, plot.style)
     const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
     const plotPriceFormat = resolvePlotPriceFormat(plot, targetPaneIndex, mainPriceFormat)
     const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
 
-    if (isHistogramPlot(plot.plot_type)) {
+    if (isHistogramPlot(effectivePlotType)) {
       const barWidth = resolveHistogramBarWidth(
-        plot.plot_type,
-        plot.linewidth,
+        effectivePlotType,
+        lineWidth,
         effectiveBarSpacing
       )
       const seriesApi = chart.addCustomSeries(
         new HistogramBarsView(),
         {
-          color: TV_THEME.text,
+          color,
           baseValue: plot.histbase ?? 0,
           barWidth,
           ...plotPriceFormatOptions,
@@ -163,10 +176,10 @@ export const buildChartStructure = ({
       return
     }
 
-    if (isAreaPlot(plot.plot_type)) {
+    if (isAreaPlot(effectivePlotType)) {
       const fillSeries = chart.addCustomSeries(
         new FillBandView(),
-        { color: TV_THEME.text, fillMode: 'gradient', ...plotPriceFormatOptions },
+        { color, fillMode: 'gradient', ...plotPriceFormatOptions },
         targetPaneIndex
       )
       series.push(fillSeries)
@@ -174,10 +187,10 @@ export const buildChartStructure = ({
       const lineSeries = chart.addSeries(
         LineSeries,
         {
-          color: TV_THEME.text,
-          lineWidth: toLineWidth(plot.linewidth),
-          lineStyle: resolveLineStyle(plot.style),
-          lineType: resolveLineType(plot.plot_type),
+          color,
+          lineWidth: toLineWidth(lineWidth),
+          lineStyle: resolveLineStyle(lineStyle),
+          lineType: resolveLineType(effectivePlotType),
           ...plotPriceFormatOptions,
         },
         targetPaneIndex
@@ -193,11 +206,11 @@ export const buildChartStructure = ({
     const lineSeries = chart.addSeries(
       LineSeries,
       {
-        color: TV_THEME.text,
-        lineWidth: toLineWidth(plot.linewidth),
-        lineStyle: resolveLineStyle(plot.style),
-        lineType: resolveLineType(plot.plot_type),
-        lineVisible: lineVisibleForPlot(plot.plot_type),
+        color,
+        lineWidth: toLineWidth(lineWidth),
+        lineStyle: resolveLineStyle(lineStyle),
+        lineType: resolveLineType(effectivePlotType),
+        lineVisible: lineVisibleForPlot(effectivePlotType),
         pointMarkersVisible: false,
         ...plotPriceFormatOptions,
       },

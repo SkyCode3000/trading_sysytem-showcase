@@ -1,0 +1,139 @@
+//@version=5
+strategy("Lexx-style Squeeze (Impulse → Reversion) [template]", overlay=true, pyramiding=0, commission_type=strategy.commission.percent, commission_value=0.05)
+
+// -------------------------
+// Inputs
+// -------------------------
+tradeMode = input.string("Both", "Trade mode", options=["Both", "Long only", "Short only"])
+
+impulseLookback = input.int(12, "Impulse lookback (bars)", minval=1)
+impulsePct       = input.float(3.0, "Impulse threshold (%)", minval=0.1, step=0.1)
+
+buyRetracePct    = input.float(1.2, "Reversion trigger (BUY) from extreme (%)", minval=0.05, step=0.05)
+takeProfitPct    = input.float(2.8, "Take profit (SELL) from entry (%)", minval=0.05, step=0.05)
+stopLossPct      = input.float(0.0, "Stop loss from entry (%) (0 = off)", minval=0.0, step=0.05)
+
+useSqueezeFilter = input.bool(true, "Use volatility squeeze filter (BB inside KC)")
+
+// BB
+bbLen  = input.int(20, "BB length", minval=1, inline="bb")
+bbMult = input.float(2.0, "BB mult", minval=0.1, step=0.1, inline="bb")
+// KC
+kcLen  = input.int(20, "KC length", minval=1, inline="kc")
+kcMult = input.float(1.5, "KC mult", minval=0.1, step=0.1, inline="kc")
+
+// Visuals
+showLevels = input.bool(true, "Show levels/markers")
+
+// -------------------------
+// Helpers
+// -------------------------
+pctChange(srcNow, srcThen) =>
+    100.0 * (srcNow - srcThen) / srcThen
+
+canLong  = tradeMode == "Both" or tradeMode == "Long only"
+canShort = tradeMode == "Both" or tradeMode == "Short only"
+
+// -------------------------
+// Squeeze filter (classic BB inside KC)
+// -------------------------
+basisBB = ta.sma(close, bbLen)
+devBB   = bbMult * ta.stdev(close, bbLen)
+upperBB = basisBB + devBB
+lowerBB = basisBB - devBB
+
+basisKC = ta.ema(close, kcLen)
+rangeKC = ta.ema(ta.tr(true), kcLen)
+upperKC = basisKC + kcMult * rangeKC
+lowerKC = basisKC - kcMult * rangeKC
+
+inSqueeze = (upperBB < upperKC) and (lowerBB > lowerKC)
+squeezeOK = not useSqueezeFilter or inSqueeze
+
+// -------------------------
+// Impulse detection
+// -------------------------
+imp = pctChange(close, close[impulseLookback])
+impUp   = imp >= impulsePct
+impDown = imp <= -impulsePct
+
+// We'll track last impulse extreme and wait for reversion
+var float lastHigh = na
+var float lastLow  = na
+var int   lastImpDir = 0   // +1 up impulse, -1 down impulse, 0 none
+var int   lastImpBar = na
+
+if impUp
+    lastHigh   := high
+    lastImpDir := +1
+    lastImpBar := bar_index
+
+if impDown
+    lastLow    := low
+    lastImpDir := -1
+    lastImpBar := bar_index
+
+// Keep updating extreme while impulse direction remains active
+// (simple approach: after impulse, for a limited window we keep max/min)
+trackWindow = input.int(30, "Max bars to wait after impulse", minval=1)
+stillValidImpulse = not na(lastImpBar) and (bar_index - lastImpBar <= trackWindow)
+
+if stillValidImpulse and lastImpDir == +1
+    lastHigh := math.max(lastHigh, high)
+
+if stillValidImpulse and lastImpDir == -1
+    lastLow := math.min(lastLow, low)
+
+// -------------------------
+// Reversion entry logic
+// Idea:
+// - After UP impulse: expect pullback -> SHORT when price drops buyRetracePct from lastHigh
+// - After DOWN impulse: expect rebound -> LONG when price rises buyRetracePct from lastLow
+// -------------------------
+shortTrigger = stillValidImpulse and lastImpDir == +1 and close <= lastHigh * (1.0 - buyRetracePct/100.0)
+longTrigger  = stillValidImpulse and lastImpDir == -1 and close >= lastLow  * (1.0 + buyRetracePct/100.0)
+
+// Only enter if flat and filter OK
+flat = strategy.position_size == 0
+
+if flat and squeezeOK
+    if canShort and shortTrigger
+        strategy.entry("S-REV", strategy.short)
+    if canLong and longTrigger
+        strategy.entry("L-REV", strategy.long)
+
+// -------------------------
+// Exits: TP / optional SL in % from average entry
+// -------------------------
+if strategy.position_size > 0
+    longAvg = strategy.position_avg_price
+    tpL = longAvg * (1.0 + takeProfitPct/100.0)
+    slL = stopLossPct > 0 ? longAvg * (1.0 - stopLossPct/100.0) : na
+    strategy.exit("L-TP/SL", from_entry="L-REV", limit=tpL, stop=slL)
+
+if strategy.position_size < 0
+    shortAvg = strategy.position_avg_price
+    tpS = shortAvg * (1.0 - takeProfitPct/100.0)
+    slS = stopLossPct > 0 ? shortAvg * (1.0 + stopLossPct/100.0) : na
+    strategy.exit("S-TP/SL", from_entry="S-REV", limit=tpS, stop=slS)
+
+// -------------------------
+// Visuals
+// -------------------------
+plot(useSqueezeFilter ? upperBB : na, "Upper BB", color=color.new(color.blue, 70))
+plot(useSqueezeFilter ? lowerBB : na, "Lower BB", color=color.new(color.blue, 70))
+plot(useSqueezeFilter ? upperKC : na, "Upper KC", color=color.new(color.orange, 75))
+plot(useSqueezeFilter ? lowerKC : na, "Lower KC", color=color.new(color.orange, 75))
+
+bgcolor(useSqueezeFilter and inSqueeze ? color.new(color.yellow, 90) : na)
+
+if showLevels and stillValidImpulse and lastImpDir == +1
+    line.new(bar_index[1], lastHigh * (1.0 - buyRetracePct/100.0), bar_index, lastHigh * (1.0 - buyRetracePct/100.0),
+      extend=extend.right, color=color.new(color.red, 70), style=line.style_dashed)
+
+if showLevels and stillValidImpulse and lastImpDir == -1
+    line.new(bar_index[1], lastLow * (1.0 + buyRetracePct/100.0), bar_index, lastLow * (1.0 + buyRetracePct/100.0),
+      extend=extend.right, color=color.new(color.green, 70), style=line.style_dashed)
+
+plotshape(showLevels and impUp,   title="Impulse Up",   style=shape.triangleup,   location=location.abovebar, color=color.new(color.red, 0), size=size.tiny, text="IMP↑")
+plotshape(showLevels and impDown, title="Impulse Down", style=shape.triangledown, location=location.belowbar, color=color.new(color.green, 0), size=size.tiny, text="IMP↓")

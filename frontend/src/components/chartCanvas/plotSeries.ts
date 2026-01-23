@@ -14,6 +14,112 @@ import type { BarPlot, CandlePlot, PlotDef, PlotStyle, PlotType } from '../../li
 import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
 export type PlotMarkerShape = 'cross' | 'circle' | 'diamond'
+export type PlotSeriesTypeOverride =
+  | 'line'
+  | 'line_breaks'
+  | 'step_line'
+  | 'step_line_breaks'
+  | 'step_line_diamonds'
+  | 'histogram'
+  | 'cross'
+  | 'area'
+  | 'area_breaks'
+  | 'columns'
+  | 'circles'
+
+export const plotTypeFromSeriesType = (
+  seriesType?: PlotSeriesTypeOverride | null
+): PlotType | null => {
+  switch (seriesType) {
+    case 'line':
+      return 'Line'
+    case 'line_breaks':
+      return 'LineBr'
+    case 'step_line':
+      return 'Stepline'
+    case 'step_line_breaks':
+      return 'SteplineBr'
+    case 'step_line_diamonds':
+      return 'SteplineWithDiamonds'
+    case 'histogram':
+      return 'Histogram'
+    case 'cross':
+      return 'Cross'
+    case 'area':
+      return 'Area'
+    case 'area_breaks':
+      return 'AreaBr'
+    case 'columns':
+      return 'Columns'
+    case 'circles':
+      return 'Circle'
+    default:
+      return null
+  }
+}
+
+export const seriesTypeFromPlotType = (plotType: PlotType): PlotSeriesTypeOverride => {
+  switch (plotType) {
+    case 'Line':
+      return 'line'
+    case 'LineBr':
+      return 'line_breaks'
+    case 'Stepline':
+      return 'step_line'
+    case 'SteplineBr':
+      return 'step_line_breaks'
+    case 'SteplineWithDiamonds':
+      return 'step_line_diamonds'
+    case 'Histogram':
+      return 'histogram'
+    case 'Cross':
+      return 'cross'
+    case 'Area':
+      return 'area'
+    case 'AreaBr':
+      return 'area_breaks'
+    case 'Columns':
+      return 'columns'
+    case 'Circle':
+      return 'circles'
+    default:
+      return 'line'
+  }
+}
+
+export const resolvePlotTypeOverride = (
+  plotType: PlotType,
+  seriesType?: PlotSeriesTypeOverride | null
+): PlotType => plotTypeFromSeriesType(seriesType) ?? plotType
+
+export const lineStyleFromPlotStyle = (
+  style: PlotStyle
+): 'solid' | 'dashed' | 'dotted' => {
+  switch (style) {
+    case 'Dashed':
+      return 'dashed'
+    case 'Dotted':
+      return 'dotted'
+    default:
+      return 'solid'
+  }
+}
+
+export const plotStyleFromLineStyle = (
+  lineStyle: 'solid' | 'dashed' | 'dotted' | undefined,
+  fallback: PlotStyle
+): PlotStyle => {
+  switch (lineStyle) {
+    case 'dashed':
+      return 'Dashed'
+    case 'dotted':
+      return 'Dotted'
+    case 'solid':
+      return 'Solid'
+    default:
+      return fallback
+  }
+}
 
 export const resolveLineStyle = (style: PlotStyle): LineStyle => {
   switch (style) {
@@ -167,11 +273,14 @@ export const buildTradeMarkers = (
     exitTime?: number
     entryPrice: number
     exitPrice: number
+    qty?: number
   }[],
   barIndexOffset: number = 0,
-  formatPrice?: (value: number) => string
+  formatPrice?: (value: number) => string,
+  options?: { includeQuantity?: boolean }
 ): SeriesMarker<Time>[] => {
   const markers: SeriesMarker<Time>[] = []
+  const includeQuantity = Boolean(options?.includeQuantity)
   const format =
     formatPrice ??
     ((value: number) => {
@@ -183,22 +292,26 @@ export const buildTradeMarkers = (
   for (const trade of trades) {
     const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
     if (entryIndex !== null) {
+      const qtySuffix =
+        includeQuantity && Number.isFinite(trade.qty) ? ` (${trade.qty})` : ''
       markers.push({
         time: toTimestamp(bars[entryIndex].time),
         position: 'belowBar',
         color: TV_THEME.up,
         shape: 'arrowUp',
-        text: `BUY ${format(trade.entryPrice)}`,
+        text: `BUY ${format(trade.entryPrice)}${qtySuffix}`,
       })
     }
     const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
     if (exitIndex !== null) {
+      const qtySuffix =
+        includeQuantity && Number.isFinite(trade.qty) ? ` (${trade.qty})` : ''
       markers.push({
         time: toTimestamp(bars[exitIndex].time),
         position: 'aboveBar',
         color: TV_THEME.down,
         shape: 'arrowDown',
-        text: `SELL ${format(trade.exitPrice)}`,
+        text: `SELL ${format(trade.exitPrice)}${qtySuffix}`,
       })
     }
   }

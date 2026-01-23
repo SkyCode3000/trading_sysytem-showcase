@@ -162,8 +162,14 @@ export const resolveMainPriceFormat = (
 export const resolvePlotPriceFormat = (
   plot: PlotDef,
   paneIndex: number,
-  mainFormat: SeriesPriceFormat | null
+  mainFormat: SeriesPriceFormat | null,
+  precisionOverride?: number | null
 ): SeriesPriceFormat | null => {
+  if (precisionOverride !== null && precisionOverride !== undefined && Number.isFinite(precisionOverride)) {
+    const precision = normalizePrecision(precisionOverride)
+    const minMove = Math.pow(10, -precision)
+    return { minMove, precision }
+  }
   if (paneIndex === 0) return mainFormat
   if (plot.precision === null || plot.precision === undefined) return null
   const precision = normalizePrecision(plot.precision)

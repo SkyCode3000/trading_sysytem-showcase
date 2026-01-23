@@ -16,6 +16,7 @@ use pine_runtime::{
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
 use crate::error::ApiError;
 use pine_ir::{ErrorCode, ErrorMetadata};
+use pine_ir::program::{CommissionType, QtyType, StrategySettings};
 use crate::data::{BarData, SymbolMetadata};
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
@@ -37,6 +38,8 @@ pub struct BacktestRequest {
     pub engine: Option<String>,
     #[serde(default)]
     pub inputs: Option<serde_json::Value>,
+    #[serde(default)]
+    pub strategy_settings: Option<StrategySettingsPatch>,
     #[serde(default)]
     pub execution_model: Option<ExecutionModel>,
     #[serde(default)]
@@ -72,6 +75,119 @@ pub struct ExecutionModel {
     pub slippage_bps: Option<f64>,
     #[serde(default)]
     pub fee_bps: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct StrategySettingsPatch {
+    #[serde(default)]
+    pub initial_capital: Option<f64>,
+    #[serde(default)]
+    pub currency: Option<String>,
+    #[serde(default)]
+    pub default_qty_value: Option<f64>,
+    #[serde(default)]
+    pub default_qty_type: Option<String>,
+    #[serde(default)]
+    pub commission_type: Option<String>,
+    #[serde(default)]
+    pub commission_value: Option<f64>,
+    #[serde(default)]
+    pub slippage: Option<u32>,
+    #[serde(default)]
+    pub pyramiding: Option<u32>,
+    #[serde(default)]
+    pub process_orders_on_close: Option<bool>,
+    #[serde(default)]
+    pub calc_on_every_tick: Option<bool>,
+    #[serde(default)]
+    pub calc_on_order_fills: Option<bool>,
+    #[serde(default)]
+    pub backtest_fill_limits_assumption: Option<f64>,
+    #[serde(default)]
+    pub margin_long: Option<f64>,
+    #[serde(default)]
+    pub margin_short: Option<f64>,
+    #[serde(default)]
+    pub use_bar_magnifier: Option<bool>,
+    #[serde(default)]
+    pub fill_orders_on_standard_ohlc: Option<bool>,
+}
+
+impl StrategySettingsPatch {
+    fn parse_qty_type(value: &str) -> Option<QtyType> {
+        match value.trim().to_lowercase().as_str() {
+            "contracts" | "contract" | "quantity" => Some(QtyType::Contracts),
+            "percent" | "%" | "percent_of_equity" => Some(QtyType::PercentOfEquity),
+            "cash" | "currency" => Some(QtyType::Cash),
+            _ => None,
+        }
+    }
+
+    fn parse_commission_type(value: &str) -> Option<CommissionType> {
+        match value.trim().to_lowercase().as_str() {
+            "%" | "percent" => Some(CommissionType::Percent),
+            "$" | "fixed" | "cash_per_order" | "per_order" => Some(CommissionType::CashPerOrder),
+            "cash_per_contract" | "per_contract" | "contract" => Some(CommissionType::CashPerContract),
+            _ => None,
+        }
+    }
+
+    pub fn apply_to(&self, settings: &mut StrategySettings) {
+        if let Some(value) = self.initial_capital {
+            settings.initial_capital = value;
+        }
+        if let Some(value) = self.currency.as_ref() {
+            if !value.is_empty() {
+                settings.currency = value.clone();
+            }
+        }
+        if let Some(value) = self.default_qty_value {
+            settings.default_qty_value = value;
+        }
+        if let Some(value) = self.default_qty_type.as_ref() {
+            if let Some(parsed) = Self::parse_qty_type(value) {
+                settings.default_qty_type = parsed;
+            }
+        }
+        if let Some(value) = self.commission_value {
+            settings.commission_value = value;
+        }
+        if let Some(value) = self.commission_type.as_ref() {
+            if let Some(parsed) = Self::parse_commission_type(value) {
+                settings.commission_type = parsed;
+            }
+        }
+        if let Some(value) = self.slippage {
+            settings.slippage = value;
+        }
+        if let Some(value) = self.pyramiding {
+            settings.pyramiding = value;
+        }
+        if let Some(value) = self.process_orders_on_close {
+            settings.process_orders_on_close = value;
+        }
+        if let Some(value) = self.calc_on_every_tick {
+            settings.calc_on_every_tick = value;
+        }
+        if let Some(value) = self.calc_on_order_fills {
+            settings.calc_on_order_fills = value;
+        }
+        if let Some(value) = self.backtest_fill_limits_assumption {
+            settings.backtest_fill_limits_assumption = if value > 0.0 { Some(value) } else { None };
+        }
+        if let Some(value) = self.margin_long {
+            settings.margin_long = if value > 0.0 { Some(value) } else { None };
+        }
+        if let Some(value) = self.margin_short {
+            settings.margin_short = if value > 0.0 { Some(value) } else { None };
+        }
+        if let Some(value) = self.use_bar_magnifier {
+            settings.use_bar_magnifier = value;
+        }
+        if let Some(value) = self.fill_orders_on_standard_ohlc {
+            settings.fill_orders_on_standard_ohlc = value;
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -293,7 +409,7 @@ pub async fn backtest(
     debug_log(&format!("IR ID: {}", req.ir_id));
     debug_log(&format!("Symbol: {}, Timeframe: {}", req.symbol, req.timeframe));
 
-    let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
+    let mut program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
         debug_log("ERROR: IR not found in cache!");
         error_response_with_code(
             StatusCode::NOT_FOUND,
@@ -304,6 +420,12 @@ pub async fn backtest(
     })?;
 
     debug_log(&format!("Program loaded: {} instructions", program.instructions.len()));
+
+    if let Some(patch) = &req.strategy_settings {
+        if let Some(settings) = program.metadata.strategy.as_mut() {
+            patch.apply_to(settings);
+        }
+    }
 
     let mut bars = if let Some(custom) = req.bars.as_ref() {
         custom
@@ -438,6 +560,11 @@ pub async fn backtest(
     }
     if let Some(inputs) = &req.inputs {
         hasher.update(canonical_json(inputs).as_bytes());
+    }
+    if let Some(settings) = &req.strategy_settings {
+        if let Ok(value) = serde_json::to_value(settings) {
+            hasher.update(canonical_json(&value).as_bytes());
+        }
     }
     let run_hash = hex::encode(hasher.finalize());
 

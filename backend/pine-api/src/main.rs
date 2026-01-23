@@ -11,6 +11,7 @@ mod config;
 mod cache;
 mod auth;
 mod bot_manager;
+mod compiler_cache;
 mod data;
 mod db;
 mod error;

@@ -1,12 +1,14 @@
 import type { ScriptMetadata } from '../../lib/api'
 import type { SafeResult } from './safeResult'
 import type { PaneProportions } from './panes'
+import type { PlotStyle as PlotStyleOverride } from '../../store/appStore'
 
 type StructureKeyInput = {
   safeResult: SafeResult
   scriptMetadata: ScriptMetadata | null
   showVolume: boolean
   paneProportions?: PaneProportions
+  plotStyles?: Record<string, PlotStyleOverride> | null
 }
 
 export const buildStructureKey = ({
@@ -14,6 +16,7 @@ export const buildStructureKey = ({
   scriptMetadata,
   showVolume,
   paneProportions,
+  plotStyles,
 }: StructureKeyInput) => {
   const plotDefs = safeResult.plotDefinitions ?? []
   const fills = safeResult.fills ?? []
@@ -34,6 +37,7 @@ export const buildStructureKey = ({
       show_last: plot.show_last ?? null,
       precision: plot.precision ?? null,
       force_overlay: plot.force_overlay ?? null,
+      series_type: plotStyles?.[plot.id]?.seriesType ?? null,
     })),
     fills: fills.map((fill) => ({
       plot1_id: fill.plot1_id,

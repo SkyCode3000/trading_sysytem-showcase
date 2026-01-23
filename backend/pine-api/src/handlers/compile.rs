@@ -2,13 +2,13 @@
 
 use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
-use pine_compiler::{compile, CompilerConfig};
-use pine_ir::program::PineVersion;
+use pine_compiler::CompilerConfig;
+use pine_ir::{IrProgram, program::PineVersion};
 
 use super::common::{debug_log, error_response, ErrorResponse};
+use crate::compiler_cache::{compile_cached, Diagnostic, ENGINE_SEMANTICS_VERSION};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -104,12 +104,63 @@ pub struct InputSchema {
     pub active: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct Diagnostic {
-    pub severity: String,
-    pub message: String,
-    pub line: u32,
-    pub col: u32,
+fn build_inputs_schema(program: &IrProgram) -> Vec<InputSchema> {
+    program
+        .inputs
+        .iter()
+        .map(|input| InputSchema {
+            id: input.id.clone(),
+            title: input.title.clone(),
+            param_type: format!("{:?}", input.param_type).to_lowercase(),
+            default: input.default_value.clone(),
+            min: input.min,
+            max: input.max,
+            step: input.step,
+            options: input.options.clone(),
+            tooltip: input.tooltip.clone(),
+            inline: input.inline.clone(),
+            group: input.group.clone(),
+            display: input.display,
+            confirm: input.confirm,
+            active: input.active,
+        })
+        .collect()
+}
+
+fn build_script_metadata(program: &IrProgram) -> ScriptMetadata {
+    ScriptMetadata {
+        title: program.metadata.title.clone(),
+        shorttitle: program.metadata.shorttitle.clone(),
+        overlay: program.metadata.overlay,
+        format: program.metadata.format.clone(),
+        precision: program.metadata.precision,
+        scale: program.metadata.scale.clone(),
+        timeframe: program.metadata.timeframe.clone(),
+        timeframe_gaps: program.metadata.timeframe_gaps,
+        explicit_plot_zorder: program.metadata.explicit_plot_zorder,
+        behind_chart: program.metadata.behind_chart,
+    }
+}
+
+fn build_compile_log(diagnostics: &[Diagnostic]) -> Vec<CompileLogEntry> {
+    if diagnostics.is_empty() {
+        vec![CompileLogEntry {
+            level: "info".to_string(),
+            message: "Compilation successful".to_string(),
+            line: None,
+            col: None,
+        }]
+    } else {
+        diagnostics
+            .iter()
+            .map(|d| CompileLogEntry {
+                level: d.severity.clone(),
+                message: d.message.clone(),
+                line: Some(d.line),
+                col: Some(d.col),
+            })
+            .collect()
+    }
 }
 
 /// Compile Pine Script to IR
@@ -160,107 +211,37 @@ pub async fn compile_handler(
         source_path,
     };
 
-    let output = compile(&req.code, config).map_err(|e| {
+    let cached = compile_cached(&state, &req.code, &config).await.map_err(|e| {
         debug_log(&format!("COMPILE ERROR: {}", e));
         error_response(ApiError::from(e))
     })?;
 
-    debug_log("Compilation SUCCESS");
-    debug_log(&format!(
-        "Instructions count: {}",
-        output.program.instructions.len()
-    ));
-
-    // Generate IR ID from code hash
-    let mut hasher = Sha256::new();
-    hasher.update(&req.code);
-    hasher.update(format!("{:?}", pine_version).as_bytes());
-    hasher.update(format!("strict={}", strict_mode).as_bytes());
-    hasher.update(format!("dynamic_requests={}", dynamic_requests).as_bytes());
-    hasher.update(b"engine_semantics=1.0.0");
-    let hash = hasher.finalize();
-    let ir_id = hex::encode(&hash[..16]);
-
-    debug_log(&format!("IR ID: {}", ir_id));
-
-    let inputs_schema: Vec<InputSchema> = output
-        .program
-        .inputs
-        .iter()
-        .map(|input| InputSchema {
-            id: input.id.clone(),
-            title: input.title.clone(),
-            param_type: format!("{:?}", input.param_type).to_lowercase(),
-            default: input.default_value.clone(),
-            min: input.min,
-            max: input.max,
-            step: input.step,
-            options: input.options.clone(),
-            tooltip: input.tooltip.clone(),
-            inline: input.inline.clone(),
-            group: input.group.clone(),
-            display: input.display,
-            confirm: input.confirm,
-            active: input.active,
-        })
-        .collect();
-
-    let script_metadata = ScriptMetadata {
-        title: output.program.metadata.title.clone(),
-        shorttitle: output.program.metadata.shorttitle.clone(),
-        overlay: output.program.metadata.overlay,
-        format: output.program.metadata.format.clone(),
-        precision: output.program.metadata.precision,
-        scale: output.program.metadata.scale.clone(),
-        timeframe: output.program.metadata.timeframe.clone(),
-        timeframe_gaps: output.program.metadata.timeframe_gaps,
-        explicit_plot_zorder: output.program.metadata.explicit_plot_zorder,
-        behind_chart: output.program.metadata.behind_chart,
-    };
-
-    state.store_ir(ir_id.clone(), output.program).await;
-
-    let diagnostics: Vec<Diagnostic> = output
-        .diagnostics
-        .iter()
-        .map(|d| Diagnostic {
-            severity: match d.severity {
-                pine_compiler::Severity::Error => "error".to_string(),
-                pine_compiler::Severity::Warning => "warn".to_string(),
-                pine_compiler::Severity::Hint => "hint".to_string(),
-            },
-            message: d.message.clone(),
-            line: d.line,
-            col: d.col,
-        })
-        .collect();
-
-    let compile_log: Vec<CompileLogEntry> = if diagnostics.is_empty() {
-        vec![CompileLogEntry {
-            level: "info".to_string(),
-            message: "Compilation successful".to_string(),
-            line: None,
-            col: None,
-        }]
+    if cached.from_cache {
+        debug_log("Compilation cache hit");
     } else {
-        diagnostics
-            .iter()
-            .map(|d| CompileLogEntry {
-                level: d.severity.clone(),
-                message: d.message.clone(),
-                line: Some(d.line),
-                col: Some(d.col),
-            })
-            .collect()
-    };
+        debug_log("Compilation SUCCESS");
+        debug_log(&format!(
+            "Instructions count: {}",
+            cached.program.instructions.len()
+        ));
+    }
+
+    debug_log(&format!("IR ID: {}", cached.ir_id));
+
+    let program = cached.program;
+    let inputs_schema = build_inputs_schema(&program);
+    let script_metadata = build_script_metadata(&program);
+    let diagnostics = cached.diagnostics;
+    let compile_log = build_compile_log(&diagnostics);
+    let engine_version = env!("CARGO_PKG_VERSION").to_string();
 
     Ok(Json(CompileResponse {
-        ir_id,
+        ir_id: cached.ir_id,
         inputs_schema,
         diagnostics,
         compile_log,
         script_metadata,
-        engine_version: env!("CARGO_PKG_VERSION").to_string(),
-        engine_semantics_version: "1.0.0".to_string(),
+        engine_version,
+        engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
     }))
 }

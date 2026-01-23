@@ -24,6 +24,7 @@ use crate::db::Database;
 use crate::passwords::PasswordService;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::repositories::strategy_repo::StrategyRepository;
+use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::realtime_support::TickAggregator;
@@ -156,6 +157,8 @@ struct AppStateInner {
     db: Database,
     /// Strategy repository
     strategy_repo: StrategyRepository,
+    /// Compiled IR repository
+    compiled_ir_repo: CompiledIrRepository,
     /// Bot manager
     bot_manager: BotManager,
     /// Paper trading service
@@ -183,6 +186,7 @@ impl AppState {
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();
         let strategy_repo = StrategyRepository::new(pool.clone());
+        let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
         let user_repo = UserRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
         let auth = AuthService::new(&config.auth);
@@ -227,6 +231,7 @@ impl AppState {
                 session_repo,
                 db,
                 strategy_repo,
+                compiled_ir_repo,
                 bot_manager: BotManager::default(),
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
                 compiler_config: config.compiler.clone(),
@@ -295,8 +300,25 @@ impl AppState {
 
     /// Get compiled IR
     pub async fn get_ir(&self, ir_id: &str) -> Option<IrProgram> {
-        let cache = self.inner.ir_cache.read().await;
-        cache.get(ir_id).cloned()
+        {
+            let cache = self.inner.ir_cache.read().await;
+            if let Some(program) = cache.get(ir_id) {
+                return Some(program.clone());
+            }
+        }
+
+        match self.inner.compiled_ir_repo.get_program(ir_id).await {
+            Ok(Some(program)) => {
+                let mut cache = self.inner.ir_cache.write().await;
+                cache.insert(ir_id.to_string(), program.clone());
+                Some(program)
+            }
+            Ok(None) => None,
+            Err(err) => {
+                warn!("Failed to load IR {} from database: {}", ir_id, err);
+                None
+            }
+        }
     }
 
     /// Insert realtime session
@@ -515,6 +537,11 @@ impl AppState {
     /// Get strategy repository
     pub fn strategy_repo(&self) -> &StrategyRepository {
         &self.inner.strategy_repo
+    }
+
+    /// Compiled IR repository
+    pub fn compiled_ir_repo(&self) -> &CompiledIrRepository {
+        &self.inner.compiled_ir_repo
     }
 
     /// Bot manager

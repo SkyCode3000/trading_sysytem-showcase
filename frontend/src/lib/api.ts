@@ -254,7 +254,9 @@ export interface ProfileResponse {
 
 export interface InputSchema {
   id: string
+  title: string
   type: string
+  param_type?: string
   default: unknown
   min?: number
   max?: number
@@ -799,7 +801,8 @@ export const api = {
     timeframe: string,
     range?: { from: number; to: number },
     inputs?: Record<string, unknown>,
-    engine?: 'cpu' | 'gpu' | 'auto'
+    engine?: 'cpu' | 'gpu' | 'auto',
+    strategySettings?: Record<string, unknown>
   ): Promise<BacktestResponse> {
     const res = await client.post<BacktestResponse>('/v1/backtest', {
       ir_id: irId,
@@ -808,22 +811,24 @@ export const api = {
       range,
       inputs,
       engine,
+      strategy_settings: strategySettings,
     })
     return res.data
   },
 
-  async realtimeStart(request: {
-    ir_id: string
-    symbol: string
-    timeframe: string
-    range?: { from: number; to: number }
-    history?: BarData[]
-    history_limit?: number
-    inputs?: Record<string, unknown>
-  }): Promise<RealtimeStartResponse> {
-    const res = await client.post<RealtimeStartResponse>('/v1/realtime/start', request)
-    return res.data
-  },
+    async realtimeStart(request: {
+      ir_id: string
+      symbol: string
+      timeframe: string
+      range?: { from: number; to: number }
+      history?: BarData[]
+      history_limit?: number
+      inputs?: Record<string, unknown>
+      strategy_settings?: Record<string, unknown>
+    }): Promise<RealtimeStartResponse> {
+      const res = await client.post<RealtimeStartResponse>('/v1/realtime/start', request)
+      return res.data
+    },
 
   async realtimeUpdate(request: {
     session_id: string

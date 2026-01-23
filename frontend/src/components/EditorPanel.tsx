@@ -25,18 +25,12 @@ export default function EditorPanel() {
   const {
     code,
     setCode,
-    inputsSchema,
-    inputValues,
-    setInputValue,
     compileDiagnostics,
     scriptMetadata,
   } = useAppStore(
     (state) => ({
       code: state.code,
       setCode: state.setCode,
-      inputsSchema: state.inputsSchema,
-      inputValues: state.inputValues,
-      setInputValue: state.setInputValue,
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
     }),
@@ -221,67 +215,6 @@ export default function EditorPanel() {
           }}
         />
       </div>
-      {/* Inputs section */}
-      {inputsSchema.length > 0 && (
-        <div className="border-t border-[#2A2E39] p-3 max-h-48 overflow-y-auto">
-          <div className="space-y-2">
-            {inputsSchema.map((input) => {
-              const value = inputValues[input.id] ?? input.default
-              if (input.options && input.options.length > 0) {
-                return (
-                  <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-[#787B86]">{input.id}</span>
-                    <select
-                      value={String(value ?? '')}
-                      onChange={(e) => setInputValue(input.id, e.target.value)}
-                      className="bg-[#2A2E39] text-[#D1D4DC] px-2 py-1 rounded text-xs outline-none"
-                    >
-                      {input.options.map((opt) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
-                    </select>
-                  </label>
-                )
-              }
-              if (input.type === 'bool') {
-                return (
-                  <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-[#787B86]">{input.id}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(value)}
-                      onChange={(e) => setInputValue(input.id, e.target.checked)}
-                      className="accent-[#2962FF]"
-                    />
-                  </label>
-                )
-              }
-              return (
-                <label key={input.id} className="flex items-center justify-between gap-3 text-xs">
-                  <span className="text-[#787B86]">{input.id}</span>
-                  <input
-                    type={input.type === 'string' ? 'text' : 'number'}
-                    value={value === null || value === undefined ? '' : String(value)}
-                    min={input.min}
-                    max={input.max}
-                    step={input.step}
-                    onChange={(e) => {
-                      const raw = e.target.value
-                      if (input.type === 'int' || input.type === 'float') {
-                        const num = raw === '' ? '' : Number(raw)
-                        setInputValue(input.id, num)
-                      } else {
-                        setInputValue(input.id, raw)
-                      }
-                    }}
-                    className="bg-[#2A2E39] text-[#D1D4DC] px-2 py-1 rounded text-xs w-24 outline-none"
-                  />
-                </label>
-              )
-            })}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

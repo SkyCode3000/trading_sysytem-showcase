@@ -6,7 +6,7 @@ import type {
 } from 'lightweight-charts'
 import type { MutableRefObject } from 'react'
 import type { ScriptMetadata } from '../../lib/api'
-import type { OhlcvBar } from '../../store/appStore'
+import type { OhlcvBar, PlotStyle, StyleSettings } from '../../store/appStore'
 import type { PaneProportions } from './panes'
 import type { SafeResult } from './safeResult'
 import type { SeriesPriceFormat } from './priceFormat'
@@ -51,6 +51,9 @@ type RenderCycleInput = {
   effectiveBarSpacing: number
   mainPriceFormat: SeriesPriceFormat | null
   structureKey: string
+  plotStyles?: Record<string, PlotStyle> | null
+  styleSettings?: StyleSettings | null
+  indicatorVisible?: boolean
   viewRange?: ChartViewRange
   priceRanges?: ChartPriceRanges
   barIndexOffset?: number
@@ -83,6 +86,9 @@ export const renderChartCycle = ({
   effectiveBarSpacing,
   mainPriceFormat,
   structureKey,
+  plotStyles,
+  styleSettings,
+  indicatorVisible,
   viewRange,
   priceRanges,
   barIndexOffset,
@@ -173,6 +179,7 @@ export const renderChartCycle = ({
       paneProportions,
       effectiveBarSpacing,
       mainPriceFormat,
+      plotStyles,
     })
 
     structureRef.current = structure
@@ -213,6 +220,9 @@ export const renderChartCycle = ({
     effectiveBarSpacing,
     useCustomVertGrid,
     formatPrice,
+    plotStyles,
+    styleSettings,
+    indicatorVisible,
   })
 
   primitivesRef.current = renderResult.attachments.primitives

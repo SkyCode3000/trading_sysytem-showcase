@@ -25,7 +25,7 @@ use pine_runtime::{
 use pine_runtime::Interpreter;
 use pine_runtime::{RealtimeSnapshot};
 
-use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, TimeRange};
+use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, StrategySettingsPatch, TimeRange};
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError};
 use crate::handlers::ws::build_ws_envelope;
 use crate::error::ApiError;
@@ -52,6 +52,8 @@ pub struct RealtimeStartRequest {
     pub inputs: Option<serde_json::Value>,
     #[serde(default)]
     pub execution_model: Option<ExecutionModel>,
+    #[serde(default)]
+    pub strategy_settings: Option<StrategySettingsPatch>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1048,7 +1050,7 @@ pub async fn realtime_start(
         req.ir_id, req.symbol, req.timeframe
     ));
 
-    let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
+    let mut program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
         error_response_with_code(
             StatusCode::NOT_FOUND,
             ErrorCode::ApiInvalidRequest,
@@ -1056,6 +1058,12 @@ pub async fn realtime_start(
             ErrorMetadata::default(),
         )
     })?;
+
+    if let Some(patch) = &req.strategy_settings {
+        if let Some(settings) = program.metadata.strategy.as_mut() {
+            patch.apply_to(settings);
+        }
+    }
 
     let mut interpreter = pine_runtime::Interpreter::new(program.clone());
     let runtime_provider = Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));

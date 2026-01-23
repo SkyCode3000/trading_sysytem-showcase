@@ -93,6 +93,151 @@ interface SavedStrategy {
   updatedAt: number
 }
 
+export interface StrategyProperties {
+  initialCapital: number
+  baseCurrency: string
+  orderSize: number
+  orderSizeType: string
+  pyramiding: number
+  commission: number
+  commissionType: string
+  verifyPriceTicks: number
+  slippage: number
+  marginLong: number
+  marginShort: number
+  recalcAfterFill: boolean
+  recalcOnTick: boolean
+  fillBarMagnifier: boolean
+  fillOnBarClose: boolean
+  fillStandardOhlc: boolean
+}
+
+export interface StyleSettings {
+  showLines: boolean
+  showTrades: boolean
+  showSignalLabels: boolean
+  showQuantity: boolean
+  precision: string
+  labelsOnPriceScale: boolean
+  valuesInStatusLine: boolean
+  inputsInStatusLine: boolean
+}
+
+export interface TimeframeRange {
+  enabled: boolean
+  min: number
+  max: number
+}
+
+export interface VisibilitySettings {
+  ticks: boolean
+  seconds: TimeframeRange
+  minutes: TimeframeRange
+  hours: TimeframeRange
+  days: TimeframeRange
+  weeks: TimeframeRange
+  months: TimeframeRange
+  ranges: boolean
+}
+
+export interface PlotStyle {
+  visible: boolean
+  color: string
+  style: string
+  opacity: number
+  thickness: number
+  lineStyle: 'solid' | 'dashed' | 'dotted'
+  seriesType:
+    | 'line'
+    | 'line_breaks'
+    | 'step_line'
+    | 'step_line_breaks'
+    | 'step_line_diamonds'
+    | 'histogram'
+    | 'cross'
+    | 'area'
+    | 'area_breaks'
+    | 'columns'
+    | 'circles'
+  priceLine: boolean
+}
+
+export interface StrategySettingsSnapshot {
+  inputValues: Record<string, unknown>
+  strategyProperties: StrategyProperties
+  styleSettings: StyleSettings
+  visibilitySettings: VisibilitySettings
+  plotStyles: Record<string, PlotStyle>
+}
+
+export const DEFAULT_STRATEGY_PROPERTIES: StrategyProperties = {
+  initialCapital: 1000000,
+  baseCurrency: 'Default',
+  orderSize: 1,
+  orderSizeType: 'contracts',
+  pyramiding: 0,
+  commission: 0.05,
+  commissionType: '%',
+  verifyPriceTicks: 0,
+  slippage: 0,
+  marginLong: 0,
+  marginShort: 0,
+  recalcAfterFill: false,
+  recalcOnTick: false,
+  fillBarMagnifier: false,
+  fillOnBarClose: false,
+  fillStandardOhlc: false,
+}
+
+export const DEFAULT_STYLE_SETTINGS: StyleSettings = {
+  showLines: true,
+  showTrades: true,
+  showSignalLabels: true,
+  showQuantity: true,
+  precision: 'Default',
+  labelsOnPriceScale: true,
+  valuesInStatusLine: true,
+  inputsInStatusLine: true,
+}
+
+export const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
+  ticks: true,
+  seconds: { enabled: true, min: 1, max: 59 },
+  minutes: { enabled: true, min: 1, max: 59 },
+  hours: { enabled: true, min: 1, max: 24 },
+  days: { enabled: true, min: 1, max: 366 },
+  weeks: { enabled: true, min: 1, max: 52 },
+  months: { enabled: true, min: 1, max: 12 },
+  ranges: true,
+}
+
+export const DEFAULT_PLOT_STYLE: PlotStyle = {
+  visible: true,
+  color: '#3B82F6',
+  style: 'solid',
+  opacity: 100,
+  thickness: 2,
+  lineStyle: 'solid',
+  seriesType: 'line',
+  priceLine: false,
+}
+
+const cloneVisibilitySettings = (settings: VisibilitySettings): VisibilitySettings => ({
+  ticks: settings.ticks,
+  seconds: { ...settings.seconds },
+  minutes: { ...settings.minutes },
+  hours: { ...settings.hours },
+  days: { ...settings.days },
+  weeks: { ...settings.weeks },
+  months: { ...settings.months },
+  ranges: settings.ranges,
+})
+
+const clonePlotStyles = (plotStyles: Record<string, PlotStyle>) =>
+  Object.fromEntries(
+    Object.entries(plotStyles).map(([id, style]) => [id, { ...style }])
+  )
+
 interface AppState {
   // Code
   code: string
@@ -172,6 +317,23 @@ interface AppState {
   // Strategies list
   strategies: SavedStrategy[]
   setStrategies: (strategies: SavedStrategy[]) => void
+
+  // Strategy Settings Panel
+  strategyProperties: StrategyProperties | null
+  setStrategyProperty: <K extends keyof StrategyProperties>(key: K, value: StrategyProperties[K]) => void
+  styleSettings: StyleSettings | null
+  setStyleSetting: <K extends keyof StyleSettings>(key: K, value: StyleSettings[K]) => void
+  visibilitySettings: VisibilitySettings | null
+  setVisibilitySetting: <K extends keyof VisibilitySettings>(key: K, value: VisibilitySettings[K]) => void
+  plotStyles: Record<string, PlotStyle> | null
+  setPlotStyle: (plotId: string, style: Partial<PlotStyle>) => void
+
+  // Strategy Settings snapshots
+  settingsSnapshot: StrategySettingsSnapshot | null
+  snapshotStrategySettings: () => void
+  restoreStrategySettings: () => void
+  applyStrategySettings: () => void
+  resetStrategySettings: () => void
 }
 
 const DEFAULT_CODE = `// Pine Script Strategy
@@ -512,4 +674,102 @@ export const useAppStore = create<AppState>((set) => ({
   
   strategies: [],
   setStrategies: (strategies) => set({ strategies }),
+
+  // Strategy Settings Panel
+  strategyProperties: null,
+  setStrategyProperty: (key, value) => set((state) => ({
+    strategyProperties: {
+      ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
+      [key]: value,
+    },
+  })),
+  styleSettings: null,
+  setStyleSetting: (key, value) => set((state) => ({
+    styleSettings: {
+      ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
+      [key]: value,
+    },
+  })),
+  visibilitySettings: null,
+  setVisibilitySetting: (key, value) => set((state) => ({
+    visibilitySettings: {
+      ...(state.visibilitySettings
+        ? cloneVisibilitySettings(state.visibilitySettings)
+        : cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS)),
+      [key]: value,
+    },
+  })),
+  plotStyles: null,
+  setPlotStyle: (plotId, style) => set((state) => ({
+    plotStyles: {
+      ...(state.plotStyles || {}),
+      [plotId]: {
+        ...(state.plotStyles?.[plotId] || { ...DEFAULT_PLOT_STYLE }),
+        ...style,
+      },
+    },
+  })),
+
+  settingsSnapshot: null,
+  snapshotStrategySettings: () =>
+    set((state) => {
+      const defaults = Object.fromEntries(
+        (state.inputsSchema || []).map((input) => [input.id, input.default])
+      )
+      return {
+        settingsSnapshot: {
+          inputValues: { ...defaults, ...state.inputValues },
+          strategyProperties: {
+            ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
+          },
+          styleSettings: {
+            ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
+          },
+          visibilitySettings: cloneVisibilitySettings(
+            state.visibilitySettings || DEFAULT_VISIBILITY_SETTINGS
+          ),
+          plotStyles: clonePlotStyles(state.plotStyles || {}),
+        },
+      }
+    }),
+  restoreStrategySettings: () =>
+    set((state) => {
+      if (!state.settingsSnapshot) return {}
+      return {
+        inputValues: { ...state.settingsSnapshot.inputValues },
+        strategyProperties: { ...state.settingsSnapshot.strategyProperties },
+        styleSettings: { ...state.settingsSnapshot.styleSettings },
+        visibilitySettings: cloneVisibilitySettings(state.settingsSnapshot.visibilitySettings),
+        plotStyles: clonePlotStyles(state.settingsSnapshot.plotStyles),
+      }
+    }),
+  applyStrategySettings: () =>
+    set((state) => ({
+      settingsSnapshot: {
+        inputValues: { ...state.inputValues },
+        strategyProperties: {
+          ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
+        },
+        styleSettings: {
+          ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
+        },
+        visibilitySettings: cloneVisibilitySettings(
+          state.visibilitySettings || DEFAULT_VISIBILITY_SETTINGS
+        ),
+        plotStyles: clonePlotStyles(state.plotStyles || {}),
+      },
+    })),
+  resetStrategySettings: () =>
+    set((state) => {
+      const defaults = Object.fromEntries(
+        (state.inputsSchema || []).map((input) => [input.id, input.default])
+      )
+      return {
+        inputValues: defaults,
+        strategyProperties: { ...DEFAULT_STRATEGY_PROPERTIES },
+        styleSettings: { ...DEFAULT_STYLE_SETTINGS },
+        visibilitySettings: cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS),
+        plotStyles: {},
+      }
+    }),
 }))

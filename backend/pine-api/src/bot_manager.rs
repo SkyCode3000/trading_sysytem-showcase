@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
-use pine_compiler::{compile, CompilerConfig};
+use pine_compiler::CompilerConfig;
 use pine_ir::program::PineVersion;
 use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::syminfo::Syminfo;
@@ -13,6 +13,7 @@ use serde_json::json;
 use tokio::sync::{mpsc, Mutex, oneshot};
 use uuid::Uuid;
 
+use crate::compiler_cache::compile_cached;
 use crate::data::SymbolMetadata;
 use crate::paper_trade::{
     PaperMarketTick, PaperOrder, PaperOrderRequest, PaperOrderType, PaperSide, PaperTimeInForce,
@@ -265,7 +266,7 @@ async fn run_bot_loop(
     )
     .await;
 
-    let compiled = match compile(&strategy.code, compiler_config) {
+    let compiled = match compile_cached(&state, &strategy.code, &compiler_config).await {
         Ok(output) => {
             log_bot_event(
                 &bot_repo,
@@ -273,9 +274,7 @@ async fn run_bot_loop(
                 run_id,
                 "info",
                 "compile_ok",
-                json!({
-                    "inputs": output.program.inputs.len(),
-                }),
+                json!({ "inputs": output.program.inputs.len() }),
             )
             .await;
             output
