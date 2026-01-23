@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { api } from '../lib/api'
 import ChartCanvas from './ChartCanvas'
 import { useAppStore } from '../store/appStore'
@@ -51,6 +51,8 @@ export default function ChartPanel() {
     visibilitySettings,
     inputValues,
     inputsSchema,
+    chartViewRange,
+    setChartViewRange,
   } = useAppStore(
     (state) => ({
       bars: state.bars,
@@ -67,6 +69,8 @@ export default function ChartPanel() {
       visibilitySettings: state.visibilitySettings,
       inputValues: state.inputValues,
       inputsSchema: state.inputsSchema,
+      chartViewRange: state.chartViewRange,
+      setChartViewRange: state.setChartViewRange,
     }),
     shallow
   )
@@ -133,6 +137,14 @@ export default function ChartPanel() {
   const showStatusLine =
     effectiveStyleSettings.valuesInStatusLine || effectiveStyleSettings.inputsInStatusLine
 
+  useEffect(() => {
+    if (!chartViewRange) return
+    const timer = window.setTimeout(() => {
+      setChartViewRange(null)
+    }, 200)
+    return () => window.clearTimeout(timer)
+  }, [chartViewRange, setChartViewRange])
+
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest) => {
       const endTime = earliestTime - 1
@@ -179,6 +191,7 @@ export default function ChartPanel() {
         scriptMetadata={scriptMetadata}
         contextKey={`${symbol}:${timeframe}`}
         timeframe={timeframe}
+        viewRange={chartViewRange ?? undefined}
         plotStyles={plotStyles}
         styleSettings={styleSettings}
         visibilitySettings={visibilitySettings}

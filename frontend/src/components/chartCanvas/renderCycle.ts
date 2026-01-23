@@ -32,12 +32,16 @@ export type ChartRenderRefs = {
   structureKeyRef: MutableRefObject<string | null>
   priceLinesRef: MutableRefObject<Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>>
   persistedRangeRef: MutableRefObject<LogicalRange | null>
+  persistedPriceRangesRef: MutableRefObject<ChartPriceRanges | null>
+  persistedIndicatorPaneIndexRef: MutableRefObject<number | null>
   needsRangeRestoreRef: MutableRefObject<boolean>
-  pendingRangeRef: MutableRefObject<{ from: number; to: number; shift: number } | null>
+  needsPriceRangeRestoreRef: MutableRefObject<boolean>
+  pendingRangeRef: MutableRefObject<{ from?: number; to?: number; shift: number } | null>
   autoScrollRef: MutableRefObject<boolean>
   lastBarTimeRef: MutableRefObject<number | null>
   shouldFitRef: MutableRefObject<boolean>
   readyNotifiedRef: MutableRefObject<boolean>
+  rangeHoldUntilRef: MutableRefObject<number>
 }
 
 type RenderCycleInput = {
@@ -73,6 +77,17 @@ type RenderCycleInput = {
   normalizedLeftOffset: number
   normalizedRightOffset: number
   refs: ChartRenderRefs
+}
+
+type PriceScaleRange = { min: number; max: number }
+
+const getVisiblePriceRange = (scale: unknown): PriceScaleRange | null => {
+  const range = (scale as { getVisibleRange?: () => { from: number; to: number } | null })
+    .getVisibleRange?.()
+  if (!range) return null
+  if (!Number.isFinite(range.from) || !Number.isFinite(range.to)) return null
+  if (range.from === range.to) return null
+  return { min: Math.min(range.from, range.to), max: Math.max(range.from, range.to) }
 }
 
 export const renderChartCycle = ({
@@ -117,17 +132,22 @@ export const renderChartCycle = ({
     structureKeyRef,
     priceLinesRef,
     persistedRangeRef,
+    persistedPriceRangesRef,
+    persistedIndicatorPaneIndexRef,
     needsRangeRestoreRef,
+    needsPriceRangeRestoreRef,
     pendingRangeRef,
     autoScrollRef,
     lastBarTimeRef,
     shouldFitRef,
     readyNotifiedRef,
+    rangeHoldUntilRef,
   } = refs
 
   const latestBarTime = getLatestBarTime(bars)
   const prevBarTime = lastBarTimeRef.current
   const newBarAdded = latestBarTime !== null && prevBarTime !== null && latestBarTime > prevBarTime
+  const rangeHoldActive = rangeHoldUntilRef.current > Date.now()
 
   const clearChart = () => {
     primitivesRef.current.forEach(({ series, primitive }) => {
@@ -167,6 +187,27 @@ export const renderChartCycle = ({
       if (currentRange && Number.isFinite(currentRange.from) && Number.isFinite(currentRange.to)) {
         persistedRangeRef.current = { from: currentRange.from, to: currentRange.to }
       }
+    }
+    const currentStructure = structureRef.current
+    const mainRange = getVisiblePriceRange(chart.priceScale('right', 0))
+    const indicatorPaneIndex =
+      currentStructure && currentStructure.indicatorPaneIndex !== 0
+        ? currentStructure.indicatorPaneIndex
+        : null
+    const indicatorRange =
+      indicatorPaneIndex !== null
+        ? getVisiblePriceRange(chart.priceScale('right', indicatorPaneIndex))
+        : null
+
+    if (mainRange || indicatorRange) {
+      persistedPriceRangesRef.current = {
+        ...(mainRange ? { main: { min: mainRange.min, max: mainRange.max } } : {}),
+        ...(indicatorRange
+          ? { indicator: { min: indicatorRange.min, max: indicatorRange.max } }
+          : {}),
+      }
+      persistedIndicatorPaneIndexRef.current = indicatorPaneIndex
+      needsPriceRangeRestoreRef.current = true
     }
 
     clearChart()
@@ -244,6 +285,7 @@ export const renderChartCycle = ({
     Number.isFinite(priceRanges.indicator.max) &&
     priceRanges.indicator.min !== priceRanges.indicator.max
 
+  let appliedExplicitRange = false
   if (hasMainRange) {
     const mainScale = chart.priceScale('right', 0)
     mainScale.applyOptions({ autoScale: false })
@@ -251,6 +293,7 @@ export const renderChartCycle = ({
       from: priceRanges!.main!.min,
       to: priceRanges!.main!.max,
     })
+    appliedExplicitRange = true
   }
   if (hasIndicatorRange && structure.indicatorPaneIndex !== 0) {
     const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
@@ -259,25 +302,72 @@ export const renderChartCycle = ({
       from: priceRanges!.indicator!.min,
       to: priceRanges!.indicator!.max,
     })
+    appliedExplicitRange = true
+  }
+  if (appliedExplicitRange) {
+    needsPriceRangeRestoreRef.current = false
+  }
+  if (!appliedExplicitRange && needsPriceRangeRestoreRef.current && persistedPriceRangesRef.current) {
+    const persistedRanges = persistedPriceRangesRef.current
+    if (persistedRanges.main) {
+      const mainScale = chart.priceScale('right', 0)
+      mainScale.applyOptions({ autoScale: false })
+      mainScale.setVisibleRange({
+        from: persistedRanges.main.min,
+        to: persistedRanges.main.max,
+      })
+    }
+    if (
+      persistedRanges.indicator &&
+      structure.indicatorPaneIndex !== 0 &&
+      persistedIndicatorPaneIndexRef.current === structure.indicatorPaneIndex
+    ) {
+      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
+      indicatorScale.applyOptions({ autoScale: false })
+      indicatorScale.setVisibleRange({
+        from: persistedRanges.indicator.min,
+        to: persistedRanges.indicator.max,
+      })
+    }
+    needsPriceRangeRestoreRef.current = false
   }
 
   if (hasViewRange) {
+    if (viewRange?.priceRange) {
+      const mainScale = chart.priceScale('right', 0)
+      const min = viewRange.priceRange.min
+      const max = viewRange.priceRange.max
+      if (Number.isFinite(min) && Number.isFinite(max) && min !== max) {
+        mainScale.applyOptions({ autoScale: false })
+        mainScale.setVisibleRange({ from: min, to: max })
+        persistedPriceRangesRef.current = { main: { min, max } }
+        needsPriceRangeRestoreRef.current = false
+      }
+    } else if (viewRange?.autoScale) {
+      const mainScale = chart.priceScale('right', 0)
+      mainScale.applyOptions({ autoScale: true })
+      persistedPriceRangesRef.current = null
+      needsPriceRangeRestoreRef.current = false
+    }
+    let appliedLogicalRange: LogicalRange | null = null
     if (hasLogicalRange) {
+      appliedLogicalRange = {
+        from: (viewRangeFromIndex ?? 0) - normalizedLeftOffset,
+        to: (viewRangeToIndex ?? 0) + normalizedRightOffset,
+      }
       applyRangeUpdate(() => {
-        chart.timeScale().setVisibleLogicalRange({
-          from: (viewRangeFromIndex ?? 0) - normalizedLeftOffset,
-          to: (viewRangeToIndex ?? 0) + normalizedRightOffset,
-        })
+        chart.timeScale().setVisibleLogicalRange(appliedLogicalRange!)
       })
     } else {
       const fromIndex = findBarIndexByTime(bars, viewRange?.from)
       const toIndex = findBarIndexByTime(bars, viewRange?.to)
       if (useLogicalRange && fromIndex !== null && toIndex !== null) {
+        appliedLogicalRange = {
+          from: fromIndex - normalizedLeftOffset,
+          to: toIndex + normalizedRightOffset,
+        }
         applyRangeUpdate(() => {
-          chart.timeScale().setVisibleLogicalRange({
-            from: fromIndex - normalizedLeftOffset,
-            to: toIndex + normalizedRightOffset,
-          })
+          chart.timeScale().setVisibleLogicalRange(appliedLogicalRange!)
         })
       } else if (viewRange) {
         applyRangeUpdate(() => {
@@ -285,10 +375,19 @@ export const renderChartCycle = ({
             from: toTimestamp(viewRange.from),
             to: toTimestamp(viewRange.to),
           })
+          const nextRange = chart.timeScale().getVisibleLogicalRange()
+          if (isValidLogicalRange(nextRange)) {
+            appliedLogicalRange = { from: nextRange.from, to: nextRange.to }
+          }
         })
       }
     }
     shouldFitRef.current = false
+    if (appliedLogicalRange) {
+      persistedRangeRef.current = appliedLogicalRange
+      autoScrollRef.current = false
+      rangeHoldUntilRef.current = Date.now() + 1500
+    }
   } else if (needsRangeRestoreRef.current && persistedRangeRef.current && !pendingRangeRef.current) {
     applyRangeUpdate(() => {
       chart.timeScale().setVisibleLogicalRange(persistedRangeRef.current!)
@@ -305,7 +404,7 @@ export const renderChartCycle = ({
       chart.timeScale().fitContent()
     })
     shouldFitRef.current = false
-  } else if (!pendingRangeRef.current && autoScrollRef.current && newBarAdded) {
+  } else if (!pendingRangeRef.current && autoScrollRef.current && newBarAdded && !rangeHoldActive) {
     const timeScale = chart.timeScale()
     if (typeof timeScale.scrollToRealTime === 'function') {
       applyRangeUpdate(() => {
@@ -315,7 +414,7 @@ export const renderChartCycle = ({
   }
 
   const visibleRange = chart.timeScale().getVisibleLogicalRange()
-  if (isValidLogicalRange(visibleRange)) {
+  if (isValidLogicalRange(visibleRange) && !rangeHoldActive) {
     autoScrollRef.current = isNearRightEdge(visibleRange, bars.length - 1)
   }
   lastBarTimeRef.current = latestBarTime

@@ -11,6 +11,8 @@ export type ChartViewRange = {
   leftOffset?: number
   fromIndex?: number
   toIndex?: number
+  priceRange?: { min: number; max: number }
+  autoScale?: boolean
 }
 
 export type ChartPriceRanges = {

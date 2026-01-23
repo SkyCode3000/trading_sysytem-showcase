@@ -101,10 +101,10 @@ function App() {
       {activeTab === 'optimizer' && <OptimizerWorkspace />}
       {activeTab === 'bots' && <BotsWorkspace />}
       
-      {/* Loading overlay */}
+      {/* Non-blocking status */}
       {isLoading && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-secondary px-5 py-3 rounded-lg flex items-center gap-3 text-sm">
+        <div className="fixed bottom-4 right-4 z-50 pointer-events-none">
+          <div className="bg-secondary/90 px-4 py-2 rounded-lg flex items-center gap-3 text-sm shadow-lg">
             <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
             <span>Running backtest...</span>
           </div>

@@ -168,15 +168,19 @@ export default function ChartCanvas({
   const structureRef = useRef<ChartStructure | null>(null)
   const structureKeyRef = useRef<string | null>(null)
   const persistedRangeRef = useRef<LogicalRange | null>(null)
+  const persistedPriceRangesRef = useRef<ChartPriceRanges | null>(null)
+  const persistedIndicatorPaneIndexRef = useRef<number | null>(null)
   const autoScrollRef = useRef(true)
   const suppressRangeTrackingRef = useRef(false)
   const barsRef = useRef<OhlcvBar[]>(bars)
   const needsRangeRestoreRef = useRef(false)
+  const needsPriceRangeRestoreRef = useRef(false)
   const priceLinesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>>(
     []
   )
+  const rangeHoldUntilRef = useRef(0)
   const historyLoadingRef = useRef(false)
-  const pendingRangeRef = useRef<{ from: number; to: number; shift: number } | null>(null)
+  const pendingRangeRef = useRef<{ from?: number; to?: number; shift: number } | null>(null)
   const lastHistoryTimeRef = useRef<number | null>(null)
   const lastBarTimeRef = useRef<number | null>(null)
   const shouldFitRef = useRef(true)
@@ -276,7 +280,11 @@ export default function ChartCanvas({
       structureKeyRef.current = null
       structureRef.current = null
       persistedRangeRef.current = null
+      persistedPriceRangesRef.current = null
+      persistedIndicatorPaneIndexRef.current = null
       needsRangeRestoreRef.current = false
+      needsPriceRangeRestoreRef.current = false
+      rangeHoldUntilRef.current = 0
     }
   }, [contextKey])
 
@@ -307,15 +315,19 @@ export default function ChartCanvas({
       structureKeyRef,
       priceLinesRef,
       persistedRangeRef,
-      needsRangeRestoreRef,
-      pendingRangeRef,
-      autoScrollRef,
-      lastBarTimeRef,
-      shouldFitRef,
-      readyNotifiedRef,
-    }),
-    []
-  )
+        persistedPriceRangesRef,
+        persistedIndicatorPaneIndexRef,
+        needsRangeRestoreRef,
+        needsPriceRangeRestoreRef,
+        pendingRangeRef,
+        autoScrollRef,
+        lastBarTimeRef,
+        shouldFitRef,
+        readyNotifiedRef,
+        rangeHoldUntilRef,
+      }),
+      []
+    )
 
   useEffect(() => {
     const chart = chartRef.current
@@ -404,6 +416,7 @@ export default function ChartCanvas({
     chartRef,
     barsLength: bars.length,
     pendingRangeRef,
+    persistedRangeRef,
     shouldFitRef,
     applyRangeUpdate,
   })

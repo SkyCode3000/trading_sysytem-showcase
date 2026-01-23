@@ -88,11 +88,11 @@ export default function Header() {
       }
       
       // Run backtest with new params if we have code
-      if (code && !isLoading) {
+      if (code) {
         runBacktest({ symbol, timeframe })
       }
     }
-  }, [symbol, timeframe, code, isLoading, realtimeSessionId, setRealtimeSessionId])
+  }, [symbol, timeframe, code, realtimeSessionId, setRealtimeSessionId])
 
   // Load strategies on mount
   useEffect(() => {

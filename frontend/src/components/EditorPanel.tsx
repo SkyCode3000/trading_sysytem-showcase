@@ -75,9 +75,7 @@ export default function EditorPanel() {
           <span className="text-[#D1D4DC] text-xs truncate max-w-[180px]">
             {scriptMetadata?.title || 'Untitled Script'}
           </span>
-          <span className="text-[9px] px-1 py-0.5 bg-[#2962FF] text-white rounded flex-shrink-0">v5</span>
         </div>
-        <button className="text-[11px] text-[#2962FF] hover:text-[#5B8DEF] flex-shrink-0">Publish script</button>
       </div>
       
       {/* Editor */}

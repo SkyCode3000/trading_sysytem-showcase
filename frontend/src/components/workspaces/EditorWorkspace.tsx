@@ -8,7 +8,7 @@ import StrategySettingsPanel from '../StrategySettingsPanel'
 export default function EditorWorkspace() {
   const [editorWidth, setEditorWidth] = useState(420)
   const [settingsWidth, setSettingsWidth] = useState(380)
-  const [bottomHeight, setBottomHeight] = useState(240)
+  const [bottomHeight, setBottomHeight] = useState(300)
   const [consoleHeight, setConsoleHeight] = useState(160)
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
@@ -28,7 +28,7 @@ export default function EditorWorkspace() {
     }
     if (isDraggingBottom.current) {
       const newHeight = window.innerHeight - e.clientY - 44
-      setBottomHeight(Math.max(120, Math.min(400, newHeight)))
+      setBottomHeight(Math.max(400, Math.min(600, newHeight)))
     }
     if (isDraggingConsole.current) {
       const editorPanel = document.getElementById('editor-panel')

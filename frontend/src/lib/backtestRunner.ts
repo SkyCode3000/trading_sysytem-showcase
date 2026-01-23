@@ -1,6 +1,9 @@
 import { api } from './api'
 import { DEFAULT_STRATEGY_PROPERTIES, type StrategyProperties, useAppStore } from '../store/appStore'
 
+let activeRunId = 0
+const HISTORY_LIMIT = 5000
+
 const getTimeframeMs = (tf: string): number => {
   const num = parseInt(tf) || 1
   const unit = tf.replace(/\d/g, '').toLowerCase()
@@ -108,6 +111,8 @@ const buildStrategySettingsPayload = (props: StrategyProperties | null | undefin
 
 export const runBacktest = async (params: RunBacktestParams = {}) => {
   const state = useAppStore.getState()
+  const runId = ++activeRunId
+  const isCurrentRun = () => runId === activeRunId
   const symbol = params.symbol ?? state.symbol
   const timeframe = params.timeframe ?? state.timeframe
   const code = params.code ?? state.code
@@ -143,6 +148,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
 
     if (!effectiveIrId || state.lastCompileKey !== compileKey) {
       const compileRes = await api.compile(code, pineVersion)
+      if (!isCurrentRun()) return
       schema = compileRes.inputs_schema || []
       defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
       state.setInputsSchema(schema)
@@ -165,10 +171,12 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     if (backtestEngine !== 'cpu' && effectiveIrId) {
       try {
         const compat = await api.engineCompat(effectiveIrId, backtestEngine)
+        if (!isCurrentRun()) return
         if (!compat.supported && compat.reason) {
           state.setEngineNotice(`GPU not available: ${compat.reason}`)
         }
       } catch (err) {
+        if (!isCurrentRun()) return
         state.setEngineNotice(err instanceof Error ? err.message : 'GPU compatibility check failed')
       }
     }
@@ -178,14 +186,14 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     if (state.bars.length > 0) {
       console.log('[backtestRunner] state.bars first:', state.bars[0].time, 'last:', state.bars[state.bars.length - 1].time)
     }
-    if (
-      !state.barsSymbol ||
-      !state.barsTimeframe ||
-      state.barsSymbol !== symbol ||
-      state.barsTimeframe !== timeframe
-    ) {
+    const hasBarsForSymbol =
+      state.barsSymbol === symbol &&
+      state.barsTimeframe === timeframe &&
+      state.bars.length > 0
+    if (!hasBarsForSymbol) {
       console.log('[backtestRunner] Loading fresh data for', symbol, timeframe)
-      const dataRes = await api.getData(symbol, timeframe)
+      const dataRes = await api.getData(symbol, timeframe, undefined, undefined, HISTORY_LIMIT)
+      if (!isCurrentRun()) return
       historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
       console.log('[backtestRunner] Loaded bars:', historyBars.length, 'last:', historyBars[historyBars.length - 1]?.time)
       state.setBars(historyBars)
@@ -213,6 +221,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       backtestEngine,
       strategySettings
     )
+    if (!isCurrentRun()) return
 
     state.setResult({
       runId: backtestRes.run_id || '',
@@ -276,6 +285,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         console.log('[backtestRunner] Fetching missing bars, expected:', expectedBars, 'from:', lastBarTime, 'to:', now)
         try {
           const gapRes = await api.getData(symbol, timeframe, lastBarTime + tfMs, now, expectedBars + 1)
+          if (!isCurrentRun()) return
           const gapBars = (gapRes.bars || []).filter(b => b.time > lastBarTime)
           if (gapBars.length > 0) {
             console.log('[backtestRunner] Fetched', gapBars.length, 'missing bars')
@@ -287,20 +297,29 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         }
       }
       
-    const realtimeRes = await api.realtimeStart({
-      ir_id: effectiveIrId,
-      symbol,
-      timeframe,
-      history: historyBars,
-      inputs: effectiveInputs,
-      strategy_settings: strategySettings,
-    })
+      if (!isCurrentRun()) return
+      const realtimeRes = await api.realtimeStart({
+        ir_id: effectiveIrId,
+        symbol,
+        timeframe,
+        history: historyBars,
+        inputs: effectiveInputs,
+        strategy_settings: strategySettings,
+      })
+      if (!isCurrentRun()) {
+        api.realtimeStop(realtimeRes.session_id).catch(() => {})
+        return
+      }
       state.setRealtimeSessionId(realtimeRes.session_id)
       state.applyRealtimeSnapshot(realtimeRes.snapshot)
     }
   } catch (err) {
-    state.setError(err instanceof Error ? err.message : 'Unknown error')
+    if (isCurrentRun()) {
+      state.setError(err instanceof Error ? err.message : 'Unknown error')
+    }
   } finally {
-    state.setIsLoading(false)
+    if (isCurrentRun()) {
+      state.setIsLoading(false)
+    }
   }
 }

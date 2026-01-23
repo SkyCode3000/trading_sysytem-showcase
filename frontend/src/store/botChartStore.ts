@@ -156,6 +156,73 @@ const applyBarDeltas = (plots: BarPlot[], deltas: BarDelta[]): BarPlot[] => {
   return Array.from(map.values())
 }
 
+type StrategyTradeLike = {
+  entry_bar?: unknown
+  entry_time?: unknown
+  entry_price?: unknown
+  exit_bar?: unknown
+  exit_time?: unknown
+  exit_price?: unknown
+  qty?: unknown
+  direction?: unknown
+  pnl?: unknown
+  entry_id?: unknown
+}
+
+const asFiniteNumber = (value: unknown): number | null => {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+const mapStrategyTrades = (strategyState: unknown): BacktestResult['trades'] | null => {
+  if (!strategyState || typeof strategyState !== 'object') return null
+  const trades = (strategyState as { trades?: unknown }).trades
+  if (!Array.isArray(trades)) return null
+  const mapped = trades
+    .map((raw) => {
+      const trade = raw as StrategyTradeLike
+      const entryBar = asFiniteNumber(trade.entry_bar)
+      const exitBar = asFiniteNumber(trade.exit_bar)
+      const entryPrice = asFiniteNumber(trade.entry_price)
+      const exitPrice = asFiniteNumber(trade.exit_price)
+      if (entryBar === null || exitBar === null || entryPrice === null || exitPrice === null) {
+        return null
+      }
+      const entryTime = asFiniteNumber(trade.entry_time)
+      const exitTime = asFiniteNumber(trade.exit_time)
+      const qty = asFiniteNumber(trade.qty) ?? 0
+      const pnl = asFiniteNumber(trade.pnl) ?? 0
+      const direction =
+        typeof trade.direction === 'string' && trade.direction.length > 0
+          ? trade.direction
+          : String(trade.direction ?? 'Long')
+      const id =
+        typeof trade.entry_id === 'string' && trade.entry_id.length > 0
+          ? trade.entry_id
+          : `${Math.round(entryBar)}:${Math.round(exitBar)}:${direction}`
+      return {
+        entryBar: Math.round(entryBar),
+        entryTime: entryTime ?? Number.NaN,
+        entryPrice,
+        exitBar: Math.round(exitBar),
+        exitTime: exitTime ?? Number.NaN,
+        exitPrice,
+        qty,
+        direction,
+        pnl,
+        id,
+      }
+    })
+    .filter((trade): trade is BacktestResult['trades'][number] => Boolean(trade))
+  return mapped
+}
+
 const buildEmptyResult = (): BacktestResult => ({
   runId: '',
   runHash: '',
@@ -228,24 +295,32 @@ export const useBotChartStore = create<BotChartState>((set) => ({
   applyRealtimeSnapshot: (snapshot) =>
     set((state) => {
       const base = state.result ?? buildEmptyResult()
+      const strategyTrades = mapStrategyTrades(snapshot.strategy_state)
+      const hasPlots = snapshot.plots && Object.keys(snapshot.plots).length > 0
+      const hasPlotDefinitions =
+        Array.isArray(snapshot.plot_definitions) && snapshot.plot_definitions.length > 0
+      const hasPlotCandles =
+        Array.isArray(snapshot.plot_candles) && snapshot.plot_candles.length > 0
+      const hasPlotBars = Array.isArray(snapshot.plot_bars) && snapshot.plot_bars.length > 0
       return {
         result: {
           ...base,
           syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
-          plots: snapshot.plots,
-          plotDefinitions: snapshot.plot_definitions,
-          hlines: snapshot.hlines,
-          fills: snapshot.fills,
-          bgcolors: snapshot.bgcolors,
-          barcolors: snapshot.barcolors,
-          plotCandles: snapshot.plot_candles,
-          plotBars: snapshot.plot_bars,
-          lines: snapshot.lines,
-          labels: snapshot.labels,
-          boxes: snapshot.boxes,
-          tables: snapshot.tables,
-          polylines: snapshot.polylines,
-          linefills: snapshot.linefills,
+          plots: hasPlots ? snapshot.plots : base.plots,
+          plotDefinitions: hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions,
+          hlines: snapshot.hlines ?? base.hlines,
+          fills: snapshot.fills ?? base.fills,
+          bgcolors: snapshot.bgcolors ?? base.bgcolors,
+          barcolors: snapshot.barcolors ?? base.barcolors,
+          plotCandles: hasPlotCandles ? snapshot.plot_candles : base.plotCandles,
+          plotBars: hasPlotBars ? snapshot.plot_bars : base.plotBars,
+          lines: snapshot.lines ?? base.lines,
+          labels: snapshot.labels ?? base.labels,
+          boxes: snapshot.boxes ?? base.boxes,
+          tables: snapshot.tables ?? base.tables,
+          polylines: snapshot.polylines ?? base.polylines,
+          linefills: snapshot.linefills ?? base.linefills,
+          trades: strategyTrades ?? base.trades,
         },
         marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
       }
@@ -257,6 +332,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       Object.entries(delta.plots || {}).forEach(([id, updates]) => {
         nextPlots[id] = applyIndexedValues(nextPlots[id] ?? [], updates)
       })
+      const strategyTrades = mapStrategyTrades(delta.strategy_state)
       return {
         result: {
           ...base,
@@ -275,6 +351,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
           tables: applyObjectDelta(base.tables ?? [], delta.tables),
           polylines: applyObjectDelta(base.polylines ?? [], delta.polylines),
           linefills: applyObjectDelta(base.linefills ?? [], delta.linefills),
+          trades: strategyTrades ?? base.trades,
         },
       }
     }),
