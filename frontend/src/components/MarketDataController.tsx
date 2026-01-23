@@ -45,7 +45,7 @@ export default function MarketDataController() {
 
   const handleBarUpdate = useCallback(
     (update: { bar: OhlcvBar; is_new_bar: boolean; confirmed_bar?: OhlcvBar | null }) => {
-      console.log('[MarketDataController] handleBarUpdate', update.bar.time, update.bar.close, update.is_new_bar)
+      // console.log('[MarketDataController] handleBarUpdate', update.bar.time, update.bar.close, update.is_new_bar)
       if (update.confirmed_bar) {
         updateLastBar(update.confirmed_bar)
       }

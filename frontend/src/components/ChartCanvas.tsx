@@ -1,5 +1,5 @@
 import type { ISeriesApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThemeStore } from '../store/themeStore'
 import { shallow } from 'zustand/shallow'
 import type {
@@ -186,6 +186,8 @@ export default function ChartCanvas({
   const shouldFitRef = useRef(true)
   const prevContextRef = useRef(contextKey)
   const readyNotifiedRef = useRef(false)
+  const pendingRenderRef = useRef(false)
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
 
   const safeResult = useMemo(() => buildSafeResult(result), [result])
   const syminfo = useMemo(
@@ -266,6 +268,14 @@ export default function ChartCanvas({
   const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
 
   useEffect(() => {
+    const handleVisibility = () => {
+      setPageVisible(!document.hidden)
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [])
+
+  useEffect(() => {
     barsRef.current = bars
   }, [bars])
 
@@ -329,14 +339,21 @@ export default function ChartCanvas({
       []
     )
 
-  useEffect(() => {
-    const chart = chartRef.current
-    if (!chart || !chartReady) return
-    renderChartCycle({
-      chart,
-      hasData,
-      bars,
-      safeResult,
+    useEffect(() => {
+      const chart = chartRef.current
+      if (!chart || !chartReady) return
+      if (!pageVisible) {
+        pendingRenderRef.current = true
+        return
+      }
+      if (pendingRenderRef.current) {
+        pendingRenderRef.current = false
+      }
+      renderChartCycle({
+        chart,
+        hasData,
+        bars,
+        safeResult,
       scriptMetadata,
       showVolume,
       paneProportions,
@@ -397,10 +414,11 @@ export default function ChartCanvas({
     useLogicalRange,
     viewRangeFromIndex,
     viewRangeToIndex,
-    normalizedLeftOffset,
-    normalizedRightOffset,
-    renderRefs,
-  ])
+      normalizedLeftOffset,
+      normalizedRightOffset,
+      renderRefs,
+      pageVisible,
+    ])
 
   useHistoryLoader({
     chartRef,

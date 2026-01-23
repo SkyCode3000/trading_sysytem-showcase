@@ -258,7 +258,7 @@ export class WsGatewaySocketClient {
     }
 
     if (envelope.type === 'bar' && payloadObj) {
-      console.log('[WsGateway] Received bar event', payloadObj.session_id, 'realtimeSubs keys:', Array.from(this.realtimeSubs.keys()))
+    //  console.log('[WsGateway] Received bar event', payloadObj.session_id, 'realtimeSubs keys:', Array.from(this.realtimeSubs.keys()))
       if (
         typeof payloadObj.session_id === 'string' &&
         payloadObj.bar &&
@@ -266,7 +266,7 @@ export class WsGatewaySocketClient {
         typeof payloadObj.is_confirmed === 'boolean'
       ) {
         const handlers = this.realtimeSubs.get(payloadObj.session_id)
-        console.log('[WsGateway] handlers found:', !!handlers, 'onBar:', !!handlers?.onBar)
+      //  console.log('[WsGateway] handlers found:', !!handlers, 'onBar:', !!handlers?.onBar)
         const update: RealtimeBarUpdate = {
           bar: payloadObj.bar as BarData,
           is_new_bar: payloadObj.is_new_bar,

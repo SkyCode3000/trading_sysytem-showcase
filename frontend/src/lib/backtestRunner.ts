@@ -219,7 +219,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       backtestRange,
       effectiveInputs,
       backtestEngine,
-      strategySettings
+      strategySettings,
+      historyBars.length > 0 ? historyBars : undefined
     )
     if (!isCurrentRun()) return
 

@@ -34,6 +34,7 @@ export const useHistoryLoader = ({
 
     const handleRangeChange = async () => {
       if (historyLoadingRef.current) return
+      if (document.hidden) return
       if (bars.length < 5) return
       const range = timeScale.getVisibleLogicalRange() as LogicalRange | null
       if (!range) return

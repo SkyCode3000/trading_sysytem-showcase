@@ -582,7 +582,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
       const last = state.bars[state.bars.length - 1]
       if (last.time === bar.time) {
-        console.log('[updateLastBar] updating last bar', bar.time, bar.close, 'prev close:', last.close)
+        // console.log('[updateLastBar] updating last bar', bar.time, bar.close, 'prev close:', last.close)
         const next = state.bars.slice()
         next[next.length - 1] = bar
         return { bars: next }

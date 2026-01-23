@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import ChartPanel from '../ChartPanel'
 import EditorPanel from '../EditorPanel'
 import StrategyReportPanel from '../StrategyReportPanel'
@@ -14,30 +14,61 @@ export default function EditorWorkspace() {
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
   const isDraggingConsole = useRef(false)
+  const rafRef = useRef<number | null>(null)
+  const pendingSizesRef = useRef<{
+    editorWidth?: number
+    settingsWidth?: number
+    bottomHeight?: number
+    consoleHeight?: number
+  }>({})
+
+  const scheduleSizeUpdate = useCallback((updates: Partial<typeof pendingSizesRef.current>) => {
+    pendingSizesRef.current = { ...pendingSizesRef.current, ...updates }
+    if (rafRef.current !== null) return
+    rafRef.current = window.requestAnimationFrame(() => {
+      const pending = pendingSizesRef.current
+      pendingSizesRef.current = {}
+      if (pending.editorWidth !== undefined) setEditorWidth(pending.editorWidth)
+      if (pending.settingsWidth !== undefined) setSettingsWidth(pending.settingsWidth)
+      if (pending.bottomHeight !== undefined) setBottomHeight(pending.bottomHeight)
+      if (pending.consoleHeight !== undefined) setConsoleHeight(pending.consoleHeight)
+      rafRef.current = null
+    })
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current)
+      }
+    }
+  }, [])
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isDraggingEditor.current) {
-      setEditorWidth(Math.max(300, Math.min(600, e.clientX)))
+      scheduleSizeUpdate({ editorWidth: Math.max(300, Math.min(600, e.clientX)) })
     }
     if (isDraggingSettings.current) {
       const editorPanel = document.getElementById('editor-panel')
       if (editorPanel) {
         const editorRight = editorPanel.getBoundingClientRect().right + 3
-        setSettingsWidth(Math.max(280, Math.min(450, e.clientX - editorRight)))
+        scheduleSizeUpdate({
+          settingsWidth: Math.max(280, Math.min(450, e.clientX - editorRight)),
+        })
       }
     }
     if (isDraggingBottom.current) {
       const newHeight = window.innerHeight - e.clientY - 44
-      setBottomHeight(Math.max(400, Math.min(600, newHeight)))
+      scheduleSizeUpdate({ bottomHeight: Math.max(400, Math.min(600, newHeight)) })
     }
     if (isDraggingConsole.current) {
       const editorPanel = document.getElementById('editor-panel')
       if (editorPanel) {
         const newHeight = editorPanel.getBoundingClientRect().bottom - e.clientY
-        setConsoleHeight(Math.max(100, Math.min(300, newHeight)))
+        scheduleSizeUpdate({ consoleHeight: Math.max(100, Math.min(300, newHeight)) })
       }
     }
-  }, [])
+  }, [scheduleSizeUpdate])
 
   const handleMouseUp = useCallback(() => {
     isDraggingEditor.current = false

@@ -159,7 +159,7 @@ export default function StrategyReportPanel() {
   }
 
   const buildTradeKey = (trade: (typeof trades)[number], index: number) => {
-    if (trade.id) return `id:${trade.id}`
+    if (trade.id) return `id:${trade.id}:${index}`
     return [
       trade.entryTime,
       trade.exitTime,

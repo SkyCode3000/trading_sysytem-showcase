@@ -802,7 +802,8 @@ export const api = {
     range?: { from: number; to: number },
     inputs?: Record<string, unknown>,
     engine?: 'cpu' | 'gpu' | 'auto',
-    strategySettings?: Record<string, unknown>
+    strategySettings?: Record<string, unknown>,
+    bars?: BarData[]
   ): Promise<BacktestResponse> {
     const res = await client.post<BacktestResponse>('/v1/backtest', {
       ir_id: irId,
@@ -812,6 +813,7 @@ export const api = {
       inputs,
       engine,
       strategy_settings: strategySettings,
+      bars,
     })
     return res.data
   },
