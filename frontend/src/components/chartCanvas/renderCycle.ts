@@ -1,9 +1,4 @@
-import type {
-  IChartApi,
-  ISeriesApi,
-  ISeriesMarkersPluginApi,
-  Time,
-} from 'lightweight-charts'
+import type { IChartApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
 import type { MutableRefObject } from 'react'
 import type { ScriptMetadata } from '../../lib/api'
 import type { OhlcvBar, PlotStyle, StyleSettings } from '../../store/appStore'
@@ -21,16 +16,15 @@ import {
   type LogicalRange,
 } from './range'
 import type { ChartPriceRanges, ChartViewRange } from './types'
+import type { AnySeriesApi } from './seriesTypes'
 
 export type ChartRenderRefs = {
-  seriesRef: MutableRefObject<ISeriesApi<any, any, any>[]>
+  seriesRef: MutableRefObject<AnySeriesApi[]>
   markersRef: MutableRefObject<ISeriesMarkersPluginApi<Time> | null>
-  primitivesRef: MutableRefObject<
-    Array<{ series: ISeriesApi<any, any, any>; primitive: ChartPrimitive }>
-  >
+  primitivesRef: MutableRefObject<Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>>
   structureRef: MutableRefObject<ChartStructure | null>
   structureKeyRef: MutableRefObject<string | null>
-  priceLinesRef: MutableRefObject<Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>>
+  priceLinesRef: MutableRefObject<Array<{ series: AnySeriesApi; line: PriceLineHandle }>>
   persistedRangeRef: MutableRefObject<LogicalRange | null>
   persistedPriceRangesRef: MutableRefObject<ChartPriceRanges | null>
   persistedIndicatorPaneIndexRef: MutableRefObject<number | null>

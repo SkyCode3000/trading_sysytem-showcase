@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import ChartCanvas from './ChartCanvas'
 import { useAppStore } from '../store/appStore'
@@ -7,6 +8,8 @@ import type { OhlcvBar } from '../store/appStore'
 import { DEFAULT_STYLE_SETTINGS } from '../store/appStore'
 import { formatPriceValue, resolveMainPriceFormat, type SeriesPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
+import TimeframeSelector from './TimeframeSelector'
+import Modal from './ui/Modal'
 
 type HistoryRequest = {
   earliestTime: number
@@ -35,7 +38,93 @@ const mergeBarsWithShift = (existing: OhlcvBar[], incoming: OhlcvBar[]) => {
   return { merged, shift: fallbackShift }
 }
 
-export default function ChartPanel() {
+type SymbolSearchModalProps = {
+  open: boolean
+  symbols: string[]
+  activeSymbol: string
+  onSelect: (symbol: string) => void
+  onClose: () => void
+}
+
+const SymbolSearchModal = ({
+  open,
+  symbols,
+  activeSymbol,
+  onSelect,
+  onClose,
+}: SymbolSearchModalProps) => {
+  const [query, setQuery] = useState('')
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  const normalizedQuery = query.trim().toLowerCase()
+  const filtered = useMemo(() => {
+    if (!normalizedQuery) return symbols
+    return symbols.filter((item) => item.toLowerCase().includes(normalizedQuery))
+  }, [symbols, normalizedQuery])
+
+  if (!open) return null
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      ariaLabel="Symbol search"
+      panelClassName="w-[520px] max-w-[90vw] p-4"
+    >
+      <div className="flex items-center gap-2 border border-[hsl(var(--panel-border))] rounded-md px-3 py-2 bg-background/70">
+        <Search size={16} className="text-muted-foreground" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search symbol"
+          className="w-full bg-transparent text-sm text-foreground outline-none"
+          aria-label="Search symbol"
+        />
+      </div>
+      <div className="mt-3 max-h-72 overflow-y-auto rounded-md border border-[hsl(var(--panel-border))]">
+        {filtered.length === 0 ? (
+          <div className="px-3 py-4 text-sm text-muted-foreground">No matches.</div>
+        ) : (
+          filtered.slice(0, 200).map((item) => {
+            const isActive = item === activeSymbol
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onSelect(item)}
+                className={`w-full text-left px-3 py-2 text-sm ${
+                  isActive
+                    ? 'bg-primary text-primary-foreground'
+                    : 'hover:bg-secondary/70 text-foreground'
+                }`}
+              >
+                {item}
+              </button>
+            )
+          })
+        )}
+      </div>
+      <div className="mt-3 text-xs text-muted-foreground">
+        {symbols.length} symbols indexed
+      </div>
+    </Modal>
+  )
+}
+
+type ChartPanelProps = {
+  showToolbar?: boolean
+}
+
+export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   const {
     bars,
     result,
@@ -43,6 +132,8 @@ export default function ChartPanel() {
     symbol,
     timeframe,
     setBars,
+    setSymbol,
+    setTimeframe,
     marketSyminfo,
     realtimeSessionId,
     applyRealtimeSnapshot,
@@ -61,6 +152,8 @@ export default function ChartPanel() {
       symbol: state.symbol,
       timeframe: state.timeframe,
       setBars: state.setBars,
+      setSymbol: state.setSymbol,
+      setTimeframe: state.setTimeframe,
       marketSyminfo: state.marketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
@@ -74,6 +167,13 @@ export default function ChartPanel() {
     }),
     shallow
   )
+  const [symbolOptions, setSymbolOptions] = useState<string[]>([
+    'BTCUSDT',
+    'ETHUSDT',
+    'BNBUSDT',
+    'SOLUSDT',
+  ])
+  const [showSymbolModal, setShowSymbolModal] = useState(false)
 
   const effectiveStyleSettings = styleSettings || DEFAULT_STYLE_SETTINGS
   const syminfo = useMemo(
@@ -145,6 +245,21 @@ export default function ChartPanel() {
     return () => window.clearTimeout(timer)
   }, [chartViewRange, setChartViewRange])
 
+  useEffect(() => {
+    api
+      .getSymbols()
+      .then((res) => {
+        if (res.symbols && res.symbols.length > 0) {
+          const next = res.symbols.slice(0, 500)
+          setSymbolOptions(next)
+          if (!next.includes(symbol)) {
+            setSymbol(next[0])
+          }
+        }
+      })
+      .catch(() => {})
+  }, [setSymbol, symbol])
+
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest) => {
       const endTime = earliestTime - 1
@@ -184,6 +299,21 @@ export default function ChartPanel() {
 
   return (
     <div className="relative h-full w-full">
+      {showToolbar && (
+        <div className="absolute left-3 top-2 z-30 flex items-center gap-2 rounded-md border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))]/90 px-2 py-1 shadow-lg">
+          <button
+            type="button"
+            onClick={() => setShowSymbolModal(true)}
+            className="flex items-center gap-2 rounded px-2 py-1 text-xs font-medium text-foreground hover:bg-secondary/80"
+            aria-label="Select symbol"
+          >
+            <span>{symbol}</span>
+            <Search size={12} className="text-muted-foreground" />
+          </button>
+          <div className="w-px h-4 bg-border" />
+          <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+        </div>
+      )}
       <ChartCanvas
         bars={bars}
         result={result}
@@ -198,25 +328,37 @@ export default function ChartPanel() {
         onRequestMoreHistory={handleRequestMoreHistory}
       />
       {showStatusLine && (
-        <div className="absolute left-3 top-2 z-20 max-w-[70%] rounded-[6px] bg-[#111111cc] px-2 py-1 text-[12px] text-[#CFCFCF] shadow-[0_6px_16px_rgba(0,0,0,0.35)]">
+        <div
+          className={`absolute left-3 ${showToolbar ? 'top-12' : 'top-2'} z-20 max-w-[70%] rounded-[6px] bg-background/80 px-2 py-1 text-[12px] text-foreground shadow-[0_6px_16px_hsl(var(--shadow)/0.35)]`}
+        >
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {effectiveStyleSettings.inputsInStatusLine &&
               statusLineInputs.map((item) => (
                 <span key={`input-${item.id}`} className="flex items-center gap-1">
-                  <span className="text-[#9A9A9A]">{item.label}:</span>
+                  <span className="text-muted-foreground">{item.label}:</span>
                   <span>{item.value}</span>
                 </span>
               ))}
             {effectiveStyleSettings.valuesInStatusLine &&
               statusLineValues.map((item) => (
                 <span key={`plot-${item.id}`} className="flex items-center gap-1">
-                  <span className="text-[#9A9A9A]">{item.label}:</span>
+                  <span className="text-muted-foreground">{item.label}:</span>
                   <span>{item.value}</span>
                 </span>
               ))}
           </div>
         </div>
       )}
+      <SymbolSearchModal
+        open={showToolbar && showSymbolModal}
+        symbols={symbolOptions}
+        activeSymbol={symbol}
+        onSelect={(next) => {
+          setSymbol(next)
+          setShowSymbolModal(false)
+        }}
+        onClose={() => setShowSymbolModal(false)}
+      />
     </div>
   )
 }

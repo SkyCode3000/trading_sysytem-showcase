@@ -71,5 +71,5 @@ export const usePendingRangeRestore = ({
       })
       shouldFitRef.current = false
     }
-  }, [barsLength, chartRef, pendingRangeRef, shouldFitRef, applyRangeUpdate])
+  }, [barsLength, chartRef, pendingRangeRef, persistedRangeRef, shouldFitRef, applyRangeUpdate])
 }

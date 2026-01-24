@@ -1,9 +1,9 @@
-import ReactECharts from 'echarts-for-react'
 import { useMemo } from 'react'
 import { useAppStore } from '../store/appStore'
 import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
 import { shallow } from 'zustand/shallow'
+import EquityCurveChart from './EquityCurveChart'
 
 export default function ResultsPanel() {
   const { result, error, engineNotice, bars, marketSyminfo } = useAppStore(
@@ -30,32 +30,6 @@ export default function ResultsPanel() {
     () => (value: number) => formatPriceValue(value, mainPriceFormat),
     [mainPriceFormat]
   )
-  const equityOption = useMemo(() => {
-    if (!equityCurve || equityCurve.length === 0) return null
-    const isUp = equityCurve[equityCurve.length - 1] >= equityCurve[0]
-    return {
-      backgroundColor: 'transparent',
-      animation: false,
-      grid: { left: 40, right: 10, top: 10, bottom: 20 },
-      xAxis: { type: 'category', show: false, data: equityCurve.map((_: number, i: number) => i) },
-      yAxis: {
-        type: 'value',
-        splitLine: { lineStyle: { color: '#2A2E39' } },
-        axisLabel: { fontSize: 10, color: '#B2B5BE' },
-      },
-      series: [
-        {
-          type: 'line',
-          data: equityCurve,
-          smooth: true,
-          lineStyle: { color: isUp ? '#26A69A' : '#EF5350', width: 2 },
-          areaStyle: { color: isUp ? 'rgba(38, 166, 154, 0.15)' : 'rgba(239, 83, 80, 0.15)' },
-          showSymbol: false,
-        },
-      ],
-    }
-  }, [equityCurve])
-
   if (error) {
     return (
       <div className="h-full p-4 bg-destructive/10 text-destructive">
@@ -105,17 +79,23 @@ export default function ResultsPanel() {
         )}
         
         {/* Equity Curve */}
-        {equityOption && (
+        {equityCurve && equityCurve.length > 0 && (
           <div className="mb-4">
             <div className="text-xs text-muted-foreground mb-1">Equity Curve</div>
-            <ReactECharts option={equityOption} style={{ height: 80 }} opts={{ renderer: 'canvas' }} />
+            <EquityCurveChart data={equityCurve} height={80} />
           </div>
         )}
         
         {metrics && (
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div className="text-muted-foreground">Net Profit:</div>
-            <div className={metrics.netProfit >= 0 ? 'text-green-500' : 'text-red-500'}>
+            <div
+              className={
+                metrics.netProfit >= 0
+                  ? 'text-[hsl(var(--tv-green))]'
+                  : 'text-[hsl(var(--tv-red))]'
+              }
+            >
               ${metrics.netProfit.toFixed(2)} ({metrics.netProfitPercent.toFixed(2)}%)
             </div>
             
@@ -129,15 +109,15 @@ export default function ResultsPanel() {
             <div>{metrics.profitFactor.toFixed(2)}</div>
             
             <div className="text-muted-foreground">Max Drawdown:</div>
-            <div className="text-red-500">
+            <div className="text-[hsl(var(--tv-red))]">
               ${metrics.maxDrawdown.toFixed(2)} ({metrics.maxDrawdownPercent.toFixed(2)}%)
             </div>
             
             <div className="text-muted-foreground">Winning:</div>
-            <div className="text-green-500">{metrics.winningTrades}</div>
+            <div className="text-[hsl(var(--tv-green))]">{metrics.winningTrades}</div>
             
             <div className="text-muted-foreground">Losing:</div>
-            <div className="text-red-500">{metrics.losingTrades}</div>
+            <div className="text-[hsl(var(--tv-red))]">{metrics.losingTrades}</div>
           </div>
         )}
       </div>
@@ -164,13 +144,25 @@ export default function ResultsPanel() {
                 {trades.slice(0, 50).map((trade, i) => (
                   <tr key={i} className="border-b border-border/50">
                     <td className="py-1">{trade.id || i}</td>
-                    <td className={trade.direction === 'Long' ? 'text-green-500' : 'text-red-500'}>
+                    <td
+                      className={
+                        trade.direction === 'Long'
+                          ? 'text-[hsl(var(--tv-green))]'
+                          : 'text-[hsl(var(--tv-red))]'
+                      }
+                    >
                       {trade.direction || 'N/A'}
                     </td>
                     <td>${formatPrice(trade.entryPrice || 0)}</td>
                     <td>${formatPrice(trade.exitPrice || 0)}</td>
                     <td>{trade.qty || 0}</td>
-                    <td className={(trade.pnl || 0) >= 0 ? 'text-green-500' : 'text-red-500'}>
+                    <td
+                      className={
+                        (trade.pnl || 0) >= 0
+                          ? 'text-[hsl(var(--tv-green))]'
+                          : 'text-[hsl(var(--tv-red))]'
+                      }
+                    >
                       ${(trade.pnl || 0).toFixed(2)}
                     </td>
                   </tr>

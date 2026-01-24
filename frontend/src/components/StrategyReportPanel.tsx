@@ -1,10 +1,10 @@
 ﻿import { useCallback, useMemo, useState } from 'react'
-import ReactECharts from 'echarts-for-react'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
-import { Calendar, ChevronDown, Crosshair, Download, Info } from 'lucide-react'
+import { Calendar, Crosshair, Download, Info } from 'lucide-react'
 import { mergeSyminfo } from '../lib/syminfo'
 import type { OhlcvBar } from '../store/appStore'
+import EquityCurveChart from './EquityCurveChart'
 
 export default function StrategyReportPanel() {
   const [activeTab, setActiveTab] = useState<'report' | 'trading'>('report')
@@ -12,7 +12,6 @@ export default function StrategyReportPanel() {
 
   const {
     result,
-    currentStrategy,
     bars,
     marketSyminfo,
     strategyProperties,
@@ -20,7 +19,6 @@ export default function StrategyReportPanel() {
   } = useAppStore(
     (state) => ({
       result: state.result,
-      currentStrategy: state.currentStrategy,
       bars: state.bars,
       marketSyminfo: state.marketSyminfo,
       strategyProperties: state.strategyProperties,
@@ -30,7 +28,7 @@ export default function StrategyReportPanel() {
   )
 
   const metrics = result?.metrics
-  const trades = result?.trades || []
+  const trades = useMemo(() => result?.trades ?? [], [result?.trades])
   const equityCurve = result?.equityCurve
   const syminfo = useMemo(
     () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
@@ -38,51 +36,6 @@ export default function StrategyReportPanel() {
   )
   const currency = syminfo?.currency || 'USD'
   const initialCapital = strategyProperties?.initialCapital ?? 0
-
-  const equityOption = useMemo(() => {
-    if (!equityCurve || equityCurve.length === 0) return null
-    const isUp = equityCurve[equityCurve.length - 1] >= equityCurve[0]
-    return {
-      backgroundColor: 'transparent',
-      animation: false,
-      grid: { left: 50, right: 20, top: 20, bottom: 30 },
-      xAxis: {
-        type: 'category',
-        show: true,
-        data: equityCurve.map((_: number, i: number) => i),
-        axisLine: { lineStyle: { color: '#2A2E39' } },
-        axisLabel: { show: false },
-      },
-      yAxis: {
-        type: 'value',
-        splitLine: { lineStyle: { color: '#2A2E39' } },
-        axisLine: { show: false },
-        axisLabel: { fontSize: 10, color: '#787B86' },
-      },
-      series: [
-        {
-          type: 'line',
-          data: equityCurve,
-          smooth: false,
-          lineStyle: { color: isUp ? '#26A69A' : '#EF5350', width: 1.5 },
-          areaStyle: {
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: isUp ? 'rgba(38, 166, 154, 0.3)' : 'rgba(239, 83, 80, 0.3)' },
-                { offset: 1, color: isUp ? 'rgba(38, 166, 154, 0.05)' : 'rgba(239, 83, 80, 0.05)' },
-              ],
-            },
-          },
-          showSymbol: false,
-        },
-      ],
-    }
-  }, [equityCurve])
 
   const formatNumber = (num: number, decimals = 2) => {
     if (!Number.isFinite(num)) return '--'
@@ -106,11 +59,11 @@ export default function StrategyReportPanel() {
     return `${sign}${num.toFixed(2)}%`
   }
 
-  const normalizeTimeMs = (value?: number) => {
+  const normalizeTimeMs = useCallback((value?: number) => {
     if (!Number.isFinite(value) || (value ?? 0) <= 0) return null
     const num = Number(value)
     return num < 1_000_000_000_000 ? num * 1000 : num
-  }
+  }, [])
 
   const formatDateTime = (time?: number) => {
     const ms = normalizeTimeMs(time)
@@ -126,7 +79,7 @@ export default function StrategyReportPanel() {
     }).format(date)
   }
 
-  const formatDateOnly = (time?: number) => {
+  const formatDateOnly = useCallback((time?: number) => {
     const ms = normalizeTimeMs(time)
     if (!ms) return '--'
     const date = new Date(ms)
@@ -135,9 +88,9 @@ export default function StrategyReportPanel() {
       day: 'numeric',
       year: 'numeric',
     }).format(date)
-  }
+  }, [normalizeTimeMs])
 
-  const findBarIndexByTime = (series: OhlcvBar[], time?: number | null) => {
+  const findBarIndexByTime = useCallback((series: OhlcvBar[], time?: number | null) => {
     if (!series.length || !Number.isFinite(time)) return null
     const target = Number(time)
     const first = series[0].time
@@ -156,9 +109,9 @@ export default function StrategyReportPanel() {
       }
     }
     return Math.max(0, Math.min(series.length - 1, hi))
-  }
+  }, [])
 
-  const buildTradeKey = (trade: (typeof trades)[number], index: number) => {
+  const buildTradeKey = useCallback((trade: (typeof trades)[number], index: number) => {
     if (trade.id) return `id:${trade.id}:${index}`
     return [
       trade.entryTime,
@@ -169,7 +122,7 @@ export default function StrategyReportPanel() {
       trade.qty,
       index,
     ].join(':')
-  }
+  }, [])
 
   const tradeRows = useMemo(() => {
     if (trades.length === 0) return []
@@ -201,7 +154,7 @@ export default function StrategyReportPanel() {
       ...item,
       cumulativePnl: cumulativeByKey.get(item.key) ?? 0,
     }))
-  }, [trades, bars])
+  }, [trades, bars, buildTradeKey, findBarIndexByTime, normalizeTimeMs])
 
   const sortedTradeRows = useMemo(() => {
     return tradeRows.slice().sort((a, b) => b.sortTime - a.sortTime)
@@ -212,7 +165,7 @@ export default function StrategyReportPanel() {
     const lastTime = bars[bars.length - 1]?.time
     if (!firstTime || !lastTime) return '--'
     return `${formatDateOnly(firstTime)} - ${formatDateOnly(lastTime)}`
-  }, [bars])
+  }, [bars, formatDateOnly])
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
@@ -254,14 +207,14 @@ export default function StrategyReportPanel() {
   )
 
   return (
-    <div className="h-full flex flex-col bg-[#0D0E12]">
-      <div className="flex items-center border-b border-[#1E222D] px-2 bg-[#131722]">
+    <div className="h-full flex flex-col bg-[hsl(var(--background))]">
+      <div className="flex items-center border-b border-[hsl(var(--panel-border))] px-2 bg-[hsl(var(--panel-bg))]">
         <button
           onClick={() => setActiveTab('report')}
           className={`px-3 py-2 text-xs font-medium border-b-2 -mb-px ${
             activeTab === 'report'
-              ? 'text-[#D1D4DC] border-[#2962FF]'
-              : 'text-[#787B86] border-transparent hover:text-[#D1D4DC]'
+              ? 'text-foreground border-primary'
+              : 'text-muted-foreground border-transparent hover:text-foreground'
           }`}
         >
           Strategy Report
@@ -270,8 +223,8 @@ export default function StrategyReportPanel() {
           onClick={() => setActiveTab('trading')}
           className={`px-3 py-2 text-xs font-medium border-b-2 -mb-px ${
             activeTab === 'trading'
-              ? 'text-[#D1D4DC] border-[#2962FF]'
-              : 'text-[#787B86] border-transparent hover:text-[#D1D4DC]'
+              ? 'text-foreground border-primary'
+              : 'text-muted-foreground border-transparent hover:text-foreground'
           }`}
         >
           Trading Panel
@@ -280,25 +233,25 @@ export default function StrategyReportPanel() {
 
       {activeTab === 'report' && (
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="flex items-center gap-4 px-3 py-1.5 border-b border-[#1E222D] bg-[#0D0E12]">
-            <div className="ml-auto flex items-center gap-3 text-xs text-[#787B86]">
+          <div className="flex items-center gap-4 px-3 py-1.5 border-b border-border bg-[hsl(var(--background))]">
+            <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <Calendar size={14} />
                 <span>{rangeLabel}</span>
               </div>
-              <button className="h-7 w-7 rounded border border-[#2A2E39] text-[#787B86] hover:text-[#D1D4DC]">
+              <button className="h-7 w-7 rounded border border-border text-muted-foreground hover:text-foreground">
                 <Download size={14} className="mx-auto" />
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 px-3 py-1 border-b border-[#1E222D] bg-[#0D0E12]">
+          <div className="flex items-center gap-1 px-3 py-1 border-b border-border bg-[hsl(var(--background))]">
             <button
               onClick={() => setSubTab('metrics')}
               className={`px-2.5 py-1 text-xs rounded ${
                 subTab === 'metrics'
-                  ? 'bg-[#2A2E39] text-[#D1D4DC]'
-                  : 'text-[#787B86] hover:text-[#D1D4DC]'
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Metrics
@@ -307,8 +260,8 @@ export default function StrategyReportPanel() {
               onClick={() => setSubTab('trades')}
               className={`px-2.5 py-1 text-xs rounded ${
                 subTab === 'trades'
-                  ? 'bg-[#2A2E39] text-[#D1D4DC]'
-                  : 'text-[#787B86] hover:text-[#D1D4DC]'
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               List of trades
@@ -317,7 +270,7 @@ export default function StrategyReportPanel() {
 
           {subTab === 'metrics' && (
             <div className="flex-1 flex min-h-0 overflow-hidden">
-              <div className="flex items-start gap-4 p-2 border-r border-[#1E222D]">
+              <div className="flex items-start gap-4 p-2 border-r border-border">
                 <MetricCard
                   label="Total P&L"
                   value={metrics ? `${formatNumber(metrics.netProfit)} ${currency}` : '--'}
@@ -347,17 +300,13 @@ export default function StrategyReportPanel() {
               </div>
 
               <div className="flex-1 flex flex-col min-w-0 p-2">
-                <div className="text-xs text-[#787B86] mb-1">Equity chart</div>
-                {equityOption ? (
+                <div className="text-xs text-muted-foreground mb-1">Equity chart</div>
+                {equityCurve && equityCurve.length > 0 ? (
                   <div className="flex-1 min-h-0">
-                    <ReactECharts
-                      option={equityOption}
-                      style={{ height: '100%', width: '100%' }}
-                      opts={{ renderer: 'canvas' }}
-                    />
+                    <EquityCurveChart data={equityCurve} className="h-full" />
                   </div>
                 ) : (
-                  <div className="flex-1 flex items-center justify-center text-[#787B86] text-xs">
+                  <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
                     Run backtest to see equity chart
                   </div>
                 )}
@@ -368,7 +317,7 @@ export default function StrategyReportPanel() {
           {subTab === 'trades' && (
             <div className="flex-1 min-h-0 flex flex-col">
               {trades.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-[#787B86] text-xs">
+                <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
                   No trades recorded
                 </div>
               ) : (
@@ -389,7 +338,7 @@ export default function StrategyReportPanel() {
                         <col className="w-[170px]" />
                       </colgroup>
                       <thead>
-                        <tr className="text-left text-[#787B86] border-b border-[#1E222D]">
+                        <tr className="text-left text-muted-foreground border-b border-border">
                           <th className="py-2 font-normal">Trade #</th>
                           <th className="py-2 font-normal" />
                           <th className="py-2 font-normal">Type</th>
@@ -475,11 +424,17 @@ export default function StrategyReportPanel() {
 
                         return (
                           <tbody key={item.key} className="group">
-                        <tr className="border-t border-[#1E222D] text-[#D1D4DC] group">
-                          <td rowSpan={2} className="align-top pt-3 text-[#D1D4DC]">
+                        <tr className="border-t border-border text-foreground group">
+                          <td rowSpan={2} className="align-top pt-3 text-foreground">
                             <div className="flex flex-col gap-1">
                               <span className="text-sm">{tradeNumber}</span>
-                              <span className={isLong ? 'text-[#1DBB8A]' : 'text-[#EF5350]'}>
+                              <span
+                                className={
+                                  isLong
+                                    ? 'text-[hsl(var(--tv-green))]'
+                                    : 'text-[hsl(var(--tv-red))]'
+                                }
+                              >
                                 {direction}
                               </span>
                             </div>
@@ -488,45 +443,53 @@ export default function StrategyReportPanel() {
                             <button
                               type="button"
                               aria-label="Show exit on chart"
-                              className="h-6 w-6 rounded-full border border-[#2A2E39] text-[#787B86] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#D1D4DC]"
+                              className="h-6 w-6 rounded-full border border-border text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground"
                               onClick={() => handleFocusTrade(null, exitIndex)}
                             >
                               <Crosshair size={14} className="mx-auto" />
                             </button>
                           </td>
-                          <td className="pt-3 text-[#D1D4DC]">Exit</td>
+                          <td className="pt-3 text-foreground">Exit</td>
                           <td className="pt-3">{formatDateTime(trade.exitTime)}</td>
-                          <td className="pt-3 text-[#D1D4DC]">Close entry(s) order...</td>
+                          <td className="pt-3 text-foreground">Close entry(s) order...</td>
                           <td className="pt-3">
-                            <span className="text-[#D1D4DC]">{formatNumber(exitPrice)}</span>
-                            <span className="ml-1 text-[10px] text-[#787B86]">{currency}</span>
+                            <span className="text-foreground">{formatNumber(exitPrice)}</span>
+                            <span className="ml-1 text-[10px] text-muted-foreground">
+                              {currency}
+                            </span>
                           </td>
                           <td rowSpan={2} className="align-top pt-3">
                             <div className="flex flex-col gap-1">
-                              <span className="text-[#D1D4DC]">
+                              <span className="text-foreground">
                                 {Number.isFinite(trade.qty) ? formatNumber(trade.qty, 0) : '--'}
                               </span>
-                              <span className="text-[11px] text-[#787B86]">
+                              <span className="text-[11px] text-muted-foreground">
                                 {formatCompact(positionValue)} {currency}
                               </span>
                             </div>
                           </td>
                           <td rowSpan={2} className="align-top pt-3">
                             <div className="flex flex-col gap-1">
-                              <span className={pnl >= 0 ? 'text-[#1DBB8A]' : 'text-[#EF5350]'}>
+                              <span
+                                className={
+                                  pnl >= 0
+                                    ? 'text-[hsl(var(--tv-green))]'
+                                    : 'text-[hsl(var(--tv-red))]'
+                                }
+                              >
                                 {formatNumber(pnl)} {currency}
                               </span>
-                              <span className="text-[11px] text-[#787B86]">
+                              <span className="text-[11px] text-muted-foreground">
                                 {formatPercent(pnlPercent)}
                               </span>
                             </div>
                           </td>
                           <td rowSpan={2} className="align-top pt-3">
                             <div className="flex flex-col gap-1">
-                              <span className="text-[#D1D4DC]">
+                              <span className="text-foreground">
                                 {mfe === null ? '--' : `${formatNumber(mfe)} ${currency}`}
                               </span>
-                              <span className="text-[11px] text-[#787B86]">
+                              <span className="text-[11px] text-muted-foreground">
                                 {mfe === null || entryPrice <= 0
                                   ? '--'
                                   : `${((mfe / entryPrice) * 100).toFixed(2)}%`}
@@ -535,10 +498,10 @@ export default function StrategyReportPanel() {
                           </td>
                           <td rowSpan={2} className="align-top pt-3">
                             <div className="flex flex-col gap-1">
-                              <span className="text-[#D1D4DC]">
+                              <span className="text-foreground">
                                 {mae === null ? '--' : `-${formatNumber(mae)} ${currency}`}
                               </span>
-                              <span className="text-[11px] text-[#787B86]">
+                              <span className="text-[11px] text-muted-foreground">
                                 {mae === null || entryPrice <= 0
                                   ? '--'
                                   : `-${((mae / entryPrice) * 100).toFixed(2)}%`}
@@ -547,32 +510,34 @@ export default function StrategyReportPanel() {
                           </td>
                           <td rowSpan={2} className="align-top pt-3">
                             <div className="flex flex-col gap-1">
-                              <span className="text-[#D1D4DC]">
+                              <span className="text-foreground">
                                 {formatNumber(cumulative)} {currency}
                               </span>
-                              <span className="text-[11px] text-[#787B86]">
+                              <span className="text-[11px] text-muted-foreground">
                                 {formatPercent(cumulativePercent)}
                               </span>
                             </div>
                           </td>
                         </tr>
-                        <tr className="text-[#D1D4DC] group">
+                        <tr className="text-foreground group">
                           <td className="pb-3">
                             <button
                               type="button"
                               aria-label="Show entry on chart"
-                              className="h-6 w-6 rounded-full border border-[#2A2E39] text-[#787B86] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[#D1D4DC]"
+                              className="h-6 w-6 rounded-full border border-border text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground"
                               onClick={() => handleFocusTrade(entryIndex, null)}
                             >
                               <Crosshair size={14} className="mx-auto" />
                             </button>
                           </td>
-                          <td className="pb-3 text-[#D1D4DC]">Entry</td>
+                          <td className="pb-3 text-foreground">Entry</td>
                           <td className="pb-3">{formatDateTime(trade.entryTime)}</td>
-                          <td className="pb-3 text-[#D1D4DC]">{direction}</td>
+                          <td className="pb-3 text-foreground">{direction}</td>
                           <td className="pb-3">
-                            <span className="text-[#D1D4DC]">{formatNumber(entryPrice)}</span>
-                            <span className="ml-1 text-[10px] text-[#787B86]">{currency}</span>
+                            <span className="text-foreground">{formatNumber(entryPrice)}</span>
+                            <span className="ml-1 text-[10px] text-muted-foreground">
+                              {currency}
+                            </span>
                           </td>
                         </tr>
                           </tbody>
@@ -588,7 +553,7 @@ export default function StrategyReportPanel() {
       )}
 
       {activeTab === 'trading' && (
-        <div className="flex-1 flex items-center justify-center text-[#787B86] text-xs">
+        <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
           Trading Panel - Coming Soon
         </div>
       )}
@@ -606,14 +571,14 @@ interface MetricCardProps {
 function MetricCard({ label, value, subValue, isPositive }: MetricCardProps) {
   const valueColor =
     isPositive === undefined
-      ? 'text-[#D1D4DC]'
+      ? 'text-foreground'
       : isPositive
-        ? 'text-[#26A69A]'
-        : 'text-[#EF5350]'
+        ? 'text-[hsl(var(--tv-green))]'
+        : 'text-[hsl(var(--tv-red))]'
 
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1 text-[#787B86] text-xs">
+      <div className="flex items-center gap-1 text-muted-foreground text-xs">
         {label}
         <Info size={12} className="opacity-50" />
       </div>

@@ -1,4 +1,5 @@
 ﻿import { Crosshair, PenTool, Ruler, Type, RectangleHorizontal, Settings } from 'lucide-react'
+import IconButton from './ui/IconButton'
 
 const TOOLS = [
   { id: 'crosshair', icon: Crosshair, label: 'Crosshair' },
@@ -14,24 +15,22 @@ export default function LeftToolbar() {
       {TOOLS.map((tool) => {
         const Icon = tool.icon
         return (
-          <button
+          <IconButton
             key={tool.id}
-            className="h-9 w-9 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
+            className="h-9 w-9 flex items-center justify-center"
+            icon={<Icon size={16} />}
             title={tool.label}
             aria-label={tool.label}
-          >
-            <Icon size={16} />
-          </button>
+          />
         )
       })}
       <div className="flex-1" />
-      <button
-        className="h-9 w-9 flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
+      <IconButton
+        className="h-9 w-9 flex items-center justify-center"
+        icon={<Settings size={16} />}
         title="Settings"
         aria-label="Settings"
-      >
-        <Settings size={16} />
-      </button>
+      />
     </div>
   )
 }

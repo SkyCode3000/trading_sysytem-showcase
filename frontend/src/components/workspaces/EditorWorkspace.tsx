@@ -4,6 +4,22 @@ import EditorPanel from '../EditorPanel'
 import StrategyReportPanel from '../StrategyReportPanel'
 import ConsolePanel from '../ConsolePanel'
 import StrategySettingsPanel from '../StrategySettingsPanel'
+import { cn } from '../../lib/cn'
+
+type ResizeHandleProps = {
+  direction: 'row' | 'col'
+  onMouseDown: () => void
+}
+
+const ResizeHandle = ({ direction, onMouseDown }: ResizeHandleProps) => (
+  <div
+    className={cn(
+      direction === 'row' ? 'h-[3px] cursor-row-resize' : 'w-[3px] cursor-col-resize',
+      'bg-[hsl(var(--panel-border))] hover:bg-primary flex-shrink-0'
+    )}
+    onMouseDown={onMouseDown}
+  />
+)
 
 export default function EditorWorkspace() {
   const [editorWidth, setEditorWidth] = useState(420)
@@ -93,35 +109,27 @@ export default function EditorWorkspace() {
   }, [handleMouseMove, handleMouseUp])
 
   return (
-    <main className="flex-1 flex overflow-hidden bg-[#0A0B0D]">
+    <main className="flex-1 flex overflow-hidden bg-[hsl(var(--chart-bg))]">
       {/* Left: Editor + Console */}
       <div 
         id="editor-panel"
         style={{ width: editorWidth }} 
-        className="flex-shrink-0 flex flex-col bg-[#131722]"
+        className="flex-shrink-0 flex flex-col bg-[hsl(var(--panel-bg))]"
       >
         {/* Pine Editor */}
         <div className="flex-1 min-h-0 overflow-hidden">
           <EditorPanel />
         </div>
         
-        {/* Resize handle for console */}
-        <div
-          className="h-[3px] bg-[#1E222D] hover:bg-[#2962FF] cursor-row-resize flex-shrink-0"
-          onMouseDown={() => startDrag('console')}
-        />
+        <ResizeHandle direction="row" onMouseDown={() => startDrag('console')} />
         
         {/* Console at bottom of editor panel */}
-        <div style={{ height: consoleHeight }} className="flex-shrink-0 bg-[#131722]">
+        <div style={{ height: consoleHeight }} className="flex-shrink-0 bg-[hsl(var(--panel-bg))]">
           <ConsolePanel />
         </div>
       </div>
 
-      {/* Resize handle between editor and settings */}
-      <div
-        className="w-[3px] bg-[#1E222D] hover:bg-[#2962FF] cursor-col-resize flex-shrink-0"
-        onMouseDown={() => startDrag('editor')}
-      />
+      <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
 
       {/* Center: Strategy Settings Panel */}
       <div
@@ -131,27 +139,19 @@ export default function EditorWorkspace() {
         <StrategySettingsPanel />
       </div>
 
-      {/* Resize handle between settings and chart */}
-      <div
-        className="w-[3px] bg-[#1E222D] hover:bg-[#2962FF] cursor-col-resize flex-shrink-0"
-        onMouseDown={() => startDrag('settings')}
-      />
+      <ResizeHandle direction="col" onMouseDown={() => startDrag('settings')} />
 
       {/* Right: Chart area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Chart */}
-        <div className="flex-1 min-h-0 bg-[#0A0B0D]">
-          <ChartPanel />
+        <div className="flex-1 min-h-0 bg-[hsl(var(--chart-bg))]">
+          <ChartPanel showToolbar />
         </div>
         
-        {/* Resize handle for bottom panel */}
-        <div
-          className="h-[3px] bg-[#1E222D] hover:bg-[#2962FF] cursor-row-resize flex-shrink-0"
-          onMouseDown={() => startDrag('bottom')}
-        />
+        <ResizeHandle direction="row" onMouseDown={() => startDrag('bottom')} />
         
         {/* Bottom: Strategy Report */}
-        <div style={{ height: bottomHeight }} className="flex-shrink-0 bg-[#131722]">
+        <div style={{ height: bottomHeight }} className="flex-shrink-0 bg-[hsl(var(--panel-bg))]">
           <StrategyReportPanel />
         </div>
       </div>

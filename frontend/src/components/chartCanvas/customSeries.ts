@@ -19,9 +19,9 @@ export type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' |
 
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, FillBandData>[] = []
-  private color = 'rgba(0, 0, 0, 0.2)'
+  private color = withAlpha(TV_THEME.textStrong, 0.2)
   private fillMode: 'solid' | 'gradient' = 'solid'
-  private transparentColor = 'rgba(0, 0, 0, 0)'
+  private transparentColor = withAlpha(TV_THEME.textStrong, 0)
 
   update(
     bars: readonly CustomBarItemData<Time, FillBandData>[],
@@ -116,7 +116,7 @@ export class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, F
     data: PaneRendererCustomData<Time, FillBandData>,
     seriesOptions: FillBandSeriesOptions
   ) {
-    const fillColor = seriesOptions.color ?? 'rgba(0, 0, 0, 0.2)'
+    const fillColor = seriesOptions.color ?? withAlpha(TV_THEME.textStrong, 0.2)
     const fillMode = seriesOptions.fillMode ?? 'solid'
     this.rendererInstance.update(data.bars, fillColor, fillMode)
   }

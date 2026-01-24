@@ -3,7 +3,6 @@ import {
   type IChartApi,
   type IPrimitivePaneRenderer,
   type IPrimitivePaneView,
-  type ISeriesApi,
   type ISeriesPrimitiveBase,
   type SeriesAttachedParameter,
   type Time,
@@ -11,6 +10,7 @@ import {
 import { TV_THEME } from '../../chart/theme'
 import { toTimestamp } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
+import type { AnySeriesApi } from './seriesTypes'
 
 type TimeGridLinesData = {
   xs: number[]
@@ -156,7 +156,7 @@ class PriceGridLinesView implements IPrimitivePaneView {
 
 export class PriceGridLinesPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParameter<Time>> {
   private chart: IChartApi | null = null
-  private series: ISeriesApi<any, any, any> | null = null
+  private series: AnySeriesApi | null = null
   private requestUpdate?: () => void
   private prices: number[]
   private readonly renderer = new PriceGridLinesRenderer()
@@ -168,7 +168,7 @@ export class PriceGridLinesPrimitive implements ISeriesPrimitiveBase<SeriesAttac
 
   attached(param: SeriesAttachedParameter<Time>): void {
     this.chart = param.chart as IChartApi
-    this.series = param.series as ISeriesApi<any, any, any>
+    this.series = param.series as AnySeriesApi
     this.requestUpdate = param.requestUpdate
     this.recalculate()
   }

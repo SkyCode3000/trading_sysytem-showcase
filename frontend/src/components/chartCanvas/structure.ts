@@ -4,7 +4,6 @@ import {
   HistogramSeries,
   LineSeries,
   type IChartApi,
-  type ISeriesApi,
 } from 'lightweight-charts'
 import type { ScriptMetadata } from '../../lib/api'
 import { TV_THEME } from '../../chart/theme'
@@ -33,26 +32,27 @@ import {
   resolvePlotPriceFormat,
   type SeriesPriceFormat,
 } from './priceFormat'
+import type { AnySeriesApi } from './seriesTypes'
 
 export type PlotSeriesState =
-  | { kind: 'histogram'; series: ISeriesApi<any, any, any> }
+  | { kind: 'histogram'; series: AnySeriesApi }
   | {
       kind: 'area'
-      fillSeries: ISeriesApi<any, any, any>
-      lineSeries: ISeriesApi<any, any, any>
+      fillSeries: AnySeriesApi
+      lineSeries: AnySeriesApi
     }
-  | { kind: 'line'; series: ISeriesApi<any, any, any> }
+  | { kind: 'line'; series: AnySeriesApi }
 
 export type ChartStructure = {
-  candleSeries: ISeriesApi<any, any, any>
-  volumeSeries: ISeriesApi<any, any, any> | null
-  indicatorSeries: ISeriesApi<any, any, any> | null
+  candleSeries: AnySeriesApi
+  volumeSeries: AnySeriesApi | null
+  indicatorSeries: AnySeriesApi | null
   indicatorPaneIndex: number
   volumePaneIndex: number | null
   plotSeries: Map<string, PlotSeriesState>
-  plotBars: Map<string, ISeriesApi<any, any, any>>
-  plotCandles: Map<string, ISeriesApi<any, any, any>>
-  fillSeries: Map<string, ISeriesApi<any, any, any>>
+  plotBars: Map<string, AnySeriesApi>
+  plotCandles: Map<string, AnySeriesApi>
+  fillSeries: Map<string, AnySeriesApi>
 }
 
 type BuildChartStructureInput = {
@@ -68,7 +68,7 @@ type BuildChartStructureInput = {
 
 type BuildChartStructureResult = {
   structure: ChartStructure
-  series: ISeriesApi<any, any, any>[]
+  series: AnySeriesApi[]
 }
 
 export const buildChartStructure = ({
@@ -105,7 +105,7 @@ export const buildChartStructure = ({
     volumePaneIndex = volumePane.paneIndex()
   }
 
-  const series: ISeriesApi<any, any, any>[] = []
+  const series: AnySeriesApi[] = []
 
   const candleSeries = chart.addSeries(
     CandlestickSeries,
@@ -121,7 +121,7 @@ export const buildChartStructure = ({
   )
   series.push(candleSeries)
 
-  let volumeSeries: ISeriesApi<any, any, any> | null = null
+  let volumeSeries: AnySeriesApi | null = null
   if (volumePaneIndex !== null) {
     volumeSeries = chart.addSeries(
       HistogramSeries,
@@ -138,7 +138,7 @@ export const buildChartStructure = ({
 
   const plotSeries = new Map<string, PlotSeriesState>()
   const plotDefs = safeResult.plotDefinitions || []
-  let indicatorSeries: ISeriesApi<any, any, any> | null = null
+  let indicatorSeries: AnySeriesApi | null = null
 
   plotDefs.forEach((plot, index) => {
     const plotStyle = plotStyles?.[plot.id]
@@ -223,7 +223,7 @@ export const buildChartStructure = ({
     }
   })
 
-  const plotBars = new Map<string, ISeriesApi<any, any, any>>()
+  const plotBars = new Map<string, AnySeriesApi>()
   safeResult.plotBars.forEach((plot) => {
     const seriesApi = chart.addSeries(
       BarSeries,
@@ -237,7 +237,7 @@ export const buildChartStructure = ({
     plotBars.set(plot.id, seriesApi)
   })
 
-  const plotCandles = new Map<string, ISeriesApi<any, any, any>>()
+  const plotCandles = new Map<string, AnySeriesApi>()
   safeResult.plotCandles.forEach((plot) => {
     const seriesApi = chart.addSeries(
       CandlestickSeries,
@@ -251,7 +251,7 @@ export const buildChartStructure = ({
     plotCandles.set(plot.id, seriesApi)
   })
 
-  const fillSeries = new Map<string, ISeriesApi<any, any, any>>()
+  const fillSeries = new Map<string, AnySeriesApi>()
   const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
   safeResult.fills.forEach((fill) => {
     const plot1 = plotDefMap.get(fill.plot1_id)

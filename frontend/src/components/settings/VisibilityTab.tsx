@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_VISIBILITY_SETTINGS, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
@@ -45,23 +45,32 @@ export default function VisibilityTab() {
       ? 'border-[hsl(var(--primary))] bg-[hsl(var(--panel-bg))]'
       : 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'
 
-    const clampValue = (value: number) => Math.max(1, Math.min(maxValue, value))
-    const valueFromClientX = (clientX: number) => {
-      const rect = trackRef.current?.getBoundingClientRect()
-      if (!rect) return range.min
-      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
-      const raw = Math.round(ratio * (maxValue - 1) + 1)
-      return clampValue(raw)
-    }
-    const applyValue = (nextValue: number, target: 'min' | 'max') => {
-      if (target === 'min') {
-        const minValue = Math.min(nextValue, range.max)
-        setVisibilitySetting(settingKey, { ...range, min: minValue })
-      } else {
-        const maxValueNext = Math.max(nextValue, range.min)
-        setVisibilitySetting(settingKey, { ...range, max: maxValueNext })
-      }
-    }
+    const clampValue = useCallback(
+      (value: number) => Math.max(1, Math.min(maxValue, value)),
+      [maxValue]
+    )
+    const valueFromClientX = useCallback(
+      (clientX: number) => {
+        const rect = trackRef.current?.getBoundingClientRect()
+        if (!rect) return range.min
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+        const raw = Math.round(ratio * (maxValue - 1) + 1)
+        return clampValue(raw)
+      },
+      [clampValue, maxValue, range.min]
+    )
+    const applyValue = useCallback(
+      (nextValue: number, target: 'min' | 'max') => {
+        if (target === 'min') {
+          const minValue = Math.min(nextValue, range.max)
+          setVisibilitySetting(settingKey, { ...range, min: minValue })
+        } else {
+          const maxValueNext = Math.max(nextValue, range.min)
+          setVisibilitySetting(settingKey, { ...range, max: maxValueNext })
+        }
+      },
+      [range, settingKey]
+    )
 
     useEffect(() => {
       if (!dragging) return
@@ -76,7 +85,7 @@ export default function VisibilityTab() {
         window.removeEventListener('pointermove', handleMove)
         window.removeEventListener('pointerup', handleUp)
       }
-    }, [dragging, range, maxValue])
+    }, [dragging, range, maxValue, applyValue, valueFromClientX])
 
     return (
       <div className="flex items-center gap-3 py-2">

@@ -13,6 +13,10 @@ import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
 import { useAppEventsStore } from '../store/appEventsStore'
+import Button from './ui/Button'
+import Input from './ui/Input'
+import Select from './ui/Select'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
@@ -93,7 +97,7 @@ export default function BotsPanel() {
       setIsBotDetailsLoading(false)
     }
   }, [])
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
@@ -116,11 +120,20 @@ export default function BotsPanel() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [
+    strategyId,
+    setBots,
+    setStrategies,
+    setSymbols,
+    setStrategyId,
+    setSymbol,
+    setIsLoading,
+    setError,
+  ])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
   useEffect(() => {
     if (selectedBotId && !bots.some((bot) => bot.id === selectedBotId)) {
@@ -282,18 +295,18 @@ export default function BotsPanel() {
 
   const logLevelClass = (level: string) => {
     const normalized = level.toLowerCase()
-    if (normalized === 'error') return 'text-red-400'
-    if (normalized === 'warn' || normalized === 'warning') return 'text-amber-300'
-    return 'text-emerald-300'
+    if (normalized === 'error') return 'text-[hsl(var(--tv-red))]'
+    if (normalized === 'warn' || normalized === 'warning') return 'text-[hsl(var(--tv-amber))]'
+    return 'text-[hsl(var(--tv-green))]'
   }
 
   const statusDotClass = (status: string) => {
     const normalized = status.toLowerCase()
-    if (normalized === 'running') return 'bg-emerald-400'
-    if (normalized === 'starting') return 'bg-amber-300'
-    if (normalized === 'stopped') return 'bg-slate-400'
-    if (normalized === 'error' || normalized === 'failed') return 'bg-red-400'
-    return 'bg-slate-500'
+    if (normalized === 'running') return 'bg-[hsl(var(--tv-green))]'
+    if (normalized === 'starting') return 'bg-[hsl(var(--tv-amber))]'
+    if (normalized === 'stopped') return 'bg-muted-foreground'
+    if (normalized === 'error' || normalized === 'failed') return 'bg-[hsl(var(--tv-red))]'
+    return 'bg-border'
   }
 
   const isBotRunning =
@@ -313,365 +326,406 @@ export default function BotsPanel() {
           <h2 className="text-lg font-semibold">Bots</h2>
           {isLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
         </div>
-        <button
-          onClick={loadData}
-          className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-60"
-          disabled={isLoading}
-        >
+        <Button onClick={loadData} disabled={isLoading} variant="ghost" size="xs">
           Refresh
-        </button>
+        </Button>
       </div>
 
-      <div className="space-y-3">
-        <div>
-          <label className="text-xs text-muted-foreground">Strategy</label>
-          <select
-            value={strategyId ?? ''}
-            onChange={(e) => setStrategyId(e.target.value)}
-            className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-          >
-            {strategies.length === 0 ? (
-              <option value="" disabled>
-                No strategies available
-              </option>
-            ) : (
-              strategies.map((strategy) => (
-                <option key={strategy.id} value={strategy.id}>
-                  {strategy.name}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
-        <div className="flex gap-2">
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground">Symbol</label>
-            <select
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Bot Settings</PanelTitle>
+        </PanelHeader>
+        <PanelContent className="space-y-3">
+          <div>
+            <label className="text-xs text-muted-foreground">Strategy</label>
+            <Select
+              value={strategyId ?? ''}
+              onChange={(e) => setStrategyId(e.target.value)}
+              className="mt-1 w-full px-2 py-1 text-sm"
             >
-              {symbols.length === 0 ? (
+              {strategies.length === 0 ? (
                 <option value="" disabled>
-                  No symbols available
+                  No strategies available
                 </option>
               ) : (
-                symbols.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
+                strategies.map((strategy) => (
+                  <option key={strategy.id} value={strategy.id}>
+                    {strategy.name}
                   </option>
                 ))
               )}
-            </select>
+            </Select>
           </div>
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground">Timeframe</label>
-            <div className="mt-1">
-              <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="text-xs text-muted-foreground">Symbol</label>
+              <Select
+                value={symbol}
+                onChange={(e) => setSymbol(e.target.value)}
+                className="mt-1 w-full px-2 py-1 text-sm"
+              >
+                {symbols.length === 0 ? (
+                  <option value="" disabled>
+                    No symbols available
+                  </option>
+                ) : (
+                  symbols.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))
+                )}
+              </Select>
+            </div>
+            <div className="flex-1">
+              <label className="text-xs text-muted-foreground">Timeframe</label>
+              <div className="mt-1">
+                <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+              </div>
             </div>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground">Poll (ms)</label>
-            <input
-              type="number"
-              value={pollInterval}
-              onChange={(e) => setPollInterval(parseInt(e.target.value) || DEFAULT_POLL_INTERVAL)}
-              min={1000}
-              step={500}
-              className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-            />
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="text-xs text-muted-foreground">Poll (ms)</label>
+              <Input
+                type="number"
+                value={pollInterval}
+                onChange={(e) =>
+                  setPollInterval(parseInt(e.target.value) || DEFAULT_POLL_INTERVAL)
+                }
+                min={1000}
+                step={500}
+                className="mt-1"
+                size="sm"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="text-xs text-muted-foreground">History</label>
+              <Input
+                type="number"
+                value={historyLimit}
+                onChange={(e) =>
+                  setHistoryLimit(parseInt(e.target.value) || DEFAULT_HISTORY_LIMIT)
+                }
+                min={100}
+                step={50}
+                className="mt-1"
+                size="sm"
+              />
+            </div>
           </div>
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground">History</label>
-            <input
-              type="number"
-              value={historyLimit}
-              onChange={(e) => setHistoryLimit(parseInt(e.target.value) || DEFAULT_HISTORY_LIMIT)}
-              min={100}
-              step={50}
-              className="mt-1 w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-            />
-          </div>
-        </div>
-      </div>
+        </PanelContent>
+      </Panel>
 
       {inputSchema.length > 0 && (
-        <div className="border border-border rounded-lg p-3 space-y-3 bg-background/40">
-          <h3 className="text-sm font-medium">Strategy Inputs</h3>
-          {inputSchema.map((input) => {
-            const value = inputValues[input.id] ?? input.default_value
-            if (input.options && input.options.length > 0) {
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>Strategy Inputs</PanelTitle>
+          </PanelHeader>
+          <PanelContent className="space-y-3">
+            {inputSchema.map((input) => {
+              const value = inputValues[input.id] ?? input.default_value
+              if (input.options && input.options.length > 0) {
+                return (
+                  <div key={input.id} className="space-y-1">
+                    <label className="text-xs text-muted-foreground">
+                      {input.title || input.id}
+                    </label>
+                    <Select
+                      value={String(value)}
+                      onChange={(e) => updateInputValue(input.id, e.target.value)}
+                      className="w-full px-2 py-1 text-sm"
+                    >
+                      {input.options.map((opt) => (
+                        <option key={String(opt)} value={String(opt)}>
+                          {String(opt)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                )
+              }
+              if (input.param_type === 'bool' || input.param_type === 'boolean') {
+                return (
+                  <label key={input.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(value)}
+                      onChange={(e) => updateInputValue(input.id, e.target.checked)}
+                    />
+                    {input.title || input.id}
+                  </label>
+                )
+              }
+              const numericValue = typeof value === 'number' ? value : Number(value)
+              const isNumeric = Number.isFinite(numericValue)
               return (
                 <div key={input.id} className="space-y-1">
-                  <label className="text-xs text-muted-foreground">{input.title || input.id}</label>
-                  <select
-                    value={String(value)}
-                    onChange={(e) => updateInputValue(input.id, e.target.value)}
-                    className="w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-                  >
-                    {input.options.map((opt) => (
-                      <option key={String(opt)} value={String(opt)}>
-                        {String(opt)}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="text-xs text-muted-foreground">
+                    {input.title || input.id}
+                  </label>
+                  <Input
+                    type={isNumeric ? 'number' : 'text'}
+                    value={isNumeric ? numericValue : String(value ?? '')}
+                    min={input.min}
+                    max={input.max}
+                    step={input.step ?? 1}
+                    onChange={(e) =>
+                      updateInputValue(
+                        input.id,
+                        isNumeric ? Number(e.target.value) : e.target.value
+                      )
+                    }
+                    size="sm"
+                  />
                 </div>
               )
-            }
-            if (input.param_type === 'bool' || input.param_type === 'boolean') {
-              return (
-                <label key={input.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(value)}
-                    onChange={(e) => updateInputValue(input.id, e.target.checked)}
-                  />
-                  {input.title || input.id}
-                </label>
-              )
-            }
-            const numericValue = typeof value === 'number' ? value : Number(value)
-            const isNumeric = Number.isFinite(numericValue)
-            return (
-              <div key={input.id} className="space-y-1">
-                <label className="text-xs text-muted-foreground">{input.title || input.id}</label>
-                <input
-                  type={isNumeric ? 'number' : 'text'}
-                  value={isNumeric ? numericValue : String(value ?? '')}
-                  min={input.min}
-                  max={input.max}
-                  step={input.step ?? 1}
-                  onChange={(e) =>
-                    updateInputValue(
-                      input.id,
-                      isNumeric ? Number(e.target.value) : e.target.value
-                    )
-                  }
-                  className="w-full bg-secondary border border-border rounded px-2 py-1 text-sm"
-                />
-              </div>
-            )
-          })}
-        </div>
+            })}
+          </PanelContent>
+        </Panel>
       )}
 
       {error && (
         <div
-          className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-2 py-2"
+          className="text-xs text-[hsl(var(--tv-red))] bg-[hsl(var(--tv-red)/0.1)] border border-[hsl(var(--tv-red)/0.3)] rounded px-2 py-2"
           role="alert"
         >
           {error}
         </div>
       )}
 
-      <button
+      <Button
         onClick={handleCreate}
         disabled={isCreating || isLoading || !strategyId}
-        className="w-full bg-primary text-primary-foreground rounded px-3 py-2 text-sm disabled:opacity-60"
+        variant="primary"
+        size="md"
+        className="w-full"
       >
         {isCreating ? 'Creating...' : 'Create Bot'}
-      </button>
+      </Button>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-medium text-muted-foreground">Active Bots</h3>
-        {bots.length === 0 && (
-          <p className="text-xs text-muted-foreground">No bots created yet.</p>
-        )}
-        {bots.map((bot) => {
-          const stats = bot.stats
-          const netPnl = stats
-            ? Number.isFinite(stats.net_pnl)
-              ? stats.net_pnl
-              : stats.realized_pnl + stats.unrealized_pnl - stats.fees_paid
-            : null
-          const isSelected = selectedBotId === bot.id
-          const statusValue = bot.status ?? 'unknown'
-          const statusNormalized = statusValue.toLowerCase()
-          const canStart = !['running', 'starting'].includes(statusNormalized)
-          const canStop = ['running', 'starting'].includes(statusNormalized)
-          return (
-            <div
-              key={bot.id}
-              className={`border border-border rounded-lg p-3 bg-background/40 ${
-                isSelected ? 'ring-1 ring-primary/40' : ''
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium">{bot.symbol} - {bot.timeframe}</div>
-                  <div className="text-xs text-muted-foreground flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${statusDotClass(statusValue)}`} />
-                    Status: {statusValue}
-                  </div>
-                  {stats && (
-                    <div className="text-xs text-muted-foreground">
-                      PnL: {formatNumber(netPnl)} - Pos: {formatNumber(stats.position_qty)} @ {formatNumber(stats.position_avg_price)}
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Active Bots</PanelTitle>
+        </PanelHeader>
+        <PanelContent className="space-y-3">
+          {bots.length === 0 && (
+            <p className="text-xs text-muted-foreground">No bots created yet.</p>
+          )}
+          {bots.map((bot) => {
+            const stats = bot.stats
+            const netPnl = stats
+              ? Number.isFinite(stats.net_pnl)
+                ? stats.net_pnl
+                : stats.realized_pnl + stats.unrealized_pnl - stats.fees_paid
+              : null
+            const isSelected = selectedBotId === bot.id
+            const statusValue = bot.status ?? 'unknown'
+            const statusNormalized = statusValue.toLowerCase()
+            const canStart = !['running', 'starting'].includes(statusNormalized)
+            const canStop = ['running', 'starting'].includes(statusNormalized)
+            return (
+              <Panel
+                key={bot.id}
+                className={isSelected ? 'ring-1 ring-primary/40' : ''}
+              >
+                <PanelContent className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-medium">
+                      {bot.symbol} - {bot.timeframe}
                     </div>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleSelectBot(bot.id)}
-                    className="px-2 py-1 text-xs bg-secondary text-foreground rounded"
-                  >
-                    {isSelected ? 'Hide' : 'Details'}
-                  </button>
-                  <button
-                    onClick={() => handleStart(bot.id)}
-                    disabled={!canStart}
-                    className="px-2 py-1 text-xs bg-green-600/20 text-green-300 rounded disabled:opacity-60"
-                    title={canStart ? 'Start bot' : 'Bot already running'}
-                  >
-                    Start
-                  </button>
-                  <button
-                    onClick={() => handleStop(bot.id)}
-                    disabled={!canStop}
-                    className="px-2 py-1 text-xs bg-red-600/20 text-red-300 rounded disabled:opacity-60"
-                    title={canStop ? 'Stop bot' : 'Bot not running'}
-                  >
-                    Stop
-                  </button>
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full ${statusDotClass(statusValue)}`} />
+                      Status: {statusValue}
+                    </div>
+                    {stats && (
+                      <div className="text-xs text-muted-foreground">
+                        PnL: {formatNumber(netPnl)} - Pos: {formatNumber(stats.position_qty)} @{' '}
+                        {formatNumber(stats.position_avg_price)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button onClick={() => handleSelectBot(bot.id)} variant="secondary" size="xs">
+                      {isSelected ? 'Hide' : 'Details'}
+                    </Button>
+                    <Button
+                      onClick={() => handleStart(bot.id)}
+                      disabled={!canStart}
+                      variant="outline"
+                      size="xs"
+                      className="border-[hsl(var(--tv-green)/0.4)] text-[hsl(var(--tv-green))] hover:bg-[hsl(var(--tv-green)/0.1)]"
+                      title={canStart ? 'Start bot' : 'Bot already running'}
+                    >
+                      Start
+                    </Button>
+                    <Button
+                      onClick={() => handleStop(bot.id)}
+                      disabled={!canStop}
+                      variant="outline"
+                      size="xs"
+                      className="border-[hsl(var(--tv-red)/0.4)] text-[hsl(var(--tv-red))] hover:bg-[hsl(var(--tv-red)/0.1)]"
+                      title={canStop ? 'Stop bot' : 'Bot not running'}
+                    >
+                      Stop
+                    </Button>
+                  </div>
+                </PanelContent>
+              </Panel>
+            )
+          })}
+        </PanelContent>
+      </Panel>
 
       {selectedBot && (
-        <div className="border border-border rounded-lg p-3 bg-background/40 space-y-3">
-          <div className="flex items-center justify-between gap-3">
+        <Panel>
+          <PanelHeader className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-medium">
+              <PanelTitle>
                 Details: {selectedBot.symbol} - {selectedBot.timeframe}
-              </div>
+              </PanelTitle>
               <div className="text-xs text-muted-foreground">Status: {selectedBot.status}</div>
             </div>
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 onClick={handleClosePosition}
                 disabled={!canManagePosition || isClosingPosition}
-                className="px-2 py-1 text-xs bg-amber-500/20 text-amber-200 rounded disabled:opacity-60"
+                variant="outline"
+                size="xs"
+                className="border-[hsl(var(--tv-amber)/0.4)] text-[hsl(var(--tv-amber))] hover:bg-[hsl(var(--tv-amber)/0.1)]"
               >
                 {isClosingPosition ? 'Closing...' : 'Close Position'}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => selectedBotId && loadBotDetails(selectedBotId)}
-                className="text-xs text-muted-foreground hover:text-foreground"
+                variant="ghost"
+                size="xs"
               >
                 Refresh
-              </button>
+              </Button>
             </div>
-          </div>
-          {isBotRunning && (
-            <div className="text-xs text-muted-foreground">
-              Actions apply live while the bot is running.
-            </div>
-          )}
+          </PanelHeader>
+          <PanelContent className="space-y-3">
+            {isBotRunning && (
+              <div className="text-xs text-muted-foreground">
+                Actions apply live while the bot is running.
+              </div>
+            )}
 
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1">
-              <div className="text-muted-foreground">Realized PnL: {formatNumber(selectedBot.stats?.realized_pnl)}</div>
-              <div className="text-muted-foreground">Unrealized PnL: {formatNumber(selectedBot.stats?.unrealized_pnl)}</div>
-              <div className="text-muted-foreground">Fees Paid: {formatNumber(selectedBot.stats?.fees_paid)}</div>
-              <div className="text-muted-foreground">Trades: {selectedBot.stats?.trades ?? 0}</div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1">
+                <div className="text-muted-foreground">
+                  Realized PnL: {formatNumber(selectedBot.stats?.realized_pnl)}
+                </div>
+                <div className="text-muted-foreground">
+                  Unrealized PnL: {formatNumber(selectedBot.stats?.unrealized_pnl)}
+                </div>
+                <div className="text-muted-foreground">
+                  Fees Paid: {formatNumber(selectedBot.stats?.fees_paid)}
+                </div>
+                <div className="text-muted-foreground">Trades: {selectedBot.stats?.trades ?? 0}</div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-muted-foreground">
+                  Net PnL: {formatNumber(selectedBot.stats?.net_pnl)}
+                </div>
+                <div className="text-muted-foreground">
+                  Position Qty: {formatNumber(selectedBot.stats?.position_qty)}
+                </div>
+                <div className="text-muted-foreground">
+                  Avg Price: {formatNumber(selectedBot.stats?.position_avg_price)}
+                </div>
+                <div className="text-muted-foreground">Orders: {selectedBot.stats?.orders ?? 0}</div>
+              </div>
             </div>
-            <div className="space-y-1">
-              <div className="text-muted-foreground">Net PnL: {formatNumber(selectedBot.stats?.net_pnl)}</div>
-              <div className="text-muted-foreground">Position Qty: {formatNumber(selectedBot.stats?.position_qty)}</div>
-              <div className="text-muted-foreground">Avg Price: {formatNumber(selectedBot.stats?.position_avg_price)}</div>
-              <div className="text-muted-foreground">Orders: {selectedBot.stats?.orders ?? 0}</div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="space-y-2">
-              <div className="text-muted-foreground font-medium">Recent Orders</div>
-              {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
-              {!isBotDetailsLoading && botOrders.length === 0 && (
-                <div className="text-muted-foreground">No orders yet.</div>
-              )}
-              {!isBotDetailsLoading && botOrders.length > 0 && (
-                <div className="space-y-1">
-                  {botOrders.slice(0, 6).map((order) => {
-                    const status = order.status.toLowerCase()
-                    const canCancel =
-                      order.order_id &&
-                      (status === 'new' || status === 'partially_filled')
-                    return (
-                      <div key={order.id} className="flex items-center justify-between gap-2">
-                        <span>{order.side.toUpperCase()} {formatNumber(order.qty)}</span>
-                        <span>{order.status}</span>
-                        <div className="flex items-center gap-2">
-                          <span>{formatNumber(order.avg_fill_price ?? order.price)}</span>
-                          <button
-                            onClick={() => order.order_id && handleCancelOrder(order.order_id)}
-                            disabled={!canCancel || cancelingOrderId === order.order_id}
-                            className="px-2 py-0.5 text-[10px] bg-secondary text-foreground rounded disabled:opacity-60"
-                          >
-                            {cancelingOrderId === order.order_id ? '...' : 'Cancel'}
-                          </button>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-2">
+                <div className="text-muted-foreground font-medium">Recent Orders</div>
+                {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+                {!isBotDetailsLoading && botOrders.length === 0 && (
+                  <div className="text-muted-foreground">No orders yet.</div>
+                )}
+                {!isBotDetailsLoading && botOrders.length > 0 && (
+                  <div className="space-y-1">
+                    {botOrders.slice(0, 6).map((order) => {
+                      const status = order.status.toLowerCase()
+                      const canCancel =
+                        order.order_id &&
+                        (status === 'new' || status === 'partially_filled')
+                      return (
+                        <div key={order.id} className="flex items-center justify-between gap-2">
+                          <span>{order.side.toUpperCase()} {formatNumber(order.qty)}</span>
+                          <span>{order.status}</span>
+                          <div className="flex items-center gap-2">
+                            <span>{formatNumber(order.avg_fill_price ?? order.price)}</span>
+                            <Button
+                              onClick={() => order.order_id && handleCancelOrder(order.order_id)}
+                              disabled={!canCancel || cancelingOrderId === order.order_id}
+                              variant="secondary"
+                              size="xs"
+                            >
+                              {cancelingOrderId === order.order_id ? '...' : 'Cancel'}
+                            </Button>
+                          </div>
                         </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-2">
+                <div className="text-muted-foreground font-medium">Recent Fills</div>
+                {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+                {!isBotDetailsLoading && botFills.length === 0 && (
+                  <div className="text-muted-foreground">No fills yet.</div>
+                )}
+                {!isBotDetailsLoading && botFills.length > 0 && (
+                  <div className="space-y-1">
+                    {botFills.slice(0, 6).map((fill) => (
+                      <div key={fill.id} className="flex justify-between gap-2">
+                        <span>{formatNumber(fill.qty)}</span>
+                        <span>{formatNumber(fill.price)}</span>
+                        <span>{formatNumber(fill.fee)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="text-muted-foreground font-medium">Recent Logs</div>
+              {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
+              {!isBotDetailsLoading && botLogs.length === 0 && (
+                <div className="text-muted-foreground">No logs yet.</div>
+              )}
+              {!isBotDetailsLoading && botLogs.length > 0 && (
+                <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                  {botLogs.slice(0, 20).map((log) => {
+                    const contextText = formatLogContext(log.context)
+                    return (
+                      <div key={log.id} className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-muted-foreground">
+                            {formatLogTime(log.created_at)}
+                          </span>
+                          <span className={`text-[10px] uppercase ${logLevelClass(log.level)}`}>
+                            {log.level}
+                          </span>
+                          <span className="text-xs text-foreground">{log.message}</span>
+                        </div>
+                        {contextText && (
+                          <div className="text-[10px] text-muted-foreground">{contextText}</div>
+                        )}
                       </div>
                     )
                   })}
                 </div>
               )}
             </div>
-            <div className="space-y-2">
-              <div className="text-muted-foreground font-medium">Recent Fills</div>
-              {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
-              {!isBotDetailsLoading && botFills.length === 0 && (
-                <div className="text-muted-foreground">No fills yet.</div>
-              )}
-              {!isBotDetailsLoading && botFills.length > 0 && (
-                <div className="space-y-1">
-                  {botFills.slice(0, 6).map((fill) => (
-                    <div key={fill.id} className="flex justify-between gap-2">
-                      <span>{formatNumber(fill.qty)}</span>
-                      <span>{formatNumber(fill.price)}</span>
-                      <span>{formatNumber(fill.fee)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs">
-            <div className="text-muted-foreground font-medium">Recent Logs</div>
-            {isBotDetailsLoading && <div className="text-muted-foreground">Loading...</div>}
-            {!isBotDetailsLoading && botLogs.length === 0 && (
-              <div className="text-muted-foreground">No logs yet.</div>
-            )}
-            {!isBotDetailsLoading && botLogs.length > 0 && (
-              <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
-                {botLogs.slice(0, 20).map((log) => {
-                  const contextText = formatLogContext(log.context)
-                  return (
-                    <div key={log.id} className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-muted-foreground">
-                          {formatLogTime(log.created_at)}
-                        </span>
-                        <span className={`text-[10px] uppercase ${logLevelClass(log.level)}`}>
-                          {log.level}
-                        </span>
-                        <span className="text-xs text-foreground">{log.message}</span>
-                      </div>
-                      {contextText && (
-                        <div className="text-[10px] text-muted-foreground">{contextText}</div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+          </PanelContent>
+        </Panel>
       )}
 
     </aside>

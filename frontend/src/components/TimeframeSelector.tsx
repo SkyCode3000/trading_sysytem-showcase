@@ -154,12 +154,12 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 bg-[#0F131A] border border-[#2A2E39] rounded-md shadow-lg z-50 min-w-[180px] max-h-[400px] overflow-y-auto">
+        <div className="absolute top-full left-0 mt-1 bg-[hsl(var(--panel-bg))] border border-[hsl(var(--panel-border))] rounded-md shadow-lg z-50 min-w-[180px] max-h-[400px] overflow-y-auto">
           {TIMEFRAME_CATEGORIES.map((category) => (
             <div key={category.name}>
               <button
                 onClick={() => toggleCategory(category.name)}
-                className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-[#787B86] hover:bg-[#1E222D] border-b border-[#2A2E39]"
+                className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted border-b border-border"
               >
                 <span>{category.name}</span>
                 {collapsedCategories.has(category.name) ? (
@@ -178,9 +178,9 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
                       className={`w-full text-left px-4 py-1.5 text-sm ${
                         opt.enabled
                           ? value === opt.value
-                            ? 'bg-[#2962FF] text-white'
-                            : 'text-[#D1D4DC] hover:bg-[#1E222D]'
-                          : 'text-[#787B86] opacity-60 cursor-not-allowed'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-foreground hover:bg-muted'
+                          : 'text-muted-foreground/70 opacity-60 cursor-not-allowed'
                       }`}
                     >
                       {opt.label}

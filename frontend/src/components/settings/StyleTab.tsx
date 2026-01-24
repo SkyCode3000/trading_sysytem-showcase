@@ -1,19 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { DEFAULT_STYLE_SETTINGS, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { SettingsCheckbox } from './SettingsControls'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
-
-const COLOR_PALETTE = [
-  '#FFFFFF', '#EDEDED', '#D6D6D6', '#BEBEBE', '#A5A5A5', '#8D8D8D', '#747474', '#5C5C5C', '#444444', '#2C2C2C', '#1B1B1B', '#000000',
-  '#FDE2E2', '#FBC4AB', '#F8EDB1', '#E2F0CB', '#BEE3DB', '#B7E4F9', '#A5C8FF', '#B4B8FF', '#D2B4FF', '#F7B2E1', '#F6B5B5', '#FAD1BF',
-  '#F9A8A8', '#F6B26B', '#F6E06E', '#C6E7A4', '#7CD6C2', '#7CCDFB', '#7AA7FF', '#9AA0FF', '#C89BFF', '#F3A0D1', '#F2A0A0', '#F4B183',
-  '#F56969', '#F28C28', '#F4D03F', '#8ED081', '#33BFA6', '#35B0E3', '#4285F4', '#6C6CE5', '#9B59B6', '#E056A8', '#E57373', '#E67E22',
-  '#D64545', '#D8731A', '#D7B512', '#5FA85B', '#1FA68A', '#1F8FC2', '#2C6FD6', '#5454C4', '#7B3F99', '#C0437F', '#B85C5C', '#C05E1A',
-  '#B63C3C', '#A65112', '#A78B0C', '#3F7D3A', '#15806B', '#166C96', '#2152A8', '#3C3CA1', '#5C2D7A', '#8E2E5D', '#8C4A4A', '#8E430F',
-  '#8A2F2F', '#7D3C11', '#7A6509', '#2C5B2A', '#0F5A4B', '#104D6C', '#173C7D', '#2E2E7A', '#452159', '#6B1F45', '#6A3B3B', '#6B320B',
-  '#5F1E1E', '#5A2B0D', '#554507', '#1F3F1E', '#0A3C32', '#0B3347', '#0F2858', '#1D1D5A', '#301742', '#4A1433', '#4A2B2B', '#472106',
-]
+import { DEFAULT_PLOT_COLOR, STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 
 const SERIES_TYPES = [
   { id: 'line', label: 'Line' },
@@ -36,7 +27,7 @@ const LINE_STYLES = [
 ] as const
 
 const resolvePlotColor = (plotColor?: number | null) => {
-  if (plotColor === undefined || plotColor === null) return '#3B82F6'
+  if (plotColor === undefined || plotColor === null) return DEFAULT_PLOT_COLOR
   return `#${(plotColor >>> 0).toString(16).padStart(6, '0')}`
 }
 
@@ -190,7 +181,7 @@ export default function StyleTab() {
   }, [])
 
   const baseInputClass =
-    'h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0'
+    'h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0'
   const sectionLabelClass = 'text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wide'
 
   return (
@@ -244,7 +235,7 @@ export default function StyleTab() {
                     }`}
                   >
                     <span
-                      className="h-5 w-5 rounded-[4px] border border-[hsl(var(--border))] bg-[linear-gradient(45deg,rgba(0,0,0,0.16)_25%,transparent_25%,transparent_50%,rgba(0,0,0,0.16)_50%,rgba(0,0,0,0.16)_75%,transparent_75%,transparent_100%)] bg-[length:6px_6px]"
+                      className="h-5 w-5 rounded-[4px] border border-[hsl(var(--border))] bg-[linear-gradient(45deg,hsl(var(--foreground)/0.16)_25%,transparent_25%,transparent_50%,hsl(var(--foreground)/0.16)_50%,hsl(var(--foreground)/0.16)_75%,transparent_75%,transparent_100%)] bg-[length:6px_6px]"
                       style={{ backgroundColor: linePreviewColor }}
                     />
                     <span
@@ -259,7 +250,7 @@ export default function StyleTab() {
                   {activeColorId === plot.id && (
                     <div
                       ref={colorPopoverRef}
-                      className="absolute right-10 top-10 z-30 w-[260px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-3 shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
+                      className="absolute right-10 top-10 z-30 w-[260px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-3 shadow-[0_10px_24px_hsl(var(--shadow)/0.35)]"
                     >
                       <button
                         type="button"
@@ -269,7 +260,7 @@ export default function StyleTab() {
                         +
                       </button>
                       <div className="mt-3 grid grid-cols-12 gap-1">
-                        {COLOR_PALETTE.map((color) => {
+                        {STYLE_TAB_PALETTE.map((color) => {
                           const isActive = color.toLowerCase() === lineColor.toLowerCase()
                           return (
                             <button
@@ -333,7 +324,7 @@ export default function StyleTab() {
                                     ),
                                   })
                                 }
-                                className="h-8 w-[64px] rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2 pr-6 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] focus:border-[hsl(var(--primary))] focus:outline-none"
+                                className={`${baseInputClass} w-[64px] pr-6`}
                               />
                               <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-[hsl(var(--muted-foreground))]">
                                 %
@@ -421,7 +412,7 @@ export default function StyleTab() {
                   {activeSeriesId === plot.id && (
                     <div
                       ref={seriesPopoverRef}
-                      className="absolute right-0 top-10 z-30 w-[220px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-2 shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
+                      className="absolute right-0 top-10 z-30 w-[220px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-2 shadow-[0_10px_24px_hsl(var(--shadow)/0.35)]"
                     >
                       <div className="flex items-center justify-between px-2 py-2 text-[12px] text-[hsl(var(--muted-foreground))]">
                         <span>Price line</span>
@@ -512,22 +503,25 @@ export default function StyleTab() {
         <div className="px-4 py-3 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[13px] text-[hsl(var(--foreground))]">Precision</span>
-            <select
-              value={settings.precision}
-              onChange={(e) => setStyleSetting('precision', e.target.value)}
-              className={`${baseInputClass} w-28 appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3csvg%20xmlns%3d%22http%3a%2f%2fwww.w3.org%2f2000%2fsvg%22%20width%3d%2210%22%20height%3d%226%22%20viewBox%3d%220%200%2010%206%22%3e%3cpath%20fill%3d%22%239A9A9A%22%20d%3d%22M1%201l4%204%204-4z%22%2f%3e%3c%2fsvg%3e')] bg-no-repeat bg-[right_8px_center] bg-[length:10px_6px] pr-7`}
-            >
-              <option value="Default">Default</option>
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-            </select>
+            <div className="relative">
+              <select
+                value={settings.precision}
+                onChange={(e) => setStyleSetting('precision', e.target.value)}
+                className={`${baseInputClass} w-28 appearance-none pr-7`}
+              >
+                <option value="Default">Default</option>
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
+            </div>
           </div>
           <SettingsCheckbox
             checked={settings.labelsOnPriceScale}

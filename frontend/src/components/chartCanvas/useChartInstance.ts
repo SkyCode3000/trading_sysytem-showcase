@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 export const useChartInstance = (options: DeepPartial<ChartOptions>) => {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
+  const optionsRef = useRef(options)
   const [chartReady, setChartReady] = useState(false)
 
   useEffect(() => {
@@ -13,7 +14,7 @@ export const useChartInstance = (options: DeepPartial<ChartOptions>) => {
       if (width === 0 || height === 0) return
       if (!chartRef.current && containerRef.current) {
         chartRef.current = createChart(containerRef.current, {
-          ...options,
+          ...optionsRef.current,
           width,
           height,
         })
@@ -44,6 +45,7 @@ export const useChartInstance = (options: DeepPartial<ChartOptions>) => {
   }, [])
 
   useEffect(() => {
+    optionsRef.current = options
     const chart = chartRef.current
     if (!chart) return
     chart.applyOptions(options)

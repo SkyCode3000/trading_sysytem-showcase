@@ -3,6 +3,7 @@ import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
+import Button from './ui/Button'
 
 const WATCHLIST = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 
@@ -46,18 +47,18 @@ export default function WatchlistPanel() {
           const active = item === symbol
           const price = active && lastClose != null ? formatPrice(lastClose) : '--'
           return (
-            <button
+            <Button
               key={item}
               onClick={() => setSymbol(item)}
-              className={`w-full flex items-center justify-between px-3 py-2 text-sm ${
-                active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60'
-              }`}
+              variant={active ? 'secondary' : 'ghost'}
+              size="sm"
+              className="w-full justify-between px-3 py-2 rounded-none"
             >
               <span>{item}</span>
               <span className="text-xs">{price}</span>
-            </button>
-          )}
-        )}
+            </Button>
+          )
+        })}
       </div>
     </div>
   )

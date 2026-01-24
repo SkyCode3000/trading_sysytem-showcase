@@ -3,7 +3,6 @@ import {
   type IChartApi,
   type IPrimitivePaneRenderer,
   type IPrimitivePaneView,
-  type ISeriesApi,
   type ISeriesPrimitiveBase,
   type LineStyle,
   type Logical,
@@ -35,6 +34,7 @@ import {
   toTimestamp,
 } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
+import type { AnySeriesApi } from './seriesTypes'
 
 type RenderBgRect = { x: number; width: number; color: string }
 
@@ -621,7 +621,7 @@ class PaneObjectsView implements IPrimitivePaneView {
 
 export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttachedParameter<Time>> {
   private chart: IChartApi | null = null
-  private series: ISeriesApi<any, any, any> | null = null
+  private series: AnySeriesApi | null = null
   private requestUpdate?: () => void
   private renderData: RenderData | null = null
   private readonly renderer = new PaneObjectsRenderer(() => this.renderData)
@@ -631,7 +631,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
 
   attached(param: SeriesAttachedParameter<Time>): void {
     this.chart = param.chart as IChartApi
-    this.series = param.series as ISeriesApi<any, any, any>
+    this.series = param.series as AnySeriesApi
     this.requestUpdate = param.requestUpdate
     this.recalculate()
   }

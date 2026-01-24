@@ -1,4 +1,4 @@
-import type { ISeriesApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
+import type { ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useThemeStore } from '../store/themeStore'
 import { shallow } from 'zustand/shallow'
@@ -30,6 +30,7 @@ import { useChartRangeTracking } from './chartCanvas/useRangeTracking'
 import { useHistoryLoader } from './chartCanvas/useHistoryLoader'
 import { usePendingRangeRestore } from './chartCanvas/usePendingRange'
 import { renderChartCycle, type ChartRenderRefs } from './chartCanvas/renderCycle'
+import type { AnySeriesApi } from './chartCanvas/seriesTypes'
 
 type TimeframeUnit =
   | 'ticks'
@@ -162,9 +163,9 @@ export default function ChartCanvas({
   onReady,
 }: ChartCanvasProps) {
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
-  const seriesRef = useRef<ISeriesApi<any, any, any>[]>([])
+  const seriesRef = useRef<AnySeriesApi[]>([])
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
-  const primitivesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; primitive: ChartPrimitive }>>([])
+  const primitivesRef = useRef<Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>>([])
   const structureRef = useRef<ChartStructure | null>(null)
   const structureKeyRef = useRef<string | null>(null)
   const persistedRangeRef = useRef<LogicalRange | null>(null)
@@ -175,9 +176,7 @@ export default function ChartCanvas({
   const barsRef = useRef<OhlcvBar[]>(bars)
   const needsRangeRestoreRef = useRef(false)
   const needsPriceRangeRestoreRef = useRef(false)
-  const priceLinesRef = useRef<Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>>(
-    []
-  )
+  const priceLinesRef = useRef<Array<{ series: AnySeriesApi; line: PriceLineHandle }>>([])
   const rangeHoldUntilRef = useRef(0)
   const historyLoadingRef = useRef(false)
   const pendingRangeRef = useRef<{ from?: number; to?: number; shift: number } | null>(null)
@@ -238,33 +237,32 @@ export default function ChartCanvas({
     [safeResult, scriptMetadata, showVolume, paneProportions, plotStyles]
   )
 
-  const chartOptions = useMemo(
-    () =>
-      buildChartOptions({
-        hideLabels,
-        hideGrid,
-        showScales,
-        useCustomVertGrid,
-        useCustomHorzGrid,
-        priceScaleWidth,
-        priceScaleMargins: normalizedPriceScaleMargins ?? null,
-        rightOffset: effectiveRightOffset,
-        barSpacing: effectiveBarSpacing,
-        minBarSpacing: 0.002,
-      }),
-    [
-      effectiveBarSpacing,
-      effectiveRightOffset,
+  const chartOptions = useMemo(() => {
+    void themeId
+    return buildChartOptions({
       hideLabels,
       hideGrid,
+      showScales,
       useCustomVertGrid,
       useCustomHorzGrid,
       priceScaleWidth,
-      normalizedPriceScaleMargins,
-      showScales,
-      themeId,
-    ]
-  )
+      priceScaleMargins: normalizedPriceScaleMargins ?? null,
+      rightOffset: effectiveRightOffset,
+      barSpacing: effectiveBarSpacing,
+      minBarSpacing: 0.002,
+    })
+  }, [
+    effectiveBarSpacing,
+    effectiveRightOffset,
+    hideLabels,
+    hideGrid,
+    useCustomVertGrid,
+    useCustomHorzGrid,
+    priceScaleWidth,
+    normalizedPriceScaleMargins,
+    showScales,
+    themeId,
+  ])
   const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
 
   useEffect(() => {

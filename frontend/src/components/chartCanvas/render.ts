@@ -2,7 +2,6 @@ import {
   LineSeries,
   createSeriesMarkers,
   type IChartApi,
-  type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type ISeriesPrimitiveBase,
   type LineData,
@@ -32,7 +31,12 @@ import {
   resolveLineStyle,
   resolveLineType,
 } from './plotSeries'
-import { type FillBandData, type HistogramBarData, type HistogramSeriesOptions } from './customSeries'
+import {
+  type FillBandData,
+  type FillBandSeriesOptions,
+  type HistogramBarData,
+  type HistogramSeriesOptions,
+} from './customSeries'
 import {
   PaneObjectsPrimitive,
   collectPanePriceRange,
@@ -51,14 +55,15 @@ import { toLineWidth, toTimestamp, colorFromRgba, withAlpha } from './helpers'
 import type { ChartStructure } from './structure'
 import type { PlotStyle as PlotStyleOverride, StyleSettings } from '../../store/appStore'
 import { DEFAULT_STYLE_SETTINGS } from '../../store/appStore'
+import type { AnySeriesApi } from './seriesTypes'
 
 export type ChartPrimitive = ISeriesPrimitiveBase<SeriesAttachedParameter<Time>>
-export type PriceLineHandle = ReturnType<ISeriesApi<any, any, any>['createPriceLine']>
+export type PriceLineHandle = ReturnType<AnySeriesApi['createPriceLine']>
 
 export type ChartRenderAttachments = {
-  createdSeries: ISeriesApi<any, any, any>[]
-  primitives: Array<{ series: ISeriesApi<any, any, any>; primitive: ChartPrimitive }>
-  priceLines: Array<{ series: ISeriesApi<any, any, any>; line: PriceLineHandle }>
+  createdSeries: AnySeriesApi[]
+  primitives: Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>
+  priceLines: Array<{ series: AnySeriesApi; line: PriceLineHandle }>
   markers: ISeriesMarkersPluginApi<Time> | null
 }
 
@@ -85,7 +90,7 @@ export type ChartRenderContext = {
 
 export type ChartRenderResult = {
   attachments: ChartRenderAttachments
-  indicatorSeries: ISeriesApi<any, any, any> | null
+  indicatorSeries: AnySeriesApi | null
 }
 
 export const renderChartData = (context: ChartRenderContext): ChartRenderResult => {
@@ -125,7 +130,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   const priceGridLinesAttached = { main: false, indicator: false }
 
   const attachGridLines = (
-    series: ISeriesApi<any, any, any> | null,
+    series: AnySeriesApi | null,
     pane: 'main' | 'indicator' | 'volume'
   ) => {
     if (!series || !useCustomVertGrid || gridLinesAttached[pane]) return
@@ -136,7 +141,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   }
 
   const attachPriceGridLines = (
-    series: ISeriesApi<any, any, any> | null,
+    series: AnySeriesApi | null,
     pane: 'main' | 'indicator',
     prices?: number[]
   ) => {
@@ -284,7 +289,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         fillMode: 'gradient',
         visible: plotVisible,
         ...plotPriceFormatOptions,
-      })
+      } as FillBandSeriesOptions)
       seriesState.fillSeries.setData(fillData)
       seriesState.lineSeries.applyOptions({
         color,
@@ -414,7 +419,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       fillMode: 'solid',
       visible: true,
       ...fillPriceFormatOptions,
-    })
+    } as FillBandSeriesOptions)
       fillSeries.setData(fillData)
     })
   } else {
@@ -559,13 +564,13 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   }
 
   if (!overlayEnabled && structure.indicatorPaneIndex !== 0 && hasPaneObjects(indicatorInput)) {
-    let targetSeries: ISeriesApi<any, any, any> | null = indicatorSeries
+    let targetSeries: AnySeriesApi | null = indicatorSeries
     if (!targetSeries) {
       const range = collectPanePriceRange(indicatorInput)
       const dummySeries = chart.addSeries(
         LineSeries,
         {
-          color: 'rgba(0, 0, 0, 0)',
+          color: withAlpha(TV_THEME.textStrong, 0),
           lineWidth: 1,
           lineVisible: false,
           lastValueVisible: false,
