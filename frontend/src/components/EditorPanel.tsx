@@ -1,8 +1,10 @@
-import Editor, { loader } from '@monaco-editor/react'
-import { FolderOpen, Play, Save } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import Editor, { DiffEditor, loader } from '@monaco-editor/react'
+import { FolderOpen, History, Play, Save } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
+import { addHistoryEntry, buildHistoryLabel, listHistoryEntries, type StrategyHistoryEntry } from '../lib/editorHistory'
+import { registerPineLanguageFeatures } from '../lib/pineLanguage'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
@@ -114,11 +116,13 @@ export default function EditorPanel() {
     compileDiagnostics,
     scriptMetadata,
     setError,
+    error,
     currentStrategy,
     setCurrentStrategy,
     strategies,
     setStrategies,
     isLoading,
+    lastCompileKey,
     backtestEngine,
     setBacktestEngine,
   } = useAppStore(
@@ -128,11 +132,13 @@ export default function EditorPanel() {
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
       setError: state.setError,
+      error: state.error,
       currentStrategy: state.currentStrategy,
       setCurrentStrategy: state.setCurrentStrategy,
       strategies: state.strategies,
       setStrategies: state.setStrategies,
       isLoading: state.isLoading,
+      lastCompileKey: state.lastCompileKey,
       backtestEngine: state.backtestEngine,
       setBacktestEngine: state.setBacktestEngine,
     }),
@@ -141,9 +147,15 @@ export default function EditorPanel() {
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const editorRef = useRef<MonacoEditor | null>(null)
   const monacoRef = useRef<MonacoApi | null>(null)
+  const runRef = useRef<() => void>(() => {})
   const [showSaveDialog, setShowSaveDialog] = useState(false)
   const [showLoadDialog, setShowLoadDialog] = useState(false)
+  const [showHistoryDialog, setShowHistoryDialog] = useState(false)
   const [strategyName, setStrategyName] = useState('')
+  const [historyEntries, setHistoryEntries] = useState<StrategyHistoryEntry[]>([])
+  const [historyFromId, setHistoryFromId] = useState('current')
+  const [historyToId, setHistoryToId] = useState('current')
+  const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
 
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -159,7 +171,7 @@ export default function EditorPanel() {
       severity:
         diag.severity === 'error'
           ? monaco.MarkerSeverity.Error
-          : diag.severity === 'warn'
+          : diag.severity === 'warn' || diag.severity === 'warning'
             ? monaco.MarkerSeverity.Warning
             : monaco.MarkerSeverity.Hint,
       message: diag.message,
@@ -171,6 +183,24 @@ export default function EditorPanel() {
 
     monaco.editor.setModelMarkers(model, 'pine', markers)
   }, [compileDiagnostics])
+
+  useEffect(() => {
+    if (!isLoading && lastCompileKey) {
+      setLastCompileAt(Date.now())
+    }
+  }, [isLoading, lastCompileKey])
+
+  useEffect(() => {
+    if (!showHistoryDialog) return
+    const entries = listHistoryEntries(
+      currentStrategy?.id ?? null,
+      currentStrategy?.name ?? scriptMetadata?.title ?? 'Unsaved'
+    )
+    setHistoryEntries(entries)
+    const defaultTo = entries[0]?.id ?? 'current'
+    setHistoryFromId('current')
+    setHistoryToId(defaultTo)
+  }, [showHistoryDialog, currentStrategy?.id, currentStrategy?.name, scriptMetadata?.title])
 
   const handleSave = async () => {
     const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
@@ -193,6 +223,15 @@ export default function EditorPanel() {
           updatedAt: s.updated_at,
         }))
       )
+      const nextHistory = addHistoryEntry({
+        strategyId: saved.id,
+        name: saved.name,
+        version: saved.version,
+        code: saved.code,
+      })
+      if (showHistoryDialog) {
+        setHistoryEntries(nextHistory)
+      }
       setShowSaveDialog(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save')
@@ -208,6 +247,67 @@ export default function EditorPanel() {
   const handleRun = async () => {
     await runBacktest()
   }
+
+  useEffect(() => {
+    runRef.current = handleRun
+  }, [handleRun])
+
+  const formatCompileAge = (timestamp: number | null) => {
+    if (!timestamp) return 'Idle'
+    const diffMs = Date.now() - timestamp
+    const seconds = Math.floor(diffMs / 1000)
+    if (seconds < 30) return 'just now'
+    if (seconds < 60) return `${seconds}s ago`
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return `${minutes}m ago`
+    const hours = Math.floor(minutes / 60)
+    return `${hours}h ago`
+  }
+
+  const statusInfo = useMemo(() => {
+    if (isLoading) {
+      return { label: 'Running', tone: 'running', title: 'Compile/backtest in progress' }
+    }
+    if (error) {
+      return { label: 'Error', tone: 'error', title: error }
+    }
+    const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
+    const warnCount = compileDiagnostics.filter(
+      (diag) => diag.severity === 'warn' || diag.severity === 'warning'
+    ).length
+    if (errorCount > 0) {
+      return { label: `${errorCount} errors`, tone: 'error', title: 'Compilation errors' }
+    }
+    if (warnCount > 0) {
+      return { label: `${warnCount} warnings`, tone: 'warn', title: 'Compilation warnings' }
+    }
+    if (!lastCompileAt) {
+      return { label: 'Idle', tone: 'ok', title: 'Idle' }
+    }
+    return {
+      label: `Compiled ${formatCompileAge(lastCompileAt)}`,
+      tone: 'ok',
+      title: lastCompileAt ? 'Last compile' : 'Idle',
+    }
+  }, [compileDiagnostics, error, isLoading, lastCompileAt])
+
+  const historyOptions = useMemo(() => {
+    const currentLabel = currentStrategy?.name ? `Current (${currentStrategy.name})` : 'Current (unsaved)'
+    const currentEntry = { id: 'current', label: currentLabel, code }
+    const saved = historyEntries.map((entry) => ({
+      id: entry.id,
+      label: buildHistoryLabel(entry),
+      code: entry.code,
+    }))
+    return [currentEntry, ...saved]
+  }, [code, currentStrategy?.name, historyEntries])
+
+  const historyLookup = useMemo(
+    () => new Map(historyOptions.map((entry) => [entry.id, entry])),
+    [historyOptions]
+  )
+  const historyFrom = historyLookup.get(historyFromId) ?? historyOptions[0]
+  const historyTo = historyLookup.get(historyToId) ?? historyOptions[0]
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[hsl(var(--background))]">
@@ -232,6 +332,11 @@ export default function EditorPanel() {
             }}
             title="Save Strategy"
           />
+          <IconButton
+            icon={<History size={16} />}
+            onClick={() => setShowHistoryDialog(true)}
+            title="History"
+          />
           <div className="w-px h-5 bg-border mx-1" />
           <Select
             value={backtestEngine}
@@ -243,7 +348,27 @@ export default function EditorPanel() {
             <option value="gpu">GPU</option>
             <option value="auto">Auto</option>
           </Select>
-          <Button onClick={handleRun} disabled={isLoading} variant="primary" size="sm">
+          <div
+            className={`px-2 py-1 rounded-full border text-[11px] ${
+              statusInfo.tone === 'running'
+                ? 'border-[hsl(var(--primary)/0.4)] text-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)]'
+                : statusInfo.tone === 'error'
+                  ? 'border-[hsl(var(--tv-red)/0.4)] text-[hsl(var(--tv-red))] bg-[hsl(var(--tv-red)/0.12)]'
+                  : statusInfo.tone === 'warn'
+                    ? 'border-[hsl(var(--tv-amber)/0.4)] text-[hsl(var(--tv-amber))] bg-[hsl(var(--tv-amber)/0.12)]'
+                    : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] bg-[hsl(var(--muted))]'
+            }`}
+            title={statusInfo.title}
+          >
+            {statusInfo.label}
+          </div>
+          <Button
+            onClick={handleRun}
+            disabled={isLoading}
+            variant="primary"
+            size="sm"
+            title="Compile (Ctrl/Cmd+Enter)"
+          >
             {isLoading ? (
               <span className="h-3.5 w-3.5 border-2 border-foreground/40 border-t-foreground rounded-full animate-spin" />
             ) : (
@@ -262,7 +387,7 @@ export default function EditorPanel() {
           value={code}
           onChange={(value) => setCode(value || '')}
           options={{
-            minimap: { enabled: false },
+            minimap: { enabled: true, scale: 1 },
             fontSize: 14,
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
@@ -347,10 +472,18 @@ export default function EditorPanel() {
                 ],
               },
             })
+
+            registerPineLanguageFeatures(monaco)
           }}
           onMount={(editor, monaco) => {
             editorRef.current = editor as MonacoEditor
             monacoRef.current = monaco as MonacoApi
+            if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
+              ;(editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
+                monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                () => runRef.current()
+              )
+            }
           }}
         />
       </div>
@@ -417,6 +550,86 @@ export default function EditorPanel() {
         <div className="flex justify-end mt-4">
           <Button onClick={() => setShowLoadDialog(false)} variant="secondary" size="sm">
             Cancel
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={showHistoryDialog}
+        onClose={() => setShowHistoryDialog(false)}
+        ariaLabelledBy="history-title"
+        panelClassName="p-4 w-[95vw] max-w-5xl"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
+          <div>
+            <h3 id="history-title" className="font-bold">
+              Strategy history
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Compare saved versions with your current draft.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] text-muted-foreground">From</span>
+              <Select
+                value={historyFromId}
+                onChange={(e) => setHistoryFromId(e.target.value)}
+                className="px-2 py-1 text-xs"
+              >
+                {historyOptions.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] text-muted-foreground">To</span>
+              <Select
+                value={historyToId}
+                onChange={(e) => setHistoryToId(e.target.value)}
+                className="px-2 py-1 text-xs"
+              >
+                {historyOptions.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        {historyEntries.length === 0 ? (
+          <div className="text-sm text-muted-foreground">
+            No saved versions yet. Save the strategy to start building history.
+          </div>
+        ) : (
+          <div className="h-[420px] border border-border rounded overflow-hidden">
+            <DiffEditor
+              height="100%"
+              original={historyFrom?.code ?? ''}
+              modified={historyTo?.code ?? ''}
+              language="pine"
+              theme={monacoTheme}
+              options={{
+                readOnly: true,
+                renderSideBySide: true,
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                wordWrap: 'on',
+              }}
+            />
+          </div>
+        )}
+
+        <div className="flex items-center justify-between mt-4">
+          <span className="text-xs text-muted-foreground">
+            History is stored locally in this browser.
+          </span>
+          <Button onClick={() => setShowHistoryDialog(false)} variant="secondary" size="sm">
+            Close
           </Button>
         </div>
       </Modal>
