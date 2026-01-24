@@ -24,6 +24,7 @@ import type {
   Syminfo,
 } from '../lib/api'
 import { mergeSyminfo } from '../lib/syminfo'
+import { normalizeTimeframe } from '../lib/timeframe'
 
 export interface BacktestResult {
   runId: string
@@ -562,7 +563,7 @@ export const useAppStore = create<AppState>((set) => ({
   setSymbol: (symbol) => set({ symbol }),
   
   timeframe: '5m',
-  setTimeframe: (timeframe) => set({ timeframe }),
+  setTimeframe: (timeframe) => set({ timeframe: normalizeTimeframe(timeframe) }),
   
   bars: [],
   setBars: (bars) => set({ bars }),

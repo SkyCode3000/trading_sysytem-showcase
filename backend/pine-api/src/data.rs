@@ -197,6 +197,10 @@ fn normalize_binance_interval(raw: &str) -> Option<String> {
     if trimmed.is_empty() {
         return None;
     }
+    if trimmed.chars().all(|c| c.is_ascii_digit()) {
+        let minutes = trimmed.parse::<i64>().ok()?;
+        return map_minutes_interval(minutes);
+    }
     let last = trimmed.chars().last()?;
     let number = &trimmed[..trimmed.len().saturating_sub(1)];
     let multiplier = if number.is_empty() {
@@ -239,6 +243,13 @@ fn timeframe_millis(raw: &str) -> Option<i64> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
+    }
+    if trimmed.chars().all(|c| c.is_ascii_digit()) {
+        let minutes = trimmed.parse::<i64>().ok()?;
+        if minutes <= 0 {
+            return None;
+        }
+        return minutes.checked_mul(60_000);
     }
     let last = trimmed.chars().last()?;
     if last == 'T' || last == 't' {
@@ -813,6 +824,111 @@ impl DataProvider {
         )
     )]
     async fn fetch_binance_klines(
+        &self,
+        symbol: &str,
+        timeframe: &str,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        limit: Option<u32>,
+    ) -> Result<Vec<Bar>, DataError> {
+        const BINANCE_LIMIT: u32 = 1000;
+        let requested = limit.unwrap_or(BINANCE_LIMIT);
+        if requested <= BINANCE_LIMIT {
+            return self
+                .fetch_binance_klines_page(
+                    symbol,
+                    timeframe,
+                    start_time,
+                    end_time,
+                    Some(requested),
+                )
+                .await;
+        }
+
+        let mut remaining = requested;
+        let mut collected: Vec<Bar> = Vec::new();
+        if start_time.is_some() {
+            let mut cursor = start_time;
+            while remaining > 0 {
+                let batch_limit = remaining.min(BINANCE_LIMIT);
+                let batch = self
+                    .fetch_binance_klines_page(
+                        symbol,
+                        timeframe,
+                        cursor,
+                        end_time,
+                        Some(batch_limit),
+                    )
+                    .await?;
+                if batch.is_empty() {
+                    break;
+                }
+                remaining = remaining.saturating_sub(batch.len() as u32);
+                if let Some(last) = batch.last() {
+                    cursor = Some(last.time + 1);
+                }
+                let batch_len = batch.len();
+                collected.extend(batch);
+                if batch_len < batch_limit as usize {
+                    break;
+                }
+                if let Some(end) = end_time {
+                    if cursor.unwrap_or(end + 1) > end {
+                        break;
+                    }
+                }
+            }
+        } else {
+            let mut cursor = end_time;
+            while remaining > 0 {
+                let batch_limit = remaining.min(BINANCE_LIMIT);
+                let batch = self
+                    .fetch_binance_klines_page(
+                        symbol,
+                        timeframe,
+                        None,
+                        cursor,
+                        Some(batch_limit),
+                    )
+                    .await?;
+                if batch.is_empty() {
+                    break;
+                }
+                remaining = remaining.saturating_sub(batch.len() as u32);
+                if let Some(first) = batch.first() {
+                    cursor = first.time.checked_sub(1);
+                }
+                let batch_len = batch.len();
+                collected.extend(batch);
+                if batch_len < batch_limit as usize {
+                    break;
+                }
+                if cursor.is_none() {
+                    break;
+                }
+            }
+        }
+
+        if collected.is_empty() {
+            return Ok(collected);
+        }
+        collected.sort_by_key(|bar| bar.time);
+        collected.dedup_by_key(|bar| bar.time);
+        Ok(collected)
+    }
+
+    /// Fetch a single page of klines from Binance API
+    #[tracing::instrument(
+        skip(self),
+        fields(
+            symbol = %symbol,
+            timeframe = %timeframe,
+            start_time = ?start_time,
+            end_time = ?end_time,
+            limit = ?limit
+        )
+    )]
+    async fn fetch_binance_klines_page(
         &self,
         symbol: &str,
         timeframe: &str,

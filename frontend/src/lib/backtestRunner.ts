@@ -1,4 +1,5 @@
 import { api } from './api'
+import { normalizeTimeframe } from './timeframe'
 import { DEFAULT_STRATEGY_PROPERTIES, type StrategyProperties, useAppStore } from '../store/appStore'
 
 let activeRunId = 0
@@ -114,7 +115,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const runId = ++activeRunId
   const isCurrentRun = () => runId === activeRunId
   const symbol = params.symbol ?? state.symbol
-  const timeframe = params.timeframe ?? state.timeframe
+  const timeframe = normalizeTimeframe(params.timeframe ?? state.timeframe)
   const code = params.code ?? state.code
   const backtestEngine = params.engine ?? state.backtestEngine
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
@@ -127,8 +128,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     if (params.symbol && params.symbol !== state.symbol) {
       state.setSymbol(params.symbol)
     }
-    if (params.timeframe && params.timeframe !== state.timeframe) {
-      state.setTimeframe(params.timeframe)
+    if (params.timeframe && timeframe !== state.timeframe) {
+      state.setTimeframe(timeframe)
     }
     if (params.code && params.code !== state.code) {
       state.setCode(params.code)

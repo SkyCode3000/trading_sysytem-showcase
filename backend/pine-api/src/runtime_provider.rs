@@ -298,6 +298,10 @@ fn normalize_binance_interval(raw: &str) -> Option<String> {
     if trimmed.is_empty() {
         return None;
     }
+    if trimmed.chars().all(|c| c.is_ascii_digit()) {
+        let minutes = trimmed.parse::<i64>().ok()?;
+        return map_minutes_interval(minutes);
+    }
     let last = trimmed.chars().last()?;
     let number = &trimmed[..trimmed.len().saturating_sub(1)];
     let multiplier = if number.is_empty() {

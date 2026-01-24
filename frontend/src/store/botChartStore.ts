@@ -13,6 +13,7 @@ import type {
 } from '../lib/api'
 import type { BacktestResult, OhlcvBar } from './appStore'
 import { mergeSyminfo } from '../lib/syminfo'
+import { normalizeTimeframe } from '../lib/timeframe'
 
 interface BotChartState {
   symbol: string | null
@@ -252,7 +253,8 @@ export const useBotChartStore = create<BotChartState>((set) => ({
   symbol: null,
   timeframe: null,
   setSymbol: (symbol) => set({ symbol }),
-  setTimeframe: (timeframe) => set({ timeframe }),
+  setTimeframe: (timeframe) =>
+    set({ timeframe: timeframe ? normalizeTimeframe(timeframe) : null }),
 
   bars: [],
   setBars: (bars) => set({ bars }),

@@ -5,6 +5,7 @@ import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
+import { normalizeTimeframe } from '../lib/timeframe'
 
 const INITIAL_HISTORY_LIMIT = 4000
 
@@ -121,7 +122,7 @@ export default function BotMarketDataController() {
         }
 
         const botSymbol = bot.symbol
-        const botTimeframe = bot.timeframe
+        const botTimeframe = normalizeTimeframe(bot.timeframe)
         setSymbol(botSymbol)
         setTimeframe(botTimeframe)
 

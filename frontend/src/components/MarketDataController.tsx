@@ -18,6 +18,10 @@ export default function MarketDataController() {
     updateLastBar,
     setMarketSyminfo,
     realtimeSessionId,
+    isLoading,
+    bars,
+    barsSymbol,
+    barsTimeframe,
     applyRealtimeDelta,
     applyRealtimeSnapshot,
   } = useAppStore(
@@ -31,6 +35,10 @@ export default function MarketDataController() {
       updateLastBar: state.updateLastBar,
       setMarketSyminfo: state.setMarketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
+      isLoading: state.isLoading,
+      bars: state.bars,
+      barsSymbol: state.barsSymbol,
+      barsTimeframe: state.barsTimeframe,
       applyRealtimeDelta: state.applyRealtimeDelta,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
     }),
@@ -39,6 +47,7 @@ export default function MarketDataController() {
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)
+  const loadInFlightRef = useRef<string | null>(null)
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
@@ -81,14 +90,30 @@ export default function MarketDataController() {
 
   useEffect(() => {
     stoppedRef.current = false
+    const requestKey = `${symbol}|${timeframe}`
     const loadInitial = async () => {
+      if (loadInFlightRef.current === requestKey) {
+        return
+      }
       // Check store directly for realtime session (not stale closure value)
-      const currentSessionId = useAppStore.getState().realtimeSessionId
+      const latestState = useAppStore.getState()
+      const currentSessionId = latestState.realtimeSessionId
       // Skip loading fresh data if a realtime session is already running
       // (backtest has already set the correct bars for the realtime session)
       if (currentSessionId) {
         return
       }
+      if (latestState.isLoading) {
+        return
+      }
+      if (
+        latestState.bars.length > 0 &&
+        latestState.barsSymbol === symbol &&
+        latestState.barsTimeframe === timeframe
+      ) {
+        return
+      }
+      loadInFlightRef.current = requestKey
       try {
         setBars([])
         setBarsMeta(symbol, timeframe)
@@ -106,6 +131,10 @@ export default function MarketDataController() {
       } catch (err) {
         if (!stoppedRef.current) {
           setError(err instanceof Error ? err.message : 'Failed to load market data')
+        }
+      } finally {
+        if (loadInFlightRef.current === requestKey) {
+          loadInFlightRef.current = null
         }
       }
     }

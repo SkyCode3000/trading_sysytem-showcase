@@ -107,7 +107,7 @@ pub async fn get_data(
     headers: HeaderMap,
 ) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
     let symbol_key = normalize_binance_symbol(&symbol);
-    let timeframe_key = timeframe.trim().to_lowercase();
+    let timeframe_key = timeframe.trim().to_string();
     let key = OhlcvRequestKey {
         symbol: symbol_key,
         timeframe: timeframe_key,

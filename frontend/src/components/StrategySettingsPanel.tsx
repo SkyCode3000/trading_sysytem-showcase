@@ -35,7 +35,7 @@ export default function StrategySettingsPanel() {
     resetStrategySettings: state.resetStrategySettings,
   }))
 
-  const title = scriptMetadata?.title || currentStrategy?.name || 'SMA Crossover'
+  // const title = scriptMetadata?.title || currentStrategy?.name || 'SMA Crossover'
 
   useEffect(() => {
     snapshotStrategySettings()
@@ -44,19 +44,7 @@ export default function StrategySettingsPanel() {
   return (
     <div className="h-full flex flex-col bg-[hsl(var(--panel-bg))] text-[hsl(var(--foreground))]">
       {/* Header */}
-      <div className="px-4 pt-4 pb-2 flex items-start justify-between">
-        <div className="text-[16px] font-semibold text-[hsl(var(--foreground))]">{title}</div>
-        <button
-          type="button"
-          aria-label="Close strategy settings"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-        >
-          <svg viewBox="0 0 12 12" className="h-4 w-4" fill="none">
-            <path d="M3 3L9 9M9 3L3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        </button>
-      </div>
-
+      
       {/* Tab navigation */}
       <div className="px-4">
         <div className="flex gap-6 border-b border-[hsl(var(--border))]">

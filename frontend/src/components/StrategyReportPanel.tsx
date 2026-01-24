@@ -281,10 +281,6 @@ export default function StrategyReportPanel() {
       {activeTab === 'report' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex items-center gap-4 px-3 py-1.5 border-b border-[#1E222D] bg-[#0D0E12]">
-            <button className="flex items-center gap-1 text-xs text-[#D1D4DC] hover:text-white">
-              <span>{currentStrategy?.name || 'SMA Crossover'}</span>
-              <ChevronDown size={14} />
-            </button>
             <div className="ml-auto flex items-center gap-3 text-xs text-[#787B86]">
               <div className="flex items-center gap-1.5">
                 <Calendar size={14} />
