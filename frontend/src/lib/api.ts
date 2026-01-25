@@ -375,6 +375,7 @@ export interface RealtimeDelta {
   plots: Record<string, IndexedValue<number>[]>
   bgcolors: IndexedValue<number>[]
   barcolors: IndexedValue<number>[]
+  equity_curve: IndexedValue<number>[]
   plot_candles: CandleDelta[]
   plot_bars: BarDelta[]
   hlines?: HlineDef[]
@@ -390,6 +391,7 @@ export interface RealtimeDelta {
   alert_definitions?: unknown[]
   alert_conditions: unknown[]
   strategy_state?: unknown
+  metrics?: MetricsResponse | null
 }
 
 export interface RealtimeSnapshot {
@@ -399,6 +401,7 @@ export interface RealtimeSnapshot {
   plots: Record<string, (number | null)[]>
   hlines: HlineDef[]
   fills: FillDef[]
+  equity_curve: number[]
   bgcolors: (number | null)[]
   barcolors: (number | null)[]
   plot_candles: CandlePlot[]
@@ -414,6 +417,7 @@ export interface RealtimeSnapshot {
   alert_definitions: unknown[]
   alert_conditions: unknown[]
   strategy_state?: unknown
+  metrics?: MetricsResponse | null
 }
 
 export interface EngineCompatResponse {

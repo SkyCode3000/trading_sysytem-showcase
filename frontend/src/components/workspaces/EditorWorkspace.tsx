@@ -24,7 +24,11 @@ const ResizeHandle = ({ direction, onMouseDown }: ResizeHandleProps) => (
 export default function EditorWorkspace() {
   const [editorWidth, setEditorWidth] = useState(420)
   const [settingsWidth, setSettingsWidth] = useState(380)
-  const [bottomHeight, setBottomHeight] = useState(300)
+  const [bottomHeight, setBottomHeight] = useState(() => {
+    if (typeof window === 'undefined') return 320
+    const base = Math.round((window.innerHeight - 44) / 3)
+    return Math.max(240, Math.min(600, base))
+  })
   const [consoleHeight, setConsoleHeight] = useState(160)
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
@@ -75,7 +79,7 @@ export default function EditorWorkspace() {
     }
     if (isDraggingBottom.current) {
       const newHeight = window.innerHeight - e.clientY - 44
-      scheduleSizeUpdate({ bottomHeight: Math.max(400, Math.min(600, newHeight)) })
+      scheduleSizeUpdate({ bottomHeight: Math.max(240, Math.min(600, newHeight)) })
     }
     if (isDraggingConsole.current) {
       const editorPanel = document.getElementById('editor-panel')

@@ -1,14 +1,13 @@
 ﻿import { useCallback, useMemo, useState } from 'react'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
-import { Calendar, Crosshair, Download, Info } from 'lucide-react'
+import { Calendar, Crosshair, Info } from 'lucide-react'
 import { mergeSyminfo } from '../lib/syminfo'
 import type { OhlcvBar } from '../store/appStore'
 import EquityCurveChart from './EquityCurveChart'
 
 export default function StrategyReportPanel() {
-  const [activeTab, setActiveTab] = useState<'report' | 'trading'>('report')
-  const [subTab, setSubTab] = useState<'metrics' | 'trades'>('metrics')
+  const [subTab, setSubTab] = useState<'overview' | 'trades'>('overview')
 
   const {
     result,
@@ -166,6 +165,10 @@ export default function StrategyReportPanel() {
     if (!firstTime || !lastTime) return '--'
     return `${formatDateOnly(firstTime)} - ${formatDateOnly(lastTime)}`
   }, [bars, formatDateOnly])
+  const reportNote = result
+    ? 'Backtest snapshot. Run Compile to refresh after loading more history.'
+    : 'Run a backtest to generate the report.'
+  const hasOverviewData = Boolean(metrics || (equityCurve && equityCurve.length > 0))
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
@@ -208,69 +211,51 @@ export default function StrategyReportPanel() {
 
   return (
     <div className="h-full flex flex-col bg-[hsl(var(--background))]">
-      <div className="flex items-center border-b border-[hsl(var(--panel-border))] px-2 bg-[hsl(var(--panel-bg))]">
+      <div className="flex items-center justify-between border-b border-[hsl(var(--panel-border))] px-3 py-2 bg-[hsl(var(--panel-bg))]">
+        <div className="flex flex-col">
+          <span className="text-sm font-semibold text-foreground">Strategy Report</span>
+          <span className="text-[11px] text-muted-foreground">{reportNote}</span>
+        </div>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <Calendar size={14} />
+            <span>{rangeLabel}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 px-3 py-1.5 border-b border-border bg-[hsl(var(--background))]">
         <button
-          onClick={() => setActiveTab('report')}
-          className={`px-3 py-2 text-xs font-medium border-b-2 -mb-px ${
-            activeTab === 'report'
-              ? 'text-foreground border-primary'
-              : 'text-muted-foreground border-transparent hover:text-foreground'
+          onClick={() => setSubTab('overview')}
+          className={`px-2.5 py-1 text-xs rounded ${
+            subTab === 'overview'
+              ? 'bg-muted text-foreground'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          Strategy Report
+          Overview
         </button>
         <button
-          onClick={() => setActiveTab('trading')}
-          className={`px-3 py-2 text-xs font-medium border-b-2 -mb-px ${
-            activeTab === 'trading'
-              ? 'text-foreground border-primary'
-              : 'text-muted-foreground border-transparent hover:text-foreground'
+          onClick={() => setSubTab('trades')}
+          className={`px-2.5 py-1 text-xs rounded ${
+            subTab === 'trades'
+              ? 'bg-muted text-foreground'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          Trading Panel
+          Trades
         </button>
       </div>
 
-      {activeTab === 'report' && (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="flex items-center gap-4 px-3 py-1.5 border-b border-border bg-[hsl(var(--background))]">
-            <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1.5">
-                <Calendar size={14} />
-                <span>{rangeLabel}</span>
-              </div>
-              <button className="h-7 w-7 rounded border border-border text-muted-foreground hover:text-foreground">
-                <Download size={14} className="mx-auto" />
-              </button>
+      {subTab === 'overview' && (
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          {!hasOverviewData ? (
+            <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
+              Run a backtest to populate the report.
             </div>
-          </div>
-
-          <div className="flex items-center gap-1 px-3 py-1 border-b border-border bg-[hsl(var(--background))]">
-            <button
-              onClick={() => setSubTab('metrics')}
-              className={`px-2.5 py-1 text-xs rounded ${
-                subTab === 'metrics'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Metrics
-            </button>
-            <button
-              onClick={() => setSubTab('trades')}
-              className={`px-2.5 py-1 text-xs rounded ${
-                subTab === 'trades'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              List of trades
-            </button>
-          </div>
-
-          {subTab === 'metrics' && (
-            <div className="flex-1 flex min-h-0 overflow-hidden">
-              <div className="flex items-start gap-4 p-2 border-r border-border">
+          ) : (
+            <>
+              <div className="flex flex-wrap items-start gap-4 p-3 border-r border-border">
                 <MetricCard
                   label="Total P&L"
                   value={metrics ? `${formatNumber(metrics.netProfit)} ${currency}` : '--'}
@@ -299,7 +284,7 @@ export default function StrategyReportPanel() {
                 />
               </div>
 
-              <div className="flex-1 flex flex-col min-w-0 p-2">
+              <div className="flex-1 flex flex-col min-w-0 p-3">
                 <div className="text-xs text-muted-foreground mb-1">Equity chart</div>
                 {equityCurve && equityCurve.length > 0 ? (
                   <div className="flex-1 min-h-0">
@@ -311,65 +296,67 @@ export default function StrategyReportPanel() {
                   </div>
                 )}
               </div>
-            </div>
+            </>
           )}
+        </div>
+      )}
 
-          {subTab === 'trades' && (
-            <div className="flex-1 min-h-0 flex flex-col">
-              {trades.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-                  No trades recorded
-                </div>
-              ) : (
-                <>
-                  <div className="px-2 pt-2">
-                    <table className="w-full text-xs border-separate border-spacing-0">
-                      <colgroup>
-                        <col className="w-[70px]" />
-                        <col className="w-[36px]" />
-                        <col className="w-[80px]" />
-                        <col className="w-[180px]" />
-                        <col className="w-[200px]" />
-                        <col className="w-[140px]" />
-                        <col className="w-[160px]" />
-                        <col className="w-[150px]" />
-                        <col className="w-[170px]" />
-                        <col className="w-[170px]" />
-                        <col className="w-[170px]" />
-                      </colgroup>
-                      <thead>
-                        <tr className="text-left text-muted-foreground border-b border-border">
-                          <th className="py-2 font-normal">Trade #</th>
-                          <th className="py-2 font-normal" />
-                          <th className="py-2 font-normal">Type</th>
-                          <th className="py-2 font-normal">Date and time</th>
-                          <th className="py-2 font-normal">Signal</th>
-                          <th className="py-2 font-normal">Price</th>
-                          <th className="py-2 font-normal">Position size</th>
-                          <th className="py-2 font-normal">Net P&L</th>
-                          <th className="py-2 font-normal">Favorable excursion</th>
-                          <th className="py-2 font-normal">Adverse excursion</th>
-                          <th className="py-2 font-normal">Cumulative P&L</th>
-                        </tr>
-                      </thead>
-                    </table>
-                  </div>
-                  <div className="flex-1 overflow-auto px-2 pb-2">
-                    <table className="w-full text-xs border-separate border-spacing-0">
-                      <colgroup>
-                        <col className="w-[70px]" />
-                        <col className="w-[36px]" />
-                        <col className="w-[80px]" />
-                        <col className="w-[180px]" />
-                        <col className="w-[200px]" />
-                        <col className="w-[140px]" />
-                        <col className="w-[160px]" />
-                        <col className="w-[150px]" />
-                        <col className="w-[170px]" />
-                        <col className="w-[170px]" />
-                        <col className="w-[170px]" />
-                      </colgroup>
-                      {sortedTradeRows.slice(0, 200).map((item, index) => {
+      {subTab === 'trades' && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          {trades.length === 0 ? (
+            <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
+              No trades recorded
+            </div>
+          ) : (
+            <>
+              <div className="px-2 pt-2">
+                <table className="w-full text-xs border-separate border-spacing-0">
+                  <colgroup>
+                    <col className="w-[70px]" />
+                    <col className="w-[36px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-[180px]" />
+                    <col className="w-[200px]" />
+                    <col className="w-[140px]" />
+                    <col className="w-[160px]" />
+                    <col className="w-[150px]" />
+                    <col className="w-[170px]" />
+                    <col className="w-[170px]" />
+                    <col className="w-[170px]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="text-left text-muted-foreground border-b border-border">
+                      <th className="py-2 font-normal">Trade #</th>
+                      <th className="py-2 font-normal" />
+                      <th className="py-2 font-normal">Type</th>
+                      <th className="py-2 font-normal">Date and time</th>
+                      <th className="py-2 font-normal">Signal</th>
+                      <th className="py-2 font-normal">Price</th>
+                      <th className="py-2 font-normal">Position size</th>
+                      <th className="py-2 font-normal">Net P&L</th>
+                      <th className="py-2 font-normal">Favorable excursion</th>
+                      <th className="py-2 font-normal">Adverse excursion</th>
+                      <th className="py-2 font-normal">Cumulative P&L</th>
+                    </tr>
+                  </thead>
+                </table>
+              </div>
+              <div className="flex-1 overflow-auto px-2 pb-2">
+                <table className="w-full text-xs border-separate border-spacing-0">
+                  <colgroup>
+                    <col className="w-[70px]" />
+                    <col className="w-[36px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-[180px]" />
+                    <col className="w-[200px]" />
+                    <col className="w-[140px]" />
+                    <col className="w-[160px]" />
+                    <col className="w-[150px]" />
+                    <col className="w-[170px]" />
+                    <col className="w-[170px]" />
+                    <col className="w-[170px]" />
+                  </colgroup>
+                  {sortedTradeRows.slice(0, 200).map((item, index) => {
                     const trade = item.trade
                     const tradeNumber = sortedTradeRows.length - index
                     const direction = trade.direction || 'Long'
@@ -549,14 +536,6 @@ export default function StrategyReportPanel() {
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {activeTab === 'trading' && (
-        <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
-          Trading Panel - Coming Soon
-        </div>
-      )}
     </div>
   )
 }

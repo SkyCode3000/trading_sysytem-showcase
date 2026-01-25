@@ -192,6 +192,7 @@ pub struct RealtimeDelta {
     pub plots: HashMap<String, Vec<IndexedValue<f64>>>,
     pub bgcolors: Vec<IndexedValue<u32>>,
     pub barcolors: Vec<IndexedValue<u32>>,
+    pub equity_curve: Vec<IndexedValue<f64>>,
     pub plot_candles: Vec<CandleDelta>,
     pub plot_bars: Vec<BarDelta>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -212,6 +213,8 @@ pub struct RealtimeDelta {
     pub alert_conditions: Vec<AlertConditionState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub strategy_state: Option<pine_runtime::strategy::StrategyState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metrics: Option<pine_runtime::strategy::StrategyMetrics>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -357,6 +360,38 @@ fn series_diff<T: Clone + PartialEq>(
         let prev_last = prev.and_then(|v| v.get(idx)).cloned().unwrap_or(None);
         let curr_last = curr.get(idx).cloned().unwrap_or(None);
         if prev_last != curr_last {
+            out.push(IndexedValue {
+                index: idx,
+                value: curr_last,
+            });
+        }
+    }
+    out
+}
+
+fn series_diff_f64(prev: Option<&Vec<f64>>, curr: &Vec<f64>) -> Vec<IndexedValue<f64>> {
+    let prev_len = prev.map(|v| v.len()).unwrap_or(0);
+    let curr_len = curr.len();
+    let mut out = Vec::new();
+    if prev_len < curr_len {
+        for idx in prev_len..curr_len {
+            out.push(IndexedValue {
+                index: idx,
+                value: curr.get(idx).copied(),
+            });
+        }
+        return out;
+    }
+    if prev_len == curr_len && curr_len > 0 {
+        let idx = curr_len - 1;
+        let prev_last = prev.and_then(|v| v.get(idx)).copied();
+        let curr_last = curr.get(idx).copied();
+        let changed = match (prev_last, curr_last) {
+            (Some(prev), Some(curr)) => !(prev == curr || (prev.is_nan() && curr.is_nan())),
+            (None, None) => false,
+            _ => true,
+        };
+        if changed {
             out.push(IndexedValue {
                 index: idx,
                 value: curr_last,
@@ -529,6 +564,7 @@ fn compute_delta(prev: Option<&RealtimeSnapshot>, curr: &RealtimeSnapshot) -> Re
 
     let bgcolors = series_diff(prev.map(|p| &p.bgcolors), &curr.bgcolors);
     let barcolors = series_diff(prev.map(|p| &p.barcolors), &curr.barcolors);
+    let equity_curve = series_diff_f64(prev.map(|p| &p.equity_curve), &curr.equity_curve);
 
     let plot_candles = candle_deltas(prev.map(|p| p.plot_candles.as_slice()), &curr.plot_candles);
     let plot_bars = bar_deltas(prev.map(|p| p.plot_bars.as_slice()), &curr.plot_bars);
@@ -588,6 +624,11 @@ fn compute_delta(prev: Option<&RealtimeSnapshot>, curr: &RealtimeSnapshot) -> Re
         (Some(curr_state), _) => Some(curr_state.clone()),
         _ => None,
     };
+    let metrics = match (&curr.metrics, prev.and_then(|p| p.metrics.as_ref())) {
+        (Some(curr_metrics), Some(prev_metrics)) if curr_metrics == prev_metrics => None,
+        (Some(curr_metrics), _) => Some(curr_metrics.clone()),
+        _ => None,
+    };
 
     RealtimeDelta {
         bar_index: curr.bar_index,
@@ -595,6 +636,7 @@ fn compute_delta(prev: Option<&RealtimeSnapshot>, curr: &RealtimeSnapshot) -> Re
         plots: plot_changes,
         bgcolors,
         barcolors,
+        equity_curve,
         plot_candles,
         plot_bars,
         hlines,
@@ -610,6 +652,7 @@ fn compute_delta(prev: Option<&RealtimeSnapshot>, curr: &RealtimeSnapshot) -> Re
         alert_definitions,
         alert_conditions,
         strategy_state,
+        metrics,
     }
 }
 

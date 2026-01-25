@@ -22,6 +22,7 @@ import type {
   InputSchema,
   ScriptMetadata,
   Syminfo,
+  MetricsResponse,
 } from '../lib/api'
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
@@ -142,6 +143,21 @@ const mapStrategyTrades = (strategyState: unknown): Trade[] | null => {
     })
     .filter((trade): trade is Trade => Boolean(trade))
   return mapped
+}
+
+const mapMetrics = (metrics: MetricsResponse | null | undefined): BacktestResult['metrics'] => {
+  if (!metrics) return null
+  return {
+    netProfit: metrics.net_profit || 0,
+    netProfitPercent: metrics.net_profit_percent || 0,
+    totalTrades: metrics.total_trades || 0,
+    winningTrades: metrics.winning_trades || 0,
+    losingTrades: metrics.losing_trades || 0,
+    winRate: metrics.win_rate || 0,
+    profitFactor: metrics.profit_factor || 0,
+    maxDrawdown: metrics.max_drawdown || 0,
+    maxDrawdownPercent: metrics.max_drawdown_percent || 0,
+  }
 }
 
 export interface OhlcvBar {
@@ -487,6 +503,21 @@ const applyIndexedValues = <T>(values: (T | null)[], updates: IndexedValue<T>[])
   return next
 }
 
+const applyIndexedNumbers = (values: number[], updates: IndexedValue<number>[]) => {
+  if (updates.length === 0) return values
+  const next = values.slice()
+  updates.forEach((update) => {
+    const index = update.index
+    const value = update.value
+    if (index < 0 || value === null || value === undefined) return
+    if (next.length <= index) {
+      next.length = index + 1
+    }
+    next[index] = value
+  })
+  return next
+}
+
 const applyObjectDelta = <T extends { id: number }>(
   existing: T[],
   delta: ObjectDelta<T>
@@ -638,35 +669,42 @@ export const useAppStore = create<AppState>((set) => ({
         runtimeLogs: [],
       }
       const strategyTrades = mapStrategyTrades(snapshot.strategy_state)
-        const hasPlots = snapshot.plots && Object.keys(snapshot.plots).length > 0
-        const hasPlotDefinitions =
-          Array.isArray(snapshot.plot_definitions) && snapshot.plot_definitions.length > 0
-        const hasPlotCandles =
-          Array.isArray(snapshot.plot_candles) && snapshot.plot_candles.length > 0
-        const hasPlotBars = Array.isArray(snapshot.plot_bars) && snapshot.plot_bars.length > 0
-        return {
-          result: {
-            ...base,
-            syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
-            plots: hasPlots ? snapshot.plots : base.plots,
-            plotDefinitions: hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions,
-            hlines: snapshot.hlines ?? base.hlines,
-            fills: snapshot.fills ?? base.fills,
-            bgcolors: snapshot.bgcolors ?? base.bgcolors,
-            barcolors: snapshot.barcolors ?? base.barcolors,
-            plotCandles: hasPlotCandles ? snapshot.plot_candles : base.plotCandles,
-            plotBars: hasPlotBars ? snapshot.plot_bars : base.plotBars,
-            lines: snapshot.lines ?? base.lines,
-            labels: snapshot.labels ?? base.labels,
-            boxes: snapshot.boxes ?? base.boxes,
-            tables: snapshot.tables ?? base.tables,
-            polylines: snapshot.polylines ?? base.polylines,
-            linefills: snapshot.linefills ?? base.linefills,
-            trades: strategyTrades ?? base.trades,
-          },
-          marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
-        }
-      }),
+      const metrics =
+        snapshot.metrics === undefined ? base.metrics : mapMetrics(snapshot.metrics)
+      const equityCurve = Array.isArray(snapshot.equity_curve)
+        ? snapshot.equity_curve
+        : base.equityCurve
+      const hasPlots = snapshot.plots && Object.keys(snapshot.plots).length > 0
+      const hasPlotDefinitions =
+        Array.isArray(snapshot.plot_definitions) && snapshot.plot_definitions.length > 0
+      const hasPlotCandles =
+        Array.isArray(snapshot.plot_candles) && snapshot.plot_candles.length > 0
+      const hasPlotBars = Array.isArray(snapshot.plot_bars) && snapshot.plot_bars.length > 0
+      return {
+        result: {
+          ...base,
+          syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
+          metrics,
+          equityCurve,
+          plots: hasPlots ? snapshot.plots : base.plots,
+          plotDefinitions: hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions,
+          hlines: snapshot.hlines ?? base.hlines,
+          fills: snapshot.fills ?? base.fills,
+          bgcolors: snapshot.bgcolors ?? base.bgcolors,
+          barcolors: snapshot.barcolors ?? base.barcolors,
+          plotCandles: hasPlotCandles ? snapshot.plot_candles : base.plotCandles,
+          plotBars: hasPlotBars ? snapshot.plot_bars : base.plotBars,
+          lines: snapshot.lines ?? base.lines,
+          labels: snapshot.labels ?? base.labels,
+          boxes: snapshot.boxes ?? base.boxes,
+          tables: snapshot.tables ?? base.tables,
+          polylines: snapshot.polylines ?? base.polylines,
+          linefills: snapshot.linefills ?? base.linefills,
+          trades: strategyTrades ?? base.trades,
+        },
+        marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
+      }
+    }),
   applyRealtimeDelta: (delta) =>
     set((state) => {
       const base = state.result ?? {
@@ -698,10 +736,16 @@ export const useAppStore = create<AppState>((set) => ({
         nextPlots[id] = applyIndexedValues(nextPlots[id] ?? [], updates)
       })
       const strategyTrades = mapStrategyTrades(delta.strategy_state)
+      const metrics =
+        delta.metrics === undefined ? base.metrics : mapMetrics(delta.metrics)
+      const equityUpdates = Array.isArray(delta.equity_curve) ? delta.equity_curve : []
+      const equityCurve = applyIndexedNumbers(base.equityCurve ?? [], equityUpdates)
       return {
         result: {
           ...base,
           syminfo: base.syminfo ?? null,
+          metrics,
+          equityCurve,
           plots: nextPlots,
           bgcolors: applyIndexedValues(base.bgcolors ?? [], delta.bgcolors || []),
           barcolors: applyIndexedValues(base.barcolors ?? [], delta.barcolors || []),
