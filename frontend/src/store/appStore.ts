@@ -635,8 +635,20 @@ export const useAppStore = create<AppState>((set) => ({
   symbol: DEFAULT_SYMBOL,
   setSymbol: (symbol) =>
     set((state) => {
-      writeUserSettings({ symbol, timeframe: state.timeframe })
-      return { symbol }
+      const nextSymbol = symbol.trim()
+      writeUserSettings({ symbol: nextSymbol, timeframe: state.timeframe })
+      if (state.symbol === nextSymbol) {
+        return { symbol: nextSymbol }
+      }
+      return {
+        symbol: nextSymbol,
+        bars: [],
+        barsSymbol: null,
+        barsTimeframe: null,
+        marketSyminfo: null,
+        result: null,
+        chartViewRange: null,
+      }
     }),
   
   timeframe: DEFAULT_TIMEFRAME,
@@ -644,7 +656,18 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => {
       const nextTimeframe = normalizeTimeframe(timeframe)
       writeUserSettings({ symbol: state.symbol, timeframe: nextTimeframe })
-      return { timeframe: nextTimeframe }
+      if (state.timeframe === nextTimeframe) {
+        return { timeframe: nextTimeframe }
+      }
+      return {
+        timeframe: nextTimeframe,
+        bars: [],
+        barsSymbol: null,
+        barsTimeframe: null,
+        marketSyminfo: null,
+        result: null,
+        chartViewRange: null,
+      }
     }),
   
   bars: [],

@@ -291,6 +291,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     'SOLUSDT',
   ])
   const [showSymbolModal, setShowSymbolModal] = useState(false)
+  const historyContextVersionRef = useRef(0)
 
   const effectiveStyleSettings = styleSettings || DEFAULT_STYLE_SETTINGS
   const syminfo = useMemo(
@@ -355,6 +356,10 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     effectiveStyleSettings.valuesInStatusLine || effectiveStyleSettings.inputsInStatusLine
 
   useEffect(() => {
+    historyContextVersionRef.current += 1
+  }, [symbol, timeframe])
+
+  useEffect(() => {
     if (!chartViewRange) return
     const timer = window.setTimeout(() => {
       setChartViewRange(null)
@@ -379,6 +384,10 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
 
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest) => {
+      const contextVersion = historyContextVersionRef.current
+      const expectedSymbol = symbol
+      const expectedTimeframe = timeframe
+      const expectedSessionId = realtimeSessionId
       const endTime = earliestTime - 1
       try {
         if (realtimeSessionId) {
@@ -387,6 +396,15 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
             end_time: endTime,
             limit: 1000,
           })
+          const latestState = useAppStore.getState()
+          if (
+            historyContextVersionRef.current !== contextVersion ||
+            latestState.symbol !== expectedSymbol ||
+            latestState.timeframe !== expectedTimeframe ||
+            latestState.realtimeSessionId !== expectedSessionId
+          ) {
+            return 0
+          }
           const newBars = historyRes.bars || []
           if (newBars.length > 0) {
             const currentBars = useAppStore.getState().bars
@@ -399,6 +417,14 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         }
 
         const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
+        const latestState = useAppStore.getState()
+        if (
+          historyContextVersionRef.current !== contextVersion ||
+          latestState.symbol !== expectedSymbol ||
+          latestState.timeframe !== expectedTimeframe
+        ) {
+          return 0
+        }
         const newBars = dataRes.bars || []
         if (newBars.length > 0) {
           const currentBars = useAppStore.getState().bars
