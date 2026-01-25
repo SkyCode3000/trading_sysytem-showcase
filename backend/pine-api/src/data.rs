@@ -23,6 +23,7 @@ use crate::cache::CacheStore;
 use crate::config::{CacheConfig, DataConfig};
 
 const REALTIME_CACHE_LIMIT: u32 = 5;
+const EXCHANGE_SYMBOLS_CACHE_KEY: &str = "binance:exchange_symbols_spot_v1";
 
 fn record_cache_result(dataset: &'static str, layer: &'static str, hit: bool) {
     let result = if hit { "hit" } else { "miss" };
@@ -1444,7 +1445,7 @@ impl DataProvider {
             if let Some(symbols) = self
                 .inner
                 .cache_store
-                .get_json("binance:exchange_symbols", cache_ttl)
+                .get_json(EXCHANGE_SYMBOLS_CACHE_KEY, cache_ttl)
                 .await
             {
                 record_cache_result("exchange_symbols", "cache_store", true);
@@ -1478,7 +1479,7 @@ impl DataProvider {
                     if cache_ttl > 0 {
                         self.inner
                             .cache_store
-                            .set_json("binance:exchange_symbols", &symbols, cache_ttl)
+                            .set_json(EXCHANGE_SYMBOLS_CACHE_KEY, &symbols, cache_ttl)
                             .await;
                     }
                     return Ok(symbols);
@@ -1496,7 +1497,7 @@ impl DataProvider {
                 if cache_ttl > 0 {
                     self.inner
                         .cache_store
-                        .set_json("binance:exchange_symbols", &symbols, cache_ttl)
+                        .set_json(EXCHANGE_SYMBOLS_CACHE_KEY, &symbols, cache_ttl)
                         .await;
                 }
                 return Ok(symbols);
@@ -1516,7 +1517,7 @@ impl DataProvider {
                     if cache_ttl > 0 {
                         self.inner
                             .cache_store
-                            .set_json("binance:exchange_symbols", &symbols, cache_ttl)
+                            .set_json(EXCHANGE_SYMBOLS_CACHE_KEY, &symbols, cache_ttl)
                             .await;
                     }
                     return Ok(symbols);
@@ -1526,11 +1527,16 @@ impl DataProvider {
             }
         };
 
-        let symbols: Vec<String> = info.symbols.into_iter().map(|s| s.symbol).collect();
+        let symbols: Vec<String> = info
+            .symbols
+            .into_iter()
+            .filter(|symbol| symbol.is_spot_tradeable())
+            .map(|symbol| symbol.symbol)
+            .collect();
         if cache_ttl > 0 {
             self.inner
                 .cache_store
-                .set_json("binance:exchange_symbols", &symbols, cache_ttl)
+                .set_json(EXCHANGE_SYMBOLS_CACHE_KEY, &symbols, cache_ttl)
                 .await;
         }
         Ok(symbols)
@@ -2587,6 +2593,12 @@ struct ExchangeInfo {
 #[derive(Debug, Deserialize)]
 struct SymbolInfo {
     symbol: String,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default, rename = "isSpotTradingAllowed")]
+    is_spot_trading_allowed: Option<bool>,
+    #[serde(default)]
+    permissions: Vec<String>,
     #[serde(default, rename = "baseAsset")]
     base_asset: Option<String>,
     #[serde(default, rename = "quoteAsset")]
@@ -2596,6 +2608,27 @@ struct SymbolInfo {
 }
 
 impl SymbolInfo {
+    fn is_spot_tradeable(&self) -> bool {
+        let status_ok = self
+            .status
+            .as_deref()
+            .map(|status| status.eq_ignore_ascii_case("TRADING"))
+            .unwrap_or(true);
+        if !status_ok {
+            return false;
+        }
+
+        let mut spot_allowed = self.is_spot_trading_allowed.unwrap_or(true);
+        if !self.permissions.is_empty() {
+            let has_spot = self
+                .permissions
+                .iter()
+                .any(|permission| permission.eq_ignore_ascii_case("SPOT"));
+            spot_allowed = spot_allowed && has_spot;
+        }
+        spot_allowed
+    }
+
     fn metadata(&self, exchange_timezone: Option<&str>) -> SymbolMetadata {
         let mut meta = SymbolMetadata::default();
         meta.basecurrency = self.base_asset.clone();

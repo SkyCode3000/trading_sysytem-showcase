@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../store/appStore'
 import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
@@ -30,6 +30,9 @@ export default function ResultsPanel() {
     () => (value: number) => formatPriceValue(value, mainPriceFormat),
     [mainPriceFormat]
   )
+  const listRef = useRef<HTMLDivElement>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
   if (error) {
     return (
       <div className="h-full p-4 bg-destructive/10 text-destructive">
@@ -51,6 +54,32 @@ export default function ResultsPanel() {
   const engineUsed = result.engineUsed
   const engineAttempted = result.engineAttempted
   const engineFallbackReason = result.engineFallbackReason
+  const rowHeight = 28
+  const overscan = 8
+  const totalRows = trades.length
+  const totalHeight = totalRows * rowHeight
+  const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan)
+  const endIndex = Math.min(
+    totalRows,
+    Math.ceil((scrollTop + viewportHeight) / rowHeight) + overscan
+  )
+  const visibleTrades = trades.slice(startIndex, endIndex)
+  const topPadding = startIndex * rowHeight
+  const bottomPadding = Math.max(
+    0,
+    totalHeight - topPadding - visibleTrades.length * rowHeight
+  )
+
+  useEffect(() => {
+    const element = listRef.current
+    if (!element) return
+    const updateHeight = () => setViewportHeight(element.clientHeight)
+    updateHeight()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => updateHeight())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [trades.length])
 
   return (
     <div className="h-full flex bg-background">
@@ -123,14 +152,18 @@ export default function ResultsPanel() {
       </div>
       
       {/* Trades */}
-      <div className="flex-1 p-4 overflow-y-auto">
+      <div className="flex-1 p-4 overflow-hidden flex flex-col">
         <h3 className="font-bold mb-4">Trades ({trades.length})</h3>
         {trades.length === 0 ? (
           <div className="text-sm text-muted-foreground">No trades recorded for this run.</div>
         ) : (
-          <div className="overflow-auto">
+          <div
+            className="flex-1 min-h-0 overflow-auto"
+            ref={listRef}
+            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          >
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-background">
+              <thead className="sticky top-0 bg-background z-10">
                 <tr className="text-left text-muted-foreground border-b border-border">
                   <th className="pb-2">ID</th>
                   <th className="pb-2">Direction</th>
@@ -141,40 +174,48 @@ export default function ResultsPanel() {
                 </tr>
               </thead>
               <tbody>
-                {trades.slice(0, 50).map((trade, i) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="py-1">{trade.id || i}</td>
-                    <td
-                      className={
-                        trade.direction === 'Long'
-                          ? 'text-[hsl(var(--tv-green))]'
-                          : 'text-[hsl(var(--tv-red))]'
-                      }
-                    >
-                      {trade.direction || 'N/A'}
-                    </td>
-                    <td>${formatPrice(trade.entryPrice || 0)}</td>
-                    <td>${formatPrice(trade.exitPrice || 0)}</td>
-                    <td>{trade.qty || 0}</td>
-                    <td
-                      className={
-                        (trade.pnl || 0) >= 0
-                          ? 'text-[hsl(var(--tv-green))]'
-                          : 'text-[hsl(var(--tv-red))]'
-                      }
-                    >
-                      ${(trade.pnl || 0).toFixed(2)}
-                    </td>
+                {topPadding > 0 && (
+                  <tr aria-hidden="true">
+                    <td colSpan={6} style={{ height: topPadding }} className="p-0 border-0" />
                   </tr>
-                ))}
+                )}
+                {visibleTrades.map((trade, i) => {
+                  const rowIndex = startIndex + i
+                  return (
+                    <tr key={trade.id || rowIndex} className="border-b border-border/50 h-7">
+                      <td className="py-1">{trade.id || rowIndex}</td>
+                      <td
+                        className={
+                          trade.direction === 'Long'
+                            ? 'text-[hsl(var(--tv-green))]'
+                            : 'text-[hsl(var(--tv-red))]'
+                        }
+                      >
+                        {trade.direction || 'N/A'}
+                      </td>
+                      <td>${formatPrice(trade.entryPrice || 0)}</td>
+                      <td>${formatPrice(trade.exitPrice || 0)}</td>
+                      <td>{trade.qty || 0}</td>
+                      <td
+                        className={
+                          (trade.pnl || 0) >= 0
+                            ? 'text-[hsl(var(--tv-green))]'
+                            : 'text-[hsl(var(--tv-red))]'
+                        }
+                      >
+                        ${(trade.pnl || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {bottomPadding > 0 && (
+                  <tr aria-hidden="true">
+                    <td colSpan={6} style={{ height: bottomPadding }} className="p-0 border-0" />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-        )}
-        {trades.length > 50 && (
-          <p className="text-muted-foreground mt-2 text-sm">
-            Showing first 50 of {trades.length} trades
-          </p>
         )}
       </div>
     </div>

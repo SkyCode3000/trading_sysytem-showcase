@@ -46,6 +46,36 @@ type SymbolSearchModalProps = {
   onClose: () => void
 }
 
+const QUOTE_SUFFIXES = [
+  'USDT',
+  'USDC',
+  'FDUSD',
+  'BUSD',
+  'TUSD',
+  'USDP',
+  'DAI',
+  'BTC',
+  'ETH',
+  'BNB',
+  'EUR',
+  'TRY',
+  'GBP',
+  'AUD',
+  'BRL',
+  'RUB',
+  'UAH',
+  'ZAR',
+  'BIDR',
+  'IDRT',
+]
+
+const resolveQuoteAsset = (symbol: string) => {
+  for (const quote of QUOTE_SUFFIXES) {
+    if (symbol.endsWith(quote)) return quote
+  }
+  return 'OTHER'
+}
+
 const SymbolSearchModal = ({
   open,
   symbols,
@@ -54,20 +84,58 @@ const SymbolSearchModal = ({
   onClose,
 }: SymbolSearchModalProps) => {
   const [query, setQuery] = useState('')
+  const [activeQuote, setActiveQuote] = useState('ALL')
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!open) return
     setQuery('')
+    setActiveQuote('ALL')
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
   }, [open])
 
   const normalizedQuery = query.trim().toLowerCase()
-  const filtered = useMemo(() => {
+  const filteredSymbols = useMemo(() => {
     if (!normalizedQuery) return symbols
     return symbols.filter((item) => item.toLowerCase().includes(normalizedQuery))
   }, [symbols, normalizedQuery])
+  const grouped = useMemo(() => {
+    const buckets = new Map<string, string[]>()
+    filteredSymbols.forEach((symbol) => {
+      const quote = resolveQuoteAsset(symbol)
+      const bucket = buckets.get(quote)
+      if (bucket) {
+        bucket.push(symbol)
+      } else {
+        buckets.set(quote, [symbol])
+      }
+    })
+    const order = new Map(QUOTE_SUFFIXES.map((quote, index) => [quote, index]))
+    return Array.from(buckets.entries())
+      .map(([quote, items]) => ({
+        quote,
+        items: items.slice().sort(),
+      }))
+      .sort((a, b) => {
+        const rankA = order.has(a.quote) ? order.get(a.quote)! : Number.MAX_SAFE_INTEGER
+        const rankB = order.has(b.quote) ? order.get(b.quote)! : Number.MAX_SAFE_INTEGER
+        if (rankA !== rankB) return rankA - rankB
+        return a.quote.localeCompare(b.quote)
+      })
+  }, [filteredSymbols])
+
+  useEffect(() => {
+    if (activeQuote === 'ALL') return
+    if (!grouped.some((group) => group.quote === activeQuote)) {
+      setActiveQuote('ALL')
+    }
+  }, [activeQuote, grouped])
+
+  const visibleGroups = activeQuote === 'ALL'
+    ? grouped
+    : grouped.filter((group) => group.quote === activeQuote)
+  const visibleCount = visibleGroups.reduce((sum, group) => sum + group.items.length, 0)
 
   if (!open) return null
 
@@ -76,45 +144,94 @@ const SymbolSearchModal = ({
       open={open}
       onClose={onClose}
       ariaLabel="Symbol search"
-      panelClassName="w-[520px] max-w-[90vw] p-4"
+      panelClassName="w-[560px] max-w-[92vw] h-[520px] p-0 overflow-hidden"
     >
-      <div className="flex items-center gap-2 border border-[hsl(var(--panel-border))] rounded-md px-3 py-2 bg-background/70">
-        <Search size={16} className="text-muted-foreground" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search symbol"
-          className="w-full bg-transparent text-sm text-foreground outline-none"
-          aria-label="Search symbol"
-        />
-      </div>
-      <div className="mt-3 max-h-72 overflow-y-auto rounded-md border border-[hsl(var(--panel-border))]">
-        {filtered.length === 0 ? (
-          <div className="px-3 py-4 text-sm text-muted-foreground">No matches.</div>
-        ) : (
-          filtered.slice(0, 200).map((item) => {
-            const isActive = item === activeSymbol
-            return (
+      <div className="flex h-full flex-col">
+        <div className="px-4 py-3 border-b border-[hsl(var(--panel-border))]">
+          <div className="text-sm font-semibold text-foreground">Symbol search</div>
+          <div className="text-[11px] text-muted-foreground">
+            Type to filter all spot pairs
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="flex items-center gap-2 border border-[hsl(var(--panel-border))] rounded-md px-3 py-2 bg-background/70">
+            <Search size={16} className="text-muted-foreground" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search symbol"
+              className="w-full bg-transparent text-sm text-foreground outline-none"
+              aria-label="Search symbol"
+            />
+          </div>
+        </div>
+        <div className="px-4 pb-2">
+          <div className="flex items-center gap-2 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveQuote('ALL')}
+              className={`rounded-full border px-3 py-1 text-[11px] ${
+                activeQuote === 'ALL'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              All ({filteredSymbols.length})
+            </button>
+            {grouped.map((group) => (
               <button
-                key={item}
+                key={group.quote}
                 type="button"
-                onClick={() => onSelect(item)}
-                className={`w-full text-left px-3 py-2 text-sm ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'hover:bg-secondary/70 text-foreground'
+                onClick={() => setActiveQuote(group.quote)}
+                className={`rounded-full border px-3 py-1 text-[11px] ${
+                  activeQuote === group.quote
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {item}
+                {group.quote} ({group.items.length})
               </button>
-            )
-          })
-        )}
-      </div>
-      <div className="mt-3 text-xs text-muted-foreground">
-        {symbols.length} symbols indexed
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 min-h-0 px-4 pb-3">
+          <div className="h-full overflow-y-auto rounded-md border border-[hsl(var(--panel-border))] relative">
+            {filteredSymbols.length === 0 ? (
+              <div className="px-3 py-4 text-sm text-muted-foreground">No matches.</div>
+            ) : (
+              visibleGroups.map((group) => (
+                <div key={group.quote} className="border-b border-border/60 last:border-b-0">
+                  <div className="sticky top-0 z-10 flex items-center justify-between bg-[hsl(var(--panel-bg))] px-3 py-2 text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border/60">
+                    <span>{group.quote}</span>
+                    <span>{group.items.length}</span>
+                  </div>
+                  {group.items.map((item) => {
+                    const isActive = item === activeSymbol
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => onSelect(item)}
+                        className={`w-full text-left px-3 py-2 text-sm ${
+                          isActive
+                            ? 'bg-primary text-primary-foreground'
+                            : 'hover:bg-secondary/70 text-foreground'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="px-4 pb-4 text-[11px] text-muted-foreground">
+          {visibleCount} shown of {symbols.length} symbols
+        </div>
       </div>
     </Modal>
   )
@@ -250,7 +367,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       .getSymbols()
       .then((res) => {
         if (res.symbols && res.symbols.length > 0) {
-          const next = res.symbols.slice(0, 500)
+          const next = res.symbols.slice()
           setSymbolOptions(next)
           if (!next.includes(symbol)) {
             setSymbol(next[0])

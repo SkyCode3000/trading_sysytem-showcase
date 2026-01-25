@@ -1,4 +1,4 @@
-﻿import { useCallback, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { Calendar, Crosshair, Info } from 'lucide-react'
@@ -8,6 +8,11 @@ import EquityCurveChart from './EquityCurveChart'
 
 export default function StrategyReportPanel() {
   const [subTab, setSubTab] = useState<'overview' | 'trades'>('overview')
+  const listRef = useRef<HTMLDivElement>(null)
+  const rowHeightRef = useRef(72)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
+  const [rowHeight, setRowHeight] = useState(rowHeightRef.current)
 
   const {
     result,
@@ -158,6 +163,21 @@ export default function StrategyReportPanel() {
   const sortedTradeRows = useMemo(() => {
     return tradeRows.slice().sort((a, b) => b.sortTime - a.sortTime)
   }, [tradeRows])
+  const totalRows = sortedTradeRows.length
+  const overscan = 6
+  const safeRowHeight = rowHeight > 0 ? rowHeight : rowHeightRef.current
+  const totalHeight = totalRows * safeRowHeight
+  const startIndex = Math.max(0, Math.floor(scrollTop / safeRowHeight) - overscan)
+  const endIndex = Math.min(
+    totalRows,
+    Math.ceil((scrollTop + viewportHeight) / safeRowHeight) + overscan
+  )
+  const visibleTradeRows = sortedTradeRows.slice(startIndex, endIndex)
+  const topPadding = startIndex * safeRowHeight
+  const bottomPadding = Math.max(
+    0,
+    totalHeight - topPadding - visibleTradeRows.length * safeRowHeight
+  )
 
   const rangeLabel = useMemo(() => {
     const firstTime = bars[0]?.time
@@ -169,6 +189,30 @@ export default function StrategyReportPanel() {
     ? 'Backtest snapshot. Run Compile to refresh after loading more history.'
     : 'Run a backtest to generate the report.'
   const hasOverviewData = Boolean(metrics || (equityCurve && equityCurve.length > 0))
+
+  useEffect(() => {
+    if (subTab !== 'trades') return
+    const element = listRef.current
+    if (!element) return
+    const updateHeight = () => {
+      setViewportHeight(element.clientHeight)
+      setScrollTop(element.scrollTop)
+    }
+    updateHeight()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => updateHeight())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [subTab, sortedTradeRows.length])
+
+  const measureRowRef = useCallback((node: HTMLTableSectionElement | null) => {
+    if (!node) return
+    const height = node.getBoundingClientRect().height
+    if (!Number.isFinite(height) || height <= 0) return
+    if (Math.abs(height - rowHeightRef.current) < 1) return
+    rowHeightRef.current = height
+    setRowHeight(height)
+  }, [])
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
@@ -248,14 +292,14 @@ export default function StrategyReportPanel() {
       </div>
 
       {subTab === 'overview' && (
-        <div className="flex-1 flex min-h-0 overflow-hidden">
+        <div className="flex-1 flex min-h-0 overflow-hidden flex-col">
           {!hasOverviewData ? (
             <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
               Run a backtest to populate the report.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start gap-4 p-3 border-r border-border">
+              <div className="flex items-center gap-6 p-3 border-b border-border overflow-x-auto">
                 <MetricCard
                   label="Total P&L"
                   value={metrics ? `${formatNumber(metrics.netProfit)} ${currency}` : '--'}
@@ -341,7 +385,11 @@ export default function StrategyReportPanel() {
                   </thead>
                 </table>
               </div>
-              <div className="flex-1 overflow-auto px-2 pb-2">
+              <div
+                className="flex-1 overflow-auto px-2 pb-2"
+                ref={listRef}
+                onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+              >
                 <table className="w-full text-xs border-separate border-spacing-0">
                   <colgroup>
                     <col className="w-[70px]" />
@@ -356,35 +404,43 @@ export default function StrategyReportPanel() {
                     <col className="w-[170px]" />
                     <col className="w-[170px]" />
                   </colgroup>
-                  {sortedTradeRows.slice(0, 200).map((item, index) => {
+                  {topPadding > 0 && (
+                    <tbody aria-hidden="true">
+                      <tr>
+                        <td colSpan={11} style={{ height: topPadding }} className="p-0 border-0" />
+                      </tr>
+                    </tbody>
+                  )}
+                  {visibleTradeRows.map((item, index) => {
                     const trade = item.trade
-                    const tradeNumber = sortedTradeRows.length - index
+                    const globalIndex = startIndex + index
+                    const tradeNumber = totalRows - globalIndex
                     const direction = trade.direction || 'Long'
                     const isLong = direction.toLowerCase() !== 'short'
                     const entryPrice = trade.entryPrice || 0
                     const exitPrice = trade.exitPrice || 0
                     const entryIndex = item.entryIndex
                     const exitIndex = item.exitIndex
-                    const startIndex =
+                    const tradeStartIndex =
                       entryIndex !== null && exitIndex !== null
                         ? Math.min(entryIndex, exitIndex)
                         : entryIndex ?? exitIndex
-                    const endIndex =
+                    const tradeEndIndex =
                       entryIndex !== null && exitIndex !== null
                         ? Math.max(entryIndex, exitIndex)
                         : entryIndex ?? exitIndex
                     let mfe = null as number | null
                     let mae = null as number | null
                     if (
-                      startIndex !== null &&
-                      endIndex !== null &&
-                      startIndex >= 0 &&
-                      endIndex < bars.length &&
+                      tradeStartIndex !== null &&
+                      tradeEndIndex !== null &&
+                      tradeStartIndex >= 0 &&
+                      tradeEndIndex < bars.length &&
                       entryPrice > 0
                     ) {
                       let maxHigh = -Infinity
                       let minLow = Infinity
-                      for (let i = startIndex; i <= endIndex; i += 1) {
+                      for (let i = tradeStartIndex; i <= tradeEndIndex; i += 1) {
                         const bar = bars[i]
                         if (bar.high > maxHigh) maxHigh = bar.high
                         if (bar.low < minLow) minLow = bar.low
@@ -409,8 +465,12 @@ export default function StrategyReportPanel() {
                         ? trade.qty * entryPrice
                         : NaN
 
-                        return (
-                          <tbody key={item.key} className="group">
+                    return (
+                      <tbody
+                        key={item.key}
+                        className="group"
+                        ref={index === 0 ? measureRowRef : undefined}
+                      >
                         <tr className="border-t border-border text-foreground group">
                           <td rowSpan={2} className="align-top pt-3 text-foreground">
                             <div className="flex flex-col gap-1">
@@ -527,13 +587,24 @@ export default function StrategyReportPanel() {
                             </span>
                           </td>
                         </tr>
-                          </tbody>
-                        )
-                      })}
-                    </table>
-                  </div>
-                </>
-              )}
+                      </tbody>
+                    )
+                  })}
+                  {bottomPadding > 0 && (
+                    <tbody aria-hidden="true">
+                      <tr>
+                        <td
+                          colSpan={11}
+                          style={{ height: bottomPadding }}
+                          className="p-0 border-0"
+                        />
+                      </tr>
+                    </tbody>
+                  )}
+                </table>
+              </div>
+            </>
+          )}
             </div>
           )}
     </div>

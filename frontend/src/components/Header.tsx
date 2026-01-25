@@ -37,22 +37,18 @@ export default function Header() {
     shallow
   )
 
-  // Track if initial load is complete to avoid auto-backtest on mount
-  const isInitialMount = useRef(true)
   const prevSymbol = useRef(symbol)
   const prevTimeframe = useRef(timeframe)
+  const hasAutoRun = useRef(false)
 
   // Auto-run backtest when symbol or timeframe changes
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false
-      return
-    }
-
     const symbolChanged = prevSymbol.current !== symbol
     const timeframeChanged = prevTimeframe.current !== timeframe
+    const shouldRun = !hasAutoRun.current || symbolChanged || timeframeChanged
 
-    if (symbolChanged || timeframeChanged) {
+    if (shouldRun && code) {
+      hasAutoRun.current = true
       prevSymbol.current = symbol
       prevTimeframe.current = timeframe
 
@@ -63,9 +59,7 @@ export default function Header() {
       }
 
       // Run backtest with new params if we have code
-      if (code) {
-        runBacktest({ symbol, timeframe })
-      }
+      runBacktest({ symbol, timeframe })
     }
   }, [symbol, timeframe, code, realtimeSessionId, setRealtimeSessionId])
 

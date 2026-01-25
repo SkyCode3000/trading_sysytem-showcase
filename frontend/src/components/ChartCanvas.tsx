@@ -176,6 +176,7 @@ export default function ChartCanvas({
   const barsRef = useRef<OhlcvBar[]>(bars)
   const needsRangeRestoreRef = useRef(false)
   const needsPriceRangeRestoreRef = useRef(false)
+  const skipRangePersistRef = useRef(false)
   const priceLinesRef = useRef<Array<{ series: AnySeriesApi; line: PriceLineHandle }>>([])
   const rangeHoldUntilRef = useRef(0)
   const historyLoadingRef = useRef(false)
@@ -280,6 +281,7 @@ export default function ChartCanvas({
   useEffect(() => {
     if (prevContextRef.current !== contextKey) {
       shouldFitRef.current = true
+      skipRangePersistRef.current = true
       prevContextRef.current = contextKey
       pendingRangeRef.current = null
       lastHistoryTimeRef.current = null
@@ -327,6 +329,7 @@ export default function ChartCanvas({
         persistedIndicatorPaneIndexRef,
         needsRangeRestoreRef,
         needsPriceRangeRestoreRef,
+        skipRangePersistRef,
         pendingRangeRef,
         autoScrollRef,
         lastBarTimeRef,

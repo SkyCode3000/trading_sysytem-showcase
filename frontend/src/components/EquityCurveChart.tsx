@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import {
-  AreaSeries,
+  BaselineSeries,
   ColorType,
-  type AreaSeriesOptions,
+  type BaselineSeriesOptions,
   type ChartOptions,
   type DeepPartial,
   type ISeriesApi,
@@ -33,10 +33,13 @@ export default function EquityCurveChart({
   lineWidth = 2,
 }: EquityCurveChartProps) {
   const themeId = useThemeStore((state) => state.themeId)
-  const isUp = data.length > 1 ? data[data.length - 1] >= data[0] : true
-  const lineColor = isUp ? TV_THEME.up : TV_THEME.down
-  const topColor = withAlpha(lineColor, 0.3)
-  const bottomColor = withAlpha(lineColor, 0.05)
+  const baselineValue = data.length > 0 ? data[0] : 0
+  const topLineColor = TV_THEME.up
+  const bottomLineColor = TV_THEME.down
+  const topFillColor1 = withAlpha(TV_THEME.up, 0.3)
+  const topFillColor2 = withAlpha(TV_THEME.up, 0.05)
+  const bottomFillColor1 = withAlpha(TV_THEME.down, 0.3)
+  const bottomFillColor2 = withAlpha(TV_THEME.down, 0.05)
 
   const chartOptions = useMemo<DeepPartial<ChartOptions>>(
     () => {
@@ -71,21 +74,34 @@ export default function EquityCurveChart({
     [showGrid, showPriceScale, themeId]
   )
 
-  const seriesOptions = useMemo<DeepPartial<AreaSeriesOptions>>(
+  const seriesOptions = useMemo<DeepPartial<BaselineSeriesOptions>>(
     () => ({
-      lineColor,
-      topColor,
-      bottomColor,
+      baseValue: { type: 'price', price: baselineValue },
+      topLineColor,
+      bottomLineColor,
+      topFillColor1,
+      topFillColor2,
+      bottomFillColor1,
+      bottomFillColor2,
       lineWidth: toLineWidth(lineWidth),
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
     }),
-    [bottomColor, lineColor, lineWidth, topColor]
+    [
+      baselineValue,
+      bottomFillColor1,
+      bottomFillColor2,
+      bottomLineColor,
+      lineWidth,
+      topFillColor1,
+      topFillColor2,
+      topLineColor,
+    ]
   )
 
   const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
-  const seriesRef = useRef<ISeriesApi<'Area', Time> | null>(null)
+  const seriesRef = useRef<ISeriesApi<'Baseline', Time> | null>(null)
 
   const seriesData = useMemo(
     () =>
@@ -100,7 +116,7 @@ export default function EquityCurveChart({
     const chart = chartRef.current
     if (!chartReady || !chart) return
     if (!seriesRef.current) {
-      seriesRef.current = chart.addSeries(AreaSeries, seriesOptions)
+      seriesRef.current = chart.addSeries(BaselineSeries, seriesOptions)
     } else {
       seriesRef.current.applyOptions(seriesOptions)
     }

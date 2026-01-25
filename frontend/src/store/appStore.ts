@@ -27,6 +27,38 @@ import type {
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
 
+const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
+
+type UserSettings = {
+  symbol?: string
+  timeframe?: string
+}
+
+const readUserSettings = (): UserSettings => {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return {}
+    return {
+      symbol: typeof parsed.symbol === 'string' ? parsed.symbol : undefined,
+      timeframe: typeof parsed.timeframe === 'string' ? parsed.timeframe : undefined,
+    }
+  } catch {
+    return {}
+  }
+}
+
+const writeUserSettings = (settings: { symbol: string; timeframe: string }) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
+  } catch {
+    // Ignore storage failures (private mode, quota, etc.).
+  }
+}
+
 export interface BacktestResult {
   runId: string
   runHash: string
@@ -460,6 +492,16 @@ if ta.crossunder(fast_sma, slow_sma)
     strategy.close("Long")
 `
 
+const savedSettings = readUserSettings()
+const DEFAULT_SYMBOL =
+  typeof savedSettings.symbol === 'string' && savedSettings.symbol.trim().length > 0
+    ? savedSettings.symbol.trim()
+    : 'SOLUSDT'
+const DEFAULT_TIMEFRAME =
+  typeof savedSettings.timeframe === 'string' && savedSettings.timeframe.trim().length > 0
+    ? normalizeTimeframe(savedSettings.timeframe)
+    : '5m'
+
 const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
   if (incoming.length === 0) return existing.slice()
   const map = new Map<number, OhlcvBar>()
@@ -590,11 +632,20 @@ export const useAppStore = create<AppState>((set) => ({
   code: DEFAULT_CODE,
   setCode: (code) => set({ code }),
   
-  symbol: 'SOLUSDT',
-  setSymbol: (symbol) => set({ symbol }),
+  symbol: DEFAULT_SYMBOL,
+  setSymbol: (symbol) =>
+    set((state) => {
+      writeUserSettings({ symbol, timeframe: state.timeframe })
+      return { symbol }
+    }),
   
-  timeframe: '5m',
-  setTimeframe: (timeframe) => set({ timeframe: normalizeTimeframe(timeframe) }),
+  timeframe: DEFAULT_TIMEFRAME,
+  setTimeframe: (timeframe) =>
+    set((state) => {
+      const nextTimeframe = normalizeTimeframe(timeframe)
+      writeUserSettings({ symbol: state.symbol, timeframe: nextTimeframe })
+      return { timeframe: nextTimeframe }
+    }),
   
   bars: [],
   setBars: (bars) => set({ bars }),
