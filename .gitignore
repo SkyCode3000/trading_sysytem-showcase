@@ -139,3 +139,5 @@ test_output.txt
 /temp-target/
 /frontend/public/
 /.chrome-profile/
+/deploy/ubuntu/bundle/
+/deploy/ubuntu/.artifacts/

@@ -50,7 +50,7 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             host: "0.0.0.0".to_string(),
-            port: 3001,
+            port: 508,
             environment: Environment::Development,
         }
     }
@@ -63,7 +63,7 @@ impl ServerConfig {
         let port = env::var("PINE_PORT")
             .ok()
             .and_then(|p| p.parse().ok())
-            .unwrap_or(3001);
+            .unwrap_or(508);
         let environment = env::var("PINE_ENV")
             .ok()
             .and_then(|e| e.parse().ok())

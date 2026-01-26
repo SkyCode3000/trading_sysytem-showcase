@@ -1,7 +1,7 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios'
 import { authTokens } from './authTokens'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:508'
 
 export interface ApiErrorPayload {
   error: string
