@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import {
@@ -8,16 +9,17 @@ import {
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
 } from '../lib/api'
-import { Zap, X, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { Zap, X, ChevronDown, ChevronUp, Loader2, Search, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAppEventsStore } from '../store/appEventsStore'
 import Button from './ui/Button'
 import IconButton from './ui/IconButton'
 import Input from './ui/Input'
 import Select from './ui/Select'
+import Modal from './ui/Modal'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
-const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
-const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d']
+const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
+const DEFAULT_TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d']
 const SORT_OPTIONS = [
   { value: 'total_return', label: 'Return %' },
   { value: 'sharpe', label: 'Sharpe Ratio' },
@@ -27,9 +29,9 @@ const SORT_OPTIONS = [
 ]
 
 const EXEC_MODES = [
-  { value: 'cpu', label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon' },
-  { value: 'hybrid', label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy' },
-  { value: 'gpu', label: 'Full GPU', description: 'Only for SMA crossover strategies' },
+  { value: 'cpu', label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
+  { value: 'hybrid', label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy', disabled: true },
+  { value: 'gpu', label: 'Full GPU', description: 'Only for SMA crossover strategies', disabled: true },
 ]
 
 const toLocalDateInput = (timestamp: number) => {
@@ -46,6 +48,285 @@ const parseDateInput = (value: string) => {
   return date.getTime()
 }
 
+const normalizeTimeframeUnit = (unit?: string) => {
+  if (!unit) return 'm'
+  if (unit === 'M') return 'M'
+  const lower = unit.toLowerCase()
+  if (lower === 'mo' || lower === 'mon' || lower === 'month' || lower === 'months') {
+    return 'M'
+  }
+  if (lower === 'm') return 'm'
+  if (lower === 'h') return 'h'
+  if (lower === 'd') return 'd'
+  if (lower === 'w') return 'w'
+  if (lower === 's') return 's'
+  if (lower === 't') return 'T'
+  if (lower === 'r') return 'R'
+  return unit
+}
+
+const formatTimeframeLabel = (value: string) => {
+  const match = value.trim().match(/^(\d+)([a-zA-Z]+)?$/)
+  if (!match) return value
+  const amount = Number(match[1])
+  if (!Number.isFinite(amount)) return value
+  const unit = normalizeTimeframeUnit(match[2])
+  const unitLabels: Record<string, string> = {
+    s: 'second',
+    m: 'minute',
+    h: 'hour',
+    d: 'day',
+    w: 'week',
+    M: 'month',
+    T: 'tick',
+    R: 'range',
+  }
+  const label = unitLabels[unit]
+  if (!label) return value
+  const suffix = amount === 1 ? label : `${label}s`
+  return `${amount} ${suffix}`
+}
+
+const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+
+const parseLocalDateTimeValue = (value: string) => {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date
+}
+
+const formatDateTimeDisplay = (value: string) => {
+  const date = parseLocalDateTimeValue(value)
+  if (!date) return ''
+  const formatted = new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
+  return formatted.replace(',', '')
+}
+
+const formatDateInputValue = (date: Date) => toLocalDateInput(date.getTime())
+
+type DateTimePickerProps = {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+}
+
+const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) => {
+  const [open, setOpen] = useState(false)
+  const [draftDate, setDraftDate] = useState<Date>(parseLocalDateTimeValue(value) ?? new Date())
+  const [viewMonth, setViewMonth] = useState<Date>(
+    new Date(draftDate.getFullYear(), draftDate.getMonth(), 1)
+  )
+  const containerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const base = parseLocalDateTimeValue(value) ?? new Date()
+    setDraftDate(base)
+    setViewMonth(new Date(base.getFullYear(), base.getMonth(), 1))
+  }, [open, value])
+
+  useEffect(() => {
+    if (!open) return
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  const calendarDays = useMemo(() => {
+    const year = viewMonth.getFullYear()
+    const month = viewMonth.getMonth()
+    const firstDay = new Date(year, month, 1)
+    const startOffset = (firstDay.getDay() + 6) % 7
+    const startDate = new Date(year, month, 1 - startOffset)
+    return Array.from({ length: 42 }, (_, idx) => {
+      const nextDate = new Date(startDate)
+      nextDate.setDate(startDate.getDate() + idx)
+      return {
+        date: nextDate,
+        isCurrentMonth: nextDate.getMonth() === month,
+      }
+    })
+  }, [viewMonth])
+
+  const displayValue = value ? formatDateTimeDisplay(value) : ''
+
+  const handleDaySelect = (date: Date) => {
+    const next = new Date(date)
+    next.setHours(draftDate.getHours(), draftDate.getMinutes(), 0, 0)
+    setDraftDate(next)
+    if (date.getMonth() !== viewMonth.getMonth() || date.getFullYear() !== viewMonth.getFullYear()) {
+      setViewMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+    }
+  }
+
+  const handleHourChange = (hour: string) => {
+    const next = new Date(draftDate)
+    next.setHours(Number(hour), next.getMinutes(), 0, 0)
+    setDraftDate(next)
+  }
+
+  const handleMinuteChange = (minute: string) => {
+    const next = new Date(draftDate)
+    next.setHours(next.getHours(), Number(minute), 0, 0)
+    setDraftDate(next)
+  }
+
+  const handleApply = () => {
+    onChange(formatDateInputValue(draftDate))
+    setOpen(false)
+  }
+
+  const handleClear = () => {
+    onChange('')
+    setOpen(false)
+  }
+
+  const handleNow = () => {
+    const now = new Date()
+    setDraftDate(now)
+    setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex h-9 w-full items-center justify-between gap-2 rounded border border-border bg-secondary px-3 text-sm text-left"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <span className={displayValue ? 'text-foreground' : 'text-muted-foreground'}>
+          {displayValue || placeholder || 'Select date & time'}
+        </span>
+        <Calendar size={16} className="text-muted-foreground" />
+      </button>
+      {open && (
+        <div className="absolute z-30 mt-2 w-[320px] rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <div className="text-sm font-medium">
+              {new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}
+            </div>
+            <div className="flex items-center gap-2">
+              <IconButton
+                icon={<ChevronLeft size={16} />}
+                onClick={() =>
+                  setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+                }
+                title="Previous month"
+              />
+              <IconButton
+                icon={<ChevronRight size={16} />}
+                onClick={() =>
+                  setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+                }
+                title="Next month"
+              />
+            </div>
+          </div>
+          <div className="px-3 py-2">
+            <div className="grid grid-cols-7 text-xs text-muted-foreground">
+              {WEEKDAY_LABELS.map((label) => (
+                <div key={label} className="text-center py-1">
+                  {label}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {calendarDays.map(({ date, isCurrentMonth }) => {
+                const isSelected =
+                  date.getFullYear() === draftDate.getFullYear() &&
+                  date.getMonth() === draftDate.getMonth() &&
+                  date.getDate() === draftDate.getDate()
+                return (
+                  <button
+                    key={date.toISOString()}
+                    type="button"
+                    onClick={() => handleDaySelect(date)}
+                    className={`h-8 rounded text-sm ${
+                      isSelected
+                        ? 'bg-primary text-primary-foreground'
+                        : isCurrentMonth
+                          ? 'text-foreground hover:bg-secondary/70'
+                          : 'text-muted-foreground/60 hover:bg-secondary/40'
+                    }`}
+                  >
+                    {date.getDate()}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="border-t border-border px-3 py-2">
+            <div className="flex items-center gap-2">
+              <Select
+                value={String(draftDate.getHours()).padStart(2, '0')}
+                onChange={(event) => handleHourChange(event.target.value)}
+                className="h-9 w-24 text-sm"
+              >
+                {HOURS.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hour}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-sm text-muted-foreground">:</span>
+              <Select
+                value={String(draftDate.getMinutes()).padStart(2, '0')}
+                onChange={(event) => handleMinuteChange(event.target.value)}
+                className="h-9 w-24 text-sm"
+              >
+                {MINUTES.map((minute) => (
+                  <option key={minute} value={minute}>
+                    {minute}
+                  </option>
+                ))}
+              </Select>
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={handleNow}>
+                Now
+              </Button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between border-t border-border px-3 py-2">
+            <Button variant="ghost" size="sm" onClick={handleClear}>
+              Clear
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleApply}>
+                Apply
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface ParamOverride {
   enabled: boolean
   min: number
@@ -57,9 +338,17 @@ interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
   onSelectResult?: (result: GridResult) => void
+  resultsPortal?: HTMLElement | null
+  historyPortal?: HTMLElement | null
 }
 
-export default function GridOptimizer({ onClose, embedded, onSelectResult }: GridOptimizerProps) {
+export default function GridOptimizer({
+  onClose,
+  embedded,
+  onSelectResult,
+  resultsPortal,
+  historyPortal,
+}: GridOptimizerProps) {
   const { strategies, currentStrategy } = useAppStore(
     (state) => ({
       strategies: state.strategies,
@@ -68,8 +357,18 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     shallow
   )
   
-  const [selectedSymbols, setSelectedSymbols] = useState<string[]>(['BTCUSDT'])
-  const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>(['1h'])
+  const [availableSymbols, setAvailableSymbols] = useState<string[]>(DEFAULT_SYMBOLS)
+  const [availableTimeframes, setAvailableTimeframes] = useState<string[]>(DEFAULT_TIMEFRAMES)
+  const [selectedSymbols, setSelectedSymbols] = useState<string[]>([
+    DEFAULT_SYMBOLS[0] ?? 'BTCUSDT',
+  ])
+  const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>([
+    DEFAULT_TIMEFRAMES[3] ?? DEFAULT_TIMEFRAMES[0] ?? '1h',
+  ])
+  const [showSymbolModal, setShowSymbolModal] = useState(false)
+  const [symbolQuery, setSymbolQuery] = useState('')
+  const [symbolDraft, setSymbolDraft] = useState<string[]>([])
+  const [timeframeMenuOpen, setTimeframeMenuOpen] = useState(false)
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
   const [execMode, setExecMode] = useState<'cpu' | 'hybrid' | 'gpu'>('cpu')
@@ -94,6 +393,7 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const lastDetailRunIdRef = useRef<string | null>(null)
+  const timeframeMenuRef = useRef<HTMLDivElement | null>(null)
   const { optimizerRuns, lastOptimizerUpdate } = useAppEventsStore(
     (state) => ({
       optimizerRuns: state.optimizerRuns,
@@ -111,6 +411,23 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     () => (activeRunId ? optimizerRuns[activeRunId] ?? null : null),
     [activeRunId, optimizerRuns]
   )
+
+  const normalizedSymbolQuery = symbolQuery.trim().toLowerCase()
+  const filteredSymbols = useMemo(() => {
+    if (!normalizedSymbolQuery) return availableSymbols
+    return availableSymbols.filter((item) =>
+      item.toLowerCase().includes(normalizedSymbolQuery)
+    )
+  }, [availableSymbols, normalizedSymbolQuery])
+
+  const timeframeSummary = useMemo(() => {
+    if (selectedTimeframes.length === 0) return 'Select timeframes'
+    const labels = selectedTimeframes.map(formatTimeframeLabel)
+    if (labels.length <= 2) return labels.join(', ')
+    return `${labels.slice(0, 2).join(', ')} +${
+      selectedTimeframes.length - 2
+    }`
+  }, [selectedTimeframes])
 
   useEffect(() => {
     if (!lastOptimizerUpdate) return
@@ -265,19 +582,94 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     }
   }, [currentStrategy, selectedStrategyId, strategies])
 
-  const toggleSymbol = (symbol: string) => {
-    setSelectedSymbols(prev => 
-      prev.includes(symbol) 
-        ? prev.filter(s => s !== symbol)
-        : [...prev, symbol]
+  useEffect(() => {
+    api
+      .getSymbols()
+      .then((response) => {
+        if (response.symbols?.length) {
+          setAvailableSymbols(response.symbols)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    api
+      .getTimeframes()
+      .then((response) => {
+        if (response.timeframes?.length) {
+          setAvailableTimeframes(response.timeframes)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (availableSymbols.length === 0) return
+    setSelectedSymbols((prev) => {
+      const filtered = prev.filter((symbol) => availableSymbols.includes(symbol))
+      if (filtered.length > 0) return filtered
+      return [availableSymbols[0]]
+    })
+  }, [availableSymbols])
+
+  useEffect(() => {
+    if (availableTimeframes.length === 0) return
+    setSelectedTimeframes((prev) => {
+      const filtered = prev.filter((tf) => availableTimeframes.includes(tf))
+      if (filtered.length > 0) return filtered
+      return [availableTimeframes[0]]
+    })
+  }, [availableTimeframes])
+
+  useEffect(() => {
+    if (!showSymbolModal) return
+    setSymbolDraft(selectedSymbols)
+    setSymbolQuery('')
+  }, [showSymbolModal, selectedSymbols])
+
+  useEffect(() => {
+    if (!timeframeMenuOpen) return
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (timeframeMenuRef.current?.contains(target)) return
+      setTimeframeMenuOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setTimeframeMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [timeframeMenuOpen])
+
+  const toggleDraftSymbol = (symbol: string) => {
+    setSymbolDraft((prev) =>
+      prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol]
     )
   }
 
+  const handleConfirmSymbols = () => {
+    setSelectedSymbols(symbolDraft)
+    setShowSymbolModal(false)
+  }
+
+  const handleSelectAllSymbols = () => {
+    setSymbolDraft(filteredSymbols)
+  }
+
+  const handleClearSymbols = () => {
+    setSymbolDraft([])
+  }
+
   const toggleTimeframe = (tf: string) => {
-    setSelectedTimeframes(prev => 
-      prev.includes(tf) 
-        ? prev.filter(t => t !== tf)
-        : [...prev, tf]
+    setSelectedTimeframes((prev) =>
+      prev.includes(tf) ? prev.filter((t) => t !== tf) : [...prev, tf]
     )
   }
 
@@ -322,17 +714,18 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
       const to = parseDateInput(rangeTo)
       const range = from && to ? { from, to } : undefined
 
+      const effectiveExecMode =
+        EXEC_MODES.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
+
       const response = await api.optimizerRun({
-        request: {
-          code: selectedStrategy.code,
-          symbols: selectedSymbols,
-          timeframes: selectedTimeframes,
-          range,
-          param_overrides: overrides,
-          top_k: topK,
-          sort_by: sortBy,
-          execution_mode: execMode,
-        },
+        code: selectedStrategy.code,
+        symbols: selectedSymbols,
+        timeframes: selectedTimeframes,
+        range,
+        param_overrides: overrides,
+        top_k: topK,
+        sort_by: sortBy,
+        execution_mode: effectiveExecMode,
       })
 
       setActiveRunId(response.run_id)
@@ -372,6 +765,127 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     await loadRunDetail(runId)
   }
 
+  const shouldShowResultsPanel = results.length > 0 || Boolean(resultsPortal)
+  const resultsPanel = shouldShowResultsPanel ? (
+    <Panel className={`flex flex-col ${resultsPortal ? 'h-full min-h-0' : ''}`}>
+      <PanelHeader className="px-4 py-3">
+        <PanelTitle>
+          {totalConfigs > 0
+            ? `Results (${results.length} of ${totalConfigs} configs)`
+            : `Results (${results.length})`}
+        </PanelTitle>
+        {executionTime > 0 && (
+          <span className="text-sm text-muted-foreground">{executionTime}ms</span>
+        )}
+      </PanelHeader>
+      {results.length > 0 ? (
+        <div className="flex-1 min-h-0 overflow-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary">
+              <tr>
+                <th className="px-3 py-2 text-left">#</th>
+                <th className="px-3 py-2 text-left">Symbol</th>
+                <th className="px-3 py-2 text-left">TF</th>
+                <th className="px-3 py-2 text-left">Params</th>
+                <th className="px-3 py-2 text-right">Return %</th>
+                <th className="px-3 py-2 text-right">Trades</th>
+                <th className="px-3 py-2 text-right">Win %</th>
+                <th className="px-3 py-2 text-right">DD %</th>
+                <th className="px-3 py-2 text-right">Sharpe</th>
+                <th className="px-3 py-2 text-right">PF</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.map((r, i) => (
+                <tr
+                  key={i}
+                  className={`border-t border-border hover:bg-secondary/50 ${
+                    selectedIndex === i ? 'bg-secondary/60' : ''
+                  }`}
+                  onClick={() => {
+                    setSelectedIndex(i)
+                    onSelectResult?.(r)
+                  }}
+                >
+                  <td className="px-3 py-2">{i + 1}</td>
+                  <td className="px-3 py-2">{r.symbol}</td>
+                  <td className="px-3 py-2">{r.timeframe}</td>
+                  <td className="px-3 py-2 font-mono text-xs">
+                    {Object.entries(r.inputs)
+                      .map(([k, v]) => `${k}=${v}`)
+                      .join(', ')}
+                  </td>
+                  <td
+                    className={`px-3 py-2 text-right ${
+                      r.total_return_pct >= 0
+                        ? 'text-[hsl(var(--tv-green))]'
+                        : 'text-[hsl(var(--tv-red))]'
+                    }`}
+                  >
+                    {r.total_return_pct.toFixed(2)}%
+                  </td>
+                  <td className="px-3 py-2 text-right">{r.num_trades}</td>
+                  <td className="px-3 py-2 text-right">
+                    {(r.win_rate * 100).toFixed(1)}%
+                  </td>
+                  <td className="px-3 py-2 text-right text-[hsl(var(--tv-red))]">
+                    {r.max_drawdown_pct.toFixed(2)}%
+                  </td>
+                  <td className="px-3 py-2 text-right">{r.sharpe_ratio.toFixed(2)}</td>
+                  <td className="px-3 py-2 text-right">{r.profit_factor.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <PanelContent className="text-sm text-muted-foreground">
+          No results yet.
+        </PanelContent>
+      )}
+    </Panel>
+  ) : null
+
+  const historyPanel = (
+    <Panel className={`flex flex-col ${historyPortal ? 'h-full min-h-0' : ''}`}>
+      <PanelHeader className="px-4 py-3">
+        <PanelTitle>Run History</PanelTitle>
+        {isLoadingRuns && (
+          <span className="text-xs text-muted-foreground">Loading...</span>
+        )}
+      </PanelHeader>
+      {runHistory.length === 0 ? (
+        <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
+      ) : (
+        <div className="flex-1 min-h-0 overflow-auto divide-y divide-border">
+          {runHistory.map((run) => (
+            <button
+              key={run.id}
+              type="button"
+              onClick={() => handleSelectRun(run.id)}
+              className={`w-full text-left px-4 py-3 text-sm hover:bg-secondary/50 ${
+                run.id === activeRunId ? 'bg-secondary/60' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="font-medium">{run.name ?? run.id.slice(0, 8)}</div>
+                <div className="text-xs text-muted-foreground">{run.status}</div>
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {run.total_configs ? `${run.total_configs} configs` : 'Pending'}
+                {run.execution_time_ms ? ` - ${run.execution_time_ms}ms` : ''}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </Panel>
+  )
+
+  const resultsNode =
+    resultsPanel && resultsPortal ? createPortal(resultsPanel, resultsPortal) : resultsPanel
+  const historyNode = historyPortal ? createPortal(historyPanel, historyPortal) : historyPanel
+
   const content = (
     <Panel
       className={`overflow-hidden flex flex-col ${
@@ -380,8 +894,7 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
     >
       <PanelHeader className="px-4 py-4">
         <PanelTitle className="text-lg font-bold flex items-center gap-2">
-          <Zap className="text-[hsl(var(--tv-amber))]" size={20} />
-          Grid Optimizer
+          Optimizer
         </PanelTitle>
         {onClose && !embedded && (
           <IconButton icon={<X size={20} />} onClick={onClose} title="Close" />
@@ -416,37 +929,93 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
         </Panel>
 
         <Panel>
-          <PanelContent className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Symbols</label>
-              <div className="flex flex-wrap gap-2">
-                {SYMBOLS.map((s) => (
-                  <Button
-                    key={s}
-                    onClick={() => toggleSymbol(s)}
-                    variant={selectedSymbols.includes(s) ? 'primary' : 'secondary'}
-                    size="sm"
-                    className="px-3 py-1 text-sm"
-                  >
-                    {s}
-                  </Button>
-                ))}
+          <PanelContent className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium block">Symbols</label>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">
+                  {selectedSymbols.length === 0 ? (
+                    <span className="text-muted-foreground">No symbols selected</span>
+                  ) : (
+                    selectedSymbols.map((symbol) => (
+                      <span
+                        key={symbol}
+                        className="rounded-full border border-border bg-secondary/60 px-2 py-1"
+                      >
+                        {symbol}
+                      </span>
+                    ))
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="h-9 px-3 text-sm"
+                  onClick={() => setShowSymbolModal(true)}
+                >
+                  Select
+                </Button>
               </div>
             </div>
-            <div>
-              <label className="text-sm font-medium mb-2 block">Timeframes</label>
-              <div className="flex flex-wrap gap-2">
-                {TIMEFRAMES.map((tf) => (
-                  <Button
-                    key={tf}
-                    onClick={() => toggleTimeframe(tf)}
-                    variant={selectedTimeframes.includes(tf) ? 'primary' : 'secondary'}
-                    size="sm"
-                    className="px-3 py-1 text-sm"
-                  >
-                    {tf}
-                  </Button>
-                ))}
+            <div className="space-y-2">
+              <label className="text-sm font-medium block">Timeframes</label>
+              <div ref={timeframeMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setTimeframeMenuOpen((prev) => !prev)}
+                  className="flex h-9 w-full items-center justify-between rounded border border-border bg-secondary px-3 text-sm"
+                >
+                  <span className="truncate">{timeframeSummary}</span>
+                  <ChevronDown size={16} className="text-muted-foreground" />
+                </button>
+                {timeframeMenuOpen && (
+                  <div className="absolute z-20 mt-2 w-full rounded-md border border-border bg-[hsl(var(--panel-bg))] shadow-lg">
+                    <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border">
+                      <span>{selectedTimeframes.length} selected</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTimeframes(availableTimeframes)}
+                          className="text-[11px] text-foreground hover:text-primary"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTimeframes([])}
+                          className="text-[11px] text-muted-foreground hover:text-foreground"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="max-h-52 overflow-auto py-1">
+                      {availableTimeframes.map((tf) => {
+                        const isSelected = selectedTimeframes.includes(tf)
+                        return (
+                          <label
+                            key={tf}
+                            className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer ${
+                              isSelected ? 'bg-secondary/60' : 'hover:bg-secondary/40'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleTimeframe(tf)}
+                              className="rounded"
+                            />
+                        <div className="flex w-full items-center justify-between gap-3">
+                          <span>{formatTimeframeLabel(tf)}</span>
+                          <span className="text-xs text-muted-foreground">{tf}</span>
+                        </div>
+                      </label>
+                    )
+                  })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </PanelContent>
@@ -456,18 +1025,18 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
           <PanelContent className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium mb-2 block">From</label>
-              <Input
-                type="datetime-local"
+              <DateTimePicker
                 value={rangeFrom}
-                onChange={(e) => setRangeFrom(e.target.value)}
+                onChange={setRangeFrom}
+                placeholder="Select date & time"
               />
             </div>
             <div>
               <label className="text-sm font-medium mb-2 block">To</label>
-              <Input
-                type="datetime-local"
+              <DateTimePicker
                 value={rangeTo}
-                onChange={(e) => setRangeTo(e.target.value)}
+                onChange={setRangeTo}
+                placeholder="Select date & time"
               />
             </div>
           </PanelContent>
@@ -492,20 +1061,23 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
             {showParams && (
               <PanelContent className="border-t border-border space-y-3">
                 {inputSchema.map((input) => (
-                  <div key={input.id} className="flex items-center gap-4">
-                    <label className="flex items-center gap-2 min-w-32">
+                  <div
+                    key={input.id}
+                    className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
+                  >
+                    <label className="flex items-start gap-2">
                       <input
                         type="checkbox"
                         checked={paramOverrides[input.id]?.enabled ?? false}
                         onChange={(e) =>
                           updateParamOverride(input.id, 'enabled', e.target.checked)
                         }
-                        className="rounded"
+                        className="mt-1 rounded"
                       />
-                      <span className="text-sm">{input.title || input.id}</span>
+                      <span className="text-sm leading-snug">{input.title || input.id}</span>
                     </label>
                     {paramOverrides[input.id]?.enabled && (
-                      <div className="flex items-center gap-2 text-sm">
+                      <div className="grid grid-cols-[88px_20px_88px_36px_64px] items-center gap-2 text-sm">
                         <Input
                           type="number"
                           value={paramOverrides[input.id]?.min ?? 0}
@@ -513,10 +1085,10 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
                             updateParamOverride(input.id, 'min', parseFloat(e.target.value))
                           }
                           size="sm"
-                          className="w-20"
+                          className="w-full"
                           placeholder="Min"
                         />
-                        <span>to</span>
+                        <span className="text-xs text-muted-foreground">to</span>
                         <Input
                           type="number"
                           value={paramOverrides[input.id]?.max ?? 100}
@@ -524,10 +1096,10 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
                             updateParamOverride(input.id, 'max', parseFloat(e.target.value))
                           }
                           size="sm"
-                          className="w-20"
+                          className="w-full"
                           placeholder="Max"
                         />
-                        <span>step</span>
+                        <span className="text-xs text-muted-foreground">step</span>
                         <Input
                           type="number"
                           value={paramOverrides[input.id]?.step ?? 1}
@@ -535,7 +1107,7 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
                             updateParamOverride(input.id, 'step', parseFloat(e.target.value))
                           }
                           size="sm"
-                          className="w-16"
+                          className="w-full"
                           placeholder="Step"
                         />
                       </div>
@@ -547,65 +1119,70 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
           </Panel>
 
           <Panel>
-            <PanelContent className="flex items-center gap-4 flex-wrap">
-              <div>
-                <label className="text-sm font-medium mr-2">Mode:</label>
-                <Select
-                  value={execMode}
-                  onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
-                  className="px-2 py-1 text-sm"
-                  title={EXEC_MODES.find((m) => m.value === execMode)?.description}
-                >
-                  {EXEC_MODES.map((mode) => (
-                    <option key={mode.value} value={mode.value}>
-                      {mode.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium mr-2">Top K:</label>
-                <Input
-                  type="number"
-                  value={topK}
-                  onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
-                  size="sm"
-                  className="w-20"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium mr-2">Sort by:</label>
-                <Select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="px-2 py-1 text-sm"
-                >
-                  {SORT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              {runStatus && (
-                <div className="text-sm text-muted-foreground">
-                  Status: <span className="text-foreground">{runStatus}</span>
+            <PanelContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Mode:</label>
+                  <Select
+                    value={execMode}
+                    onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
+                    className="h-9 text-sm"
+                    title={EXEC_MODES.find((m) => m.value === execMode)?.description}
+                  >
+                    {EXEC_MODES.map((mode) => (
+                      <option key={mode.value} value={mode.value} disabled={mode.disabled}>
+                        {mode.label}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
-              )}
-              <Button
-                onClick={handleRun}
-                disabled={isRunning || !selectedStrategy}
-                variant="primary"
-                size="md"
-              >
-                <Zap size={16} />
-                {isRunning ? 'Queued...' : 'Run Optimization'}
-              </Button>
-              {isRunning && (
-                <Button onClick={handleCancel} variant="outline" size="md">
-                  Cancel
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Top K:</label>
+                  <Input
+                    type="number"
+                    value={topK}
+                    onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
+                    size="sm"
+                    className="h-9 w-20"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Sort by:</label>
+                  <Select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="h-9 text-sm"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {runStatus && (
+                  <div className="text-sm text-muted-foreground mr-auto">
+                    Status: <span className="text-foreground">{runStatus}</span>
+                  </div>
+                )}
+                <Button
+                  onClick={handleRun}
+                  disabled={isRunning || !selectedStrategy}
+                  variant="primary"
+                  size="md"
+                  className={runStatus ? '' : 'ml-auto'}
+                >
+                  <Zap size={16} />
+                  {isRunning ? 'Queued...' : 'Run Optimization'}
                 </Button>
-              )}
+                {isRunning && (
+                  <Button onClick={handleCancel} variant="outline" size="md">
+                    Cancel
+                  </Button>
+                )}
+              </div>
             </PanelContent>
           </Panel>
 
@@ -631,111 +1208,118 @@ export default function GridOptimizer({ onClose, embedded, onSelectResult }: Gri
             </div>
           )}
 
-          {results.length > 0 && (
-            <Panel>
-              <PanelHeader className="px-4 py-3">
-                <PanelTitle>
-                  Results ({results.length} of {totalConfigs} configs)
-                </PanelTitle>
-                <span className="text-sm text-muted-foreground">{executionTime}ms</span>
-              </PanelHeader>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-secondary">
-                    <tr>
-                      <th className="px-3 py-2 text-left">#</th>
-                      <th className="px-3 py-2 text-left">Symbol</th>
-                      <th className="px-3 py-2 text-left">TF</th>
-                      <th className="px-3 py-2 text-left">Params</th>
-                      <th className="px-3 py-2 text-right">Return %</th>
-                      <th className="px-3 py-2 text-right">Trades</th>
-                      <th className="px-3 py-2 text-right">Win %</th>
-                      <th className="px-3 py-2 text-right">DD %</th>
-                      <th className="px-3 py-2 text-right">Sharpe</th>
-                      <th className="px-3 py-2 text-right">PF</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((r, i) => (
-                      <tr
-                        key={i}
-                        className={`border-t border-border hover:bg-secondary/50 ${
-                          selectedIndex === i ? 'bg-secondary/60' : ''
-                        }`}
-                        onClick={() => {
-                          setSelectedIndex(i)
-                          onSelectResult?.(r)
-                        }}
-                      >
-                        <td className="px-3 py-2">{i + 1}</td>
-                        <td className="px-3 py-2">{r.symbol}</td>
-                        <td className="px-3 py-2">{r.timeframe}</td>
-                        <td className="px-3 py-2 font-mono text-xs">
-                          {Object.entries(r.inputs)
-                            .map(([k, v]) => `${k}=${v}`)
-                            .join(', ')}
-                        </td>
-                        <td
-                          className={`px-3 py-2 text-right ${
-                            r.total_return_pct >= 0
-                              ? 'text-[hsl(var(--tv-green))]'
-                              : 'text-[hsl(var(--tv-red))]'
-                          }`}
-                        >
-                          {r.total_return_pct.toFixed(2)}%
-                        </td>
-                        <td className="px-3 py-2 text-right">{r.num_trades}</td>
-                        <td className="px-3 py-2 text-right">
-                          {(r.win_rate * 100).toFixed(1)}%
-                        </td>
-                        <td className="px-3 py-2 text-right text-[hsl(var(--tv-red))]">
-                          {r.max_drawdown_pct.toFixed(2)}%
-                        </td>
-                        <td className="px-3 py-2 text-right">{r.sharpe_ratio.toFixed(2)}</td>
-                        <td className="px-3 py-2 text-right">{r.profit_factor.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Panel>
-          )}
+          {resultsNode}
+          {historyNode}
 
-          <Panel>
-            <PanelHeader className="px-4 py-3">
-              <PanelTitle>Run History</PanelTitle>
-              {isLoadingRuns && (
-                <span className="text-xs text-muted-foreground">Loading...</span>
-              )}
-            </PanelHeader>
-            {runHistory.length === 0 ? (
-              <PanelContent className="text-sm text-muted-foreground">
-                No runs yet.
-              </PanelContent>
-            ) : (
-              <div className="divide-y divide-border">
-                {runHistory.map((run) => (
-                  <button
-                    key={run.id}
-                    type="button"
-                    onClick={() => handleSelectRun(run.id)}
-                    className={`w-full text-left px-4 py-3 text-sm hover:bg-secondary/50 ${
-                      run.id === activeRunId ? 'bg-secondary/60' : ''
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="font-medium">{run.name ?? run.id.slice(0, 8)}</div>
-                      <div className="text-xs text-muted-foreground">{run.status}</div>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {run.total_configs ? `${run.total_configs} configs` : 'Pending'}
-                      {run.execution_time_ms ? ` - ${run.execution_time_ms}ms` : ''}
-                    </div>
-                  </button>
-                ))}
+          <Modal
+            open={showSymbolModal}
+            onClose={() => setShowSymbolModal(false)}
+            ariaLabel="Select pairs"
+            panelClassName="w-[760px] max-w-[95vw] h-[620px] p-0 overflow-hidden"
+          >
+            <div className="flex h-full flex-col">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[hsl(var(--panel-border))]">
+                <div>
+                  <div className="text-sm font-semibold text-foreground">
+                    Select Pairs ({symbolDraft.length} selected)
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Choose spot pairs for the optimizer.
+                  </div>
+                </div>
+                <IconButton
+                  icon={<X size={18} />}
+                  onClick={() => setShowSymbolModal(false)}
+                  title="Close"
+                />
               </div>
-            )}
-          </Panel>
+              <div className="px-5 py-3">
+                <div className="flex items-center gap-2 rounded-md border border-border bg-background/70 px-3 py-2">
+                  <Search size={16} className="text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={symbolQuery}
+                    onChange={(event) => setSymbolQuery(event.target.value)}
+                    placeholder="Search symbol"
+                    className="w-full bg-transparent text-sm text-foreground outline-none"
+                  />
+                </div>
+              </div>
+              <div className="px-5 pb-2 flex items-center justify-between text-xs text-muted-foreground">
+                <span>
+                  {filteredSymbols.length} shown of {availableSymbols.length}
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllSymbols}
+                    className="text-foreground hover:text-primary"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearSymbols}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 px-5 pb-4">
+                <div className="h-full overflow-hidden rounded-md border border-border bg-background/40">
+                  <div className="sticky top-0 z-10 grid grid-cols-[36px_1fr] items-center gap-2 border-b border-border bg-[hsl(var(--panel-bg))] px-3 py-2 text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <span />
+                    <span>Symbol</span>
+                  </div>
+                  <div className="max-h-full overflow-auto">
+                    {filteredSymbols.length === 0 ? (
+                      <div className="px-3 py-4 text-sm text-muted-foreground">
+                        No matches.
+                      </div>
+                    ) : (
+                      filteredSymbols.map((symbol) => {
+                        const isSelected = symbolDraft.includes(symbol)
+                        return (
+                          <label
+                            key={symbol}
+                            className={`grid grid-cols-[36px_1fr] items-center gap-2 px-3 py-2 text-sm cursor-pointer border-b border-border/50 last:border-b-0 ${
+                              isSelected ? 'bg-secondary/60' : 'hover:bg-secondary/40'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleDraftSymbol(symbol)}
+                              className="rounded"
+                            />
+                            <span>{symbol}</span>
+                          </label>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between border-t border-border px-5 py-4">
+                <div className="text-xs text-muted-foreground">
+                  {symbolDraft.length} selected
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowSymbolModal(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={handleConfirmSymbols}>
+                    Confirm
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Modal>
       </PanelContent>
     </Panel>
   )

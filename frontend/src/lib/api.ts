@@ -1072,9 +1072,8 @@ export interface GridOptimizeResponse {
   results: GridResult[]
 }
 
-export interface OptimizerRunRequest {
+export interface OptimizerRunRequest extends GridOptimizeRequest {
   name?: string
-  request: GridOptimizeRequest
 }
 
 export interface OptimizerRunResponse {
