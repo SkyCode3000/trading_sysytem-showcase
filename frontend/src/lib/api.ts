@@ -1,7 +1,15 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios'
 import { authTokens } from './authTokens'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:508'
+const resolveApiBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_API_URL
+  if (envUrl) return envUrl
+  if (typeof window === 'undefined') return 'http://localhost:508'
+  const { protocol, hostname } = window.location
+  return `${protocol}//${hostname}:508`
+}
+
+export const API_BASE_URL = resolveApiBaseUrl()
 
 export interface ApiErrorPayload {
   error: string
