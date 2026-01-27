@@ -26,6 +26,7 @@ mod repositories;
 mod state;
 mod events;
 mod optimizer_queue;
+mod performance;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};

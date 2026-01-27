@@ -10,6 +10,7 @@ use pine_ir::{IrProgram, program::PineVersion};
 use super::common::{debug_log, error_response, ErrorResponse};
 use crate::compiler_cache::{compile_cached, Diagnostic, ENGINE_SEMANTICS_VERSION};
 use crate::error::ApiError;
+use crate::performance::{compile_performance_response, CompilePerformanceResponse};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -42,6 +43,8 @@ pub struct CompileResponse {
     pub script_metadata: ScriptMetadata,
     pub engine_version: String,
     pub engine_semantics_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance: Option<CompilePerformanceResponse>,
 }
 
 #[derive(Debug, Serialize)]
@@ -243,5 +246,9 @@ pub async fn compile_handler(
         script_metadata,
         engine_version,
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
+        performance: cached
+            .performance
+            .as_ref()
+            .map(|perf| compile_performance_response(perf, cached.from_cache)),
     }))
 }

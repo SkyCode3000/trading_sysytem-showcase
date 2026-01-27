@@ -23,6 +23,7 @@ import type {
   ScriptMetadata,
   Syminfo,
   MetricsResponse,
+  PerformanceSummary,
 } from '../lib/api'
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
@@ -66,6 +67,7 @@ export interface BacktestResult {
   engineAttempted?: string
   engineFallbackReason?: string
   syminfo?: Syminfo | null
+  performance?: PerformanceSummary
   metrics: {
     netProfit: number
     netProfitPercent: number

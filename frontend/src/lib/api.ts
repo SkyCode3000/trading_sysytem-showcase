@@ -200,6 +200,46 @@ export interface CompileResponse {
   script_metadata: ScriptMetadata
   engine_version: string
   engine_semantics_version: string
+  performance?: CompilePerformance
+}
+
+export interface PerformanceStage {
+  name: string
+  duration_ms: number
+}
+
+export interface CompilePerformance {
+  total_ms: number
+  stages: PerformanceStage[]
+  counts: {
+    tokens: number
+    inputs: number
+    instructions: number
+    functions: number
+  }
+  from_cache: boolean
+}
+
+export interface RuntimePerformance {
+  total_ms: number
+  setup_ms: number
+  reconstruct_ms: number
+  transform_ms: number
+  execute_ms: number
+  plot_ms: number
+  equity_ms: number
+  finalize_ms: number
+  bars_in: number
+  bars_out: number
+  bars: number
+  is_realtime: boolean
+  avg_bar_ms: number
+  bars_per_sec: number
+}
+
+export interface PerformanceSummary {
+  compile?: CompilePerformance
+  runtime?: RuntimePerformance
 }
 
 export interface CompileLogEntry {
@@ -310,6 +350,7 @@ export interface BacktestResponse {
   tables?: TableObject[]
   polylines?: PolylineObject[]
   linefills?: LineFillObject[]
+  performance?: PerformanceSummary
 }
 
 export interface SymbolsResponse {

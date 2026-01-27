@@ -20,6 +20,9 @@ use pine_ir::program::{CommissionType, QtyType, StrategySettings};
 use crate::data::{BarData, SymbolMetadata};
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
+use crate::performance::{
+    compile_performance_response, runtime_performance_response, PerformanceResponse,
+};
 
 // ============ Types ============
 
@@ -245,6 +248,8 @@ pub struct BacktestResponse {
     pub alert_definitions: Vec<AlertConditionDef>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub alert_conditions: Vec<AlertConditionState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance: Option<PerformanceResponse>,
 }
 
 #[derive(Debug, Serialize)]
@@ -568,6 +573,14 @@ pub async fn backtest(
     }
     let run_hash = hex::encode(hasher.finalize());
 
+    let compile_perf = state.get_compile_perf(&req.ir_id).await;
+    let performance = Some(PerformanceResponse {
+        compile: compile_perf
+            .as_ref()
+            .map(|perf| compile_performance_response(perf, false)),
+        runtime: Some(runtime_performance_response(&result.performance)),
+    });
+
     Ok(Json(BacktestResponse {
         run_id,
         run_hash,
@@ -629,6 +642,7 @@ pub async fn backtest(
         alerts: result.alerts,
         alert_definitions: result.alert_definitions,
         alert_conditions: result.alert_conditions,
+        performance,
     }))
 }
 

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
 use tracing::warn;
 
+use pine_compiler::CompilePerformance;
 use pine_ir::{IrProgram, IrValue};
 use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
 use pine_runtime::interpreter::{Bar, Interpreter};
@@ -135,6 +136,8 @@ pub struct AppState {
 struct AppStateInner {
     /// Compiled IR cache (ir_id -> program)
     ir_cache: RwLock<HashMap<String, IrProgram>>,
+    /// Compile performance cache (ir_id -> performance)
+    compile_perf_cache: RwLock<HashMap<String, CompilePerformance>>,
     /// Active realtime sessions (session_id -> state)
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
     /// Market tick streams (symbol -> stream handle)
@@ -220,6 +223,7 @@ impl AppState {
         let state = Self {
             inner: Arc::new(AppStateInner {
                 ir_cache: RwLock::new(HashMap::new()),
+                compile_perf_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
                 market_tick_streams: RwLock::new(HashMap::new()),
                 market_tick_cache: RwLock::new(HashMap::new()),
@@ -296,6 +300,18 @@ impl AppState {
     pub async fn store_ir(&self, ir_id: String, program: IrProgram) {
         let mut cache = self.inner.ir_cache.write().await;
         cache.insert(ir_id, program);
+    }
+
+    /// Store compiler performance data for an IR id.
+    pub async fn store_compile_perf(&self, ir_id: String, perf: CompilePerformance) {
+        let mut cache = self.inner.compile_perf_cache.write().await;
+        cache.insert(ir_id, perf);
+    }
+
+    /// Get compiler performance data for an IR id.
+    pub async fn get_compile_perf(&self, ir_id: &str) -> Option<CompilePerformance> {
+        let cache = self.inner.compile_perf_cache.read().await;
+        cache.get(ir_id).cloned()
     }
 
     /// Get compiled IR

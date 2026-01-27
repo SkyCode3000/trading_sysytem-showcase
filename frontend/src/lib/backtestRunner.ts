@@ -232,6 +232,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       engineAttempted: backtestRes.engine_attempted,
       engineFallbackReason: backtestRes.engine_fallback_reason,
       syminfo: backtestRes.syminfo ?? null,
+      performance: backtestRes.performance,
       metrics: backtestRes.metrics
         ? {
             netProfit: backtestRes.metrics.net_profit || 0,

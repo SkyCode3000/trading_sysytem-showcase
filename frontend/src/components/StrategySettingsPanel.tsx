@@ -3,16 +3,18 @@ import InputsTab from './settings/InputsTab'
 import PropertiesTab from './settings/PropertiesTab'
 import StyleTab from './settings/StyleTab'
 import VisibilityTab from './settings/VisibilityTab'
+import PerformanceTab from './settings/PerformanceTab'
 import { useAppStore } from '../store/appStore'
 import { runBacktest } from '../lib/backtestRunner'
 
-type SettingsTab = 'inputs' | 'properties' | 'style' | 'visibility'
+type SettingsTab = 'inputs' | 'properties' | 'style' | 'visibility' | 'performance'
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'inputs', label: 'Inputs' },
   { id: 'properties', label: 'Properties' },
   { id: 'style', label: 'Style' },
   { id: 'visibility', label: 'Visibility' },
+  { id: 'performance', label: 'Performance' },
 ]
 
 export default function StrategySettingsPanel() {
@@ -73,6 +75,7 @@ export default function StrategySettingsPanel() {
         {activeTab === 'properties' && <PropertiesTab />}
         {activeTab === 'style' && <StyleTab />}
         {activeTab === 'visibility' && <VisibilityTab />}
+        {activeTab === 'performance' && <PerformanceTab />}
       </div>
 
       {/* Footer */}
