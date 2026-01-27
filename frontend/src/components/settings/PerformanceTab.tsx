@@ -62,6 +62,10 @@ export default function PerformanceTab() {
                 {performance.runtime.bars_out} (in {performance.runtime.bars_in})
               </div>
             </div>
+            <div>
+              <div className={labelClass}>Processed total</div>
+              <div className={valueClass}>{performance.runtime.bars_processed_total}</div>
+            </div>
           </div>
           <div className="mt-3">
             <div className={labelClass}>Stages</div>

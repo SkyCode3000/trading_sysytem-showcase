@@ -232,6 +232,7 @@ export interface RuntimePerformance {
   bars_in: number
   bars_out: number
   bars: number
+  bars_processed_total: number
   is_realtime: boolean
   avg_bar_ms: number
   bars_per_sec: number
@@ -370,6 +371,7 @@ export interface RealtimeStartResponse {
   builtins_version: string
   history_bars: number
   snapshot: RealtimeSnapshot
+  performance?: PerformanceSummary
 }
 
 export interface RealtimeUpdateResponse {
@@ -383,6 +385,7 @@ export interface RealtimeHistoryResponse {
   history_bars: number
   snapshot: RealtimeSnapshot
   bars?: BarData[]
+  performance?: PerformanceSummary
 }
 
 export interface IndexedValue<T> {

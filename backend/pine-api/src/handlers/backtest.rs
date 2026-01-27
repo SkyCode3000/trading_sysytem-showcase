@@ -578,7 +578,10 @@ pub async fn backtest(
         compile: compile_perf
             .as_ref()
             .map(|perf| compile_performance_response(perf, false)),
-        runtime: Some(runtime_performance_response(&result.performance)),
+        runtime: Some(runtime_performance_response(
+            &result.performance,
+            Some(result.performance.bars_out),
+        )),
     });
 
     Ok(Json(BacktestResponse {

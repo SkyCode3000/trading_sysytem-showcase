@@ -14,13 +14,13 @@ fn duration_to_ms(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct PerformanceStageResponse {
     pub name: String,
     pub duration_ms: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct CompileCountsResponse {
     pub tokens: usize,
     pub inputs: usize,
@@ -28,7 +28,7 @@ pub struct CompileCountsResponse {
     pub functions: usize,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct CompilePerformanceResponse {
     pub total_ms: f64,
     pub stages: Vec<PerformanceStageResponse>,
@@ -36,7 +36,7 @@ pub struct CompilePerformanceResponse {
     pub from_cache: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct RuntimePerformanceResponse {
     pub total_ms: f64,
     pub setup_ms: f64,
@@ -49,12 +49,13 @@ pub struct RuntimePerformanceResponse {
     pub bars_in: usize,
     pub bars_out: usize,
     pub bars: usize,
+    pub bars_processed_total: usize,
     pub is_realtime: bool,
     pub avg_bar_ms: f64,
     pub bars_per_sec: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct PerformanceResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compile: Option<CompilePerformanceResponse>,
@@ -89,9 +90,11 @@ pub fn compile_performance_response(
 
 pub fn runtime_performance_response(
     perf: &ExecutionPerformance,
+    processed_total: Option<usize>,
 ) -> RuntimePerformanceResponse {
     let total_ms = duration_to_ms(perf.total);
     let bars = perf.bars_out;
+    let bars_processed_total = processed_total.unwrap_or(bars);
     let avg_bar_ms = if bars > 0 { total_ms / bars as f64 } else { 0.0 };
     let bars_per_sec = if total_ms > 0.0 {
         (bars as f64) / (total_ms / 1000.0)
@@ -110,6 +113,7 @@ pub fn runtime_performance_response(
         bars_in: perf.bars_in,
         bars_out: perf.bars_out,
         bars,
+        bars_processed_total,
         is_realtime: perf.is_realtime,
         avg_bar_ms,
         bars_per_sec,

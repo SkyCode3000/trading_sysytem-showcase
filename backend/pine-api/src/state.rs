@@ -31,10 +31,12 @@ use crate::repositories::session_repo::SessionRepository;
 use crate::realtime_support::TickAggregator;
 use crate::events::AppEvent;
 use crate::optimizer_queue::OptimizerQueue;
+use crate::performance::RuntimePerformanceResponse;
 
 /// Active realtime session state
 pub struct RealtimeSession {
     pub interpreter: Interpreter,
+    pub ir_id: String,
     pub symbol: String,
     pub timeframe: String,
     pub tick_aggregator: Option<TickAggregator>,
@@ -51,6 +53,8 @@ pub struct RealtimeSession {
     pub open_bar: bool,
     pub runtime_data_provider: Arc<dyn RuntimeDataProvider>,
     pub syminfo: Syminfo,
+    pub runtime_performance: Option<RuntimePerformanceResponse>,
+    pub processed_bars_total: usize,
 }
 
 #[derive(Debug, Clone, Copy, Default)]

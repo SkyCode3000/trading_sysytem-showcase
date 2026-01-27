@@ -35,6 +35,9 @@ use crate::realtime_support::{
 };
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::{AppState, ExecutionModelState, RateLimitInfo, RateLimitState, RealtimeSession};
+use crate::performance::{
+    compile_performance_response, runtime_performance_response, PerformanceResponse,
+};
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
@@ -124,6 +127,8 @@ pub struct RealtimeStartResponse {
     pub builtins_version: String,
     pub history_bars: usize,
     pub snapshot: RealtimeSnapshot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance: Option<PerformanceResponse>,
 }
 
 #[derive(Debug, Serialize)]
@@ -146,6 +151,8 @@ pub struct RealtimeHistoryResponse {
     pub snapshot: RealtimeSnapshot,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bars: Vec<BarData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance: Option<PerformanceResponse>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -880,11 +887,27 @@ fn rebuild_interpreter(session: &mut RealtimeSession) -> Result<(), HandlerError
         } else {
             interpreter.run(&session.history_bars)
         };
-        result.map_err(|e| error_response(ApiError::from(e)))?;
+        let execution = result.map_err(|e| error_response(ApiError::from(e)))?;
+        update_runtime_performance(session, &execution.performance);
+    } else {
+        session.runtime_performance = None;
     }
     session.interpreter = interpreter;
     session.last_snapshot = None;
     Ok(())
+}
+
+fn update_runtime_performance(
+    session: &mut RealtimeSession,
+    perf: &pine_runtime::interpreter::ExecutionPerformance,
+) {
+    session.processed_bars_total = session
+        .processed_bars_total
+        .saturating_add(perf.bars_out);
+    session.runtime_performance = Some(runtime_performance_response(
+        perf,
+        Some(session.processed_bars_total),
+    ));
 }
 
 async fn apply_bar_update(
@@ -1177,10 +1200,17 @@ pub async fn realtime_start(
     }
     interpreter.set_syminfo(syminfo.clone());
 
+    let mut runtime_performance = None;
+    let mut processed_bars_total = 0usize;
     if !history_bars.is_empty() {
-        interpreter
+        let execution = interpreter
             .run(&history_bars)
             .map_err(|e| error_response(ApiError::from(e)))?;
+        processed_bars_total = execution.performance.bars_out;
+        runtime_performance = Some(runtime_performance_response(
+            &execution.performance,
+            Some(processed_bars_total),
+        ));
     }
 
     let snapshot = interpreter.snapshot(true);
@@ -1206,6 +1236,7 @@ pub async fn realtime_start(
             session_id.clone(),
             RealtimeSession {
                 interpreter,
+                ir_id: req.ir_id.clone(),
                 symbol: req.symbol.clone(),
                 timeframe: req.timeframe.clone(),
                 tick_aggregator,
@@ -1222,12 +1253,27 @@ pub async fn realtime_start(
                 open_bar: false,
                 runtime_data_provider: runtime_provider,
                 syminfo,
+                runtime_performance: runtime_performance.clone(),
+                processed_bars_total,
             },
         )
         .await;
 
     let tick_rx = state.subscribe_market_ticks(&req.symbol).await;
     spawn_realtime_market_driver(state.clone(), session_id.clone(), req.symbol.clone(), tick_rx);
+
+    let compile_perf = state
+        .get_compile_perf(&req.ir_id)
+        .await
+        .map(|perf| compile_performance_response(&perf, false));
+    let performance = if compile_perf.is_some() || runtime_performance.is_some() {
+        Some(PerformanceResponse {
+            compile: compile_perf,
+            runtime: runtime_performance,
+        })
+    } else {
+        None
+    };
 
     Ok(Json(RealtimeStartResponse {
         session_id,
@@ -1238,6 +1284,7 @@ pub async fn realtime_start(
         builtins_version: program.builtins_version,
         history_bars: history_bars.len(),
         snapshot,
+        performance,
     }))
 }
 
@@ -1369,11 +1416,25 @@ pub async fn realtime_history(
     let snapshot = session.interpreter.snapshot(true);
     session.last_snapshot = Some(snapshot.clone());
 
+    let compile_perf = state
+        .get_compile_perf(&session.ir_id)
+        .await
+        .map(|perf| compile_performance_response(&perf, false));
+    let performance = if compile_perf.is_some() || session.runtime_performance.is_some() {
+        Some(PerformanceResponse {
+            compile: compile_perf,
+            runtime: session.runtime_performance.clone(),
+        })
+    } else {
+        None
+    };
+
     Ok(Json(RealtimeHistoryResponse {
         session_id: req.session_id,
         history_bars: session.history_bars.len(),
         snapshot,
         bars: response_bars,
+        performance,
     }))
 }
 

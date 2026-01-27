@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api, type PerformanceSummary } from './api'
 import { normalizeTimeframe } from './timeframe'
 import { DEFAULT_STRATEGY_PROPERTIES, type StrategyProperties, useAppStore } from '../store/appStore'
 
@@ -108,6 +108,17 @@ const buildStrategySettingsPayload = (props: StrategyProperties | null | undefin
     Object.entries(payload).filter(([, value]) => value !== undefined)
   )
   return Object.keys(cleaned).length > 0 ? cleaned : undefined
+}
+
+const mergePerformance = (
+  current?: PerformanceSummary,
+  incoming?: PerformanceSummary
+): PerformanceSummary | undefined => {
+  if (!current && !incoming) return current
+  return {
+    compile: incoming?.compile ?? current?.compile,
+    runtime: incoming?.runtime ?? current?.runtime,
+  }
 }
 
 export const runBacktest = async (params: RunBacktestParams = {}) => {
@@ -315,6 +326,15 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       }
       state.setRealtimeSessionId(realtimeRes.session_id)
       state.applyRealtimeSnapshot(realtimeRes.snapshot)
+      if (realtimeRes.performance) {
+        const latest = useAppStore.getState().result
+        if (latest) {
+          state.setResult({
+            ...latest,
+            performance: mergePerformance(latest.performance, realtimeRes.performance),
+          })
+        }
+      }
     }
   } catch (err) {
     if (isCurrentRun()) {

@@ -406,6 +406,18 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
             return 0
           }
           const newBars = historyRes.bars || []
+          if (historyRes.performance) {
+            const latest = useAppStore.getState().result
+            if (latest) {
+              useAppStore.getState().setResult({
+                ...latest,
+                performance: {
+                  compile: historyRes.performance.compile ?? latest.performance?.compile,
+                  runtime: historyRes.performance.runtime ?? latest.performance?.runtime,
+                },
+              })
+            }
+          }
           if (newBars.length > 0) {
             const currentBars = useAppStore.getState().bars
             const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
