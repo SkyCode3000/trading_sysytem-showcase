@@ -20,7 +20,7 @@ import { buildChartOptions } from './chartCanvas/chartOptions'
 import { useChartInstance } from './chartCanvas/useChartInstance'
 import { type ChartStructure } from './chartCanvas/structure'
 import { type ChartPrimitive, type PriceLineHandle } from './chartCanvas/render'
-import { type LogicalRange } from './chartCanvas/range'
+import { isNearRightEdge, isValidLogicalRange, type LogicalRange } from './chartCanvas/range'
 import {
   type ChartPriceRanges,
   type ChartViewRange,
@@ -41,6 +41,38 @@ type TimeframeUnit =
   | 'weeks'
   | 'months'
   | 'ranges'
+
+const MAX_BARS_IN_VIEW = 2000
+
+const clampVisibleRange = (
+  range: LogicalRange,
+  lastIndex: number,
+  maxBars: number,
+  keepRightEdge: boolean
+): LogicalRange | null => {
+  const span = range.to - range.from
+  if (!Number.isFinite(span) || span <= maxBars) return null
+  let from: number
+  let to: number
+  if (keepRightEdge) {
+    to = range.to
+    from = to - maxBars
+  } else {
+    const center = (range.from + range.to) / 2
+    from = center - maxBars / 2
+    to = center + maxBars / 2
+  }
+  if (from < 0) {
+    to += -from
+    from = 0
+  }
+  if (Number.isFinite(lastIndex) && lastIndex >= 0 && keepRightEdge && to < lastIndex) {
+    const shift = lastIndex - to
+    to += shift
+    from += shift
+  }
+  return { from, to }
+}
 
 const parseTimeframe = (timeframe?: string | null): { unit: TimeframeUnit; value: number } | null => {
   if (!timeframe) return null
@@ -315,6 +347,30 @@ export default function ChartCanvas({
     autoScrollRef,
     suppressRangeTrackingRef,
   })
+
+  const rangeClampRef = useRef(false)
+  useEffect(() => {
+    if (viewRange) return
+    const chart = chartRef.current
+    if (!chart || !chartReady) return
+    const timeScale = chart.timeScale()
+    const handleRangeChange = (range: LogicalRange | null) => {
+      if (rangeClampRef.current) return
+      if (!isValidLogicalRange(range)) return
+      const lastIndex = barsRef.current.length - 1
+      const keepRightEdge = autoScrollRef.current || isNearRightEdge(range, lastIndex, 2)
+      const clamped = clampVisibleRange(range, lastIndex, MAX_BARS_IN_VIEW, keepRightEdge)
+      if (!clamped) return
+      rangeClampRef.current = true
+      timeScale.setVisibleLogicalRange(clamped)
+      window.requestAnimationFrame(() => {
+        rangeClampRef.current = false
+      })
+    }
+    timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
+    handleRangeChange(timeScale.getVisibleLogicalRange() as LogicalRange | null)
+    return () => timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
+  }, [chartReady, chartRef, viewRange])
 
   const renderRefs = useMemo<ChartRenderRefs>(
     () => ({
