@@ -718,14 +718,16 @@ export default function GridOptimizer({
         EXEC_MODES.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
       const response = await api.optimizerRun({
-        code: selectedStrategy.code,
-        symbols: selectedSymbols,
-        timeframes: selectedTimeframes,
-        range,
-        param_overrides: overrides,
-        top_k: topK,
-        sort_by: sortBy,
-        execution_mode: effectiveExecMode,
+        request: {
+          code: selectedStrategy.code,
+          symbols: selectedSymbols,
+          timeframes: selectedTimeframes,
+          range,
+          param_overrides: overrides,
+          top_k: topK,
+          sort_by: sortBy,
+          execution_mode: effectiveExecMode,
+        },
       })
 
       setActiveRunId(response.run_id)
@@ -1119,51 +1121,49 @@ export default function GridOptimizer({
           </Panel>
 
           <Panel>
-            <PanelContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Mode:</label>
-                  <Select
-                    value={execMode}
-                    onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
-                    className="h-9 text-sm"
-                    title={EXEC_MODES.find((m) => m.value === execMode)?.description}
-                  >
-                    {EXEC_MODES.map((mode) => (
-                      <option key={mode.value} value={mode.value} disabled={mode.disabled}>
-                        {mode.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Top K:</label>
-                  <Input
-                    type="number"
-                    value={topK}
-                    onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
-                    size="sm"
-                    className="h-9 w-20"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Sort by:</label>
-                  <Select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="h-9 text-sm"
-                  >
-                    {SORT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+            <PanelContent className="grid gap-3 lg:grid-cols-[auto_auto_auto_1fr] lg:items-center">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium">Mode:</label>
+                <Select
+                  value={execMode}
+                  onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
+                  className="h-9 text-sm"
+                  title={EXEC_MODES.find((m) => m.value === execMode)?.description}
+                >
+                  {EXEC_MODES.map((mode) => (
+                    <option key={mode.value} value={mode.value} disabled={mode.disabled}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium">Top K:</label>
+                <Input
+                  type="number"
+                  value={topK}
+                  onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
+                  size="sm"
+                  className="h-9 w-20"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium">Sort by:</label>
+                <Select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="h-9 text-sm"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                 {runStatus && (
-                  <div className="text-sm text-muted-foreground mr-auto">
+                  <div className="text-sm text-muted-foreground">
                     Status: <span className="text-foreground">{runStatus}</span>
                   </div>
                 )}
@@ -1172,7 +1172,6 @@ export default function GridOptimizer({
                   disabled={isRunning || !selectedStrategy}
                   variant="primary"
                   size="md"
-                  className={runStatus ? '' : 'ml-auto'}
                 >
                   <Zap size={16} />
                   {isRunning ? 'Queued...' : 'Run Optimization'}
