@@ -79,6 +79,7 @@ Desktop.ini
 .env
 .env.local
 .env.*.local
+/storage.json
 /tools/tradingview/config.json
 /tools/tradingview/storage.json
 
@@ -141,6 +142,7 @@ test_output.txt
 /tools/tradingview/tv-automation/output/
 /tools/tradingview/tv-automation/test-results/
 /tools/tradingview/tv-automation/storage.json
+/tools/tradingview/tv-automation/storage_*.json
 
 # Golden data from TradingView capture (stored next to scripts)
 **/__golden__/
