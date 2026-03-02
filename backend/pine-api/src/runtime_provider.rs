@@ -28,7 +28,10 @@ impl RuntimeDataProvider {
         }
     }
 
-    fn block_on<T>(&self, fut: impl std::future::Future<Output = Result<T, DataError>>) -> Result<T, DataProviderError> {
+    fn block_on<T>(
+        &self,
+        fut: impl std::future::Future<Output = Result<T, DataError>>,
+    ) -> Result<T, DataProviderError> {
         tokio::task::block_in_place(|| self.handle.block_on(fut)).map_err(map_data_error)
     }
 
@@ -138,11 +141,7 @@ impl DataProvider for RuntimeDataProvider {
         _end_time: i64,
     ) -> Result<Vec<DividendData>, DataProviderError> {
         let normalized = self.normalize_symbol(symbol);
-        self.block_on(self.api.get_dividends(
-            &normalized,
-            _start_time,
-            _end_time,
-        ))
+        self.block_on(self.api.get_dividends(&normalized, _start_time, _end_time))
     }
 
     fn fetch_earnings(
@@ -152,11 +151,7 @@ impl DataProvider for RuntimeDataProvider {
         _end_time: i64,
     ) -> Result<Vec<EarningsData>, DataProviderError> {
         let normalized = self.normalize_symbol(symbol);
-        self.block_on(self.api.get_earnings(
-            &normalized,
-            _start_time,
-            _end_time,
-        ))
+        self.block_on(self.api.get_earnings(&normalized, _start_time, _end_time))
     }
 
     fn fetch_splits(
@@ -166,11 +161,7 @@ impl DataProvider for RuntimeDataProvider {
         _end_time: i64,
     ) -> Result<Vec<SplitData>, DataProviderError> {
         let normalized = self.normalize_symbol(symbol);
-        self.block_on(self.api.get_splits(
-            &normalized,
-            _start_time,
-            _end_time,
-        ))
+        self.block_on(self.api.get_splits(&normalized, _start_time, _end_time))
     }
 
     fn fetch_financial(
@@ -180,11 +171,7 @@ impl DataProvider for RuntimeDataProvider {
         _period: &str,
     ) -> Result<Vec<FinancialData>, DataProviderError> {
         let normalized = self.normalize_symbol(_symbol);
-        self.block_on(self.api.get_financial(
-            &normalized,
-            _financial_id,
-            _period,
-        ))
+        self.block_on(self.api.get_financial(&normalized, _financial_id, _period))
     }
 
     fn fetch_economic(
@@ -238,7 +225,8 @@ impl DataProvider for RuntimeDataProvider {
 
     fn symbol_exists(&self, symbol: &str) -> bool {
         let normalized = self.normalize_symbol(symbol);
-        self.block_on(self.api.get_symbol_metadata(&normalized)).is_ok()
+        self.block_on(self.api.get_symbol_metadata(&normalized))
+            .is_ok()
     }
 
     fn supported_timeframes(&self, _symbol: &str) -> Vec<String> {

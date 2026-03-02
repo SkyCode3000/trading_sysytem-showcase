@@ -9,8 +9,8 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use rand::RngCore;
 use reqwest::Client;
-use sha2::{Digest, Sha256};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
@@ -278,12 +278,7 @@ pub async fn oauth_google_callback(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?
     {
         oauth_repo
-            .create_account(
-                user.id,
-                "google",
-                &user_info.sub,
-                Some(&user_info.email),
-            )
+            .create_account(user.id, "google", &user_info.sub, Some(&user_info.email))
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         user.id
@@ -298,12 +293,7 @@ pub async fn oauth_google_callback(
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         oauth_repo
-            .create_account(
-                user.id,
-                "google",
-                &user_info.sub,
-                Some(&user_info.email),
-            )
+            .create_account(user.id, "google", &user_info.sub, Some(&user_info.email))
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         user.id
@@ -504,23 +494,24 @@ pub async fn refresh(
             state.cache().del(&cache_key).await;
         }
     }
-    let (session_id, session_user_id) = if let (Some(id), Some(user_id)) = (session_id, session_user_id) {
-        (id, user_id)
-    } else {
-        let session = session_repo
-            .find_active_by_hash(&refresh_hash)
-            .await
-            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
-            .ok_or_else(|| {
-                error_response_with_code(
-                    StatusCode::UNAUTHORIZED,
-                    ErrorCode::ApiInvalidRequest,
-                    "Invalid refresh token".to_string(),
-                    ErrorMetadata::default(),
-                )
-            })?;
-        (session.id, session.user_id)
-    };
+    let (session_id, session_user_id) =
+        if let (Some(id), Some(user_id)) = (session_id, session_user_id) {
+            (id, user_id)
+        } else {
+            let session = session_repo
+                .find_active_by_hash(&refresh_hash)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+                .ok_or_else(|| {
+                    error_response_with_code(
+                        StatusCode::UNAUTHORIZED,
+                        ErrorCode::ApiInvalidRequest,
+                        "Invalid refresh token".to_string(),
+                        ErrorMetadata::default(),
+                    )
+                })?;
+            (session.id, session.user_id)
+        };
 
     session_repo
         .revoke(session_id)

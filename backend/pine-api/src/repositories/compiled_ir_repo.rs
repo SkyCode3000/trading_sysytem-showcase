@@ -1,8 +1,8 @@
 //! Compiled IR cache repository backed by Postgres
 
 use chrono::{DateTime, Utc};
-use sqlx::{postgres::PgPool, Row};
 use sqlx::types::Json;
+use sqlx::{postgres::PgPool, Row};
 
 use pine_ir::IrProgram;
 
@@ -93,7 +93,10 @@ impl CompiledIrRepository {
         .await?;
 
         Ok(row
-            .map(|row| row.try_get::<Json<IrProgram>, _>("program").map(|json| json.0))
+            .map(|row| {
+                row.try_get::<Json<IrProgram>, _>("program")
+                    .map(|json| json.0)
+            })
             .transpose()?)
     }
 

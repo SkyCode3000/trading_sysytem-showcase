@@ -95,7 +95,11 @@ pub fn runtime_performance_response(
     let total_ms = duration_to_ms(perf.total);
     let bars = perf.bars_out;
     let bars_processed_total = processed_total.unwrap_or(bars);
-    let avg_bar_ms = if bars > 0 { total_ms / bars as f64 } else { 0.0 };
+    let avg_bar_ms = if bars > 0 {
+        total_ms / bars as f64
+    } else {
+        0.0
+    };
     let bars_per_sec = if total_ms > 0.0 {
         (bars as f64) / (total_ms / 1000.0)
     } else {

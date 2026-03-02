@@ -16,22 +16,22 @@ use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::syminfo::Syminfo;
 use pine_runtime::RealtimeSnapshot;
 
+use crate::auth::AuthService;
+use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
 use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig};
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
-use crate::auth::AuthService;
-use crate::bot_manager::BotManager;
 use crate::db::Database;
-use crate::passwords::PasswordService;
-use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
-use crate::repositories::strategy_repo::StrategyRepository;
-use crate::repositories::compiled_ir_repo::CompiledIrRepository;
-use crate::repositories::user_repo::UserRepository;
-use crate::repositories::session_repo::SessionRepository;
-use crate::realtime_support::TickAggregator;
 use crate::events::AppEvent;
 use crate::optimizer_queue::OptimizerQueue;
+use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
+use crate::passwords::PasswordService;
 use crate::performance::RuntimePerformanceResponse;
+use crate::realtime_support::TickAggregator;
+use crate::repositories::compiled_ir_repo::CompiledIrRepository;
+use crate::repositories::session_repo::SessionRepository;
+use crate::repositories::strategy_repo::StrategyRepository;
+use crate::repositories::user_repo::UserRepository;
 
 /// Active realtime session state
 pub struct RealtimeSession {
@@ -702,7 +702,9 @@ async fn run_market_tick_stream(
                     )
                     .await;
             }
-            state.remove_market_tick_stream_if_idle(&symbol, &handle).await;
+            state
+                .remove_market_tick_stream_if_idle(&symbol, &handle)
+                .await;
             break;
         }
 

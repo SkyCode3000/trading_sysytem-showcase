@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use pine_compiler::CompilerConfig;
-use pine_ir::{IrProgram, program::PineVersion};
+use pine_ir::{program::PineVersion, IrProgram};
 
 use super::common::{debug_log, error_response, ErrorResponse};
 use crate::compiler_cache::{compile_cached, Diagnostic, ENGINE_SEMANTICS_VERSION};
@@ -200,10 +200,7 @@ pub async fn compile_handler(
         }
     }
 
-    let source_path = req
-        .source_path
-        .as_ref()
-        .map(|path| PathBuf::from(path));
+    let source_path = req.source_path.as_ref().map(|path| PathBuf::from(path));
 
     let config = CompilerConfig {
         pine_version,
@@ -214,10 +211,12 @@ pub async fn compile_handler(
         source_path,
     };
 
-    let cached = compile_cached(&state, &req.code, &config).await.map_err(|e| {
-        debug_log(&format!("COMPILE ERROR: {}", e));
-        error_response(ApiError::from(e))
-    })?;
+    let cached = compile_cached(&state, &req.code, &config)
+        .await
+        .map_err(|e| {
+            debug_log(&format!("COMPILE ERROR: {}", e));
+            error_response(ApiError::from(e))
+        })?;
 
     if cached.from_cache {
         debug_log("Compilation cache hit");

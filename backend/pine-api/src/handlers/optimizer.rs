@@ -1,18 +1,22 @@
 //! Optimizer run persistence endpoints.
 
-use axum::{extract::{Path, Query, State}, http::StatusCode, Json};
+use axum::{
+    extract::{Path, Query, State},
+    http::StatusCode,
+    Json,
+};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
+use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::handlers::gpu::{GridOptimizeApiRequest, GridOptimizeApiResponse};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
-use crate::events::{AppEvent, AppEventPayload};
 
 #[derive(Debug, Deserialize)]
 pub struct OptimizeRunRequest {
@@ -85,12 +89,7 @@ pub async fn optimizer_run(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let record = repo
-        .create_run(
-            auth.id,
-            req.name.as_deref(),
-            &request_json,
-            None,
-        )
+        .create_run(auth.id, req.name.as_deref(), &request_json, None)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state
@@ -179,14 +178,11 @@ pub async fn optimizer_get(
                 ErrorMetadata::default(),
             )
         })?;
-    let result = run
-        .result
-        .as_ref()
-        .and_then(|value| {
-            serde_json::from_value(value.clone())
-                .map_err(|e| tracing::warn!("Failed to deserialize optimizer result: {}", e))
-                .ok()
-        });
+    let result = run.result.as_ref().and_then(|value| {
+        serde_json::from_value(value.clone())
+            .map_err(|e| tracing::warn!("Failed to deserialize optimizer result: {}", e))
+            .ok()
+    });
 
     Ok(Json(OptimizeRunDetailResponse {
         id: run.id.to_string(),
@@ -246,12 +242,7 @@ pub async fn optimizer_repeat(
         .or_else(|| Some(format!("Repeat of {}", run_id)));
 
     let record = repo
-        .create_run(
-            auth.id,
-            name.as_deref(),
-            &run_request,
-            None,
-        )
+        .create_run(auth.id, name.as_deref(), &run_request, None)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state
@@ -314,19 +305,23 @@ pub async fn optimizer_cancel(
         return Ok(Json(OptimizeRunSummary {
             id: run.id.to_string(),
             name: run.name,
-        status: run.status,
-        total_configs: run.total_configs,
-        processed_configs: run.processed_configs,
-        progress: run.progress,
-        execution_time_ms: run.execution_time_ms,
-        created_at: run.created_at.timestamp_millis(),
-        queued_at: run.queued_at.timestamp_millis(),
-        started_at: run.started_at.map(|value| value.timestamp_millis()),
-        finished_at: run.finished_at.map(|value| value.timestamp_millis()),
-    }));
+            status: run.status,
+            total_configs: run.total_configs,
+            processed_configs: run.processed_configs,
+            progress: run.progress,
+            execution_time_ms: run.execution_time_ms,
+            created_at: run.created_at.timestamp_millis(),
+            queued_at: run.queued_at.timestamp_millis(),
+            started_at: run.started_at.map(|value| value.timestamp_millis()),
+            finished_at: run.finished_at.map(|value| value.timestamp_millis()),
+        }));
     }
 
-    let new_status = if status == "queued" { "canceled" } else { "canceling" };
+    let new_status = if status == "queued" {
+        "canceled"
+    } else {
+        "canceling"
+    };
     let finished_at = (new_status == "canceled").then_some(Utc::now());
     repo.update_status(run_id, new_status, None, finished_at, None)
         .await

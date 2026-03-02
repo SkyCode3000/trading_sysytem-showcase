@@ -18,8 +18,8 @@ use super::backtest::build_syminfo;
 use super::common::{error_response, ErrorResponse};
 use crate::data::{normalize_binance_symbol, BarData, MarketTick, OhlcvResponse, SymbolMetadata};
 use crate::error::ApiError;
-use crate::state::AppState;
 use crate::runtime_provider::supported_timeframes_list;
+use crate::state::AppState;
 
 type OhlcvResult = Result<OhlcvResponse, ApiError>;
 
@@ -160,10 +160,9 @@ pub async fn get_data(
     }
 
     if query.end_time.is_some() {
-        if let (Some(modified_since), Some(last_modified)) = (
-            parse_if_modified_since(&headers),
-            last_modified.clone(),
-        ) {
+        if let (Some(modified_since), Some(last_modified)) =
+            (parse_if_modified_since(&headers), last_modified.clone())
+        {
             if modified_since >= last_modified {
                 let mut resp = StatusCode::NOT_MODIFIED.into_response();
                 let headers = resp.headers_mut();
@@ -293,7 +292,9 @@ async fn fetch_ohlcv_response(
         (None, Some(inferred)) => Some(inferred),
         (None, None) => None,
     };
-    let syminfo = metadata.as_ref().map(|meta| build_syminfo(symbol, timeframe, Some(meta)));
+    let syminfo = metadata
+        .as_ref()
+        .map(|meta| build_syminfo(symbol, timeframe, Some(meta)));
 
     Ok(OhlcvResponse {
         symbol: symbol.to_string(),

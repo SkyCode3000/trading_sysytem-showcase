@@ -172,7 +172,11 @@ impl BotRepository {
         Ok(())
     }
 
-    pub async fn create_run(&self, bot_id: Uuid, status: &str) -> Result<BotRunRecord, sqlx::Error> {
+    pub async fn create_run(
+        &self,
+        bot_id: Uuid,
+        status: &str,
+    ) -> Result<BotRunRecord, sqlx::Error> {
         let id = Uuid::new_v4();
         let now = Utc::now();
         let stats = serde_json::json!({});

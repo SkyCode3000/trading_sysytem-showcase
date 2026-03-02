@@ -1,9 +1,11 @@
 //! WebSocket gateway (multiplex realtime + app events)
 
-use std::collections::{HashMap, hash_map::DefaultHasher};
+use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
 use std::time::Instant;
 
+use crate::handlers::ws::build_ws_envelope;
+use crate::state::AppState;
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -14,8 +16,6 @@ use axum::{
 use metrics::{counter, histogram};
 use serde::Deserialize;
 use tokio::sync::{broadcast, mpsc, oneshot};
-use crate::handlers::ws::build_ws_envelope;
-use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
 pub struct WsGatewayQuery {

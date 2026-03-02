@@ -14,15 +14,15 @@ use pine_runtime::{
 };
 
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
-use crate::error::ApiError;
-use pine_ir::{ErrorCode, ErrorMetadata};
-use pine_ir::program::{CommissionType, QtyType, StrategySettings};
 use crate::data::{BarData, SymbolMetadata};
-use crate::runtime_provider::RuntimeDataProvider;
-use crate::state::AppState;
+use crate::error::ApiError;
 use crate::performance::{
     compile_performance_response, runtime_performance_response, PerformanceResponse,
 };
+use crate::runtime_provider::RuntimeDataProvider;
+use crate::state::AppState;
+use pine_ir::program::{CommissionType, QtyType, StrategySettings};
+use pine_ir::{ErrorCode, ErrorMetadata, IrProgram};
 
 // ============ Types ============
 
@@ -130,7 +130,9 @@ impl StrategySettingsPatch {
         match value.trim().to_lowercase().as_str() {
             "%" | "percent" => Some(CommissionType::Percent),
             "$" | "fixed" | "cash_per_order" | "per_order" => Some(CommissionType::CashPerOrder),
-            "cash_per_contract" | "per_contract" | "contract" => Some(CommissionType::CashPerContract),
+            "cash_per_contract" | "per_contract" | "contract" => {
+                Some(CommissionType::CashPerContract)
+            }
             _ => None,
         }
     }
@@ -403,6 +405,40 @@ fn canonical_json(value: &serde_json::Value) -> String {
     }
 }
 
+fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(&req.ir_id);
+    hasher.update(format!("{:?}", program.pine_version).as_bytes());
+    hasher.update(program.ir_version.as_bytes());
+    hasher.update(program.builtins_version.as_bytes());
+    hasher.update(b"1.0.0");
+    hasher.update(requested_engine.as_bytes());
+    hasher.update(&req.symbol);
+    hasher.update(&req.timeframe);
+    if let Some(ref range) = req.range {
+        hasher.update(range.from.to_le_bytes());
+        hasher.update(range.to.to_le_bytes());
+    }
+    if let Some(ref bars) = req.bars {
+        hasher.update((bars.len() as u64).to_le_bytes());
+        if let Some(first) = bars.first() {
+            hasher.update(first.time.to_le_bytes());
+        }
+        if let Some(last) = bars.last() {
+            hasher.update(last.time.to_le_bytes());
+        }
+    }
+    if let Some(inputs) = &req.inputs {
+        hasher.update(canonical_json(inputs).as_bytes());
+    }
+    if let Some(settings) = &req.strategy_settings {
+        if let Ok(value) = serde_json::to_value(settings) {
+            hasher.update(canonical_json(&value).as_bytes());
+        }
+    }
+    hex::encode(hasher.finalize())
+}
+
 // ============ Handlers ============
 
 /// Run backtest
@@ -412,7 +448,10 @@ pub async fn backtest(
 ) -> Result<Json<BacktestResponse>, (StatusCode, Json<ErrorResponse>)> {
     debug_log("=== BACKTEST REQUEST ===");
     debug_log(&format!("IR ID: {}", req.ir_id));
-    debug_log(&format!("Symbol: {}, Timeframe: {}", req.symbol, req.timeframe));
+    debug_log(&format!(
+        "Symbol: {}, Timeframe: {}",
+        req.symbol, req.timeframe
+    ));
 
     let mut program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
         debug_log("ERROR: IR not found in cache!");
@@ -424,7 +463,10 @@ pub async fn backtest(
         )
     })?;
 
-    debug_log(&format!("Program loaded: {} instructions", program.instructions.len()));
+    debug_log(&format!(
+        "Program loaded: {} instructions",
+        program.instructions.len()
+    ));
 
     if let Some(patch) = &req.strategy_settings {
         if let Some(settings) = program.metadata.strategy.as_mut() {
@@ -469,25 +511,16 @@ pub async fn backtest(
     debug_log(&format!("Fetched {} bars", bars.len()));
 
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let run_id = Uuid::new_v4().to_string();
+    let run_hash = build_run_hash(&req, &program, &requested_engine);
     let engine_used = "cpu".to_string();
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
-
-    if requested_engine == "gpu" || requested_engine == "auto" {
-        engine_attempted = Some("gpu".to_string());
-        if !pine_gpu::is_gpu_available() {
-            engine_fallback_reason = Some("GPU adapter not available".to_string());
-        } else {
-            engine_fallback_reason = Some("PineCUDA runtime not integrated yet".to_string());
-        }
-    }
-
-    debug_log("Starting interpreter...");
-    let mut interpreter = Interpreter::new(program.clone());
-    interpreter.set_data_provider(Arc::new(RuntimeDataProvider::new(
-        state.data_provider().clone(),
-    )));
-    let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
+    let metadata = state
+        .data_provider()
+        .get_symbol_metadata(&req.symbol)
+        .await
+        .ok();
     let inferred = SymbolMetadata::infer_from_bars(&bars);
     let merged_metadata = match (metadata, inferred) {
         (Some(mut meta), Some(inferred)) => {
@@ -500,6 +533,77 @@ pub async fn backtest(
     };
     let syminfo = build_syminfo(&req.symbol, &req.timeframe, merged_metadata.as_ref());
     let mintick = syminfo.resolve_mintick();
+
+    if requested_engine == "gpu" || requested_engine == "cuda" || requested_engine == "auto" {
+        engine_attempted = Some("cuda".to_string());
+        if !pine_gpu::is_gpu_available() {
+            engine_fallback_reason = Some("CUDA device not available".to_string());
+        } else if req.realtime {
+            engine_fallback_reason =
+                Some("CUDA runtime currently supports historical backtest mode only".to_string());
+        } else {
+            match pine_gpu::run_indicator_backtest(&program, &bars) {
+                Ok(cuda_result) => {
+                    let compile_perf = state.get_compile_perf(&req.ir_id).await;
+                    let performance = Some(PerformanceResponse {
+                        compile: compile_perf
+                            .as_ref()
+                            .map(|perf| compile_performance_response(perf, false)),
+                        runtime: Some(runtime_performance_response(
+                            &cuda_result.performance,
+                            Some(cuda_result.performance.bars_out),
+                        )),
+                    });
+
+                    return Ok(Json(BacktestResponse {
+                        run_id,
+                        run_hash,
+                        engine_version: env!("CARGO_PKG_VERSION").to_string(),
+                        engine_semantics_version: "1.0.0".to_string(),
+                        pine_version: format!("{:?}", program.pine_version),
+                        ir_version: program.ir_version,
+                        builtins_version: program.builtins_version,
+                        engine_used: "cuda".to_string(),
+                        syminfo,
+                        engine_attempted,
+                        engine_fallback_reason: None,
+                        metrics: None,
+                        trades: Vec::new(),
+                        equity_curve: Vec::new(),
+                        plots: cuda_result.plots,
+                        plot_colors: cuda_result.plot_colors,
+                        hlines: Vec::new(),
+                        fills: Vec::new(),
+                        bgcolors: Vec::new(),
+                        barcolors: Vec::new(),
+                        plot_candles: Vec::new(),
+                        plot_bars: Vec::new(),
+                        plot_definitions: cuda_result.plot_definitions,
+                        logs: Vec::new(),
+                        lines: Vec::new(),
+                        labels: Vec::new(),
+                        boxes: Vec::new(),
+                        tables: Vec::new(),
+                        polylines: Vec::new(),
+                        linefills: Vec::new(),
+                        alerts: Vec::new(),
+                        alert_definitions: Vec::new(),
+                        alert_conditions: Vec::new(),
+                        performance,
+                    }));
+                }
+                Err(err) => {
+                    engine_fallback_reason = Some(err.to_string());
+                }
+            }
+        }
+    }
+
+    debug_log("Starting interpreter...");
+    let mut interpreter = Interpreter::new(program.clone());
+    interpreter.set_data_provider(Arc::new(RuntimeDataProvider::new(
+        state.data_provider().clone(),
+    )));
     interpreter.set_syminfo(syminfo.clone());
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
@@ -538,40 +642,6 @@ pub async fn backtest(
     })?;
 
     debug_log(&format!("Trades count: {}", result.trades.len()));
-
-    // Generate run_id and run_hash
-    let run_id = Uuid::new_v4().to_string();
-    let mut hasher = Sha256::new();
-    hasher.update(&req.ir_id);
-    hasher.update(format!("{:?}", program.pine_version).as_bytes());
-    hasher.update(program.ir_version.as_bytes());
-    hasher.update(program.builtins_version.as_bytes());
-    hasher.update(b"1.0.0");
-    hasher.update(requested_engine.as_bytes());
-    hasher.update(&req.symbol);
-    hasher.update(&req.timeframe);
-    if let Some(ref range) = req.range {
-        hasher.update(range.from.to_le_bytes());
-        hasher.update(range.to.to_le_bytes());
-    }
-    if let Some(ref bars) = req.bars {
-        hasher.update((bars.len() as u64).to_le_bytes());
-        if let Some(first) = bars.first() {
-            hasher.update(first.time.to_le_bytes());
-        }
-        if let Some(last) = bars.last() {
-            hasher.update(last.time.to_le_bytes());
-        }
-    }
-    if let Some(inputs) = &req.inputs {
-        hasher.update(canonical_json(inputs).as_bytes());
-    }
-    if let Some(settings) = &req.strategy_settings {
-        if let Ok(value) = serde_json::to_value(settings) {
-            hasher.update(canonical_json(&value).as_bytes());
-        }
-    }
-    let run_hash = hex::encode(hasher.finalize());
 
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
     let performance = Some(PerformanceResponse {
@@ -663,7 +733,7 @@ pub async fn engine_compat(
         )
     })?;
 
-    let engine = req.engine.as_deref().unwrap_or("gpu").to_lowercase();
+    let engine = req.engine.as_deref().unwrap_or("cuda").to_lowercase();
     if engine == "cpu" {
         return Ok(Json(EngineCompatResponse {
             supported: true,
@@ -681,7 +751,7 @@ pub async fn engine_compat(
     }
 
     let options = pine_gpu::PineCudaCompileOptions {
-        target: pine_gpu::KernelTarget::Wgsl,
+        target: pine_gpu::KernelTarget::Cuda,
         max_bars: program.metadata.max_bars_back as usize,
         param_batch: 1,
         allow_dynamic: false,

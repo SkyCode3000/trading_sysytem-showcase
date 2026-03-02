@@ -64,14 +64,14 @@ pub async fn paper_upsert_account(
         .upsert_account(&auth.id.to_string(), &req.currency, req.balance)
         .await;
     let repo = PaperRepository::new(state.db().pool().clone());
-    repo.upsert_account(auth.id, &account)
-        .await
-        .map_err(|e| error_response_with_code(
+    repo.upsert_account(auth.id, &account).await.map_err(|e| {
+        error_response_with_code(
             StatusCode::INTERNAL_SERVER_ERROR,
             ErrorCode::ApiInternal,
             e.to_string(),
             ErrorMetadata::default(),
-        ))?;
+        )
+    })?;
     Ok(Json(account))
 }
 
@@ -88,14 +88,18 @@ pub async fn paper_get_account(
             ErrorMetadata::default(),
         ));
     }
-    let account = state.paper_trade().get_account(&account_id).await.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("Paper account {account_id} not found."),
-            ErrorMetadata::default(),
-        )
-    })?;
+    let account = state
+        .paper_trade()
+        .get_account(&account_id)
+        .await
+        .ok_or_else(|| {
+            error_response_with_code(
+                StatusCode::NOT_FOUND,
+                ErrorCode::ApiInvalidRequest,
+                format!("Paper account {account_id} not found."),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(Json(account))
 }
 
@@ -118,12 +122,14 @@ pub async fn paper_submit_order(
     let repo = PaperRepository::new(state.db().pool().clone());
     repo.upsert_orders(auth.id, &[order.clone()])
         .await
-        .map_err(|e| error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        ))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(Json(order))
 }
 
@@ -132,14 +138,18 @@ pub async fn paper_cancel_order(
     auth: AuthUser,
     Path(order_id): Path<String>,
 ) -> Result<Json<PaperOrder>, (StatusCode, Json<ErrorResponse>)> {
-    let order = state.paper_trade().cancel_order(&order_id).await.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("Paper order {order_id} not found."),
-            ErrorMetadata::default(),
-        )
-    })?;
+    let order = state
+        .paper_trade()
+        .cancel_order(&order_id)
+        .await
+        .ok_or_else(|| {
+            error_response_with_code(
+                StatusCode::NOT_FOUND,
+                ErrorCode::ApiInvalidRequest,
+                format!("Paper order {order_id} not found."),
+                ErrorMetadata::default(),
+            )
+        })?;
     if order.account_id != auth.id.to_string() {
         return Err(error_response_with_code(
             StatusCode::FORBIDDEN,
@@ -151,12 +161,14 @@ pub async fn paper_cancel_order(
     let repo = PaperRepository::new(state.db().pool().clone());
     repo.upsert_orders(auth.id, &[order.clone()])
         .await
-        .map_err(|e| error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        ))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(Json(order))
 }
 
@@ -173,14 +185,18 @@ pub async fn paper_snapshot(
             ErrorMetadata::default(),
         ));
     }
-    let account = state.paper_trade().get_account(&account_id).await.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("Paper account {account_id} not found."),
-            ErrorMetadata::default(),
-        )
-    })?;
+    let account = state
+        .paper_trade()
+        .get_account(&account_id)
+        .await
+        .ok_or_else(|| {
+            error_response_with_code(
+                StatusCode::NOT_FOUND,
+                ErrorCode::ApiInvalidRequest,
+                format!("Paper account {account_id} not found."),
+                ErrorMetadata::default(),
+            )
+        })?;
     let orders = state.paper_trade().list_orders(Some(&account_id)).await;
     let positions = state.paper_trade().list_positions(Some(&account_id)).await;
     let fills = state.paper_trade().list_fills(Some(&account_id)).await;
@@ -262,14 +278,18 @@ pub async fn paper_metrics(
             ErrorMetadata::default(),
         ));
     }
-    let metrics = state.paper_trade().get_metrics(&account_id).await.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("Paper account {account_id} not found."),
-            ErrorMetadata::default(),
-        )
-    })?;
+    let metrics = state
+        .paper_trade()
+        .get_metrics(&account_id)
+        .await
+        .ok_or_else(|| {
+            error_response_with_code(
+                StatusCode::NOT_FOUND,
+                ErrorCode::ApiInvalidRequest,
+                format!("Paper account {account_id} not found."),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(Json(metrics))
 }
 
@@ -290,7 +310,10 @@ pub async fn paper_process_tick(
     Json(req): Json<PaperMarketTickRequest>,
 ) -> Result<Json<PaperMarketUpdate>, (StatusCode, Json<ErrorResponse>)> {
     hydrate_symbol_rules(&state, &req.symbol).await;
-    let update = state.paper_trade().process_tick(&req.symbol, req.tick).await;
+    let update = state
+        .paper_trade()
+        .process_tick(&req.symbol, req.tick)
+        .await;
     persist_paper_update(&state, auth.id, &update).await?;
     Ok(Json(update))
 }
@@ -302,38 +325,44 @@ async fn persist_paper_update(
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
     let repo = PaperRepository::new(state.db().pool().clone());
     for account in &update.accounts {
-        repo.upsert_account(user_id, account)
-            .await
-            .map_err(|e| error_response_with_code(
+        repo.upsert_account(user_id, account).await.map_err(|e| {
+            error_response_with_code(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorCode::ApiInternal,
                 e.to_string(),
                 ErrorMetadata::default(),
-            ))?;
+            )
+        })?;
     }
     repo.upsert_positions(user_id, &update.positions)
         .await
-        .map_err(|e| error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        ))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     repo.upsert_orders(user_id, &update.orders)
         .await
-        .map_err(|e| error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        ))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     repo.insert_fills(user_id, &update.fills)
         .await
-        .map_err(|e| error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        ))?;
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(())
 }

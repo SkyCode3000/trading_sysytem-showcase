@@ -330,7 +330,9 @@ impl PaperTradeService {
             equity: 0.0,
             updated_at: now,
         };
-        state.accounts.insert(account_id.to_string(), account.clone());
+        state
+            .accounts
+            .insert(account_id.to_string(), account.clone());
         account
     }
 
@@ -349,7 +351,9 @@ impl PaperTradeService {
             equity: balance,
             updated_at: now,
         };
-        state.accounts.insert(account_id.to_string(), account.clone());
+        state
+            .accounts
+            .insert(account_id.to_string(), account.clone());
         account
     }
 
@@ -495,8 +499,10 @@ impl PaperTradeService {
                 }
             }
         }
-        if matches!(request.order_type, PaperOrderType::Market | PaperOrderType::Stop)
-            && request.time_in_force != PaperTimeInForce::Gtc
+        if matches!(
+            request.order_type,
+            PaperOrderType::Market | PaperOrderType::Stop
+        ) && request.time_in_force != PaperTimeInForce::Gtc
         {
             status = PaperOrderStatus::Rejected;
         }
@@ -522,8 +528,7 @@ impl PaperTradeService {
             let tier = resolve_fee_tier(&mut state, &self.config, &request.account_id, now);
             (tier.maker_fee_bps, tier.taker_fee_bps)
         };
-        let slippage_bps =
-            sanitize_bps(request.slippage_bps.unwrap_or(self.config.slippage_bps));
+        let slippage_bps = sanitize_bps(request.slippage_bps.unwrap_or(self.config.slippage_bps));
         let rules = state.symbol_rules.get(&request.symbol).cloned();
         let qty = request.qty;
         let price = request.price;
@@ -565,7 +570,11 @@ impl PaperTradeService {
             if let Some(account) = state.accounts.get(&request.account_id) {
                 if !self.config.allow_short && request.side == PaperSide::Sell {
                     let pos_key = position_key(&request.account_id, &request.symbol);
-                    let position_qty = state.positions.get(&pos_key).map(|pos| pos.qty).unwrap_or(0.0);
+                    let position_qty = state
+                        .positions
+                        .get(&pos_key)
+                        .map(|pos| pos.qty)
+                        .unwrap_or(0.0);
                     let reserved = reserved_sell_qty(&state, &request.account_id, &request.symbol);
                     if position_qty - reserved + 1e-12 < qty {
                         status = PaperOrderStatus::Rejected;
@@ -574,9 +583,9 @@ impl PaperTradeService {
                 let price_check = match request.order_type {
                     PaperOrderType::Market => state.last_prices.get(&request.symbol).copied(),
                     PaperOrderType::Limit => price,
-                    PaperOrderType::Stop => stop_price.or_else(|| {
-                        state.last_prices.get(&request.symbol).copied()
-                    }),
+                    PaperOrderType::Stop => {
+                        stop_price.or_else(|| state.last_prices.get(&request.symbol).copied())
+                    }
                     PaperOrderType::StopLimit => price,
                 };
                 if let Some(price_check) = price_check {
@@ -591,9 +600,9 @@ impl PaperTradeService {
                                 PaperLiquidityRole::Maker => maker_fee_bps,
                                 PaperLiquidityRole::Taker => taker_fee_bps,
                             },
-                            PaperOrderType::StopLimit | PaperOrderType::Stop | PaperOrderType::Market => {
-                                taker_fee_bps
-                            }
+                            PaperOrderType::StopLimit
+                            | PaperOrderType::Stop
+                            | PaperOrderType::Market => taker_fee_bps,
                         };
                         let est_commission = compute_commission(price_check, qty, fee_rate);
                         let reserved = reserved_buy_notional(&state, &request.account_id);
@@ -641,20 +650,19 @@ impl PaperTradeService {
         Some(order.clone())
     }
 
-    pub async fn process_bar(
-        &self,
-        symbol: &str,
-        bar: PaperMarketBar,
-    ) -> PaperMarketUpdate {
-        self.process_market(symbol, bar.high, bar.low, bar.close, bar.time, Some(bar.volume))
-            .await
+    pub async fn process_bar(&self, symbol: &str, bar: PaperMarketBar) -> PaperMarketUpdate {
+        self.process_market(
+            symbol,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.time,
+            Some(bar.volume),
+        )
+        .await
     }
 
-    pub async fn process_tick(
-        &self,
-        symbol: &str,
-        tick: PaperMarketTick,
-    ) -> PaperMarketUpdate {
+    pub async fn process_tick(&self, symbol: &str, tick: PaperMarketTick) -> PaperMarketUpdate {
         self.process_market(
             symbol,
             tick.price,
@@ -663,7 +671,7 @@ impl PaperTradeService {
             tick.time,
             Some(tick.volume),
         )
-            .await
+        .await
     }
 
     pub async fn snapshot(&self) -> PaperTradeSnapshot {
@@ -688,9 +696,7 @@ impl PaperTradeService {
     ) -> PaperMarketUpdate {
         let mut state = self.inner.write().await;
         let now = unix_now_ms();
-        state
-            .last_prices
-            .insert(symbol.to_string(), last_price);
+        state.last_prices.insert(symbol.to_string(), last_price);
         let rules = state.symbol_rules.get(symbol).cloned();
         let mut remaining_liquidity = volume.unwrap_or(f64::INFINITY);
 
@@ -741,7 +747,10 @@ impl PaperTradeService {
             }
 
             if fill_price.is_none()
-                && matches!(order_snapshot.time_in_force, PaperTimeInForce::Ioc | PaperTimeInForce::Fok)
+                && matches!(
+                    order_snapshot.time_in_force,
+                    PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                )
             {
                 let cancel = match order_snapshot.order_type {
                     PaperOrderType::Market | PaperOrderType::Limit => true,
@@ -837,7 +846,11 @@ impl PaperTradeService {
 
                 if !self.config.allow_short && side == PaperSide::Sell {
                     let pos_key = position_key(&account_id, &order_symbol);
-                    let position_qty = state.positions.get(&pos_key).map(|pos| pos.qty).unwrap_or(0.0);
+                    let position_qty = state
+                        .positions
+                        .get(&pos_key)
+                        .map(|pos| pos.qty)
+                        .unwrap_or(0.0);
                     if position_qty + 1e-12 <= 0.0 {
                         if let Some(order) = state.orders.get_mut(&order_id) {
                             order.status = PaperOrderStatus::Canceled;
@@ -856,11 +869,8 @@ impl PaperTradeService {
 
                 if let Some(account) = state.accounts.get(&account_id) {
                     if side == PaperSide::Buy {
-                        let max_affordable = max_affordable_qty(
-                            account.balance,
-                            adjusted_price,
-                            fee_rate,
-                        );
+                        let max_affordable =
+                            max_affordable_qty(account.balance, adjusted_price, fee_rate);
                         if max_affordable + 1e-12 <= 0.0 {
                             if let Some(order) = state.orders.get_mut(&order_id) {
                                 order.status = PaperOrderStatus::Canceled;
@@ -903,8 +913,10 @@ impl PaperTradeService {
                     order.avg_fill_price = Some(new_avg);
                     if new_filled + 1e-12 >= order.qty {
                         order.status = PaperOrderStatus::Filled;
-                    } else if matches!(order.order_type, PaperOrderType::Market | PaperOrderType::Stop)
-                        || order.time_in_force == PaperTimeInForce::Ioc
+                    } else if matches!(
+                        order.order_type,
+                        PaperOrderType::Market | PaperOrderType::Stop
+                    ) || order.time_in_force == PaperTimeInForce::Ioc
                     {
                         order.status = PaperOrderStatus::Canceled;
                     } else {
@@ -950,15 +962,18 @@ impl PaperTradeService {
                 }
 
                 let pos_key = position_key(&account_id, &order_symbol);
-                let position = state.positions.entry(pos_key.clone()).or_insert(PaperPosition {
-                    account_id: account_id.clone(),
-                    symbol: order_symbol.clone(),
-                    qty: 0.0,
-                    avg_price: 0.0,
-                    realized_pnl: 0.0,
-                    unrealized_pnl: 0.0,
-                    updated_at: now,
-                });
+                let position = state
+                    .positions
+                    .entry(pos_key.clone())
+                    .or_insert(PaperPosition {
+                        account_id: account_id.clone(),
+                        symbol: order_symbol.clone(),
+                        qty: 0.0,
+                        avg_price: 0.0,
+                        realized_pnl: 0.0,
+                        unrealized_pnl: 0.0,
+                        updated_at: now,
+                    });
                 apply_fill_to_position(position, side, fill_qty, adjusted_price);
                 update_unrealized(position, last_price);
                 position.updated_at = now;
@@ -1182,7 +1197,11 @@ fn round_to_step(value: f64, step: f64, mode: StepRounding) -> f64 {
         StepRounding::Ceil => scaled.ceil(),
     };
     let result = rounded * step;
-    if result.abs() < 1e-12 { 0.0 } else { result }
+    if result.abs() < 1e-12 {
+        0.0
+    } else {
+        result
+    }
 }
 
 fn is_multiple_of_step(value: f64, step: f64) -> bool {
@@ -1332,9 +1351,7 @@ fn recompute_equity(
         equity_map.insert(account.id.clone(), account.balance);
     }
     for position in state.positions.values() {
-        let entry = equity_map
-            .entry(position.account_id.clone())
-            .or_insert(0.0);
+        let entry = equity_map.entry(position.account_id.clone()).or_insert(0.0);
         *entry += position.unrealized_pnl;
     }
     for (account_id, equity) in equity_map {
@@ -1368,14 +1385,20 @@ fn normalize_fee_config(mut config: PaperTradeConfig) -> PaperTradeConfig {
             taker_fee_bps: config.taker_fee_bps.max(0.0),
         });
     }
-    config
-        .fee_tiers
-        .sort_by(|a, b| a.min_volume.partial_cmp(&b.min_volume).unwrap_or(Ordering::Equal));
+    config.fee_tiers.sort_by(|a, b| {
+        a.min_volume
+            .partial_cmp(&b.min_volume)
+            .unwrap_or(Ordering::Equal)
+    });
     config
 }
 
 fn select_fee_tier(config: &PaperTradeConfig, volume: f64) -> PaperFeeTierSnapshot {
-    let volume = if volume.is_finite() { volume.max(0.0) } else { 0.0 };
+    let volume = if volume.is_finite() {
+        volume.max(0.0)
+    } else {
+        0.0
+    };
     let mut selected = &config.fee_tiers[0];
     for tier in &config.fee_tiers {
         if volume + 1e-12 >= tier.min_volume {

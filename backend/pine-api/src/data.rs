@@ -7,17 +7,17 @@ use std::time::{Duration as StdDuration, Instant};
 use tokio::sync::{Mutex, RwLock};
 use tokio::time::sleep;
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc, Duration};
-use rand::Rng;
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, Utc};
+use metrics::{counter, histogram};
 use pine_runtime::data_provider::{
     DividendData, EarningsData, FinancialData, SplitData, TimeSeriesData,
 };
-use pine_runtime::syminfo::Syminfo;
 use pine_runtime::interpreter::Bar;
+use pine_runtime::syminfo::Syminfo;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, QueryBuilder};
 use tracing::warn;
-use metrics::{counter, histogram};
 
 use crate::cache::CacheStore;
 use crate::config::{CacheConfig, DataConfig};
@@ -282,10 +282,7 @@ pub(crate) fn normalize_binance_symbol(raw: &str) -> String {
         .split_once(':')
         .map(|(_, symbol)| symbol)
         .unwrap_or(trimmed);
-    let without_suffix = without_prefix
-        .split('@')
-        .next()
-        .unwrap_or(without_prefix);
+    let without_suffix = without_prefix.split('@').next().unwrap_or(without_prefix);
     without_suffix.trim().to_uppercase()
 }
 
@@ -568,11 +565,13 @@ impl DataProvider {
                         .unwrap_or(0);
                     let tf_ms = timeframe_millis(&binance_interval).unwrap_or(60_000);
                     let max_age = tf_ms * 2;
-                    bars.last().map(|b| now_ms - b.time < max_age).unwrap_or(false)
+                    bars.last()
+                        .map(|b| now_ms - b.time < max_age)
+                        .unwrap_or(false)
                 } else {
                     true
                 };
-                
+
                 if is_fresh {
                     record_cache_result("ohlcv", "db", true);
                     if cache_ttl > 0 {
@@ -755,13 +754,7 @@ impl DataProvider {
         }
 
         let trades = self
-            .fetch_binance_agg_trades(
-                symbol.as_str(),
-                start_time,
-                end_time,
-                Some(capped_limit),
-                1,
-            )
+            .fetch_binance_agg_trades(symbol.as_str(), start_time, end_time, Some(capped_limit), 1)
             .await?;
         if let Err(err) = self.store_ticks_to_db(symbol.as_str(), &trades).await {
             warn!("DB ticks cache write failed: {}", err);
@@ -836,13 +829,7 @@ impl DataProvider {
         let requested = limit.unwrap_or(BINANCE_LIMIT);
         if requested <= BINANCE_LIMIT {
             return self
-                .fetch_binance_klines_page(
-                    symbol,
-                    timeframe,
-                    start_time,
-                    end_time,
-                    Some(requested),
-                )
+                .fetch_binance_klines_page(symbol, timeframe, start_time, end_time, Some(requested))
                 .await;
         }
 
@@ -884,13 +871,7 @@ impl DataProvider {
             while remaining > 0 {
                 let batch_limit = remaining.min(BINANCE_LIMIT);
                 let batch = self
-                    .fetch_binance_klines_page(
-                        symbol,
-                        timeframe,
-                        None,
-                        cursor,
-                        Some(batch_limit),
-                    )
+                    .fetch_binance_klines_page(symbol, timeframe, None, cursor, Some(batch_limit))
                     .await?;
                 if batch.is_empty() {
                     break;
@@ -959,7 +940,10 @@ impl DataProvider {
         tracing::debug!("Fetching data from Binance: {}", url);
 
         let start = Instant::now();
-        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+        let response = match self
+            .request_with_retry(|| self.inner.client.get(&url))
+            .await
+        {
             Ok(response) => {
                 record_external_latency("binance", "klines", "ok", start.elapsed().as_secs_f64());
                 response
@@ -1051,11 +1035,7 @@ impl DataProvider {
         }
         let cache_key = format!(
             "binance:tickbars:{}:{}:{:?}:{:?}:{:?}",
-            symbol,
-            ticks_per_bar,
-            start_time,
-            end_time,
-            limit
+            symbol, ticks_per_bar, start_time, end_time, limit
         );
         let use_cache = should_use_cache(start_time, end_time, limit);
         let historical = start_time.is_some() || end_time.is_some();
@@ -1182,11 +1162,7 @@ impl DataProvider {
         let request_limit = max_trades.min(1000);
         let mut cursor = start_time;
         loop {
-            let mut url = format!(
-                "{}?symbol={}",
-                self.binance_url("api/v3/aggTrades"),
-                symbol
-            );
+            let mut url = format!("{}?symbol={}", self.binance_url("api/v3/aggTrades"), symbol);
             if let Some(start) = cursor {
                 url.push_str(&format!("&startTime={}", start));
             }
@@ -1196,7 +1172,10 @@ impl DataProvider {
             url.push_str(&format!("&limit={}", request_limit));
 
             let start = Instant::now();
-            let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+            let response = match self
+                .request_with_retry(|| self.inner.client.get(&url))
+                .await
+            {
                 Ok(response) => {
                     record_external_latency(
                         "binance",
@@ -1365,9 +1344,8 @@ impl DataProvider {
             None => return Ok(None),
         };
         let use_desc = limit.is_some() && (end_time.is_some() || start_time.is_none());
-        let mut builder = QueryBuilder::new(
-            "SELECT agg_id, time, price, volume FROM ticks WHERE symbol = ",
-        );
+        let mut builder =
+            QueryBuilder::new("SELECT agg_id, time, price, volume FROM ticks WHERE symbol = ");
         builder.push_bind(symbol);
         if let Some(start) = start_time {
             builder.push(" AND time >= ");
@@ -1457,7 +1435,10 @@ impl DataProvider {
         let url = self.binance_url("api/v3/exchangeInfo");
 
         let start = Instant::now();
-        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+        let response = match self
+            .request_with_retry(|| self.inner.client.get(&url))
+            .await
+        {
             Ok(response) => {
                 record_external_latency(
                     "binance",
@@ -1557,12 +1538,7 @@ impl DataProvider {
         let cache_key = format!("binance:symbol_meta:{}", key);
         let cache_ttl = self.inner.cache_config.symbol_meta_ttl_secs;
         if cache_ttl > 0 {
-            if let Some(value) = self
-                .inner
-                .cache_store
-                .get_json(&cache_key, cache_ttl)
-                .await
-            {
+            if let Some(value) = self.inner.cache_store.get_json(&cache_key, cache_ttl).await {
                 record_cache_result("symbol_meta", "cache_store", true);
                 return Ok(value);
             }
@@ -1583,14 +1559,20 @@ impl DataProvider {
     }
 
     #[tracing::instrument(skip(self), fields(symbol = %symbol))]
-    pub async fn get_syminfo(&self, symbol: &str) -> Result<pine_runtime::syminfo::Syminfo, DataError> {
+    pub async fn get_syminfo(
+        &self,
+        symbol: &str,
+    ) -> Result<pine_runtime::syminfo::Syminfo, DataError> {
         let yahoo = yahoo_symbol(symbol);
         let url = format!(
             "https://query1.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=summaryProfile,price,financialData,defaultKeyStatistics",
             yahoo
         );
         let start = Instant::now();
-        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+        let response = match self
+            .request_with_retry(|| self.inner.client.get(&url))
+            .await
+        {
             Ok(response) => {
                 record_external_latency(
                     "binance",
@@ -1632,22 +1614,41 @@ impl DataProvider {
         info.tickerid = Some(symbol.to_string());
         info.main_tickerid = Some(symbol.to_string());
         if let Some(price) = data.get("price") {
-            info.currency = price.get("currency").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.prefix = price.get("exchangeName").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.symbol_type = price.get("quoteType").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.description = price.get("longName").and_then(|v| v.as_str()).map(|s| s.to_string());
+            info.currency = price
+                .get("currency")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.prefix = price
+                .get("exchangeName")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.symbol_type = price
+                .get("quoteType")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.description = price
+                .get("longName")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
             info.timezone = price
                 .get("exchangeTimezoneName")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
         }
         if let Some(profile) = data.get("summaryProfile") {
-            info.sector = profile.get("sector").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.industry = profile.get("industry").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.country = profile.get("country").and_then(|v| v.as_str()).map(|s| s.to_string());
-            info.employees = profile
-                .get("fullTimeEmployees")
-                .and_then(|v| v.as_i64());
+            info.sector = profile
+                .get("sector")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.industry = profile
+                .get("industry")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.country = profile
+                .get("country")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            info.employees = profile.get("fullTimeEmployees").and_then(|v| v.as_i64());
         }
         if let Some(stats) = data.get("defaultKeyStatistics") {
             info.shares_outstanding_total = stats
@@ -1829,11 +1830,7 @@ impl DataProvider {
         Ok(series)
     }
 
-    pub async fn get_seed_bars(
-        &self,
-        source: &str,
-        symbol: &str,
-    ) -> Result<Vec<Bar>, DataError> {
+    pub async fn get_seed_bars(&self, source: &str, symbol: &str) -> Result<Vec<Bar>, DataError> {
         let key = format!("{}:{}", source, symbol);
         {
             let cache = self.inner.seed_cache.read().await;
@@ -1863,7 +1860,10 @@ impl DataProvider {
         );
 
         let start = Instant::now();
-        let response = match self.request_with_retry(|| self.inner.client.get(&url)).await {
+        let response = match self
+            .request_with_retry(|| self.inner.client.get(&url))
+            .await
+        {
             Ok(response) => {
                 record_external_latency(
                     "yahoo",
@@ -1916,21 +1916,10 @@ impl DataProvider {
             yahoo_symbol, start_sec, end_sec
         );
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "yahoo",
-                    "events",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency("yahoo", "events", "error", start.elapsed().as_secs_f64());
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("yahoo", "events", "error", elapsed);
@@ -2004,21 +1993,15 @@ impl DataProvider {
             yahoo_symbol
         );
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "yahoo",
-                    "earnings_history",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency(
+                "yahoo",
+                "earnings_history",
+                "error",
+                start.elapsed().as_secs_f64(),
+            );
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("yahoo", "earnings_history", "error", elapsed);
@@ -2100,21 +2083,15 @@ impl DataProvider {
             yahoo_symbol, modules
         );
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "yahoo",
-                    "financials",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency(
+                "yahoo",
+                "financials",
+                "error",
+                start.elapsed().as_secs_f64(),
+            );
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("yahoo", "financials", "error", elapsed);
@@ -2196,30 +2173,17 @@ impl DataProvider {
     ) -> Result<Vec<TimeSeriesData>, DataError> {
         let series_id = fred_series_id(country_code, field)?;
         let end_date = Utc::now().date_naive();
-        let start_date = end_date
-            .with_year(end_date.year() - 10)
-            .unwrap_or(end_date);
+        let start_date = end_date.with_year(end_date.year() - 10).unwrap_or(end_date);
         let url = format!(
             "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={}&coed={}",
             start_date.format("%Y-%m-%d"),
             end_date.format("%Y-%m-%d")
         );
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "fred",
-                    "series",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency("fred", "series", "error", start.elapsed().as_secs_f64());
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("fred", "series", "error", elapsed);
@@ -2247,28 +2211,16 @@ impl DataProvider {
         let api_key = std::env::var("NASDAQ_DATA_LINK_API_KEY")
             .or_else(|_| std::env::var("QUANDL_API_KEY"))
             .ok();
-        let mut url = format!(
-            "https://data.nasdaq.com/api/v3/datasets/{ticker}.json?order=asc&limit=10000"
-        );
+        let mut url =
+            format!("https://data.nasdaq.com/api/v3/datasets/{ticker}.json?order=asc&limit=10000");
         if let Some(key) = api_key {
             url.push_str(&format!("&api_key={}", key));
         }
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "quandl",
-                    "dataset",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency("quandl", "dataset", "error", start.elapsed().as_secs_f64());
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("quandl", "dataset", "error", elapsed);
@@ -2305,21 +2257,15 @@ impl DataProvider {
             to.to_uppercase()
         );
         let start = Instant::now();
-        let response = self
-            .inner
-            .client
-            .get(&url)
-            .send()
-            .await
-            .map_err(|e| {
-                record_external_latency(
-                    "exchangerate",
-                    "timeseries",
-                    "error",
-                    start.elapsed().as_secs_f64(),
-                );
-                DataError::FetchError(e.to_string())
-            })?;
+        let response = self.inner.client.get(&url).send().await.map_err(|e| {
+            record_external_latency(
+                "exchangerate",
+                "timeseries",
+                "error",
+                start.elapsed().as_secs_f64(),
+            );
+            DataError::FetchError(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
             record_external_latency("exchangerate", "timeseries", "error", elapsed);
@@ -2350,8 +2296,8 @@ impl DataProvider {
             path.push(source);
             path.push(format!("{symbol}.csv"));
         }
-        let content = std::fs::read_to_string(&path)
-            .map_err(|e| DataError::InvalidRequest(e.to_string()))?;
+        let content =
+            std::fs::read_to_string(&path).map_err(|e| DataError::InvalidRequest(e.to_string()))?;
         Ok(parse_seed_csv(&content))
     }
 }
@@ -3100,7 +3046,11 @@ fn normalize_time_range(start_time: i64, end_time: i64) -> (i64, i64) {
     } else {
         now_sec.saturating_sub(10 * 365 * 86_400)
     };
-    let mut end_sec = if end_time > 0 { end_time / 1000 } else { now_sec };
+    let mut end_sec = if end_time > 0 {
+        end_time / 1000
+    } else {
+        now_sec
+    };
     if start_sec >= end_sec {
         std::mem::swap(&mut start_sec, &mut end_sec);
     }
@@ -3187,13 +3137,11 @@ fn collect_financial_section(
                 continue;
             };
             let field_id = camel_to_upper_snake(key);
-            out.entry(field_id)
-                .or_default()
-                .push(FinancialData {
-                    period_end: end_date,
-                    value: number,
-                    currency: currency.to_string(),
-                });
+            out.entry(field_id).or_default().push(FinancialData {
+                period_end: end_date,
+                value: number,
+                currency: currency.to_string(),
+            });
         }
     }
 }
@@ -3212,13 +3160,11 @@ fn collect_financial_point(
             continue;
         };
         let field_id = camel_to_upper_snake(key);
-        out.entry(field_id)
-            .or_default()
-            .push(FinancialData {
-                period_end,
-                value: number,
-                currency: currency.to_string(),
-            });
+        out.entry(field_id).or_default().push(FinancialData {
+            period_end,
+            value: number,
+            currency: currency.to_string(),
+        });
     }
 }
 
@@ -3246,7 +3192,9 @@ fn camel_to_upper_snake(raw: &str) -> String {
 fn fred_series_id(country_code: &str, field: &str) -> Result<String, DataError> {
     let field_upper = field.trim().to_uppercase();
     if field_upper.is_empty() {
-        return Err(DataError::InvalidRequest("Empty economic field".to_string()));
+        return Err(DataError::InvalidRequest(
+            "Empty economic field".to_string(),
+        ));
     }
     if let Some((_, series)) = field_upper.split_once(':') {
         return Ok(series.to_string());
@@ -3320,10 +3268,7 @@ fn parse_quandl_dataset(payload: &serde_json::Value, index: i64) -> Vec<TimeSeri
             Ok(date) => date,
             Err(_) => continue,
         };
-        let value = items
-            .get(value_idx)
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.0);
+        let value = items.get(value_idx).and_then(|v| v.as_f64()).unwrap_or(0.0);
         let time = NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
             .and_utc()
             .timestamp_millis();

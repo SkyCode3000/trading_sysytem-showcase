@@ -9,7 +9,9 @@ use tokio::sync::{mpsc, Mutex};
 use uuid::Uuid;
 
 use crate::events::{AppEvent, AppEventPayload};
-use crate::handlers::{run_grid_optimize_with_hooks, GridOptimizeApiRequest, GridOptimizeHooks, ProgressUpdate};
+use crate::handlers::{
+    run_grid_optimize_with_hooks, GridOptimizeApiRequest, GridOptimizeHooks, ProgressUpdate,
+};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
 
@@ -138,7 +140,8 @@ impl OptimizerQueue {
                         } else {
                             None
                         };
-                        let partial_results = update.partial_results
+                        let partial_results = update
+                            .partial_results
                             .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
                         state_clone.emit_event(AppEvent::new(
                             user_id,
@@ -164,8 +167,7 @@ impl OptimizerQueue {
                     cancel_flag: Some(cancel_flag.clone()),
                 };
 
-                let result =
-                    run_grid_optimize_with_hooks(&state, &job.request, Some(hooks)).await;
+                let result = run_grid_optimize_with_hooks(&state, &job.request, Some(hooks)).await;
 
                 let _ = progress_task.await;
 
@@ -193,8 +195,8 @@ impl OptimizerQueue {
                 } else {
                     match result {
                         Ok(response) => {
-                            let result_json =
-                                serde_json::to_value(&response).unwrap_or_else(|_| serde_json::json!({}));
+                            let result_json = serde_json::to_value(&response)
+                                .unwrap_or_else(|_| serde_json::json!({}));
                             let _ = repo
                                 .complete_run(
                                     job.run_id,
@@ -223,7 +225,13 @@ impl OptimizerQueue {
                         Err((status, error)) => {
                             let message = error.0.message.clone();
                             let _ = repo
-                                .update_status(job.run_id, "failed", None, Some(finished_at), Some(&message))
+                                .update_status(
+                                    job.run_id,
+                                    "failed",
+                                    None,
+                                    Some(finished_at),
+                                    Some(&message),
+                                )
                                 .await;
                             state.emit_event(AppEvent::new(
                                 job.user_id,

@@ -4,13 +4,13 @@ use axum::async_trait;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::HeaderMap;
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use axum::http::StatusCode;
+use base64::Engine;
 use chrono::{Duration, Utc};
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation};
 use rand::RngCore;
-use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -55,7 +55,10 @@ impl AuthService {
         jsonwebtoken::encode(&Header::default(), &claims, &self.encoding)
     }
 
-    pub fn verify_access_token(&self, token: &str) -> Result<AccessClaims, jsonwebtoken::errors::Error> {
+    pub fn verify_access_token(
+        &self,
+        token: &str,
+    ) -> Result<AccessClaims, jsonwebtoken::errors::Error> {
         jsonwebtoken::decode::<AccessClaims>(token, &self.decoding, &Validation::default())
             .map(|data| data.claims)
     }
@@ -116,13 +119,21 @@ impl IntoResponse for AuthError {
 }
 
 fn extract_bearer(headers: &HeaderMap) -> Option<&str> {
-    let value = headers.get(axum::http::header::AUTHORIZATION)?.to_str().ok()?;
-    value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer "))
+    let value = headers
+        .get(axum::http::header::AUTHORIZATION)?
+        .to_str()
+        .ok()?;
+    value
+        .strip_prefix("Bearer ")
+        .or_else(|| value.strip_prefix("bearer "))
 }
 
 fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AuthError> {
     let token = extract_bearer(headers).ok_or(AuthError::Missing)?;
-    let claims = state.auth().verify_access_token(token).map_err(|_| AuthError::Invalid)?;
+    let claims = state
+        .auth()
+        .verify_access_token(token)
+        .map_err(|_| AuthError::Invalid)?;
     Ok(claims.sub)
 }
 
@@ -130,7 +141,10 @@ fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AuthError
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = AuthError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let user_id = authenticate(state, &parts.headers)?;
         Ok(Self { id: user_id })
     }
@@ -140,7 +154,10 @@ impl FromRequestParts<AppState> for AuthUser {
 impl FromRequestParts<AppState> for OptionalAuthUser {
     type Rejection = AuthError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         match authenticate(state, &parts.headers) {
             Ok(id) => Ok(Self { id: Some(id) }),
             Err(AuthError::Missing) => Ok(Self { id: None }),

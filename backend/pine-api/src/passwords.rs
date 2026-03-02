@@ -32,6 +32,9 @@ impl PasswordService {
         hash: &str,
     ) -> Result<bool, argon2::password_hash::Error> {
         let parsed = PasswordHash::new(hash)?;
-        Ok(self.hasher.verify_password(password.as_bytes(), &parsed).is_ok())
+        Ok(self
+            .hasher
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok())
     }
 }

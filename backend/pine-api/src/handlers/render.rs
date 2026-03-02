@@ -35,7 +35,8 @@ pub async fn render_chart(
     State(_state): State<AppState>,
     Json(req): Json<RenderChartRequest>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let script = resolve_renderer_script().map_err(|err| error_response(ApiError::internal(err)))?;
+    let script =
+        resolve_renderer_script().map_err(|err| error_response(ApiError::internal(err)))?;
     let dist = resolve_frontend_dist().map_err(|err| error_response(ApiError::internal(err)))?;
     let node_cmd = std::env::var("PINE_RENDER_NODE").unwrap_or_else(|_| "node".to_string());
 
@@ -95,9 +96,7 @@ pub async fn render_chart(
         let stdout = String::from_utf8_lossy(&output.stdout);
         let message = format!(
             "Chart renderer failed: {}\n{}{}",
-            output.status,
-            stdout,
-            stderr
+            output.status, stdout, stderr
         );
         let _ = cleanup_temp(&input_path, &output_path).await;
         return Err(error_response(ApiError::internal(message)));
@@ -138,7 +137,10 @@ fn resolve_renderer_script() -> Result<PathBuf, String> {
     if candidate.is_file() {
         return Ok(candidate);
     }
-    Err(format!("Renderer script not found at {}", candidate.display()))
+    Err(format!(
+        "Renderer script not found at {}",
+        candidate.display()
+    ))
 }
 
 fn resolve_frontend_dist() -> Result<PathBuf, String> {
@@ -155,7 +157,10 @@ fn resolve_frontend_dist() -> Result<PathBuf, String> {
     if candidate.is_dir() {
         return Ok(candidate);
     }
-    Err(format!("Frontend dist not found at {}", candidate.display()))
+    Err(format!(
+        "Frontend dist not found at {}",
+        candidate.display()
+    ))
 }
 
 fn locate_repo_root() -> Option<PathBuf> {

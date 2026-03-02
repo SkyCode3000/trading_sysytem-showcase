@@ -10,18 +10,20 @@ use pine_ir::program::PineVersion;
 use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::syminfo::Syminfo;
 use serde_json::json;
-use tokio::sync::{mpsc, Mutex, oneshot};
+use tokio::sync::{mpsc, oneshot, Mutex};
 use uuid::Uuid;
 
 use crate::compiler_cache::compile_cached;
 use crate::data::SymbolMetadata;
+use crate::events::{AppEvent, AppEventPayload};
 use crate::paper_trade::{
     PaperMarketTick, PaperOrder, PaperOrderRequest, PaperOrderType, PaperSide, PaperTimeInForce,
     SymbolRules,
 };
-use crate::repositories::{bot_repo::BotRepository, strategy_repo::StrategyRepository, paper_repo::PaperRepository};
+use crate::repositories::{
+    bot_repo::BotRepository, paper_repo::PaperRepository, strategy_repo::StrategyRepository,
+};
 use crate::state::AppState;
-use crate::events::{AppEvent, AppEventPayload};
 
 struct BotHandle {
     stop: oneshot::Sender<()>,
@@ -51,7 +53,12 @@ pub struct BotManualAction {
 }
 
 impl BotManager {
-    pub async fn start_bot(&self, state: AppState, bot_id: Uuid, owner_id: Uuid) -> anyhow::Result<()> {
+    pub async fn start_bot(
+        &self,
+        state: AppState,
+        bot_id: Uuid,
+        owner_id: Uuid,
+    ) -> anyhow::Result<()> {
         let mut map = self.inner.lock().await;
         if map.contains_key(&bot_id) {
             return Ok(());
@@ -65,7 +72,13 @@ impl BotManager {
         tokio::spawn(async move {
             let _ = handle.await;
         });
-        map.insert(bot_id, BotHandle { stop: stop_tx, command_tx });
+        map.insert(
+            bot_id,
+            BotHandle {
+                stop: stop_tx,
+                command_tx,
+            },
+        );
         Ok(())
     }
 
@@ -250,7 +263,11 @@ async fn run_bot_loop(
         source_path: None,
     };
 
-    let run_id = bot_repo.create_run(bot_id, "running").await.ok().map(|run| run.id);
+    let run_id = bot_repo
+        .create_run(bot_id, "running")
+        .await
+        .ok()
+        .map(|run| run.id);
     log_bot_event(
         &bot_repo,
         bot_id,
@@ -291,7 +308,9 @@ async fn run_bot_loop(
             .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
             if let Some(run_id) = run_id {
-                let _ = bot_repo.update_run_status(run_id, "error", Some("compile_error")).await;
+                let _ = bot_repo
+                    .update_run_status(run_id, "error", Some("compile_error"))
+                    .await;
             }
             return;
         }
@@ -318,7 +337,9 @@ async fn run_bot_loop(
             .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
             if let Some(run_id) = run_id {
-                let _ = bot_repo.update_run_status(run_id, "error", Some("data_error")).await;
+                let _ = bot_repo
+                    .update_run_status(run_id, "error", Some("data_error"))
+                    .await;
             }
             return;
         }
@@ -328,7 +349,11 @@ async fn run_bot_loop(
     interpreter.set_data_provider(Arc::new(crate::runtime_provider::RuntimeDataProvider::new(
         state.data_provider().clone(),
     )));
-    let metadata = state.data_provider().get_symbol_metadata(&bot.symbol).await.ok();
+    let metadata = state
+        .data_provider()
+        .get_symbol_metadata(&bot.symbol)
+        .await
+        .ok();
     let inferred = SymbolMetadata::infer_from_bars(&bars);
     let merged_metadata = merge_metadata(metadata, inferred);
     let syminfo = build_syminfo(&bot.symbol, &bot.timeframe, merged_metadata.as_ref());
@@ -415,7 +440,9 @@ async fn run_bot_loop(
             }
             Err(_) => continue,
         };
-        let Some(last_bar) = latest.last() else { continue; };
+        let Some(last_bar) = latest.last() else {
+            continue;
+        };
         let is_new_bar = last_bar.time > last_bar_time;
         if is_new_bar {
             last_bar_time = last_bar.time;
@@ -431,7 +458,9 @@ async fn run_bot_loop(
         };
         let _ = interpreter.process_realtime_bar(bar, is_new_bar, false);
 
-        let Some(strategy_state) = interpreter.strategy_state().cloned() else { continue; };
+        let Some(strategy_state) = interpreter.strategy_state().cloned() else {
+            continue;
+        };
         let current_open: HashSet<String> = strategy_state
             .open_trades
             .iter()
@@ -451,7 +480,8 @@ async fn run_bot_loop(
                         trade.entry_price,
                         last_bar.time,
                     )
-                    .await {
+                    .await
+                    {
                         record_bot_order(
                             &bot_repo,
                             bot_id,
@@ -484,8 +514,16 @@ async fn run_bot_loop(
             }
         }
 
-        for closed_id in open_ids.difference(&current_open).cloned().collect::<Vec<_>>() {
-            if let Some(trade) = strategy_state.trades.iter().find(|t| t.entry_id == closed_id) {
+        for closed_id in open_ids
+            .difference(&current_open)
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            if let Some(trade) = strategy_state
+                .trades
+                .iter()
+                .find(|t| t.entry_id == closed_id)
+            {
                 if trade.qty > 0.0 {
                     if let Some((order, update)) = execute_paper_trade(
                         &state,
@@ -497,7 +535,8 @@ async fn run_bot_loop(
                         trade.exit_price,
                         trade.exit_time,
                     )
-                    .await {
+                    .await
+                    {
                         record_bot_order(
                             &bot_repo,
                             bot_id,
@@ -594,27 +633,38 @@ async fn execute_paper_trade(
         .paper_trade()
         .ensure_account(&user_id.to_string(), &account_currency)
         .await;
-    let order = state.paper_trade().submit_order(PaperOrderRequest {
-        account_id: user_id.to_string(),
-        symbol: symbol.to_string(),
-        side,
-        order_type: PaperOrderType::Market,
-        time_in_force: PaperTimeInForce::Gtc,
-        qty,
-        price: None,
-        stop_price: None,
-        fee_bps: None,
-        maker_fee_bps: None,
-        taker_fee_bps: None,
-        slippage_bps: None,
-    }).await;
-    let update = state.paper_trade().process_tick(symbol, PaperMarketTick {
-        time,
-        price,
-        volume: 0.0,
-    }).await;
+    let order = state
+        .paper_trade()
+        .submit_order(PaperOrderRequest {
+            account_id: user_id.to_string(),
+            symbol: symbol.to_string(),
+            side,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+    let update = state
+        .paper_trade()
+        .process_tick(
+            symbol,
+            PaperMarketTick {
+                time,
+                price,
+                volume: 0.0,
+            },
+        )
+        .await;
     let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;
-    let _ = paper_repo.upsert_positions(user_id, &update.positions).await;
+    let _ = paper_repo
+        .upsert_positions(user_id, &update.positions)
+        .await;
     let _ = paper_repo.insert_fills(user_id, &update.fills).await;
     let _ = paper_repo.upsert_orders(user_id, &update.orders).await;
     Some((order, update))
@@ -835,15 +885,9 @@ async fn handle_bot_command(
 ) {
     match command {
         BotCommand::CancelOrder { order_id, respond } => {
-            let result = cancel_bot_order_runtime(
-                state,
-                bot_repo,
-                paper_repo,
-                bot,
-                owner_id,
-                &order_id,
-            )
-            .await;
+            let result =
+                cancel_bot_order_runtime(state, bot_repo, paper_repo, bot, owner_id, &order_id)
+                    .await;
             match &result {
                 Ok(order) => {
                     log_bot_event(
@@ -995,7 +1039,10 @@ async fn close_bot_position_runtime(
             qty_step: meta.qty_step,
             min_notional: meta.min_notional,
         };
-        let _ = state.paper_trade().set_symbol_rules(&bot.symbol, rules).await;
+        let _ = state
+            .paper_trade()
+            .set_symbol_rules(&bot.symbol, rules)
+            .await;
     }
 
     let account_id = owner_id.to_string();
@@ -1027,7 +1074,9 @@ async fn close_bot_position_runtime(
         .get_ohlcv(&bot.symbol, &bot.timeframe, None, None, Some(1))
         .await
         .map_err(|e| format!("Failed to fetch latest price: {e}"))?;
-    let last_bar = bars.last().ok_or_else(|| "Unable to fetch latest price.".to_string())?;
+    let last_bar = bars
+        .last()
+        .ok_or_else(|| "Unable to fetch latest price.".to_string())?;
     let last_price = last_bar.close;
     let last_time = last_bar.time;
 

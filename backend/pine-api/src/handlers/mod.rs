@@ -9,38 +9,38 @@
 //! - `gpu` - GPU-accelerated operations
 //! - `strategy` - Strategy CRUD operations
 
-mod common;
-mod health;
-mod compile;
-mod backtest;
-mod realtime;
-mod data;
-mod gpu;
-mod strategy;
-mod render;
-mod paper_trade;
 mod auth;
+mod backtest;
 mod bots;
-mod profile;
-mod optimizer;
+mod common;
+mod compile;
+mod data;
 mod events;
+mod gpu;
+mod health;
+mod optimizer;
+mod paper_trade;
+mod profile;
+mod realtime;
+mod render;
+mod strategy;
 mod ws;
 mod ws_gateway;
 
 // Re-export all handlers and types
-pub use common::*;
-pub use health::*;
-pub use compile::*;
-pub use backtest::*;
-pub use realtime::*;
-pub use data::*;
-pub use gpu::*;
-pub use strategy::*;
-pub use render::*;
-pub use paper_trade::*;
 pub use auth::*;
+pub use backtest::*;
 pub use bots::*;
-pub use profile::*;
-pub use optimizer::*;
+pub use common::*;
+pub use compile::*;
+pub use data::*;
 pub use events::*;
+pub use gpu::*;
+pub use health::*;
+pub use optimizer::*;
+pub use paper_trade::*;
+pub use profile::*;
+pub use realtime::*;
+pub use render::*;
+pub use strategy::*;
 pub use ws_gateway::*;

@@ -37,11 +37,8 @@ impl CacheStore {
                 }
             };
             let connect = ConnectionManager::new(client);
-            match tokio::time::timeout(
-                Duration::from_secs(redis.connect_timeout_secs),
-                connect,
-            )
-            .await
+            match tokio::time::timeout(Duration::from_secs(redis.connect_timeout_secs), connect)
+                .await
             {
                 Ok(Ok(manager)) => Some(manager),
                 Ok(Err(err)) => {

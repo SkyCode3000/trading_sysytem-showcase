@@ -7,26 +7,26 @@ use axum::{
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 
-mod config;
-mod cache;
 mod auth;
 mod bot_manager;
+mod cache;
 mod compiler_cache;
+mod config;
 mod data;
 mod db;
 mod error;
+mod events;
 mod handlers;
 mod logging;
 mod metrics;
+mod optimizer_queue;
 mod paper_trade;
 mod passwords;
-mod runtime_provider;
+mod performance;
 mod realtime_support;
 mod repositories;
+mod runtime_provider;
 mod state;
-mod events;
-mod optimizer_queue;
-mod performance;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};
@@ -63,7 +63,7 @@ async fn main() -> anyhow::Result<()> {
         .allow_headers(Any);
 
     // Build router
-    let mut app = Router::new()
+    let app = Router::new()
         .route("/health", get(handlers::health))
         .route("/ready", get(handlers::ready))
         .route("/metrics", get(metrics_handler))
@@ -118,10 +118,6 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/strategies", post(handlers::save_strategy))
         .route("/v1/strategies/:id", get(handlers::get_strategy))
         .route("/v1/strategies/:id", axum::routing::delete(handlers::delete_strategy))
-        // GPU endpoints
-        .route("/v1/gpu/status", get(handlers::gpu_status))
-        .route("/v1/gpu/backtest", post(handlers::gpu_backtest))
-        .route("/v1/gpu/optimize", post(handlers::gpu_grid_optimize))
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route("/v1/optimizer/runs/:id", get(handlers::optimizer_get))

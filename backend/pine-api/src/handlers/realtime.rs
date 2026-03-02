@@ -19,25 +19,29 @@ use uuid::Uuid;
 
 use pine_runtime::interpreter::Bar;
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
+use pine_runtime::Interpreter;
+use pine_runtime::RealtimeSnapshot;
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box, Label, Line, LineFill, Polyline, Table,
 };
-use pine_runtime::Interpreter;
-use pine_runtime::{RealtimeSnapshot};
 
-use super::backtest::{build_syminfo, json_to_ir_value, ExecutionModel, StrategySettingsPatch, TimeRange};
-use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError};
-use crate::handlers::ws::build_ws_envelope;
-use crate::error::ApiError;
+use super::backtest::{
+    build_syminfo, json_to_ir_value, ExecutionModel, StrategySettingsPatch, TimeRange,
+};
+use super::common::{
+    debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError,
+};
 use crate::data::{BarData, MarketTick, SymbolMetadata};
+use crate::error::ApiError;
+use crate::handlers::ws::build_ws_envelope;
+use crate::performance::{
+    compile_performance_response, runtime_performance_response, PerformanceResponse,
+};
 use crate::realtime_support::{
     chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,
 };
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::{AppState, ExecutionModelState, RateLimitInfo, RateLimitState, RealtimeSession};
-use crate::performance::{
-    compile_performance_response, runtime_performance_response, PerformanceResponse,
-};
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
@@ -97,7 +101,6 @@ pub struct RealtimeTickRequest {
     #[serde(default)]
     pub include_snapshot: bool,
 }
-
 
 #[derive(Debug, Deserialize)]
 pub struct RealtimeStopRequest {
@@ -260,8 +263,14 @@ struct BarUpdate {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum RealtimeWsEvent {
-    Delta { session_id: String, delta: RealtimeDelta },
-    Snapshot { session_id: String, snapshot: RealtimeSnapshot },
+    Delta {
+        session_id: String,
+        delta: RealtimeDelta,
+    },
+    Snapshot {
+        session_id: String,
+        snapshot: RealtimeSnapshot,
+    },
     Bar {
         session_id: String,
         bar: BarData,
@@ -271,7 +280,9 @@ enum RealtimeWsEvent {
         confirmed_bar: Option<BarData>,
     },
     Pong,
-    Error { message: String },
+    Error {
+        message: String,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -624,9 +635,13 @@ fn compute_delta(prev: Option<&RealtimeSnapshot>, curr: &RealtimeSnapshot) -> Re
         Some(prev) if prev.alert_definitions == curr.alert_definitions => None,
         _ => Some(curr.alert_definitions.clone()),
     };
-    let alert_conditions = diff_alert_conditions(prev.map(|p| &p.alert_conditions), &curr.alert_conditions);
+    let alert_conditions =
+        diff_alert_conditions(prev.map(|p| &p.alert_conditions), &curr.alert_conditions);
 
-    let strategy_state = match (&curr.strategy_state, prev.and_then(|p| p.strategy_state.as_ref())) {
+    let strategy_state = match (
+        &curr.strategy_state,
+        prev.and_then(|p| p.strategy_state.as_ref()),
+    ) {
         (Some(curr_state), Some(prev_state)) if curr_state == prev_state => None,
         (Some(curr_state), _) => Some(curr_state.clone()),
         _ => None,
@@ -682,19 +697,27 @@ fn update_from_snapshot(
             is_confirmed: bar_update.is_confirmed,
             confirmed_bar: bar_update.confirmed_bar,
         })
-        .unwrap_or_else(|_| serde_json::json!({"type": "error", "message": "Failed to serialize bar"}));
+        .unwrap_or_else(
+            |_| serde_json::json!({"type": "error", "message": "Failed to serialize bar"}),
+        );
         events.push(bar_event);
     }
     let delta_event = serde_json::to_value(RealtimeWsEvent::Delta {
         session_id: session_id.to_string(),
         delta: delta.clone(),
     })
-    .unwrap_or_else(|_| serde_json::json!({"type": "error", "message": "Failed to serialize delta"}));
+    .unwrap_or_else(
+        |_| serde_json::json!({"type": "error", "message": "Failed to serialize delta"}),
+    );
     events.push(delta_event);
 
     UpdateResult {
         delta,
-        snapshot: if include_snapshot { Some(snapshot) } else { None },
+        snapshot: if include_snapshot {
+            Some(snapshot)
+        } else {
+            None
+        },
         events,
         broadcaster: session.broadcaster.clone(),
         rate_limit,
@@ -901,9 +924,7 @@ fn update_runtime_performance(
     session: &mut RealtimeSession,
     perf: &pine_runtime::interpreter::ExecutionPerformance,
 ) {
-    session.processed_bars_total = session
-        .processed_bars_total
-        .saturating_add(perf.bars_out);
+    session.processed_bars_total = session.processed_bars_total.saturating_add(perf.bars_out);
     session.runtime_performance = Some(runtime_performance_response(
         perf,
         Some(session.processed_bars_total),
@@ -928,11 +949,8 @@ async fn apply_bar_update(
     })?;
 
     let now = Instant::now();
-    let rate_limit = touch_and_check_rate_limit(
-        session,
-        now,
-        state.realtime_config().rate_limit_per_sec,
-    )?;
+    let rate_limit =
+        touch_and_check_rate_limit(session, now, state.realtime_config().rate_limit_per_sec)?;
 
     if apply_viewport_update(
         session,
@@ -948,8 +966,7 @@ async fn apply_bar_update(
 
     let mut bar = bar_from_data(&input.bar);
     if input.is_confirmed {
-        let close_time =
-            timeframe_close_time_ms(&session.timeframe, bar.time).or(Some(bar.time));
+        let close_time = timeframe_close_time_ms(&session.timeframe, bar.time).or(Some(bar.time));
         bar.close_time = close_time;
         session.interpreter.set_realtime_bar_close_time(close_time);
     } else {
@@ -995,11 +1012,8 @@ async fn apply_tick_update(
     })?;
 
     let now = Instant::now();
-    let rate_limit = touch_and_check_rate_limit(
-        session,
-        now,
-        state.realtime_config().rate_limit_per_sec,
-    )?;
+    let rate_limit =
+        touch_and_check_rate_limit(session, now, state.realtime_config().rate_limit_per_sec)?;
 
     if apply_viewport_update(
         session,
@@ -1047,7 +1061,7 @@ async fn apply_tick_update(
             )
             .into_response()
         })?;
-    
+
     tracing::debug!(
         session_id = %session_id,
         input_time = input.time,
@@ -1134,7 +1148,11 @@ pub async fn realtime_start(
     let mut interpreter = pine_runtime::Interpreter::new(program.clone());
     let runtime_provider = Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
     interpreter.set_data_provider(runtime_provider.clone());
-    let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
+    let metadata = state
+        .data_provider()
+        .get_symbol_metadata(&req.symbol)
+        .await
+        .ok();
 
     let mut inputs_map: HashMap<String, pine_ir::IrValue> = HashMap::new();
     if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
@@ -1217,7 +1235,7 @@ pub async fn realtime_start(
     let session_id = Uuid::new_v4().to_string();
     let (broadcaster, _rx) = broadcast::channel(256);
     let now = Instant::now();
-    
+
     // Initialize tick aggregator with last historical bar so realtime continues from it
     let tick_aggregator = if let Some(last_bar) = history_bars.last().cloned() {
         match TickAggregator::new(&req.timeframe) {
@@ -1230,7 +1248,7 @@ pub async fn realtime_start(
     } else {
         None
     };
-    
+
     state
         .insert_realtime_session(
             session_id.clone(),
@@ -1260,7 +1278,12 @@ pub async fn realtime_start(
         .await;
 
     let tick_rx = state.subscribe_market_ticks(&req.symbol).await;
-    spawn_realtime_market_driver(state.clone(), session_id.clone(), req.symbol.clone(), tick_rx);
+    spawn_realtime_market_driver(
+        state.clone(),
+        session_id.clone(),
+        req.symbol.clone(),
+        tick_rx,
+    );
 
     let compile_perf = state
         .get_compile_perf(&req.ir_id)
@@ -1362,7 +1385,10 @@ pub async fn realtime_stop(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStopRequest>,
 ) -> Result<Json<RealtimeStopResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let removed = state.remove_realtime_session(&req.session_id).await.is_some();
+    let removed = state
+        .remove_realtime_session(&req.session_id)
+        .await
+        .is_some();
     Ok(Json(RealtimeStopResponse { removed }))
 }
 
@@ -1452,7 +1478,9 @@ fn spawn_realtime_market_driver(
         let mut last_signature: Option<String> = None;
 
         if let Some(start_time) = last_tick_time {
-            let cached = state.cached_market_ticks_since(&symbol, Some(start_time)).await;
+            let cached = state
+                .cached_market_ticks_since(&symbol, Some(start_time))
+                .await;
             if !cached.is_empty() {
                 let cached_last = cached.last().map(|tick| tick.time);
                 for tick in cached {
@@ -1494,8 +1522,7 @@ fn spawn_realtime_market_driver(
                         }
                         Some(last_time) if tick.time < last_time => continue,
                         Some(_) => {
-                            let signature =
-                                format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                            let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
                             if Some(signature.clone()) == last_signature {
                                 continue;
                             }

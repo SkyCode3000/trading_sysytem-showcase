@@ -146,5 +146,7 @@ impl PaperRepository {
 }
 
 fn to_ts(value_ms: i64) -> chrono::DateTime<Utc> {
-    Utc.timestamp_millis_opt(value_ms).single().unwrap_or_else(Utc::now)
+    Utc.timestamp_millis_opt(value_ms)
+        .single()
+        .unwrap_or_else(Utc::now)
 }

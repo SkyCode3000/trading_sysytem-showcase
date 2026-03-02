@@ -35,11 +35,7 @@ pub async fn metrics_middleware(req: Request<Body>, next: Next) -> Response {
     let status = response.status().as_u16().to_string();
     let elapsed = start.elapsed().as_secs_f64();
 
-    let labels = [
-        ("method", method),
-        ("path", path),
-        ("status", status),
-    ];
+    let labels = [("method", method), ("path", path), ("status", status)];
     counter!("http_requests_total", &labels).increment(1);
     histogram!("http_request_duration_seconds", &labels).record(elapsed);
 

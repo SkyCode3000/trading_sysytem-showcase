@@ -2,8 +2,8 @@
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
 
-use pine_runtime::interpreter::Bar;
 use pine_runtime::chart_types::ChartType;
+use pine_runtime::interpreter::Bar;
 
 #[derive(Debug, Clone, Copy)]
 enum TimeframeUnit {
@@ -40,7 +40,8 @@ impl TimeframeSpec {
                 let days_since = date.signed_duration_since(epoch).num_days();
                 let aligned_days = days_since.div_euclid(self.multiplier) * self.multiplier;
                 let aligned_date = epoch + Duration::days(aligned_days);
-                let naive = NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
+                let naive =
+                    NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
                 Some(naive.and_utc().timestamp_millis())
             }
             TimeframeUnit::Weeks => {
@@ -55,7 +56,8 @@ impl TimeframeSpec {
                     .div_euclid(7);
                 let aligned_weeks = weeks_since.div_euclid(self.multiplier) * self.multiplier;
                 let aligned_date = epoch + Duration::weeks(aligned_weeks);
-                let naive = NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
+                let naive =
+                    NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
                 Some(naive.and_utc().timestamp_millis())
             }
             TimeframeUnit::Months => {
@@ -68,7 +70,8 @@ impl TimeframeSpec {
                 let aligned_year = 1970 + aligned_months.div_euclid(12);
                 let aligned_month = aligned_months.rem_euclid(12) + 1;
                 let aligned_date = NaiveDate::from_ymd_opt(aligned_year, aligned_month as u32, 1)?;
-                let naive = NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
+                let naive =
+                    NaiveDateTime::new(aligned_date, chrono::NaiveTime::from_hms_opt(0, 0, 0)?);
                 Some(naive.and_utc().timestamp_millis())
             }
         }
@@ -117,10 +120,10 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
     if trimmed.is_empty() {
         return Err("Empty timeframe".to_string());
     }
-    
+
     // Check original case for the last character to distinguish 'm' (minutes) from 'M' (months)
     let original_last = trimmed.chars().last().unwrap_or('0');
-    
+
     let upper = trimmed.to_uppercase();
     if upper.ends_with('T') {
         return Err("Tick-based timeframe not supported for time aggregation".to_string());
@@ -128,7 +131,9 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
 
     let last = upper.chars().last().unwrap_or('0');
     if last.is_ascii_digit() {
-        let multiplier = upper.parse::<i64>().map_err(|_| "Invalid timeframe".to_string())?;
+        let multiplier = upper
+            .parse::<i64>()
+            .map_err(|_| "Invalid timeframe".to_string())?;
         if multiplier <= 0 {
             return Err("Invalid timeframe".to_string());
         }
@@ -142,7 +147,9 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
     let multiplier = if number.is_empty() {
         1
     } else {
-        number.parse::<i64>().map_err(|_| "Invalid timeframe".to_string())?
+        number
+            .parse::<i64>()
+            .map_err(|_| "Invalid timeframe".to_string())?
     };
     if multiplier <= 0 {
         return Err("Invalid timeframe".to_string());
@@ -151,21 +158,21 @@ fn parse_timeframe_spec(raw: &str) -> Result<TimeframeSpec, String> {
     // Use original case to distinguish 'm' (minutes) from 'M' (months)
     let unit = match original_last {
         's' | 'S' => TimeframeUnit::Seconds,
-        'm' => TimeframeUnit::Minutes,  // lowercase 'm' = minutes
-        'h' | 'H' => TimeframeUnit::Minutes,  // hours -> convert to minutes
+        'm' => TimeframeUnit::Minutes,       // lowercase 'm' = minutes
+        'h' | 'H' => TimeframeUnit::Minutes, // hours -> convert to minutes
         'd' | 'D' => TimeframeUnit::Days,
         'w' | 'W' => TimeframeUnit::Weeks,
-        'M' => TimeframeUnit::Months,   // uppercase 'M' = months
+        'M' => TimeframeUnit::Months, // uppercase 'M' = months
         _ => return Err("Invalid timeframe".to_string()),
     };
-    
+
     // Convert hours to minutes
     let multiplier = if original_last == 'h' || original_last == 'H' {
         multiplier * 60
     } else {
         multiplier
     };
-    
+
     Ok(TimeframeSpec { unit, multiplier })
 }
 
@@ -265,7 +272,12 @@ impl TickAggregator {
         })
     }
 
-    pub fn update_tick(&mut self, time_ms: i64, price: f64, volume: f64) -> Result<TickAggregation, String> {
+    pub fn update_tick(
+        &mut self,
+        time_ms: i64,
+        price: f64,
+        volume: f64,
+    ) -> Result<TickAggregation, String> {
         match &mut self.mode {
             TickAggregationMode::PriceBased => {
                 let bar = Bar {
