@@ -120,6 +120,15 @@ test_output.txt
 *.xlsx
 *.csv
 
+# Root debug artifacts
+/barstate_debug.txt
+/type_logs.txt
+/verify_*.rs
+
+# Tools temp artifacts
+/tools/temp_*.txt
+/tools/tmp_*.txt
+
 # ===================
 # Root-level temporary scripts
 # ===================
