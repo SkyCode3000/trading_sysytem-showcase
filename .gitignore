@@ -4,6 +4,10 @@
 /PineTS/
 /pynecore/
 
+# Same repos vendored under pinescript_reference/
+/pinescript_reference/PineTS/
+/pinescript_reference/pynecore/
+
 # ===================
 # Rust
 # ===================
@@ -107,6 +111,8 @@ docker-compose.override.yml
 # Temporary / Generated files
 # ===================
 temp_*.json
+temp_*
+tmp_*
 binance_bars.json
 correct_trades.json
 test_output.txt
@@ -128,8 +134,10 @@ test_output.txt
 # Tools - tv-automation
 # ===================
 /tools/tradingview/tv-automation/.chrome-profile/
+/tools/tradingview/tv-automation/.chrome-profile-run-*/
 /tools/tradingview/tv-automation/.tv-profile/
 /tools/tradingview/tv-automation/.tv-profile-new/
+/tools/tradingview/tv-automation/.tv-profile-*/
 /tools/tradingview/tv-automation/output/
 /tools/tradingview/tv-automation/test-results/
 /tools/tradingview/tv-automation/storage.json
