@@ -542,7 +542,7 @@ pub async fn backtest(
             engine_fallback_reason =
                 Some("CUDA runtime currently supports historical backtest mode only".to_string());
         } else {
-            match pine_gpu::run_indicator_backtest(&program, &bars) {
+            match pine_gpu::run_backtest(&program, &bars, req.inputs.as_ref()) {
                 Ok(cuda_result) => {
                     let compile_perf = state.get_compile_perf(&req.ir_id).await;
                     let performance = Some(PerformanceResponse {
@@ -567,9 +567,36 @@ pub async fn backtest(
                         syminfo,
                         engine_attempted,
                         engine_fallback_reason: None,
-                        metrics: None,
-                        trades: Vec::new(),
-                        equity_curve: Vec::new(),
+                        metrics: cuda_result.metrics.map(|m| MetricsResponse {
+                            net_profit: m.net_profit,
+                            net_profit_percent: m.net_profit_percent,
+                            gross_profit: m.gross_profit,
+                            gross_loss: m.gross_loss,
+                            total_trades: m.total_trades,
+                            winning_trades: m.winning_trades,
+                            losing_trades: m.losing_trades,
+                            win_rate: m.win_rate,
+                            profit_factor: m.profit_factor,
+                            max_drawdown: m.max_drawdown,
+                            max_drawdown_percent: m.max_drawdown_percent,
+                        }),
+                        trades: cuda_result
+                            .trades
+                            .into_iter()
+                            .map(|t| TradeResponse {
+                                entry_bar: t.entry_bar,
+                                entry_time: t.entry_time,
+                                entry_price: round_to_mintick(t.entry_price, mintick),
+                                exit_bar: t.exit_bar,
+                                exit_time: t.exit_time,
+                                exit_price: round_to_mintick(t.exit_price, mintick),
+                                qty: t.qty,
+                                direction: format!("{:?}", t.direction),
+                                pnl: t.pnl,
+                                id: t.entry_id,
+                            })
+                            .collect(),
+                        equity_curve: cuda_result.equity_curve,
                         plots: cuda_result.plots,
                         plot_colors: cuda_result.plot_colors,
                         hlines: Vec::new(),
@@ -750,14 +777,7 @@ pub async fn engine_compat(
         }));
     }
 
-    let options = pine_gpu::PineCudaCompileOptions {
-        target: pine_gpu::KernelTarget::Cuda,
-        max_bars: program.metadata.max_bars_back as usize,
-        param_batch: 1,
-        allow_dynamic: false,
-    };
-
-    match pine_gpu::compile_pinecuda(&program, &options) {
+    match pine_gpu::check_cuda_backtest_support(&program, None) {
         Ok(_) => Ok(Json(EngineCompatResponse {
             supported: true,
             engine,
