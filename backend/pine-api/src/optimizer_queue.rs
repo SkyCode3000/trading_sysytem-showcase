@@ -92,6 +92,7 @@ impl OptimizerQueue {
                             started_at: None,
                             finished_at: Some(Utc::now().timestamp_millis()),
                             error: None,
+                            partial_results: None,
                         },
                     ));
                     continue;
@@ -114,6 +115,7 @@ impl OptimizerQueue {
                         started_at: Some(started_at.timestamp_millis()),
                         finished_at: None,
                         error: None,
+                        partial_results: None,
                     },
                 ));
 
@@ -136,6 +138,8 @@ impl OptimizerQueue {
                         } else {
                             None
                         };
+                        let partial_results = update.partial_results
+                            .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
                         state_clone.emit_event(AppEvent::new(
                             user_id,
                             AppEventPayload::OptimizerUpdate {
@@ -149,6 +153,7 @@ impl OptimizerQueue {
                                 started_at: None,
                                 finished_at: None,
                                 error: None,
+                                partial_results: partial_results.filter(|v| !v.is_null()),
                             },
                         ));
                     }
@@ -182,6 +187,7 @@ impl OptimizerQueue {
                             started_at: None,
                             finished_at: Some(finished_at.timestamp_millis()),
                             error: None,
+                            partial_results: None,
                         },
                     ));
                 } else {
@@ -210,6 +216,7 @@ impl OptimizerQueue {
                                     started_at: None,
                                     finished_at: Some(finished_at.timestamp_millis()),
                                     error: None,
+                                    partial_results: None,
                                 },
                             ));
                         }
@@ -231,6 +238,7 @@ impl OptimizerQueue {
                                     started_at: None,
                                     finished_at: Some(finished_at.timestamp_millis()),
                                     error: Some(format!("{}: {}", status, message)),
+                                    partial_results: None,
                                 },
                             ));
                         }

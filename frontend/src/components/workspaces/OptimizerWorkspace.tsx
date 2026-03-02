@@ -8,7 +8,7 @@ export default function OptimizerWorkspace() {
 
   return (
     <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-      <div className="w-full lg:w-[520px] lg:min-w-[420px] border-b lg:border-b-0 lg:border-r border-border bg-background/60">
+      <div className="w-full lg:w-[520px] lg:min-w-[420px] h-full border-b lg:border-b-0 lg:border-r border-border bg-background/60">
         <GridOptimizer
           embedded
           resultsPortal={resultsTarget}

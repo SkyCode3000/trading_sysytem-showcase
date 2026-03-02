@@ -28,6 +28,8 @@ pub enum AppEventPayload {
         started_at: Option<i64>,
         finished_at: Option<i64>,
         error: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        partial_results: Option<serde_json::Value>,
     },
     #[serde(rename = "bot_update")]
     BotUpdate {

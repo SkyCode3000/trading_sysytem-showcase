@@ -11,6 +11,7 @@ export type OptimizerRunUpdate = {
   started_at?: number | null
   finished_at?: number | null
   error?: string | null
+  partial_results?: unknown[] | null
 }
 
 export type BotUpdate = {

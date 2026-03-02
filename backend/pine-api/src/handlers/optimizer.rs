@@ -111,6 +111,7 @@ pub async fn optimizer_run(
             started_at: record.started_at.map(|value| value.timestamp_millis()),
             finished_at: record.finished_at.map(|value| value.timestamp_millis()),
             error: record.error.clone(),
+            partial_results: None,
         },
     ));
 
@@ -181,7 +182,11 @@ pub async fn optimizer_get(
     let result = run
         .result
         .as_ref()
-        .and_then(|value| serde_json::from_value(value.clone()).ok());
+        .and_then(|value| {
+            serde_json::from_value(value.clone())
+                .map_err(|e| tracing::warn!("Failed to deserialize optimizer result: {}", e))
+                .ok()
+        });
 
     Ok(Json(OptimizeRunDetailResponse {
         id: run.id.to_string(),
@@ -267,6 +272,7 @@ pub async fn optimizer_repeat(
             started_at: record.started_at.map(|value| value.timestamp_millis()),
             finished_at: record.finished_at.map(|value| value.timestamp_millis()),
             error: record.error.clone(),
+            partial_results: None,
         },
     ));
 
@@ -339,6 +345,7 @@ pub async fn optimizer_cancel(
             started_at: run.started_at.map(|value| value.timestamp_millis()),
             finished_at: finished_at.map(|value| value.timestamp_millis()),
             error: None,
+            partial_results: None,
         },
     ));
 

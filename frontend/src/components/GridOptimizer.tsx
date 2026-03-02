@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
@@ -126,6 +126,13 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
     new Date(draftDate.getFullYear(), draftDate.getMonth(), 1)
   )
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const popoverRef = useRef<HTMLDivElement | null>(null)
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -137,7 +144,9 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
   useEffect(() => {
     if (!open) return
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current?.contains(event.target as Node)) return
+      const target = event.target as Node
+      if (containerRef.current?.contains(target)) return
+      if (popoverRef.current?.contains(target)) return
       setOpen(false)
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -152,6 +161,53 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [open])
+
+  const updatePopoverPosition = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const margin = 8
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
+    const width = Math.min(320, viewportWidth - margin * 2)
+    let left = rect.left
+    if (left + width > viewportWidth - margin) {
+      left = Math.max(margin, viewportWidth - margin - width)
+    }
+    if (left < margin) {
+      left = margin
+    }
+
+    const estimatedHeight = 430
+    const spaceBelow = viewportHeight - rect.bottom - margin
+    const spaceAbove = rect.top - margin
+    let top = rect.bottom + 8
+    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+      top = Math.max(margin, rect.top - estimatedHeight - 8)
+    }
+
+    setPopoverStyle({
+      top,
+      left,
+      width,
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    updatePopoverPosition()
+  }, [open, updatePopoverPosition])
+
+  useEffect(() => {
+    if (!open) return
+    const handleReposition = () => updatePopoverPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
+    return () => {
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
+    }
+  }, [open, updatePopoverPosition])
 
   const calendarDays = useMemo(() => {
     const year = viewMonth.getFullYear()
@@ -211,6 +267,7 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className="flex h-9 w-full items-center justify-between gap-2 rounded border border-border bg-secondary px-3 text-sm text-left"
@@ -223,105 +280,118 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
         <Calendar size={16} className="text-muted-foreground" />
       </button>
       {open && (
-        <div className="absolute z-30 mt-2 w-[320px] rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <div className="text-sm font-medium">
-              {new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={popoverStyle ? {
+              position: 'fixed',
+              top: popoverStyle.top,
+              left: popoverStyle.left,
+              width: popoverStyle.width,
+              zIndex: 60,
+            } : undefined}
+            className="rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-border px-3 py-2">
+              <div className="text-sm font-medium">
+                {new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}
+              </div>
+              <div className="flex items-center gap-2">
+                <IconButton
+                  icon={<ChevronLeft size={16} />}
+                  onClick={() =>
+                    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+                  }
+                  title="Previous month"
+                />
+                <IconButton
+                  icon={<ChevronRight size={16} />}
+                  onClick={() =>
+                    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+                  }
+                  title="Next month"
+                />
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <IconButton
-                icon={<ChevronLeft size={16} />}
-                onClick={() =>
-                  setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
-                }
-                title="Previous month"
-              />
-              <IconButton
-                icon={<ChevronRight size={16} />}
-                onClick={() =>
-                  setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
-                }
-                title="Next month"
-              />
-            </div>
-          </div>
-          <div className="px-3 py-2">
-            <div className="grid grid-cols-7 text-xs text-muted-foreground">
-              {WEEKDAY_LABELS.map((label) => (
-                <div key={label} className="text-center py-1">
-                  {label}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {calendarDays.map(({ date, isCurrentMonth }) => {
-                const isSelected =
-                  date.getFullYear() === draftDate.getFullYear() &&
-                  date.getMonth() === draftDate.getMonth() &&
-                  date.getDate() === draftDate.getDate()
-                return (
-                  <button
-                    key={date.toISOString()}
-                    type="button"
-                    onClick={() => handleDaySelect(date)}
-                    className={`h-8 rounded text-sm ${
-                      isSelected
-                        ? 'bg-primary text-primary-foreground'
-                        : isCurrentMonth
-                          ? 'text-foreground hover:bg-secondary/70'
-                          : 'text-muted-foreground/60 hover:bg-secondary/40'
-                    }`}
-                  >
-                    {date.getDate()}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="border-t border-border px-3 py-2">
-            <div className="flex items-center gap-2">
-              <Select
-                value={String(draftDate.getHours()).padStart(2, '0')}
-                onChange={(event) => handleHourChange(event.target.value)}
-                className="h-9 w-24 text-sm"
-              >
-                {HOURS.map((hour) => (
-                  <option key={hour} value={hour}>
-                    {hour}
-                  </option>
+            <div className="px-3 py-2">
+              <div className="grid grid-cols-7 text-xs text-muted-foreground">
+                {WEEKDAY_LABELS.map((label) => (
+                  <div key={label} className="text-center py-1">
+                    {label}
+                  </div>
                 ))}
-              </Select>
-              <span className="text-sm text-muted-foreground">:</span>
-              <Select
-                value={String(draftDate.getMinutes()).padStart(2, '0')}
-                onChange={(event) => handleMinuteChange(event.target.value)}
-                className="h-9 w-24 text-sm"
-              >
-                {MINUTES.map((minute) => (
-                  <option key={minute} value={minute}>
-                    {minute}
-                  </option>
-                ))}
-              </Select>
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={handleNow}>
-                Now
-              </Button>
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map(({ date, isCurrentMonth }) => {
+                  const isSelected =
+                    date.getFullYear() === draftDate.getFullYear() &&
+                    date.getMonth() === draftDate.getMonth() &&
+                    date.getDate() === draftDate.getDate()
+                  return (
+                    <button
+                      key={date.toISOString()}
+                      type="button"
+                      onClick={() => handleDaySelect(date)}
+                      className={`h-8 rounded text-sm ${
+                        isSelected
+                          ? 'bg-primary text-primary-foreground'
+                          : isCurrentMonth
+                            ? 'text-foreground hover:bg-secondary/70'
+                            : 'text-muted-foreground/60 hover:bg-secondary/40'
+                      }`}
+                    >
+                      {date.getDate()}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-border px-3 py-2">
-            <Button variant="ghost" size="sm" onClick={handleClear}>
-              Clear
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" onClick={handleApply}>
-                Apply
-              </Button>
+            <div className="border-t border-border px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Select
+                  value={String(draftDate.getHours()).padStart(2, '0')}
+                  onChange={(event) => handleHourChange(event.target.value)}
+                  className="h-9 w-24 text-sm"
+                >
+                  {HOURS.map((hour) => (
+                    <option key={hour} value={hour}>
+                      {hour}
+                    </option>
+                  ))}
+                </Select>
+                <span className="text-sm text-muted-foreground">:</span>
+                <Select
+                  value={String(draftDate.getMinutes()).padStart(2, '0')}
+                  onChange={(event) => handleMinuteChange(event.target.value)}
+                  className="h-9 w-24 text-sm"
+                >
+                  {MINUTES.map((minute) => (
+                    <option key={minute} value={minute}>
+                      {minute}
+                    </option>
+                  ))}
+                </Select>
+                <Button variant="ghost" size="sm" className="ml-auto" onClick={handleNow}>
+                  Now
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
+            <div className="flex items-center justify-between border-t border-border px-3 py-2">
+              <Button variant="ghost" size="sm" onClick={handleClear}>
+                Clear
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" onClick={handleApply}>
+                  Apply
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
       )}
     </div>
   )
@@ -515,8 +585,11 @@ export default function GridOptimizer({
   }, [setError, setIsLoadingRuns, setRunHistory])
 
   const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
+    console.log('[optimizer] applyRunDetail status=', detail.status, 'result=', detail.result, 'total_configs=', detail.total_configs)
     const result = detail.result
-    setResults(result?.results ?? [])
+    if (result?.results != null) {
+      setResults(result.results)
+    }
     setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
     setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
     setRunStatus(detail.status)
@@ -531,6 +604,7 @@ export default function GridOptimizer({
   const loadRunDetail = useCallback(async (runId: string) => {
     try {
       const detail = await api.optimizerGet(runId)
+      console.log('[optimizer] loadRunDetail', runId, detail)
       applyRunDetail(detail)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load optimizer run')
@@ -554,6 +628,10 @@ export default function GridOptimizer({
     }
     if (activeRunUpdate.execution_time_ms) {
       setExecutionTime(activeRunUpdate.execution_time_ms)
+    }
+
+    if (activeRunUpdate.partial_results && activeRunUpdate.partial_results.length > 0) {
+      setResults(activeRunUpdate.partial_results as GridResult[])
     }
 
     if (status === 'completed' && activeRunId && lastDetailRunIdRef.current !== activeRunId) {
@@ -718,16 +796,14 @@ export default function GridOptimizer({
         EXEC_MODES.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
       const response = await api.optimizerRun({
-        request: {
-          code: selectedStrategy.code,
-          symbols: selectedSymbols,
-          timeframes: selectedTimeframes,
-          range,
-          param_overrides: overrides,
-          top_k: topK,
-          sort_by: sortBy,
-          execution_mode: effectiveExecMode,
-        },
+        code: selectedStrategy.code,
+        symbols: selectedSymbols,
+        timeframes: selectedTimeframes,
+        range,
+        param_overrides: overrides,
+        top_k: topK,
+        sort_by: sortBy,
+        execution_mode: effectiveExecMode,
       })
 
       setActiveRunId(response.run_id)
@@ -800,7 +876,7 @@ export default function GridOptimizer({
             <tbody>
               {results.map((r, i) => (
                 <tr
-                  key={i}
+                  key={`${activeRunId ?? 'static'}-${i}`}
                   className={`border-t border-border hover:bg-secondary/50 ${
                     selectedIndex === i ? 'bg-secondary/60' : ''
                   }`}
@@ -828,13 +904,13 @@ export default function GridOptimizer({
                   </td>
                   <td className="px-3 py-2 text-right">{r.num_trades}</td>
                   <td className="px-3 py-2 text-right">
-                    {(r.win_rate * 100).toFixed(1)}%
+                    {(r.win_rate > 1 ? r.win_rate : r.win_rate * 100).toFixed(1)}%
                   </td>
                   <td className="px-3 py-2 text-right text-[hsl(var(--tv-red))]">
                     {r.max_drawdown_pct.toFixed(2)}%
                   </td>
                   <td className="px-3 py-2 text-right">{r.sharpe_ratio.toFixed(2)}</td>
-                  <td className="px-3 py-2 text-right">{r.profit_factor.toFixed(2)}</td>
+                  <td className="px-3 py-2 text-right">{(r.profit_factor ?? 0).toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1121,47 +1197,49 @@ export default function GridOptimizer({
           </Panel>
 
           <Panel>
-            <PanelContent className="grid gap-3 lg:grid-cols-[auto_auto_auto_1fr] lg:items-center">
-              <div className="flex items-center gap-2">
-                <label className="text-sm font-medium">Mode:</label>
-                <Select
-                  value={execMode}
-                  onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
-                  className="h-9 text-sm"
-                  title={EXEC_MODES.find((m) => m.value === execMode)?.description}
-                >
-                  {EXEC_MODES.map((mode) => (
-                    <option key={mode.value} value={mode.value} disabled={mode.disabled}>
-                      {mode.label}
-                    </option>
-                  ))}
-                </Select>
+            <PanelContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Mode:</label>
+                  <Select
+                    value={execMode}
+                    onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
+                    className="h-9 text-sm"
+                    title={EXEC_MODES.find((m) => m.value === execMode)?.description}
+                  >
+                    {EXEC_MODES.map((mode) => (
+                      <option key={mode.value} value={mode.value} disabled={mode.disabled}>
+                        {mode.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Top K:</label>
+                  <Input
+                    type="number"
+                    value={topK}
+                    onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
+                    size="sm"
+                    className="h-9 w-20"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium">Sort by:</label>
+                  <Select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="h-9 text-sm"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium">Top K:</label>
-                <Input
-                  type="number"
-                  value={topK}
-                  onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
-                  size="sm"
-                  className="h-9 w-20"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="text-sm font-medium">Sort by:</label>
-                <Select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="h-9 text-sm"
-                >
-                  {SORT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                 {runStatus && (
                   <div className="text-sm text-muted-foreground">
                     Status: <span className="text-foreground">{runStatus}</span>
@@ -1172,6 +1250,7 @@ export default function GridOptimizer({
                   disabled={isRunning || !selectedStrategy}
                   variant="primary"
                   size="md"
+                  className="flex-1"
                 >
                   <Zap size={16} />
                   {isRunning ? 'Queued...' : 'Run Optimization'}
