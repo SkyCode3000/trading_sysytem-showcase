@@ -13,7 +13,10 @@ use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{GridOptimizeApiRequest, GridOptimizeApiResponse};
+use crate::handlers::gpu::{
+    grid_optimize_checkpoint_from_value, GridOptimizeApiRequest, GridOptimizeApiResponse,
+    GridResultApi,
+};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
@@ -69,6 +72,7 @@ pub struct OptimizeRunDetailResponse {
     pub status: String,
     pub request: serde_json::Value,
     pub result: Option<GridOptimizeApiResponse>,
+    pub partial_results: Option<Vec<GridResultApi>>,
     pub total_configs: Option<i64>,
     pub processed_configs: Option<i64>,
     pub progress: Option<f64>,
@@ -178,11 +182,20 @@ pub async fn optimizer_get(
                 ErrorMetadata::default(),
             )
         })?;
-    let result = run.result.as_ref().and_then(|value| {
-        serde_json::from_value(value.clone())
-            .map_err(|e| tracing::warn!("Failed to deserialize optimizer result: {}", e))
-            .ok()
-    });
+    let checkpoint = run
+        .result
+        .as_ref()
+        .and_then(grid_optimize_checkpoint_from_value);
+    let result = if run.status == "completed" {
+        run.result.as_ref().and_then(|value| {
+            serde_json::from_value(value.clone())
+                .map_err(|e| tracing::warn!("Failed to deserialize optimizer result: {}", e))
+                .ok()
+        })
+    } else {
+        None
+    };
+    let partial_results = checkpoint.map(|value| value.partial_results);
 
     Ok(Json(OptimizeRunDetailResponse {
         id: run.id.to_string(),
@@ -190,6 +203,7 @@ pub async fn optimizer_get(
         status: run.status,
         request: run.request,
         result,
+        partial_results,
         total_configs: run.total_configs,
         processed_configs: run.processed_configs,
         progress: run.progress,

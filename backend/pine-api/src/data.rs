@@ -1293,11 +1293,6 @@ impl DataProvider {
         if use_desc {
             bars.reverse();
         }
-        if let Some(limit) = limit {
-            if bars.len() < limit as usize {
-                return Ok(None);
-            }
-        }
         Ok(Some(bars))
     }
 

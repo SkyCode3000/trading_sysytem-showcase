@@ -147,6 +147,39 @@ impl OptimizerRepository {
         Ok(())
     }
 
+    pub async fn update_checkpoint(
+        &self,
+        run_id: Uuid,
+        checkpoint: &Value,
+        processed_configs: i64,
+        total_configs: Option<i64>,
+    ) -> Result<(), sqlx::Error> {
+        let now = Utc::now();
+        let progress = total_configs
+            .and_then(|total| (total > 0).then_some(processed_configs as f64 / total as f64))
+            .unwrap_or(0.0);
+        sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET result = $2,
+                processed_configs = $3,
+                total_configs = COALESCE($4, total_configs),
+                progress = $5,
+                updated_at = $6
+            WHERE id = $1
+            "#,
+        )
+        .bind(run_id)
+        .bind(checkpoint)
+        .bind(processed_configs)
+        .bind(total_configs)
+        .bind(progress)
+        .bind(now)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn complete_run(
         &self,
         run_id: Uuid,

@@ -199,6 +199,8 @@ impl StrategySettingsPatch {
 pub struct BacktestResponse {
     pub run_id: String,
     pub run_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result_hash: Option<String>,
     pub engine_version: String,
     pub engine_semantics_version: String,
     pub pine_version: String,
@@ -401,8 +403,34 @@ fn canonical_json(value: &serde_json::Value) -> String {
             out.push(']');
             out
         }
+        serde_json::Value::Number(number) => canonical_number(number),
         _ => value.to_string(),
     }
+}
+
+fn canonical_number(number: &serde_json::Number) -> String {
+    if let Some(value) = number.as_i64() {
+        return value.to_string();
+    }
+    if let Some(value) = number.as_u64() {
+        return value.to_string();
+    }
+    if let Some(value) = number.as_f64() {
+        let rounded = (value * 1e6).round() / 1e6;
+        let normalized = if rounded.abs() < 1e-12 { 0.0 } else { rounded };
+        let mut rendered = format!("{normalized:.6}");
+        while rendered.contains('.') && rendered.ends_with('0') {
+            rendered.pop();
+        }
+        if rendered.ends_with('.') {
+            rendered.pop();
+        }
+        if rendered.is_empty() {
+            return "0".to_string();
+        }
+        return rendered;
+    }
+    number.to_string()
 }
 
 fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: &str) -> String {
@@ -436,6 +464,31 @@ fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: 
             hasher.update(canonical_json(&value).as_bytes());
         }
     }
+    hex::encode(hasher.finalize())
+}
+
+fn hash_serialized<T: Serialize>(hasher: &mut Sha256, value: &T) {
+    match serde_json::to_value(value) {
+        Ok(json) => hasher.update(canonical_json(&json).as_bytes()),
+        Err(_) => hasher.update(b"<serde-error>"),
+    }
+}
+
+fn build_result_hash(
+    metrics: Option<&MetricsResponse>,
+    trades: &[TradeResponse],
+    equity_curve: &[f64],
+    plots: &std::collections::HashMap<String, Vec<Option<f64>>>,
+    plot_colors: &std::collections::HashMap<String, Vec<Option<u32>>>,
+    plot_definitions: &[PlotDef],
+) -> String {
+    let mut hasher = Sha256::new();
+    hash_serialized(&mut hasher, &metrics);
+    hash_serialized(&mut hasher, &trades);
+    hash_serialized(&mut hasher, &equity_curve);
+    hash_serialized(&mut hasher, &plots);
+    hash_serialized(&mut hasher, &plot_colors);
+    hash_serialized(&mut hasher, &plot_definitions);
     hex::encode(hasher.finalize())
 }
 
@@ -546,6 +599,7 @@ pub async fn backtest(
                 Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
             let cuda_context = pine_gpu::CudaRuntimeContext {
                 syminfo: Some(syminfo.clone()),
+                deterministic_numeric: true,
                 is_realtime: false,
                 is_confirmed: true,
                 is_new_bar: true,
@@ -561,6 +615,43 @@ pub async fn backtest(
                 Some(&cuda_context),
             ) {
                 Ok(cuda_result) => {
+                    let metrics = cuda_result.metrics.map(|m| MetricsResponse {
+                        net_profit: m.net_profit,
+                        net_profit_percent: m.net_profit_percent,
+                        gross_profit: m.gross_profit,
+                        gross_loss: m.gross_loss,
+                        total_trades: m.total_trades,
+                        winning_trades: m.winning_trades,
+                        losing_trades: m.losing_trades,
+                        win_rate: m.win_rate,
+                        profit_factor: m.profit_factor,
+                        max_drawdown: m.max_drawdown,
+                        max_drawdown_percent: m.max_drawdown_percent,
+                    });
+                    let trades = cuda_result
+                        .trades
+                        .into_iter()
+                        .map(|t| TradeResponse {
+                            entry_bar: t.entry_bar,
+                            entry_time: t.entry_time,
+                            entry_price: round_to_mintick(t.entry_price, mintick),
+                            exit_bar: t.exit_bar,
+                            exit_time: t.exit_time,
+                            exit_price: round_to_mintick(t.exit_price, mintick),
+                            qty: t.qty,
+                            direction: format!("{:?}", t.direction),
+                            pnl: t.pnl,
+                            id: t.entry_id,
+                        })
+                        .collect::<Vec<_>>();
+                    let result_hash = Some(build_result_hash(
+                        metrics.as_ref(),
+                        &trades,
+                        &cuda_result.equity_curve,
+                        &cuda_result.plots,
+                        &cuda_result.plot_colors,
+                        &cuda_result.plot_definitions,
+                    ));
                     let compile_perf = state.get_compile_perf(&req.ir_id).await;
                     let performance = Some(PerformanceResponse {
                         compile: compile_perf
@@ -575,6 +666,7 @@ pub async fn backtest(
                     return Ok(Json(BacktestResponse {
                         run_id,
                         run_hash,
+                        result_hash,
                         engine_version: env!("CARGO_PKG_VERSION").to_string(),
                         engine_semantics_version: "1.0.0".to_string(),
                         pine_version: format!("{:?}", program.pine_version),
@@ -584,35 +676,8 @@ pub async fn backtest(
                         syminfo,
                         engine_attempted,
                         engine_fallback_reason: None,
-                        metrics: cuda_result.metrics.map(|m| MetricsResponse {
-                            net_profit: m.net_profit,
-                            net_profit_percent: m.net_profit_percent,
-                            gross_profit: m.gross_profit,
-                            gross_loss: m.gross_loss,
-                            total_trades: m.total_trades,
-                            winning_trades: m.winning_trades,
-                            losing_trades: m.losing_trades,
-                            win_rate: m.win_rate,
-                            profit_factor: m.profit_factor,
-                            max_drawdown: m.max_drawdown,
-                            max_drawdown_percent: m.max_drawdown_percent,
-                        }),
-                        trades: cuda_result
-                            .trades
-                            .into_iter()
-                            .map(|t| TradeResponse {
-                                entry_bar: t.entry_bar,
-                                entry_time: t.entry_time,
-                                entry_price: round_to_mintick(t.entry_price, mintick),
-                                exit_bar: t.exit_bar,
-                                exit_time: t.exit_time,
-                                exit_price: round_to_mintick(t.exit_price, mintick),
-                                qty: t.qty,
-                                direction: format!("{:?}", t.direction),
-                                pnl: t.pnl,
-                                id: t.entry_id,
-                            })
-                            .collect(),
+                        metrics,
+                        trades,
                         equity_curve: cuda_result.equity_curve,
                         plots: cuda_result.plots,
                         plot_colors: cuda_result.plot_colors,
@@ -697,10 +762,48 @@ pub async fn backtest(
             Some(result.performance.bars_out),
         )),
     });
+    let metrics = result.metrics.map(|m| MetricsResponse {
+        net_profit: m.net_profit,
+        net_profit_percent: m.net_profit_percent,
+        gross_profit: m.gross_profit,
+        gross_loss: m.gross_loss,
+        total_trades: m.total_trades,
+        winning_trades: m.winning_trades,
+        losing_trades: m.losing_trades,
+        win_rate: m.win_rate,
+        profit_factor: m.profit_factor,
+        max_drawdown: m.max_drawdown,
+        max_drawdown_percent: m.max_drawdown_percent,
+    });
+    let trades = result
+        .trades
+        .into_iter()
+        .map(|t| TradeResponse {
+            entry_bar: t.entry_bar,
+            entry_time: t.entry_time,
+            entry_price: round_to_mintick(t.entry_price, mintick),
+            exit_bar: t.exit_bar,
+            exit_time: t.exit_time,
+            exit_price: round_to_mintick(t.exit_price, mintick),
+            qty: t.qty,
+            direction: format!("{:?}", t.direction),
+            pnl: t.pnl,
+            id: t.entry_id.clone(),
+        })
+        .collect::<Vec<_>>();
+    let result_hash = Some(build_result_hash(
+        metrics.as_ref(),
+        &trades,
+        &result.equity_curve,
+        &result.plots,
+        &result.plot_colors,
+        &result.plot_definitions,
+    ));
 
     Ok(Json(BacktestResponse {
         run_id,
         run_hash,
+        result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: "1.0.0".to_string(),
         pine_version: format!("{:?}", program.pine_version),
@@ -710,35 +813,8 @@ pub async fn backtest(
         syminfo,
         engine_attempted,
         engine_fallback_reason,
-        metrics: result.metrics.map(|m| MetricsResponse {
-            net_profit: m.net_profit,
-            net_profit_percent: m.net_profit_percent,
-            gross_profit: m.gross_profit,
-            gross_loss: m.gross_loss,
-            total_trades: m.total_trades,
-            winning_trades: m.winning_trades,
-            losing_trades: m.losing_trades,
-            win_rate: m.win_rate,
-            profit_factor: m.profit_factor,
-            max_drawdown: m.max_drawdown,
-            max_drawdown_percent: m.max_drawdown_percent,
-        }),
-        trades: result
-            .trades
-            .into_iter()
-            .map(|t| TradeResponse {
-                entry_bar: t.entry_bar,
-                entry_time: t.entry_time,
-                entry_price: round_to_mintick(t.entry_price, mintick),
-                exit_bar: t.exit_bar,
-                exit_time: t.exit_time,
-                exit_price: round_to_mintick(t.exit_price, mintick),
-                qty: t.qty,
-                direction: format!("{:?}", t.direction),
-                pnl: t.pnl,
-                id: t.entry_id.clone(),
-            })
-            .collect(),
+        metrics,
+        trades,
         equity_curve: result.equity_curve,
         plots: result.plots,
         plot_colors: result.plot_colors,
@@ -761,6 +837,93 @@ pub async fn backtest(
         alert_conditions: result.alert_conditions,
         performance,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn test_build_result_hash_is_stable_for_equivalent_maps() {
+        let metrics = Some(MetricsResponse {
+            net_profit: 1.0,
+            net_profit_percent: 0.1,
+            gross_profit: 2.0,
+            gross_loss: -1.0,
+            total_trades: 1,
+            winning_trades: 1,
+            losing_trades: 0,
+            win_rate: 100.0,
+            profit_factor: f64::INFINITY,
+            max_drawdown: 0.0,
+            max_drawdown_percent: 0.0,
+        });
+        let trades = vec![TradeResponse {
+            entry_bar: 0,
+            entry_time: 1,
+            entry_price: 10.0,
+            exit_bar: 1,
+            exit_time: 2,
+            exit_price: 11.0,
+            qty: 1.0,
+            direction: "Long".to_string(),
+            pnl: 1.0,
+            id: "Long".to_string(),
+        }];
+        let equity = vec![10_000.0, 10_001.0];
+        let mut plots_a = HashMap::new();
+        plots_a.insert("B".to_string(), vec![Some(2.0), None]);
+        plots_a.insert("A".to_string(), vec![Some(1.0), Some(1.5)]);
+        let mut plots_b = HashMap::new();
+        plots_b.insert("A".to_string(), vec![Some(1.0), Some(1.5)]);
+        plots_b.insert("B".to_string(), vec![Some(2.0), None]);
+
+        let mut colors_a = HashMap::new();
+        colors_a.insert("B".to_string(), vec![Some(0xFF00FF00), None]);
+        colors_a.insert("A".to_string(), vec![None, Some(0xFFFF0000)]);
+        let mut colors_b = HashMap::new();
+        colors_b.insert("A".to_string(), vec![None, Some(0xFFFF0000)]);
+        colors_b.insert("B".to_string(), vec![Some(0xFF00FF00), None]);
+
+        let plot_defs = vec![PlotDef {
+            id: "plot_0".to_string(),
+            title: "A".to_string(),
+            plot_type: pine_runtime::plots::PlotType::Line,
+            color: Some(0xFFFF0000),
+            linewidth: 1,
+            style: pine_runtime::plots::PlotStyle::Solid,
+            trackprice: false,
+            histbase: None,
+            offset: 0,
+            join: None,
+            editable: None,
+            show_last: None,
+            display: None,
+            format: None,
+            precision: None,
+            force_overlay: None,
+            style_code: None,
+        }];
+
+        let hash_a = build_result_hash(
+            metrics.as_ref(),
+            &trades,
+            &equity,
+            &plots_a,
+            &colors_a,
+            &plot_defs,
+        );
+        let hash_b = build_result_hash(
+            metrics.as_ref(),
+            &trades,
+            &equity,
+            &plots_b,
+            &colors_b,
+            &plot_defs,
+        );
+        assert_eq!(hash_a, hash_b);
+    }
 }
 
 /// Check whether a given IR can run on a selected engine
