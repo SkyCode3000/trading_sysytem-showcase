@@ -542,7 +542,24 @@ pub async fn backtest(
             engine_fallback_reason =
                 Some("CUDA runtime currently supports historical backtest mode only".to_string());
         } else {
-            match pine_gpu::run_backtest(&program, &bars, req.inputs.as_ref()) {
+            let runtime_provider =
+                Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
+            let cuda_context = pine_gpu::CudaRuntimeContext {
+                syminfo: Some(syminfo.clone()),
+                is_realtime: false,
+                is_confirmed: true,
+                is_new_bar: true,
+                timenow_ms: None,
+                ask: None,
+                bid: None,
+                data_provider: Some(runtime_provider),
+            };
+            match pine_gpu::run_backtest_with_context(
+                &program,
+                &bars,
+                req.inputs.as_ref(),
+                Some(&cuda_context),
+            ) {
                 Ok(cuda_result) => {
                     let compile_perf = state.get_compile_perf(&req.ir_id).await;
                     let performance = Some(PerformanceResponse {
