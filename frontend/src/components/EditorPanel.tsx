@@ -310,15 +310,21 @@ export default function EditorPanel() {
   const historyTo = historyLookup.get(historyToId) ?? historyOptions[0]
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[hsl(var(--background))]">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))]">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs text-muted-foreground">Pine Editor</span>
-          <span className="text-foreground text-xs truncate max-w-[200px]">
-            {scriptMetadata?.title || 'Untitled Script'}
-          </span>
+    <div className="h-full flex flex-col overflow-hidden bg-transparent">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
+        <div className="min-w-0">
+          <div className="section-kicker">Strategy authoring</div>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+            <span className="truncate text-lg font-semibold text-foreground">
+              {scriptMetadata?.title || 'Untitled Script'}
+            </span>
+            <span className="surface-chip">Pine editor</span>
+          </div>
+          <div className="mt-2 text-xs text-muted-foreground">
+            Edit code, compare versions and compile directly into the active chart context.
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <IconButton
             icon={<FolderOpen size={16} />}
             onClick={() => setShowLoadDialog(true)}
@@ -341,7 +347,7 @@ export default function EditorPanel() {
           <Select
             value={backtestEngine}
             onChange={(e) => setBacktestEngine(e.target.value as 'cpu' | 'gpu' | 'auto')}
-            className="px-2 py-1 text-xs"
+            className="px-3 py-2 text-xs"
             title="Backtest engine"
           >
             <option value="cpu">CPU</option>
@@ -349,7 +355,7 @@ export default function EditorPanel() {
             <option value="auto">Auto</option>
           </Select>
           <div
-            className={`px-2 py-1 rounded-full border text-[11px] ${
+            className={`rounded-full border px-3 py-2 text-[11px] font-medium ${
               statusInfo.tone === 'running'
                 ? 'border-[hsl(var(--primary)/0.4)] text-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)]'
                 : statusInfo.tone === 'error'
@@ -366,7 +372,7 @@ export default function EditorPanel() {
             onClick={handleRun}
             disabled={isLoading}
             variant="primary"
-            size="sm"
+            size="md"
             title="Compile (Ctrl/Cmd+Enter)"
           >
             {isLoading ? (
@@ -388,12 +394,14 @@ export default function EditorPanel() {
           onChange={(value) => setCode(value || '')}
           options={{
             minimap: { enabled: true, scale: 1 },
-            fontSize: 14,
+            fontSize: 13,
+            fontFamily: 'Cascadia Code, Consolas, monospace',
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
             automaticLayout: true,
             tabSize: 4,
             wordWrap: 'on',
+            padding: { top: 20, bottom: 20 },
           }}
           beforeMount={(monaco) => {
             monaco.editor.defineTheme('tv-dark', buildMonacoTheme('dark-pro', 'vs-dark'))

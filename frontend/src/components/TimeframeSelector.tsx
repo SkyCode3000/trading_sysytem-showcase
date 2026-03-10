@@ -133,8 +133,8 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
   }
 
   const getCurrentLabel = () => {
-    for (const cat of TIMEFRAME_CATEGORIES) {
-      const found = cat.options.find((o) => o.value === value)
+    for (const category of TIMEFRAME_CATEGORIES) {
+      const found = category.options.find((option) => option.value === value)
       if (found) return found.label
     }
     return value
@@ -144,7 +144,7 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
     <div ref={containerRef} className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="bg-secondary text-foreground px-2 py-1 rounded border border-border text-sm flex items-center gap-1 min-w-[80px] justify-between hover:bg-secondary/80"
+        className="flex min-w-[132px] items-center justify-between gap-2 rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 py-2 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
         aria-label="Timeframe"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -154,12 +154,12 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 bg-[hsl(var(--panel-bg))] border border-[hsl(var(--panel-border))] rounded-md shadow-lg z-50 min-w-[180px] max-h-[400px] overflow-y-auto">
+        <div className="shell-panel absolute left-0 top-full z-50 mt-2 max-h-[420px] min-w-[220px] overflow-y-auto rounded-[20px]">
           {TIMEFRAME_CATEGORIES.map((category) => (
             <div key={category.name}>
               <button
                 onClick={() => toggleCategory(category.name)}
-                className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted border-b border-border"
+                className="flex w-full items-center justify-between border-b border-border/70 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.55)]"
               >
                 <span>{category.name}</span>
                 {collapsedCategories.has(category.name) ? (
@@ -175,12 +175,12 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
                       key={opt.value}
                       onClick={() => handleSelect(opt)}
                       disabled={!opt.enabled}
-                      className={`w-full text-left px-4 py-1.5 text-sm ${
+                      className={`w-full px-4 py-2 text-left text-sm transition ${
                         opt.enabled
                           ? value === opt.value
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-foreground hover:bg-muted'
-                          : 'text-muted-foreground/70 opacity-60 cursor-not-allowed'
+                            ? 'bg-primary/12 text-primary'
+                            : 'text-foreground hover:bg-[hsl(var(--surface-soft)/0.48)]'
+                          : 'cursor-not-allowed text-muted-foreground/55 opacity-60'
                       }`}
                     >
                       {opt.label}

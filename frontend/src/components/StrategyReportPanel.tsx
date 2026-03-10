@@ -254,37 +254,41 @@ export default function StrategyReportPanel() {
   )
 
   return (
-    <div className="h-full flex flex-col bg-[hsl(var(--background))]">
-      <div className="flex items-center justify-between border-b border-[hsl(var(--panel-border))] px-3 py-2 bg-[hsl(var(--panel-bg))]">
+    <div className="h-full flex flex-col bg-transparent">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
         <div className="flex flex-col">
-          <span className="text-sm font-semibold text-foreground">Strategy Report</span>
-          <span className="text-[11px] text-muted-foreground">{reportNote}</span>
+          <span className="section-kicker">Performance review</span>
+          <span className="mt-1 text-xl font-semibold text-foreground">Strategy Report</span>
+          <span className="mt-2 text-[12px] text-muted-foreground">{reportNote}</span>
         </div>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="surface-chip">
             <Calendar size={14} />
-            <span>{rangeLabel}</span>
+            <strong>{rangeLabel}</strong>
+          </div>
+          <div className="surface-chip">
+            <strong>{trades.length}</strong> trades
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1 px-3 py-1.5 border-b border-border bg-[hsl(var(--background))]">
+      <div className="flex items-center gap-2 border-b border-border/70 px-4 py-3">
         <button
           onClick={() => setSubTab('overview')}
-          className={`px-2.5 py-1 text-xs rounded ${
+          className={`rounded-full border px-3 py-2 text-xs font-medium transition-all ${
             subTab === 'overview'
-              ? 'bg-muted text-foreground'
-              : 'text-muted-foreground hover:text-foreground'
+              ? 'border-primary/35 bg-primary/12 text-primary'
+              : 'border-border/80 bg-[hsl(var(--surface-soft)/0.5)] text-muted-foreground hover:text-foreground'
           }`}
         >
           Overview
         </button>
         <button
           onClick={() => setSubTab('trades')}
-          className={`px-2.5 py-1 text-xs rounded ${
+          className={`rounded-full border px-3 py-2 text-xs font-medium transition-all ${
             subTab === 'trades'
-              ? 'bg-muted text-foreground'
-              : 'text-muted-foreground hover:text-foreground'
+              ? 'border-primary/35 bg-primary/12 text-primary'
+              : 'border-border/80 bg-[hsl(var(--surface-soft)/0.5)] text-muted-foreground hover:text-foreground'
           }`}
         >
           Trades
@@ -299,7 +303,7 @@ export default function StrategyReportPanel() {
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-6 p-3 border-b border-border overflow-x-auto">
+              <div className="grid gap-3 border-b border-border/70 p-4 md:grid-cols-2 xl:grid-cols-5">
                 <MetricCard
                   label="Total P&L"
                   value={metrics ? `${formatNumber(metrics.netProfit)} ${currency}` : '--'}
@@ -328,10 +332,10 @@ export default function StrategyReportPanel() {
                 />
               </div>
 
-              <div className="flex-1 flex flex-col min-w-0 p-3">
-                <div className="text-xs text-muted-foreground mb-1">Equity chart</div>
+              <div className="flex-1 flex flex-col min-w-0 p-4">
+                <div className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Equity chart</div>
                 {equityCurve && equityCurve.length > 0 ? (
-                  <div className="flex-1 min-h-0">
+                  <div className="shell-panel-soft flex-1 min-h-0 overflow-hidden rounded-[22px] p-3">
                     <EquityCurveChart data={equityCurve} className="h-full" />
                   </div>
                 ) : (
@@ -627,12 +631,12 @@ function MetricCard({ label, value, subValue, isPositive }: MetricCardProps) {
         : 'text-[hsl(var(--tv-red))]'
 
   return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1 text-muted-foreground text-xs">
+    <div className="shell-panel-soft rounded-[20px] p-4">
+      <div className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-[0.18em]">
         {label}
         <Info size={12} className="opacity-50" />
       </div>
-      <div className={`text-base font-medium ${valueColor}`}>
+      <div className={`mt-3 text-lg font-semibold ${valueColor}`}>
         {value}
         {subValue && <span className="text-xs ml-1 opacity-80">{subValue}</span>}
       </div>

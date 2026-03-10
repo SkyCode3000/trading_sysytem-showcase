@@ -1,10 +1,10 @@
 import { useCallback } from 'react'
+import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
-import ChartCanvas from './ChartCanvas'
+import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
-import { shallow } from 'zustand/shallow'
-import type { OhlcvBar } from '../store/appStore'
+import ChartCanvas from './ChartCanvas'
 
 type HistoryRequest = {
   earliestTime: number
@@ -107,20 +107,28 @@ export default function BotChartPanel() {
 
   if (!selectedBotId) {
     return (
-      <div className="h-full w-full flex items-center justify-center text-sm text-muted-foreground">
-        Select a bot to see its chart.
+      <div className="surface-grid flex h-full w-full items-center justify-center bg-[linear-gradient(180deg,hsl(var(--background)/0.72),hsl(var(--surface))/0.82)] px-6 text-center">
+        <div className="max-w-md">
+          <div className="section-kicker">Awaiting selection</div>
+          <div className="mt-2 text-2xl font-semibold text-foreground">Select a bot to open its live chart</div>
+          <div className="mt-3 text-sm text-muted-foreground">
+            Market data, overlays and position context will appear here once a bot is selected from the left panel.
+          </div>
+        </div>
       </div>
     )
   }
 
   return (
-    <ChartCanvas
-      bars={bars}
-      result={result}
-      marketSyminfo={marketSyminfo}
-      scriptMetadata={scriptMetadata}
-      contextKey={contextKey}
-      onRequestMoreHistory={handleRequestMoreHistory}
-    />
+    <div className="h-full w-full overflow-hidden">
+      <ChartCanvas
+        bars={bars}
+        result={result}
+        marketSyminfo={marketSyminfo}
+        scriptMetadata={scriptMetadata}
+        contextKey={contextKey}
+        onRequestMoreHistory={handleRequestMoreHistory}
+      />
+    </div>
   )
 }

@@ -4,57 +4,63 @@
 
 @layer base {
   :root {
-    /* TradingView exact dark colors */
-    --background: 220 20% 3%;          /* #080A0D - almost black */
-    --foreground: 220 9% 84%;          /* #D1D4DC */
-    --primary: 224 100% 58%;           /* #2962FF */
+    --background: 220 31% 7%;
+    --foreground: 210 27% 94%;
+    --primary: 194 92% 58%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 225 35% 7%;           /* #131722 - panels */
+    --secondary: 219 28% 12%;
     --secondary-foreground: 220 9% 84%;
-    --muted: 225 24% 14%;              /* #1E222D */
-    --muted-foreground: 223 6% 50%;    /* #787B86 */
-    --accent: 225 24% 14%;
-    --accent-foreground: 220 9% 84%;
-    --destructive: 4 82% 60%;          /* #EF5350 */
-    --destructive-foreground: 0 0% 100%;
-    --border: 225 24% 14%;             /* #1E222D */
-    --ring: 220 9% 84%;
-    --radius: 0.25rem;
-    --shadow: 0 0% 0%;
-    /* TradingView specific */
-    --tv-green: 165 56% 50%;           /* #26A69A */
-    --tv-red: 4 82% 60%;               /* #EF5350 */
-    --tv-blue: 224 100% 58%;           /* #2962FF */
-    --tv-amber: 45 93% 55%;
-    --chart-bg: 220 20% 3%;            /* #080A0D */
-    --panel-bg: 225 35% 7%;            /* #131722 */
-    --panel-border: 225 24% 14%;       /* #1E222D */
-  }
-
-  :root[data-theme='dark-pro'] {
-    --background: 220 20% 3%;
-    --foreground: 220 9% 84%;
-    --primary: 224 100% 58%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 225 35% 7%;
-    --secondary-foreground: 220 9% 84%;
-    --muted: 225 24% 14%;
-    --muted-foreground: 223 6% 50%;
-    --accent: 225 24% 14%;
+    --muted: 220 24% 16%;
+    --muted-foreground: 218 12% 68%;
+    --accent: 219 27% 16%;
     --accent-foreground: 220 9% 84%;
     --destructive: 4 82% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 225 24% 14%;
+    --border: 218 21% 24%;
     --ring: 220 9% 84%;
-    --radius: 0.25rem;
-    --shadow: 0 0% 0%;
+    --radius: 1rem;
+    --shadow: 220 58% 4%;
+    --surface: 220 28% 11%;
+    --surface-strong: 220 28% 13%;
+    --surface-soft: 220 22% 16%;
+    --surface-glow: 193 88% 58%;
     --tv-green: 165 56% 50%;
     --tv-red: 4 82% 60%;
-    --tv-blue: 224 100% 58%;
+    --tv-blue: 218 100% 64%;
     --tv-amber: 45 93% 55%;
-    --chart-bg: 220 20% 3%;
-    --panel-bg: 225 35% 7%;
-    --panel-border: 225 24% 14%;
+    --chart-bg: 220 31% 7%;
+    --panel-bg: 220 28% 11%;
+    --panel-border: 218 21% 24%;
+  }
+
+  :root[data-theme='dark-pro'] {
+    --background: 220 31% 7%;
+    --foreground: 210 27% 94%;
+    --primary: 194 92% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 219 28% 12%;
+    --secondary-foreground: 220 9% 84%;
+    --muted: 220 24% 16%;
+    --muted-foreground: 218 12% 68%;
+    --accent: 219 27% 16%;
+    --accent-foreground: 220 9% 84%;
+    --destructive: 4 82% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 21% 24%;
+    --ring: 220 9% 84%;
+    --radius: 1rem;
+    --shadow: 220 58% 4%;
+    --surface: 220 28% 11%;
+    --surface-strong: 220 28% 13%;
+    --surface-soft: 220 22% 16%;
+    --surface-glow: 193 88% 58%;
+    --tv-green: 165 56% 50%;
+    --tv-red: 4 82% 60%;
+    --tv-blue: 218 100% 64%;
+    --tv-amber: 45 93% 55%;
+    --chart-bg: 220 31% 7%;
+    --panel-bg: 220 28% 11%;
+    --panel-border: 218 21% 24%;
   }
 
   :root[data-theme='light-pro'] {
@@ -72,8 +78,12 @@
     --destructive-foreground: 0 0% 100%;
     --border: 210 16% 85%;
     --ring: 221 83% 53%;
-    --radius: 0.375rem;
-    --shadow: 0 0% 0%;
+    --radius: 1rem;
+    --shadow: 220 20% 65%;
+    --surface: 0 0% 100%;
+    --surface-strong: 210 20% 98%;
+    --surface-soft: 210 18% 94%;
+    --surface-glow: 221 83% 53%;
     --panel-bg: 210 20% 96%;
     --panel-border: 210 16% 85%;
     --tv-amber: 45 93% 45%;
@@ -94,8 +104,12 @@
     --destructive-foreground: 0 0% 100%;
     --border: 220 16% 20%;
     --ring: 45 100% 50%;
-    --radius: 0.375rem;
-    --shadow: 0 0% 0%;
+    --radius: 1rem;
+    --shadow: 220 40% 4%;
+    --surface: 220 18% 12%;
+    --surface-strong: 220 18% 14%;
+    --surface-soft: 220 16% 18%;
+    --surface-glow: 45 100% 50%;
     --panel-bg: 220 18% 12%;
     --panel-border: 220 16% 20%;
     --tv-amber: 45 100% 60%;
@@ -106,16 +120,40 @@
   * {
     @apply border-border;
   }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', 'Segoe UI', Roboto, Ubuntu, sans-serif;
+    font-family: 'Aptos', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    background:
+      radial-gradient(circle at top left, hsl(var(--primary) / 0.16), transparent 28%),
+      radial-gradient(circle at top right, hsl(var(--tv-green) / 0.12), transparent 24%),
+      linear-gradient(180deg, hsl(var(--background)), hsl(220 34% 5%));
+    background-attachment: fixed;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  @apply outline-none ring-2 ring-primary/60 ring-offset-2 ring-offset-background;
-}
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Aptos', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    letter-spacing: -0.03em;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-none ring-2 ring-primary/60 ring-offset-2 ring-offset-background;
+  }
 }
 
 @layer base {
@@ -124,12 +162,77 @@ textarea:focus-visible {
     -webkit-appearance: none;
     margin: 0;
   }
+
   .tv-number-input {
     -moz-appearance: textfield;
   }
 }
 
-/* Custom scrollbar */
+@layer components {
+  .app-shell {
+    position: relative;
+    min-height: 100vh;
+    isolation: isolate;
+  }
+
+  .app-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, hsl(0 0% 100% / 0.03), transparent 18%),
+      radial-gradient(circle at 50% 0%, hsl(var(--surface-glow) / 0.08), transparent 34%);
+    z-index: -1;
+  }
+
+  .shell-panel {
+    border: 1px solid hsl(var(--border) / 0.92);
+    background: linear-gradient(180deg, hsl(var(--surface-strong) / 0.96), hsl(var(--surface) / 0.95));
+    box-shadow:
+      0 24px 60px hsl(var(--shadow) / 0.45),
+      inset 0 1px 0 hsl(0 0% 100% / 0.04);
+    backdrop-filter: blur(18px);
+  }
+
+  .shell-panel-soft {
+    border: 1px solid hsl(var(--border) / 0.72);
+    background: linear-gradient(180deg, hsl(var(--surface) / 0.88), hsl(var(--background) / 0.9));
+    box-shadow:
+      0 16px 44px hsl(var(--shadow) / 0.3),
+      inset 0 1px 0 hsl(0 0% 100% / 0.03);
+    backdrop-filter: blur(14px);
+  }
+
+  .section-kicker {
+    color: hsl(var(--primary));
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  .surface-chip {
+    @apply inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-medium;
+    border: 1px solid hsl(var(--border) / 0.85);
+    background: hsl(var(--surface-soft) / 0.72);
+    color: hsl(var(--muted-foreground));
+  }
+
+  .surface-chip strong {
+    color: hsl(var(--foreground));
+    font-weight: 600;
+  }
+
+  .surface-grid {
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.18) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.18) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: center center;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -148,7 +251,6 @@ textarea:focus-visible {
   background: hsl(var(--muted-foreground));
 }
 
-/* Hide TradingView attribution logo on charts */
 #tv-attr-logo {
   display: none !important;
 }

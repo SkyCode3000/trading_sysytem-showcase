@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { runBacktest } from '../lib/backtestRunner'
+import { useAppStore } from '../store/appStore'
 import InputsTab from './settings/InputsTab'
+import PerformanceTab from './settings/PerformanceTab'
 import PropertiesTab from './settings/PropertiesTab'
 import StyleTab from './settings/StyleTab'
 import VisibilityTab from './settings/VisibilityTab'
-import PerformanceTab from './settings/PerformanceTab'
-import { useAppStore } from '../store/appStore'
-import { runBacktest } from '../lib/backtestRunner'
+import Button from './ui/Button'
 
 type SettingsTab = 'inputs' | 'properties' | 'style' | 'visibility' | 'performance'
 
@@ -37,40 +38,53 @@ export default function StrategySettingsPanel() {
     resetStrategySettings: state.resetStrategySettings,
   }))
 
-  // const title = scriptMetadata?.title || currentStrategy?.name || 'SMA Crossover'
+  const title = scriptMetadata?.title || currentStrategy?.name || 'Strategy settings'
 
   useEffect(() => {
     snapshotStrategySettings()
   }, [snapshotStrategySettings, inputsSchema, scriptMetadata?.title, currentStrategy?.id])
 
   return (
-    <div className="h-full flex flex-col bg-[hsl(var(--panel-bg))] text-[hsl(var(--foreground))]">
-      {/* Header */}
-      
-      {/* Tab navigation */}
-      <div className="px-4">
-        <div className="flex gap-6 border-b border-[hsl(var(--border))]">
+    <div className="h-full flex flex-col bg-transparent text-[hsl(var(--foreground))]">
+      <div className="border-b border-border/70 px-5 py-4">
+        <div className="section-kicker">Strategy controls</div>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold text-foreground">{title}</h2>
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              Tune logic, risk, styling and runtime behavior without leaving the build workspace.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="surface-chip">
+              <strong>{inputsSchema.length}</strong> inputs
+            </span>
+            <span className="surface-chip">
+              <strong>Live</strong> backtest apply
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-5 pt-4">
+        <div className="flex flex-wrap gap-2">
           {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative pb-2 text-[13px] font-medium transition-colors ${
+              className={`rounded-full border px-3 py-2 text-[13px] font-medium transition-all ${
                 activeTab === tab.id
-                  ? 'text-[hsl(var(--foreground))]'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                  ? 'border-primary/35 bg-primary/12 text-primary'
+                  : 'border-border/80 bg-[hsl(var(--surface-soft)/0.5)] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
               }`}
             >
               {tab.label}
-              {activeTab === tab.id && (
-                <div className="absolute -bottom-[1px] left-0 right-0 mx-1 h-[2px] rounded bg-[hsl(var(--primary))]" />
-              )}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Tab content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto px-1 pt-4">
         {activeTab === 'inputs' && <InputsTab />}
         {activeTab === 'properties' && <PropertiesTab />}
         {activeTab === 'style' && <StyleTab />}
@@ -78,36 +92,28 @@ export default function StrategySettingsPanel() {
         {activeTab === 'performance' && <PerformanceTab />}
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-[hsl(var(--border))] px-4 py-3 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => resetStrategySettings()}
-          className="flex h-8 items-center gap-2 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-3 text-[13px] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-        >
+      <div className="flex items-center justify-between border-t border-border/70 px-5 py-4">
+        <Button type="button" onClick={() => resetStrategySettings()} variant="outline" size="sm">
           Defaults
           <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
             <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-        </button>
+        </Button>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => restoreStrategySettings()}
-            className="h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-4 text-[13px] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-          >
+          <Button type="button" onClick={() => restoreStrategySettings()} variant="secondary" size="sm">
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => {
               applyStrategySettings()
               void runBacktest()
             }}
-            className="h-8 rounded-[6px] border border-[hsl(var(--primary))] bg-[hsl(var(--primary))] px-4 text-[13px] text-[hsl(var(--primary-foreground))] hover:opacity-90"
+            variant="primary"
+            size="sm"
           >
-            Ok
-          </button>
+            Apply changes
+          </Button>
         </div>
       </div>
     </div>

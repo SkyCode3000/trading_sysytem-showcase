@@ -11,6 +11,7 @@ import {
 } from '../lib/api'
 import { Zap, X, ChevronDown, ChevronUp, Loader2, Search, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAppEventsStore } from '../store/appEventsStore'
+import { useBotDraftStore } from '../store/botDraftStore'
 import Button from './ui/Button'
 import IconButton from './ui/IconButton'
 import Input from './ui/Input'
@@ -408,24 +409,44 @@ interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
   onSelectResult?: (result: GridResult) => void
+  onOpenStudio?: () => void
+  onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
+  detailPortal?: HTMLElement | null
 }
 
 export default function GridOptimizer({
   onClose,
   embedded,
   onSelectResult,
+  onOpenStudio,
+  onCreateBot,
   resultsPortal,
   historyPortal,
+  detailPortal,
 }: GridOptimizerProps) {
-  const { strategies, currentStrategy } = useAppStore(
+  const {
+    strategies,
+    currentStrategy,
+    setCurrentStrategy,
+    setCode,
+    setSymbol,
+    setTimeframe,
+    setInputValues,
+  } = useAppStore(
     (state) => ({
       strategies: state.strategies,
       currentStrategy: state.currentStrategy,
+      setCurrentStrategy: state.setCurrentStrategy,
+      setCode: state.setCode,
+      setSymbol: state.setSymbol,
+      setTimeframe: state.setTimeframe,
+      setInputValues: state.setInputValues,
     }),
     shallow
   )
+  const setBotDraft = useBotDraftStore((state) => state.setDraft)
   
   const [availableSymbols, setAvailableSymbols] = useState<string[]>(DEFAULT_SYMBOLS)
   const [availableTimeframes, setAvailableTimeframes] = useState<string[]>(DEFAULT_TIMEFRAMES)
@@ -476,6 +497,16 @@ export default function GridOptimizer({
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
     [strategies, selectedStrategyId]
   )
+  const selectedResult = useMemo(() => {
+    if (results.length === 0) return null
+    if (selectedIndex !== null && results[selectedIndex]) return results[selectedIndex]
+    return results[0]
+  }, [results, selectedIndex])
+  const selectedResultView = selectedResult as (Record<string, unknown> & {
+    symbol?: string
+    timeframe?: string
+    inputs?: Record<string, unknown>
+  }) | null
 
   const activeRunUpdate = useMemo(
     () => (activeRunId ? optimizerRuns[activeRunId] ?? null : null),
@@ -498,6 +529,16 @@ export default function GridOptimizer({
       selectedTimeframes.length - 2
     }`
   }, [selectedTimeframes])
+
+  useEffect(() => {
+    if (results.length === 0) {
+      setSelectedIndex(null)
+      return
+    }
+    if (selectedIndex === null || !results[selectedIndex]) {
+      setSelectedIndex(0)
+    }
+  }, [results, selectedIndex])
 
   useEffect(() => {
     if (!lastOptimizerUpdate) return
@@ -874,18 +915,29 @@ export default function GridOptimizer({
               </tr>
             </thead>
             <tbody>
-              {results.map((r, i) => (
-                <tr
-                  key={`${activeRunId ?? 'static'}-${i}`}
-                  className={`border-t border-border hover:bg-secondary/50 ${
-                    selectedIndex === i ? 'bg-secondary/60' : ''
-                  }`}
-                  onClick={() => {
-                    setSelectedIndex(i)
-                    onSelectResult?.(r)
-                  }}
-                >
-                  <td className="px-3 py-2">{i + 1}</td>
+                {results.map((r, i) => (
+                  <tr
+                    key={`${activeRunId ?? 'static'}-${i}`}
+                    className={`border-t border-border transition-colors hover:bg-secondary/40 ${
+                      selectedIndex === i
+                        ? 'bg-primary/10 ring-1 ring-inset ring-primary/30'
+                        : ''
+                    }`}
+                    onClick={() => {
+                      setSelectedIndex(i)
+                      onSelectResult?.(r)
+                    }}
+                  >
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span>{i + 1}</span>
+                        {selectedIndex === i && (
+                          <span className="surface-chip">
+                            <strong>Selected</strong>
+                          </span>
+                        )}
+                      </div>
+                    </td>
                   <td className="px-3 py-2">{r.symbol}</td>
                   <td className="px-3 py-2">{r.timeframe}</td>
                   <td className="px-3 py-2 font-mono text-xs">
@@ -960,20 +1012,166 @@ export default function GridOptimizer({
     </Panel>
   )
 
+  const detailPanel = selectedResultView ? (
+    <Panel className="h-full">
+      <PanelHeader>
+        <PanelTitle>Selected result</PanelTitle>
+      </PanelHeader>
+      <PanelContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Symbol
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {selectedResultView.symbol ?? '--'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Timeframe
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {selectedResultView.timeframe ?? '--'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Return %
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {typeof selectedResultView.total_return === 'number'
+                ? selectedResultView.total_return.toFixed(2)
+                : '--'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Sharpe
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {typeof selectedResultView.sharpe === 'number'
+                ? selectedResultView.sharpe.toFixed(2)
+                : '--'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Profit factor
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {typeof selectedResultView.profit_factor === 'number'
+                ? selectedResultView.profit_factor.toFixed(2)
+                : '--'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Win rate
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {typeof selectedResultView.win_rate === 'number'
+                ? `${selectedResultView.win_rate.toFixed(2)}%`
+                : '--'}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 text-sm font-semibold text-foreground">Parameter preset</div>
+          <div className="space-y-2">
+            {Object.entries(selectedResultView.inputs ?? {}).length === 0 ? (
+              <div className="text-xs text-muted-foreground">No parameter overrides in this result.</div>
+            ) : (
+              Object.entries(selectedResultView.inputs ?? {}).map(([key, value]) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs"
+                >
+                  <span className="text-muted-foreground">{key}</span>
+                  <span className="font-medium text-foreground">{String(value)}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => onSelectResult?.(selectedResult)}
+          >
+            Backtest selected result
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (!selectedStrategy || !selectedResultView) return
+              setCurrentStrategy(selectedStrategy)
+              setCode(selectedStrategy.code)
+              if (selectedResultView.symbol) setSymbol(selectedResultView.symbol)
+              if (selectedResultView.timeframe) setTimeframe(selectedResultView.timeframe)
+              setInputValues((selectedResultView.inputs as Record<string, unknown>) ?? {})
+              onOpenStudio?.()
+            }}
+          >
+            Open in Studio
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!selectedStrategy || !selectedResultView.symbol || !selectedResultView.timeframe) {
+                return
+              }
+              setBotDraft({
+                strategyId: selectedStrategy.id,
+                symbol: selectedResultView.symbol,
+                timeframe: selectedResultView.timeframe,
+                inputs: (selectedResultView.inputs as Record<string, unknown>) ?? {},
+              })
+              onCreateBot?.()
+            }}
+          >
+            Create bot from result
+          </Button>
+        </div>
+      </PanelContent>
+    </Panel>
+  ) : (
+    <Panel className="h-full">
+      <PanelHeader>
+        <PanelTitle>Selected result</PanelTitle>
+      </PanelHeader>
+      <PanelContent className="text-sm text-muted-foreground">
+        Run optimization to inspect a configuration here.
+      </PanelContent>
+    </Panel>
+  )
+
   const resultsNode =
     resultsPanel && resultsPortal ? createPortal(resultsPanel, resultsPortal) : resultsPanel
+  const detailNode = detailPortal ? createPortal(detailPanel, detailPortal) : detailPanel
   const historyNode = historyPortal ? createPortal(historyPanel, historyPortal) : historyPanel
 
   const content = (
-    <Panel
+      <Panel
       className={`overflow-hidden flex flex-col ${
         embedded ? 'h-full' : 'w-[90vw] max-w-5xl max-h-[90vh]'
       }`}
     >
-      <PanelHeader className="px-4 py-4">
-        <PanelTitle className="text-lg font-bold flex items-center gap-2">
-          Optimizer
-        </PanelTitle>
+      <PanelHeader className="px-5 py-5">
+        <div>
+          <div className="section-kicker">Optimization engine</div>
+          <PanelTitle className="mt-1 text-2xl font-semibold flex items-center gap-2">
+            Optimization Lab
+          </PanelTitle>
+          <div className="mt-2 text-sm text-muted-foreground">
+            Search profitable parameter regions, compare outputs and send winners back into review.
+          </div>
+        </div>
         {onClose && !embedded && (
           <IconButton icon={<X size={20} />} onClick={onClose} title="Close" />
         )}
@@ -982,7 +1180,7 @@ export default function GridOptimizer({
       <PanelContent className="flex-1 overflow-auto space-y-4">
         <Panel>
           <PanelContent className="space-y-2">
-            <div className="text-sm font-medium">Strategy</div>
+            <div className="text-sm font-semibold">Strategy source</div>
             {strategies.length === 0 ? (
               <div className="text-sm text-muted-foreground">
                 No saved strategies. Save one in the editor first.
@@ -1007,9 +1205,46 @@ export default function GridOptimizer({
         </Panel>
 
         <Panel>
+          <PanelContent className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="shell-panel-soft rounded-[20px] p-4">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                Strategy
+              </div>
+              <div className="mt-2 text-sm font-semibold text-foreground">
+                {selectedStrategy?.name ?? 'Not selected'}
+              </div>
+            </div>
+            <div className="shell-panel-soft rounded-[20px] p-4">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                Scope
+              </div>
+              <div className="mt-2 text-sm font-semibold text-foreground">
+                {selectedSymbols.length} symbols / {selectedTimeframes.length} timeframes
+              </div>
+            </div>
+            <div className="shell-panel-soft rounded-[20px] p-4">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                Parameters
+              </div>
+              <div className="mt-2 text-sm font-semibold text-foreground">
+                {Object.values(paramOverrides).filter((override) => override.enabled).length} active ranges
+              </div>
+            </div>
+            <div className="shell-panel-soft rounded-[20px] p-4">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                Date range
+              </div>
+              <div className="mt-2 text-sm font-semibold text-foreground">
+                {rangeFrom && rangeTo ? 'Custom' : 'Open range'}
+              </div>
+            </div>
+          </PanelContent>
+        </Panel>
+
+        <Panel>
           <PanelContent className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium block">Symbols</label>
+              <label className="block text-sm font-semibold">Symbols</label>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">
                   {selectedSymbols.length === 0 ? (
@@ -1037,19 +1272,19 @@ export default function GridOptimizer({
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium block">Timeframes</label>
+              <label className="block text-sm font-semibold">Timeframes</label>
               <div ref={timeframeMenuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setTimeframeMenuOpen((prev) => !prev)}
-                  className="flex h-9 w-full items-center justify-between rounded border border-border bg-secondary px-3 text-sm"
+                  className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 >
                   <span className="truncate">{timeframeSummary}</span>
                   <ChevronDown size={16} className="text-muted-foreground" />
                 </button>
                 {timeframeMenuOpen && (
-                  <div className="absolute z-20 mt-2 w-full rounded-md border border-border bg-[hsl(var(--panel-bg))] shadow-lg">
-                    <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border">
+                  <div className="shell-panel absolute z-20 mt-2 w-full rounded-[20px]">
+                    <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border/70">
                       <span>{selectedTimeframes.length} selected</span>
                       <div className="flex items-center gap-2">
                         <button
@@ -1075,7 +1310,7 @@ export default function GridOptimizer({
                           <label
                             key={tf}
                             className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer ${
-                              isSelected ? 'bg-secondary/60' : 'hover:bg-secondary/40'
+                              isSelected ? 'bg-primary/10' : 'hover:bg-secondary/30'
                             }`}
                           >
                             <input
@@ -1102,7 +1337,7 @@ export default function GridOptimizer({
         <Panel>
           <PanelContent className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium mb-2 block">From</label>
+              <label className="mb-2 block text-sm font-semibold">From</label>
               <DateTimePicker
                 value={rangeFrom}
                 onChange={setRangeFrom}
@@ -1110,7 +1345,7 @@ export default function GridOptimizer({
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-2 block">To</label>
+              <label className="mb-2 block text-sm font-semibold">To</label>
               <DateTimePicker
                 value={rangeTo}
                 onChange={setRangeTo}
@@ -1123,9 +1358,9 @@ export default function GridOptimizer({
           <Panel>
             <button
               onClick={() => setShowParams(!showParams)}
-              className="w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/50"
+              className="w-full flex items-center justify-between px-4 py-4 hover:bg-secondary/30"
             >
-              <span className="font-medium">
+              <span className="font-semibold">
                 Parameter Ranges {inputSchema.length > 0 && `(${inputSchema.length})`}
               </span>
               {isLoadingInputs ? (
@@ -1200,7 +1435,7 @@ export default function GridOptimizer({
             <PanelContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Mode:</label>
+                  <label className="text-sm font-semibold">Mode:</label>
                   <Select
                     value={execMode}
                     onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
@@ -1215,7 +1450,7 @@ export default function GridOptimizer({
                   </Select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Top K:</label>
+                  <label className="text-sm font-semibold">Top K:</label>
                   <Input
                     type="number"
                     value={topK}
@@ -1225,7 +1460,7 @@ export default function GridOptimizer({
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Sort by:</label>
+                  <label className="text-sm font-semibold">Sort by:</label>
                   <Select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
@@ -1250,7 +1485,7 @@ export default function GridOptimizer({
                   disabled={isRunning || !selectedStrategy}
                   variant="primary"
                   size="md"
-                  className="flex-1"
+                  className="flex-1 min-h-[44px]"
                 >
                   <Zap size={16} />
                   {isRunning ? 'Queued...' : 'Run Optimization'}
@@ -1266,15 +1501,23 @@ export default function GridOptimizer({
 
           {isRunning && (
             <Panel>
-              <PanelContent className="flex items-center gap-3">
-                <div className="flex-1 h-2 bg-secondary rounded overflow-hidden">
+              <PanelContent className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">Optimization run in progress</div>
+                    <div className="text-xs text-muted-foreground">
+                      {runStatus ? `Status: ${runStatus}` : 'Queued and waiting for updates'}
+                    </div>
+                  </div>
+                  <span className="surface-chip">
+                    <strong>{Math.round((runProgress ?? 0) * 100)}%</strong>
+                  </span>
+                </div>
+                <div className="h-2 flex-1 overflow-hidden rounded bg-secondary">
                   <div
                     className="h-2 bg-primary transition-all"
                     style={{ width: `${Math.round((runProgress ?? 0) * 100)}%` }}
                   />
-                </div>
-                <div className="text-xs text-muted-foreground w-12 text-right">
-                  {Math.round((runProgress ?? 0) * 100)}%
                 </div>
               </PanelContent>
             </Panel>
@@ -1286,7 +1529,35 @@ export default function GridOptimizer({
             </div>
           )}
 
+          {(results.length > 0 || totalConfigs > 0 || executionTime > 0) && (
+            <Panel>
+              <PanelContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="shell-panel-soft rounded-[20px] p-4">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Returned results
+                  </div>
+                  <div className="mt-2 text-lg font-semibold text-foreground">{results.length}</div>
+                </div>
+                <div className="shell-panel-soft rounded-[20px] p-4">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Total configs
+                  </div>
+                  <div className="mt-2 text-lg font-semibold text-foreground">{totalConfigs || '--'}</div>
+                </div>
+                <div className="shell-panel-soft rounded-[20px] p-4">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Execution time
+                  </div>
+                  <div className="mt-2 text-lg font-semibold text-foreground">
+                    {executionTime > 0 ? `${executionTime} ms` : '--'}
+                  </div>
+                </div>
+              </PanelContent>
+            </Panel>
+          )}
+
           {resultsNode}
+          {detailNode}
           {historyNode}
 
           <Modal

@@ -453,13 +453,13 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   )
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full overflow-hidden rounded-[28px] bg-[hsl(var(--chart-bg))]">
       {showToolbar && (
-        <div className="absolute left-3 top-2 z-30 flex items-center gap-2 rounded-md border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))]/90 px-2 py-1 shadow-lg">
+        <div className="shell-panel absolute left-4 top-4 z-30 flex items-center gap-2 rounded-2xl px-3 py-2">
           <button
             type="button"
             onClick={() => setShowSymbolModal(true)}
-            className="flex items-center gap-2 rounded px-2 py-1 text-xs font-medium text-foreground hover:bg-secondary/80"
+            className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary/80"
             aria-label="Select symbol"
           >
             <span>{symbol}</span>
@@ -484,7 +484,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       />
       {showStatusLine && (
         <div
-          className={`absolute left-3 ${showToolbar ? 'top-12' : 'top-2'} z-20 max-w-[70%] rounded-[6px] bg-background/80 px-2 py-1 text-[12px] text-foreground shadow-[0_6px_16px_hsl(var(--shadow)/0.35)]`}
+          className={`shell-panel-soft absolute left-4 ${showToolbar ? 'top-[76px]' : 'top-4'} z-20 max-w-[72%] rounded-2xl px-3 py-2 text-[12px] text-foreground`}
         >
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {effectiveStyleSettings.inputsInStatusLine &&

@@ -1,45 +1,56 @@
+import { FileText, Settings2, TerminalSquare, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, useRef, useCallback, useEffect } from 'react'
+import { cn } from '../../lib/cn'
 import ChartPanel from '../ChartPanel'
+import ConsolePanel from '../ConsolePanel'
 import EditorPanel from '../EditorPanel'
 import StrategyReportPanel from '../StrategyReportPanel'
-import ConsolePanel from '../ConsolePanel'
 import StrategySettingsPanel from '../StrategySettingsPanel'
-import { cn } from '../../lib/cn'
 
 type ResizeHandleProps = {
   direction: 'row' | 'col'
   onMouseDown: () => void
+  hidden?: boolean
 }
 
-const ResizeHandle = ({ direction, onMouseDown }: ResizeHandleProps) => (
+const ResizeHandle = ({ direction, onMouseDown, hidden = false }: ResizeHandleProps) => (
   <div
     className={cn(
-      direction === 'row' ? 'h-[3px] cursor-row-resize' : 'w-[3px] cursor-col-resize',
-      'bg-[hsl(var(--panel-border))] hover:bg-primary flex-shrink-0'
+      hidden && 'pointer-events-none opacity-0',
+      direction === 'row'
+        ? 'h-4 w-full cursor-row-resize items-center justify-center'
+        : 'flex h-full w-4 cursor-col-resize justify-center',
+      'group flex flex-shrink-0 transition-opacity'
     )}
-    onMouseDown={onMouseDown}
-  />
+    onMouseDown={hidden ? undefined : onMouseDown}
+  >
+    <div
+      className={cn(
+        direction === 'row' ? 'h-[3px] w-20' : 'h-24 w-[3px]',
+        'rounded-full bg-[hsl(var(--border))] transition-colors group-hover:bg-primary/80'
+      )}
+    />
+  </div>
 )
 
 export default function EditorWorkspace() {
-  const [editorWidth, setEditorWidth] = useState(420)
-  const [settingsWidth, setSettingsWidth] = useState(380)
+  const [editorWidth, setEditorWidth] = useState(560)
+  const [settingsWidth, setSettingsWidth] = useState(360)
   const [bottomHeight, setBottomHeight] = useState(() => {
-    if (typeof window === 'undefined') return 320
-    const base = Math.round((window.innerHeight - 44) / 3)
-    return Math.max(240, Math.min(600, base))
+    if (typeof window === 'undefined') return 300
+    const base = Math.round((window.innerHeight - 44) / 3.2)
+    return Math.max(220, Math.min(420, base))
   })
-  const [consoleHeight, setConsoleHeight] = useState(160)
+  const [dockTab, setDockTab] = useState<'report' | 'console'>('report')
+  const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(false)
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
-  const isDraggingConsole = useRef(false)
   const rafRef = useRef<number | null>(null)
   const pendingSizesRef = useRef<{
     editorWidth?: number
     settingsWidth?: number
     bottomHeight?: number
-    consoleHeight?: number
   }>({})
 
   const scheduleSizeUpdate = useCallback((updates: Partial<typeof pendingSizesRef.current>) => {
@@ -51,7 +62,6 @@ export default function EditorWorkspace() {
       if (pending.editorWidth !== undefined) setEditorWidth(pending.editorWidth)
       if (pending.settingsWidth !== undefined) setSettingsWidth(pending.settingsWidth)
       if (pending.bottomHeight !== undefined) setBottomHeight(pending.bottomHeight)
-      if (pending.consoleHeight !== undefined) setConsoleHeight(pending.consoleHeight)
       rafRef.current = null
     })
   }, [])
@@ -64,99 +74,135 @@ export default function EditorWorkspace() {
     }
   }, [])
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (isDraggingEditor.current) {
-      scheduleSizeUpdate({ editorWidth: Math.max(300, Math.min(600, e.clientX)) })
-    }
-    if (isDraggingSettings.current) {
-      const editorPanel = document.getElementById('editor-panel')
-      if (editorPanel) {
-        const editorRight = editorPanel.getBoundingClientRect().right + 3
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (isDraggingEditor.current) {
+        scheduleSizeUpdate({ editorWidth: Math.max(420, Math.min(760, e.clientX - 16)) })
+      }
+      if (isDraggingSettings.current) {
         scheduleSizeUpdate({
-          settingsWidth: Math.max(280, Math.min(450, e.clientX - editorRight)),
+          settingsWidth: Math.max(300, Math.min(420, window.innerWidth - e.clientX - 16)),
         })
       }
-    }
-    if (isDraggingBottom.current) {
-      const newHeight = window.innerHeight - e.clientY - 44
-      scheduleSizeUpdate({ bottomHeight: Math.max(240, Math.min(600, newHeight)) })
-    }
-    if (isDraggingConsole.current) {
-      const editorPanel = document.getElementById('editor-panel')
-      if (editorPanel) {
-        const newHeight = editorPanel.getBoundingClientRect().bottom - e.clientY
-        scheduleSizeUpdate({ consoleHeight: Math.max(100, Math.min(300, newHeight)) })
+      if (isDraggingBottom.current) {
+        const newHeight = window.innerHeight - e.clientY - 28
+        scheduleSizeUpdate({ bottomHeight: Math.max(220, Math.min(460, newHeight)) })
       }
-    }
-  }, [scheduleSizeUpdate])
+    },
+    [scheduleSizeUpdate]
+  )
 
   const handleMouseUp = useCallback(() => {
     isDraggingEditor.current = false
     isDraggingSettings.current = false
     isDraggingBottom.current = false
-    isDraggingConsole.current = false
     document.removeEventListener('mousemove', handleMouseMove)
     document.removeEventListener('mouseup', handleMouseUp)
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
   }, [handleMouseMove])
 
-  const startDrag = useCallback((type: 'editor' | 'settings' | 'bottom' | 'console') => {
-    if (type === 'editor') isDraggingEditor.current = true
-    if (type === 'settings') isDraggingSettings.current = true
-    if (type === 'bottom') isDraggingBottom.current = true
-    if (type === 'console') isDraggingConsole.current = true
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    document.body.style.cursor = type === 'bottom' || type === 'console' ? 'row-resize' : 'col-resize'
-    document.body.style.userSelect = 'none'
-  }, [handleMouseMove, handleMouseUp])
+  const startDrag = useCallback(
+    (type: 'editor' | 'settings' | 'bottom') => {
+      if (type === 'editor') isDraggingEditor.current = true
+      if (type === 'settings') isDraggingSettings.current = true
+      if (type === 'bottom') isDraggingBottom.current = true
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = type === 'bottom' ? 'row-resize' : 'col-resize'
+      document.body.style.userSelect = 'none'
+    },
+    [handleMouseMove, handleMouseUp]
+  )
 
   return (
-    <main className="flex-1 flex overflow-hidden bg-[hsl(var(--chart-bg))]">
-      {/* Left: Editor + Console */}
-      <div 
-        id="editor-panel"
-        style={{ width: editorWidth }} 
-        className="flex-shrink-0 flex flex-col bg-[hsl(var(--panel-bg))]"
-      >
-        {/* Pine Editor */}
-        <div className="flex-1 min-h-0 overflow-hidden">
-          <EditorPanel />
+    <main className="flex-1 overflow-hidden px-4 pb-4">
+      <div className="flex h-full flex-col overflow-hidden">
+        <div className="mb-3 flex items-center justify-between gap-3 px-1">
+          <div>
+            <div className="section-kicker">Workspace architecture</div>
+            <div className="mt-1 text-sm text-muted-foreground">
+              Main canvas for authoring and review, inspector on demand, dock for diagnostics and results.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsInspectorCollapsed((prev) => !prev)}
+            className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+          >
+            <Settings2 size={14} />
+            <span>{isInspectorCollapsed ? 'Show inspector' : 'Hide inspector'}</span>
+            {isInspectorCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+          </button>
         </div>
-        
-        <ResizeHandle direction="row" onMouseDown={() => startDrag('console')} />
-        
-        {/* Console at bottom of editor panel */}
-        <div style={{ height: consoleHeight }} className="flex-shrink-0 bg-[hsl(var(--panel-bg))]">
-          <ConsolePanel />
+
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <div style={{ width: editorWidth }} className="shell-panel flex flex-shrink-0 overflow-hidden rounded-[28px]">
+            <EditorPanel />
+          </div>
+
+          <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
+
+          <div className="shell-panel flex min-w-0 flex-1 overflow-hidden rounded-[28px]">
+            <ChartPanel showToolbar />
+          </div>
+
+          <ResizeHandle
+            direction="col"
+            onMouseDown={() => startDrag('settings')}
+            hidden={isInspectorCollapsed}
+          />
+
+          {!isInspectorCollapsed && (
+            <div
+              style={{ width: settingsWidth }}
+              className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]"
+            >
+              <StrategySettingsPanel />
+            </div>
+          )}
         </div>
-      </div>
 
-      <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
-
-      {/* Center: Strategy Settings Panel */}
-      <div
-        style={{ width: settingsWidth }}
-        className="flex-shrink-0 bg-[hsl(var(--panel-bg))] border-r border-[hsl(var(--panel-border))]"
-      >
-        <StrategySettingsPanel />
-      </div>
-
-      <ResizeHandle direction="col" onMouseDown={() => startDrag('settings')} />
-
-      {/* Right: Chart area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Chart */}
-        <div className="flex-1 min-h-0 bg-[hsl(var(--chart-bg))]">
-          <ChartPanel showToolbar />
-        </div>
-        
         <ResizeHandle direction="row" onMouseDown={() => startDrag('bottom')} />
-        
-        {/* Bottom: Strategy Report */}
-        <div style={{ height: bottomHeight }} className="flex-shrink-0 bg-[hsl(var(--panel-bg))]">
-          <StrategyReportPanel />
+
+        <div style={{ height: bottomHeight }} className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
+          <div className="flex items-center justify-between border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-3">
+            <div>
+              <div className="section-kicker">Bottom dock</div>
+              <div className="mt-1 text-sm text-muted-foreground">
+                Switch between execution report and compiler diagnostics without losing chart focus.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] p-1">
+              <button
+                type="button"
+                onClick={() => setDockTab('report')}
+                className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                  dockTab === 'report'
+                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <FileText size={14} />
+                <span>Report</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDockTab('console')}
+                className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                  dockTab === 'console'
+                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <TerminalSquare size={14} />
+                <span>Console</span>
+              </button>
+            </div>
+          </div>
+          <div className="h-[calc(100%-82px)] min-h-0">
+            {dockTab === 'report' ? <StrategyReportPanel /> : <ConsolePanel />}
+          </div>
         </div>
       </div>
     </main>

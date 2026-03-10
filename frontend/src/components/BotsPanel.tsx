@@ -13,6 +13,7 @@ import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
 import { useAppEventsStore } from '../store/appEventsStore'
+import { useBotDraftStore } from '../store/botDraftStore'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Select from './ui/Select'
@@ -36,7 +37,11 @@ const isBotStats = (value: unknown): value is BotStats => {
   )
 }
 
-export default function BotsPanel() {
+type BotsPanelProps = {
+  showDetails?: boolean
+}
+
+export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
   const [bots, setBots] = useState<BotResponse[]>([])
   const [strategies, setStrategies] = useState<StrategyResponse[]>([])
   const [symbols, setSymbols] = useState<string[]>([])
@@ -57,6 +62,10 @@ export default function BotsPanel() {
   const [isBotDetailsLoading, setIsBotDetailsLoading] = useState(false)
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
   const [isClosingPosition, setIsClosingPosition] = useState(false)
+  const { draft, clearDraft } = useBotDraftStore(
+    (state) => ({ draft: state.draft, clearDraft: state.clearDraft }),
+    shallow
+  )
   const { selectedBotId, setSelectedBotId } = useBotWorkspaceStore(
     (state) => ({
       selectedBotId: state.selectedBotId,
@@ -142,6 +151,12 @@ export default function BotsPanel() {
   }, [bots, selectedBotId, setSelectedBotId])
 
   useEffect(() => {
+    if (!selectedBotId && bots.length > 0) {
+      setSelectedBotId(bots[0].id)
+    }
+  }, [bots, selectedBotId, setSelectedBotId])
+
+  useEffect(() => {
     if (!lastBotUpdate) return
     setBots((prev) =>
       prev.map((bot) =>
@@ -179,6 +194,26 @@ export default function BotsPanel() {
     }
     loadInputs()
   }, [selectedStrategy])
+
+  useEffect(() => {
+    if (!draft || strategies.length === 0) return
+    if (draft.strategyId !== strategyId) {
+      setStrategyId(draft.strategyId)
+    }
+    if (draft.symbol !== symbol) {
+      setSymbol(draft.symbol)
+    }
+    if (draft.timeframe !== timeframe) {
+      setTimeframe(draft.timeframe)
+    }
+  }, [draft, strategies.length, strategyId, symbol, timeframe])
+
+  useEffect(() => {
+    if (!draft) return
+    if (selectedStrategy?.id !== draft.strategyId) return
+    setInputValues((prev) => ({ ...prev, ...draft.inputs }))
+    clearDraft()
+  }, [draft, selectedStrategy?.id, clearDraft])
 
   useEffect(() => {
     if (!selectedBotId) {
@@ -316,19 +351,28 @@ export default function BotsPanel() {
   )
 
   const handleSelectBot = (botId: string) => {
-    setSelectedBotId(selectedBotId === botId ? null : botId)
+    setSelectedBotId(botId)
   }
 
   return (
-    <aside className="h-full flex flex-col p-4 gap-4 overflow-y-auto">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">Bots</h2>
-          {isLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
+    <aside className="h-full flex flex-col gap-4 overflow-y-auto p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="section-kicker">Deployment center</div>
+          <h2 className="mt-1 text-2xl font-semibold text-foreground">Bots</h2>
+          <div className="mt-2 text-sm text-muted-foreground">
+            Create, start and supervise live strategy agents.
+          </div>
         </div>
-        <Button onClick={loadData} disabled={isLoading} variant="ghost" size="xs">
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="surface-chip">
+            <strong>{bots.length}</strong> active configs
+          </span>
+          {isLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
+          <Button onClick={loadData} disabled={isLoading} variant="ghost" size="xs">
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <Panel>
@@ -529,7 +573,12 @@ export default function BotsPanel() {
                 key={bot.id}
                 className={isSelected ? 'ring-1 ring-primary/40' : ''}
               >
-                <PanelContent className="flex items-center justify-between gap-3">
+                <PanelContent
+                  className={`flex cursor-pointer items-center justify-between gap-3 transition-colors ${
+                    isSelected ? 'bg-primary/5' : 'hover:bg-[hsl(var(--surface-soft)/0.22)]'
+                  }`}
+                  onClick={() => handleSelectBot(bot.id)}
+                >
                   <div>
                     <div className="text-sm font-medium">
                       {bot.symbol} - {bot.timeframe}
@@ -545,12 +594,17 @@ export default function BotsPanel() {
                       </div>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Button onClick={() => handleSelectBot(bot.id)} variant="secondary" size="xs">
-                      {isSelected ? 'Hide' : 'Details'}
-                    </Button>
+                  <div className="flex items-center gap-2">
+                    {isSelected && (
+                      <span className="surface-chip">
+                        <strong>Selected</strong>
+                      </span>
+                    )}
                     <Button
-                      onClick={() => handleStart(bot.id)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void handleStart(bot.id)
+                      }}
                       disabled={!canStart}
                       variant="outline"
                       size="xs"
@@ -560,7 +614,10 @@ export default function BotsPanel() {
                       Start
                     </Button>
                     <Button
-                      onClick={() => handleStop(bot.id)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        void handleStop(bot.id)
+                      }}
                       disabled={!canStop}
                       variant="outline"
                       size="xs"
@@ -577,7 +634,7 @@ export default function BotsPanel() {
         </PanelContent>
       </Panel>
 
-      {selectedBot && (
+      {showDetails && selectedBot && (
         <Panel>
           <PanelHeader className="flex items-center justify-between gap-3">
             <div>

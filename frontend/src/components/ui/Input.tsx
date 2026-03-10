@@ -10,13 +10,13 @@ type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
 }
 
 const variantStyles: Record<InputVariant, string> = {
-  default: 'bg-secondary',
-  surface: 'bg-background',
+  default: 'bg-[hsl(var(--surface-soft)/0.68)]',
+  surface: 'bg-background/60',
 }
 
 const sizeStyles: Record<InputSize, string> = {
-  sm: 'text-sm px-2 py-1',
-  md: 'text-sm px-3 py-2',
+  sm: 'px-3 py-2 text-sm',
+  md: 'px-3.5 py-2.5 text-sm',
 }
 
 export default function Input({
@@ -28,7 +28,7 @@ export default function Input({
   return (
     <input
       className={cn(
-        'w-full rounded border border-border outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        'w-full rounded-xl border border-border/85 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         variantStyles[variant],
         sizeStyles[size],
         className
