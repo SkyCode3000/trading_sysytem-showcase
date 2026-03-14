@@ -429,7 +429,7 @@ impl Default for PaperTradeSettings {
             maker_fee_bps: 10.0,
             taker_fee_bps: 10.0,
             slippage_bps: 0.0,
-            allow_short: false,
+            allow_short: true,
             fee_tiers: Vec::new(),
             fee_tier_window_days: 30,
         }
@@ -490,6 +490,7 @@ pub struct CacheConfig {
     pub symbol_meta_ttl_secs: u64,
     pub ohlcv_ttl_secs: u64,
     pub ticks_ttl_secs: u64,
+    pub backtest_ttl_secs: u64,
     pub cleanup_interval_secs: u64,
     pub local_max_entries: usize,
 }
@@ -501,6 +502,7 @@ impl Default for CacheConfig {
             symbol_meta_ttl_secs: 24 * 60 * 60,
             ohlcv_ttl_secs: 10,
             ticks_ttl_secs: 2,
+            backtest_ttl_secs: 30,
             cleanup_interval_secs: 300,
             local_max_entries: 10_000,
         }
@@ -528,6 +530,11 @@ impl CacheConfig {
         if let Ok(value) = env::var("PINE_CACHE_TICKS_TTL_SECS") {
             if let Ok(parsed) = value.parse::<u64>() {
                 config.ticks_ttl_secs = parsed;
+            }
+        }
+        if let Ok(value) = env::var("PINE_CACHE_BACKTEST_TTL_SECS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.backtest_ttl_secs = parsed;
             }
         }
         if let Ok(value) = env::var("PINE_CACHE_CLEANUP_INTERVAL_SECS") {

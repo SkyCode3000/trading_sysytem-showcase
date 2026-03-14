@@ -1,6 +1,11 @@
 //! Backtest endpoint
 
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::State,
+    http::{header::CONTENT_TYPE, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -195,7 +200,7 @@ impl StrategySettingsPatch {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct BacktestResponse {
     pub run_id: String,
     pub run_hash: String,
@@ -256,7 +261,7 @@ pub struct BacktestResponse {
     pub performance: Option<PerformanceResponse>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct MetricsResponse {
     pub net_profit: f64,
     pub net_profit_percent: f64,
@@ -271,7 +276,7 @@ pub struct MetricsResponse {
     pub max_drawdown_percent: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct TradeResponse {
     pub entry_bar: usize,
     pub entry_time: i64,
@@ -492,13 +497,35 @@ fn build_result_hash(
     hex::encode(hasher.finalize())
 }
 
+fn backtest_cache_key(run_hash: &str) -> String {
+    format!("backtest:{}", run_hash)
+}
+
+fn cache_backtest_response(state: AppState, run_hash: String, response: BacktestResponse) {
+    tokio::spawn(async move {
+        let ttl_secs = state.cache_config().backtest_ttl_secs;
+        if ttl_secs == 0 {
+            return;
+        }
+        match serde_json::to_value(&response) {
+            Ok(value) => {
+                state
+                    .cache()
+                    .set_json(&backtest_cache_key(&run_hash), &value, ttl_secs)
+                    .await;
+            }
+            Err(err) => debug_log(&format!("Backtest cache serialize skipped: {}", err)),
+        }
+    });
+}
+
 // ============ Handlers ============
 
 /// Run backtest
 pub async fn backtest(
     State(state): State<AppState>,
     Json(req): Json<BacktestRequest>,
-) -> Result<Json<BacktestResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
     debug_log("=== BACKTEST REQUEST ===");
     debug_log(&format!("IR ID: {}", req.ir_id));
     debug_log(&format!(
@@ -524,6 +551,24 @@ pub async fn backtest(
     if let Some(patch) = &req.strategy_settings {
         if let Some(settings) = program.metadata.strategy.as_mut() {
             patch.apply_to(settings);
+        }
+    }
+
+    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let run_id = Uuid::new_v4().to_string();
+    let run_hash = build_run_hash(&req, &program, &requested_engine);
+    let backtest_cache_ttl = state.cache_config().backtest_ttl_secs;
+    if !req.realtime && backtest_cache_ttl > 0 {
+        if let Some(mut cached) = state
+            .cache()
+            .get_json::<serde_json::Value>(&backtest_cache_key(&run_hash), backtest_cache_ttl)
+            .await
+        {
+            if let Some(obj) = cached.as_object_mut() {
+                obj.insert("run_id".to_string(), serde_json::Value::String(run_id.clone()));
+            }
+            debug_log("Backtest cache hit");
+            return Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response());
         }
     }
 
@@ -563,9 +608,6 @@ pub async fn backtest(
 
     debug_log(&format!("Fetched {} bars", bars.len()));
 
-    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
-    let run_id = Uuid::new_v4().to_string();
-    let run_hash = build_run_hash(&req, &program, &requested_engine);
     let engine_used = "cpu".to_string();
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
@@ -663,7 +705,7 @@ pub async fn backtest(
                         )),
                     });
 
-                    return Ok(Json(BacktestResponse {
+                    let response = BacktestResponse {
                         run_id,
                         run_hash,
                         result_hash,
@@ -699,7 +741,9 @@ pub async fn backtest(
                         alert_definitions: Vec::new(),
                         alert_conditions: Vec::new(),
                         performance,
-                    }));
+                    };
+                    cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
+                    return Ok(Json(response).into_response());
                 }
                 Err(err) => {
                     engine_fallback_reason = Some(err.to_string());
@@ -800,7 +844,7 @@ pub async fn backtest(
         &result.plot_definitions,
     ));
 
-    Ok(Json(BacktestResponse {
+    let response = BacktestResponse {
         run_id,
         run_hash,
         result_hash,
@@ -836,7 +880,9 @@ pub async fn backtest(
         alert_definitions: result.alert_definitions,
         alert_conditions: result.alert_conditions,
         performance,
-    }))
+    };
+    cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
+    Ok(Json(response).into_response())
 }
 
 #[cfg(test)]

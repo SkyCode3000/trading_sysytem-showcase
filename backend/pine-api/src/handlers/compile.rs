@@ -173,7 +173,9 @@ pub async fn compile_handler(
 ) -> Result<Json<CompileResponse>, (StatusCode, Json<ErrorResponse>)> {
     debug_log("=== COMPILE REQUEST ===");
     debug_log(&format!("Code length: {} chars", req.code.len()));
-    debug_log(&format!("Code:\n{}", req.code));
+    if let Some(source_path) = req.source_path.as_deref() {
+        debug_log(&format!("Source path: {}", source_path));
+    }
 
     let pine_version = match req.pine_version.as_deref() {
         Some("v6") => PineVersion::V6,

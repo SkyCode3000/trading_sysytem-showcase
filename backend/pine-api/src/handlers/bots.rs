@@ -769,6 +769,10 @@ pub async fn close_bot_position(
     } else {
         PaperSide::Buy
     };
+    state
+        .paper_trade()
+        .set_last_price(&bot.symbol, last_price)
+        .await;
     let order = state
         .paper_trade()
         .submit_order(PaperOrderRequest {
@@ -802,7 +806,7 @@ pub async fn close_bot_position(
             PaperMarketTick {
                 time: last_time,
                 price: last_price,
-                volume: 0.0,
+                volume: f64::INFINITY,
             },
         )
         .await;

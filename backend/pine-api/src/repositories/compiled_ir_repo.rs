@@ -34,6 +34,7 @@ pub struct CompiledIrUpsert {
     pub diagnostics: serde_json::Value,
 }
 
+#[derive(Clone)]
 pub struct CompiledIrRepository {
     pool: PgPool,
 }

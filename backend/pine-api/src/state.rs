@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
 use tracing::warn;
 
+use pine_compiler::CompilerConfig;
 use pine_compiler::CompilePerformance;
+use pine_ir::program::PineVersion;
 use pine_ir::{IrProgram, IrValue};
 use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
 use pine_runtime::interpreter::{Bar, Interpreter};
@@ -19,7 +21,10 @@ use pine_runtime::RealtimeSnapshot;
 use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
-use crate::config::{AppConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig};
+use crate::compiler_cache::compile_cached;
+use crate::config::{
+    AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
+};
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
@@ -152,6 +157,8 @@ struct AppStateInner {
     data_provider: DataProvider,
     /// Cache store
     cache: Arc<CacheStore>,
+    /// Cache configuration
+    cache_config: CacheConfig,
     /// Auth service
     auth: AuthService,
     /// Password hashing service
@@ -233,6 +240,7 @@ impl AppState {
                 market_tick_cache: RwLock::new(HashMap::new()),
                 data_provider,
                 cache: cache.clone(),
+                cache_config: config.cache.clone(),
                 auth,
                 passwords,
                 user_repo,
@@ -296,6 +304,8 @@ impl AppState {
                 }
             });
         }
+
+        warm_runtime_engine(&state).await;
 
         Ok(state)
     }
@@ -529,6 +539,11 @@ impl AppState {
         &self.inner.cache
     }
 
+    /// Cache configuration
+    pub fn cache_config(&self) -> &CacheConfig {
+        &self.inner.cache_config
+    }
+
     /// Get database
     pub fn db(&self) -> &Database {
         &self.inner.db
@@ -631,6 +646,61 @@ impl AppState {
         // Try to acquire read lock on cache
         let _cache = self.inner.ir_cache.read().await;
         true
+    }
+}
+
+const RUNTIME_WARMUP_CODE: &str = r#"//@version=5
+strategy("__warmup__", overlay=true)
+ma = ta.sma(close, 14)
+if ta.crossover(close, ma)
+    strategy.entry("L", strategy.long)
+if ta.crossunder(close, ma)
+    strategy.close("L")
+plot(close)
+"#;
+
+async fn warm_runtime_engine(state: &AppState) {
+    let compiler = state.compiler_config();
+    let config = CompilerConfig {
+        pine_version: PineVersion::V5,
+        strict_mode: compiler.strict_mode,
+        dynamic_requests: false,
+        max_lookback: compiler.max_lookback as u32,
+        library_paths: compiler.library_paths.clone(),
+        source_path: None,
+    };
+
+    let cached = match compile_cached(state, RUNTIME_WARMUP_CODE, &config).await {
+        Ok(cached) => cached,
+        Err(err) => {
+            warn!("Runtime warm-up compile failed: {}", err);
+            return;
+        }
+    };
+
+    let mut interpreter = Interpreter::new(cached.program);
+    let mut bars = Vec::with_capacity(256);
+    let mut price = 100.0;
+    for i in 0..256 {
+        let drift = ((i % 17) as f64 - 8.0) * 0.07;
+        let open = price;
+        let close = price + drift;
+        let high = open.max(close) + 0.12;
+        let low = open.min(close) - 0.12;
+        bars.push(Bar {
+            time: 1_700_000_000_000 + (i as i64) * 60_000,
+            open,
+            high,
+            low,
+            close,
+            close_time: None,
+            volume: 1_000.0 + i as f64,
+        });
+        price = close;
+    }
+
+    if let Err(err) = interpreter.run(&bars) {
+        warn!("Runtime warm-up execute failed: {}", err);
     }
 }
 

@@ -8,6 +8,7 @@ use chrono::Utc;
 use pine_compiler::CompilerConfig;
 use pine_ir::program::PineVersion;
 use pine_runtime::interpreter::{Bar, Interpreter};
+use pine_runtime::strategy::{OrderType as StrategyOrderType, PendingOrder, TradeDirection};
 use pine_runtime::syminfo::Syminfo;
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot, Mutex};
@@ -17,9 +18,10 @@ use crate::compiler_cache::compile_cached;
 use crate::data::SymbolMetadata;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paper_trade::{
-    PaperMarketTick, PaperOrder, PaperOrderRequest, PaperOrderType, PaperSide, PaperTimeInForce,
-    SymbolRules,
+    PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderRequest, PaperOrderStatus,
+    PaperOrderType, PaperSide, PaperTimeInForce, SymbolRules,
 };
+use crate::realtime_support::TickAggregator;
 use crate::repositories::{
     bot_repo::BotRepository, paper_repo::PaperRepository, strategy_repo::StrategyRepository,
 };
@@ -135,6 +137,19 @@ struct BotOrderMeta {
     price: Option<f64>,
 }
 
+#[derive(Debug, Clone)]
+struct PendingOrderBinding {
+    paper_order_id: String,
+    fingerprint: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BotExecutionMode {
+    BarClose,
+    Intrabar,
+    TickDriven,
+}
+
 #[derive(Debug, Default, Clone)]
 struct BotPositionState {
     qty: f64,
@@ -171,6 +186,89 @@ impl BotRuntimeStats {
             "last_update": if self.last_update == 0 { json!(null) } else { json!(self.last_update) },
         })
     }
+}
+
+fn parse_execution_mode(config: &serde_json::Value) -> BotExecutionMode {
+    match config
+        .get("execution_mode")
+        .and_then(|value| value.as_str())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("bar_close") | Some("bar-close") | Some("close") => BotExecutionMode::BarClose,
+        Some("tick_driven") | Some("tick-driven") | Some("tick") => {
+            BotExecutionMode::TickDriven
+        }
+        _ => BotExecutionMode::Intrabar,
+    }
+}
+
+fn is_active_order_status(status: PaperOrderStatus) -> bool {
+    matches!(
+        status,
+        PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+    )
+}
+
+fn pending_order_fingerprint(order: &PendingOrder) -> String {
+    let trailing = order
+        .trailing
+        .as_ref()
+        .map(|value| {
+            format!(
+                "{:.12}:{:.12}:{}:{:.12}:{:?}",
+                value.activation_price,
+                value.offset,
+                value.activated,
+                value.extreme,
+                value.position_direction
+            )
+        })
+        .unwrap_or_default();
+    let order_type = match &order.order_type {
+        StrategyOrderType::Market => "market".to_string(),
+        StrategyOrderType::Limit { price } => format!("limit:{price:.12}"),
+        StrategyOrderType::Stop { price } => format!("stop:{price:.12}"),
+        StrategyOrderType::StopLimit { stop, limit } => {
+            format!("stop_limit:{stop:.12}:{limit:.12}")
+        }
+    };
+    format!(
+        "{:?}|{order_type}|{:.12}|{}|{:?}|{}|{}|{}|{}",
+        order.direction,
+        order.qty,
+        order.from_entry,
+        order.oca_type,
+        order.immediate,
+        order.disable_alert,
+        order.oca_name.as_deref().unwrap_or(""),
+        trailing
+    )
+}
+
+fn map_pending_order(
+    order: &PendingOrder,
+) -> (PaperSide, PaperOrderType, Option<f64>, Option<f64>) {
+    let side = match order.direction {
+        TradeDirection::Long => PaperSide::Buy,
+        TradeDirection::Short => PaperSide::Sell,
+    };
+    match &order.order_type {
+        StrategyOrderType::Market => (side, PaperOrderType::Market, None, None),
+        StrategyOrderType::Limit { price } => (side, PaperOrderType::Limit, Some(*price), None),
+        StrategyOrderType::Stop { price } => (side, PaperOrderType::Stop, None, Some(*price)),
+        StrategyOrderType::StopLimit { stop, limit } => {
+            (side, PaperOrderType::StopLimit, Some(*limit), Some(*stop))
+        }
+    }
+}
+
+fn normalized_pending_order_qty(pending_order: &PendingOrder, position_qty: f64) -> f64 {
+    let mut qty = pending_order.qty.abs();
+    if !pending_order.from_entry.is_empty() {
+        qty = qty.min(position_qty.abs());
+    }
+    qty
 }
 
 fn emit_bot_update(
@@ -247,6 +345,7 @@ async fn run_bot_loop(
         .get("history_limit")
         .and_then(|v| v.as_u64())
         .unwrap_or(500) as u32;
+    let execution_mode = parse_execution_mode(&bot.config);
     let inputs = bot
         .config
         .get("inputs")
@@ -367,11 +466,75 @@ async fn run_bot_loop(
     }
     let _ = interpreter.run_realtime(&bars);
 
-    let mut open_ids = HashSet::new();
+    let startup_price = bars.last().map(|b| b.close).unwrap_or(0.0);
+    let startup_time = bars.last().map(|b| b.time).unwrap_or(0);
     let mut bot_orders: HashMap<String, BotOrderMeta> = HashMap::new();
     let mut bot_order_ids: HashSet<String> = HashSet::new();
+    let mut pending_order_bindings: HashMap<String, PendingOrderBinding> = HashMap::new();
     let mut position_state = BotPositionState::default();
     let mut stats = BotRuntimeStats::default();
+    if let Some(strategy_state) = interpreter.strategy_state().cloned() {
+        for trade in &strategy_state.open_trades {
+            let side = match trade.direction {
+                TradeDirection::Long => PaperSide::Buy,
+                TradeDirection::Short => PaperSide::Sell,
+            };
+            if let Some((order, update)) = execute_paper_trade(
+                &state,
+                &paper_repo,
+                owner_id,
+                &bot.symbol,
+                side,
+                trade.qty.abs(),
+                trade.entry_price,
+                trade.entry_time,
+            )
+            .await
+            {
+                record_bot_order(
+                    &bot_repo,
+                    bot_id,
+                    &order,
+                    run_id,
+                    &mut bot_orders,
+                    &mut bot_order_ids,
+                    &mut stats,
+                )
+                .await;
+                record_bot_updates(
+                    &bot_repo,
+                    bot_id,
+                    &update,
+                    run_id,
+                    &bot_order_ids,
+                    &mut bot_orders,
+                    &mut position_state,
+                    &mut stats,
+                    startup_price,
+                    startup_time,
+                )
+                .await;
+            }
+        }
+        sync_strategy_state(
+            &state,
+            &bot_repo,
+            &paper_repo,
+            &strategy_state.pending_orders,
+            bot_id,
+            &bot.symbol,
+            owner_id,
+            run_id,
+            &mut bot_orders,
+            &mut bot_order_ids,
+            &mut pending_order_bindings,
+            &mut position_state,
+            &mut stats,
+            startup_price,
+            startup_time,
+        )
+        .await;
+    }
     let mut last_bar_time = bars.last().map(|b| b.time).unwrap_or(0);
     let _ = bot_repo.update_status(bot_id, owner_id, "running").await;
     emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
@@ -387,6 +550,22 @@ async fn run_bot_loop(
 
     let mut interval = tokio::time::interval(Duration::from_millis(poll_interval_ms));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut tick_rx = state.subscribe_market_ticks(&bot.symbol).await;
+    let mut tick_aggregator = TickAggregator::new(&bot.timeframe).ok();
+    if let (Some(aggregator), Some(last_bar)) = (tick_aggregator.as_mut(), bars.last()) {
+        aggregator.seed_with_bar(Bar {
+            time: last_bar.time,
+            open: last_bar.open,
+            high: last_bar.high,
+            low: last_bar.low,
+            close: last_bar.close,
+            close_time: last_bar.close_time,
+            volume: last_bar.volume,
+        });
+    }
+    let mut last_tick_time: Option<i64> = None;
+    let mut last_tick_signature: Option<String> = None;
+    let mut last_strategy_tick_signature: Option<String> = None;
 
     loop {
         tokio::select! {
@@ -426,159 +605,410 @@ async fn run_bot_loop(
                 }
                 continue;
             }
-            _ = interval.tick() => {}
-        }
+            recv = tick_rx.recv() => {
+                let Ok(tick) = recv else {
+                    continue;
+                };
+                match last_tick_time {
+                    None => {
+                        last_tick_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                    }
+                    Some(last_time) if tick.time > last_time => {
+                        last_tick_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
+                    }
+                    Some(last_time) if tick.time < last_time => continue,
+                    Some(_) => {
+                        let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                        if Some(signature.clone()) == last_tick_signature {
+                            continue;
+                        }
+                        last_tick_signature = Some(signature);
+                    }
+                }
+                last_tick_time = Some(tick.time);
+                let tick_signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
+                let strategy_tick_signature = match execution_mode {
+                    BotExecutionMode::BarClose => None,
+                    BotExecutionMode::Intrabar => Some(format!("{}:{}", tick.time, tick.price)),
+                    BotExecutionMode::TickDriven => Some(tick_signature.clone()),
+                };
 
-        let latest = match state
-            .data_provider()
-            .get_ohlcv(&bot.symbol, &bot.timeframe, None, None, Some(2))
-            .await
-        {
-            Ok(mut bars) => {
-                bars.sort_by_key(|b| b.time);
-                bars
-            }
-            Err(_) => continue,
-        };
-        let Some(last_bar) = latest.last() else {
-            continue;
-        };
-        let is_new_bar = last_bar.time > last_bar_time;
-        if is_new_bar {
-            last_bar_time = last_bar.time;
-        }
-        let bar = Bar {
-            time: last_bar.time,
-            open: last_bar.open,
-            high: last_bar.high,
-            low: last_bar.low,
-            close: last_bar.close,
-            close_time: last_bar.close_time,
-            volume: last_bar.volume,
-        };
-        let _ = interpreter.process_realtime_bar(bar, is_new_bar, false);
+                let Some(aggregator) = tick_aggregator.as_mut() else {
+                    continue;
+                };
+                let aggregation = match aggregator.update_tick(tick.time, tick.price, tick.volume) {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                };
 
-        let Some(strategy_state) = interpreter.strategy_state().cloned() else {
-            continue;
-        };
-        let current_open: HashSet<String> = strategy_state
-            .open_trades
-            .iter()
-            .map(|t| t.entry_id.clone())
-            .collect();
-
-        for trade in &strategy_state.open_trades {
-            if !open_ids.contains(&trade.entry_id) {
-                if trade.qty > 0.0 {
-                    if let Some((order, update)) = execute_paper_trade(
-                        &state,
-                        &paper_repo,
-                        owner_id,
-                        &bot.symbol,
-                        PaperSide::Buy,
-                        trade.qty,
-                        trade.entry_price,
-                        last_bar.time,
-                    )
-                    .await
-                    {
-                        record_bot_order(
+                if let Some(mut confirmed) = aggregation.confirmed_bar {
+                    confirmed.close_time = aggregation.confirmed_close_time;
+                    let confirmed_time = confirmed
+                        .close_time
+                        .or(aggregation.confirmed_close_time)
+                        .unwrap_or(confirmed.time);
+                    let confirmed_price = confirmed.close;
+                    interpreter.set_realtime_bar_close_time(aggregation.confirmed_close_time);
+                    let _ = interpreter.process_realtime_bar(confirmed, false, true);
+                    if let Some(strategy_state) = interpreter.strategy_state().cloned() {
+                        sync_strategy_state(
+                            &state,
                             &bot_repo,
+                            &paper_repo,
+                            &strategy_state.pending_orders,
                             bot_id,
-                            &order,
+                            &bot.symbol,
+                            owner_id,
+                            run_id,
+                            &mut bot_orders,
+                        &mut bot_order_ids,
+                        &mut pending_order_bindings,
+                        &mut position_state,
+                        &mut stats,
+                        confirmed_price,
+                            confirmed_time,
+                        )
+                        .await;
+                    }
+                    last_bar_time = last_bar_time.max(confirmed_time);
+                }
+
+                let should_process_current_bar = match execution_mode {
+                    BotExecutionMode::BarClose => aggregation.is_confirmed,
+                    BotExecutionMode::Intrabar | BotExecutionMode::TickDriven => {
+                        if let Some(signature) = strategy_tick_signature {
+                            if Some(signature.clone()) == last_strategy_tick_signature {
+                                false
+                            } else {
+                                last_strategy_tick_signature = Some(signature);
+                                true
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                };
+                if should_process_current_bar {
+                    let mut bar = aggregation.bar;
+                    if aggregation.is_confirmed {
+                        let close_time = aggregation.bar_close_time.or(Some(tick.time));
+                        bar.close_time = close_time;
+                        interpreter.set_realtime_bar_close_time(close_time);
+                    } else {
+                        interpreter.set_realtime_bar_close_time(None);
+                    }
+                    let _ = interpreter.process_realtime_bar(
+                        bar.clone(),
+                        aggregation.is_new_bar,
+                        aggregation.is_confirmed,
+                    );
+                    if let Some(strategy_state) = interpreter.strategy_state().cloned() {
+                        sync_strategy_state(
+                            &state,
+                            &bot_repo,
+                            &paper_repo,
+                            &strategy_state.pending_orders,
+                            bot_id,
+                            &bot.symbol,
+                            owner_id,
                             run_id,
                             &mut bot_orders,
                             &mut bot_order_ids,
-                            &mut stats,
-                        )
-                        .await;
-                        record_bot_updates(
-                            &bot_repo,
-                            bot_id,
-                            &update,
-                            run_id,
-                            &bot_order_ids,
-                            &mut bot_orders,
+                            &mut pending_order_bindings,
                             &mut position_state,
                             &mut stats,
-                            last_bar.close,
-                            last_bar.time,
+                            bar.close,
+                            bar.close_time.unwrap_or(tick.time),
                         )
                         .await;
-                        if let Some(run_id) = run_id {
-                            let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
-                            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
-                        }
                     }
+                    last_bar_time = last_bar_time.max(bar.time);
                 }
-            }
-        }
 
-        for closed_id in open_ids
-            .difference(&current_open)
-            .cloned()
-            .collect::<Vec<_>>()
-        {
-            if let Some(trade) = strategy_state
-                .trades
-                .iter()
-                .find(|t| t.entry_id == closed_id)
-            {
-                if trade.qty > 0.0 {
-                    if let Some((order, update)) = execute_paper_trade(
-                        &state,
-                        &paper_repo,
-                        owner_id,
+                let update = state
+                    .paper_trade()
+                    .process_tick(
                         &bot.symbol,
-                        PaperSide::Sell,
-                        trade.qty,
-                        trade.exit_price,
-                        trade.exit_time,
+                        PaperMarketTick {
+                            time: tick.time,
+                            price: tick.price,
+                            volume: tick.volume,
+                        },
                     )
-                    .await
-                    {
-                        record_bot_order(
-                            &bot_repo,
-                            bot_id,
-                            &order,
-                            run_id,
-                            &mut bot_orders,
-                            &mut bot_order_ids,
-                            &mut stats,
-                        )
-                        .await;
-                        record_bot_updates(
-                            &bot_repo,
-                            bot_id,
-                            &update,
-                            run_id,
-                            &bot_order_ids,
-                            &mut bot_orders,
-                            &mut position_state,
-                            &mut stats,
-                            last_bar.close,
-                            last_bar.time,
-                        )
-                        .await;
-                        if let Some(run_id) = run_id {
-                            let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
-                            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
-                        }
-                    }
+                    .await;
+                let _ = paper_repo.upsert_positions(owner_id, &update.positions).await;
+                let _ = paper_repo.insert_fills(owner_id, &update.fills).await;
+                let _ = paper_repo.upsert_orders(owner_id, &update.orders).await;
+                record_bot_updates(
+                    &bot_repo,
+                    bot_id,
+                    &update,
+                    run_id,
+                    &bot_order_ids,
+                    &mut bot_orders,
+                    &mut position_state,
+                    &mut stats,
+                    tick.price,
+                    tick.time,
+                )
+                .await;
+                if let Some(run_id) = run_id {
+                    let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
                 }
+                emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
+                continue;
             }
-        }
-
-        open_ids = current_open;
-
-        stats.unrealized_pnl = compute_unrealized(&position_state, last_bar.close);
-        stats.last_price = last_bar.close;
-        stats.last_update = last_bar.time;
-        if let Some(run_id) = run_id {
-            let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
-            emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
+            _ = interval.tick() => continue
         }
     }
+    state.unsubscribe_market_ticks(&bot.symbol).await;
+}
+
+async fn sync_strategy_state(
+    state: &AppState,
+    bot_repo: &BotRepository,
+    paper_repo: &PaperRepository,
+    pending_orders: &[PendingOrder],
+    bot_id: Uuid,
+    bot_symbol: &str,
+    owner_id: Uuid,
+    run_id: Option<Uuid>,
+    bot_orders: &mut HashMap<String, BotOrderMeta>,
+    bot_order_ids: &mut HashSet<String>,
+    pending_order_bindings: &mut HashMap<String, PendingOrderBinding>,
+    position_state: &mut BotPositionState,
+    stats: &mut BotRuntimeStats,
+    last_price: f64,
+    last_time: i64,
+) {
+    let account_id = owner_id.to_string();
+    let known_orders = state.paper_trade().list_orders(Some(&account_id)).await;
+    let mut known_by_id = known_orders
+        .into_iter()
+        .map(|order| (order.id.clone(), order))
+        .collect::<HashMap<_, _>>();
+    let current_pending_ids = pending_orders
+        .iter()
+        .map(|order| order.id.clone())
+        .collect::<HashSet<_>>();
+
+    let stale_ids = pending_order_bindings
+        .keys()
+        .filter(|order_id| !current_pending_ids.contains(*order_id))
+        .cloned()
+        .collect::<Vec<_>>();
+    for strategy_order_id in stale_ids {
+        if let Some(binding) = pending_order_bindings.remove(&strategy_order_id) {
+            if let Some(existing) = known_by_id.get(&binding.paper_order_id) {
+                if is_active_order_status(existing.status) {
+                    cancel_pending_paper_order(
+                        state,
+                        bot_repo,
+                        paper_repo,
+                        bot_id,
+                        owner_id,
+                        run_id,
+                        &binding.paper_order_id,
+                        bot_order_ids,
+                        bot_orders,
+                        position_state,
+                        stats,
+                        last_price,
+                        last_time,
+                    )
+                    .await;
+                }
+            }
+        }
+    }
+
+    for pending_order in pending_orders {
+        let fingerprint = pending_order_fingerprint(pending_order);
+        let mut needs_submit = true;
+        if let Some(binding) = pending_order_bindings.get(&pending_order.id) {
+            if binding.fingerprint == fingerprint {
+                needs_submit = false;
+            } else {
+                if let Some(existing) = known_by_id.get(&binding.paper_order_id) {
+                    if is_active_order_status(existing.status) {
+                        cancel_pending_paper_order(
+                            state,
+                            bot_repo,
+                            paper_repo,
+                            bot_id,
+                            owner_id,
+                            run_id,
+                            &binding.paper_order_id,
+                            bot_order_ids,
+                            bot_orders,
+                            position_state,
+                            stats,
+                            last_price,
+                            last_time,
+                        )
+                        .await;
+                    }
+                }
+                pending_order_bindings.remove(&pending_order.id);
+            }
+        }
+        if !needs_submit {
+            continue;
+        }
+        if let Some(order) = submit_pending_paper_order(
+            state,
+            paper_repo,
+            owner_id,
+            bot_symbol,
+            pending_order,
+            position_state,
+            last_price,
+        )
+        .await
+        {
+            known_by_id.insert(order.id.clone(), order.clone());
+            record_bot_order(
+                bot_repo,
+                bot_id,
+                &order,
+                run_id,
+                bot_orders,
+                bot_order_ids,
+                stats,
+            )
+            .await;
+            pending_order_bindings.insert(
+                pending_order.id.clone(),
+                PendingOrderBinding {
+                    paper_order_id: order.id.clone(),
+                    fingerprint,
+                },
+            );
+        }
+    }
+
+    stats.unrealized_pnl = compute_unrealized(position_state, last_price);
+    stats.last_price = last_price;
+    stats.last_update = last_time;
+}
+
+async fn submit_pending_paper_order(
+    state: &AppState,
+    paper_repo: &PaperRepository,
+    user_id: Uuid,
+    symbol: &str,
+    pending_order: &PendingOrder,
+    position_state: &BotPositionState,
+    last_price: f64,
+) -> Option<PaperOrder> {
+    if pending_order.qty <= 0.0 {
+        return None;
+    }
+    let mut account_currency = "USDT".to_string();
+    if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
+        if let Some(currency) = meta.currency.as_ref() {
+            if !currency.trim().is_empty() {
+                account_currency = currency.clone();
+            }
+        }
+        let rules = SymbolRules {
+            mintick: meta.mintick,
+            min_qty: meta.min_qty,
+            max_qty: meta.max_qty,
+            qty_step: meta.qty_step,
+            min_notional: meta.min_notional,
+        };
+        let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
+    };
+    let account_id = user_id.to_string();
+    let _ = state
+        .paper_trade()
+        .ensure_account(&account_id, &account_currency)
+        .await;
+    state.paper_trade().set_last_price(symbol, last_price).await;
+    let (side, order_type, price, stop_price) = map_pending_order(pending_order);
+    let mut qty = normalized_pending_order_qty(pending_order, position_state.qty);
+    if pending_order.from_entry.is_empty() && order_type == PaperOrderType::Market {
+        qty = state
+            .paper_trade()
+            .clamp_market_order_qty(&account_id, symbol, side, qty)
+            .await;
+    };
+    if qty <= 0.0 {
+        return None;
+    }
+    let order = state
+        .paper_trade()
+        .submit_order(PaperOrderRequest {
+            account_id: account_id.clone(),
+            symbol: symbol.to_string(),
+            side,
+            order_type,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty,
+            price,
+            stop_price,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+    let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;
+    Some(order)
+}
+
+async fn cancel_pending_paper_order(
+    state: &AppState,
+    bot_repo: &BotRepository,
+    paper_repo: &PaperRepository,
+    bot_id: Uuid,
+    owner_id: Uuid,
+    run_id: Option<Uuid>,
+    order_id: &str,
+    bot_order_ids: &HashSet<String>,
+    bot_orders: &mut HashMap<String, BotOrderMeta>,
+    position_state: &mut BotPositionState,
+    stats: &mut BotRuntimeStats,
+    last_price: f64,
+    last_time: i64,
+) {
+    let Some(order) = state.paper_trade().cancel_order(order_id).await else {
+        return;
+    };
+    let _ = paper_repo.upsert_orders(owner_id, &[order.clone()]).await;
+    record_bot_updates(
+        bot_repo,
+        bot_id,
+        &PaperMarketUpdate {
+            fills: Vec::new(),
+            orders: vec![order.clone()],
+            positions: Vec::new(),
+            accounts: Vec::new(),
+        },
+        run_id,
+        bot_order_ids,
+        bot_orders,
+        position_state,
+        stats,
+        last_price,
+        last_time,
+    )
+    .await;
+    log_bot_event(
+        bot_repo,
+        bot_id,
+        run_id,
+        "info",
+        "order_canceled",
+        json!({
+            "order_id": order.id,
+            "side": format!("{:?}", order.side).to_lowercase(),
+            "status": format!("{:?}", order.status).to_lowercase(),
+            "reason": "strategy_sync",
+        }),
+    )
+    .await;
 }
 
 fn merge_metadata(
@@ -633,10 +1063,19 @@ async fn execute_paper_trade(
         .paper_trade()
         .ensure_account(&user_id.to_string(), &account_currency)
         .await;
+    let account_id = user_id.to_string();
+    state.paper_trade().set_last_price(symbol, price).await;
+    let qty = state
+        .paper_trade()
+        .clamp_market_order_qty(&account_id, symbol, side, qty)
+        .await;
+    if qty <= 0.0 {
+        return None;
+    }
     let order = state
         .paper_trade()
         .submit_order(PaperOrderRequest {
-            account_id: user_id.to_string(),
+            account_id,
             symbol: symbol.to_string(),
             side,
             order_type: PaperOrderType::Market,
@@ -657,7 +1096,7 @@ async fn execute_paper_trade(
             PaperMarketTick {
                 time,
                 price,
-                volume: 0.0,
+                volume: f64::INFINITY,
             },
         )
         .await;
@@ -1085,6 +1524,10 @@ async fn close_bot_position_runtime(
     } else {
         PaperSide::Buy
     };
+    state
+        .paper_trade()
+        .set_last_price(&bot.symbol, last_price)
+        .await;
     let order = state
         .paper_trade()
         .submit_order(PaperOrderRequest {
@@ -1113,7 +1556,7 @@ async fn close_bot_position_runtime(
             PaperMarketTick {
                 time: last_time,
                 price: last_price,
-                volume: 0.0,
+                volume: f64::INFINITY,
             },
         )
         .await;
@@ -1180,4 +1623,41 @@ async fn close_bot_position_runtime(
         order: updated_order,
         fills,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_pending_order(order_type: StrategyOrderType, from_entry: &str, qty: f64) -> PendingOrder {
+        PendingOrder {
+            id: "o".to_string(),
+            direction: TradeDirection::Short,
+            qty,
+            qty_value: qty,
+            qty_type: pine_ir::program::QtyType::Contracts,
+            order_type,
+            placed_bar: 1,
+            from_entry: from_entry.to_string(),
+            oca_name: None,
+            oca_type: pine_runtime::strategy::OcaType::None,
+            comment: None,
+            alert_message: None,
+            disable_alert: false,
+            immediate: false,
+            trailing: None,
+        }
+    }
+
+    #[test]
+    fn exit_order_qty_is_clamped_to_open_position() {
+        let order = sample_pending_order(StrategyOrderType::Stop { price: 10.0 }, "L", 1.0);
+        assert!((normalized_pending_order_qty(&order, 0.99999) - 0.99999).abs() < 1e-12);
+    }
+
+    #[test]
+    fn trailing_exit_qty_is_clamped_to_open_position() {
+        let order = sample_pending_order(StrategyOrderType::Stop { price: 10.0 }, "L", 2.0);
+        assert!((normalized_pending_order_qty(&order, 0.59776) - 0.59776).abs() < 1e-12);
+    }
 }

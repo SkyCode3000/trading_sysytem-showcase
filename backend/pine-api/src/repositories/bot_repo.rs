@@ -1,6 +1,6 @@
 //! Bot repository
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use serde_json::Value;
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
@@ -322,7 +322,7 @@ impl BotRepository {
             .bind(fill.price)
             .bind(fill.qty)
             .bind(fill.commission)
-            .bind(fill.timestamp)
+            .bind(to_ts(fill.timestamp))
             .execute(&self.pool)
             .await?;
         }
@@ -526,4 +526,10 @@ fn row_to_log(row: sqlx::postgres::PgRow) -> Result<BotLogRecord, sqlx::Error> {
         context: row.get("context"),
         created_at: row.get("created_at"),
     })
+}
+
+fn to_ts(value_ms: i64) -> chrono::DateTime<Utc> {
+    Utc.timestamp_millis_opt(value_ms)
+        .single()
+        .unwrap_or_else(Utc::now)
 }
