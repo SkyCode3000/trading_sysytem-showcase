@@ -8,7 +8,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 use uuid::Uuid;
 
 use pine_runtime::interpreter::{Bar, Interpreter};
@@ -23,6 +23,7 @@ use crate::data::{BarData, SymbolMetadata};
 use crate::error::ApiError;
 use crate::performance::{
     compile_performance_response, runtime_performance_response, PerformanceResponse,
+    PerformanceStageResponse,
 };
 use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::AppState;
@@ -75,7 +76,7 @@ pub struct TimeRange {
     pub to: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ExecutionModel {
     #[serde(default)]
     pub fill: Option<String>,
@@ -469,6 +470,19 @@ fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: 
             hasher.update(canonical_json(&value).as_bytes());
         }
     }
+    if let Some(exec) = &req.execution_model {
+        if let Ok(value) = serde_json::to_value(exec) {
+            hasher.update(canonical_json(&value).as_bytes());
+        }
+    }
+    if let Some(offset) = req.bar_index_offset {
+        hasher.update(offset.to_le_bytes());
+    }
+    hasher.update(if req.realtime {
+        b"realtime".as_slice()
+    } else {
+        b"historical".as_slice()
+    });
     hex::encode(hasher.finalize())
 }
 
@@ -497,8 +511,63 @@ fn build_result_hash(
     hex::encode(hasher.finalize())
 }
 
+#[cfg(test)]
+mod run_hash_tests {
+    use super::{build_run_hash, BacktestRequest, ExecutionModel, TimeRange};
+    use pine_ir::program::{IrProgram, PineVersion};
+
+    fn sample_program() -> IrProgram {
+        let mut program = IrProgram::new(PineVersion::V5);
+        program.ir_version = "test-ir".to_string();
+        program.builtins_version = "test-builtins".to_string();
+        program
+    }
+
+    fn sample_request() -> BacktestRequest {
+        BacktestRequest {
+            ir_id: "ir-1".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "5".to_string(),
+            range: Some(TimeRange { from: 1, to: 2 }),
+            bars: None,
+            bar_index_offset: None,
+            engine: Some("cpu".to_string()),
+            inputs: None,
+            strategy_settings: None,
+            execution_model: None,
+            realtime: false,
+        }
+    }
+
+    #[test]
+    fn run_hash_changes_when_execution_model_changes() {
+        let program = sample_program();
+        let base = sample_request();
+        let with_fee = BacktestRequest {
+            execution_model: Some(ExecutionModel {
+                fill: None,
+                slippage_bps: None,
+                fee_bps: Some(1.0),
+            }),
+            ..sample_request()
+        };
+
+        let base_hash = build_run_hash(&base, &program, "cpu");
+        let fee_hash = build_run_hash(&with_fee, &program, "cpu");
+
+        assert_ne!(base_hash, fee_hash);
+    }
+}
+
 fn backtest_cache_key(run_hash: &str) -> String {
     format!("backtest:{}", run_hash)
+}
+
+fn elapsed_stage(name: &str, started_at: Instant) -> PerformanceStageResponse {
+    PerformanceStageResponse {
+        name: name.to_string(),
+        duration_ms: started_at.elapsed().as_secs_f64() * 1000.0,
+    }
 }
 
 fn cache_backtest_response(state: AppState, run_hash: String, response: BacktestResponse) {
@@ -533,6 +602,9 @@ pub async fn backtest(
         req.symbol, req.timeframe
     ));
 
+    let mut api_stages = Vec::new();
+
+    let stage_started = Instant::now();
     let mut program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
         debug_log("ERROR: IR not found in cache!");
         error_response_with_code(
@@ -542,6 +614,7 @@ pub async fn backtest(
             ErrorMetadata::default(),
         )
     })?;
+    api_stages.push(elapsed_stage("ir_load", stage_started));
 
     debug_log(&format!(
         "Program loaded: {} instructions",
@@ -554,10 +627,13 @@ pub async fn backtest(
         }
     }
 
+    let stage_started = Instant::now();
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
     let run_id = Uuid::new_v4().to_string();
     let run_hash = build_run_hash(&req, &program, &requested_engine);
+    api_stages.push(elapsed_stage("request_prep", stage_started));
     let backtest_cache_ttl = state.cache_config().backtest_ttl_secs;
+    let stage_started = Instant::now();
     if !req.realtime && backtest_cache_ttl > 0 {
         if let Some(mut cached) = state
             .cache()
@@ -571,7 +647,9 @@ pub async fn backtest(
             return Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response());
         }
     }
+    api_stages.push(elapsed_stage("cache_lookup", stage_started));
 
+    let stage_started = Instant::now();
     let mut bars = if let Some(custom) = req.bars.as_ref() {
         custom
             .iter()
@@ -601,16 +679,20 @@ pub async fn backtest(
                 error_response(ApiError::from(e))
             })?
     };
+    api_stages.push(elapsed_stage("bars_load", stage_started));
 
+    let stage_started = Instant::now();
     if !bars.is_empty() {
         bars.sort_by_key(|bar| bar.time);
     }
+    api_stages.push(elapsed_stage("bars_sort", stage_started));
 
     debug_log(&format!("Fetched {} bars", bars.len()));
 
     let engine_used = "cpu".to_string();
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
+    let stage_started = Instant::now();
     let metadata = state
         .data_provider()
         .get_symbol_metadata(&req.symbol)
@@ -628,6 +710,7 @@ pub async fn backtest(
     };
     let syminfo = build_syminfo(&req.symbol, &req.timeframe, merged_metadata.as_ref());
     let mintick = syminfo.resolve_mintick();
+    api_stages.push(elapsed_stage("metadata", stage_started));
 
     if requested_engine == "gpu" || requested_engine == "cuda" || requested_engine == "auto" {
         engine_attempted = Some("cuda".to_string());
@@ -686,15 +769,10 @@ pub async fn backtest(
                             id: t.entry_id,
                         })
                         .collect::<Vec<_>>();
-                    let result_hash = Some(build_result_hash(
-                        metrics.as_ref(),
-                        &trades,
-                        &cuda_result.equity_curve,
-                        &cuda_result.plots,
-                        &cuda_result.plot_colors,
-                        &cuda_result.plot_definitions,
-                    ));
+                    let result_hash = None;
+                    let stage_started = Instant::now();
                     let compile_perf = state.get_compile_perf(&req.ir_id).await;
+                    api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
                     let performance = Some(PerformanceResponse {
                         compile: compile_perf
                             .as_ref()
@@ -702,6 +780,7 @@ pub async fn backtest(
                         runtime: Some(runtime_performance_response(
                             &cuda_result.performance,
                             Some(cuda_result.performance.bars_out),
+                            api_stages.clone(),
                         )),
                     });
 
@@ -752,23 +831,43 @@ pub async fn backtest(
         }
     }
 
+    let pine_version = format!("{:?}", program.pine_version);
+    let ir_version = program.ir_version.clone();
+    let builtins_version = program.builtins_version.clone();
+    let input_values = req.inputs.as_ref().and_then(|v| v.as_object()).map(|inputs| {
+        program
+            .inputs
+            .iter()
+            .filter_map(|input| {
+                inputs.get(&input.id).and_then(|val| {
+                    json_to_ir_value(input.param_type, val).map(|ir_val| (input.id.clone(), ir_val))
+                })
+            })
+            .collect::<Vec<_>>()
+    });
+
+    let stage_started = Instant::now();
     debug_log("Starting interpreter...");
-    let mut interpreter = Interpreter::new(program.clone());
+    let mut interpreter = Interpreter::new(program);
+    api_stages.push(elapsed_stage("interpreter_new", stage_started));
+
+    let stage_started = Instant::now();
     interpreter.set_data_provider(Arc::new(RuntimeDataProvider::new(
         state.data_provider().clone(),
     )));
+    api_stages.push(elapsed_stage("interpreter_provider", stage_started));
+
+    let stage_started = Instant::now();
     interpreter.set_syminfo(syminfo.clone());
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
     }
+    api_stages.push(elapsed_stage("interpreter_syminfo", stage_started));
 
-    if let Some(inputs) = req.inputs.as_ref().and_then(|v| v.as_object()) {
-        for input in &program.inputs {
-            if let Some(val) = inputs.get(&input.id) {
-                if let Some(ir_val) = json_to_ir_value(input.param_type, val) {
-                    interpreter.set_input(&input.id, ir_val);
-                }
-            }
+    let stage_started = Instant::now();
+    if let Some(input_values) = input_values {
+        for (input_id, ir_val) in input_values {
+            interpreter.set_input(&input_id, ir_val);
         }
     }
 
@@ -783,7 +882,9 @@ pub async fn backtest(
             }
         }
     }
+    api_stages.push(elapsed_stage("input_and_exec_config", stage_started));
 
+    let stage_started = Instant::now();
     let result = if req.realtime {
         interpreter.run_realtime(&bars)
     } else {
@@ -793,19 +894,13 @@ pub async fn backtest(
         debug_log(&format!("EXECUTION ERROR: {}", e));
         error_response(ApiError::from(e))
     })?;
+    api_stages.push(elapsed_stage("interpreter_run", stage_started));
 
     debug_log(&format!("Trades count: {}", result.trades.len()));
 
+    let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
-    let performance = Some(PerformanceResponse {
-        compile: compile_perf
-            .as_ref()
-            .map(|perf| compile_performance_response(perf, false)),
-        runtime: Some(runtime_performance_response(
-            &result.performance,
-            Some(result.performance.bars_out),
-        )),
-    });
+    api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
     let metrics = result.metrics.map(|m| MetricsResponse {
         net_profit: m.net_profit,
         net_profit_percent: m.net_profit_percent,
@@ -835,14 +930,19 @@ pub async fn backtest(
             id: t.entry_id.clone(),
         })
         .collect::<Vec<_>>();
-    let result_hash = Some(build_result_hash(
-        metrics.as_ref(),
-        &trades,
-        &result.equity_curve,
-        &result.plots,
-        &result.plot_colors,
-        &result.plot_definitions,
-    ));
+    let result_hash = None;
+    api_stages.push(elapsed_stage("result_projection", stage_started));
+
+    let performance = Some(PerformanceResponse {
+        compile: compile_perf
+            .as_ref()
+            .map(|perf| compile_performance_response(perf, false)),
+        runtime: Some(runtime_performance_response(
+            &result.performance,
+            Some(result.performance.bars_out),
+            api_stages,
+        )),
+    });
 
     let response = BacktestResponse {
         run_id,
@@ -850,9 +950,9 @@ pub async fn backtest(
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: "1.0.0".to_string(),
-        pine_version: format!("{:?}", program.pine_version),
-        ir_version: program.ir_version,
-        builtins_version: program.builtins_version,
+        pine_version,
+        ir_version,
+        builtins_version,
         engine_used,
         syminfo,
         engine_attempted,

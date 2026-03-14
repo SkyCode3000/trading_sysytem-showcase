@@ -46,6 +46,23 @@ pub struct RuntimePerformanceResponse {
     pub plot_ms: f64,
     pub equity_ms: f64,
     pub finalize_ms: f64,
+    pub table_builtin_ms: f64,
+    pub request_lower_tf_ms: f64,
+    pub instr_load_ms: f64,
+    pub instr_load_const_ms: f64,
+    pub instr_load_ohlcv_ms: f64,
+    pub instr_load_var_ms: f64,
+    pub instr_load_var_to_reg_ms: f64,
+    pub instr_load_reg_to_var_ms: f64,
+    pub instr_load_reg_move_ms: f64,
+    pub instr_load_index_ms: f64,
+    pub instr_arithmetic_ms: f64,
+    pub instr_comparison_ms: f64,
+    pub instr_logical_ms: f64,
+    pub instr_control_ms: f64,
+    pub instr_call_ms: f64,
+    pub instr_strategy_ms: f64,
+    pub instr_misc_ms: f64,
     pub bars_in: usize,
     pub bars_out: usize,
     pub bars: usize,
@@ -53,6 +70,9 @@ pub struct RuntimePerformanceResponse {
     pub is_realtime: bool,
     pub avg_bar_ms: f64,
     pub bars_per_sec: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub api_stages: Vec<PerformanceStageResponse>,
+    pub api_overhead_ms: f64,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -91,6 +111,7 @@ pub fn compile_performance_response(
 pub fn runtime_performance_response(
     perf: &ExecutionPerformance,
     processed_total: Option<usize>,
+    api_stages: Vec<PerformanceStageResponse>,
 ) -> RuntimePerformanceResponse {
     let total_ms = duration_to_ms(perf.total);
     let bars = perf.bars_out;
@@ -105,6 +126,7 @@ pub fn runtime_performance_response(
     } else {
         0.0
     };
+    let api_overhead_ms = api_stages.iter().map(|stage| stage.duration_ms).sum();
     RuntimePerformanceResponse {
         total_ms,
         setup_ms: duration_to_ms(perf.setup),
@@ -114,6 +136,23 @@ pub fn runtime_performance_response(
         plot_ms: duration_to_ms(perf.plot_collect),
         equity_ms: duration_to_ms(perf.equity_calc),
         finalize_ms: duration_to_ms(perf.finalize),
+        table_builtin_ms: duration_to_ms(perf.table_builtin),
+        request_lower_tf_ms: duration_to_ms(perf.request_lower_tf),
+        instr_load_ms: duration_to_ms(perf.instr_load),
+        instr_load_const_ms: duration_to_ms(perf.instr_load_const),
+        instr_load_ohlcv_ms: duration_to_ms(perf.instr_load_ohlcv),
+        instr_load_var_ms: duration_to_ms(perf.instr_load_var),
+        instr_load_var_to_reg_ms: duration_to_ms(perf.instr_load_var_to_reg),
+        instr_load_reg_to_var_ms: duration_to_ms(perf.instr_load_reg_to_var),
+        instr_load_reg_move_ms: duration_to_ms(perf.instr_load_reg_move),
+        instr_load_index_ms: duration_to_ms(perf.instr_load_index),
+        instr_arithmetic_ms: duration_to_ms(perf.instr_arithmetic),
+        instr_comparison_ms: duration_to_ms(perf.instr_comparison),
+        instr_logical_ms: duration_to_ms(perf.instr_logical),
+        instr_control_ms: duration_to_ms(perf.instr_control),
+        instr_call_ms: duration_to_ms(perf.instr_call),
+        instr_strategy_ms: duration_to_ms(perf.instr_strategy),
+        instr_misc_ms: duration_to_ms(perf.instr_misc),
         bars_in: perf.bars_in,
         bars_out: perf.bars_out,
         bars,
@@ -121,5 +160,7 @@ pub fn runtime_performance_response(
         is_realtime: perf.is_realtime,
         avg_bar_ms,
         bars_per_sec,
+        api_stages,
+        api_overhead_ms,
     }
 }

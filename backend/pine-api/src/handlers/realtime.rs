@@ -928,6 +928,7 @@ fn update_runtime_performance(
     session.runtime_performance = Some(runtime_performance_response(
         perf,
         Some(session.processed_bars_total),
+        Vec::new(),
     ));
 }
 
@@ -1228,6 +1229,7 @@ pub async fn realtime_start(
         runtime_performance = Some(runtime_performance_response(
             &execution.performance,
             Some(processed_bars_total),
+            Vec::new(),
         ));
     }
 
