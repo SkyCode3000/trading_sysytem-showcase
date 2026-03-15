@@ -2,8 +2,11 @@ import {
   BarSeries,
   CandlestickSeries,
   HistogramSeries,
+  type ISeriesMarkersPluginApi,
   LineSeries,
   type IChartApi,
+  type IPriceLine,
+  type Time,
 } from 'lightweight-charts'
 import type { ScriptMetadata } from '../../lib/api'
 import { TV_THEME } from '../../chart/theme'
@@ -25,6 +28,8 @@ import {
   HistogramBarsView,
   type HistogramSeriesOptions,
 } from './customSeries'
+import { PlotMarkersPrimitive } from './markers'
+import { PaneObjectsPrimitive } from './objects'
 import type { SafeResult } from './safeResult'
 import type { PlotStyle as PlotStyleOverride } from '../../store/appStore'
 import {
@@ -53,6 +58,53 @@ export type ChartStructure = {
   plotBars: Map<string, AnySeriesApi>
   plotCandles: Map<string, AnySeriesApi>
   fillSeries: Map<string, AnySeriesApi>
+  mainPaneObjectsPrimitive: PaneObjectsPrimitive | null
+  indicatorPaneObjectsPrimitive: PaneObjectsPrimitive | null
+  indicatorPaneObjectsSeries: AnySeriesApi | null
+  tradeMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
+  tradeMarkersSource: SafeResult['trades'] | null
+  tradeMarkersVisible: boolean
+  tradeMarkersShowQuantity: boolean
+  hlinePriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
+  hlineSource: SafeResult['hlines'] | null
+  hlineVisible: boolean
+  hlineShowLabels: boolean
+  candleBarsSource: readonly unknown[] | null
+  candleBarcolorsSource: readonly unknown[] | null
+  candleShowIndicator: boolean
+  volumeBarsSource: readonly unknown[] | null
+  plotSeriesDataRefs: Map<
+    string,
+    {
+      bars: readonly unknown[] | null
+      values: readonly unknown[] | null
+      colors: readonly unknown[] | null
+      plot: unknown
+      visible: boolean
+      colorKey: string
+      markerShape: string | null
+    }
+  >
+  plotMarkerPrimitives: Map<string, PlotMarkersPrimitive>
+  fillSeriesDataRefs: Map<
+    string,
+    {
+      bars: readonly unknown[] | null
+      plot1: unknown
+      plot2: unknown
+      values1: readonly unknown[] | null
+      values2: readonly unknown[] | null
+      visible: boolean
+    }
+  >
+  candleSeriesOptionsKey: string | null
+  volumeSeriesOptionsKey: string | null
+  plotSeriesOptionKeys: Map<string, string>
+  plotBarsOptionKeys: Map<string, string>
+  plotCandlesOptionKeys: Map<string, string>
+  fillSeriesOptionKeys: Map<string, string>
+  plotBarsDataRefs: Map<string, { bars: readonly unknown[] | null; plot: unknown; visible: boolean }>
+  plotCandlesDataRefs: Map<string, { bars: readonly unknown[] | null; plot: unknown; visible: boolean }>
 }
 
 type BuildChartStructureInput = {
@@ -279,6 +331,32 @@ export const buildChartStructure = ({
       plotBars,
       plotCandles,
       fillSeries,
+      mainPaneObjectsPrimitive: null,
+      indicatorPaneObjectsPrimitive: null,
+      indicatorPaneObjectsSeries: null,
+      tradeMarkersPrimitive: null,
+      tradeMarkersSource: null,
+      tradeMarkersVisible: false,
+      tradeMarkersShowQuantity: false,
+      hlinePriceLines: [],
+      hlineSource: null,
+      hlineVisible: false,
+      hlineShowLabels: false,
+      candleBarsSource: null,
+      candleBarcolorsSource: null,
+      candleShowIndicator: true,
+      volumeBarsSource: null,
+      plotSeriesDataRefs: new Map(),
+      plotMarkerPrimitives: new Map(),
+      fillSeriesDataRefs: new Map(),
+      candleSeriesOptionsKey: null,
+      volumeSeriesOptionsKey: null,
+      plotSeriesOptionKeys: new Map(),
+      plotBarsOptionKeys: new Map(),
+      plotCandlesOptionKeys: new Map(),
+      fillSeriesOptionKeys: new Map(),
+      plotBarsDataRefs: new Map(),
+      plotCandlesDataRefs: new Map(),
     },
     series,
   }

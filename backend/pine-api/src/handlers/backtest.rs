@@ -53,6 +53,14 @@ pub struct BacktestRequest {
     pub execution_model: Option<ExecutionModel>,
     #[serde(default)]
     pub realtime: bool,
+    #[serde(default)]
+    pub output: Option<BacktestOutputOptions>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone, Default)]
+pub struct BacktestOutputOptions {
+    #[serde(default)]
+    pub include_alerts: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -601,6 +609,11 @@ pub async fn backtest(
         "Symbol: {}, Timeframe: {}",
         req.symbol, req.timeframe
     ));
+    let include_alerts = req
+        .output
+        .as_ref()
+        .map(|options| options.include_alerts)
+        .unwrap_or(true);
 
     let mut api_stages = Vec::new();
 
@@ -976,9 +989,21 @@ pub async fn backtest(
         tables: result.tables,
         polylines: result.polylines,
         linefills: result.linefills,
-        alerts: result.alerts,
-        alert_definitions: result.alert_definitions,
-        alert_conditions: result.alert_conditions,
+        alerts: if include_alerts {
+            result.alerts
+        } else {
+            Vec::new()
+        },
+        alert_definitions: if include_alerts {
+            result.alert_definitions
+        } else {
+            Vec::new()
+        },
+        alert_conditions: if include_alerts {
+            result.alert_conditions
+        } else {
+            Vec::new()
+        },
         performance,
     };
     cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());

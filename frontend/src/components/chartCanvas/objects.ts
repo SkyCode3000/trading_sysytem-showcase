@@ -35,6 +35,7 @@ import {
 } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
 import type { AnySeriesApi } from './seriesTypes'
+import { recordChartPerf } from './perf'
 
 type RenderBgRect = { x: number; width: number; color: string }
 
@@ -63,6 +64,8 @@ type RenderLabel = {
   pointer: 'up' | 'down' | 'left' | 'right' | null
   paddingX: number
   paddingY: number
+  width: number
+  height: number
 }
 
 type RenderBox = {
@@ -104,6 +107,10 @@ type RenderTableCell = {
   row: number
   colSpan: number
   rowSpan: number
+  x: number
+  y: number
+  width: number
+  height: number
   text: string
   textColor: string
   font: string
@@ -123,7 +130,10 @@ type RenderTable = {
   borderWidth: number
   colWidths: number[]
   rowHeights: number[]
+  totalWidth: number
+  totalHeight: number
   cells: RenderTableCell[]
+  bitmap?: HTMLCanvasElement | OffscreenCanvas
 }
 
 type RenderData = {
@@ -135,6 +145,61 @@ type RenderData = {
   linefills: RenderLineFill[]
   tables: RenderTable[]
   barSpacing: number
+}
+
+type PreparedLine = {
+  source: LineObject
+  color: string
+  width: number
+  style: LineStyle
+  arrowStart: boolean
+  arrowEnd: boolean
+  xloc: 'bar_index' | 'bar_time'
+  extend: number
+}
+
+type PreparedLabel = {
+  source: LabelObject
+  text: string
+  bgColor: string
+  textColor: string
+  font: string
+  align: CanvasTextAlign
+  pointer: 'up' | 'down' | 'left' | 'right' | null
+  paddingX: number
+  paddingY: number
+  width: number
+  height: number
+  xloc: 'bar_index' | 'bar_time'
+  yloc: 'price' | 'abovebar' | 'belowbar'
+}
+
+type PreparedBox = {
+  source: BoxObject
+  fillColor?: string
+  borderColor?: string
+  borderWidth: number
+  borderStyle: LineStyle
+  xloc: 'bar_index' | 'bar_time'
+  extend: number
+  text?: {
+    text: string
+    color: string
+    font: string
+    align: CanvasTextAlign
+    baseline: CanvasTextBaseline
+    padding: number
+  }
+}
+
+type PreparedPolyline = {
+  source: PolylineObject
+  lineColor: string
+  lineWidth: number
+  lineStyle: LineStyle
+  fillColor?: string
+  closed: boolean
+  xloc: 'bar_index' | 'bar_time'
 }
 
 export type PaneObjectsInput = {
@@ -165,6 +230,15 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
     const row = Number(parts[1])
     if (!Number.isFinite(col) || !Number.isFinite(row)) return null
     return { col, row }
+  }
+
+  const colOffsets = new Array(columns).fill(0)
+  const rowOffsets = new Array(rows).fill(0)
+  for (let col = 1; col < columns; col += 1) {
+    colOffsets[col] = colOffsets[col - 1] + (colWidths[col - 1] || 0)
+  }
+  for (let row = 1; row < rows; row += 1) {
+    rowOffsets[row] = rowOffsets[row - 1] + (rowHeights[row - 1] || 0)
   }
 
   Object.entries(table.cells || {}).forEach(([key, cell]) => {
@@ -204,11 +278,23 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
     const textSize = sizeToPx(cell.text_size)
     const fontStyle = textFormatStyle(cell.text_formatting)
     const font = `${fontStyle} ${textSize}px ${TV_THEME_FONT}`
+    let cellWidth = 0
+    let cellHeight = 0
+    for (let c = 0; c < colSpan; c += 1) {
+      cellWidth += colWidths[col + c] || 0
+    }
+    for (let r = 0; r < rowSpan; r += 1) {
+      cellHeight += rowHeights[row + r] || 0
+    }
     cells.push({
       col,
       row,
       colSpan,
       rowSpan,
+      x: colOffsets[col] || 0,
+      y: rowOffsets[row] || 0,
+      width: cellWidth,
+      height: cellHeight,
       text: cell.text ?? '',
       textColor: colorFromRgba(cell.text_color) ?? TV_THEME.textStrong,
       font,
@@ -217,6 +303,84 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
       bgColor: colorFromRgba(cell.bgcolor),
     })
   })
+
+  const renderTableBitmap = () => {
+    const width = Math.max(1, Math.ceil(colWidths.reduce((sum, value) => sum + value, 0)))
+    const height = Math.max(1, Math.ceil(rowHeights.reduce((sum, value) => sum + value, 0)))
+    const canvas =
+      typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(width, height)
+        : typeof document !== 'undefined'
+          ? Object.assign(document.createElement('canvas'), { width, height })
+          : null
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return undefined
+
+    if (table.bgcolor !== null && table.bgcolor !== undefined) {
+      const fill = colorFromRgba(table.bgcolor)
+      if (fill) {
+        ctx.fillStyle = fill
+        ctx.fillRect(0, 0, width, height)
+      }
+    }
+
+    if (table.frame_color !== null && table.frame_color !== undefined && (table.frame_width ?? 0) > 0) {
+      const stroke = colorFromRgba(table.frame_color)
+      if (stroke) {
+        ctx.strokeStyle = stroke
+        ctx.lineWidth = Math.max(table.frame_width ?? 0, 0)
+        ctx.strokeRect(0, 0, width, height)
+      }
+    }
+
+    if (table.border_color !== null && table.border_color !== undefined && (table.border_width ?? 0) > 0) {
+      const stroke = colorFromRgba(table.border_color)
+      if (stroke) {
+        ctx.strokeStyle = stroke
+        ctx.lineWidth = Math.max(table.border_width ?? 0, 0)
+        let yCursor = 0
+        for (let row = 0; row < rows; row += 1) {
+          let xCursor = 0
+          for (let col = 0; col < columns; col += 1) {
+            const cellWidth = colWidths[col] || 0
+            const cellHeight = rowHeights[row] || 0
+            ctx.strokeRect(xCursor, yCursor, cellWidth, cellHeight)
+            xCursor += cellWidth
+          }
+          yCursor += rowHeights[row] || 0
+        }
+      }
+    }
+
+    for (const cell of cells) {
+      if (cell.bgColor) {
+        ctx.fillStyle = cell.bgColor
+        ctx.fillRect(cell.x, cell.y, cell.width, cell.height)
+      }
+      if (cell.text) {
+        ctx.fillStyle = cell.textColor
+        ctx.font = cell.font
+        ctx.textAlign = cell.align
+        ctx.textBaseline = cell.baseline
+        const padding = 6
+        const textX =
+          cell.align === 'left'
+            ? cell.x + padding
+            : cell.align === 'right'
+              ? cell.x + cell.width - padding
+              : cell.x + cell.width / 2
+        const textY =
+          cell.baseline === 'top'
+            ? cell.y + padding
+            : cell.baseline === 'bottom'
+              ? cell.y + cell.height - padding
+              : cell.y + cell.height / 2
+        ctx.fillText(cell.text, textX, textY)
+      }
+    }
+
+    return canvas
+  }
 
   return {
     position: table.position,
@@ -229,7 +393,10 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
     borderWidth: Math.max(table.border_width ?? 0, 0),
     colWidths,
     rowHeights,
+    totalWidth: colWidths.reduce((sum, value) => sum + value, 0),
+    totalHeight: rowHeights.reduce((sum, value) => sum + value, 0),
     cells,
+    bitmap: renderTableBitmap(),
   }
 }
 
@@ -286,10 +453,25 @@ export const hasPaneObjects = (input: PaneObjectsInput) =>
   input.linefills.length > 0 ||
   input.tables.length > 0
 
+const samePaneInputRefs = (prev: PaneObjectsInput, next: PaneObjectsInput) =>
+  prev.bars === next.bars &&
+  prev.barIndexOffset === next.barIndexOffset &&
+  prev.bgcolors === next.bgcolors &&
+  prev.lines === next.lines &&
+  prev.labels === next.labels &&
+  prev.boxes === next.boxes &&
+  prev.polylines === next.polylines &&
+  prev.linefills === next.linefills &&
+  prev.tables === next.tables
+
 class PaneObjectsRenderer implements IPrimitivePaneRenderer {
   constructor(private readonly getData: () => RenderData | null) {}
 
   drawBackground(target: CanvasRenderingTarget2D): void {
+    const drawStart =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : 0
     const data = this.getData()
     if (!data || data.bgRects.length === 0) return
 
@@ -302,28 +484,42 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
       }
       ctx.restore()
     })
+    if (drawStart > 0) {
+      recordChartPerf('objects_draw_background_ms', performance.now() - drawStart)
+    }
   }
 
   draw(target: CanvasRenderingTarget2D, utils?: DrawingUtils): void {
+    const drawStart =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : 0
     const data = this.getData()
     if (!data) return
 
     target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
       ctx.save()
-
       for (const fill of data.linefills) {
         if (fill.points1.length < 2 || fill.points2.length < 2) continue
         ctx.beginPath()
-        fill.points1.forEach((point, idx) => {
-          if (idx === 0) ctx.moveTo(point.x, point.y)
-          else ctx.lineTo(point.x, point.y)
-        })
-        for (let i = fill.points2.length - 1; i >= 0; i -= 1) {
-          const point = fill.points2[i]
-          ctx.lineTo(point.x, point.y)
+        if (fill.points1.length === 2 && fill.points2.length === 2) {
+          ctx.moveTo(fill.points1[0].x, fill.points1[0].y)
+          ctx.lineTo(fill.points1[1].x, fill.points1[1].y)
+          ctx.lineTo(fill.points2[1].x, fill.points2[1].y)
+          ctx.lineTo(fill.points2[0].x, fill.points2[0].y)
+          ctx.closePath()
+        } else {
+          fill.points1.forEach((point, idx) => {
+            if (idx === 0) ctx.moveTo(point.x, point.y)
+            else ctx.lineTo(point.x, point.y)
+          })
+          for (let i = fill.points2.length - 1; i >= 0; i -= 1) {
+            const point = fill.points2[i]
+            ctx.lineTo(point.x, point.y)
+          }
+          ctx.closePath()
         }
-        ctx.closePath()
         ctx.fillStyle = fill.color
         ctx.fill()
       }
@@ -423,10 +619,8 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
       for (const label of data.labels) {
         if (!label.text) continue
         ctx.font = label.font
-        const metrics = ctx.measureText(label.text)
-        const width = metrics.width + label.paddingX * 2
-        const height =
-          metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent + label.paddingY * 2
+        const width = label.width
+        const height = label.height
         let left = label.x - width / 2
         let top = label.y - height / 2
         if (label.pointer === 'up') {
@@ -497,53 +691,56 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
       }
 
       for (const table of data.tables) {
-        const totalWidth = table.colWidths.reduce((sum, value) => sum + value, 0)
-        const totalHeight = table.rowHeights.reduce((sum, value) => sum + value, 0)
         const margin = 12
         let originX = margin
         let originY = margin
         switch (table.position) {
           case 1:
-            originX = (mediaSize.width - totalWidth) / 2
+            originX = (mediaSize.width - table.totalWidth) / 2
             break
           case 2:
-            originX = mediaSize.width - totalWidth - margin
+            originX = mediaSize.width - table.totalWidth - margin
             break
           case 3:
-            originY = (mediaSize.height - totalHeight) / 2
+            originY = (mediaSize.height - table.totalHeight) / 2
             break
           case 4:
-            originX = (mediaSize.width - totalWidth) / 2
-            originY = (mediaSize.height - totalHeight) / 2
+            originX = (mediaSize.width - table.totalWidth) / 2
+            originY = (mediaSize.height - table.totalHeight) / 2
             break
           case 5:
-            originX = mediaSize.width - totalWidth - margin
-            originY = (mediaSize.height - totalHeight) / 2
+            originX = mediaSize.width - table.totalWidth - margin
+            originY = (mediaSize.height - table.totalHeight) / 2
             break
           case 6:
-            originY = mediaSize.height - totalHeight - margin
+            originY = mediaSize.height - table.totalHeight - margin
             break
           case 7:
-            originX = (mediaSize.width - totalWidth) / 2
-            originY = mediaSize.height - totalHeight - margin
+            originX = (mediaSize.width - table.totalWidth) / 2
+            originY = mediaSize.height - table.totalHeight - margin
             break
           case 8:
-            originX = mediaSize.width - totalWidth - margin
-            originY = mediaSize.height - totalHeight - margin
+            originX = mediaSize.width - table.totalWidth - margin
+            originY = mediaSize.height - table.totalHeight - margin
             break
           default:
             break
         }
 
+        if (table.bitmap) {
+          ctx.drawImage(table.bitmap as CanvasImageSource, originX, originY)
+          continue
+        }
+
         if (table.bgcolor) {
           ctx.fillStyle = table.bgcolor
-          ctx.fillRect(originX, originY, totalWidth, totalHeight)
+          ctx.fillRect(originX, originY, table.totalWidth, table.totalHeight)
         }
 
         if (table.frameColor && table.frameWidth > 0) {
           ctx.strokeStyle = table.frameColor
           ctx.lineWidth = table.frameWidth
-          ctx.strokeRect(originX, originY, totalWidth, totalHeight)
+          ctx.strokeRect(originX, originY, table.totalWidth, table.totalHeight)
         }
 
         let yCursor = originY
@@ -563,22 +760,10 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
         }
 
         for (const cell of table.cells) {
-          let cellX = originX
-          let cellY = originY
-          for (let col = 0; col < cell.col; col += 1) {
-            cellX += table.colWidths[col] || 0
-          }
-          for (let row = 0; row < cell.row; row += 1) {
-            cellY += table.rowHeights[row] || 0
-          }
-          let cellWidth = 0
-          let cellHeight = 0
-          for (let col = 0; col < cell.colSpan; col += 1) {
-            cellWidth += table.colWidths[cell.col + col] || 0
-          }
-          for (let row = 0; row < cell.rowSpan; row += 1) {
-            cellHeight += table.rowHeights[cell.row + row] || 0
-          }
+          const cellX = originX + cell.x
+          const cellY = originY + cell.y
+          const cellWidth = cell.width
+          const cellHeight = cell.height
           if (cell.bgColor) {
             ctx.fillStyle = cell.bgColor
             ctx.fillRect(cellX, cellY, cellWidth, cellHeight)
@@ -608,6 +793,9 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
 
       ctx.restore()
     })
+    if (drawStart > 0) {
+      recordChartPerf('objects_draw_ms', performance.now() - drawStart)
+    }
   }
 }
 
@@ -624,6 +812,20 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   private series: AnySeriesApi | null = null
   private requestUpdate?: () => void
   private renderData: RenderData | null = null
+  private cachedTimeIndexBars: PaneObjectsInput['bars'] | null = null
+  private cachedTimeIndex = new Map<number, number>()
+  private cachedTablesSource: TableObject[] | null = null
+  private cachedTables: RenderTable[] = []
+  private cachedPreparedLinesSource: LineObject[] | null = null
+  private cachedPreparedLines: PreparedLine[] = []
+  private cachedPreparedLabelsSource: LabelObject[] | null = null
+  private cachedPreparedLabels: PreparedLabel[] = []
+  private cachedPreparedBoxesSource: BoxObject[] | null = null
+  private cachedPreparedBoxes: PreparedBox[] = []
+  private cachedPreparedPolylinesSource: PolylineObject[] | null = null
+  private cachedPreparedPolylines: PreparedPolyline[] = []
+  private textMeasureCanvas: HTMLCanvasElement | OffscreenCanvas | null = null
+  private textMeasureContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
   private readonly renderer = new PaneObjectsRenderer(() => this.renderData)
   private readonly view = new PaneObjectsView(this.renderer)
 
@@ -651,12 +853,40 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   }
 
   setInput(input: PaneObjectsInput): void {
+    if (samePaneInputRefs(this.input, input)) return
     this.input = input
     this.recalculate()
     if (this.requestUpdate) this.requestUpdate()
   }
 
+  private measureText(font: string, text: string): { width: number; height: number } {
+    if (!this.textMeasureContext) {
+      const canvas =
+        typeof OffscreenCanvas !== 'undefined'
+          ? new OffscreenCanvas(1, 1)
+          : typeof document !== 'undefined'
+            ? document.createElement('canvas')
+            : null
+      this.textMeasureCanvas = canvas
+      this.textMeasureContext = canvas ? canvas.getContext('2d') : null
+    }
+    const ctx = this.textMeasureContext
+    if (!ctx) {
+      return { width: Math.max(12, text.length * 7), height: 16 }
+    }
+    ctx.font = font
+    const metrics = ctx.measureText(text)
+    return {
+      width: metrics.width,
+      height: metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent,
+    }
+  }
+
   private recalculate(): void {
+    const recalcStart =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : 0
     if (!this.chart || !this.series) {
       this.renderData = null
       return
@@ -668,10 +898,15 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const toCoord = (value: number | null) => (value === null ? null : Number(value))
     const leftX = visibleRange ? toCoord(timeScale.logicalToCoordinate(visibleRange.from)) : null
     const rightX = visibleRange ? toCoord(timeScale.logicalToCoordinate(visibleRange.to)) : null
-    const timeIndex = new Map<number, number>()
-    this.input.bars.forEach((bar, index) => {
-      timeIndex.set(bar.time, index)
-    })
+    if (this.cachedTimeIndexBars !== this.input.bars) {
+      const nextTimeIndex = new Map<number, number>()
+      this.input.bars.forEach((bar, index) => {
+        nextTimeIndex.set(bar.time, index)
+      })
+      this.cachedTimeIndex = nextTimeIndex
+      this.cachedTimeIndexBars = this.input.bars
+    }
+    const timeIndex = this.cachedTimeIndex
 
     const barIndexOffsetValue = Number.isFinite(this.input.barIndexOffset)
       ? (this.input.barIndexOffset as number)
@@ -714,9 +949,25 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       })
     })
 
+    if (this.cachedPreparedLinesSource !== this.input.lines) {
+      this.cachedPreparedLines = this.input.lines.map((line) => {
+        const arrows = resolveArrowStyle(line.style ?? 5)
+        return {
+          source: line,
+          color: colorFromRgba(line.color) ?? TV_THEME.textStrong,
+          width: Math.max(line.width ?? 1, 1),
+          style: resolveLineStyleCode(line.style),
+          arrowStart: arrows.start,
+          arrowEnd: arrows.end,
+        }
+      })
+      this.cachedPreparedLinesSource = this.input.lines
+    }
+
     const lines: RenderLine[] = []
     const lineMap = new Map<number, RenderLine>()
-    this.input.lines.forEach((line) => {
+    this.cachedPreparedLines.forEach((prepared) => {
+      const line = prepared.source
       const x1 = resolveX(line.x1, line.xloc)
       const x2 = resolveX(line.x2, line.xloc)
       const y1 = resolvePrice(line.y1)
@@ -741,25 +992,48 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         }
       }
 
-      const arrows = resolveArrowStyle(line.style ?? 5)
       const rendered: RenderLine = {
         id: line.id,
         x1: x1c,
         y1: y1c,
         x2: x2c,
         y2: y2c,
-        color: colorFromRgba(line.color) ?? TV_THEME.textStrong,
-        width: Math.max(line.width ?? 1, 1),
-        style: resolveLineStyleCode(line.style),
-        arrowStart: arrows.start,
-        arrowEnd: arrows.end,
+        color: prepared.color,
+        width: prepared.width,
+        style: prepared.style,
+        arrowStart: prepared.arrowStart,
+        arrowEnd: prepared.arrowEnd,
       }
       lines.push(rendered)
       lineMap.set(line.id, rendered)
     })
 
+    if (this.cachedPreparedLabelsSource !== this.input.labels) {
+    this.cachedPreparedLabels = this.input.labels.map((label) => {
+        const fontSize = sizeToPx(label.size)
+        const fontStyle = textFormatStyle(label.text_formatting)
+        const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
+        const measured = this.measureText(font, label.text ?? '')
+        return {
+          source: label,
+          text: label.text ?? '',
+          bgColor: colorFromRgba(label.color) ?? TV_THEME.up,
+          textColor: colorFromRgba(label.textcolor) ?? TV_THEME.textStrong,
+          font,
+          align: textAlignFromCode(label.textalign),
+          pointer: resolveLabelPointer(label.style),
+          paddingX: 6,
+          paddingY: 4,
+          width: measured.width + 12,
+          height: measured.height + 8,
+        }
+      })
+      this.cachedPreparedLabelsSource = this.input.labels
+    }
+
     const labels: RenderLabel[] = []
-    this.input.labels.forEach((label) => {
+    this.cachedPreparedLabels.forEach((prepared) => {
+      const label = prepared.source
       const x = resolveX(label.x, label.xloc)
       if (x === null) return
       let yValue = label.y
@@ -774,26 +1048,52 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       const y = resolvePrice(yValue)
       if (y === null) return
 
-      const fontSize = sizeToPx(label.size)
-      const fontStyle = textFormatStyle(label.text_formatting)
-      const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
       labels.push({
         x,
         y,
-        text: label.text ?? '',
-        bgColor: colorFromRgba(label.color) ?? TV_THEME.up,
-        textColor: colorFromRgba(label.textcolor) ?? TV_THEME.textStrong,
-        font,
-        align: textAlignFromCode(label.textalign),
+        text: prepared.text,
+        bgColor: prepared.bgColor,
+        textColor: prepared.textColor,
+        font: prepared.font,
+        align: prepared.align,
         baseline: 'middle',
-        pointer: resolveLabelPointer(label.style),
-        paddingX: 6,
-        paddingY: 4,
+        pointer: prepared.pointer,
+        paddingX: prepared.paddingX,
+        paddingY: prepared.paddingY,
+        width: prepared.width,
+        height: prepared.height,
       })
     })
 
+    if (this.cachedPreparedBoxesSource !== this.input.boxes) {
+      this.cachedPreparedBoxes = this.input.boxes.map((box) => {
+        const textSize = sizeToPx(box.text_size)
+        const textStyle = textFormatStyle(box.text_formatting)
+        const font = `${textStyle} ${textSize}px ${TV_THEME_FONT}`
+        return {
+          source: box,
+          fillColor: colorFromRgba(box.bgcolor),
+          borderColor: colorFromRgba(box.border_color),
+          borderWidth: Math.max(box.border_width ?? 1, 0),
+          borderStyle: resolveLineStyleCode(box.border_style),
+          text: box.text
+            ? {
+                text: box.text,
+                color: colorFromRgba(box.text_color) ?? TV_THEME.textStrong,
+                font,
+                align: textAlignFromCode(box.text_halign),
+                baseline: textValignFromCode(box.text_valign),
+                padding: 6,
+              }
+            : undefined,
+        }
+      })
+      this.cachedPreparedBoxesSource = this.input.boxes
+    }
+
     const boxes: RenderBox[] = []
-    this.input.boxes.forEach((box) => {
+    this.cachedPreparedBoxes.forEach((prepared) => {
+      const box = prepared.source
       const x1 = resolveX(box.left, box.xloc)
       const x2 = resolveX(box.right, box.xloc)
       const y1 = resolvePrice(box.top)
@@ -808,33 +1108,34 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         if (extend === 2 || extend === 3) right = rightX
       }
 
-      const textSize = sizeToPx(box.text_size)
-      const textStyle = textFormatStyle(box.text_formatting)
-      const font = `${textStyle} ${textSize}px ${TV_THEME_FONT}`
       boxes.push({
         x1: left,
         y1,
         x2: right,
         y2,
-        fillColor: colorFromRgba(box.bgcolor),
-        borderColor: colorFromRgba(box.border_color),
-        borderWidth: Math.max(box.border_width ?? 1, 0),
-        borderStyle: resolveLineStyleCode(box.border_style),
-        text: box.text
-          ? {
-              text: box.text,
-              color: colorFromRgba(box.text_color) ?? TV_THEME.textStrong,
-              font,
-              align: textAlignFromCode(box.text_halign),
-              baseline: textValignFromCode(box.text_valign),
-              padding: 6,
-            }
-          : undefined,
+        fillColor: prepared.fillColor,
+        borderColor: prepared.borderColor,
+        borderWidth: prepared.borderWidth,
+        borderStyle: prepared.borderStyle,
+        text: prepared.text,
       })
     })
 
+    if (this.cachedPreparedPolylinesSource !== this.input.polylines) {
+      this.cachedPreparedPolylines = this.input.polylines.map((poly) => ({
+        source: poly,
+        lineColor: colorFromRgba(poly.line_color) ?? TV_THEME.textStrong,
+        lineWidth: Math.max(poly.line_width ?? 1, 1),
+        lineStyle: resolveLineStyleCode(poly.line_style),
+        fillColor: colorFromRgba(poly.fill_color),
+        closed: poly.closed,
+      }))
+      this.cachedPreparedPolylinesSource = this.input.polylines
+    }
+
     const polylines: RenderPolyline[] = []
-    this.input.polylines.forEach((poly) => {
+    this.cachedPreparedPolylines.forEach((prepared) => {
+      const poly = prepared.source
       const points: { x: number; y: number }[] = []
       poly.points.forEach((point) => {
         const xValue = resolveXloc(poly.xloc) === 'bar_time' ? point.time : point.index
@@ -847,11 +1148,11 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       if (points.length < 2) return
       polylines.push({
         points,
-        lineColor: colorFromRgba(poly.line_color) ?? TV_THEME.textStrong,
-        lineWidth: Math.max(poly.line_width ?? 1, 1),
-        lineStyle: resolveLineStyleCode(poly.line_style),
-        fillColor: colorFromRgba(poly.fill_color),
-        closed: poly.closed,
+        lineColor: prepared.lineColor,
+        lineWidth: prepared.lineWidth,
+        lineStyle: prepared.lineStyle,
+        fillColor: prepared.fillColor,
+        closed: prepared.closed,
       })
     })
 
@@ -873,7 +1174,14 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       })
     })
 
-    const tables: RenderTable[] = this.input.tables.map((table) => computeTableLayout(table))
+    const tables: RenderTable[] =
+      this.cachedTablesSource === this.input.tables
+        ? this.cachedTables
+        : this.input.tables.map((table) => computeTableLayout(table))
+    if (this.cachedTablesSource !== this.input.tables) {
+      this.cachedTablesSource = this.input.tables
+      this.cachedTables = tables
+    }
 
     this.renderData = {
       bgRects,
@@ -884,6 +1192,9 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       linefills,
       tables,
       barSpacing,
+    }
+    if (recalcStart > 0) {
+      recordChartPerf('objects_recalculate_ms', performance.now() - recalcStart)
     }
   }
 }

@@ -351,7 +351,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         }
       })
       .filter((item): item is { id: string; label: string; value: string } => Boolean(item))
-  }, [result, formatValue])
+  }, [result?.plotDefinitions, result?.plots, formatValue])
   const showStatusLine =
     effectiveStyleSettings.valuesInStatusLine || effectiveStyleSettings.inputsInStatusLine
 

@@ -26,6 +26,88 @@ interface RunBacktestParams {
   code?: string
 }
 
+const EMPTY_LIST: never[] = []
+const EMPTY_MAP = Object.freeze({}) as Record<string, never>
+
+const normalizeArray = <T>(value?: T[], previous?: T[]): T[] => {
+  if (value && value.length > 0) return value
+  if (previous && previous.length === 0) return previous
+  return EMPTY_LIST as T[]
+}
+
+const normalizeRecord = <T>(
+  value?: Record<string, T>,
+  previous?: Record<string, T>
+): Record<string, T> => {
+  if (value && Object.keys(value).length > 0) return value
+  if (previous && Object.keys(previous).length === 0) return previous
+  return EMPTY_MAP as Record<string, T>
+}
+
+const samePlotDefinitions = (
+  prev: Array<{
+    id: string
+    plot_type?: string
+    linewidth?: number
+    style?: string
+    trackprice?: boolean
+    histbase?: number | null
+    offset?: number
+    show_last?: number | null
+    precision?: number | null
+    force_overlay?: boolean | null
+  }>,
+  next: typeof prev
+) =>
+  prev.length === next.length &&
+  prev.every((item, index) => {
+    const other = next[index]
+    return (
+      item.id === other.id &&
+      item.plot_type === other.plot_type &&
+      item.linewidth === other.linewidth &&
+      item.style === other.style &&
+      item.trackprice === other.trackprice &&
+      (item.histbase ?? null) === (other.histbase ?? null) &&
+      item.offset === other.offset &&
+      (item.show_last ?? null) === (other.show_last ?? null) &&
+      (item.precision ?? null) === (other.precision ?? null) &&
+      (item.force_overlay ?? null) === (other.force_overlay ?? null)
+    )
+  })
+
+const sameFills = (
+  prev: Array<{ plot1_id: string; plot2_id: string; color: number }>,
+  next: typeof prev
+) =>
+  prev.length === next.length &&
+  prev.every((item, index) => {
+    const other = next[index]
+    return (
+      item.plot1_id === other.plot1_id &&
+      item.plot2_id === other.plot2_id &&
+      item.color === other.color
+    )
+  })
+
+const sameObjectIds = (
+  prev: Array<{ id: string | number }>,
+  next: Array<{ id: string | number }>
+) =>
+  prev.length === next.length &&
+  prev.every((item, index) => item.id === next[index]?.id)
+
+const samePrimitiveArray = <T extends string | number | boolean>(
+  prev: T[],
+  next: T[]
+) =>
+  prev.length === next.length &&
+  prev.every((item, index) => item === next[index])
+
+const sameSerializedArray = <T>(prev: T[], next: T[]) =>
+  prev.length === next.length &&
+  prev.every((item, index) => JSON.stringify(item) === JSON.stringify(next[index]))
+
 const mapOrderSizeType = (value: string): string | null => {
   const normalized = value.trim().toLowerCase()
   switch (normalized) {
@@ -194,24 +276,16 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     let historyBars = state.bars
-    console.log('[backtestRunner] state.bars length:', state.bars.length, 'barsSymbol:', state.barsSymbol, 'barsTimeframe:', state.barsTimeframe)
-    if (state.bars.length > 0) {
-      console.log('[backtestRunner] state.bars first:', state.bars[0].time, 'last:', state.bars[state.bars.length - 1].time)
-    }
     const hasBarsForSymbol =
       state.barsSymbol === symbol &&
       state.barsTimeframe === timeframe &&
       state.bars.length > 0
     if (!hasBarsForSymbol) {
-      console.log('[backtestRunner] Loading fresh data for', symbol, timeframe)
       const dataRes = await api.getData(symbol, timeframe, undefined, undefined, HISTORY_LIMIT)
       if (!isCurrentRun()) return
       historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
-      console.log('[backtestRunner] Loaded bars:', historyBars.length, 'last:', historyBars[historyBars.length - 1]?.time)
       state.setBars(historyBars)
       state.setBarsMeta(symbol, timeframe)
-    } else {
-      console.log('[backtestRunner] Using existing state.bars')
     }
 
     const effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
@@ -224,6 +298,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
         : undefined
 
+    const previousResult = state.result
     const backtestRes = await api.backtest(
       effectiveIrId,
       symbol,
@@ -232,9 +307,29 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       effectiveInputs,
       backtestEngine,
       strategySettings,
-      historyBars.length > 0 ? historyBars : undefined
+      undefined,
+      { include_alerts: false }
     )
     if (!isCurrentRun()) return
+
+    const nextPlotDefinitions = normalizeArray(
+      backtestRes.plot_definitions,
+      previousResult?.plotDefinitions
+    )
+    const nextFills = normalizeArray(backtestRes.fills, previousResult?.fills)
+    const nextPlotCandles = normalizeArray(
+      backtestRes.plot_candles,
+      previousResult?.plotCandles
+    )
+    const nextPlotBars = normalizeArray(backtestRes.plot_bars, previousResult?.plotBars)
+    const nextHlines = normalizeArray(backtestRes.hlines, previousResult?.hlines)
+    const nextLines = normalizeArray(backtestRes.lines, previousResult?.lines)
+    const nextLabels = normalizeArray(backtestRes.labels, previousResult?.labels)
+    const nextBoxes = normalizeArray(backtestRes.boxes, previousResult?.boxes)
+    const nextTables = normalizeArray(backtestRes.tables, previousResult?.tables)
+    const nextPolylines = normalizeArray(backtestRes.polylines, previousResult?.polylines)
+    const nextLinefills = normalizeArray(backtestRes.linefills, previousResult?.linefills)
+    const nextRuntimeLogs = normalizeArray(backtestRes.logs, previousResult?.runtimeLogs)
 
     state.setResult({
       runId: backtestRes.run_id || '',
@@ -269,24 +364,85 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         pnl: t.pnl || 0,
         id: t.id || '',
       })),
-      equityCurve: backtestRes.equity_curve || [],
-      plots: backtestRes.plots || {},
-      plotColors: backtestRes.plot_colors || {},
-      plotDefinitions: backtestRes.plot_definitions || [],
-      hlines: backtestRes.hlines || [],
-      fills: backtestRes.fills || [],
-      bgcolors: backtestRes.bgcolors || [],
-      barcolors: backtestRes.barcolors || [],
-      plotCandles: backtestRes.plot_candles || [],
-      plotBars: backtestRes.plot_bars || [],
-      lines: backtestRes.lines || [],
-      labels: backtestRes.labels || [],
-      boxes: backtestRes.boxes || [],
-      tables: backtestRes.tables || [],
-      polylines: backtestRes.polylines || [],
-      linefills: backtestRes.linefills || [],
-      runtimeLogs: backtestRes.logs || [],
+      equityCurve: normalizeArray(backtestRes.equity_curve, previousResult?.equityCurve),
+      plots: normalizeRecord(backtestRes.plots, previousResult?.plots),
+      plotColors: normalizeRecord(backtestRes.plot_colors, previousResult?.plotColors),
+      plotDefinitions:
+        previousResult?.plotDefinitions &&
+        nextPlotDefinitions.length > 0 &&
+        samePlotDefinitions(previousResult.plotDefinitions, nextPlotDefinitions)
+          ? previousResult.plotDefinitions
+          : nextPlotDefinitions,
+      hlines:
+        previousResult?.hlines &&
+        nextHlines.length > 0 &&
+        sameSerializedArray(previousResult.hlines, nextHlines)
+          ? previousResult.hlines
+          : nextHlines,
+      fills:
+        previousResult?.fills &&
+        nextFills.length > 0 &&
+        sameFills(previousResult.fills, nextFills)
+          ? previousResult.fills
+          : nextFills,
+      bgcolors: normalizeArray(backtestRes.bgcolors, previousResult?.bgcolors),
+      barcolors: normalizeArray(backtestRes.barcolors, previousResult?.barcolors),
+      plotCandles:
+        previousResult?.plotCandles &&
+        nextPlotCandles.length > 0 &&
+        sameObjectIds(previousResult.plotCandles, nextPlotCandles)
+          ? previousResult.plotCandles
+          : nextPlotCandles,
+      plotBars:
+        previousResult?.plotBars &&
+        nextPlotBars.length > 0 &&
+        sameObjectIds(previousResult.plotBars, nextPlotBars)
+          ? previousResult.plotBars
+          : nextPlotBars,
+      lines:
+        previousResult?.lines &&
+        nextLines.length > 0 &&
+        sameSerializedArray(previousResult.lines, nextLines)
+          ? previousResult.lines
+          : nextLines,
+      labels:
+        previousResult?.labels &&
+        nextLabels.length > 0 &&
+        sameSerializedArray(previousResult.labels, nextLabels)
+          ? previousResult.labels
+          : nextLabels,
+      boxes:
+        previousResult?.boxes &&
+        nextBoxes.length > 0 &&
+        sameSerializedArray(previousResult.boxes, nextBoxes)
+          ? previousResult.boxes
+          : nextBoxes,
+      tables:
+        previousResult?.tables &&
+        nextTables.length > 0 &&
+        sameSerializedArray(previousResult.tables, nextTables)
+          ? previousResult.tables
+          : nextTables,
+      polylines:
+        previousResult?.polylines &&
+        nextPolylines.length > 0 &&
+        sameSerializedArray(previousResult.polylines, nextPolylines)
+          ? previousResult.polylines
+          : nextPolylines,
+      linefills:
+        previousResult?.linefills &&
+        nextLinefills.length > 0 &&
+        sameSerializedArray(previousResult.linefills, nextLinefills)
+          ? previousResult.linefills
+          : nextLinefills,
+      runtimeLogs:
+        previousResult?.runtimeLogs &&
+        nextRuntimeLogs.length > 0 &&
+        samePrimitiveArray(previousResult.runtimeLogs, nextRuntimeLogs)
+          ? previousResult.runtimeLogs
+          : nextRuntimeLogs,
     })
+    state.setIsLoading(false)
 
     if (historyBars.length > 0) {
       // Fetch any missing bars between last historical bar and current time
@@ -296,13 +452,11 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       const expectedBars = Math.floor((now - lastBarTime) / tfMs)
       
       if (expectedBars > 1) {
-        console.log('[backtestRunner] Fetching missing bars, expected:', expectedBars, 'from:', lastBarTime, 'to:', now)
         try {
           const gapRes = await api.getData(symbol, timeframe, lastBarTime + tfMs, now, expectedBars + 1)
           if (!isCurrentRun()) return
           const gapBars = (gapRes.bars || []).filter(b => b.time > lastBarTime)
           if (gapBars.length > 0) {
-            console.log('[backtestRunner] Fetched', gapBars.length, 'missing bars')
             historyBars = [...historyBars, ...gapBars].sort((a, b) => a.time - b.time)
             state.setBars(historyBars)
           }
@@ -316,7 +470,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         ir_id: effectiveIrId,
         symbol,
         timeframe,
-        history: historyBars,
+        range: backtestRange,
+        history_limit: historyBars.length,
         inputs: effectiveInputs,
         strategy_settings: strategySettings,
       })

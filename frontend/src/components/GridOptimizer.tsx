@@ -1100,7 +1100,10 @@ export default function GridOptimizer({
           <Button
             variant="primary"
             size="sm"
-            onClick={() => onSelectResult?.(selectedResult)}
+            onClick={() => {
+              if (!selectedResult) return
+              onSelectResult?.(selectedResult)
+            }}
           >
             Backtest selected result
           </Button>

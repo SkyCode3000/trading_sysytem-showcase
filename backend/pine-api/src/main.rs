@@ -4,6 +4,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -126,6 +127,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/events/stream", get(handlers::events_stream))
         .route("/v1/extract-inputs", post(handlers::extract_inputs))
         .layer(RequestBodyLimitLayer::new(config.api_limits.max_body_bytes as usize))
+        .layer(CompressionLayer::new())
         .layer(axum::middleware::from_fn(metrics_middleware))
         .layer(cors)
         .with_state(state);

@@ -11,6 +11,20 @@ type StructureKeyInput = {
   plotStyles?: Record<string, PlotStyleOverride> | null
 }
 
+let previousStructureKeyInput:
+  | {
+      plotDefs: SafeResult['plotDefinitions']
+      fills: SafeResult['fills']
+      plotBars: SafeResult['plotBars']
+      plotCandles: SafeResult['plotCandles']
+      overlay: boolean
+      showVolume: boolean
+      paneProportions?: PaneProportions
+      plotStyles?: Record<string, PlotStyleOverride> | null
+    }
+  | null = null
+let previousStructureKey = ''
+
 export const buildStructureKey = ({
   safeResult,
   scriptMetadata,
@@ -22,7 +36,21 @@ export const buildStructureKey = ({
   const fills = safeResult.fills ?? []
   const plotBars = safeResult.plotBars ?? []
   const plotCandles = safeResult.plotCandles ?? []
-  return JSON.stringify({
+  const overlay = scriptMetadata?.overlay ?? true
+  if (
+    previousStructureKeyInput &&
+    previousStructureKeyInput.plotDefs === plotDefs &&
+    previousStructureKeyInput.fills === fills &&
+    previousStructureKeyInput.plotBars === plotBars &&
+    previousStructureKeyInput.plotCandles === plotCandles &&
+    previousStructureKeyInput.overlay === overlay &&
+    previousStructureKeyInput.showVolume === showVolume &&
+    previousStructureKeyInput.paneProportions === paneProportions &&
+    previousStructureKeyInput.plotStyles === plotStyles
+  ) {
+    return previousStructureKey
+  }
+  const key = JSON.stringify({
     overlay: scriptMetadata?.overlay ?? true,
     showVolume,
     paneProportions: paneProportions ?? null,
@@ -47,4 +75,16 @@ export const buildStructureKey = ({
     plotBars: plotBars.map((plot) => plot.id),
     plotCandles: plotCandles.map((plot) => plot.id),
   })
+  previousStructureKeyInput = {
+    plotDefs,
+    fills,
+    plotBars,
+    plotCandles,
+    overlay,
+    showVolume,
+    paneProportions,
+    plotStyles,
+  }
+  previousStructureKey = key
+  return key
 }

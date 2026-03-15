@@ -17,6 +17,7 @@ import {
 } from './range'
 import type { ChartPriceRanges, ChartViewRange } from './types'
 import type { AnySeriesApi } from './seriesTypes'
+import { recordChartPerf } from './perf'
 
 export type ChartRenderRefs = {
   seriesRef: MutableRefObject<AnySeriesApi[]>
@@ -119,6 +120,10 @@ export const renderChartCycle = ({
   normalizedRightOffset,
   refs,
 }: RenderCycleInput) => {
+  const cycleStart =
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : 0
   const {
     seriesRef,
     markersRef,
@@ -146,15 +151,37 @@ export const renderChartCycle = ({
   const rangeHoldActive = rangeHoldUntilRef.current > Date.now()
 
   const clearChart = () => {
+    const currentStructure = structureRef.current
+    if (currentStructure) {
+      currentStructure.hlinePriceLines.forEach(({ series, line }) => {
+        series.removePriceLine(line)
+      })
+      currentStructure.hlinePriceLines = []
+      currentStructure.hlineSource = null
+      currentStructure.plotMarkerPrimitives.forEach((primitive, plotId) => {
+        const state = currentStructure.plotSeries.get(plotId)
+        if (!state) return
+        if (state.kind === 'line') {
+          state.series.detachPrimitive(primitive)
+        }
+      })
+      currentStructure.plotMarkerPrimitives.clear()
+      currentStructure.plotSeriesDataRefs.clear()
+      if (currentStructure.tradeMarkersPrimitive) {
+        currentStructure.tradeMarkersPrimitive.detach()
+        currentStructure.tradeMarkersPrimitive = null
+      }
+      currentStructure.tradeMarkersSource = null
+      currentStructure.tradeMarkersVisible = false
+      currentStructure.tradeMarkersShowQuantity = false
+    }
+
     primitivesRef.current.forEach(({ series, primitive }) => {
       series.detachPrimitive(primitive)
     })
     primitivesRef.current = []
 
-    if (markersRef.current) {
-      markersRef.current.detach()
-      markersRef.current = null
-    }
+    markersRef.current = null
 
     priceLinesRef.current.forEach(({ series, line }) => {
       series.removePriceLine(line)
@@ -178,6 +205,10 @@ export const renderChartCycle = ({
   }
 
   if (structureKeyRef.current !== structureKey) {
+    const rebuildStart =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : 0
     if (!viewRange && !skipRangePersistRef.current) {
       const currentRange = chart.timeScale().getVisibleLogicalRange()
       if (currentRange && Number.isFinite(currentRange.from) && Number.isFinite(currentRange.to)) {
@@ -230,6 +261,9 @@ export const renderChartCycle = ({
     seriesRef.current = series
     structureKeyRef.current = structureKey
     needsRangeRestoreRef.current = true
+    if (rebuildStart > 0) {
+      recordChartPerf('structure_rebuild_ms', performance.now() - rebuildStart)
+    }
   }
 
   const structure = structureRef.current
@@ -239,15 +273,15 @@ export const renderChartCycle = ({
     series.detachPrimitive(primitive)
   })
   primitivesRef.current = []
-  if (markersRef.current) {
-    markersRef.current.detach()
-    markersRef.current = null
-  }
   priceLinesRef.current.forEach(({ series, line }) => {
     series.removePriceLine(line)
   })
   priceLinesRef.current = []
 
+  const renderStart =
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : 0
   const renderResult = renderChartData({
     chart,
     structure,
@@ -439,6 +473,12 @@ export const renderChartCycle = ({
   }
   if (skipRangePersistRef.current && hasData) {
     skipRangePersistRef.current = false
+  }
+  if (renderStart > 0) {
+    recordChartPerf('render_data_ms', performance.now() - renderStart)
+  }
+  if (cycleStart > 0) {
+    recordChartPerf('render_cycle_ms', performance.now() - cycleStart)
   }
 
 }

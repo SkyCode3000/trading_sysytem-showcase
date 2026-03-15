@@ -859,7 +859,8 @@ export const api = {
     inputs?: Record<string, unknown>,
     engine?: 'cpu' | 'gpu' | 'auto',
     strategySettings?: Record<string, unknown>,
-    bars?: BarData[]
+    bars?: BarData[],
+    output?: { include_alerts?: boolean }
   ): Promise<BacktestResponse> {
     const res = await client.post<BacktestResponse>('/v1/backtest', {
       ir_id: irId,
@@ -870,6 +871,7 @@ export const api = {
       engine,
       strategy_settings: strategySettings,
       bars,
+      output,
     })
     return res.data
   },
