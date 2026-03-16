@@ -1,11 +1,12 @@
 import { FileText, Settings2, TerminalSquare, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react'
 import { cn } from '../../lib/cn'
-import ChartPanel from '../ChartPanel'
-import ConsolePanel from '../ConsolePanel'
-import EditorPanel from '../EditorPanel'
-import StrategyReportPanel from '../StrategyReportPanel'
-import StrategySettingsPanel from '../StrategySettingsPanel'
+
+const ChartPanel = lazy(() => import('../ChartPanel'))
+const ConsolePanel = lazy(() => import('../ConsolePanel'))
+const EditorPanel = lazy(() => import('../EditorPanel'))
+const StrategyReportPanel = lazy(() => import('../StrategyReportPanel'))
+const StrategySettingsPanel = lazy(() => import('../StrategySettingsPanel'))
 
 type ResizeHandleProps = {
   direction: 'row' | 'col'
@@ -30,6 +31,14 @@ const ResizeHandle = ({ direction, onMouseDown, hidden = false }: ResizeHandlePr
         'rounded-full bg-[hsl(var(--border))] transition-colors group-hover:bg-primary/80'
       )}
     />
+  </div>
+)
+
+const PanelFallback = ({ label }: { label: string }) => (
+  <div className="flex h-full items-center justify-center px-6 text-center">
+    <div>
+      <div className="text-sm font-medium text-foreground">{label}</div>
+    </div>
   </div>
 )
 
@@ -118,13 +127,7 @@ export default function EditorWorkspace() {
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="mb-3 flex items-center justify-between gap-3 px-1">
-          <div>
-            <div className="section-kicker">Workspace architecture</div>
-            <div className="mt-1 text-sm text-muted-foreground">
-              Main canvas for authoring and review, inspector on demand, dock for diagnostics and results.
-            </div>
-          </div>
+        <div className="mb-2 flex items-center justify-end gap-3 px-1">
           <button
             type="button"
             onClick={() => setIsInspectorCollapsed((prev) => !prev)}
@@ -138,13 +141,17 @@ export default function EditorWorkspace() {
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div style={{ width: editorWidth }} className="shell-panel flex flex-shrink-0 overflow-hidden rounded-[28px]">
-            <EditorPanel />
+            <Suspense fallback={<PanelFallback label="Editor" />}>
+              <EditorPanel />
+            </Suspense>
           </div>
 
           <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
 
           <div className="shell-panel flex min-w-0 flex-1 overflow-hidden rounded-[28px]">
-            <ChartPanel showToolbar />
+            <Suspense fallback={<PanelFallback label="Chart" />}>
+              <ChartPanel showToolbar />
+            </Suspense>
           </div>
 
           <ResizeHandle
@@ -158,7 +165,9 @@ export default function EditorWorkspace() {
               style={{ width: settingsWidth }}
               className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]"
             >
-              <StrategySettingsPanel />
+              <Suspense fallback={<PanelFallback label="Settings" />}>
+                <StrategySettingsPanel />
+              </Suspense>
             </div>
           )}
         </div>
@@ -167,12 +176,7 @@ export default function EditorWorkspace() {
 
         <div style={{ height: bottomHeight }} className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
           <div className="flex items-center justify-between border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-3">
-            <div>
-              <div className="section-kicker">Bottom dock</div>
-              <div className="mt-1 text-sm text-muted-foreground">
-                Switch between execution report and compiler diagnostics without losing chart focus.
-              </div>
-            </div>
+            <div className="text-sm font-medium text-foreground">Dock</div>
             <div className="flex items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] p-1">
               <button
                 type="button"
@@ -201,7 +205,15 @@ export default function EditorWorkspace() {
             </div>
           </div>
           <div className="h-[calc(100%-82px)] min-h-0">
-            {dockTab === 'report' ? <StrategyReportPanel /> : <ConsolePanel />}
+            <Suspense
+              fallback={
+                <PanelFallback
+                  label={dockTab === 'report' ? 'Report' : 'Console'}
+                />
+              }
+            >
+              {dockTab === 'report' ? <StrategyReportPanel /> : <ConsolePanel />}
+            </Suspense>
           </div>
         </div>
       </div>

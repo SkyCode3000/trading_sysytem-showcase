@@ -1,4 +1,8 @@
-import { LineStyle, type LineWidth, type UTCTimestamp } from 'lightweight-charts'
+import type { LineStyle, LineWidth, UTCTimestamp } from 'lightweight-charts'
+
+const LINE_STYLE_SOLID = 0 as LineStyle
+const LINE_STYLE_DOTTED = 1 as LineStyle
+const LINE_STYLE_DASHED = 2 as LineStyle
 
 export const toTimestamp = (timeMs: number): UTCTimestamp =>
   Math.floor(timeMs / 1000) as UTCTimestamp
@@ -135,11 +139,11 @@ export const textFormatStyle = (format?: number | null): string => {
 export const resolveLineStyleCode = (style?: number | null): LineStyle => {
   switch (style) {
     case 3:
-      return LineStyle.Dashed
+      return LINE_STYLE_DASHED
     case 4:
-      return LineStyle.Dotted
+      return LINE_STYLE_DOTTED
     default:
-      return LineStyle.Solid
+      return LINE_STYLE_SOLID
   }
 }
 

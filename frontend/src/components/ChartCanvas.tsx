@@ -48,7 +48,8 @@ const clampVisibleRange = (
   range: LogicalRange,
   lastIndex: number,
   maxBars: number,
-  keepRightEdge: boolean
+  keepRightEdge: boolean,
+  minRightIndex: number
 ): LogicalRange | null => {
   const span = range.to - range.from
   if (!Number.isFinite(span) || span <= maxBars) return null
@@ -66,8 +67,11 @@ const clampVisibleRange = (
     to += -from
     from = 0
   }
-  if (Number.isFinite(lastIndex) && lastIndex >= 0 && keepRightEdge && to < lastIndex) {
-    const shift = lastIndex - to
+  const effectiveRightIndex = Number.isFinite(minRightIndex)
+    ? Math.max(lastIndex, minRightIndex)
+    : lastIndex
+  if (Number.isFinite(effectiveRightIndex) && effectiveRightIndex >= 0 && keepRightEdge && to < effectiveRightIndex) {
+    const shift = effectiveRightIndex - to
     to += shift
     from += shift
   }
@@ -239,6 +243,40 @@ export default function ChartCanvas({
   const normalizedIndicatorScaleMargins = normalizeScaleMargins(indicatorScaleMargins)
   const viewRangeFromIndex = viewRange?.fromIndex
   const viewRangeToIndex = viewRange?.toIndex
+  const futureRightReserve = useMemo(() => {
+    const lastIndex = bars.length - 1
+    if (lastIndex < 0) return 0
+    const offset = barIndexOffset ?? 0
+    let reserve = 0
+    const consider = (value?: number | null) => {
+      if (!Number.isFinite(value)) return
+      reserve = Math.max(reserve, Math.ceil((value as number) + offset - lastIndex))
+    }
+    ;(safeResult.plotDefinitions ?? []).forEach((plot) => {
+      if (plot.offset > 0) reserve = Math.max(reserve, Math.ceil(plot.offset))
+    })
+    ;(safeResult.lines ?? []).forEach((line) => {
+      if (line.xloc !== 'bar_time') {
+        consider(line.x1)
+        consider(line.x2)
+      }
+    })
+    ;(safeResult.labels ?? []).forEach((label) => {
+      if (label.xloc !== 'bar_time') consider(label.x)
+    })
+    ;(safeResult.boxes ?? []).forEach((box) => {
+      if (box.xloc !== 'bar_time') {
+        consider(box.left)
+        consider(box.right)
+      }
+    })
+    ;(safeResult.polylines ?? []).forEach((poly) => {
+      if (poly.xloc !== 'bar_time') {
+        poly.points.forEach((point) => consider(point.index))
+      }
+    })
+    return Math.max(0, reserve)
+  }, [bars.length, barIndexOffset, safeResult])
   const hasLogicalRange = Boolean(
     Number.isFinite(viewRangeFromIndex) &&
       Number.isFinite(viewRangeToIndex) &&
@@ -247,7 +285,9 @@ export default function ChartCanvas({
   const useLogicalRange = Boolean(
     hasLogicalRange || (viewRange && (normalizedLeftOffset !== 0 || normalizedRightOffset !== 0))
   )
-  const effectiveRightOffset = useLogicalRange ? 0 : viewRange ? normalizedRightOffset : 6
+  const effectiveRightOffset = useLogicalRange
+    ? 0
+    : Math.max(viewRange ? normalizedRightOffset : 6, futureRightReserve + 2)
   const useCustomVertGrid = !hideGrid && Boolean(gridLineTimes && gridLineTimes.length > 0)
   const useCustomHorzGrid = !hideGrid && Boolean(
     (priceTicks && priceTicks.length > 0) ||
@@ -346,6 +386,7 @@ export default function ChartCanvas({
     persistedRangeRef,
     autoScrollRef,
     suppressRangeTrackingRef,
+    futureRightReserve,
   })
 
   const rangeClampRef = useRef(false)
@@ -358,8 +399,15 @@ export default function ChartCanvas({
       if (rangeClampRef.current) return
       if (!isValidLogicalRange(range)) return
       const lastIndex = barsRef.current.length - 1
-      const keepRightEdge = autoScrollRef.current || isNearRightEdge(range, lastIndex, 2)
-      const clamped = clampVisibleRange(range, lastIndex, MAX_BARS_IN_VIEW, keepRightEdge)
+      const rightIndex = lastIndex + futureRightReserve
+      const keepRightEdge = autoScrollRef.current || isNearRightEdge(range, rightIndex, 2)
+      const clamped = clampVisibleRange(
+        range,
+        lastIndex,
+        MAX_BARS_IN_VIEW,
+        keepRightEdge,
+        rightIndex
+      )
       if (!clamped) return
       rangeClampRef.current = true
       timeScale.setVisibleLogicalRange(clamped)
@@ -370,7 +418,7 @@ export default function ChartCanvas({
     timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
     handleRangeChange(timeScale.getVisibleLogicalRange() as LogicalRange | null)
     return () => timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
-  }, [chartReady, chartRef, viewRange])
+  }, [chartReady, chartRef, viewRange, futureRightReserve])
 
   const renderRefs = useMemo<ChartRenderRefs>(
     () => ({
@@ -438,6 +486,7 @@ export default function ChartCanvas({
       viewRangeToIndex,
       normalizedLeftOffset,
       normalizedRightOffset,
+      futureRightReserve,
       refs: renderRefs,
     })
   }, [
@@ -471,11 +520,12 @@ export default function ChartCanvas({
     useLogicalRange,
     viewRangeFromIndex,
     viewRangeToIndex,
-      normalizedLeftOffset,
-      normalizedRightOffset,
-      renderRefs,
-      pageVisible,
-    ])
+    normalizedLeftOffset,
+    normalizedRightOffset,
+    futureRightReserve,
+    renderRefs,
+    pageVisible,
+  ])
 
   useHistoryLoader({
     chartRef,

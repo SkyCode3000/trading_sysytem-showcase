@@ -5,7 +5,7 @@ import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { OhlcvBar } from '../store/appStore'
 
-const INITIAL_HISTORY_LIMIT = 5000
+const INITIAL_HISTORY_LIMIT = 1500
 
 export default function MarketDataController() {
   const {
@@ -13,9 +13,8 @@ export default function MarketDataController() {
     timeframe,
     setBars,
     setBarsMeta,
-    setResult,
     setError,
-    updateLastBar,
+    applyBarUpdate,
     setMarketSyminfo,
     realtimeSessionId,
     applyRealtimeDelta,
@@ -26,9 +25,8 @@ export default function MarketDataController() {
       timeframe: state.timeframe,
       setBars: state.setBars,
       setBarsMeta: state.setBarsMeta,
-      setResult: state.setResult,
       setError: state.setError,
-      updateLastBar: state.updateLastBar,
+      applyBarUpdate: state.applyBarUpdate,
       setMarketSyminfo: state.setMarketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
       applyRealtimeDelta: state.applyRealtimeDelta,
@@ -48,11 +46,15 @@ export default function MarketDataController() {
     (update: { bar: OhlcvBar; is_new_bar: boolean; confirmed_bar?: OhlcvBar | null }) => {
       // console.log('[MarketDataController] handleBarUpdate', update.bar.time, update.bar.close, update.is_new_bar)
       if (update.confirmed_bar) {
-        updateLastBar(update.confirmed_bar)
+        applyBarUpdate({
+          bar: update.bar,
+          confirmedBar: update.confirmed_bar,
+        })
+        return
       }
-      updateLastBar(update.bar)
+      applyBarUpdate({ bar: update.bar })
     },
-    [updateLastBar]
+    [applyBarUpdate]
   )
 
   useEffect(() => {
@@ -107,9 +109,7 @@ export default function MarketDataController() {
       }
       loadInFlightRef.current = requestKey
       try {
-        setBars([])
         setBarsMeta(symbol, timeframe)
-        setResult(null)
         const dataRes = await api.getData(symbol, timeframe, undefined, undefined, INITIAL_HISTORY_LIMIT)
         if (stoppedRef.current) return
         // Check again after async call - session might have started
@@ -141,7 +141,6 @@ export default function MarketDataController() {
     timeframe,
     setBars,
     setBarsMeta,
-    setResult,
     setError,
     setMarketSyminfo,
   ])

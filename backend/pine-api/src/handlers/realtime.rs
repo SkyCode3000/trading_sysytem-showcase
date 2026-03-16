@@ -31,6 +31,7 @@ use super::backtest::{
 use super::common::{
     debug_log, error_response, error_response_with_code, ErrorResponse, HandlerError,
 };
+use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
 use crate::data::{BarData, MarketTick, SymbolMetadata};
 use crate::error::ApiError;
 use crate::handlers::ws::build_ws_envelope;
@@ -1303,7 +1304,7 @@ pub async fn realtime_start(
     Ok(Json(RealtimeStartResponse {
         session_id,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
-        engine_semantics_version: "1.0.0".to_string(),
+        engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
         pine_version: format!("{:?}", program.pine_version),
         ir_version: program.ir_version,
         builtins_version: program.builtins_version,

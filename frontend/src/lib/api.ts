@@ -43,6 +43,37 @@ const client = axios.create({
   timeout: 60000,
 })
 
+const HEALTHCHECK_TIMEOUT_MS = 2500
+const BACKTEST_TIMEOUT_MS = 180000
+
+type RequestOptions = {
+  signal?: AbortSignal
+}
+
+const requestLabel = (url?: string) => {
+  if (!url) return 'Request'
+  if (url.includes('/v1/compile')) return 'Compile request'
+  if (url.includes('/v1/backtest')) return 'Backtest request'
+  if (url.includes('/v1/realtime/')) return 'Realtime request'
+  return 'Request'
+}
+
+const buildApiUnavailableMessage = () =>
+  `API unreachable at ${API_BASE_URL}. Check that pine-api is running and VITE_API_URL/host are correct.`
+
+const preflightApiHealth = async (options?: RequestOptions) => {
+  try {
+    await client.get('/health', { timeout: HEALTHCHECK_TIMEOUT_MS, signal: options?.signal })
+  } catch (error) {
+    const healthError = new ApiClientError(buildApiUnavailableMessage())
+    healthError.code = 'API_UNREACHABLE'
+    if (axios.isAxiosError(error)) {
+      healthError.status = error.response?.status
+    }
+    throw healthError
+  }
+}
+
 let refreshPromise: Promise<string | null> | null = null
 
 const shouldSkipRefresh = (url?: string) => {
@@ -135,6 +166,24 @@ const normalizeApiError = (error: AxiosError): Error => {
   const payload = response?.data
   const apiPayload = isApiErrorPayload(payload) ? payload : undefined
   const status = response?.status
+  const requestName = requestLabel(error.config?.url)
+
+  if (error.code === 'ERR_CANCELED') {
+    const apiError = new ApiClientError(`${requestName} was canceled.`)
+    apiError.code = 'REQUEST_CANCELED'
+    apiError.status = status
+    return apiError
+  }
+
+  if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
+    const apiError = new ApiClientError(
+      `${requestName} timed out after 60s. API at ${API_BASE_URL} did not respond in time.`
+    )
+    apiError.code = 'API_TIMEOUT'
+    apiError.status = status
+    apiError.rateLimit = rateLimit
+    return apiError
+  }
 
   if (apiPayload) {
     const formattedMessage =
@@ -147,6 +196,21 @@ const normalizeApiError = (error: AxiosError): Error => {
     apiError.span = apiPayload.span
     apiError.trace = apiPayload.trace
     apiError.rateLimit = rateLimit
+    return apiError
+  }
+
+  if (!response) {
+    const apiError = new ApiClientError(buildApiUnavailableMessage())
+    apiError.code = 'API_UNREACHABLE'
+    return apiError
+  }
+
+  if (status === 413) {
+    const apiError = new ApiClientError(
+      `${requestName} payload is too large for API limit at ${API_BASE_URL}.`
+    )
+    apiError.code = 'API_PAYLOAD_TOO_LARGE'
+    apiError.status = status
     return apiError
   }
 
@@ -793,6 +857,10 @@ export interface BotPositionActionResponse {
 }
 
 export const api = {
+  async health(): Promise<void> {
+    await preflightApiHealth()
+  },
+
   async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
     const res = await client.post<AuthResponse>('/v1/auth/register', {
       email,
@@ -843,10 +911,13 @@ export const api = {
     return res.data
   },
 
-  async compile(code: string, pineVersion = 'v5'): Promise<CompileResponse> {
+  async compile(code: string, pineVersion = 'v5', options?: RequestOptions): Promise<CompileResponse> {
+    await preflightApiHealth(options)
     const res = await client.post<CompileResponse>('/v1/compile', {
       code,
       pine_version: pineVersion,
+    }, {
+      signal: options?.signal,
     })
     return res.data
   },
@@ -860,7 +931,8 @@ export const api = {
     engine?: 'cpu' | 'gpu' | 'auto',
     strategySettings?: Record<string, unknown>,
     bars?: BarData[],
-    output?: { include_alerts?: boolean }
+    output?: { include_alerts?: boolean; include_logs?: boolean },
+    options?: RequestOptions
   ): Promise<BacktestResponse> {
     const res = await client.post<BacktestResponse>('/v1/backtest', {
       ir_id: irId,
@@ -872,6 +944,9 @@ export const api = {
       strategy_settings: strategySettings,
       bars,
       output,
+    }, {
+      timeout: BACKTEST_TIMEOUT_MS,
+      signal: options?.signal,
     })
     return res.data
   },
@@ -949,7 +1024,8 @@ export const api = {
     timeframe: string,
     startTime?: number,
     endTime?: number,
-    limit = 1000
+    limit = 1000,
+    options?: RequestOptions
   ): Promise<DataResponse> {
     const params = new URLSearchParams()
     if (startTime) params.set('startTime', startTime.toString())
@@ -957,7 +1033,10 @@ export const api = {
     params.set('limit', limit.toString())
 
     const res = await client.get<DataResponse>(
-      `/v1/data/${symbol}/${timeframe}?${params.toString()}`
+      `/v1/data/${symbol}/${timeframe}?${params.toString()}`,
+      {
+        signal: options?.signal,
+      }
     )
     return res.data
   },

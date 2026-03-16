@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react'
-import ChartCanvas from '../components/ChartCanvas'
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { TV_THEME } from '../chart/theme'
 import type { BacktestResult, OhlcvBar } from '../store/appStore'
 import type { ScriptMetadata } from '../lib/api'
+
+const ChartCanvas = lazy(() => import('../components/ChartCanvas'))
 
 export type ChartRenderPayload = {
   bars: OhlcvBar[]
@@ -76,28 +77,30 @@ export default function RenderApp() {
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <ChartCanvas
-        bars={payload.bars}
-        result={payload.result}
-        scriptMetadata={payload.scriptMetadata}
-        contextKey={contextKey}
-        viewRange={payload.viewRange}
-        priceRanges={payload.priceRanges}
-        priceScaleMargins={payload.priceScaleMargins}
-        indicatorScaleMargins={payload.indicatorScaleMargins}
-        barIndexOffset={payload.barIndexOffset}
-        showVolume={payload.showVolume ?? false}
-        paneProportions={payload.paneProportions}
-        hideLabels={payload.hideLabels ?? true}
-        hideGrid={payload.hideGrid ?? false}
-        gridLineTimes={payload.gridLineTimes}
-        priceScaleWidth={payload.priceScaleWidth}
-        priceTicks={payload.priceTicks}
-        indicatorPriceTicks={payload.indicatorPriceTicks}
-        onReady={() => {
-          window.__PINE_RENDER_READY__ = true
-        }}
-      />
+      <Suspense fallback={null}>
+        <ChartCanvas
+          bars={payload.bars}
+          result={payload.result}
+          scriptMetadata={payload.scriptMetadata}
+          contextKey={contextKey}
+          viewRange={payload.viewRange}
+          priceRanges={payload.priceRanges}
+          priceScaleMargins={payload.priceScaleMargins}
+          indicatorScaleMargins={payload.indicatorScaleMargins}
+          barIndexOffset={payload.barIndexOffset}
+          showVolume={payload.showVolume ?? false}
+          paneProportions={payload.paneProportions}
+          hideLabels={payload.hideLabels ?? true}
+          hideGrid={payload.hideGrid ?? false}
+          gridLineTimes={payload.gridLineTimes}
+          priceScaleWidth={payload.priceScaleWidth}
+          priceTicks={payload.priceTicks}
+          indicatorPriceTicks={payload.indicatorPriceTicks}
+          onReady={() => {
+            window.__PINE_RENDER_READY__ = true
+          }}
+        />
+      </Suspense>
     </div>
   )
 }

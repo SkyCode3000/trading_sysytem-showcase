@@ -20,7 +20,7 @@ export default function BotMarketDataController() {
     setBars,
     setBarsMeta,
     setResult,
-    updateLastBar,
+    applyBarUpdate,
     setMarketSyminfo,
     realtimeSessionId,
     setRealtimeSessionId,
@@ -35,7 +35,7 @@ export default function BotMarketDataController() {
       setBars: state.setBars,
       setBarsMeta: state.setBarsMeta,
       setResult: state.setResult,
-      updateLastBar: state.updateLastBar,
+      applyBarUpdate: state.applyBarUpdate,
       setMarketSyminfo: state.setMarketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
       setRealtimeSessionId: state.setRealtimeSessionId,
@@ -56,11 +56,15 @@ export default function BotMarketDataController() {
   const handleBarUpdate = useCallback(
     (update: { bar: OhlcvBar; is_new_bar: boolean; confirmed_bar?: OhlcvBar | null }) => {
       if (update.confirmed_bar) {
-        updateLastBar(update.confirmed_bar)
+        applyBarUpdate({
+          bar: update.bar,
+          confirmedBar: update.confirmed_bar,
+        })
+        return
       }
-      updateLastBar(update.bar)
+      applyBarUpdate({ bar: update.bar })
     },
-    [updateLastBar]
+    [applyBarUpdate]
   )
 
   useEffect(() => {

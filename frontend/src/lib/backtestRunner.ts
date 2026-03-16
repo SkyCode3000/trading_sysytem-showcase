@@ -3,7 +3,8 @@ import { normalizeTimeframe } from './timeframe'
 import { DEFAULT_STRATEGY_PROPERTIES, type StrategyProperties, useAppStore } from '../store/appStore'
 
 let activeRunId = 0
-const HISTORY_LIMIT = 5000
+let activeRunController: AbortController | null = null
+const HISTORY_LIMIT = 1000
 
 const getTimeframeMs = (tf: string): number => {
   const num = parseInt(tf) || 1
@@ -24,6 +25,10 @@ interface RunBacktestParams {
   inputs?: Record<string, unknown>
   engine?: 'cpu' | 'gpu' | 'auto'
   code?: string
+  startRealtime?: boolean
+  forceCompile?: boolean
+  historyScope?: 'quick' | 'loaded'
+  historyLimit?: number
 }
 
 const EMPTY_LIST: never[] = []
@@ -203,17 +208,35 @@ const mergePerformance = (
   }
 }
 
+const isCanceledRun = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  (error as { code?: string }).code === 'REQUEST_CANCELED'
+
 export const runBacktest = async (params: RunBacktestParams = {}) => {
   const state = useAppStore.getState()
   const runId = ++activeRunId
   const isCurrentRun = () => runId === activeRunId
+  activeRunController?.abort()
+  const runController = new AbortController()
+  activeRunController = runController
   const symbol = params.symbol ?? state.symbol
   const timeframe = normalizeTimeframe(params.timeframe ?? state.timeframe)
   const code = params.code ?? state.code
   const backtestEngine = params.engine ?? state.backtestEngine
+  const startRealtime = params.startRealtime ?? false
+  const forceCompile = params.forceCompile ?? false
+  const historyScope = params.historyScope ?? 'quick'
+  const historyLimit = Math.max(100, params.historyLimit ?? HISTORY_LIMIT)
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
+  let sourceBarIndexOffset = 0
+  let barsContextLength = state.bars.length
 
   state.setIsLoading(true)
+  state.setRunMode(historyScope)
+  state.setRunStartedAt(Date.now())
+  state.setRunBarsCount(null)
   state.setError(null)
   state.setEngineNotice(null)
 
@@ -235,13 +258,17 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
 
     const pineVersion = 'v5'
     const compileKey = `${pineVersion}:${code}`
+    const compileKeyChanged = state.lastCompileKey !== compileKey
     let effectiveIrId = state.irId
     let schema = state.inputsSchema
     let defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
     const hasInputs = Object.keys(state.inputValues || {}).length > 0
+    let effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
 
-    if (!effectiveIrId || state.lastCompileKey !== compileKey) {
-      const compileRes = await api.compile(code, pineVersion)
+    if (forceCompile || !effectiveIrId || compileKeyChanged) {
+      const compileRes = await api.compile(code, pineVersion, {
+        signal: runController.signal,
+      })
       if (!isCurrentRun()) return
       schema = compileRes.inputs_schema || []
       defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
@@ -252,14 +279,19 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       effectiveIrId = compileRes.ir_id
       state.setIrId(effectiveIrId)
       state.setLastCompileKey(compileKey)
+      if (compileKeyChanged && !params.inputs) {
+        effectiveInputs = defaults
+        state.setInputValues(defaults)
+      }
     }
 
-    if (!hasInputs) {
+    if (!hasInputs && !compileKeyChanged) {
       state.setInputValues(defaults)
     }
 
     if (params.inputs) {
       state.setInputValues(params.inputs)
+      effectiveInputs = params.inputs
     }
 
     if (backtestEngine !== 'cpu' && effectiveIrId) {
@@ -281,22 +313,32 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.barsTimeframe === timeframe &&
       state.bars.length > 0
     if (!hasBarsForSymbol) {
-      const dataRes = await api.getData(symbol, timeframe, undefined, undefined, HISTORY_LIMIT)
+      const dataRes = await api.getData(symbol, timeframe, undefined, undefined, historyLimit, {
+        signal: runController.signal,
+      })
       if (!isCurrentRun()) return
       historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
+      barsContextLength = historyBars.length
       state.setBars(historyBars)
       state.setBarsMeta(symbol, timeframe)
+    } else if (historyScope === 'quick' && historyBars.length > historyLimit) {
+      barsContextLength = historyBars.length
+      sourceBarIndexOffset = historyBars.length - historyLimit
+      historyBars = historyBars.slice(-historyLimit)
     }
 
-    const effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
     if (!effectiveIrId) {
       throw new Error('No compiled IR available for backtest')
     }
+
+    state.setRunBarsCount(historyBars.length)
 
     const backtestRange =
       historyBars.length > 0
         ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
         : undefined
+    const backtestBars =
+      historyScope === 'loaded' && hasBarsForSymbol && historyBars.length > 0 ? historyBars : undefined
 
     const previousResult = state.result
     const backtestRes = await api.backtest(
@@ -307,8 +349,9 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       effectiveInputs,
       backtestEngine,
       strategySettings,
-      undefined,
-      { include_alerts: false }
+      backtestBars,
+      { include_alerts: false, include_logs: false },
+      { signal: runController.signal }
     )
     if (!isCurrentRun()) return
 
@@ -334,6 +377,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     state.setResult({
       runId: backtestRes.run_id || '',
       runHash: backtestRes.run_hash || '',
+      sourceBarIndexOffset,
+      barsContextLength,
       engineUsed: backtestRes.engine_used,
       engineAttempted: backtestRes.engine_attempted,
       engineFallbackReason: backtestRes.engine_fallback_reason,
@@ -444,7 +489,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     })
     state.setIsLoading(false)
 
-    if (historyBars.length > 0) {
+    if (startRealtime && historyBars.length > 0) {
       // Fetch any missing bars between last historical bar and current time
       const lastBarTime = historyBars[historyBars.length - 1].time
       const now = Date.now()
@@ -492,12 +537,21 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       }
     }
   } catch (err) {
+    if (isCanceledRun(err)) {
+      return
+    }
     if (isCurrentRun()) {
       state.setError(err instanceof Error ? err.message : 'Unknown error')
     }
   } finally {
+    if (activeRunController === runController) {
+      activeRunController = null
+    }
     if (isCurrentRun()) {
       state.setIsLoading(false)
+      state.setRunMode(null)
+      state.setRunStartedAt(null)
+      state.setRunBarsCount(null)
     }
   }
 }

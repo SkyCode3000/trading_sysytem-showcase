@@ -19,6 +19,7 @@ use pine_runtime::{
 };
 
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
+use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
 use crate::data::{BarData, SymbolMetadata};
 use crate::error::ApiError;
 use crate::performance::{
@@ -61,6 +62,8 @@ pub struct BacktestRequest {
 pub struct BacktestOutputOptions {
     #[serde(default)]
     pub include_alerts: bool,
+    #[serde(default)]
+    pub include_logs: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -453,7 +456,7 @@ fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: 
     hasher.update(format!("{:?}", program.pine_version).as_bytes());
     hasher.update(program.ir_version.as_bytes());
     hasher.update(program.builtins_version.as_bytes());
-    hasher.update(b"1.0.0");
+    hasher.update(ENGINE_SEMANTICS_VERSION.as_bytes());
     hasher.update(requested_engine.as_bytes());
     hasher.update(&req.symbol);
     hasher.update(&req.timeframe);
@@ -480,6 +483,11 @@ fn build_run_hash(req: &BacktestRequest, program: &IrProgram, requested_engine: 
     }
     if let Some(exec) = &req.execution_model {
         if let Ok(value) = serde_json::to_value(exec) {
+            hasher.update(canonical_json(&value).as_bytes());
+        }
+    }
+    if let Some(output) = &req.output {
+        if let Ok(value) = serde_json::to_value(output) {
             hasher.update(canonical_json(&value).as_bytes());
         }
     }
@@ -544,6 +552,7 @@ mod run_hash_tests {
             strategy_settings: None,
             execution_model: None,
             realtime: false,
+            output: None,
         }
     }
 
@@ -614,6 +623,11 @@ pub async fn backtest(
         .as_ref()
         .map(|options| options.include_alerts)
         .unwrap_or(true);
+    let include_logs = req
+        .output
+        .as_ref()
+        .map(|options| options.include_logs)
+        .unwrap_or(false);
 
     let mut api_stages = Vec::new();
 
@@ -663,6 +677,7 @@ pub async fn backtest(
     api_stages.push(elapsed_stage("cache_lookup", stage_started));
 
     let stage_started = Instant::now();
+    let ohlcv_limit = if req.range.is_some() { None } else { Some(1000) };
     let mut bars = if let Some(custom) = req.bars.as_ref() {
         custom
             .iter()
@@ -684,7 +699,7 @@ pub async fn backtest(
                 &req.timeframe,
                 req.range.as_ref().map(|r| r.from),
                 req.range.as_ref().map(|r| r.to),
-                Some(1000),
+                ohlcv_limit,
             )
             .await
             .map_err(|e| {
@@ -802,7 +817,7 @@ pub async fn backtest(
                         run_hash,
                         result_hash,
                         engine_version: env!("CARGO_PKG_VERSION").to_string(),
-                        engine_semantics_version: "1.0.0".to_string(),
+                        engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
                         pine_version: format!("{:?}", program.pine_version),
                         ir_version: program.ir_version,
                         builtins_version: program.builtins_version,
@@ -875,6 +890,7 @@ pub async fn backtest(
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
     }
+    interpreter.set_logs_enabled(include_logs);
     api_stages.push(elapsed_stage("interpreter_syminfo", stage_started));
 
     let stage_started = Instant::now();
@@ -962,7 +978,7 @@ pub async fn backtest(
         run_hash,
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
-        engine_semantics_version: "1.0.0".to_string(),
+        engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
         pine_version,
         ir_version,
         builtins_version,
@@ -982,7 +998,7 @@ pub async fn backtest(
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
         plot_definitions: result.plot_definitions,
-        logs: result.logs,
+        logs: if include_logs { result.logs } else { Vec::new() },
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,

@@ -46,27 +46,20 @@ export default function StrategySettingsPanel() {
 
   return (
     <div className="h-full flex flex-col bg-transparent text-[hsl(var(--foreground))]">
-      <div className="border-b border-border/70 px-5 py-4">
-        <div className="section-kicker">Strategy controls</div>
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+      <div className="border-b border-border/70 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold text-foreground">{title}</h2>
-            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              Tune logic, risk, styling and runtime behavior without leaving the build workspace.
-            </p>
+            <h2 className="text-lg font-semibold text-foreground">{title}</h2>
           </div>
           <div className="flex flex-wrap gap-2">
             <span className="surface-chip">
               <strong>{inputsSchema.length}</strong> inputs
             </span>
-            <span className="surface-chip">
-              <strong>Live</strong> backtest apply
-            </span>
           </div>
         </div>
       </div>
 
-      <div className="px-5 pt-4">
+      <div className="px-5 pt-3">
         <div className="flex flex-wrap gap-2">
           {TABS.map((tab) => (
             <button
@@ -84,7 +77,7 @@ export default function StrategySettingsPanel() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-1 pt-4">
+      <div className="flex-1 overflow-y-auto px-1 pt-3">
         {activeTab === 'inputs' && <InputsTab />}
         {activeTab === 'properties' && <PropertiesTab />}
         {activeTab === 'style' && <StyleTab />}

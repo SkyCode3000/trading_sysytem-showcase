@@ -1,10 +1,9 @@
-import Editor, { DiffEditor, loader } from '@monaco-editor/react'
+import Editor, { loader } from '@monaco-editor/react'
 import { FolderOpen, History, Play, Save } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
-import { addHistoryEntry, buildHistoryLabel, listHistoryEntries, type StrategyHistoryEntry } from '../lib/editorHistory'
-import { registerPineLanguageFeatures } from '../lib/pineLanguage'
+import { addHistoryEntry } from '../lib/editorHistory'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
@@ -19,9 +18,32 @@ import IconButton from './ui/IconButton'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
 import Select from './ui/Select'
-import { withAlpha } from './chartCanvas/helpers'
+
+const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
 loader.config({ paths: { vs: '/monaco/vs' } })
+
+const withAlpha = (color: string, alpha: number) => {
+  const normalized = Math.min(Math.max(alpha, 0), 1)
+  if (color.startsWith('#')) {
+    const hex = color.slice(1)
+    if (hex.length === 6 || hex.length === 8) {
+      const r = Number.parseInt(hex.slice(0, 2), 16)
+      const g = Number.parseInt(hex.slice(2, 4), 16)
+      const b = Number.parseInt(hex.slice(4, 6), 16)
+      if ([r, g, b].every(Number.isFinite)) {
+        return `rgba(${r}, ${g}, ${b}, ${normalized})`
+      }
+    }
+  }
+  const match = color.match(/^rgba?\(([^)]+)\)$/i)
+  if (!match) return color
+  const parts = match[1].split(',').map((part) => Number(part.trim()))
+  if (parts.length < 3 || parts.slice(0, 3).some((part) => !Number.isFinite(part))) {
+    return color
+  }
+  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${normalized})`
+}
 
 type MonacoApi = {
   editor: {
@@ -122,6 +144,9 @@ export default function EditorPanel() {
     strategies,
     setStrategies,
     isLoading,
+    runMode,
+    runStartedAt,
+    runBarsCount,
     lastCompileKey,
     backtestEngine,
     setBacktestEngine,
@@ -138,6 +163,9 @@ export default function EditorPanel() {
       strategies: state.strategies,
       setStrategies: state.setStrategies,
       isLoading: state.isLoading,
+      runMode: state.runMode,
+      runStartedAt: state.runStartedAt,
+      runBarsCount: state.runBarsCount,
       lastCompileKey: state.lastCompileKey,
       backtestEngine: state.backtestEngine,
       setBacktestEngine: state.setBacktestEngine,
@@ -152,10 +180,8 @@ export default function EditorPanel() {
   const [showLoadDialog, setShowLoadDialog] = useState(false)
   const [showHistoryDialog, setShowHistoryDialog] = useState(false)
   const [strategyName, setStrategyName] = useState('')
-  const [historyEntries, setHistoryEntries] = useState<StrategyHistoryEntry[]>([])
-  const [historyFromId, setHistoryFromId] = useState('current')
-  const [historyToId, setHistoryToId] = useState('current')
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
 
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -191,16 +217,12 @@ export default function EditorPanel() {
   }, [isLoading, lastCompileKey])
 
   useEffect(() => {
-    if (!showHistoryDialog) return
-    const entries = listHistoryEntries(
-      currentStrategy?.id ?? null,
-      currentStrategy?.name ?? scriptMetadata?.title ?? 'Unsaved'
-    )
-    setHistoryEntries(entries)
-    const defaultTo = entries[0]?.id ?? 'current'
-    setHistoryFromId('current')
-    setHistoryToId(defaultTo)
-  }, [showHistoryDialog, currentStrategy?.id, currentStrategy?.name, scriptMetadata?.title])
+    if (!isLoading) return
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [isLoading])
 
   const handleSave = async () => {
     const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
@@ -223,15 +245,12 @@ export default function EditorPanel() {
           updatedAt: s.updated_at,
         }))
       )
-      const nextHistory = addHistoryEntry({
+      addHistoryEntry({
         strategyId: saved.id,
         name: saved.name,
         version: saved.version,
         code: saved.code,
       })
-      if (showHistoryDialog) {
-        setHistoryEntries(nextHistory)
-      }
       setShowSaveDialog(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save')
@@ -244,13 +263,17 @@ export default function EditorPanel() {
     setShowLoadDialog(false)
   }
 
-  const handleRun = async () => {
-    await runBacktest()
+  const handleRunQuick = async () => {
+    await runBacktest({ forceCompile: true, historyScope: 'quick' })
+  }
+
+  const handleRunFull = async () => {
+    await runBacktest({ forceCompile: true, historyScope: 'loaded' })
   }
 
   useEffect(() => {
-    runRef.current = handleRun
-  }, [handleRun])
+    runRef.current = handleRunQuick
+  }, [handleRunQuick])
 
   const formatCompileAge = (timestamp: number | null) => {
     if (!timestamp) return 'Idle'
@@ -266,7 +289,14 @@ export default function EditorPanel() {
 
   const statusInfo = useMemo(() => {
     if (isLoading) {
-      return { label: 'Running', tone: 'running', title: 'Compile/backtest in progress' }
+      return {
+        label: runMode === 'loaded' ? 'Full recalculate' : 'Quick backtest',
+        tone: 'running',
+        title:
+          runMode === 'loaded'
+            ? 'Full recalculate on loaded history in progress'
+            : 'Quick compile/backtest in progress',
+      }
     }
     if (error) {
       return { label: 'Error', tone: 'error', title: error }
@@ -289,39 +319,31 @@ export default function EditorPanel() {
       tone: 'ok',
       title: lastCompileAt ? 'Last compile' : 'Idle',
     }
-  }, [compileDiagnostics, error, isLoading, lastCompileAt])
+  }, [compileDiagnostics, error, isLoading, lastCompileAt, runMode])
 
-  const historyOptions = useMemo(() => {
-    const currentLabel = currentStrategy?.name ? `Current (${currentStrategy.name})` : 'Current (unsaved)'
-    const currentEntry = { id: 'current', label: currentLabel, code }
-    const saved = historyEntries.map((entry) => ({
-      id: entry.id,
-      label: buildHistoryLabel(entry),
-      code: entry.code,
-    }))
-    return [currentEntry, ...saved]
-  }, [code, currentStrategy?.name, historyEntries])
-
-  const historyLookup = useMemo(
-    () => new Map(historyOptions.map((entry) => [entry.id, entry])),
-    [historyOptions]
-  )
-  const historyFrom = historyLookup.get(historyFromId) ?? historyOptions[0]
-  const historyTo = historyLookup.get(historyToId) ?? historyOptions[0]
+  const progressInfo = useMemo(() => {
+    if (!isLoading) return null
+    const startedAt = runStartedAt ?? now
+    const elapsedMs = Math.max(0, now - startedAt)
+    const isFull = runMode === 'loaded'
+    const expectedMs = isFull ? 45000 : 8000
+    const softCap = isFull ? 96 : 92
+    return {
+      elapsedLabel: `${(elapsedMs / 1000).toFixed(1)}s`,
+      progress: Math.max(6, Math.min(softCap, (elapsedMs / expectedMs) * softCap)),
+      barsLabel: typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : '',
+    }
+  }, [isLoading, now, runBarsCount, runMode, runStartedAt])
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
         <div className="min-w-0">
-          <div className="section-kicker">Strategy authoring</div>
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="truncate text-lg font-semibold text-foreground">
               {scriptMetadata?.title || 'Untitled Script'}
             </span>
             <span className="surface-chip">Pine editor</span>
-          </div>
-          <div className="mt-2 text-xs text-muted-foreground">
-            Edit code, compare versions and compile directly into the active chart context.
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -369,21 +391,48 @@ export default function EditorPanel() {
             {statusInfo.label}
           </div>
           <Button
-            onClick={handleRun}
+            onClick={handleRunQuick}
             disabled={isLoading}
             variant="primary"
             size="md"
-            title="Compile (Ctrl/Cmd+Enter)"
+            title="Quick compile/backtest (Ctrl/Cmd+Enter)"
           >
             {isLoading ? (
               <span className="h-3.5 w-3.5 border-2 border-foreground/40 border-t-foreground rounded-full animate-spin" />
             ) : (
               <Play size={14} fill="currentColor" />
             )}
-            {isLoading ? 'Running...' : 'Compile'}
+            {isLoading && runMode === 'quick' ? 'Quick...' : 'Compile'}
+          </Button>
+          <Button
+            onClick={handleRunFull}
+            disabled={isLoading}
+            variant="secondary"
+            size="md"
+            title="Full backtest on loaded history"
+          >
+            {isLoading && runMode === 'loaded' ? 'Running...' : 'Full'}
           </Button>
         </div>
       </div>
+
+      {progressInfo && (
+        <div className="border-b border-border/60 px-4 py-2">
+          <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>{runMode === 'loaded' ? 'Full recalculate progress' : 'Quick backtest progress'}</span>
+            <span>
+              {progressInfo.barsLabel ? `${progressInfo.barsLabel} • ` : ''}
+              {progressInfo.elapsedLabel}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.9)]">
+            <div
+              className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))] transition-[width] duration-200"
+              style={{ width: `${progressInfo.progress}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 overflow-hidden">
         <Editor
@@ -480,12 +529,13 @@ export default function EditorPanel() {
                 ],
               },
             })
-
-            registerPineLanguageFeatures(monaco)
           }}
           onMount={(editor, monaco) => {
             editorRef.current = editor as MonacoEditor
             monacoRef.current = monaco as MonacoApi
+            void import('../lib/pineLanguage')
+              .then(({ registerPineLanguageFeatures }) => registerPineLanguageFeatures(monaco))
+              .catch(() => {})
             if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
               ;(editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
                 monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
@@ -562,85 +612,17 @@ export default function EditorPanel() {
         </div>
       </Modal>
 
-      <Modal
-        open={showHistoryDialog}
-        onClose={() => setShowHistoryDialog(false)}
-        ariaLabelledBy="history-title"
-        panelClassName="p-4 w-[95vw] max-w-5xl"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
-          <div>
-            <h3 id="history-title" className="font-bold">
-              Strategy history
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Compare saved versions with your current draft.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">From</span>
-              <Select
-                value={historyFromId}
-                onChange={(e) => setHistoryFromId(e.target.value)}
-                className="px-2 py-1 text-xs"
-              >
-                {historyOptions.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">To</span>
-              <Select
-                value={historyToId}
-                onChange={(e) => setHistoryToId(e.target.value)}
-                className="px-2 py-1 text-xs"
-              >
-                {historyOptions.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        {historyEntries.length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            No saved versions yet. Save the strategy to start building history.
-          </div>
-        ) : (
-          <div className="h-[420px] border border-border rounded overflow-hidden">
-            <DiffEditor
-              height="100%"
-              original={historyFrom?.code ?? ''}
-              modified={historyTo?.code ?? ''}
-              language="pine"
-              theme={monacoTheme}
-              options={{
-                readOnly: true,
-                renderSideBySide: true,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                wordWrap: 'on',
-              }}
-            />
-          </div>
-        )}
-
-        <div className="flex items-center justify-between mt-4">
-          <span className="text-xs text-muted-foreground">
-            History is stored locally in this browser.
-          </span>
-          <Button onClick={() => setShowHistoryDialog(false)} variant="secondary" size="sm">
-            Close
-          </Button>
-        </div>
-      </Modal>
+      <Suspense fallback={null}>
+        <EditorHistoryModal
+          open={showHistoryDialog}
+          onClose={() => setShowHistoryDialog(false)}
+          monacoTheme={monacoTheme}
+          currentCode={code}
+          currentStrategyId={currentStrategy?.id}
+          currentStrategyName={currentStrategy?.name}
+          scriptTitle={scriptMetadata?.title}
+        />
+      </Suspense>
     </div>
   )
 }

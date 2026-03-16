@@ -25,6 +25,46 @@ export default defineConfig({
         main: path.resolve(__dirname, 'index.html'),
         render: path.resolve(__dirname, 'render.html'),
       },
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/')
+          if (normalizedId.includes('/src/lib/pineLanguage.ts')) return 'pine-language'
+          if (normalizedId.includes('/src/components/chartCanvas/')) return 'chart-app'
+          if (
+            normalizedId.includes('/src/components/ChartCanvas.tsx') ||
+            normalizedId.includes('/src/components/ChartPanel.tsx') ||
+            normalizedId.includes('/src/components/BotChartPanel.tsx') ||
+            normalizedId.includes('/src/components/EquityCurveChart.tsx') ||
+            normalizedId.includes('/src/render/RenderApp.tsx')
+          ) {
+            return 'chart-app'
+          }
+          if (
+            normalizedId.includes('/src/components/EditorPanel.tsx') ||
+            normalizedId.includes('/src/lib/monacoTheme.ts')
+          ) {
+            return 'editor-app'
+          }
+          if (!normalizedId.includes('node_modules')) return
+          if (
+            normalizedId.includes('@monaco-editor') ||
+            normalizedId.includes('monaco-editor')
+          ) {
+            return 'monaco-vendor'
+          }
+          if (normalizedId.includes('lightweight-charts')) return 'chart-vendor'
+          if (normalizedId.includes('@tanstack')) return 'query-vendor'
+          if (normalizedId.includes('zustand')) return 'state-vendor'
+          if (
+            normalizedId.includes('/react/') ||
+            normalizedId.includes('/react-dom/') ||
+            normalizedId.includes('/scheduler/')
+          ) {
+            return 'react-vendor'
+          }
+          return 'vendor'
+        },
+      },
     },
   },
 })

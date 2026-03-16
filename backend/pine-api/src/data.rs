@@ -273,6 +273,56 @@ fn timeframe_millis(raw: &str) -> Option<i64> {
     minutes.checked_mul(60_000)
 }
 
+fn bars_cover_request(
+    bars: &[Bar],
+    timeframe: &str,
+    start_time: Option<i64>,
+    end_time: Option<i64>,
+    limit: Option<u32>,
+) -> bool {
+    if bars.is_empty() {
+        return false;
+    }
+
+    match (start_time, end_time) {
+        (Some(start), Some(end)) => {
+            let first_time = bars.first().map(|bar| bar.time).unwrap_or(i64::MAX);
+            let last_time = bars.last().map(|bar| bar.time).unwrap_or(i64::MIN);
+            if first_time > start || last_time < end {
+                return false;
+            }
+
+            if let Some(tf_ms) = timeframe_millis(timeframe) {
+                if end >= start {
+                    let span = end - start;
+                    if span % tf_ms == 0 {
+                        let expected = ((span / tf_ms) + 1) as usize;
+                        let required = limit
+                            .map(|value| expected.min(value as usize))
+                            .unwrap_or(expected);
+                        return bars.len() >= required;
+                    }
+                }
+            }
+
+            true
+        }
+        (Some(start), None) => bars
+            .first()
+            .map(|bar| bar.time <= start)
+            .unwrap_or(false)
+            && limit.map(|value| bars.len() >= value as usize).unwrap_or(true),
+        (None, Some(end)) => bars
+            .last()
+            .map(|bar| bar.time <= end)
+            .unwrap_or(false)
+            && limit.map(|value| bars.len() >= value as usize).unwrap_or(true),
+        (None, None) => limit
+            .map(|value| bars.len() >= value as usize)
+            .unwrap_or(!bars.is_empty()),
+    }
+}
+
 pub(crate) fn normalize_binance_symbol(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -506,7 +556,12 @@ impl DataProvider {
         let binance_interval = normalize_binance_interval(timeframe)
             .ok_or_else(|| DataError::InvalidTimeframe(timeframe.to_string()))?;
 
-        let effective_limit = limit.or(Some(1000));
+        let prefer_authoritative_fetch = start_time.is_some() && end_time.is_some();
+        let effective_limit = if prefer_authoritative_fetch {
+            limit
+        } else {
+            limit.or(Some(1000))
+        };
         let cache_key = Self::ohlcv_cache_key(
             symbol.as_str(),
             &binance_interval,
@@ -527,11 +582,31 @@ impl DataProvider {
             {
                 record_cache_result("ohlcv", "cache_store", true);
                 let bars: Vec<Bar> = cached.into_iter().map(Bar::from).collect();
-                if historical && use_cache {
+                if (!prefer_authoritative_fetch
+                    || bars_cover_request(
+                        &bars,
+                        &binance_interval,
+                        start_time,
+                        end_time,
+                        effective_limit,
+                    ))
+                    && historical
+                    && use_cache
+                {
                     let mut cache = self.inner.cache.write().await;
                     cache.insert(cache_key.clone(), bars.clone());
                 }
-                return Ok(bars);
+                if !prefer_authoritative_fetch
+                    || bars_cover_request(
+                        &bars,
+                        &binance_interval,
+                        start_time,
+                        end_time,
+                        effective_limit,
+                    )
+                {
+                    return Ok(bars);
+                }
             }
             record_cache_result("ohlcv", "cache_store", false);
         }
@@ -540,7 +615,17 @@ impl DataProvider {
             let cache = self.inner.cache.read().await;
             if let Some(bars) = cache.get(&cache_key) {
                 record_cache_result("ohlcv", "memory", true);
-                return Ok(bars.clone());
+                if !prefer_authoritative_fetch
+                    || bars_cover_request(
+                        bars,
+                        &binance_interval,
+                        start_time,
+                        end_time,
+                        effective_limit,
+                    )
+                {
+                    return Ok(bars.clone());
+                }
             }
             record_cache_result("ohlcv", "memory", false);
         }
@@ -556,6 +641,13 @@ impl DataProvider {
             .await
         {
             Ok(Some(bars)) => {
+                let covers_request = bars_cover_request(
+                    &bars,
+                    &binance_interval,
+                    start_time,
+                    end_time,
+                    effective_limit,
+                );
                 // For live requests (no end_time), check if data is fresh enough
                 let is_fresh = if !historical {
                     // Check if last bar is within 2x timeframe interval from now
@@ -569,7 +661,7 @@ impl DataProvider {
                         .map(|b| now_ms - b.time < max_age)
                         .unwrap_or(false)
                 } else {
-                    true
+                    covers_request
                 };
 
                 if is_fresh {
@@ -826,8 +918,9 @@ impl DataProvider {
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
         const BINANCE_LIMIT: u32 = 1000;
+        let fetch_full_bounded_range = limit.is_none() && start_time.is_some() && end_time.is_some();
         let requested = limit.unwrap_or(BINANCE_LIMIT);
-        if requested <= BINANCE_LIMIT {
+        if !fetch_full_bounded_range && requested <= BINANCE_LIMIT {
             return self
                 .fetch_binance_klines_page(symbol, timeframe, start_time, end_time, Some(requested))
                 .await;
@@ -837,8 +930,12 @@ impl DataProvider {
         let mut collected: Vec<Bar> = Vec::new();
         if start_time.is_some() {
             let mut cursor = start_time;
-            while remaining > 0 {
-                let batch_limit = remaining.min(BINANCE_LIMIT);
+            while fetch_full_bounded_range || remaining > 0 {
+                let batch_limit = if fetch_full_bounded_range {
+                    BINANCE_LIMIT
+                } else {
+                    remaining.min(BINANCE_LIMIT)
+                };
                 let batch = self
                     .fetch_binance_klines_page(
                         symbol,
@@ -851,7 +948,9 @@ impl DataProvider {
                 if batch.is_empty() {
                     break;
                 }
-                remaining = remaining.saturating_sub(batch.len() as u32);
+                if !fetch_full_bounded_range {
+                    remaining = remaining.saturating_sub(batch.len() as u32);
+                }
                 if let Some(last) = batch.last() {
                     cursor = Some(last.time + 1);
                 }
@@ -1322,7 +1421,14 @@ impl DataProvider {
                 .push_bind(bar.close)
                 .push_bind(bar.volume);
         });
-        builder.push(" ON CONFLICT DO NOTHING");
+        builder.push(
+            " ON CONFLICT (symbol, timeframe, time) DO UPDATE SET \
+open = EXCLUDED.open, \
+high = EXCLUDED.high, \
+low = EXCLUDED.low, \
+close = EXCLUDED.close, \
+volume = EXCLUDED.volume",
+        );
         builder.build().execute(pool).await?;
         Ok(())
     }

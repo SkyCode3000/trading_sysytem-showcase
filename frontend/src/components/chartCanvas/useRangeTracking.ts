@@ -12,6 +12,7 @@ type RangeTrackingInput = {
   persistedRangeRef: MutableRefObject<LogicalRange | null>
   autoScrollRef: MutableRefObject<boolean>
   suppressRangeTrackingRef: MutableRefObject<boolean>
+  futureRightReserve?: number
 }
 
 export const useChartRangeTracking = ({
@@ -22,6 +23,7 @@ export const useChartRangeTracking = ({
   persistedRangeRef,
   autoScrollRef,
   suppressRangeTrackingRef,
+  futureRightReserve = 0,
 }: RangeTrackingInput) => {
   useEffect(() => {
     const chart = chartRef.current
@@ -31,9 +33,12 @@ export const useChartRangeTracking = ({
       if (suppressRangeTrackingRef.current) return
       if (!isValidLogicalRange(range)) return
       persistedRangeRef.current = { from: range.from, to: range.to }
-      autoScrollRef.current = isNearRightEdge(range, barsRef.current.length - 1)
+      autoScrollRef.current = isNearRightEdge(
+        range,
+        barsRef.current.length - 1 + futureRightReserve
+      )
     }
     timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
     return () => timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
-  }, [chartReady, viewRange, chartRef, barsRef, persistedRangeRef, autoScrollRef, suppressRangeTrackingRef])
+  }, [chartReady, viewRange, chartRef, barsRef, persistedRangeRef, autoScrollRef, suppressRangeTrackingRef, futureRightReserve])
 }

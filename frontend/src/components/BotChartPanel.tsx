@@ -1,10 +1,11 @@
-import { useCallback } from 'react'
+import { Suspense, lazy, useCallback } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
 import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
-import ChartCanvas from './ChartCanvas'
+
+const ChartCanvas = lazy(() => import('./ChartCanvas'))
 
 type HistoryRequest = {
   earliestTime: number
@@ -121,14 +122,22 @@ export default function BotChartPanel() {
 
   return (
     <div className="h-full w-full overflow-hidden">
-      <ChartCanvas
-        bars={bars}
-        result={result}
-        marketSyminfo={marketSyminfo}
-        scriptMetadata={scriptMetadata}
-        contextKey={contextKey}
-        onRequestMoreHistory={handleRequestMoreHistory}
-      />
+      <Suspense
+        fallback={
+          <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+            Loading chart engine...
+          </div>
+        }
+      >
+        <ChartCanvas
+          bars={bars}
+          result={result}
+          marketSyminfo={marketSyminfo}
+          scriptMetadata={scriptMetadata}
+          contextKey={contextKey}
+          onRequestMoreHistory={handleRequestMoreHistory}
+        />
+      </Suspense>
     </div>
   )
 }

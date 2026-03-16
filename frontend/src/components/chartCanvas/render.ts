@@ -94,6 +94,15 @@ export type ChartRenderResult = {
   indicatorSeries: AnySeriesApi | null
 }
 
+const optionKey = (...parts: Array<string | number | boolean | null | undefined>) =>
+  parts.map((part) => String(part ?? '')).join('|')
+
+const priceFormatKeyParts = (format: SeriesPriceFormat | null) => [
+  format ? 'price' : null,
+  format?.precision ?? null,
+  format?.minMove ?? null,
+] as const
+
 export const renderChartData = (context: ChartRenderContext): ChartRenderResult => {
   const totalStart =
     typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -138,10 +147,32 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     series: AnySeriesApi | null,
     pane: 'main' | 'indicator' | 'volume'
   ) => {
-    if (!series || !useCustomVertGrid || gridLinesAttached[pane]) return
-    const primitive = new TimeGridLinesPrimitive(gridLineTimes ?? [])
-    series.attachPrimitive(primitive)
-    attachments.primitives.push({ series, primitive })
+    if (!series || gridLinesAttached[pane]) return
+    const source = useCustomVertGrid ? (gridLineTimes ?? []) : null
+    const key =
+      pane === 'main'
+        ? 'mainTimeGridPrimitive'
+        : pane === 'indicator'
+          ? 'indicatorTimeGridPrimitive'
+          : 'volumeTimeGridPrimitive'
+    const current = structure[key]
+    if (!source || source.length === 0) {
+      if (current) {
+        series.detachPrimitive(current)
+        structure[key] = null
+      }
+      gridLinesAttached[pane] = true
+      return
+    }
+    if (structure.timeGridSource !== source || !current) {
+      if (current) {
+        series.detachPrimitive(current)
+      }
+      const primitive = new TimeGridLinesPrimitive(source)
+      series.attachPrimitive(primitive)
+      structure[key] = primitive
+      structure.timeGridSource = source
+    }
     gridLinesAttached[pane] = true
   }
 
@@ -150,10 +181,29 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     pane: 'main' | 'indicator',
     prices?: number[]
   ) => {
-    if (!series || !prices || prices.length === 0 || priceGridLinesAttached[pane]) return
-    const primitive = new PriceGridLinesPrimitive(prices)
-    series.attachPrimitive(primitive)
-    attachments.primitives.push({ series, primitive })
+    if (!series || priceGridLinesAttached[pane]) return
+    const source = prices && prices.length > 0 ? prices : null
+    const key = pane === 'main' ? 'mainPriceGridPrimitive' : 'indicatorPriceGridPrimitive'
+    const sourceKey = pane === 'main' ? 'mainPriceTicksSource' : 'indicatorPriceTicksSource'
+    const current = structure[key]
+    if (!source) {
+      if (current) {
+        series.detachPrimitive(current)
+        structure[key] = null
+      }
+      structure[sourceKey] = null
+      priceGridLinesAttached[pane] = true
+      return
+    }
+    if (structure[sourceKey] !== source || !current) {
+      if (current) {
+        series.detachPrimitive(current)
+      }
+      const primitive = new PriceGridLinesPrimitive(source)
+      series.attachPrimitive(primitive)
+      structure[key] = primitive
+      structure[sourceKey] = source
+    }
     priceGridLinesAttached[pane] = true
   }
 
@@ -170,7 +220,17 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     lastValueVisible: showSeriesLabels,
     ...mainPriceFormatOptions,
   }
-  const candleOptionsKey = JSON.stringify(candleOptions)
+  const candleOptionsKey = optionKey(
+    candleOptions.upColor,
+    candleOptions.downColor,
+    candleOptions.wickUpColor,
+    candleOptions.wickDownColor,
+    candleOptions.borderUpColor,
+    candleOptions.borderDownColor,
+    candleOptions.priceLineVisible,
+    candleOptions.lastValueVisible,
+    ...priceFormatKeyParts(mainPriceFormat)
+  )
   if (structure.candleSeriesOptionsKey !== candleOptionsKey) {
     structure.candleSeries.applyOptions(candleOptions)
     structure.candleSeriesOptionsKey = candleOptionsKey
@@ -199,7 +259,10 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       priceLineVisible: false,
       lastValueVisible: showSeriesLabels,
     }
-    const volumeOptionsKey = JSON.stringify(volumeOptions)
+    const volumeOptionsKey = optionKey(
+      volumeOptions.priceLineVisible,
+      volumeOptions.lastValueVisible
+    )
     if (structure.volumeSeriesOptionsKey !== volumeOptionsKey) {
       structure.volumeSeries.applyOptions(volumeOptions)
       structure.volumeSeriesOptionsKey = volumeOptionsKey
@@ -224,8 +287,13 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   const plotDefs = safeResult.plotDefinitions || []
   const plotValues = safeResult.plots || {}
   const plotColorsMap = safeResult.plotColors || {}
-  const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
-  const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
+  if (structure.plotDefsSource !== plotDefs) {
+    structure.plotDefMapCache = new Map(plotDefs.map((plot) => [plot.id, plot]))
+    structure.plotIndexByIdCache = new Map(plotDefs.map((plot, index) => [plot.id, index]))
+    structure.plotDefsSource = plotDefs
+  }
+  const plotDefMap = structure.plotDefMapCache
+  const plotIndexById = structure.plotIndexByIdCache
   let indicatorSeries = structure.indicatorSeries
 
   plotDefs.forEach((plot, index) => {
@@ -271,6 +339,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       plotSeriesCache.values !== values ||
       plotSeriesCache.colors !== colors ||
       plotSeriesCache.plot !== plot ||
+      plotSeriesCache.barIndexOffset !== (barIndexOffset ?? 0) ||
       plotSeriesCache.visible !== plotVisible ||
       plotSeriesCache.colorKey !== color ||
       plotSeriesCache.markerShape !== markerShape
@@ -291,7 +360,15 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: plotVisible,
         ...plotPriceFormatOptions,
       } as HistogramSeriesOptions
-      const histogramOptionsKey = JSON.stringify(histogramOptions)
+      const histogramOptionsKey = optionKey(
+        color,
+        histogramOptions.baseValue,
+        histogramOptions.barWidth,
+        histogramOptions.priceLineVisible,
+        histogramOptions.lastValueVisible,
+        histogramOptions.visible,
+        ...priceFormatKeyParts(plotPriceFormat)
+      )
       if (structure.plotSeriesOptionKeys.get(plot.id) !== histogramOptionsKey) {
         seriesState.series.applyOptions(histogramOptions)
         structure.plotSeriesOptionKeys.set(plot.id, histogramOptionsKey)
@@ -306,6 +383,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
           values,
           bars,
           paletteIndex,
+          barIndexOffset ?? 0,
           colors
         ).data
         const histData: HistogramBarData[] = plotVisible
@@ -340,6 +418,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         colors: colors ?? null,
         plot,
         visible: plotVisible,
+        barIndexOffset: barIndexOffset ?? 0,
         colorKey: color,
         markerShape,
       })
@@ -355,7 +434,13 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: plotVisible,
         ...plotPriceFormatOptions,
       } as FillBandSeriesOptions
-      const areaFillOptionsKey = `${plot.id}:fill:${JSON.stringify(areaFillOptions)}`
+      const areaFillOptionsKey = optionKey(
+        plot.id,
+        'fill',
+        color,
+        areaFillOptions.visible,
+        ...priceFormatKeyParts(plotPriceFormat)
+      )
       if (structure.fillSeriesOptionKeys.get(plot.id) !== areaFillOptionsKey) {
         seriesState.fillSeries.applyOptions(areaFillOptions)
         structure.fillSeriesOptionKeys.set(plot.id, areaFillOptionsKey)
@@ -370,7 +455,18 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: plotVisible,
         ...plotPriceFormatOptions,
       }
-      const areaLineOptionsKey = `${plot.id}:line:${JSON.stringify(areaLineOptions)}`
+      const areaLineOptionsKey = optionKey(
+        plot.id,
+        'line',
+        color,
+        areaLineOptions.lineWidth,
+        areaLineOptions.lineStyle,
+        areaLineOptions.lineType,
+        areaLineOptions.priceLineVisible,
+        areaLineOptions.lastValueVisible,
+        areaLineOptions.visible,
+        ...priceFormatKeyParts(plotPriceFormat)
+      )
       if (structure.plotSeriesOptionKeys.get(plot.id) !== areaLineOptionsKey) {
         seriesState.lineSeries.applyOptions(areaLineOptions)
         structure.plotSeriesOptionKeys.set(plot.id, areaLineOptionsKey)
@@ -385,6 +481,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
           values,
           bars,
           paletteIndex,
+          barIndexOffset ?? 0,
           colors
         ).data
         const fillData: FillBandData[] = plotVisible
@@ -424,6 +521,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         colors: colors ?? null,
         plot,
         visible: plotVisible,
+        barIndexOffset: barIndexOffset ?? 0,
         colorKey: color,
         markerShape,
       })
@@ -443,7 +541,18 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       visible: plotVisible,
       ...plotPriceFormatOptions,
     }
-    const lineOptionsKey = JSON.stringify(lineOptions)
+    const lineOptionsKey = optionKey(
+      color,
+      lineOptions.lineWidth,
+      lineOptions.lineStyle,
+      lineOptions.lineType,
+      lineOptions.lineVisible,
+      lineOptions.priceLineVisible,
+      lineOptions.lastValueVisible,
+      lineOptions.pointMarkersVisible,
+      lineOptions.visible,
+      ...priceFormatKeyParts(plotPriceFormat)
+    )
     if (structure.plotSeriesOptionKeys.get(plot.id) !== lineOptionsKey) {
       seriesState.series.applyOptions(lineOptions)
       structure.plotSeriesOptionKeys.set(plot.id, lineOptionsKey)
@@ -458,6 +567,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         values,
         bars,
         paletteIndex,
+        barIndexOffset ?? 0,
         colors
       ).data
       seriesState.series.setData(
@@ -518,6 +628,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       colors: colors ?? null,
       plot,
       visible: plotVisible,
+      barIndexOffset: barIndexOffset ?? 0,
       colorKey: color,
       markerShape,
     })
@@ -563,6 +674,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         fillCache.plot2 !== plot2 ||
         fillCache.values1 !== values1 ||
         fillCache.values2 !== values2 ||
+        fillCache.barIndexOffset !== (barIndexOffset ?? 0) ||
         !fillCache.visible
 
       const fillOptions = {
@@ -571,14 +683,19 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: true,
         ...fillPriceFormatOptions,
       } as FillBandSeriesOptions
-      const fillOptionsKey = JSON.stringify(fillOptions)
+      const fillOptionsKey = optionKey(
+        fillKey,
+        fillColor,
+        fillOptions.visible,
+        ...priceFormatKeyParts(fillPriceFormat)
+      )
       if (structure.fillSeriesOptionKeys.get(fillKey) !== fillOptionsKey) {
         fillSeries.applyOptions(fillOptions)
         structure.fillSeriesOptionKeys.set(fillKey, fillOptionsKey)
       }
       if (fillChanged) {
-        const aligned1 = alignPlotValues(plot1, values1, bars.length)
-        const aligned2 = alignPlotValues(plot2, values2, bars.length)
+        const aligned1 = alignPlotValues(plot1, values1, bars.length, barIndexOffset ?? 0)
+        const aligned2 = alignPlotValues(plot2, values2, bars.length, barIndexOffset ?? 0)
         const fillData: FillBandData[] = bars.map((bar, idx) => {
           const v1 = aligned1[idx]
           const v2 = aligned2[idx]
@@ -598,6 +715,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
           plot2,
           values1,
           values2,
+          barIndexOffset: barIndexOffset ?? 0,
           visible: true,
         })
       }
@@ -623,15 +741,21 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: true,
         ...mainPriceFormatOptions,
       }
-      const plotBarOptionsKey = JSON.stringify(plotBarOptions)
+      const plotBarOptionsKey = optionKey(
+        plot.id,
+        plotBarOptions.priceLineVisible,
+        plotBarOptions.lastValueVisible,
+        plotBarOptions.visible,
+        ...priceFormatKeyParts(mainPriceFormat)
+      )
       if (structure.plotBarsOptionKeys.get(plot.id) !== plotBarOptionsKey) {
         series.applyOptions(plotBarOptions)
         structure.plotBarsOptionKeys.set(plot.id, plotBarOptionsKey)
       }
       const prev = structure.plotBarsDataRefs.get(plot.id)
-      if (!prev || prev.bars !== bars || prev.plot !== plot || !prev.visible) {
-        series.setData(buildBarPlotData(bars, plot))
-        structure.plotBarsDataRefs.set(plot.id, { bars, plot, visible: true })
+      if (!prev || prev.bars !== bars || prev.plot !== plot || prev.barIndexOffset !== (barIndexOffset ?? 0) || !prev.visible) {
+        series.setData(buildBarPlotData(bars, plot, barIndexOffset ?? 0))
+        structure.plotBarsDataRefs.set(plot.id, { bars, plot, barIndexOffset: barIndexOffset ?? 0, visible: true })
       }
     })
   } else {
@@ -654,15 +778,21 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
         visible: true,
         ...mainPriceFormatOptions,
       }
-      const plotCandleOptionsKey = JSON.stringify(plotCandleOptions)
+      const plotCandleOptionsKey = optionKey(
+        plot.id,
+        plotCandleOptions.priceLineVisible,
+        plotCandleOptions.lastValueVisible,
+        plotCandleOptions.visible,
+        ...priceFormatKeyParts(mainPriceFormat)
+      )
       if (structure.plotCandlesOptionKeys.get(plot.id) !== plotCandleOptionsKey) {
         series.applyOptions(plotCandleOptions)
         structure.plotCandlesOptionKeys.set(plot.id, plotCandleOptionsKey)
       }
       const prev = structure.plotCandlesDataRefs.get(plot.id)
-      if (!prev || prev.bars !== bars || prev.plot !== plot || !prev.visible) {
-        series.setData(buildCandlePlotData(bars, plot))
-        structure.plotCandlesDataRefs.set(plot.id, { bars, plot, visible: true })
+      if (!prev || prev.bars !== bars || prev.plot !== plot || prev.barIndexOffset !== (barIndexOffset ?? 0) || !prev.visible) {
+        series.setData(buildCandlePlotData(bars, plot, barIndexOffset ?? 0))
+        structure.plotCandlesDataRefs.set(plot.id, { bars, plot, barIndexOffset: barIndexOffset ?? 0, visible: true })
       }
     })
   } else {
@@ -714,7 +844,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     if (t0 > 0) recordChartPerf('render_hlines_ms', performance.now() - t0)
   }
 
-  const tradeMarkersVisible = settings.showTrades && showIndicator
+  const tradeMarkersVisible = settings.showTrades
   if (
     structure.tradeMarkersSource !== safeResult.trades ||
     structure.tradeMarkersVisible !== tradeMarkersVisible ||
@@ -757,61 +887,155 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   const allPolylines = settings.showLines && showIndicator ? safeResult.polylines ?? [] : []
   const allLinefills = settings.showLines && showIndicator ? safeResult.linefills ?? [] : []
   const allTables = showIndicator ? safeResult.tables ?? [] : []
+  const splitCache = structure.objectPaneSplitCache
+  const objectPaneSplit =
+    splitCache &&
+    splitCache.overlayEnabled === overlayEnabled &&
+    splitCache.lines === allLines &&
+    splitCache.labels === allLabels &&
+    splitCache.boxes === allBoxes &&
+    splitCache.polylines === allPolylines &&
+    splitCache.tables === allTables &&
+    splitCache.linefills === allLinefills
+      ? splitCache
+      : (() => {
+          const { main: mainLines, indicator: indicatorLines, linePane } = splitLinesByPane(
+            allLines,
+            overlayEnabled
+          )
+          const { main: mainLabels, indicator: indicatorLabels } = splitByOverlay(
+            allLabels,
+            overlayEnabled
+          )
+          const { main: mainBoxes, indicator: indicatorBoxes } = splitByOverlay(
+            allBoxes,
+            overlayEnabled
+          )
+          const { main: mainPolylines, indicator: indicatorPolylines } = splitByOverlay(
+            allPolylines,
+            overlayEnabled
+          )
+          const { main: mainTables, indicator: indicatorTables } = splitByOverlay(
+            allTables,
+            overlayEnabled
+          )
+          const mainLinefills: LineFillObject[] = []
+          const indicatorLinefills: LineFillObject[] = []
+          allLinefills.forEach((fill) => {
+            const pane1 = linePane.get(fill.line1)
+            const pane2 = linePane.get(fill.line2)
+            if (!pane1 || pane1 !== pane2) return
+            if (pane1 === 'main') mainLinefills.push(fill)
+            else indicatorLinefills.push(fill)
+          })
+          const next = {
+            overlayEnabled,
+            lines: allLines,
+            labels: allLabels,
+            boxes: allBoxes,
+            polylines: allPolylines,
+            tables: allTables,
+            linefills: allLinefills,
+            mainLines,
+            indicatorLines,
+            linePane,
+            mainLabels,
+            indicatorLabels,
+            mainBoxes,
+            indicatorBoxes,
+            mainPolylines,
+            indicatorPolylines,
+            mainTables,
+            indicatorTables,
+            mainLinefills,
+            indicatorLinefills,
+          }
+          structure.objectPaneSplitCache = next
+          return next
+        })()
 
-  const { main: mainLines, indicator: indicatorLines, linePane } = splitLinesByPane(
-    allLines,
-    overlayEnabled
-  )
-  const { main: mainLabels, indicator: indicatorLabels } = splitByOverlay(
-    allLabels,
-    overlayEnabled
-  )
-  const { main: mainBoxes, indicator: indicatorBoxes } = splitByOverlay(
-    allBoxes,
-    overlayEnabled
-  )
-  const { main: mainPolylines, indicator: indicatorPolylines } = splitByOverlay(
-    allPolylines,
-    overlayEnabled
-  )
-  const { main: mainTables, indicator: indicatorTables } = splitByOverlay(
-    allTables,
-    overlayEnabled
-  )
+  const {
+    mainLines,
+    indicatorLines,
+    mainLabels,
+    indicatorLabels,
+    mainBoxes,
+    indicatorBoxes,
+    mainPolylines,
+    indicatorPolylines,
+    mainTables,
+    indicatorTables,
+    mainLinefills,
+    indicatorLinefills,
+  } = objectPaneSplit
 
-  const mainLinefills: LineFillObject[] = []
-  const indicatorLinefills: LineFillObject[] = []
-  allLinefills.forEach((fill) => {
-    const pane1 = linePane.get(fill.line1)
-    const pane2 = linePane.get(fill.line2)
-    if (!pane1 || pane1 !== pane2) return
-    if (pane1 === 'main') mainLinefills.push(fill)
-    else indicatorLinefills.push(fill)
-  })
-
-  const mainInput: PaneObjectsInput = {
-    bars,
-    barIndexOffset,
-    bgcolors: showIndicator && overlayEnabled ? safeResult.bgcolors ?? [] : [],
-    lines: mainLines,
-    labels: mainLabels,
-    boxes: mainBoxes,
-    polylines: mainPolylines,
-    linefills: mainLinefills,
-    tables: mainTables,
-  }
-
-  const indicatorInput: PaneObjectsInput = {
-    bars,
-    barIndexOffset,
-    bgcolors: showIndicator && !overlayEnabled ? safeResult.bgcolors ?? [] : [],
-    lines: indicatorLines,
-    labels: indicatorLabels,
-    boxes: indicatorBoxes,
-    polylines: indicatorPolylines,
-    linefills: indicatorLinefills,
-    tables: indicatorTables,
-  }
+  const mainBgcolors = showIndicator && overlayEnabled ? safeResult.bgcolors ?? [] : []
+  const indicatorBgcolors = showIndicator && !overlayEnabled ? safeResult.bgcolors ?? [] : []
+  const inputCache = structure.objectInputCache
+  const objectInputs =
+    inputCache &&
+    inputCache.bars === bars &&
+    inputCache.barIndexOffset === barIndexOffset &&
+    inputCache.mainBgcolors === mainBgcolors &&
+    inputCache.indicatorBgcolors === indicatorBgcolors &&
+    inputCache.mainLines === mainLines &&
+    inputCache.indicatorLines === indicatorLines &&
+    inputCache.mainLabels === mainLabels &&
+    inputCache.indicatorLabels === indicatorLabels &&
+    inputCache.mainBoxes === mainBoxes &&
+    inputCache.indicatorBoxes === indicatorBoxes &&
+    inputCache.mainPolylines === mainPolylines &&
+    inputCache.indicatorPolylines === indicatorPolylines &&
+    inputCache.mainLinefills === mainLinefills &&
+    inputCache.indicatorLinefills === indicatorLinefills &&
+    inputCache.mainTables === mainTables &&
+    inputCache.indicatorTables === indicatorTables
+      ? inputCache
+      : (() => {
+          const next = {
+            bars,
+            barIndexOffset,
+            mainBgcolors,
+            indicatorBgcolors,
+            mainLines,
+            indicatorLines,
+            mainLabels,
+            indicatorLabels,
+            mainBoxes,
+            indicatorBoxes,
+            mainPolylines,
+            indicatorPolylines,
+            mainLinefills,
+            indicatorLinefills,
+            mainTables,
+            indicatorTables,
+            mainInput: {
+              bars,
+              barIndexOffset,
+              bgcolors: mainBgcolors,
+              lines: mainLines,
+              labels: mainLabels,
+              boxes: mainBoxes,
+              polylines: mainPolylines,
+              linefills: mainLinefills,
+              tables: mainTables,
+            } as PaneObjectsInput,
+            indicatorInput: {
+              bars,
+              barIndexOffset,
+              bgcolors: indicatorBgcolors,
+              lines: indicatorLines,
+              labels: indicatorLabels,
+              boxes: indicatorBoxes,
+              polylines: indicatorPolylines,
+              linefills: indicatorLinefills,
+              tables: indicatorTables,
+            } as PaneObjectsInput,
+          }
+          structure.objectInputCache = next
+          return next
+        })()
+  const { mainInput, indicatorInput } = objectInputs
 
   if (hasPaneObjects(mainInput)) {
     const t0 =

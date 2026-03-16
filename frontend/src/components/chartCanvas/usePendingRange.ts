@@ -44,13 +44,6 @@ export const usePendingRangeRestore = ({
         persistedRangeRef.current = currentSafeRange
         return
       }
-      const pendingMatchesCurrent =
-        Math.abs(currentSafeRange.from - pendingRange.from) <= epsilon &&
-        Math.abs(currentSafeRange.to - pendingRange.to) <= epsilon
-      if (!pendingMatchesCurrent) {
-        persistedRangeRef.current = currentSafeRange
-        return
-      }
     }
 
     const baseRange = currentSafeRange ?? pendingRange

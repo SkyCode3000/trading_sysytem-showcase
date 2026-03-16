@@ -27,6 +27,7 @@ interface BotChartState {
   prependBars: (bars: OhlcvBar[]) => void
   appendBars: (bars: OhlcvBar[]) => void
   updateLastBar: (bar: OhlcvBar) => void
+  applyBarUpdate: (update: { bar: OhlcvBar; confirmedBar?: OhlcvBar | null }) => void
   barsSymbol: string | null
   barsTimeframe: string | null
   setBarsMeta: (symbol: string | null, timeframe: string | null) => void
@@ -75,46 +76,80 @@ const findBarIndexByTime = (bars: OhlcvBar[], time: number) => {
 }
 
 const applyIndexedValues = <T>(values: (T | null)[], updates: IndexedValue<T>[]) => {
-  const next = values.slice()
+  if (updates.length === 0) return values
+  let next = values
+  let changed = false
   updates.forEach((update) => {
     const index = update.index
     if (index < 0) return
+    const nextValue = update.value ?? null
+    const needsResize = next.length <= index
+    const currentValue = needsResize ? null : (next[index] ?? null)
+    if (!needsResize && currentValue === nextValue) return
+    if (!changed) {
+      next = values.slice()
+      changed = true
+    }
     if (next.length <= index) {
+      const previousLength = next.length
       next.length = index + 1
-      for (let i = 0; i < next.length; i += 1) {
+      for (let i = previousLength; i < next.length; i += 1) {
         if (next[i] === undefined) next[i] = null
       }
     }
-    next[index] = update.value ?? null
+    next[index] = nextValue
   })
-  return next
+  return changed ? next : values
 }
 
 const applyIndexedNumbers = (values: number[], updates: IndexedValue<number>[]) => {
   if (updates.length === 0) return values
-  const next = values.slice()
+  let next = values
+  let changed = false
   updates.forEach((update) => {
     const index = update.index
     const value = update.value
     if (index < 0 || value === null || value === undefined) return
+    const needsResize = next.length <= index
+    if (!needsResize && next[index] === value) return
+    if (!changed) {
+      next = values.slice()
+      changed = true
+    }
     if (next.length <= index) {
       next.length = index + 1
     }
     next[index] = value
   })
-  return next
+  return changed ? next : values
 }
 
 const applyObjectDelta = <T extends { id: number }>(
   existing: T[],
   delta: ObjectDelta<T>
 ): T[] => {
+  if (delta.added.length === 0 && delta.updated.length === 0 && delta.removed.length === 0) {
+    return existing
+  }
   const map = new Map<number, T>()
   existing.forEach((item) => map.set(item.id, item))
-  delta.added.forEach((item) => map.set(item.id, item))
-  delta.updated.forEach((item) => map.set(item.id, item))
-  delta.removed.forEach((id) => map.delete(id))
-  return Array.from(map.values())
+  let changed = false
+  delta.added.forEach((item) => {
+    if (map.get(item.id) !== item) {
+      map.set(item.id, item)
+      changed = true
+    }
+  })
+  delta.updated.forEach((item) => {
+    if (map.get(item.id) !== item) {
+      map.set(item.id, item)
+      changed = true
+    }
+  })
+  delta.removed.forEach((id) => {
+    if (map.delete(id)) changed = true
+  })
+  return changed ? Array.from(map.values()) : existing
 }
 
 const applyCandleDeltas = (plots: CandlePlot[], deltas: CandleDelta[]): CandlePlot[] => {
@@ -171,6 +206,58 @@ const applyBarDeltas = (plots: BarPlot[], deltas: BarDelta[]): BarPlot[] => {
     map.set(plot.id, plot)
   })
   return Array.from(map.values())
+}
+
+const applyBarsUpdate = (
+  bars: OhlcvBar[],
+  update: { bar: OhlcvBar; confirmedBar?: OhlcvBar | null }
+): OhlcvBar[] => {
+  if (!update.confirmedBar) {
+    if (bars.length === 0) {
+      return [update.bar]
+    }
+    const last = bars[bars.length - 1]
+    if (last.time === update.bar.time) {
+      const next = bars.slice()
+      next[next.length - 1] = update.bar
+      return next
+    }
+    if (update.bar.time > last.time) {
+      return [...bars, update.bar]
+    }
+    const index = findBarIndexByTime(bars, update.bar.time)
+    if (index === null) {
+      return bars
+    }
+    const next = bars.slice()
+    next[index] = update.bar
+    return next
+  }
+
+  const next = bars.slice()
+  const upsert = (bar: OhlcvBar) => {
+    if (next.length === 0) {
+      next.push(bar)
+      return
+    }
+    const last = next[next.length - 1]
+    if (last.time === bar.time) {
+      next[next.length - 1] = bar
+      return
+    }
+    if (bar.time > last.time) {
+      next.push(bar)
+      return
+    }
+    const index = findBarIndexByTime(next, bar.time)
+    if (index !== null) {
+      next[index] = bar
+    }
+  }
+
+  upsert(update.confirmedBar)
+  upsert(update.bar)
+  return next
 }
 
 type StrategyTradeLike = {
@@ -299,25 +386,13 @@ export const useBotChartStore = create<BotChartState>((set) => ({
     })),
   updateLastBar: (bar) =>
     set((state) => {
-      if (state.bars.length === 0) {
-        return { bars: [bar] }
-      }
-      const last = state.bars[state.bars.length - 1]
-      if (last.time === bar.time) {
-        const next = state.bars.slice()
-        next[next.length - 1] = bar
-        return { bars: next }
-      }
-      if (bar.time > last.time) {
-        return { bars: [...state.bars, bar] }
-      }
-      const index = findBarIndexByTime(state.bars, bar.time)
-      if (index === null) {
-        return { bars: state.bars }
-      }
-      const next = state.bars.slice()
-      next[index] = bar
-      return { bars: next }
+      const next = applyBarsUpdate(state.bars, { bar })
+      return next === state.bars ? { bars: state.bars } : { bars: next }
+    }),
+  applyBarUpdate: (update) =>
+    set((state) => {
+      const next = applyBarsUpdate(state.bars, update)
+      return next === state.bars ? { bars: state.bars } : { bars: next }
     }),
   barsSymbol: null,
   barsTimeframe: null,
@@ -340,43 +415,122 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       const hasPlotCandles =
         Array.isArray(snapshot.plot_candles) && snapshot.plot_candles.length > 0
       const hasPlotBars = Array.isArray(snapshot.plot_bars) && snapshot.plot_bars.length > 0
+      const syminfo = mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null)
+      const plots = hasPlots ? snapshot.plots : base.plots
+      const plotDefinitions = hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions
+      const hlines = snapshot.hlines ?? base.hlines
+      const fills = snapshot.fills ?? base.fills
+      const bgcolors = snapshot.bgcolors ?? base.bgcolors
+      const barcolors = snapshot.barcolors ?? base.barcolors
+      const plotCandles = hasPlotCandles ? snapshot.plot_candles : base.plotCandles
+      const plotBars = hasPlotBars ? snapshot.plot_bars : base.plotBars
+      const lines = snapshot.lines ?? base.lines
+      const labels = snapshot.labels ?? base.labels
+      const boxes = snapshot.boxes ?? base.boxes
+      const tables = snapshot.tables ?? base.tables
+      const polylines = snapshot.polylines ?? base.polylines
+      const linefills = snapshot.linefills ?? base.linefills
+      const trades = strategyTrades ?? base.trades
+      const marketSyminfo = mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null)
+      const resultUnchanged =
+        state.result !== null &&
+        syminfo === base.syminfo &&
+        metrics === base.metrics &&
+        equityCurve === base.equityCurve &&
+        plots === base.plots &&
+        plotDefinitions === base.plotDefinitions &&
+        hlines === base.hlines &&
+        fills === base.fills &&
+        bgcolors === base.bgcolors &&
+        barcolors === base.barcolors &&
+        plotCandles === base.plotCandles &&
+        plotBars === base.plotBars &&
+        lines === base.lines &&
+        labels === base.labels &&
+        boxes === base.boxes &&
+        tables === base.tables &&
+        polylines === base.polylines &&
+        linefills === base.linefills &&
+        trades === base.trades
+      if (resultUnchanged && marketSyminfo === state.marketSyminfo) return state
       return {
-        result: {
-          ...base,
-          syminfo: mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null),
-          metrics,
-          equityCurve,
-          plots: hasPlots ? snapshot.plots : base.plots,
-          plotDefinitions: hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions,
-          hlines: snapshot.hlines ?? base.hlines,
-          fills: snapshot.fills ?? base.fills,
-          bgcolors: snapshot.bgcolors ?? base.bgcolors,
-          barcolors: snapshot.barcolors ?? base.barcolors,
-          plotCandles: hasPlotCandles ? snapshot.plot_candles : base.plotCandles,
-          plotBars: hasPlotBars ? snapshot.plot_bars : base.plotBars,
-          lines: snapshot.lines ?? base.lines,
-          labels: snapshot.labels ?? base.labels,
-          boxes: snapshot.boxes ?? base.boxes,
-          tables: snapshot.tables ?? base.tables,
-          polylines: snapshot.polylines ?? base.polylines,
-          linefills: snapshot.linefills ?? base.linefills,
-          trades: strategyTrades ?? base.trades,
-        },
-        marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null),
+        result: resultUnchanged
+          ? state.result
+          : {
+              ...base,
+              syminfo,
+              metrics,
+              equityCurve,
+              plots,
+              plotDefinitions,
+              hlines,
+              fills,
+              bgcolors,
+              barcolors,
+              plotCandles,
+              plotBars,
+              lines,
+              labels,
+              boxes,
+              tables,
+              polylines,
+              linefills,
+              trades,
+            },
+        marketSyminfo,
       }
     }),
   applyRealtimeDelta: (delta) =>
     set((state) => {
       const base = state.result ?? buildEmptyResult()
-      const nextPlots = { ...base.plots }
+      let nextPlots = base.plots
       Object.entries(delta.plots || {}).forEach(([id, updates]) => {
-        nextPlots[id] = applyIndexedValues(nextPlots[id] ?? [], updates)
+        const currentValues = nextPlots[id] ?? []
+        const updatedValues = applyIndexedValues(currentValues, updates)
+        if (updatedValues !== currentValues) {
+          if (nextPlots === base.plots) nextPlots = { ...base.plots }
+          nextPlots[id] = updatedValues
+        }
       })
       const strategyTrades = mapStrategyTrades(delta.strategy_state)
       const metrics =
         delta.metrics === undefined ? base.metrics : mapMetrics(delta.metrics)
       const equityUpdates = Array.isArray(delta.equity_curve) ? delta.equity_curve : []
       const equityCurve = applyIndexedNumbers(base.equityCurve ?? [], equityUpdates)
+      const bgcolors = applyIndexedValues(base.bgcolors ?? [], delta.bgcolors || [])
+      const barcolors = applyIndexedValues(base.barcolors ?? [], delta.barcolors || [])
+      const plotCandles = applyCandleDeltas(base.plotCandles ?? [], delta.plot_candles || [])
+      const plotBars = applyBarDeltas(base.plotBars ?? [], delta.plot_bars || [])
+      const plotDefinitions = delta.plot_definitions ?? base.plotDefinitions
+      const hlines = delta.hlines ?? base.hlines
+      const fills = delta.fills ?? base.fills
+      const lines = applyObjectDelta(base.lines ?? [], delta.lines)
+      const labels = applyObjectDelta(base.labels ?? [], delta.labels)
+      const boxes = applyObjectDelta(base.boxes ?? [], delta.boxes)
+      const tables = applyObjectDelta(base.tables ?? [], delta.tables)
+      const polylines = applyObjectDelta(base.polylines ?? [], delta.polylines)
+      const linefills = applyObjectDelta(base.linefills ?? [], delta.linefills)
+      const trades = strategyTrades ?? base.trades
+      const resultUnchanged =
+        state.result !== null &&
+        metrics === base.metrics &&
+        equityCurve === base.equityCurve &&
+        nextPlots === base.plots &&
+        bgcolors === base.bgcolors &&
+        barcolors === base.barcolors &&
+        plotCandles === base.plotCandles &&
+        plotBars === base.plotBars &&
+        plotDefinitions === base.plotDefinitions &&
+        hlines === base.hlines &&
+        fills === base.fills &&
+        lines === base.lines &&
+        labels === base.labels &&
+        boxes === base.boxes &&
+        tables === base.tables &&
+        polylines === base.polylines &&
+        linefills === base.linefills &&
+        trades === base.trades
+      if (resultUnchanged) return state
       return {
         result: {
           ...base,
@@ -384,20 +538,20 @@ export const useBotChartStore = create<BotChartState>((set) => ({
           metrics,
           equityCurve,
           plots: nextPlots,
-          bgcolors: applyIndexedValues(base.bgcolors ?? [], delta.bgcolors || []),
-          barcolors: applyIndexedValues(base.barcolors ?? [], delta.barcolors || []),
-          plotCandles: applyCandleDeltas(base.plotCandles ?? [], delta.plot_candles || []),
-          plotBars: applyBarDeltas(base.plotBars ?? [], delta.plot_bars || []),
-          plotDefinitions: delta.plot_definitions ?? base.plotDefinitions,
-          hlines: delta.hlines ?? base.hlines,
-          fills: delta.fills ?? base.fills,
-          lines: applyObjectDelta(base.lines ?? [], delta.lines),
-          labels: applyObjectDelta(base.labels ?? [], delta.labels),
-          boxes: applyObjectDelta(base.boxes ?? [], delta.boxes),
-          tables: applyObjectDelta(base.tables ?? [], delta.tables),
-          polylines: applyObjectDelta(base.polylines ?? [], delta.polylines),
-          linefills: applyObjectDelta(base.linefills ?? [], delta.linefills),
-          trades: strategyTrades ?? base.trades,
+          bgcolors,
+          barcolors,
+          plotCandles,
+          plotBars,
+          plotDefinitions,
+          hlines,
+          fills,
+          lines,
+          labels,
+          boxes,
+          tables,
+          polylines,
+          linefills,
+          trades,
         },
       }
     }),

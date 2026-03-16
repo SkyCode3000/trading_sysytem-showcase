@@ -169,6 +169,7 @@ export const buildPlotSeriesData = (
   values: (number | null)[],
   bars: { time: number }[],
   offset: number,
+  barIndexOffset: number = 0,
   showLast?: number | null,
   plotColors?: (number | null)[]
 ): { time: UTCTimestamp; value?: number; color?: string }[] => {
@@ -176,7 +177,7 @@ export const buildPlotSeriesData = (
   const data: { time: UTCTimestamp; value?: number; color?: string }[] = []
 
   for (let i = start; i < end; i += 1) {
-    const shiftedIndex = i + offset
+    const shiftedIndex = i + offset + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
       continue
     }
@@ -266,7 +267,7 @@ const resolveTradeIndex = (
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
-  const adjusted = Math.round(fallback - barIndexOffset)
+  const adjusted = Math.round(fallback + barIndexOffset)
   if (adjusted < 0 || adjusted >= bars.length) return null
   return adjusted
 }
@@ -347,6 +348,7 @@ export const normalizePlotSeries = (
   values: (number | null)[],
   bars: { time: number }[],
   paletteIndex: number,
+  barIndexOffset: number = 0,
   plotColors?: (number | null)[]
 ): {
   data: { time: UTCTimestamp; value?: number; color?: string }[]
@@ -357,6 +359,7 @@ export const normalizePlotSeries = (
     values,
     bars,
     plot.offset,
+    barIndexOffset,
     plot.show_last ?? undefined,
     plotColors
   )
@@ -367,13 +370,14 @@ export const normalizePlotSeries = (
 export const alignPlotValues = (
   plot: PlotDef,
   values: (number | null)[],
-  barsLength: number
+  barsLength: number,
+  barIndexOffset: number = 0
 ): (number | null)[] => {
   const aligned = new Array<number | null>(barsLength).fill(null)
   const { start, end } = clampShowLast(values, plot.show_last ?? undefined)
 
   for (let i = start; i < end; i += 1) {
-    const shiftedIndex = i + plot.offset
+    const shiftedIndex = i + plot.offset + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= barsLength) continue
     const value = values[i]
     if (value === null || value === undefined) continue
@@ -385,42 +389,58 @@ export const alignPlotValues = (
 
 export const buildBarPlotData = (
   bars: { time: number }[],
-  plot: BarPlot
-): Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> =>
-  plot.open.map((_, i) => {
+  plot: BarPlot,
+  barIndexOffset: number = 0
+): Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
+  const data: Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
+  plot.open.forEach((_, i) => {
+    const shiftedIndex = i + barIndexOffset
+    if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
+      return
+    }
     if (
       plot.open[i] === null ||
       plot.high[i] === null ||
       plot.low[i] === null ||
       plot.close[i] === null
     ) {
-      return { time: toTimestamp(bars[i].time) }
+      data.push({ time: toTimestamp(bars[shiftedIndex].time) })
+      return
     }
-    return {
-      time: toTimestamp(bars[i].time),
+    data.push({
+      time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
       high: plot.high[i] as number,
       low: plot.low[i] as number,
       close: plot.close[i] as number,
       color: colorFromRgba(plot.color[i]) ?? undefined,
-    }
+    })
   })
+  return data
+}
 
 export const buildCandlePlotData = (
   bars: { time: number }[],
-  plot: CandlePlot
-): Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> =>
-  plot.open.map((_, i) => {
+  plot: CandlePlot,
+  barIndexOffset: number = 0
+): Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
+  const data: Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
+  plot.open.forEach((_, i) => {
+    const shiftedIndex = i + barIndexOffset
+    if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
+      return
+    }
     if (
       plot.open[i] === null ||
       plot.high[i] === null ||
       plot.low[i] === null ||
       plot.close[i] === null
     ) {
-      return { time: toTimestamp(bars[i].time) }
+      data.push({ time: toTimestamp(bars[shiftedIndex].time) })
+      return
     }
-    return {
-      time: toTimestamp(bars[i].time),
+    data.push({
+      time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
       high: plot.high[i] as number,
       low: plot.low[i] as number,
@@ -428,5 +448,7 @@ export const buildCandlePlotData = (
       color: colorFromRgba(plot.color[i]) ?? undefined,
       wickColor: colorFromRgba(plot.wickcolor[i]) ?? undefined,
       borderColor: colorFromRgba(plot.bordercolor[i]) ?? undefined,
-    }
+    })
   })
+  return data
+}

@@ -53,19 +53,19 @@ type RenderLine = {
 }
 
 type RenderLabel = {
-  x: number
-  y: number
   text: string
   bgColor: string
   textColor: string
   font: string
   align: CanvasTextAlign
   baseline: CanvasTextBaseline
-  pointer: 'up' | 'down' | 'left' | 'right' | null
-  paddingX: number
-  paddingY: number
   width: number
   height: number
+  left: number
+  top: number
+  textX: number
+  textY: number
+  pointerPoints?: [number, number, number, number, number, number]
 }
 
 type RenderBox = {
@@ -202,6 +202,11 @@ type PreparedPolyline = {
   xloc: 'bar_index' | 'bar_time'
 }
 
+type PreparedLineFill = {
+  source: LineFillObject
+  color: string
+}
+
 export type PaneObjectsInput = {
   bars: { time: number; open: number; high: number; low: number; close: number }[]
   barIndexOffset?: number
@@ -313,7 +318,10 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
         : typeof document !== 'undefined'
           ? Object.assign(document.createElement('canvas'), { width, height })
           : null
-    const ctx = canvas?.getContext('2d')
+    const ctx = canvas?.getContext('2d') as
+      | CanvasRenderingContext2D
+      | OffscreenCanvasRenderingContext2D
+      | null
     if (!canvas || !ctx) return undefined
 
     if (table.bgcolor !== null && table.bgcolor !== undefined) {
@@ -405,6 +413,9 @@ export const collectPanePriceRange = (
 ): { min: number; max: number } | null => {
   let min = Number.POSITIVE_INFINITY
   let max = Number.NEGATIVE_INFINITY
+  const barIndexOffsetValue = Number.isFinite(input.barIndexOffset)
+    ? (input.barIndexOffset as number)
+    : 0
   const timeIndex = new Map<number, number>()
   input.bars.forEach((bar, index) => {
     timeIndex.set(bar.time, index)
@@ -434,7 +445,10 @@ export const collectPanePriceRange = (
       return
     }
     const xloc = resolveXloc(label.xloc)
-    const index = xloc === 'bar_time' ? timeIndex.get(label.x) : Math.round(label.x)
+    const index =
+      xloc === 'bar_time'
+        ? timeIndex.get(label.x)
+        : Math.round(label.x + barIndexOffsetValue)
     if (index === undefined || index < 0 || index >= input.bars.length) return
     const bar = input.bars[index]
     consider(yloc === 'abovebar' ? bar.high : bar.low)
@@ -621,17 +635,8 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
         ctx.font = label.font
         const width = label.width
         const height = label.height
-        let left = label.x - width / 2
-        let top = label.y - height / 2
-        if (label.pointer === 'up') {
-          top -= height / 2
-        } else if (label.pointer === 'down') {
-          top += height / 2
-        } else if (label.pointer === 'left') {
-          left -= width / 2
-        } else if (label.pointer === 'right') {
-          left += width / 2
-        }
+        const left = label.left
+        const top = label.top
 
         ctx.fillStyle = label.bgColor
         const radius = 3
@@ -648,26 +653,11 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
         ctx.closePath()
         ctx.fill()
 
-        if (label.pointer) {
-          const pointerSize = 6
+        if (label.pointerPoints) {
           ctx.beginPath()
-          if (label.pointer === 'up') {
-            ctx.moveTo(label.x, top)
-            ctx.lineTo(label.x - pointerSize, top - pointerSize)
-            ctx.lineTo(label.x + pointerSize, top - pointerSize)
-          } else if (label.pointer === 'down') {
-            ctx.moveTo(label.x, top + height)
-            ctx.lineTo(label.x - pointerSize, top + height + pointerSize)
-            ctx.lineTo(label.x + pointerSize, top + height + pointerSize)
-          } else if (label.pointer === 'left') {
-            ctx.moveTo(left, label.y)
-            ctx.lineTo(left - pointerSize, label.y - pointerSize)
-            ctx.lineTo(left - pointerSize, label.y + pointerSize)
-          } else if (label.pointer === 'right') {
-            ctx.moveTo(left + width, label.y)
-            ctx.lineTo(left + width + pointerSize, label.y - pointerSize)
-            ctx.lineTo(left + width + pointerSize, label.y + pointerSize)
-          }
+          ctx.moveTo(label.pointerPoints[0], label.pointerPoints[1])
+          ctx.lineTo(label.pointerPoints[2], label.pointerPoints[3])
+          ctx.lineTo(label.pointerPoints[4], label.pointerPoints[5])
           ctx.closePath()
           ctx.fill()
         }
@@ -675,19 +665,7 @@ class PaneObjectsRenderer implements IPrimitivePaneRenderer {
         ctx.fillStyle = label.textColor
         ctx.textAlign = label.align
         ctx.textBaseline = label.baseline
-        const textX =
-          label.align === 'left'
-            ? left + label.paddingX
-            : label.align === 'right'
-              ? left + width - label.paddingX
-              : left + width / 2
-        const textY =
-          label.baseline === 'top'
-            ? top + label.paddingY
-            : label.baseline === 'bottom'
-              ? top + height - label.paddingY
-              : top + height / 2
-        ctx.fillText(label.text, textX, textY)
+        ctx.fillText(label.text, label.textX, label.textY)
       }
 
       for (const table of data.tables) {
@@ -814,6 +792,11 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   private renderData: RenderData | null = null
   private cachedTimeIndexBars: PaneObjectsInput['bars'] | null = null
   private cachedTimeIndex = new Map<number, number>()
+  private cachedBarTimesSource: PaneObjectsInput['bars'] | null = null
+  private cachedBarTimestamps: number[] = []
+  private cachedTimeTimestamps = new Map<number, number>()
+  private cachedBgcolorsSource: (number | null)[] | null = null
+  private cachedPreparedBgcolors: (string | null)[] = []
   private cachedTablesSource: TableObject[] | null = null
   private cachedTables: RenderTable[] = []
   private cachedPreparedLinesSource: LineObject[] | null = null
@@ -824,7 +807,8 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   private cachedPreparedBoxes: PreparedBox[] = []
   private cachedPreparedPolylinesSource: PolylineObject[] | null = null
   private cachedPreparedPolylines: PreparedPolyline[] = []
-  private textMeasureCanvas: HTMLCanvasElement | OffscreenCanvas | null = null
+  private cachedPreparedLinefillsSource: LineFillObject[] | null = null
+  private cachedPreparedLinefills: PreparedLineFill[] = []
   private textMeasureContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
   private readonly renderer = new PaneObjectsRenderer(() => this.renderData)
   private readonly view = new PaneObjectsView(this.renderer)
@@ -867,8 +851,12 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
           : typeof document !== 'undefined'
             ? document.createElement('canvas')
             : null
-      this.textMeasureCanvas = canvas
-      this.textMeasureContext = canvas ? canvas.getContext('2d') : null
+      this.textMeasureContext = canvas
+        ? ((canvas.getContext('2d') as
+            | CanvasRenderingContext2D
+            | OffscreenCanvasRenderingContext2D
+            | null) ?? null)
+        : null
     }
     const ctx = this.textMeasureContext
     if (!ctx) {
@@ -896,6 +884,9 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const barSpacing = timeScale.options().barSpacing
     const visibleRange = timeScale.getVisibleLogicalRange()
     const toCoord = (value: number | null) => (value === null ? null : Number(value))
+    const timeCoordCache = new Map<number, number | null>()
+    const logicalCoordCache = new Map<number, number | null>()
+    const priceCoordCache = new Map<number, number | null>()
     const leftX = visibleRange ? toCoord(timeScale.logicalToCoordinate(visibleRange.from)) : null
     const rightX = visibleRange ? toCoord(timeScale.logicalToCoordinate(visibleRange.to)) : null
     if (this.cachedTimeIndexBars !== this.input.bars) {
@@ -905,6 +896,13 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       })
       this.cachedTimeIndex = nextTimeIndex
       this.cachedTimeIndexBars = this.input.bars
+    }
+    if (this.cachedBarTimesSource !== this.input.bars) {
+      this.cachedBarTimestamps = this.input.bars.map((bar) => toTimestamp(bar.time))
+      this.cachedTimeTimestamps = new Map(
+        this.input.bars.map((bar, index) => [bar.time, this.cachedBarTimestamps[index]])
+      )
+      this.cachedBarTimesSource = this.input.bars
     }
     const timeIndex = this.cachedTimeIndex
 
@@ -916,36 +914,55 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       if (isNaI64(x)) return null
       const loc = resolveXloc(xloc)
       if (loc === 'bar_time') {
-        return toCoord(timeScale.timeToCoordinate(toTimestamp(x)))
+        if (timeCoordCache.has(x)) return timeCoordCache.get(x) ?? null
+        let ts = this.cachedTimeTimestamps.get(x)
+        if (ts === undefined) {
+          ts = toTimestamp(x)
+          this.cachedTimeTimestamps.set(x, ts)
+        }
+        const value = toCoord(timeScale.timeToCoordinate(ts as Time))
+        timeCoordCache.set(x, value)
+        return value
       }
-      return toCoord(timeScale.logicalToCoordinate((x - barIndexOffsetValue) as unknown as Logical))
-    }
-
-    const resolveBarIndex = (x: number, xloc?: string | null) => {
-      if (isNaI64(x)) return null
-      const loc = resolveXloc(xloc)
-      if (loc === 'bar_time') {
-        return timeIndex.get(x) ?? null
-      }
-      return Math.round(x - barIndexOffsetValue)
+      const logical = x + barIndexOffsetValue
+      if (logicalCoordCache.has(logical)) return logicalCoordCache.get(logical) ?? null
+      const value = toCoord(timeScale.logicalToCoordinate(logical as unknown as Logical))
+      logicalCoordCache.set(logical, value)
+      return value
     }
 
     const resolvePrice = (value: number) => {
       if (isNaF64(value)) return null
-      return toCoord(this.series?.priceToCoordinate(value) ?? null)
+      if (priceCoordCache.has(value)) return priceCoordCache.get(value) ?? null
+      const resolved = toCoord(this.series?.priceToCoordinate(value) ?? null)
+      priceCoordCache.set(value, resolved)
+      return resolved
+    }
+
+    if (this.cachedBgcolorsSource !== this.input.bgcolors) {
+      this.cachedPreparedBgcolors = this.input.bgcolors.map((color) =>
+        color === null || color === undefined ? null : (colorFromRgba(color) ?? TV_THEME.surface)
+      )
+      this.cachedBgcolorsSource = this.input.bgcolors
     }
 
     const bgRects: RenderBgRect[] = []
-    this.input.bgcolors.forEach((color, index) => {
+    this.cachedPreparedBgcolors.forEach((color, index) => {
       if (color === null || color === undefined) return
-      const time = this.input.bars[index]?.time
+      const shiftedIndex = index + barIndexOffsetValue
+      if (shiftedIndex < 0 || shiftedIndex >= this.input.bars.length) return
+      const time = this.input.bars[shiftedIndex]?.time
       if (time === undefined) return
-      const x = toCoord(timeScale.timeToCoordinate(toTimestamp(time)))
+      const x = toCoord(
+        timeScale.timeToCoordinate(
+          ((this.cachedBarTimestamps[shiftedIndex] ?? toTimestamp(time)) as Time)
+        )
+      )
       if (x === null) return
       bgRects.push({
         x,
         width: barSpacing,
-        color: colorFromRgba(color) ?? TV_THEME.surface,
+        color,
       })
     })
 
@@ -959,17 +976,20 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
           style: resolveLineStyleCode(line.style),
           arrowStart: arrows.start,
           arrowEnd: arrows.end,
+          xloc: resolveXloc(line.xloc),
+          extend: line.extend ?? 0,
         }
       })
       this.cachedPreparedLinesSource = this.input.lines
     }
 
     const lines: RenderLine[] = []
-    const lineMap = new Map<number, RenderLine>()
+    const needsLineMap = this.input.linefills.length > 0
+    const lineMap = needsLineMap ? new Map<number, RenderLine>() : null
     this.cachedPreparedLines.forEach((prepared) => {
       const line = prepared.source
-      const x1 = resolveX(line.x1, line.xloc)
-      const x2 = resolveX(line.x2, line.xloc)
+      const x1 = resolveX(line.x1, prepared.xloc)
+      const x2 = resolveX(line.x2, prepared.xloc)
       const y1 = resolvePrice(line.y1)
       const y2 = resolvePrice(line.y2)
       if (x1 === null || x2 === null || y1 === null || y2 === null) return
@@ -979,7 +999,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       let x2c = x2
       let y2c = y2
 
-      const extend = line.extend ?? 0
+      const extend = prepared.extend
       if (extend !== 0 && x1 !== x2 && leftX !== null && rightX !== null) {
         const slope = (y2 - y1) / (x2 - x1)
         if (extend === 1 || extend === 3) {
@@ -1005,11 +1025,11 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         arrowEnd: prepared.arrowEnd,
       }
       lines.push(rendered)
-      lineMap.set(line.id, rendered)
+      lineMap?.set(line.id, rendered)
     })
 
     if (this.cachedPreparedLabelsSource !== this.input.labels) {
-    this.cachedPreparedLabels = this.input.labels.map((label) => {
+      this.cachedPreparedLabels = this.input.labels.map((label) => {
         const fontSize = sizeToPx(label.size)
         const fontStyle = textFormatStyle(label.text_formatting)
         const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
@@ -1026,6 +1046,8 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
           paddingY: 4,
           width: measured.width + 12,
           height: measured.height + 8,
+          xloc: resolveXloc(label.xloc),
+          yloc: resolveYloc(label.yloc),
         }
       })
       this.cachedPreparedLabelsSource = this.input.labels
@@ -1034,12 +1056,15 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const labels: RenderLabel[] = []
     this.cachedPreparedLabels.forEach((prepared) => {
       const label = prepared.source
-      const x = resolveX(label.x, label.xloc)
+      const x = resolveX(label.x, prepared.xloc)
       if (x === null) return
       let yValue = label.y
-      const yloc = resolveYloc(label.yloc)
+      const yloc = prepared.yloc
       if (yloc !== 'price') {
-        const barIndex = resolveBarIndex(label.x, label.xloc)
+        const barIndex =
+          prepared.xloc === 'bar_time'
+            ? timeIndex.get(label.x) ?? null
+            : Math.round(label.x + barIndexOffsetValue)
         if (barIndex !== null && barIndex >= 0 && barIndex < this.input.bars.length) {
           const bar = this.input.bars[barIndex]
           yValue = yloc === 'abovebar' ? bar.high : bar.low
@@ -1047,21 +1072,80 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       }
       const y = resolvePrice(yValue)
       if (y === null) return
+      const width = prepared.width
+      const height = prepared.height
+      let left = x - width / 2
+      let top = y - height / 2
+      if (prepared.pointer === 'up') {
+        top -= height / 2
+      } else if (prepared.pointer === 'down') {
+        top += height / 2
+      } else if (prepared.pointer === 'left') {
+        left -= width / 2
+      } else if (prepared.pointer === 'right') {
+        left += width / 2
+      }
+      const pointerSize = 6
+      const pointerPoints =
+        prepared.pointer === 'up'
+          ? ([x, top, x - pointerSize, top - pointerSize, x + pointerSize, top - pointerSize] as [
+              number,
+              number,
+              number,
+              number,
+              number,
+              number,
+            ])
+          : prepared.pointer === 'down'
+            ? ([
+                x,
+                top + height,
+                x - pointerSize,
+                top + height + pointerSize,
+                x + pointerSize,
+                top + height + pointerSize,
+              ] as [number, number, number, number, number, number])
+            : prepared.pointer === 'left'
+              ? ([left, y, left - pointerSize, y - pointerSize, left - pointerSize, y + pointerSize] as [
+                  number,
+                  number,
+                  number,
+                  number,
+                  number,
+                  number,
+                ])
+              : prepared.pointer === 'right'
+                ? ([
+                    left + width,
+                    y,
+                    left + width + pointerSize,
+                    y - pointerSize,
+                    left + width + pointerSize,
+                    y + pointerSize,
+                  ] as [number, number, number, number, number, number])
+                : undefined
+      const textX =
+        prepared.align === 'left'
+          ? left + prepared.paddingX
+          : prepared.align === 'right'
+            ? left + width - prepared.paddingX
+            : left + width / 2
+      const textY = top + height / 2
 
       labels.push({
-        x,
-        y,
         text: prepared.text,
         bgColor: prepared.bgColor,
         textColor: prepared.textColor,
         font: prepared.font,
         align: prepared.align,
         baseline: 'middle',
-        pointer: prepared.pointer,
-        paddingX: prepared.paddingX,
-        paddingY: prepared.paddingY,
-        width: prepared.width,
-        height: prepared.height,
+        width,
+        height,
+        left,
+        top,
+        textX,
+        textY,
+        pointerPoints,
       })
     })
 
@@ -1076,6 +1160,8 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
           borderColor: colorFromRgba(box.border_color),
           borderWidth: Math.max(box.border_width ?? 1, 0),
           borderStyle: resolveLineStyleCode(box.border_style),
+          xloc: resolveXloc(box.xloc),
+          extend: box.extend ?? 0,
           text: box.text
             ? {
                 text: box.text,
@@ -1094,15 +1180,15 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const boxes: RenderBox[] = []
     this.cachedPreparedBoxes.forEach((prepared) => {
       const box = prepared.source
-      const x1 = resolveX(box.left, box.xloc)
-      const x2 = resolveX(box.right, box.xloc)
+      const x1 = resolveX(box.left, prepared.xloc)
+      const x2 = resolveX(box.right, prepared.xloc)
       const y1 = resolvePrice(box.top)
       const y2 = resolvePrice(box.bottom)
       if (x1 === null || x2 === null || y1 === null || y2 === null) return
 
       let left = x1
       let right = x2
-      const extend = box.extend ?? 0
+      const extend = prepared.extend
       if (extend !== 0 && leftX !== null && rightX !== null) {
         if (extend === 1 || extend === 3) left = leftX
         if (extend === 2 || extend === 3) right = rightX
@@ -1129,6 +1215,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         lineStyle: resolveLineStyleCode(poly.line_style),
         fillColor: colorFromRgba(poly.fill_color),
         closed: poly.closed,
+        xloc: resolveXloc(poly.xloc),
       }))
       this.cachedPreparedPolylinesSource = this.input.polylines
     }
@@ -1138,9 +1225,9 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       const poly = prepared.source
       const points: { x: number; y: number }[] = []
       poly.points.forEach((point) => {
-        const xValue = resolveXloc(poly.xloc) === 'bar_time' ? point.time : point.index
+        const xValue = prepared.xloc === 'bar_time' ? point.time : point.index
         if (isNaI64(xValue) || isNaF64(point.price)) return
-        const x = resolveX(xValue, poly.xloc)
+        const x = resolveX(xValue, prepared.xloc)
         const y = resolvePrice(point.price)
         if (x === null || y === null) return
         points.push({ x, y })
@@ -1157,22 +1244,32 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     })
 
     const linefills: RenderLineFill[] = []
-    this.input.linefills.forEach((fill) => {
-      const line1 = lineMap.get(fill.line1)
-      const line2 = lineMap.get(fill.line2)
-      if (!line1 || !line2) return
-      linefills.push({
-        points1: [
-          { x: line1.x1, y: line1.y1 },
-          { x: line1.x2, y: line1.y2 },
-        ],
-        points2: [
-          { x: line2.x1, y: line2.y1 },
-          { x: line2.x2, y: line2.y2 },
-        ],
-        color: colorFromRgba(fill.color) ?? TV_THEME.textStrong,
+    if (lineMap) {
+      if (this.cachedPreparedLinefillsSource !== this.input.linefills) {
+        this.cachedPreparedLinefills = this.input.linefills.map((fill) => ({
+          source: fill,
+          color: colorFromRgba(fill.color) ?? TV_THEME.textStrong,
+        }))
+        this.cachedPreparedLinefillsSource = this.input.linefills
+      }
+      this.cachedPreparedLinefills.forEach((prepared) => {
+        const fill = prepared.source
+        const line1 = lineMap.get(fill.line1)
+        const line2 = lineMap.get(fill.line2)
+        if (!line1 || !line2) return
+        linefills.push({
+          points1: [
+            { x: line1.x1, y: line1.y1 },
+            { x: line1.x2, y: line1.y2 },
+          ],
+          points2: [
+            { x: line2.x1, y: line2.y1 },
+            { x: line2.x2, y: line2.y2 },
+          ],
+          color: prepared.color,
+        })
       })
-    })
+    }
 
     const tables: RenderTable[] =
       this.cachedTablesSource === this.input.tables

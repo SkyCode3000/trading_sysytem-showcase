@@ -1,5 +1,5 @@
 import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
@@ -23,19 +23,23 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
     symbol,
     timeframe,
     code,
+    currentStrategy,
+    setCurrentStrategy,
+    setCode,
+    lastOpenedStrategyId,
     setStrategies,
     scriptMetadata,
-    realtimeSessionId,
-    setRealtimeSessionId,
   } = useAppStore(
     (state) => ({
       symbol: state.symbol,
       timeframe: state.timeframe,
       code: state.code,
+      currentStrategy: state.currentStrategy,
+      setCurrentStrategy: state.setCurrentStrategy,
+      setCode: state.setCode,
+      lastOpenedStrategyId: state.lastOpenedStrategyId,
       setStrategies: state.setStrategies,
       scriptMetadata: state.scriptMetadata,
-      realtimeSessionId: state.realtimeSessionId,
-      setRealtimeSessionId: state.setRealtimeSessionId,
     }),
     shallow
   )
@@ -47,58 +51,70 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
     }),
     shallow
   )
-
   const prevSymbol = useRef(symbol)
   const prevTimeframe = useRef(timeframe)
   const hasAutoRun = useRef(false)
+  const [strategiesReady, setStrategiesReady] = useState(false)
 
   useEffect(() => {
     const symbolChanged = prevSymbol.current !== symbol
     const timeframeChanged = prevTimeframe.current !== timeframe
     const shouldRun = !hasAutoRun.current || symbolChanged || timeframeChanged
 
-    if (shouldRun && code) {
+    if (!strategiesReady || !shouldRun || !code) return
+
+    const timer = window.setTimeout(() => {
       hasAutoRun.current = true
       prevSymbol.current = symbol
       prevTimeframe.current = timeframe
+      void runBacktest({ symbol, timeframe, historyScope: 'quick', historyLimit: 100 }).then(() => {
+        const latest = useAppStore.getState()
+        if (latest.symbol !== symbol || latest.timeframe !== timeframe) return
+        if ((latest.result?.metrics?.totalTrades ?? 0) !== 0) return
+        if (timeframe === '1m') return
+        void runBacktest({ symbol, timeframe, historyScope: 'quick', historyLimit: 500 })
+      })
+    }, 180)
 
-      if (realtimeSessionId) {
-        api.realtimeStop(realtimeSessionId).catch(() => {})
-        setRealtimeSessionId(null)
-      }
-
-      runBacktest({ symbol, timeframe })
-    }
-  }, [symbol, timeframe, code, realtimeSessionId, setRealtimeSessionId])
+    return () => window.clearTimeout(timer)
+  }, [strategiesReady, symbol, timeframe, code])
 
   useEffect(() => {
     api
       .listStrategies()
       .then((list) => {
-        setStrategies(
-          list.map((s) => ({
-            id: s.id,
-            name: s.name,
-            code: s.code,
-            createdAt: s.created_at,
-            updatedAt: s.updated_at,
-          }))
-        )
+        const mapped = list.map((s) => ({
+          id: s.id,
+          name: s.name,
+          code: s.code,
+          createdAt: s.created_at,
+          updatedAt: s.updated_at,
+        }))
+        setStrategies(mapped)
+        if (!currentStrategy && lastOpenedStrategyId) {
+          const restored = mapped.find((item) => item.id === lastOpenedStrategyId)
+          if (restored) {
+            setCurrentStrategy(restored)
+            setCode(restored.code)
+          }
+        }
+        setStrategiesReady(true)
       })
-      .catch(() => {})
-  }, [setStrategies])
+      .catch(() => {
+        setStrategiesReady(true)
+      })
+  }, [currentStrategy, lastOpenedStrategyId, setCode, setCurrentStrategy, setStrategies])
 
   return (
-    <header className="border-b border-white/5 px-4 py-3 backdrop-blur-xl">
-      <div className="shell-panel flex flex-wrap items-center gap-4 rounded-[28px] px-5 py-4">
+    <header className="border-b border-white/5 px-4 py-2 backdrop-blur-xl">
+      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-[24px] px-4 py-3">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-[18px] bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.36),transparent_70%),linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_12px_28px_hsl(var(--shadow)/0.3)]">
-            <BarChart2 size={22} />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[16px] bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.32),transparent_70%),linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_10px_24px_hsl(var(--shadow)/0.26)]">
+            <BarChart2 size={18} />
           </div>
           <div className="min-w-0">
-            <div className="section-kicker">Professional trading workspace</div>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-xl font-semibold text-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-lg font-semibold text-foreground">
                 {scriptMetadata?.title || 'Untitled Strategy'}
               </h1>
               <span className="surface-chip">
@@ -107,9 +123,6 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
               <span className="surface-chip">
                 <strong>{timeframe}</strong>
               </span>
-            </div>
-            <div className="mt-1 text-sm text-muted-foreground">
-              One terminal for creation, optimization and live execution.
             </div>
           </div>
         </div>
@@ -130,7 +143,7 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => onTabChange(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
                     isActive
                       ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_10px_24px_hsl(var(--shadow)/0.22)]'
                       : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.88)] hover:text-foreground'
@@ -145,7 +158,7 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
           <IconButton icon={<Bell size={18} />} title="Alerts" />
           <IconButton icon={<RotateCcw size={18} />} title="Replay" />
           <IconButton icon={<Settings size={18} />} title="Settings" />
-          <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs text-muted-foreground">
+          <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
             <span>Theme</span>
             <select
               value={themeId}

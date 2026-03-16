@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import ChartCanvas from './ChartCanvas'
+import { runBacktest } from '../lib/backtestRunner'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { OhlcvBar } from '../store/appStore'
@@ -10,6 +10,8 @@ import { formatPriceValue, resolveMainPriceFormat, type SeriesPriceFormat } from
 import { mergeSyminfo } from '../lib/syminfo'
 import TimeframeSelector from './TimeframeSelector'
 import Modal from './ui/Modal'
+
+const ChartCanvas = lazy(() => import('./ChartCanvas'))
 
 type HistoryRequest = {
   earliestTime: number
@@ -45,6 +47,8 @@ type SymbolSearchModalProps = {
   onSelect: (symbol: string) => void
   onClose: () => void
 }
+
+let cachedSymbols: string[] | null = null
 
 const QUOTE_SUFFIXES = [
   'USDT',
@@ -242,6 +246,8 @@ type ChartPanelProps = {
 }
 
 export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
+  const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [historyStatusText, setHistoryStatusText] = useState('')
   const {
     bars,
     result,
@@ -292,6 +298,31 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   ])
   const [showSymbolModal, setShowSymbolModal] = useState(false)
   const historyContextVersionRef = useRef(0)
+  const historyStatusTimerRef = useRef<number | null>(null)
+  const historyRecomputeTimerRef = useRef<number | null>(null)
+
+  const showHistoryStatus = useCallback(
+    (
+      status: 'idle' | 'loading' | 'done' | 'error',
+      text: string,
+      autoHideMs?: number
+    ) => {
+      setHistoryStatus(status)
+      setHistoryStatusText(text)
+      if (historyStatusTimerRef.current !== null) {
+        window.clearTimeout(historyStatusTimerRef.current)
+        historyStatusTimerRef.current = null
+      }
+      if (status !== 'idle' && autoHideMs && autoHideMs > 0) {
+        historyStatusTimerRef.current = window.setTimeout(() => {
+          historyStatusTimerRef.current = null
+          setHistoryStatus('idle')
+          setHistoryStatusText('')
+        }, autoHideMs)
+      }
+    },
+    []
+  )
 
   const effectiveStyleSettings = styleSettings || DEFAULT_STYLE_SETTINGS
   const syminfo = useMemo(
@@ -354,10 +385,81 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   }, [result?.plotDefinitions, result?.plots, formatValue])
   const showStatusLine =
     effectiveStyleSettings.valuesInStatusLine || effectiveStyleSettings.inputsInStatusLine
+  const effectiveBarIndexOffset = useMemo(() => {
+    const sourceOffset = result?.sourceBarIndexOffset ?? 0
+    const resultBarsContextLength = result?.barsContextLength ?? bars.length
+    const prependShift = Math.max(0, bars.length - resultBarsContextLength)
+    return sourceOffset + prependShift
+  }, [bars.length, result?.barsContextLength, result?.sourceBarIndexOffset])
 
   useEffect(() => {
     historyContextVersionRef.current += 1
+    showHistoryStatus('idle', '')
+    if (historyRecomputeTimerRef.current !== null) {
+      window.clearTimeout(historyRecomputeTimerRef.current)
+      historyRecomputeTimerRef.current = null
+    }
   }, [symbol, timeframe])
+
+  useEffect(() => {
+    return () => {
+      if (historyStatusTimerRef.current !== null) {
+        window.clearTimeout(historyStatusTimerRef.current)
+      }
+      if (historyRecomputeTimerRef.current !== null) {
+        window.clearTimeout(historyRecomputeTimerRef.current)
+      }
+    }
+  }, [])
+
+  const scheduleHistoryRecompute = useCallback(
+    (contextVersion: number, expectedSymbol: string, expectedTimeframe: string) => {
+      if (realtimeSessionId) return
+      if (historyRecomputeTimerRef.current !== null) {
+        window.clearTimeout(historyRecomputeTimerRef.current)
+      }
+      historyRecomputeTimerRef.current = window.setTimeout(() => {
+        historyRecomputeTimerRef.current = null
+        const latestState = useAppStore.getState()
+        if (
+          historyContextVersionRef.current !== contextVersion ||
+          latestState.symbol !== expectedSymbol ||
+          latestState.timeframe !== expectedTimeframe
+        ) {
+          return
+        }
+        showHistoryStatus('loading', 'Recalculating loaded history...')
+        void runBacktest({
+          symbol: expectedSymbol,
+          timeframe: expectedTimeframe,
+          historyScope: 'loaded',
+        })
+          .then(() => {
+            const afterState = useAppStore.getState()
+            if (
+              historyContextVersionRef.current !== contextVersion ||
+              afterState.symbol !== expectedSymbol ||
+              afterState.timeframe !== expectedTimeframe
+            ) {
+              return
+            }
+            showHistoryStatus('done', 'History recalculated', 1600)
+          })
+          .catch(() => {
+            const afterState = useAppStore.getState()
+            if (
+              historyContextVersionRef.current !== contextVersion ||
+              afterState.symbol !== expectedSymbol ||
+              afterState.timeframe !== expectedTimeframe
+            ) {
+              return
+            }
+            showHistoryStatus('error', 'History recalculation failed. Retry Compile.', 2600)
+          })
+      }, 650)
+    },
+    [realtimeSessionId, showHistoryStatus]
+  )
 
   useEffect(() => {
     if (!chartViewRange) return
@@ -368,11 +470,19 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   }, [chartViewRange, setChartViewRange])
 
   useEffect(() => {
+    if (cachedSymbols && cachedSymbols.length > 0) {
+      setSymbolOptions(cachedSymbols)
+      if (!cachedSymbols.includes(symbol)) {
+        setSymbol(cachedSymbols[0])
+      }
+      return
+    }
     api
       .getSymbols()
       .then((res) => {
         if (res.symbols && res.symbols.length > 0) {
           const next = res.symbols.slice()
+          cachedSymbols = next
           setSymbolOptions(next)
           if (!next.includes(symbol)) {
             setSymbol(next[0])
@@ -390,6 +500,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       const expectedSessionId = realtimeSessionId
       const endTime = earliestTime - 1
       try {
+        showHistoryStatus('loading', 'Loading deeper history...')
         if (realtimeSessionId) {
           const historyRes = await api.realtimeHistory({
             session_id: realtimeSessionId,
@@ -419,12 +530,14 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
             }
           }
           if (newBars.length > 0) {
-            const currentBars = useAppStore.getState().bars
-            const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
-            setBars(merged)
-            applyRealtimeSnapshot(historyRes.snapshot)
-            return shift
+          const currentBars = useAppStore.getState().bars
+          const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
+          setBars(merged)
+          applyRealtimeSnapshot(historyRes.snapshot)
+          showHistoryStatus('done', `Loaded ${newBars.length} bars`, 1800)
+          return shift
           }
+          showHistoryStatus('done', 'No more history available', 1600)
           return 0
         }
 
@@ -442,14 +555,26 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
           const currentBars = useAppStore.getState().bars
           const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
           setBars(merged)
+          showHistoryStatus('done', `Loaded ${newBars.length} bars`, 1200)
+          scheduleHistoryRecompute(contextVersion, expectedSymbol, expectedTimeframe)
           return shift
         }
+        showHistoryStatus('done', 'No more history available', 1600)
         return 0
       } catch {
+        showHistoryStatus('error', 'History load failed. Retry scrolling.', 2600)
         return 0
       }
     },
-    [symbol, timeframe, setBars, realtimeSessionId, applyRealtimeSnapshot]
+    [
+      symbol,
+      timeframe,
+      setBars,
+      realtimeSessionId,
+      applyRealtimeSnapshot,
+      showHistoryStatus,
+      scheduleHistoryRecompute,
+    ]
   )
 
   return (
@@ -469,19 +594,54 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
           <TimeframeSelector value={timeframe} onChange={setTimeframe} />
         </div>
       )}
-      <ChartCanvas
-        bars={bars}
-        result={result}
-        marketSyminfo={marketSyminfo}
-        scriptMetadata={scriptMetadata}
-        contextKey={`${symbol}:${timeframe}`}
-        timeframe={timeframe}
-        viewRange={chartViewRange ?? undefined}
-        plotStyles={plotStyles}
-        styleSettings={styleSettings}
-        visibilitySettings={visibilitySettings}
-        onRequestMoreHistory={handleRequestMoreHistory}
-      />
+      <Suspense
+        fallback={
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+            Loading chart engine...
+          </div>
+        }
+      >
+        <ChartCanvas
+          bars={bars}
+          result={result}
+          marketSyminfo={marketSyminfo}
+          scriptMetadata={scriptMetadata}
+          contextKey={`${symbol}:${timeframe}`}
+          timeframe={timeframe}
+          viewRange={chartViewRange ?? undefined}
+          plotStyles={plotStyles}
+          styleSettings={styleSettings}
+          visibilitySettings={visibilitySettings}
+          barIndexOffset={effectiveBarIndexOffset}
+          onRequestMoreHistory={handleRequestMoreHistory}
+        />
+      </Suspense>
+      {historyStatus !== 'idle' && (
+        <div className="pointer-events-none absolute right-4 top-4 z-30">
+          <div
+            className={`shell-panel-soft rounded-2xl px-3 py-2 text-xs shadow-[0_10px_28px_hsl(var(--shadow)/0.2)] ${
+              historyStatus === 'error'
+                ? 'border border-[hsl(var(--tv-red)/0.35)] text-[hsl(var(--tv-red))]'
+                : historyStatus === 'done'
+                  ? 'border border-[hsl(var(--tv-blue)/0.35)] text-foreground'
+                  : 'border border-[hsl(var(--primary)/0.35)] text-foreground'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {historyStatus === 'loading' && (
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-primary/35 border-t-primary animate-spin" />
+              )}
+              {historyStatus === 'done' && (
+                <span className="h-2.5 w-2.5 rounded-full bg-[hsl(var(--tv-blue))]" />
+              )}
+              {historyStatus === 'error' && (
+                <span className="h-2.5 w-2.5 rounded-full bg-[hsl(var(--tv-red))]" />
+              )}
+              <span>{historyStatusText}</span>
+            </div>
+          </div>
+        </div>
+      )}
       {showStatusLine && (
         <div
           className={`shell-panel-soft absolute left-4 ${showToolbar ? 'top-[76px]' : 'top-4'} z-20 max-w-[72%] rounded-2xl px-3 py-2 text-[12px] text-foreground`}

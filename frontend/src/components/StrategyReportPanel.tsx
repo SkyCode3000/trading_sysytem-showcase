@@ -255,11 +255,10 @@ export default function StrategyReportPanel() {
 
   return (
     <div className="h-full flex flex-col bg-transparent">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-3">
         <div className="flex flex-col">
-          <span className="section-kicker">Performance review</span>
-          <span className="mt-1 text-xl font-semibold text-foreground">Strategy Report</span>
-          <span className="mt-2 text-[12px] text-muted-foreground">{reportNote}</span>
+          <span className="text-base font-semibold text-foreground">Report</span>
+          <span className="mt-1 text-[12px] text-muted-foreground">{reportNote}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <div className="surface-chip">
@@ -272,7 +271,7 @@ export default function StrategyReportPanel() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-border/70 px-4 py-3">
+      <div className="flex items-center gap-2 border-b border-border/70 px-4 py-2">
         <button
           onClick={() => setSubTab('overview')}
           className={`rounded-full border px-3 py-2 text-xs font-medium transition-all ${
