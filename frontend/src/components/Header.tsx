@@ -117,12 +117,6 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
               <h1 className="truncate text-lg font-semibold text-foreground">
                 {scriptMetadata?.title || 'Untitled Strategy'}
               </h1>
-              <span className="surface-chip">
-                <strong>{symbol}</strong>
-              </span>
-              <span className="surface-chip">
-                <strong>{timeframe}</strong>
-              </span>
             </div>
           </div>
         </div>

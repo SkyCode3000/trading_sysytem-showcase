@@ -63,13 +63,7 @@ export default function OptimizerWorkspace({
 
           <div className="flex min-h-0 flex-col gap-4">
             <div className="shell-panel-soft flex min-h-0 flex-[1.1] flex-col overflow-hidden rounded-[28px] p-5">
-              <div className="mb-4">
-                <div className="section-kicker">Result detail</div>
-                <h3 className="mt-1 text-xl font-semibold text-foreground">Selected configuration</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Review the active result before sending it back into backtesting or bot setup.
-                </p>
-              </div>
+              
               <div ref={setDetailTarget} className="min-h-0 flex-1" />
             </div>
 

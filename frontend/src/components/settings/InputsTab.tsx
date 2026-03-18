@@ -1,22 +1,78 @@
+import { useEffect, useRef } from 'react'
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
 import { ChevronDown } from 'lucide-react'
-import { NumericInput, SettingsCheckbox } from './SettingsControls'
+import { NumericInput } from './SettingsControls'
 
 export default function InputsTab() {
-  const { inputsSchema, inputValues, setInputValue } = useAppStore(
+  const { inputsSchema, inputValues, setInputValue, lastCompileKey } = useAppStore(
     (state) => ({
       inputsSchema: state.inputsSchema,
       inputValues: state.inputValues,
       setInputValue: state.setInputValue,
+      lastCompileKey: state.lastCompileKey,
     }),
     shallow
   )
 
   const inputs: InputSchema[] = inputsSchema || []
+  const fallbackSchemaRef = useRef<InputSchema[]>(inputs)
+  const lastCompileKeyRef = useRef<string | null>(lastCompileKey)
 
-  if (inputs.length === 0) {
+  useEffect(() => {
+    if (inputs.length > 0) {
+      fallbackSchemaRef.current = inputs
+    } else if (lastCompileKeyRef.current !== lastCompileKey) {
+      fallbackSchemaRef.current = []
+    }
+    lastCompileKeyRef.current = lastCompileKey
+  }, [inputs, lastCompileKey])
+
+  const formatBooleanValue = (raw: unknown) =>
+    raw === true || raw === 'true' || raw === 1 || raw === '1'
+
+  const renderBooleanInput = (input: InputSchema, value: unknown) => {
+    const isTrue = formatBooleanValue(value)
+    const isFalse = !isTrue
+    const toggleButtonBase =
+      'h-8 min-w-16 rounded-[6px] border px-3 text-[12px] font-medium transition-colors'
+    return (
+      <div key={input.id} className="flex items-center gap-4 py-2">
+        <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
+        <div className="flex rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] p-1">
+          <button
+            type="button"
+            onClick={() => setInputValue(input.id, true)}
+            className={`${toggleButtonBase} ${
+              isTrue
+                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
+                : 'border-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
+            }`}
+            title={`Set ${input.title || input.id} to true`}
+          >
+            True
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputValue(input.id, false)}
+            className={`${toggleButtonBase} ${
+              isFalse
+                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
+                : 'border-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
+            }`}
+            title={`Set ${input.title || input.id} to false`}
+          >
+            False
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const visibleInputs = inputs.length > 0 ? inputs : fallbackSchemaRef.current
+
+  if (visibleInputs.length === 0) {
     return (
       <div className="p-4 text-[hsl(var(--muted-foreground))] text-[13px]">
         No inputs defined in this script.
@@ -42,17 +98,7 @@ export default function InputsTab() {
 
     switch (input.type) {
       case 'bool':
-        return (
-          <SettingsCheckbox
-            key={input.id}
-            checked={Boolean(value)}
-            onChange={(checked) => setInputValue(input.id, checked)}
-            className="py-2"
-            labelClassName={labelClass}
-          >
-            {input.title || input.id}
-          </SettingsCheckbox>
-        )
+        return renderBooleanInput(input, value)
 
       case 'int':
       case 'float':
@@ -131,7 +177,7 @@ export default function InputsTab() {
 
   return (
     <div className="px-4 pt-3">
-      {inputs.map((input) => renderInput(input))}
+      {visibleInputs.map((input) => renderInput(input))}
     </div>
   )
 }

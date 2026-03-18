@@ -34,6 +34,35 @@ interface RunBacktestParams {
 const EMPTY_LIST: never[] = []
 const EMPTY_MAP = Object.freeze({}) as Record<string, never>
 
+const mergeInputValues = (
+  currentValues: Record<string, unknown>,
+  defaults: Record<string, unknown>
+) => {
+  if (!Object.keys(defaults).length) {
+    const currentKeys = Object.keys(currentValues)
+    if (currentKeys.length > 0) {
+      return currentKeys.reduce<Record<string, unknown>>(
+        (acc, key) => ({ ...acc, [key]: currentValues[key] }),
+        {}
+      )
+    }
+    return {}
+  }
+  if (!Object.keys(currentValues).length) {
+    return defaults
+  }
+  const merged = Object.entries(defaults).reduce<Record<string, unknown>>(
+    (acc, [id, defaultValue]) => {
+      const value = Object.prototype.hasOwnProperty.call(currentValues, id)
+        ? currentValues[id]
+        : defaultValue
+      return { ...acc, [id]: value }
+    },
+    {}
+  )
+  return merged
+}
+
 const normalizeArray = <T>(value?: T[], previous?: T[]): T[] => {
   if (value && value.length > 0) return value
   if (previous && previous.length === 0) return previous
@@ -280,13 +309,15 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.setIrId(effectiveIrId)
       state.setLastCompileKey(compileKey)
       if (compileKeyChanged && !params.inputs) {
-        effectiveInputs = defaults
-        state.setInputValues(defaults)
+        const nextInputValues = mergeInputValues(state.inputValues, defaults)
+        effectiveInputs = nextInputValues
+        state.setInputValues(nextInputValues)
       }
     }
 
     if (!hasInputs && !compileKeyChanged) {
-      state.setInputValues(defaults)
+      const nextInputValues = mergeInputValues(state.inputValues, defaults)
+      state.setInputValues(nextInputValues)
     }
 
     if (params.inputs) {
