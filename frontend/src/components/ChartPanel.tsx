@@ -399,7 +399,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       window.clearTimeout(historyRecomputeTimerRef.current)
       historyRecomputeTimerRef.current = null
     }
-  }, [symbol, timeframe])
+  }, [symbol, timeframe, showHistoryStatus])
 
   useEffect(() => {
     return () => {

@@ -1,6 +1,6 @@
 import Editor, { loader } from '@monaco-editor/react'
-import { FolderOpen, History, Play, Save } from 'lucide-react'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Play } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { addHistoryEntry } from '../lib/editorHistory'
@@ -14,7 +14,6 @@ import {
   type MonacoThemeId,
 } from '../lib/monacoTheme'
 import Button from './ui/Button'
-import IconButton from './ui/IconButton'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
 import Select from './ui/Select'
@@ -23,26 +22,15 @@ const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
 loader.config({ paths: { vs: '/monaco/vs' } })
 
-const withAlpha = (color: string, alpha: number) => {
-  const normalized = Math.min(Math.max(alpha, 0), 1)
+const hexAlpha = (color: string, alpha: number): string => {
+  const a = Math.round(Math.min(Math.max(alpha, 0), 1) * 255)
+  const aa = a.toString(16).padStart(2, '0')
   if (color.startsWith('#')) {
     const hex = color.slice(1)
-    if (hex.length === 6 || hex.length === 8) {
-      const r = Number.parseInt(hex.slice(0, 2), 16)
-      const g = Number.parseInt(hex.slice(2, 4), 16)
-      const b = Number.parseInt(hex.slice(4, 6), 16)
-      if ([r, g, b].every(Number.isFinite)) {
-        return `rgba(${r}, ${g}, ${b}, ${normalized})`
-      }
-    }
+    if (hex.length === 6) return `#${hex}${aa}`
+    if (hex.length === 8) return `#${hex.slice(0, 6)}${aa}`
   }
-  const match = color.match(/^rgba?\(([^)]+)\)$/i)
-  if (!match) return color
-  const parts = match[1].split(',').map((part) => Number(part.trim()))
-  if (parts.length < 3 || parts.slice(0, 3).some((part) => !Number.isFinite(part))) {
-    return color
-  }
-  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${normalized})`
+  return color
 }
 
 type MonacoApi = {
@@ -58,6 +46,7 @@ type MonacoApi = {
 
 type MonacoEditor = {
   getModel: () => unknown | null
+  layout: (dimensions?: { width: number; height: number }) => void
 }
 
 type MonacoThemeBase = 'vs' | 'vs-dark' | 'hc-black'
@@ -69,64 +58,180 @@ const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
   const theme = CHART_THEMES[resolvedThemeId] ?? CHART_THEMES['dark-pro']
   const ui = MONACO_UI_BY_THEME[resolvedThemeId] ?? MONACO_UI_BY_THEME['dark-pro']
   const background = theme.backgroundTop || theme.background
-  const surface = theme.surface
   const grid = theme.grid
   const strong = theme.textStrong
+  const muted = theme.text
   const selection = ui.selection
   const selectionHighlight = ui.selectionHighlight
-  const indentGuide = withAlpha(grid, 0.7)
-  const indentGuideActive = withAlpha(grid, 1)
-  const scrollbar = withAlpha(grid, 0.5)
-  const scrollbarHover = withAlpha(grid, 0.7)
-  const scrollbarActive = withAlpha(grid, 0.9)
+  const surface = ui.surface
+  const surfaceBorder = ui.surfaceBorder
+  const surfaceHover = ui.surfaceHover
+  const accent = ui.accent
   const lineNumber = ui.lineNumber
   const lineNumberActive = ui.lineNumberActive
+  const errorColor = ui.error
+  const warningColor = ui.warning
+  const indentGuide = hexAlpha(grid, 0.5)
+  const indentGuideActive = hexAlpha(accent, 0.6)
+  const scrollbar = hexAlpha(muted, 0.18)
+  const scrollbarHover = hexAlpha(muted, 0.32)
+  const scrollbarActive = hexAlpha(muted, 0.48)
   const transparent = '#00000000'
 
   const rules = MONACO_RULES_BY_THEME[resolvedThemeId] ?? MONACO_RULES_BY_THEME['dark-pro']
 
   return {
     base,
-    inherit: true,
+    inherit: false,
     rules,
     colors: {
+      // Editor core
       'editor.background': background,
       'editor.foreground': strong,
-      'editor.lineHighlightBackground': grid,
-      'editor.selectionBackground': selection,
-      'editor.inactiveSelectionBackground': selectionHighlight,
-      'editorCursor.foreground': strong,
       'editorLineNumber.foreground': lineNumber,
       'editorLineNumber.activeForeground': lineNumberActive,
+      'editorCursor.foreground': accent,
+      'editorCursor.background': background,
+
+      // Selection
+      'editor.selectionBackground': selection,
+      'editor.inactiveSelectionBackground': selectionHighlight,
       'editor.selectionHighlightBackground': selectionHighlight,
       'editor.selectionHighlightBorder': transparent,
+
+      // Line highlight
+      'editor.lineHighlightBackground': hexAlpha(grid, 0.6),
+      'editor.lineHighlightBorder': transparent,
+
+      // Word / symbol highlights
       'editor.wordHighlightBackground': selectionHighlight,
       'editor.wordHighlightStrongBackground': selection,
       'editor.wordHighlightBorder': transparent,
       'editor.wordHighlightStrongBorder': transparent,
-      'editor.wordHighlightTextBackground': selectionHighlight,
-      'editor.wordHighlightTextBorder': transparent,
       'editor.symbolHighlightBackground': selectionHighlight,
       'editor.symbolHighlightBorder': transparent,
-      'editor.findMatchBackground': selection,
-      'editor.findMatchHighlightBackground': selectionHighlight,
-      'editor.findRangeHighlightBackground': selectionHighlight,
-      'editor.findMatchBorder': transparent,
+
+      // Find / range
+      'editor.findMatchBackground': hexAlpha(accent, 0.35),
+      'editor.findMatchHighlightBackground': hexAlpha(accent, 0.18),
+      'editor.findRangeHighlightBackground': hexAlpha(accent, 0.12),
+      'editor.findMatchBorder': hexAlpha(accent, 0.8),
       'editor.findMatchHighlightBorder': transparent,
       'editor.findRangeHighlightBorder': transparent,
-      'editor.rangeHighlightBackground': selectionHighlight,
+      'editor.rangeHighlightBackground': hexAlpha(accent, 0.08),
       'editor.rangeHighlightBorder': transparent,
       'editor.hoverHighlightBackground': selectionHighlight,
+
+      // Indent guides
       'editorIndentGuide.background': indentGuide,
       'editorIndentGuide.activeBackground': indentGuideActive,
+      'editorIndentGuide.background1': indentGuide,
+      'editorIndentGuide.activeBackground1': indentGuideActive,
+
+      // Bracket match
+      'editorBracketMatch.background': hexAlpha(accent, 0.2),
+      'editorBracketMatch.border': hexAlpha(accent, 0.6),
+
+      // Bracket pair colorization (use neutral colors, not red/green)
+      'editorBracketHighlight.foreground1': accent,
+      'editorBracketHighlight.foreground2': warningColor,
+      'editorBracketHighlight.foreground3': hexAlpha(strong, 0.7),
+      'editorBracketHighlight.foreground4': accent,
+      'editorBracketHighlight.foreground5': warningColor,
+      'editorBracketHighlight.foreground6': hexAlpha(strong, 0.7),
+      'editorBracketHighlight.unexpectedBracket.foreground': errorColor,
+
+      // Squiggles
+      'editorError.foreground': errorColor,
+      'editorError.border': transparent,
+      'editorWarning.foreground': warningColor,
+      'editorWarning.border': transparent,
+      'editorInfo.foreground': accent,
+      'editorInfo.border': transparent,
+      'editorHint.foreground': hexAlpha(strong, 0.5),
+
+      // Overview ruler
+      'editorOverviewRuler.border': transparent,
+      'editorOverviewRuler.selectionHighlightForeground': selection,
+      'editorOverviewRuler.wordHighlightForeground': selectionHighlight,
+      'editorOverviewRuler.wordHighlightStrongForeground': selection,
+      'editorOverviewRuler.findMatchForeground': hexAlpha(accent, 0.5),
+      'editorOverviewRuler.errorForeground': errorColor,
+      'editorOverviewRuler.warningForeground': warningColor,
+      'editorOverviewRuler.infoForeground': accent,
+      'editorOverviewRuler.currentContentForeground': accent,
+
+      // Gutter / decorations
+      'editorGutter.background': background,
+      'editorGutter.modifiedBackground': hexAlpha(accent, 0.7),
+      'editorGutter.addedBackground': hexAlpha(accent, 0.5),
+      'editorGutter.deletedBackground': hexAlpha(errorColor, 0.7),
+
+      // Widgets
       'editorWidget.background': surface,
-      'editorWidget.border': grid,
+      'editorWidget.foreground': strong,
+      'editorWidget.border': surfaceBorder,
+      'editorWidget.resizeBorder': accent,
+
+      // Suggest widget
       'editorSuggestWidget.background': surface,
-      'editorSuggestWidget.border': grid,
-      'editorSuggestWidget.selectedBackground': indentGuide,
+      'editorSuggestWidget.border': surfaceBorder,
+      'editorSuggestWidget.foreground': strong,
+      'editorSuggestWidget.selectedBackground': surfaceHover,
+      'editorSuggestWidget.selectedForeground': strong,
+      'editorSuggestWidget.highlightForeground': accent,
+      'editorSuggestWidget.focusHighlightForeground': accent,
+
+      // Hover widget
+      'editorHoverWidget.background': surface,
+      'editorHoverWidget.border': surfaceBorder,
+      'editorHoverWidget.foreground': strong,
+      'editorHoverWidget.statusBarBackground': surfaceHover,
+
+      // Parameter hint
+      'editorHint.background': surface,
+
+      // Peek view
+      'peekView.border': hexAlpha(accent, 0.6),
+      'peekViewEditor.background': hexAlpha(surface, 0.9),
+      'peekViewEditor.matchHighlightBackground': hexAlpha(accent, 0.25),
+      'peekViewResult.background': surface,
+      'peekViewResult.matchHighlightBackground': hexAlpha(accent, 0.2),
+      'peekViewResult.selectionBackground': surfaceHover,
+      'peekViewTitle.background': surface,
+      'peekViewTitleDescription.foreground': muted,
+      'peekViewTitleLabel.foreground': strong,
+
+      // Minimap
+      'minimap.background': background,
+      'minimap.selectionHighlight': selection,
+      'minimap.errorHighlight': errorColor,
+      'minimap.warningHighlight': warningColor,
+      'minimap.findMatchHighlight': hexAlpha(accent, 0.5),
+      'minimapSlider.background': scrollbar,
+      'minimapSlider.hoverBackground': scrollbarHover,
+      'minimapSlider.activeBackground': scrollbarActive,
+      'minimapGutter.addedBackground': hexAlpha(accent, 0.5),
+      'minimapGutter.modifiedBackground': hexAlpha(accent, 0.7),
+      'minimapGutter.deletedBackground': hexAlpha(errorColor, 0.7),
+
+      // Scrollbar
+      'scrollbar.shadow': transparent,
       'scrollbarSlider.background': scrollbar,
       'scrollbarSlider.hoverBackground': scrollbarHover,
       'scrollbarSlider.activeBackground': scrollbarActive,
+
+      // Focus border
+      'focusBorder': hexAlpha(accent, 0.6),
+
+      // Input (find widget etc)
+      'input.background': surfaceHover,
+      'input.border': surfaceBorder,
+      'input.foreground': strong,
+      'input.placeholderForeground': muted,
+      'inputOption.activeBackground': hexAlpha(accent, 0.2),
+      'inputOption.activeForeground': strong,
+      'inputOption.activeBorder': hexAlpha(accent, 0.6),
     },
   }
 }
@@ -143,6 +248,8 @@ export default function EditorPanel() {
     setCurrentStrategy,
     strategies,
     setStrategies,
+    activeEditorDialog,
+    closeEditorDialog,
     isLoading,
     runMode,
     runStartedAt,
@@ -162,6 +269,8 @@ export default function EditorPanel() {
       setCurrentStrategy: state.setCurrentStrategy,
       strategies: state.strategies,
       setStrategies: state.setStrategies,
+      activeEditorDialog: state.activeEditorDialog,
+      closeEditorDialog: state.closeEditorDialog,
       isLoading: state.isLoading,
       runMode: state.runMode,
       runStartedAt: state.runStartedAt,
@@ -176,9 +285,7 @@ export default function EditorPanel() {
   const editorRef = useRef<MonacoEditor | null>(null)
   const monacoRef = useRef<MonacoApi | null>(null)
   const runRef = useRef<() => void>(() => {})
-  const [showSaveDialog, setShowSaveDialog] = useState(false)
-  const [showLoadDialog, setShowLoadDialog] = useState(false)
-  const [showHistoryDialog, setShowHistoryDialog] = useState(false)
+  const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const [strategyName, setStrategyName] = useState('')
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -193,7 +300,7 @@ export default function EditorPanel() {
     const model = editor.getModel()
     if (!model) return
 
-        const markers = compileDiagnostics.map((diag) => ({
+    const markers = compileDiagnostics.map((diag) => ({
       severity:
         diag.severity === 'error'
           ? monaco.MarkerSeverity.Error
@@ -224,6 +331,26 @@ export default function EditorPanel() {
     return () => window.clearInterval(timer)
   }, [isLoading])
 
+  useEffect(() => {
+    const element = editorContainerRef.current
+    if (!element) return
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      editorRef.current?.layout({ width, height })
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (activeEditorDialog === 'save') {
+      setStrategyName(currentStrategy?.name || '')
+    }
+  }, [activeEditorDialog, currentStrategy?.name])
+
   const handleSave = async () => {
     const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
     try {
@@ -251,7 +378,7 @@ export default function EditorPanel() {
         version: saved.version,
         code: saved.code,
       })
-      setShowSaveDialog(false)
+      closeEditorDialog()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save')
     }
@@ -260,16 +387,16 @@ export default function EditorPanel() {
   const handleLoad = (strategy: (typeof strategies)[0]) => {
     setCode(strategy.code)
     setCurrentStrategy(strategy)
-    setShowLoadDialog(false)
+    closeEditorDialog()
   }
 
-  const handleRunQuick = async () => {
+  const handleRunQuick = useCallback(async () => {
     await runBacktest({ forceCompile: true, historyScope: 'quick' })
-  }
+  }, [])
 
-  const handleRunFull = async () => {
+  const handleRunFull = useCallback(async () => {
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
-  }
+  }, [])
 
   useEffect(() => {
     runRef.current = handleRunQuick
@@ -338,38 +465,11 @@ export default function EditorPanel() {
   return (
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
-        <div className="min-w-0">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="truncate text-lg font-semibold text-foreground">
-              {scriptMetadata?.title || 'Untitled Script'}
-            </span>
-            <span className="surface-chip">Pine editor</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <IconButton
-            icon={<FolderOpen size={16} />}
-            onClick={() => setShowLoadDialog(true)}
-            title="Open Strategy"
-          />
-          <IconButton
-            icon={<Save size={16} />}
-            onClick={() => {
-              setStrategyName(currentStrategy?.name || '')
-              setShowSaveDialog(true)
-            }}
-            title="Save Strategy"
-          />
-          <IconButton
-            icon={<History size={16} />}
-            onClick={() => setShowHistoryDialog(true)}
-            title="History"
-          />
-          <div className="w-px h-5 bg-border mx-1" />
+        <div className="flex flex-wrap items-center gap-2 rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] p-1.5">
           <Select
             value={backtestEngine}
             onChange={(e) => setBacktestEngine(e.target.value as 'cpu' | 'gpu' | 'auto')}
-            className="px-3 py-2 text-xs"
+            className="min-h-[38px] rounded-2xl px-3 py-2 text-xs"
             title="Backtest engine"
           >
             <option value="cpu">CPU</option>
@@ -377,7 +477,7 @@ export default function EditorPanel() {
             <option value="auto">Auto</option>
           </Select>
           <div
-            className={`rounded-full border px-3 py-2 text-[11px] font-medium ${
+            className={`rounded-2xl border px-3 py-2 text-[11px] font-medium ${
               statusInfo.tone === 'running'
                 ? 'border-[hsl(var(--primary)/0.4)] text-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)]'
                 : statusInfo.tone === 'error'
@@ -394,7 +494,8 @@ export default function EditorPanel() {
             onClick={handleRunQuick}
             disabled={isLoading}
             variant="primary"
-            size="md"
+            size="sm"
+            className="min-h-[38px] min-w-[102px] rounded-2xl px-4"
             title="Quick compile/backtest (Ctrl/Cmd+Enter)"
           >
             {isLoading ? (
@@ -408,7 +509,8 @@ export default function EditorPanel() {
             onClick={handleRunFull}
             disabled={isLoading}
             variant="secondary"
-            size="md"
+            size="sm"
+            className="min-h-[38px] rounded-2xl px-4"
             title="Full backtest on loaded history"
           >
             {isLoading && runMode === 'loaded' ? 'Running...' : 'Full'}
@@ -416,27 +518,10 @@ export default function EditorPanel() {
         </div>
       </div>
 
-      {progressInfo && (
-        <div className="border-b border-border/60 px-4 py-2">
-          <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{runMode === 'loaded' ? 'Full recalculate progress' : 'Quick backtest progress'}</span>
-            <span>
-              {progressInfo.barsLabel ? `${progressInfo.barsLabel} • ` : ''}
-              {progressInfo.elapsedLabel}
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.9)]">
-            <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))] transition-[width] duration-200"
-              style={{ width: `${progressInfo.progress}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="flex-1 min-h-0 overflow-hidden">
+      <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
         <Editor
           height="100%"
+          width="100%"
           defaultLanguage="pine"
           theme={monacoTheme}
           value={code}
@@ -447,7 +532,7 @@ export default function EditorPanel() {
             fontFamily: 'Cascadia Code, Consolas, monospace',
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
-            automaticLayout: true,
+            automaticLayout: false,
             tabSize: 4,
             wordWrap: 'on',
             padding: { top: 20, bottom: 20 },
@@ -533,11 +618,18 @@ export default function EditorPanel() {
           onMount={(editor, monaco) => {
             editorRef.current = editor as MonacoEditor
             monacoRef.current = monaco as MonacoApi
+            const container = editorContainerRef.current
+            if (container) {
+              const { width, height } = container.getBoundingClientRect()
+              if (width > 0 && height > 0) {
+                (editor as MonacoEditor).layout({ width, height })
+              }
+            }
             void import('../lib/pineLanguage')
               .then(({ registerPineLanguageFeatures }) => registerPineLanguageFeatures(monaco))
               .catch(() => {})
             if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
-              ;(editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
+              (editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
                 monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
                 () => runRef.current()
               )
@@ -547,8 +639,8 @@ export default function EditorPanel() {
       </div>
 
       <Modal
-        open={showSaveDialog}
-        onClose={() => setShowSaveDialog(false)}
+        open={activeEditorDialog === 'save'}
+        onClose={closeEditorDialog}
         ariaLabelledBy="save-strategy-title"
         panelClassName="p-4 w-80"
       >
@@ -564,7 +656,7 @@ export default function EditorPanel() {
           autoFocus
         />
         <div className="flex gap-2 justify-end">
-          <Button onClick={() => setShowSaveDialog(false)} variant="secondary" size="sm">
+          <Button onClick={closeEditorDialog} variant="secondary" size="sm">
             Cancel
           </Button>
           <Button onClick={handleSave} variant="primary" size="sm">
@@ -574,8 +666,8 @@ export default function EditorPanel() {
       </Modal>
 
       <Modal
-        open={showLoadDialog}
-        onClose={() => setShowLoadDialog(false)}
+        open={activeEditorDialog === 'load'}
+        onClose={closeEditorDialog}
         ariaLabelledBy="load-strategy-title"
         panelClassName="p-4 w-96 max-h-96"
       >
@@ -606,7 +698,7 @@ export default function EditorPanel() {
             )}
           </div>
         <div className="flex justify-end mt-4">
-          <Button onClick={() => setShowLoadDialog(false)} variant="secondary" size="sm">
+          <Button onClick={closeEditorDialog} variant="secondary" size="sm">
             Cancel
           </Button>
         </div>
@@ -614,8 +706,8 @@ export default function EditorPanel() {
 
       <Suspense fallback={null}>
         <EditorHistoryModal
-          open={showHistoryDialog}
-          onClose={() => setShowHistoryDialog(false)}
+          open={activeEditorDialog === 'history'}
+          onClose={closeEditorDialog}
           monacoTheme={monacoTheme}
           currentCode={code}
           currentStrategyId={currentStrategy?.id}

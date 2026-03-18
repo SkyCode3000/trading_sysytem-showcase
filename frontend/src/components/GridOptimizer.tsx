@@ -8,6 +8,7 @@ import {
   InputSchemaItem,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
+  ParamRangeOverride,
 } from '../lib/api'
 import { Zap, X, ChevronDown, ChevronUp, Loader2, Search, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAppEventsStore } from '../store/appEventsStore'
@@ -113,6 +114,84 @@ const formatDateTimeDisplay = (value: string) => {
 }
 
 const formatDateInputValue = (date: Date) => toLocalDateInput(date.getTime())
+
+type OptimizerSelectOption = string | number | boolean
+
+const BOOLEAN_INPUT_TYPES = new Set(['bool', 'boolean'])
+const NUMERIC_INPUT_TYPES = new Set(['int', 'integer', 'float', 'float64', 'number'])
+
+const isBooleanInputType = (value: string) => BOOLEAN_INPUT_TYPES.has((value || '').toLowerCase())
+const isNumericInputType = (value: string) => NUMERIC_INPUT_TYPES.has((value || '').toLowerCase())
+
+const optionLabel = (value: OptimizerSelectOption) =>
+  typeof value === 'boolean' ? (value ? 'True' : 'False') : String(value)
+
+const optionValueKey = (value: OptimizerSelectOption) => {
+  if (typeof value === 'boolean') return `bool:${value ? 1 : 0}`
+  if (typeof value === 'number') return `number:${value}`
+  return `string:${value}`
+}
+
+const normalizeSelectOption = (value: unknown): OptimizerSelectOption => {
+  if (typeof value === 'boolean' || typeof value === 'number') return value
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    if (normalized === 'true') return true
+    if (normalized === 'false') return false
+  }
+  return String(value)
+}
+
+const toNumberValue = (value: unknown, fallback = 0) => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : fallback
+  }
+  return fallback
+}
+
+const buildSelectOptions = (input: InputSchemaItem): OptimizerSelectOption[] => {
+  if (input.options && input.options.length > 0) {
+    const deduped: OptimizerSelectOption[] = []
+    const seen = new Set<string>()
+    for (const raw of input.options) {
+      const option = normalizeSelectOption(raw)
+      const key = optionValueKey(option)
+      if (seen.has(key)) continue
+      seen.add(key)
+      deduped.push(option)
+    }
+    return deduped
+  }
+
+  if (isBooleanInputType(input.param_type)) {
+    return [true, false]
+  }
+
+  return []
+}
+
+interface NumericParamOverride {
+  enabled: boolean
+  kind: 'numeric'
+  min: number
+  max: number
+  step: number
+}
+
+interface SelectParamOverride {
+  enabled: boolean
+  kind: 'select'
+  options: OptimizerSelectOption[]
+}
+
+interface ReadonlyParamOverride {
+  enabled: boolean
+  kind: 'readonly'
+}
+
+type ParamOverride = NumericParamOverride | SelectParamOverride | ReadonlyParamOverride
 
 type DateTimePickerProps = {
   value: string
@@ -398,13 +477,6 @@ const DateTimePicker = ({ value, onChange, placeholder }: DateTimePickerProps) =
   )
 }
 
-interface ParamOverride {
-  enabled: boolean
-  min: number
-  max: number
-  step: number
-}
-
 interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
@@ -414,6 +486,61 @@ interface GridOptimizerProps {
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
   detailPortal?: HTMLElement | null
+}
+
+const createDefaultOverride = (input: InputSchemaItem): ParamOverride => {
+  const type = input.param_type
+
+  if (isNumericInputType(type)) {
+    const base = toNumberValue(input.default_value, 1)
+    const fallbackMin = Number.isFinite(base) ? base * 0.5 : 1
+    const min = toNumberValue(input.min, fallbackMin)
+    const max = toNumberValue(input.max, Number.isFinite(base) ? base * 2 : fallbackMin)
+    const step = toNumberValue(input.step, 1)
+    return {
+      kind: 'numeric',
+      enabled: true,
+      min,
+      max,
+      step: Math.max(step, Number.EPSILON),
+    }
+  }
+
+  const selectOptions = buildSelectOptions(input)
+  if (selectOptions.length > 0) {
+    const defaultValue = normalizeSelectOption(input.default_value)
+    const defaultKey = optionValueKey(defaultValue)
+    const hasDefault = selectOptions.some((option) => optionValueKey(option) === defaultKey)
+    return {
+      kind: 'select',
+      enabled: true,
+      options: hasDefault ? [defaultValue] : [selectOptions[0]],
+    }
+  }
+
+  return {
+    kind: 'readonly',
+    enabled: false,
+  }
+}
+
+const estimateSelectCount = (input: InputSchemaItem, override: SelectParamOverride) => {
+  if (override.options.length > 0) return override.options.length
+  if (isBooleanInputType(input.param_type)) return 1
+  return 0
+}
+
+const estimateNumericCount = (input: NumericParamOverride) => {
+  if (!Number.isFinite(input.min) || !Number.isFinite(input.max) || !Number.isFinite(input.step)) return 0
+  if (input.step <= 0) return 0
+  if (input.max < input.min) return 0
+  return Math.floor((input.max - input.min) / input.step) + 1
+}
+
+const formatPresetCount = (value: number) => {
+  if (!Number.isFinite(value)) return '--'
+  if (value === 0) return '0'
+  return new Intl.NumberFormat('en-US').format(Math.floor(value))
 }
 
 export default function GridOptimizer({
@@ -460,6 +587,9 @@ export default function GridOptimizer({
   const [symbolQuery, setSymbolQuery] = useState('')
   const [symbolDraft, setSymbolDraft] = useState<string[]>([])
   const [timeframeMenuOpen, setTimeframeMenuOpen] = useState(false)
+  const [strategyMenuOpen, setStrategyMenuOpen] = useState(false)
+  const [modeMenuOpen, setModeMenuOpen] = useState(false)
+  const [sortMenuOpen, setSortMenuOpen] = useState(false)
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
   const [execMode, setExecMode] = useState<'cpu' | 'hybrid' | 'gpu'>('cpu')
@@ -485,6 +615,37 @@ export default function GridOptimizer({
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const lastDetailRunIdRef = useRef<string | null>(null)
   const timeframeMenuRef = useRef<HTMLDivElement | null>(null)
+  const timeframeMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const timeframeMenuPopoverRef = useRef<HTMLDivElement | null>(null)
+  const strategyMenuRef = useRef<HTMLDivElement | null>(null)
+  const strategyMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const strategyMenuPopoverRef = useRef<HTMLDivElement | null>(null)
+  const modeMenuRef = useRef<HTMLDivElement | null>(null)
+  const modeMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const modeMenuPopoverRef = useRef<HTMLDivElement | null>(null)
+  const sortMenuRef = useRef<HTMLDivElement | null>(null)
+  const sortMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const sortMenuPopoverRef = useRef<HTMLDivElement | null>(null)
+  const [strategyMenuStyle, setStrategyMenuStyle] = useState<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
+  const [modeMenuStyle, setModeMenuStyle] = useState<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
+  const [sortMenuStyle, setSortMenuStyle] = useState<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
+  const [timeframeMenuStyle, setTimeframeMenuStyle] = useState<{
+    top: number
+    left: number
+    width: number
+  } | null>(null)
   const { optimizerRuns, lastOptimizerUpdate } = useAppEventsStore(
     (state) => ({
       optimizerRuns: state.optimizerRuns,
@@ -529,6 +690,108 @@ export default function GridOptimizer({
       selectedTimeframes.length - 2
     }`
   }, [selectedTimeframes])
+
+  const updateTimeframeMenuPosition = useCallback(() => {
+    const trigger = timeframeMenuTriggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const margin = 8
+    const viewportWidth = window.innerWidth
+    const width = Math.min(Math.max(rect.width, 220), viewportWidth - margin * 2)
+    let left = rect.left
+    if (left + width > viewportWidth - margin) {
+      left = Math.max(margin, viewportWidth - margin - width)
+    }
+    if (left < margin) {
+      left = margin
+    }
+
+    const estimatedHeight = 360
+    const spaceBelow = window.innerHeight - rect.bottom - margin
+    const spaceAbove = rect.top - margin
+    let top = rect.bottom + 8
+    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+      top = Math.max(margin, rect.top - estimatedHeight - 8)
+    }
+
+    setTimeframeMenuStyle({
+      top,
+      left,
+      width,
+    })
+  }, [])
+
+  const updateMenuPosition = useCallback(
+    (
+      triggerRef: { current: HTMLButtonElement | null },
+      setStyle: (style: { top: number; left: number; width: number } | null) => void
+    ) => {
+      const trigger = triggerRef.current
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      const margin = 8
+      const viewportWidth = window.innerWidth
+      const width = Math.min(Math.max(rect.width, 220), viewportWidth - margin * 2)
+      let left = rect.left
+      if (left + width > viewportWidth - margin) {
+        left = Math.max(margin, viewportWidth - margin - width)
+      }
+      if (left < margin) {
+        left = margin
+      }
+
+      const estimatedHeight = 320
+      const spaceBelow = window.innerHeight - rect.bottom - margin
+      const spaceAbove = rect.top - margin
+      let top = rect.bottom + 8
+      if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+        top = Math.max(margin, rect.top - estimatedHeight - 8)
+      }
+
+      setStyle({ top, left, width })
+    },
+    []
+  )
+
+  const updateStrategyMenuPosition = useCallback(() => {
+    updateMenuPosition(strategyMenuTriggerRef, setStrategyMenuStyle)
+  }, [updateMenuPosition])
+
+  const updateModeMenuPosition = useCallback(() => {
+    updateMenuPosition(modeMenuTriggerRef, setModeMenuStyle)
+  }, [updateMenuPosition])
+
+  const updateSortMenuPosition = useCallback(() => {
+    updateMenuPosition(sortMenuTriggerRef, setSortMenuStyle)
+  }, [updateMenuPosition])
+
+  const estimatedPresetCount = useMemo(() => {
+    if (!selectedStrategy) return 0
+    let count = 1
+
+    for (const input of inputSchema) {
+      const override = paramOverrides[input.id]
+      if (!override || !override.enabled || override.kind === 'readonly') continue
+
+      let paramCount = 0
+      if (override.kind === 'numeric') {
+        paramCount = estimateNumericCount(override)
+      } else if (override.kind === 'select') {
+        paramCount = estimateSelectCount(input, override)
+      }
+
+      if (paramCount <= 0) return 0
+      count *= paramCount
+    }
+
+    return count
+  }, [inputSchema, paramOverrides, selectedStrategy])
+
+  const estimatedTotalJobs = useMemo(() => {
+    if (!selectedStrategy) return 0
+    if (estimatedPresetCount === 0) return 0
+    return estimatedPresetCount * Math.max(0, selectedSymbols.length) * Math.max(0, selectedTimeframes.length)
+  }, [estimatedPresetCount, selectedSymbols.length, selectedTimeframes.length, selectedStrategy])
 
   useEffect(() => {
     if (results.length === 0) {
@@ -589,20 +852,13 @@ export default function GridOptimizer({
     try {
       const response = await api.extractInputs(selectedStrategy.code)
       setInputSchema(response.inputs)
-      
-      // Initialize param overrides with defaults
+
       const newOverrides: Record<string, ParamOverride> = {}
       for (const input of response.inputs) {
-        const defaultVal = typeof input.default_value === 'number' ? input.default_value : 0
-        newOverrides[input.id] = {
-          enabled: true, // Enable by default for optimization
-          min: input.min ?? Math.max(1, Math.floor(defaultVal * 0.5)),
-          max: input.max ?? Math.ceil(defaultVal * 2),
-          step: input.step ?? (Math.max(1, Math.floor(defaultVal * 0.1)) || 1),
-        }
+        newOverrides[input.id] = createDefaultOverride(input)
       }
       setParamOverrides(newOverrides)
-      
+
       if (!response.is_strategy) {
         setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
       }
@@ -749,9 +1005,11 @@ export default function GridOptimizer({
 
   useEffect(() => {
     if (!timeframeMenuOpen) return
+    updateTimeframeMenuPosition()
     const handleMouseDown = (event: MouseEvent) => {
       const target = event.target as Node
       if (timeframeMenuRef.current?.contains(target)) return
+      if (timeframeMenuPopoverRef.current?.contains(target)) return
       setTimeframeMenuOpen(false)
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -761,11 +1019,97 @@ export default function GridOptimizer({
     }
     document.addEventListener('mousedown', handleMouseDown)
     document.addEventListener('keydown', handleKeyDown)
+    const handleReposition = () => updateTimeframeMenuPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
     return () => {
       document.removeEventListener('mousedown', handleMouseDown)
       document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
     }
-  }, [timeframeMenuOpen])
+  }, [timeframeMenuOpen, updateTimeframeMenuPosition])
+
+  useEffect(() => {
+    if (!strategyMenuOpen) return
+    updateStrategyMenuPosition()
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (strategyMenuRef.current?.contains(target)) return
+      if (strategyMenuPopoverRef.current?.contains(target)) return
+      setStrategyMenuOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setStrategyMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKeyDown)
+    const handleReposition = () => updateStrategyMenuPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
+    }
+  }, [strategyMenuOpen, updateStrategyMenuPosition])
+
+  useEffect(() => {
+    if (!modeMenuOpen) return
+    updateModeMenuPosition()
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (modeMenuRef.current?.contains(target)) return
+      if (modeMenuPopoverRef.current?.contains(target)) return
+      setModeMenuOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setModeMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKeyDown)
+    const handleReposition = () => updateModeMenuPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
+    }
+  }, [modeMenuOpen, updateModeMenuPosition])
+
+  useEffect(() => {
+    if (!sortMenuOpen) return
+    updateSortMenuPosition()
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (sortMenuRef.current?.contains(target)) return
+      if (sortMenuPopoverRef.current?.contains(target)) return
+      setSortMenuOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSortMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKeyDown)
+    const handleReposition = () => updateSortMenuPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
+    }
+  }, [sortMenuOpen, updateSortMenuPosition])
 
   const toggleDraftSymbol = (symbol: string) => {
     setSymbolDraft((prev) =>
@@ -792,11 +1136,62 @@ export default function GridOptimizer({
     )
   }
 
-  const updateParamOverride = (id: string, field: keyof ParamOverride, value: number | boolean) => {
-    setParamOverrides(prev => ({
-      ...prev,
-      [id]: { ...prev[id], [field]: value }
-    }))
+  const updateNumericOverride = (
+    id: string,
+    field: keyof NumericParamOverride,
+    value: number
+  ) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'numeric') return prev
+      return {
+        ...prev,
+        [id]: { ...override, [field]: value },
+      }
+    })
+  }
+
+  const setParamEnabled = (id: string, enabled: boolean) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override) return prev
+      return {
+        ...prev,
+        [id]: { ...override, enabled },
+      }
+    })
+  }
+
+  const toggleSelectOption = (
+    id: string,
+    option: OptimizerSelectOption,
+    allowEmpty = false
+  ) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'select') return prev
+
+      const selected = new Set<OptimizerSelectOption>(override.options)
+      if (selected.has(option)) {
+        selected.delete(option)
+      } else {
+        selected.add(option)
+      }
+
+      let nextOptions = Array.from(selected)
+      if (!allowEmpty && nextOptions.length === 0) {
+        const [fallback] = override.options
+        nextOptions = fallback !== undefined ? [fallback] : []
+      }
+
+      return {
+        ...prev,
+        [id]: {
+          ...override,
+          options: nextOptions,
+        },
+      }
+    })
   }
 
   const handleRun = async () => {
@@ -809,23 +1204,46 @@ export default function GridOptimizer({
       return
     }
 
-    // Check if at least one param is enabled
-    const enabledParams = Object.entries(paramOverrides).filter(([, o]) => o.enabled)
+    const enabledParams = Object.entries(paramOverrides).filter(([id, o]) => {
+      if (!o.enabled || o.kind === 'readonly') return false
+      if (o.kind === 'select' && o.options.length === 0) {
+        const input = inputSchema.find((item) => item.id === id)
+        if (!input || !isBooleanInputType(input.param_type)) {
+          return false
+        }
+      }
+      return true
+    })
     if (enabledParams.length === 0) {
       setError('Enable at least one parameter to optimize')
       return
     }
 
     setIsRunning(true)
-    setError(null)
-    setResults([])
-    setRunError(null)
+      setError(null)
+      setResults([])
+      setRunError(null)
 
     try {
-      const overrides: Record<string, { min: number; max: number; step: number }> = {}
+      const overrides: Record<string, ParamRangeOverride> = {}
       for (const [id, override] of Object.entries(paramOverrides)) {
-        if (override.enabled) {
+        if (!override.enabled) continue
+        if (override.kind === 'readonly') continue
+
+        if (override.kind === 'numeric') {
           overrides[id] = { min: override.min, max: override.max, step: override.step }
+          continue
+        }
+
+        const selectedOptions = override.options
+        if (selectedOptions.length > 0) {
+          overrides[id] = { options: selectedOptions }
+        } else {
+          const input = inputSchema.find((item) => item.id === id)
+          const fallback = input && isBooleanInputType(input.param_type) ? [false] : []
+          if (fallback.length > 0) {
+            overrides[id] = { options: fallback }
+          }
         }
       }
 
@@ -1159,27 +1577,40 @@ export default function GridOptimizer({
   const detailNode = detailPortal ? createPortal(detailPanel, detailPortal) : detailPanel
   const historyNode = historyPortal ? createPortal(historyPanel, historyPortal) : historyPanel
 
+  const scopeSummaryRows = [
+    {
+      label: 'Strategy',
+      value: selectedStrategy?.name ?? 'Not selected',
+    },
+    {
+      label: 'Scope',
+      value: `${selectedSymbols.length} symbols / ${selectedTimeframes.length} timeframes`,
+    },
+    {
+      label: 'Parameters',
+      value: `${Object.values(paramOverrides).filter((override) => override.enabled).length} active`,
+      description: `${formatPresetCount(estimatedPresetCount)} preset combinations`,
+    },
+    {
+      label: 'Total jobs',
+      value: formatPresetCount(estimatedTotalJobs),
+      description: 'across symbols/timeframes',
+    },
+    {
+      label: 'Date range',
+      value:
+        rangeFrom && rangeTo
+          ? `${formatDateTimeDisplay(rangeFrom)} - ${formatDateTimeDisplay(rangeTo)}`
+          : 'Open range',
+    },
+  ]
+
   const content = (
       <Panel
-      className={`overflow-hidden flex flex-col ${
+        className={`overflow-hidden flex flex-col ${
         embedded ? 'h-full' : 'w-[90vw] max-w-5xl max-h-[90vh]'
       }`}
     >
-      <PanelHeader className="px-5 py-5">
-        <div>
-          <div className="section-kicker">Optimization engine</div>
-          <PanelTitle className="mt-1 text-2xl font-semibold flex items-center gap-2">
-            Optimization Lab
-          </PanelTitle>
-          <div className="mt-2 text-sm text-muted-foreground">
-            Search profitable parameter regions, compare outputs and send winners back into review.
-          </div>
-        </div>
-        {onClose && !embedded && (
-          <IconButton icon={<X size={20} />} onClick={onClose} title="Close" />
-        )}
-      </PanelHeader>
-
       <PanelContent className="flex-1 overflow-auto space-y-4">
         <Panel>
           <PanelContent className="space-y-2">
@@ -1189,57 +1620,88 @@ export default function GridOptimizer({
                 No saved strategies. Save one in the editor first.
               </div>
             ) : (
-              <Select
-                value={selectedStrategyId ?? ''}
-                onChange={(event) => setSelectedStrategyId(event.target.value)}
-                aria-label="Saved strategy"
-              >
-                <option value="" disabled>
-                  Select a strategy
-                </option>
-                {strategies.map((strategy) => (
-                  <option key={strategy.id} value={strategy.id}>
-                    {strategy.name}
-                  </option>
-                ))}
-              </Select>
+              <div ref={strategyMenuRef} className="relative">
+                <button
+                  type="button"
+                  ref={strategyMenuTriggerRef}
+                  onClick={() => setStrategyMenuOpen((prev) => !prev)}
+                  className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                  aria-label="Saved strategy"
+                  aria-expanded={strategyMenuOpen}
+                >
+                  <span className="truncate">{selectedStrategy?.name ?? 'Select a strategy'}</span>
+                  <ChevronDown size={16} className="text-muted-foreground" />
+                </button>
+                {strategyMenuOpen &&
+                  strategyMenuStyle &&
+                  createPortal(
+                    <div
+                      ref={strategyMenuPopoverRef}
+                      style={{
+                        position: 'fixed',
+                        top: strategyMenuStyle.top,
+                        left: strategyMenuStyle.left,
+                        width: strategyMenuStyle.width,
+                        zIndex: 60,
+                      }}
+                      className="shell-panel rounded-[20px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
+                    >
+                      <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border/70">
+                        <span>{strategies.length} strategies</span>
+                      </div>
+                      <div className="max-h-60 overflow-auto py-1">
+                        {strategies.map((strategy) => {
+                          const isSelected = strategy.id === selectedStrategyId
+                          return (
+                            <button
+                              type="button"
+                              key={strategy.id}
+                              onClick={() => {
+                                setSelectedStrategyId(strategy.id)
+                                setStrategyMenuOpen(false)
+                              }}
+                              className={`w-full px-3 py-2 text-left text-sm transition ${
+                                isSelected
+                                  ? 'bg-[hsl(var(--surface-soft)/0.45)]'
+                                  : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
+                              }`}
+                            >
+                              {strategy.name}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>,
+                    document.body
+                  )}
+              </div>
             )}
           </PanelContent>
         </Panel>
 
         <Panel>
-          <PanelContent className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <div className="shell-panel-soft rounded-[20px] p-4">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                Strategy
-              </div>
-              <div className="mt-2 text-sm font-semibold text-foreground">
-                {selectedStrategy?.name ?? 'Not selected'}
-              </div>
-            </div>
-            <div className="shell-panel-soft rounded-[20px] p-4">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                Scope
-              </div>
-              <div className="mt-2 text-sm font-semibold text-foreground">
-                {selectedSymbols.length} symbols / {selectedTimeframes.length} timeframes
-              </div>
-            </div>
-            <div className="shell-panel-soft rounded-[20px] p-4">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                Parameters
-              </div>
-              <div className="mt-2 text-sm font-semibold text-foreground">
-                {Object.values(paramOverrides).filter((override) => override.enabled).length} active ranges
-              </div>
-            </div>
-            <div className="shell-panel-soft rounded-[20px] p-4">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                Date range
-              </div>
-              <div className="mt-2 text-sm font-semibold text-foreground">
-                {rangeFrom && rangeTo ? 'Custom' : 'Open range'}
-              </div>
+          <PanelContent className="p-0">
+            <div className="divide-y divide-border">
+              {scopeSummaryRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="grid grid-cols-[125px_1fr] items-start gap-2 px-3 py-2 text-xs md:text-sm"
+                >
+                  <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                    {row.label}
+                  </span>
+                  <div>
+                    <div className="text-right text-sm font-semibold text-foreground break-words">
+                      {row.value}
+                    </div>
+                    {row.description ? (
+                      <div className="text-right text-xs leading-tight text-muted-foreground">
+                        {row.description}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
             </div>
           </PanelContent>
         </Panel>
@@ -1279,59 +1741,75 @@ export default function GridOptimizer({
               <div ref={timeframeMenuRef} className="relative">
                 <button
                   type="button"
+                  ref={timeframeMenuTriggerRef}
                   onClick={() => setTimeframeMenuOpen((prev) => !prev)}
                   className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 >
                   <span className="truncate">{timeframeSummary}</span>
                   <ChevronDown size={16} className="text-muted-foreground" />
                 </button>
-                {timeframeMenuOpen && (
-                  <div className="shell-panel absolute z-20 mt-2 w-full rounded-[20px]">
-                    <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border/70">
-                      <span>{selectedTimeframes.length} selected</span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTimeframes(availableTimeframes)}
-                          className="text-[11px] text-foreground hover:text-primary"
-                        >
-                          All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTimeframes([])}
-                          className="text-[11px] text-muted-foreground hover:text-foreground"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-                    <div className="max-h-52 overflow-auto py-1">
-                      {availableTimeframes.map((tf) => {
-                        const isSelected = selectedTimeframes.includes(tf)
-                        return (
-                          <label
-                            key={tf}
-                            className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer ${
-                              isSelected ? 'bg-primary/10' : 'hover:bg-secondary/30'
-                            }`}
+                {timeframeMenuOpen &&
+                  timeframeMenuStyle &&
+                  createPortal(
+                    <div
+                      ref={timeframeMenuPopoverRef}
+                      style={{
+                        position: 'fixed',
+                        top: timeframeMenuStyle.top,
+                        left: timeframeMenuStyle.left,
+                        width: timeframeMenuStyle.width,
+                        zIndex: 60,
+                      }}
+                      className="shell-panel rounded-[20px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
+                    >
+                      <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted-foreground border-b border-border/70">
+                        <span>{selectedTimeframes.length} selected</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTimeframes(availableTimeframes)}
+                            className="text-[11px] text-foreground hover:text-primary"
                           >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleTimeframe(tf)}
-                              className="rounded"
-                            />
-                        <div className="flex w-full items-center justify-between gap-3">
-                          <span>{formatTimeframeLabel(tf)}</span>
-                          <span className="text-xs text-muted-foreground">{tf}</span>
+                            All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTimeframes([])}
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                          >
+                            Clear
+                          </button>
                         </div>
-                      </label>
-                    )
-                  })}
-                    </div>
-                  </div>
-                )}
+                      </div>
+                      <div className="max-h-52 overflow-auto py-1">
+                        {availableTimeframes.map((tf) => {
+                          const isSelected = selectedTimeframes.includes(tf)
+                          return (
+                            <label
+                              key={tf}
+                              className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-[hsl(var(--surface-soft)/0.45)] text-foreground'
+                                  : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleTimeframe(tf)}
+                                className="rounded border-border/70"
+                              />
+                              <div className="flex w-full items-center justify-between gap-3">
+                                <span>{formatTimeframeLabel(tf)}</span>
+                                <span className="text-xs text-muted-foreground">{tf}</span>
+                              </div>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>,
+                    document.body
+                  )}
               </div>
             </div>
           </PanelContent>
@@ -1381,53 +1859,116 @@ export default function GridOptimizer({
                     key={input.id}
                     className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
                   >
-                    <label className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={paramOverrides[input.id]?.enabled ?? false}
-                        onChange={(e) =>
-                          updateParamOverride(input.id, 'enabled', e.target.checked)
-                        }
-                        className="mt-1 rounded"
-                      />
-                      <span className="text-sm leading-snug">{input.title || input.id}</span>
-                    </label>
-                    {paramOverrides[input.id]?.enabled && (
-                      <div className="grid grid-cols-[88px_20px_88px_36px_64px] items-center gap-2 text-sm">
-                        <Input
-                          type="number"
-                          value={paramOverrides[input.id]?.min ?? 0}
-                          onChange={(e) =>
-                            updateParamOverride(input.id, 'min', parseFloat(e.target.value))
-                          }
-                          size="sm"
-                          className="w-full"
-                          placeholder="Min"
-                        />
-                        <span className="text-xs text-muted-foreground">to</span>
-                        <Input
-                          type="number"
-                          value={paramOverrides[input.id]?.max ?? 100}
-                          onChange={(e) =>
-                            updateParamOverride(input.id, 'max', parseFloat(e.target.value))
-                          }
-                          size="sm"
-                          className="w-full"
-                          placeholder="Max"
-                        />
-                        <span className="text-xs text-muted-foreground">step</span>
-                        <Input
-                          type="number"
-                          value={paramOverrides[input.id]?.step ?? 1}
-                          onChange={(e) =>
-                            updateParamOverride(input.id, 'step', parseFloat(e.target.value))
-                          }
-                          size="sm"
-                          className="w-full"
-                          placeholder="Step"
-                        />
-                      </div>
-                    )}
+                    {(() => {
+                      const override = paramOverrides[input.id]
+                      const isEnabled = override?.enabled ?? false
+                      const isNumeric = override?.kind === 'numeric'
+                      const isSelect = override?.kind === 'select'
+                      const allOptions = buildSelectOptions(input)
+                      const isBoolean = isBooleanInputType(input.param_type)
+
+                      return (
+                        <>
+                          <label className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isEnabled}
+                              disabled={!override || override.kind === 'readonly'}
+                              onChange={(event) =>
+                                setParamEnabled(input.id, event.target.checked)
+                              }
+                              className="mt-1 rounded"
+                            />
+                            <span className="text-sm leading-snug">{input.title || input.id}</span>
+                          </label>
+                          {isEnabled && isNumeric && (
+                            <div className="grid grid-cols-[88px_20px_88px_36px_64px] items-center gap-2 text-sm">
+                              <Input
+                                type="number"
+                                value={override.min ?? 0}
+                                onChange={(event) =>
+                                  updateNumericOverride(
+                                    input.id,
+                                    'min',
+                                    Number.isFinite(parseFloat(event.target.value))
+                                      ? parseFloat(event.target.value)
+                                      : override.min
+                                  )
+                                }
+                                size="sm"
+                                className="w-full"
+                                placeholder="Min"
+                              />
+                              <span className="text-xs text-muted-foreground">to</span>
+                              <Input
+                                type="number"
+                                value={override.max ?? 100}
+                                onChange={(event) =>
+                                  updateNumericOverride(
+                                    input.id,
+                                    'max',
+                                    Number.isFinite(parseFloat(event.target.value))
+                                      ? parseFloat(event.target.value)
+                                      : override.max
+                                  )
+                                }
+                                size="sm"
+                                className="w-full"
+                                placeholder="Max"
+                              />
+                              <span className="text-xs text-muted-foreground">step</span>
+                              <Input
+                                type="number"
+                                value={override.step ?? 1}
+                                onChange={(event) =>
+                                  updateNumericOverride(
+                                    input.id,
+                                    'step',
+                                    Number.isFinite(parseFloat(event.target.value))
+                                      ? parseFloat(event.target.value)
+                                      : override.step
+                                  )
+                                }
+                                size="sm"
+                                className="w-full"
+                                placeholder="Step"
+                              />
+                            </div>
+                          )}
+                          {isEnabled && isSelect && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {allOptions.map((option) => {
+                                const isSelected = override.options.some(
+                                  (selected) => optionValueKey(selected) === optionValueKey(option)
+                                )
+                                return (
+                                  <button
+                                    type="button"
+                                    key={optionValueKey(option)}
+                                    onClick={() => toggleSelectOption(input.id, option, isBoolean)}
+                                    className={`rounded-full border px-3 py-1.5 text-xs transition ${
+                                      isSelected
+                                        ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                                        : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
+                                    }`}
+                                  >
+                                    {optionLabel(option)}
+                                  </button>
+                                )
+                              })}
+                              {allOptions.length === 0 && (
+                                <span className="text-xs text-muted-foreground">No selectable values</span>
+                              )}
+                            </div>
+                          )}
+                          {(!override || override.kind === 'readonly') && (
+                            <div className="text-xs text-muted-foreground">
+                              Fixed in strategy inputs
+                            </div>
+                          )}
+                        </>
+                      )
+                    })()}
                   </div>
                 ))}
               </PanelContent>
@@ -1436,47 +1977,123 @@ export default function GridOptimizer({
 
           <Panel>
             <PanelContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-semibold">Mode:</label>
-                  <Select
-                    value={execMode}
-                    onChange={(e) => setExecMode(e.target.value as 'cpu' | 'hybrid' | 'gpu')}
-                    className="h-9 text-sm"
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-semibold">Mode:</label>
+                <div ref={modeMenuRef} className="relative">
+                  <button
+                    type="button"
+                    ref={modeMenuTriggerRef}
+                    onClick={() => setModeMenuOpen((prev) => !prev)}
+                    className="flex h-9 min-w-[170px] items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                     title={EXEC_MODES.find((m) => m.value === execMode)?.description}
+                    aria-expanded={modeMenuOpen}
                   >
-                    {EXEC_MODES.map((mode) => (
-                      <option key={mode.value} value={mode.value} disabled={mode.disabled}>
-                        {mode.label}
-                      </option>
-                    ))}
-                  </Select>
+                    <span>{EXEC_MODES.find((m) => m.value === execMode)?.label ?? 'Mode'}</span>
+                    <ChevronDown size={16} className="text-muted-foreground" />
+                  </button>
+                  {modeMenuOpen &&
+                    modeMenuStyle &&
+                    createPortal(
+                      <div
+                        ref={modeMenuPopoverRef}
+                        style={{
+                          position: 'fixed',
+                          top: modeMenuStyle.top,
+                          left: modeMenuStyle.left,
+                          width: modeMenuStyle.width,
+                          zIndex: 60,
+                        }}
+                        className="shell-panel rounded-[20px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
+                      >
+                        <div className="max-h-60 overflow-auto py-1">
+                          {EXEC_MODES.map((mode) => (
+                            <button
+                              key={mode.value}
+                              type="button"
+                              onClick={() => {
+                                if (mode.disabled) return
+                                setExecMode(mode.value)
+                                setModeMenuOpen(false)
+                              }}
+                              disabled={mode.disabled}
+                              className={`w-full px-3 py-2 text-left text-sm transition ${
+                                execMode === mode.value
+                                  ? 'bg-[hsl(var(--surface-soft)/0.45)]'
+                                  : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
+                              } ${mode.disabled ? 'text-muted-foreground/55 cursor-not-allowed' : ''}`}
+                            >
+                              {mode.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>,
+                      document.body
+                    )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-semibold">Top K:</label>
-                  <Input
-                    type="number"
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-semibold">Top K:</label>
+                <Input
+                  type="number"
                     value={topK}
                     onChange={(e) => setTopK(parseInt(e.target.value) || 20)}
                     size="sm"
                     className="h-9 w-20"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-semibold">Sort by:</label>
-                  <Select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="h-9 text-sm"
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-semibold">Sort by:</label>
+                <div ref={sortMenuRef} className="relative">
+                  <button
+                    type="button"
+                    ref={sortMenuTriggerRef}
+                    onClick={() => setSortMenuOpen((prev) => !prev)}
+                    className="flex h-9 min-w-[185px] items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                    aria-expanded={sortMenuOpen}
                   >
-                    {SORT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
+                    <span>{SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? 'Sort by'}</span>
+                    <ChevronDown size={16} className="text-muted-foreground" />
+                  </button>
+                  {sortMenuOpen &&
+                    sortMenuStyle &&
+                    createPortal(
+                      <div
+                        ref={sortMenuPopoverRef}
+                        style={{
+                          position: 'fixed',
+                          top: sortMenuStyle.top,
+                          left: sortMenuStyle.left,
+                          width: sortMenuStyle.width,
+                          zIndex: 60,
+                        }}
+                        className="shell-panel rounded-[20px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
+                      >
+                        <div className="max-h-60 overflow-auto py-1">
+                          {SORT_OPTIONS.map((opt) => (
+                            <button
+                              type="button"
+                              key={opt.value}
+                              onClick={() => {
+                                setSortBy(opt.value)
+                                setSortMenuOpen(false)
+                              }}
+                              className={`w-full px-3 py-2 text-left text-sm transition ${
+                                sortBy === opt.value
+                                  ? 'bg-[hsl(var(--surface-soft)/0.45)]'
+                                  : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>,
+                      document.body
+                    )}
                 </div>
               </div>
+            </div>
               <div className="flex items-center gap-2">
                 {runStatus && (
                   <div className="text-sm text-muted-foreground">

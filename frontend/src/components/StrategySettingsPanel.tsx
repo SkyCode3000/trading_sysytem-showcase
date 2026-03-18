@@ -21,16 +21,12 @@ const TABS: { id: SettingsTab; label: string }[] = [
 export default function StrategySettingsPanel() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('inputs')
   const {
-    scriptMetadata,
-    currentStrategy,
     inputsSchema,
     snapshotStrategySettings,
     restoreStrategySettings,
     applyStrategySettings,
     resetStrategySettings,
   } = useAppStore((state) => ({
-    scriptMetadata: state.scriptMetadata,
-    currentStrategy: state.currentStrategy,
     inputsSchema: state.inputsSchema,
     snapshotStrategySettings: state.snapshotStrategySettings,
     restoreStrategySettings: state.restoreStrategySettings,
@@ -38,37 +34,22 @@ export default function StrategySettingsPanel() {
     resetStrategySettings: state.resetStrategySettings,
   }))
 
-  const title = scriptMetadata?.title || currentStrategy?.name || 'Strategy settings'
-
   useEffect(() => {
     snapshotStrategySettings()
-  }, [snapshotStrategySettings, inputsSchema, scriptMetadata?.title, currentStrategy?.id])
+  }, [snapshotStrategySettings, inputsSchema])
 
   return (
     <div className="h-full flex flex-col bg-transparent text-[hsl(var(--foreground))]">
-      <div className="border-b border-border/70 px-5 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span className="surface-chip">
-              <strong>{inputsSchema.length}</strong> inputs
-            </span>
-          </div>
-        </div>
-      </div>
-
       <div className="px-5 pt-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] p-1.5">
           {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`rounded-full border px-3 py-2 text-[13px] font-medium transition-all ${
+              className={`rounded-2xl border px-3 py-2 text-[13px] font-medium transition-all ${
                 activeTab === tab.id
-                  ? 'border-primary/35 bg-primary/12 text-primary'
-                  : 'border-border/80 bg-[hsl(var(--surface-soft)/0.5)] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                  ? 'border-primary/35 bg-primary/12 text-primary shadow-[0_10px_24px_hsl(var(--shadow)/0.16)]'
+                  : 'border-transparent bg-transparent text-[hsl(var(--muted-foreground))] hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.72)] hover:text-[hsl(var(--foreground))]'
               }`}
             >
               {tab.label}

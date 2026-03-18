@@ -203,7 +203,7 @@ export const registerPineLanguageFeatures = (monaco: {
     endColumn: number
   ) => unknown
 }) => {
-  let registered = (registerPineLanguageFeatures as { registered?: boolean }).registered
+  const registered = (registerPineLanguageFeatures as { registered?: boolean }).registered
   if (registered) return
   ;(registerPineLanguageFeatures as { registered?: boolean }).registered = true
 

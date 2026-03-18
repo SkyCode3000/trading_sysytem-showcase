@@ -186,7 +186,7 @@ function App() {
                 </div>
               </div>
               <span className="text-[11px] font-medium text-muted-foreground">
-                {loadingUi.barsLabel ? `${loadingUi.barsLabel} • ` : ''}
+                {loadingUi.barsLabel ? `${loadingUi.barsLabel} | ` : ''}
                 {loadingUi.elapsedSec.toFixed(1)}s
               </span>
             </div>

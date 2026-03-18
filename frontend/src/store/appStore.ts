@@ -237,6 +237,8 @@ interface SavedStrategy {
   updatedAt: number
 }
 
+export type EditorDialog = 'save' | 'load' | 'history'
+
 export interface StrategyProperties {
   initialCapital: number
   baseCurrency: string
@@ -477,6 +479,11 @@ interface AppState {
   currentStrategy: SavedStrategy | null
   setCurrentStrategy: (strategy: SavedStrategy | null) => void
   lastOpenedStrategyId: string | null
+
+  // Editor dialogs
+  activeEditorDialog: EditorDialog | null
+  openEditorDialog: (dialog: EditorDialog) => void
+  closeEditorDialog: () => void
   
   // Strategies list
   strategies: SavedStrategy[]
@@ -1089,6 +1096,10 @@ export const useAppStore = create<AppState>((set) => ({
     })
   },
   lastOpenedStrategyId: DEFAULT_LAST_OPENED_STRATEGY_ID,
+
+  activeEditorDialog: null,
+  openEditorDialog: (activeEditorDialog) => set({ activeEditorDialog }),
+  closeEditorDialog: () => set({ activeEditorDialog: null }),
   
   strategies: [],
   setStrategies: (strategies) => set({ strategies }),

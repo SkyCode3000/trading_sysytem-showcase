@@ -33,6 +33,20 @@ export default function ResultsPanel() {
   const listRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(0)
+  const hasResult = Boolean(result)
+
+  useEffect(() => {
+    if (!hasResult) return
+    const element = listRef.current
+    if (!element) return
+    const updateHeight = () => setViewportHeight(element.clientHeight)
+    updateHeight()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => updateHeight())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [hasResult])
+
   if (error) {
     return (
       <div className="h-full p-4 bg-destructive/10 text-destructive">
@@ -69,17 +83,6 @@ export default function ResultsPanel() {
     0,
     totalHeight - topPadding - visibleTrades.length * rowHeight
   )
-
-  useEffect(() => {
-    const element = listRef.current
-    if (!element) return
-    const updateHeight = () => setViewportHeight(element.clientHeight)
-    updateHeight()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => updateHeight())
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [trades.length])
 
   return (
     <div className="h-full flex bg-background">
