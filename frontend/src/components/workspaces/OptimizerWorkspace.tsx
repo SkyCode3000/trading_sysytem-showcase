@@ -17,19 +17,7 @@ export default function OptimizerWorkspace({
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
-        <div>
-          <div className="section-kicker">Optimization workflow</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            Configure the search on the left, compare results in the center and inspect run history on the right.
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="surface-chip"><strong>Setup</strong> controlled</span>
-          <span className="surface-chip"><strong>Results</strong> comparable</span>
-          <span className="surface-chip"><strong>History</strong> traceable</span>
-        </div>
-      </div>
+
 
       <div className="flex h-full flex-col gap-4 overflow-hidden lg:flex-row">
         <div className="shell-panel h-full w-full overflow-hidden rounded-[28px] lg:w-[520px] lg:min-w-[420px]">

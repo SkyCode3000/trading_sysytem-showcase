@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
-import GlobalStatusBar from './components/GlobalStatusBar'
+// import GlobalStatusBar from './components/GlobalStatusBar'
 import MarketDataController from './components/MarketDataController'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
@@ -109,7 +109,6 @@ function App() {
       <div className="app-shell h-screen w-screen flex flex-col">
         <MarketDataController />
         <Header activeTab="editor" onTabChange={() => {}} />
-        <GlobalStatusBar />
         <div className="flex-1 min-h-0 px-4 pb-4">
           <div className="shell-panel h-full overflow-hidden rounded-[28px]">
             <Suspense fallback={<WorkspaceFallback />}>
@@ -146,7 +145,6 @@ function App() {
   return (
     <div className="app-shell h-screen flex flex-col text-foreground">
       <Header activeTab={activeTab} onTabChange={setActiveTab} />
-      <GlobalStatusBar />
       {error && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"

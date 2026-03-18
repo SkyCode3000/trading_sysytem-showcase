@@ -5,7 +5,6 @@ import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
 import WatchlistPanel from '../WatchlistPanel'
-import { useBotChartStore } from '../../store/botChartStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
 export default function BotsWorkspace() {
@@ -13,29 +12,10 @@ export default function BotsWorkspace() {
     (state) => ({ selectedBotId: state.selectedBotId }),
     shallow
   )
-  const { symbol, timeframe } = useBotChartStore(
-    (state) => ({
-      symbol: state.symbol,
-      timeframe: state.timeframe,
-    }),
-    shallow
-  )
+  
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
-        <div>
-          <div className="section-kicker">Operations layout</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            Dedicated control room for bot orchestration, live market context and operational awareness.
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="surface-chip"><strong>{selectedBotId ? '1 selected' : 'No bot selected'}</strong></span>
-          {symbol && <span className="surface-chip"><strong>{symbol}</strong></span>}
-          {timeframe && <span className="surface-chip"><strong>{timeframe}</strong></span>}
-        </div>
-      </div>
 
       <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[400px_minmax(0,1fr)_300px]">
         <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">

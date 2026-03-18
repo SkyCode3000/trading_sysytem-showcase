@@ -466,65 +466,75 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
           <PanelHeader>
             <PanelTitle>Strategy Inputs</PanelTitle>
           </PanelHeader>
-          <PanelContent className="space-y-3">
-            {inputSchema.map((input) => {
-              const value = inputValues[input.id] ?? input.default_value
-              if (input.options && input.options.length > 0) {
-                return (
-                  <div key={input.id} className="space-y-1">
-                    <label className="text-xs text-muted-foreground">
-                      {input.title || input.id}
-                    </label>
-                    <Select
-                      value={String(value)}
-                      onChange={(e) => updateInputValue(input.id, e.target.value)}
-                      className="w-full px-2 py-1 text-sm"
-                    >
-                      {input.options.map((opt) => (
-                        <option key={String(opt)} value={String(opt)}>
-                          {String(opt)}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                )
-              }
-              if (input.param_type === 'bool' || input.param_type === 'boolean') {
-                return (
-                  <label key={input.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(value)}
-                      onChange={(e) => updateInputValue(input.id, e.target.checked)}
-                    />
-                    {input.title || input.id}
-                  </label>
-                )
-              }
-              const numericValue = typeof value === 'number' ? value : Number(value)
-              const isNumeric = Number.isFinite(numericValue)
-              return (
-                <div key={input.id} className="space-y-1">
-                  <label className="text-xs text-muted-foreground">
-                    {input.title || input.id}
-                  </label>
-                  <Input
-                    type={isNumeric ? 'number' : 'text'}
-                    value={isNumeric ? numericValue : String(value ?? '')}
-                    min={input.min}
-                    max={input.max}
-                    step={input.step ?? 1}
-                    onChange={(e) =>
-                      updateInputValue(
-                        input.id,
-                        isNumeric ? Number(e.target.value) : e.target.value
-                      )
-                    }
-                    size="sm"
-                  />
-                </div>
-              )
-            })}
+          <PanelContent>
+            <div className="max-h-[42vh] overflow-y-auto pr-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(120px,160px)] items-center gap-x-3 gap-y-2">
+                {inputSchema.map((input) => {
+                  const value = inputValues[input.id] ?? input.default_value
+                  const label = input.title || input.id
+
+                  if (input.param_type === 'bool' || input.param_type === 'boolean') {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <div className="flex justify-end">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(value)}
+                            onChange={(e) => updateInputValue(input.id, e.target.checked)}
+                          />
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  if (input.options && input.options.length > 0) {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <Select
+                          value={String(value)}
+                          onChange={(e) => updateInputValue(input.id, e.target.value)}
+                          className="w-full px-2 py-1 text-sm"
+                        >
+                          {input.options.map((opt) => (
+                            <option key={String(opt)} value={String(opt)}>
+                              {String(opt)}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    )
+                  }
+
+                  const numericValue = typeof value === 'number' ? value : Number(value)
+                  const isNumeric = Number.isFinite(numericValue)
+
+                  return (
+                    <div key={input.id} className="contents">
+                      <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                        {label}
+                      </div>
+                      <Input
+                        type={isNumeric ? 'number' : 'text'}
+                        value={isNumeric ? numericValue : String(value ?? '')}
+                        min={input.min}
+                        max={input.max}
+                        step={input.step ?? 1}
+                        onChange={(e) =>
+                          updateInputValue(input.id, isNumeric ? Number(e.target.value) : e.target.value)
+                        }
+                        size="sm"
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
           </PanelContent>
         </Panel>
       )}
