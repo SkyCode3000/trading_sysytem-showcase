@@ -5,6 +5,9 @@ use std::hash::{Hash, Hasher};
 use std::time::Instant;
 
 use crate::handlers::ws::build_ws_envelope;
+use crate::handlers::sandbox::{execute_python, execute_web_fetch, execute_web_search};
+use crate::repositories::ai_repo::AiRepository;
+use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 use axum::{
     extract::{
@@ -14,6 +17,7 @@ use axum::{
     response::IntoResponse,
 };
 use metrics::{counter, histogram};
+use reqwest::Client;
 use serde::Deserialize;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
@@ -37,6 +41,11 @@ enum WsGatewayRequest {
         channel: String,
         #[serde(default)]
         session_id: Option<String>,
+    },
+    AiChat {
+        token: String,
+        request_id: String,
+        payload: serde_json::Value,
     },
     Ping,
 }
@@ -169,6 +178,15 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
                                 )
                                 .await;
                             }
+                            Ok(WsGatewayRequest::AiChat { token, request_id, payload }) => {
+                                handle_ai_chat_stream(
+                                    &state,
+                                    token,
+                                    request_id,
+                                    payload,
+                                    &out_tx,
+                                );
+                            }
                             Err(err) => {
                                 let _ = send_ws_value(
                                     &mut socket,
@@ -203,6 +221,350 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
         let _ = handle.shutdown.send(());
     }
     counter!("ws_gateway_connections_total", "state" => "closed").increment(1);
+}
+
+fn handle_ai_chat_stream(
+    state: &AppState,
+    token: String,
+    request_id: String,
+    payload: serde_json::Value,
+    out_tx: &mpsc::Sender<OutboundMessage>,
+) {
+    let state = state.clone();
+    let out_tx = out_tx.clone();
+
+    tokio::spawn(async move {
+        // Verify JWT
+        let user_id = match state.auth().verify_access_token(&token) {
+            Ok(claims) => claims.sub,
+            Err(_) => {
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": "Invalid token"}),
+                    "ai_chat", "request", None,
+                )).await;
+                return;
+            }
+        };
+
+        // Get OpenRouter token
+        let user_repo = UserRepository::new(state.db().pool().clone());
+        let profile = match user_repo.get_profile(user_id).await {
+            Ok(p) => p,
+            Err(e) => {
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": e.to_string()}),
+                    "ai_chat", "request", None,
+                )).await;
+                return;
+            }
+        };
+        let Some(ai_token) = profile.as_ref().and_then(|p| {
+            p.settings.get("ai")
+                .and_then(|a| a.get("openrouter_token"))
+                .and_then(|t| t.as_str())
+                .map(|s| s.to_string())
+        }) else {
+            let _ = out_tx.send(OutboundMessage::new(
+                serde_json::json!({"type": "ai_error", "request_id": request_id, "message": "OpenRouter token not configured"}),
+                "ai_chat", "request", None,
+            )).await;
+            return;
+        };
+
+        let conv_id_str = payload.get("conversation_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let model = payload.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let tools = payload.get("tools").cloned();
+        let ai_repo = AiRepository::new(state.db().pool().clone());
+
+        // Build initial messages list from payload
+        let mut messages: Vec<serde_json::Value> = payload
+            .get("messages")
+            .and_then(|m| m.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        // Save user message only on the first round (not on frontend-tool continuation rounds)
+        let is_continuation = payload.get("is_continuation").and_then(|v| v.as_bool()).unwrap_or(false);
+        if !is_continuation {
+            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
+                if let Some(last_user) = messages.iter().rev().find(|m| m.get("role").and_then(|r| r.as_str()) == Some("user")) {
+                    let content = last_user.get("content").and_then(|c| c.as_str()).unwrap_or("");
+                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "user", content, None, None, None).await {
+                        tracing::error!("[ai] failed to save user message: {e}");
+                    }
+                }
+            }
+        } else {
+            // On continuation rounds, save any trailing tool-role messages sent by the frontend
+            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
+                for msg in messages.iter().rev() {
+                    let role = msg.get("role").and_then(|r| r.as_str()).unwrap_or("");
+                    if role != "tool" { break; }
+                    let content = msg.get("content").and_then(|c| c.as_str()).unwrap_or("");
+                    let tool_call_id = msg.get("tool_call_id").and_then(|v| v.as_str());
+                    let name = msg.get("name").and_then(|v| v.as_str());
+                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "tool", content, None, tool_call_id, name).await {
+                        tracing::error!("[ai] failed to save frontend tool message: {e}");
+                    }
+                }
+            }
+        }
+
+        let http = Client::new();
+        const MAX_ROUNDS: usize = 6;
+
+        for _round in 0..MAX_ROUNDS {
+            tracing::info!("[ai] round {_round} start, messages={}", messages.len());
+            // Build request body
+            let mut body = serde_json::json!({
+                "model": model,
+                "messages": messages,
+                "stream": true,
+            });
+            if let Some(ref t) = tools {
+                body["tools"] = t.clone();
+                body["tool_choice"] = serde_json::json!("auto");
+            }
+
+            let or_resp = match http
+                .post("https://openrouter.ai/api/v1/chat/completions")
+                .bearer_auth(&ai_token)
+                .header("HTTP-Referer", "https://pine-terminal.app")
+                .header("X-Title", "Pine Terminal")
+                .json(&body)
+                .send()
+                .await
+            {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = out_tx.send(OutboundMessage::new(
+                        serde_json::json!({"type": "ai_error", "request_id": request_id, "message": e.to_string()}),
+                        "ai_chat", "request", None,
+                    )).await;
+                    return;
+                }
+            };
+
+            if !or_resp.status().is_success() {
+                let status = or_resp.status();
+                let body_text = or_resp.text().await.unwrap_or_default();
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": format!("OpenRouter {status}: {body_text}")}),
+                    "ai_chat", "request", None,
+                )).await;
+                return;
+            }
+
+            // Stream SSE
+            let mut full_content = String::new();
+            let mut tool_calls_buf: Vec<serde_json::Value> = Vec::new();
+            let mut text_buf = String::new();
+
+            let mut byte_stream = {
+                use futures_util::StreamExt;
+                or_resp.bytes_stream()
+            };
+            use futures_util::StreamExt;
+            while let Some(chunk) = byte_stream.next().await {
+                let Ok(bytes) = chunk else { break };
+                let Ok(text) = std::str::from_utf8(&bytes) else { continue };
+                text_buf.push_str(text);
+                while let Some(pos) = text_buf.find('\n') {
+                    let line = text_buf[..pos].trim_end_matches('\r').to_string();
+                    text_buf = text_buf[pos + 1..].to_string();
+                    let Some(data) = line.strip_prefix("data: ") else { continue };
+                    if data == "[DONE]" { continue }
+                    let Ok(val) = serde_json::from_str::<serde_json::Value>(data) else { continue };
+                    let Some(delta) = val.get("choices").and_then(|c| c.get(0)).and_then(|c| c.get("delta")) else { continue };
+
+                    if let Some(content) = delta.get("content").and_then(|c| c.as_str()) {
+                        if !content.is_empty() {
+                            full_content.push_str(content);
+                            let _ = out_tx.send(OutboundMessage::new(
+                                serde_json::json!({"type": "ai_chunk", "request_id": request_id, "delta": content}),
+                                "ai_chat", "request", None,
+                            )).await;
+                        }
+                    }
+                    if let Some(arr) = delta.get("tool_calls").and_then(|tc| tc.as_array()) {
+                        for item in arr {
+                            let idx = item.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as usize;
+                            while tool_calls_buf.len() <= idx {
+                                tool_calls_buf.push(serde_json::json!({"id":"","type":"function","function":{"name":"","arguments":""}}));
+                            }
+                            if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+                                tool_calls_buf[idx]["id"] = serde_json::json!(id);
+                            }
+                            if let Some(fn_obj) = item.get("function") {
+                                if let Some(name) = fn_obj.get("name").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                                    let cur = tool_calls_buf[idx]["function"]["name"].as_str().unwrap_or("").to_string();
+                                    tool_calls_buf[idx]["function"]["name"] = serde_json::json!(format!("{cur}{name}"));
+                                }
+                                if let Some(args) = fn_obj.get("arguments").and_then(|v| v.as_str()) {
+                                    let cur = tool_calls_buf[idx]["function"]["arguments"].as_str().unwrap_or("").to_string();
+                                    tool_calls_buf[idx]["function"]["arguments"] = serde_json::json!(format!("{cur}{args}"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Save assistant message
+            let tool_calls_json = if tool_calls_buf.is_empty() { None } else { Some(serde_json::json!(tool_calls_buf)) };
+            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
+                if let Err(e) = ai_repo.add_message(conv_id, user_id, "assistant", &full_content, tool_calls_json.as_ref(), None, None).await {
+                    tracing::error!("[ai] failed to save assistant message: {e}");
+                }
+                let _ = ai_repo.touch_conversation(conv_id).await;
+            }
+
+            // No tool calls → done
+            if tool_calls_buf.is_empty() {
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({"type": "ai_done", "request_id": request_id}),
+                    "ai_chat", "request", None,
+                )).await;
+                return;
+            }
+
+            // Split tools: backend-handled vs frontend-only
+            let frontend_tool_names = ["set_code", "run_backtest", "get_current_code",
+                                       "get_backtest_results", "get_trades", "create_plan", "update_plan"];
+            let (frontend_tcs, backend_tcs): (Vec<_>, Vec<_>) = tool_calls_buf.iter().partition(|tc| {
+                let name = tc.get("function").and_then(|f| f.get("name")).and_then(|v| v.as_str()).unwrap_or("");
+                frontend_tool_names.contains(&name)
+            });
+
+            // Add assistant message to context
+            messages.push(serde_json::json!({
+                "role": "assistant",
+                "content": full_content,
+                "tool_calls": serde_json::json!(tool_calls_buf),
+            }));
+
+            // Execute backend tools immediately
+            for tc in &backend_tcs {
+                let tc_id = tc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let fn_name = tc.get("function").and_then(|f| f.get("name")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let args_str = tc.get("function").and_then(|f| f.get("arguments")).and_then(|v| v.as_str()).unwrap_or("{}");
+                let args: serde_json::Value = serde_json::from_str(args_str).unwrap_or(serde_json::json!({}));
+
+                let (tool_text, images, tables) = execute_tool(&fn_name, &args).await;
+
+                let metadata = if !images.is_empty() || !tables.is_empty() {
+                    Some(serde_json::json!({"_images": images, "_tables": tables}))
+                } else {
+                    None
+                };
+                if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
+                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "tool", &tool_text, metadata.as_ref(), Some(&tc_id), Some(&fn_name)).await {
+                        tracing::error!("[ai] failed to save tool message {tc_id}: {e}");
+                    }
+                }
+
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({
+                        "type": "ai_tool_result",
+                        "request_id": request_id,
+                        "tool_call_id": tc_id,
+                        "tool_name": fn_name,
+                        "content": tool_text,
+                        "images": images,
+                        "tables": tables,
+                    }),
+                    "ai_chat", "request", None,
+                )).await;
+
+                messages.push(serde_json::json!({
+                    "role": "tool",
+                    "tool_call_id": tc_id,
+                    "name": fn_name,
+                    "content": tool_text,
+                }));
+            }
+
+            if !frontend_tcs.is_empty() {
+                // Hand off to frontend: send tool_calls + current context so frontend
+                // can execute locally and start a new ai_chat round with results appended
+                let _ = out_tx.send(OutboundMessage::new(
+                    serde_json::json!({
+                        "type": "ai_tool_calls",
+                        "request_id": request_id,
+                        "tool_calls": serde_json::json!(tool_calls_buf),
+                        "needs_frontend": true,
+                        "messages_so_far": messages,
+                        "model": model,
+                        "tools": tools,
+                    }),
+                    "ai_chat", "request", None,
+                )).await;
+                return; // Frontend will continue
+            }
+
+            // All backend tools done, notify frontend and loop
+            let _ = out_tx.send(OutboundMessage::new(
+                serde_json::json!({"type": "ai_tool_calls", "request_id": request_id, "tool_calls": serde_json::json!(tool_calls_buf), "needs_frontend": false}),
+                "ai_chat", "request", None,
+            )).await;
+            // Loop continues → next round with updated messages
+        }
+
+        // Hit max rounds
+        let _ = out_tx.send(OutboundMessage::new(
+            serde_json::json!({"type": "ai_done", "request_id": request_id}),
+            "ai_chat", "request", None,
+        )).await;
+    });
+}
+
+async fn execute_tool(name: &str, args: &serde_json::Value) -> (String, Vec<String>, Vec<serde_json::Value>) {
+    match name {
+        "run_python" => {
+            let code = args.get("code").and_then(|v| v.as_str()).unwrap_or("");
+            let timeout = args.get("timeout_secs").and_then(|v| v.as_u64()).unwrap_or(30);
+            if code.is_empty() { return ("Error: no code provided".into(), vec![], vec![]); }
+            let res = execute_python(code, timeout).await;
+            let mut text = res.stdout.clone();
+            if let Some(e) = &res.error { text = format!("Error: {e}"); }
+            else if !res.stderr.is_empty() { text = format!("{text}\n\nSTDERR:\n{}", res.stderr); }
+            if text.is_empty() { text = "(no output)".into(); }
+            let tables: Vec<serde_json::Value> = res.tables.iter()
+                .filter_map(|t| serde_json::to_value(t).ok())
+                .collect();
+            (text, res.images, tables)
+        }
+        "web_search" => {
+            let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let num = args.get("num_results").and_then(|v| v.as_u64()).unwrap_or(5) as usize;
+            if query.is_empty() { return ("Error: no query provided".into(), vec![], vec![]); }
+            let res = execute_web_search(query, num).await;
+            let text = if let Some(e) = res.error {
+                format!("Search error: {e}")
+            } else if res.results.is_empty() {
+                "No results found.".into()
+            } else {
+                res.results.iter().enumerate()
+                    .map(|(i, r)| format!("{}. **{}**\n   {}\n   {}", i + 1, r.title, r.url, r.snippet))
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+            };
+            (text, vec![], vec![])
+        }
+        "fetch_url" => {
+            let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            if url.is_empty() { return ("Error: no URL provided".into(), vec![], vec![]); }
+            let res = execute_web_fetch(url, None).await;
+            let text = if let Some(e) = res.error {
+                format!("Fetch error: {e}")
+            } else {
+                let content = if res.content.len() > 50000 { &res.content[..50000] } else { &res.content };
+                format!("Status: {}\nContent-Type: {}\n\n{}", res.status, res.content_type.as_deref().unwrap_or("unknown"), content)
+            };
+            (text, vec![], vec![])
+        }
+        _ => (format!("Unknown tool: {name}"), vec![], vec![]),
+    }
 }
 
 async fn handle_subscribe(

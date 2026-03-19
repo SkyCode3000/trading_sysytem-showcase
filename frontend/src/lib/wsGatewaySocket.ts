@@ -16,7 +16,16 @@ type GatewayRequest =
   | { type: 'unsubscribe'; channel: 'realtime'; session_id: string }
   | { type: 'subscribe'; channel: 'app_events'; token: string }
   | { type: 'unsubscribe'; channel: 'app_events' }
+  | { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
   | { type: 'ping' }
+
+export type AiChatStreamHandlers = {
+  onChunk: (delta: string) => void
+  onToolCalls?: (toolCalls: unknown) => void
+  onToolResult?: (toolCallId: string, toolName: string, content: string, images: unknown[], tables: unknown[]) => void
+  onDone: () => void
+  onError: (message: string) => void
+}
 
 type RealtimeHandlers = RealtimeSocketHandlers
 
@@ -59,10 +68,17 @@ const extractMeta = (envelope: WsEnvelope, payloadObj: Record<string, unknown> |
     (payloadObj && typeof payloadObj.server_time === 'number' ? payloadObj.server_time : undefined),
 })
 
+const AI_REQUEST_TIMEOUT_MS = 180_000
+
+type PendingAiRequest = { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
+
 export class WsGatewaySocketClient {
   private socket: WebSocket | null = null
   private realtimeSubs = new Map<string, RealtimeHandlers>()
   private appEvents: { tokenProvider: () => string | null; handlers: AppHandlers } | null = null
+  private aiRequests = new Map<string, AiChatStreamHandlers>()
+  private aiRequestTimers = new Map<string, number>()
+  private pendingAiRequests: PendingAiRequest[] = []
   private reconnectAttempts = 0
   private reconnectTimer: number | null = null
   private shouldReconnect = false
@@ -82,6 +98,41 @@ export class WsGatewaySocketClient {
     this.realtimeSubs.delete(sessionId)
     this.send({ type: 'unsubscribe', channel: 'realtime', session_id: sessionId })
     this.maybeClose()
+  }
+
+  sendAiChat(
+    tokenProvider: () => string | null,
+    payload: unknown,
+    handlers: AiChatStreamHandlers,
+  ): string {
+    const requestId = `ai-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const token = tokenProvider() ?? ''
+    this.aiRequests.set(requestId, handlers)
+    this.shouldReconnect = true
+    this.ensureOpen()
+    const msg: PendingAiRequest = { type: 'ai_chat', token, request_id: requestId, payload }
+    if (!this.send(msg)) {
+      this.pendingAiRequests.push(msg)
+    }
+    // Auto-fail if no response within timeout
+    const timer = window.setTimeout(() => {
+      if (this.aiRequests.has(requestId)) {
+        this.aiRequests.get(requestId)?.onError('Request timed out — please try again')
+        this.aiRequests.delete(requestId)
+        this.aiRequestTimers.delete(requestId)
+      }
+    }, AI_REQUEST_TIMEOUT_MS)
+    this.aiRequestTimers.set(requestId, timer)
+    return requestId
+  }
+
+  cancelAiChat(requestId: string) {
+    const timer = this.aiRequestTimers.get(requestId)
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+      this.aiRequestTimers.delete(requestId)
+    }
+    this.aiRequests.delete(requestId)
   }
 
   subscribeAppEvents(tokenProvider: () => string | null, handlers: AppHandlers) {
@@ -109,6 +160,10 @@ export class WsGatewaySocketClient {
     return this.realtimeSubs.size > 0 || this.appEvents !== null
   }
 
+  private hasActivity(): boolean {
+    return this.hasSubscriptions() || this.aiRequests.size > 0
+  }
+
   private ensureOpen() {
     if (this.socket && this.socket.readyState === WebSocket.OPEN) return
     if (this.socket && this.socket.readyState === WebSocket.CONNECTING) return
@@ -116,7 +171,7 @@ export class WsGatewaySocketClient {
   }
 
   private maybeClose() {
-    if (this.hasSubscriptions()) return
+    if (this.hasActivity()) return
     this.disconnect()
   }
 
@@ -138,7 +193,7 @@ export class WsGatewaySocketClient {
   }
 
   private open() {
-    if (!this.hasSubscriptions()) return
+    if (!this.hasActivity()) return
     const wsUrl = buildWsUrl('/v1/ws')
     const socket = new WebSocket(wsUrl)
     this.socket = socket
@@ -157,6 +212,13 @@ export class WsGatewaySocketClient {
 
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
+      try {
+        const parsed = JSON.parse(event.data)
+        if (parsed.type.startsWith('ai_') || parsed.type === 'error') {
+          const rid = parsed.payload?.request_id ?? parsed.request_id ?? '?'
+          console.log(`[WsGateway] RAW incoming: ${parsed.type} req=${rid}`, 'activeReqs:', [...this.aiRequests.keys()])
+        }
+      } catch { /* ignore */ }
       this.handleMessage(event.data)
     }
 
@@ -166,8 +228,28 @@ export class WsGatewaySocketClient {
         handlers.onClose?.()
       }
       this.appEvents?.handlers.onClose?.()
-      if (!this.shouldReconnect || !this.hasSubscriptions()) return
-      if (this.reconnectAttempts >= 5) return
+
+      // Fail all hanging AI requests so UI doesn't freeze
+      if (this.aiRequests.size > 0) {
+        for (const [reqId, handlers] of this.aiRequests) {
+          if (this.shouldReconnect && this.reconnectAttempts < 5) {
+            // Will be re-queued in resubscribe via pendingAiRequests — skip erroring
+          } else {
+            handlers.onError('Connection lost')
+            this.aiRequests.delete(reqId)
+          }
+        }
+      }
+
+      if (!this.shouldReconnect || !this.hasActivity()) return
+      if (this.reconnectAttempts >= 5) {
+        // Give up — fail all remaining AI requests
+        for (const [reqId, handlers] of this.aiRequests) {
+          handlers.onError('Connection lost after retries')
+          this.aiRequests.delete(reqId)
+        }
+        return
+      }
       this.reconnectAttempts += 1
       const delayBase = Math.min(5000, 500 * 2 ** (this.reconnectAttempts - 1))
       const jitter = Math.floor(Math.random() * 250)
@@ -186,6 +268,20 @@ export class WsGatewaySocketClient {
     }
     for (const sessionId of this.realtimeSubs.keys()) {
       this.sendSubscribeRealtime(sessionId)
+    }
+    const pending = this.pendingAiRequests.splice(0)
+    for (const req of pending) {
+      this.send(req)
+    }
+    // Re-send active AI requests that were in-flight when connection dropped
+    for (const [reqId, handlers] of this.aiRequests) {
+      // Only re-send if we have the original request cached; otherwise error out
+      const cached = pending.find((r) => r.request_id === reqId)
+      if (!cached) {
+        // We lost the request payload — can't replay, fail it
+        handlers.onError('Connection reset — please retry')
+        this.aiRequests.delete(reqId)
+      }
     }
   }
 
@@ -215,11 +311,67 @@ export class WsGatewaySocketClient {
     const envelope = unwrapEnvelope(data)
     if (!envelope) return
 
+    if (envelope.type.startsWith('ai_')) {
+      console.log('[WsGateway] ai msg:', envelope.type, 'aiRequests:', [...this.aiRequests.keys()])
+    }
+
     const payloadObj = isRecord(envelope.payload) ? envelope.payload : null
     const meta = extractMeta(envelope, payloadObj)
-    if (!this.acceptSeq(meta.seq)) return
+    if (!this.acceptSeq(meta.seq)) {
+      console.log('[WsGateway] seq rejected:', meta.seq, 'lastSeq:', this.lastSeq)
+      return
+    }
 
     if (envelope.type === 'pong') {
+      return
+    }
+
+    if (envelope.type === 'ai_chunk' && payloadObj) {
+      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
+      const delta = typeof payloadObj.delta === 'string' ? payloadObj.delta : ''
+      if (reqId) this.aiRequests.get(reqId)?.onChunk(delta)
+      return
+    }
+
+    if (envelope.type === 'ai_tool_calls' && payloadObj) {
+      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
+      if (reqId) this.aiRequests.get(reqId)?.onToolCalls?.(payloadObj)
+      return
+    }
+
+    if (envelope.type === 'ai_tool_result' && payloadObj) {
+      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
+      if (reqId) {
+        const toolCallId = typeof payloadObj.tool_call_id === 'string' ? payloadObj.tool_call_id : ''
+        const toolName = typeof payloadObj.tool_name === 'string' ? payloadObj.tool_name : ''
+        const content = typeof payloadObj.content === 'string' ? payloadObj.content : ''
+        const images = Array.isArray(payloadObj.images) ? payloadObj.images : []
+        const tables = Array.isArray(payloadObj.tables) ? payloadObj.tables : []
+        this.aiRequests.get(reqId)?.onToolResult?.(toolCallId, toolName, content, images, tables)
+      }
+      return
+    }
+
+    if (envelope.type === 'ai_done' && payloadObj) {
+      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
+      if (reqId) {
+        const t = this.aiRequestTimers.get(reqId)
+        if (t !== undefined) { window.clearTimeout(t); this.aiRequestTimers.delete(reqId) }
+        this.aiRequests.get(reqId)?.onDone()
+        this.aiRequests.delete(reqId)
+      }
+      return
+    }
+
+    if (envelope.type === 'ai_error' && payloadObj) {
+      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
+      const msg = typeof payloadObj.message === 'string' ? payloadObj.message : 'AI error'
+      if (reqId) {
+        const t = this.aiRequestTimers.get(reqId)
+        if (t !== undefined) { window.clearTimeout(t); this.aiRequestTimers.delete(reqId) }
+        this.aiRequests.get(reqId)?.onError(msg)
+        this.aiRequests.delete(reqId)
+      }
       return
     }
     if (envelope.type === 'error') {

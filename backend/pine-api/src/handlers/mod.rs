@@ -9,6 +9,7 @@
 //! - `gpu` - GPU-accelerated operations
 //! - `strategy` - Strategy CRUD operations
 
+mod ai;
 mod auth;
 mod backtest;
 mod bots;
@@ -23,11 +24,13 @@ mod paper_trade;
 mod profile;
 mod realtime;
 mod render;
+mod sandbox;
 mod strategy;
 mod ws;
 mod ws_gateway;
 
 // Re-export all handlers and types
+pub use ai::*;
 pub use auth::*;
 pub use backtest::*;
 pub use bots::*;
@@ -42,5 +45,6 @@ pub use paper_trade::*;
 pub use profile::*;
 pub use realtime::*;
 pub use render::*;
+pub use sandbox::*;
 pub use strategy::*;
 pub use ws_gateway::*;

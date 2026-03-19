@@ -126,6 +126,17 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/optimizer/runs/:id/cancel", post(handlers::optimizer_cancel))
         .route("/v1/events/stream", get(handlers::events_stream))
         .route("/v1/extract-inputs", post(handlers::extract_inputs))
+        // AI chat
+        .route("/v1/ai/settings", get(handlers::get_ai_settings).put(handlers::update_ai_settings))
+        .route("/v1/ai/models", get(handlers::list_ai_models))
+        .route("/v1/ai/conversations", get(handlers::list_conversations).post(handlers::create_conversation))
+        .route("/v1/ai/conversations/:id", axum::routing::patch(handlers::update_conversation).delete(handlers::delete_conversation))
+        .route("/v1/ai/conversations/:id/messages", get(handlers::list_messages).post(handlers::add_message))
+        .route("/v1/ai/chat", post(handlers::ai_chat))
+        // Sandbox
+        .route("/v1/sandbox/run-python", post(handlers::run_python))
+        .route("/v1/sandbox/web-fetch", post(handlers::web_fetch))
+        .route("/v1/sandbox/web-search", post(handlers::web_search))
         .layer(RequestBodyLimitLayer::new(config.api_limits.max_body_bytes as usize))
         .layer(CompressionLayer::new())
         .layer(axum::middleware::from_fn(metrics_middleware))

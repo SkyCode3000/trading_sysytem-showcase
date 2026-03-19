@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
@@ -7,6 +7,9 @@ import MarketDataController from './components/MarketDataController'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
+
+const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
+const SettingsModal = lazy(() => import('./components/SettingsModal'))
 
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
@@ -53,6 +56,12 @@ function App() {
     shallow
   )
   const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
+  const [aiPanelOpen, setAiPanelOpen] = useState(false)
+  const [aiPanelWidth, setAiPanelWidth] = useState(420)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsKey, setSettingsKey] = useState(0)
+  const isDraggingAi = useRef(false)
+  const rafAi = useRef<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
   const params = new URLSearchParams(window.location.search)
@@ -144,7 +153,7 @@ function App() {
 
   return (
     <div className="app-shell h-screen flex flex-col text-foreground">
-      <Header activeTab={activeTab} onTabChange={setActiveTab} />
+      <Header activeTab={activeTab} onTabChange={setActiveTab} aiPanelOpen={aiPanelOpen} onToggleAiPanel={() => setAiPanelOpen((v) => !v)} onOpenSettings={() => setSettingsOpen(true)} />
       {error && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
@@ -163,16 +172,63 @@ function App() {
       {activeTab !== 'bots' && <MarketDataController />}
       {activeTab !== 'editor' && <AppEventsController />}
 
-      <Suspense fallback={<WorkspaceFallback />}>
-        {activeTab === 'editor' && <EditorWorkspace />}
-        {activeTab === 'optimizer' && (
-          <OptimizerWorkspace
-            onOpenStudio={() => setActiveTab('editor')}
-            onOpenBots={() => setActiveTab('bots')}
-          />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <Suspense fallback={<WorkspaceFallback />}>
+            {activeTab === 'editor' && <EditorWorkspace />}
+            {activeTab === 'optimizer' && (
+              <OptimizerWorkspace
+                onOpenStudio={() => setActiveTab('editor')}
+                onOpenBots={() => setActiveTab('bots')}
+              />
+            )}
+            {activeTab === 'bots' && <BotsWorkspace />}
+          </Suspense>
+        </div>
+        {aiPanelOpen && (
+          <>
+            <div
+              className="group flex h-full w-4 flex-shrink-0 cursor-col-resize items-center justify-center"
+              onMouseDown={() => {
+                isDraggingAi.current = true
+                document.body.style.cursor = 'col-resize'
+                document.body.style.userSelect = 'none'
+                const onMove = (e: MouseEvent) => {
+                  if (!isDraggingAi.current) return
+                  const w = Math.max(300, Math.min(700, window.innerWidth - e.clientX))
+                  if (rafAi.current !== null) cancelAnimationFrame(rafAi.current)
+                  rafAi.current = requestAnimationFrame(() => { setAiPanelWidth(w); rafAi.current = null })
+                }
+                const onUp = () => {
+                  isDraggingAi.current = false
+                  document.body.style.cursor = ''
+                  document.body.style.userSelect = ''
+                  document.removeEventListener('mousemove', onMove)
+                  document.removeEventListener('mouseup', onUp)
+                }
+                document.addEventListener('mousemove', onMove)
+                document.addEventListener('mouseup', onUp)
+              }}
+            >
+              <div className="h-24 w-[3px] rounded-full bg-border transition-colors group-hover:bg-primary/80" />
+            </div>
+            <div
+              style={{ width: aiPanelWidth }}
+              className="flex flex-shrink-0 flex-col border-l border-border/40 bg-[hsl(var(--surface)/0.97)] backdrop-blur-xl"
+            >
+              <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI…</div>}>
+                <AiChatPanel settingsRevision={settingsKey} onOpenSettings={() => setSettingsOpen(true)} />
+              </Suspense>
+            </div>
+          </>
         )}
-        {activeTab === 'bots' && <BotsWorkspace />}
-      </Suspense>
+      </div>
+
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal onClose={() => { setSettingsOpen(false); setSettingsKey((k: number) => k + 1) }} />
+        </Suspense>
+      )}
 
       {isLoading && (
         <div className="fixed bottom-4 right-4 z-50 pointer-events-none">

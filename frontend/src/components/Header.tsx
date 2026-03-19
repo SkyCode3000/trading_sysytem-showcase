@@ -1,4 +1,4 @@
-import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge } from 'lucide-react'
+import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
@@ -10,6 +10,9 @@ import IconButton from './ui/IconButton'
 type HeaderProps = {
   activeTab: 'editor' | 'optimizer' | 'bots'
   onTabChange: (tab: 'editor' | 'optimizer' | 'bots') => void
+  aiPanelOpen?: boolean
+  onToggleAiPanel?: () => void
+  onOpenSettings?: () => void
 }
 
 const WORKSPACE_TABS = [
@@ -18,7 +21,7 @@ const WORKSPACE_TABS = [
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
 
-export default function Header({ activeTab, onTabChange }: HeaderProps) {
+export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAiPanel, onOpenSettings }: HeaderProps) {
   const {
     symbol,
     timeframe,
@@ -151,7 +154,20 @@ export default function Header({ activeTab, onTabChange }: HeaderProps) {
           </div>
           <IconButton icon={<Bell size={18} />} title="Alerts" />
           <IconButton icon={<RotateCcw size={18} />} title="Replay" />
-          <IconButton icon={<Settings size={18} />} title="Settings" />
+          <IconButton icon={<Settings size={18} />} title="Settings" onClick={onOpenSettings} />
+          <button
+            type="button"
+            onClick={onToggleAiPanel}
+            title="AI Assistant"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+              aiPanelOpen
+                ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
+                : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
+            }`}
+          >
+            <MessageSquare size={14} />
+            <span>AI</span>
+          </button>
           <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
             <span>Theme</span>
             <select
