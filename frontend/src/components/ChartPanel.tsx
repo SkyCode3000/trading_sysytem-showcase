@@ -433,6 +433,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
           symbol: expectedSymbol,
           timeframe: expectedTimeframe,
           historyScope: 'loaded',
+          silent: true,
         })
           .then(() => {
             const afterState = useAppStore.getState()

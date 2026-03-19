@@ -959,7 +959,8 @@ async fn apply_bar_update(
         input.chart_left_visible_bar_time,
         input.chart_right_visible_bar_time,
     ) {
-        rebuild_interpreter(session).map_err(handler_error_to_response)?;
+        tokio::task::block_in_place(|| rebuild_interpreter(session))
+            .map_err(handler_error_to_response)?;
     }
 
     if input.bid.is_some() || input.ask.is_some() {
@@ -1022,7 +1023,8 @@ async fn apply_tick_update(
         input.chart_left_visible_bar_time,
         input.chart_right_visible_bar_time,
     ) {
-        rebuild_interpreter(session).map_err(handler_error_to_response)?;
+        tokio::task::block_in_place(|| rebuild_interpreter(session))
+            .map_err(handler_error_to_response)?;
     }
 
     if input.bid.is_some() || input.ask.is_some() {
@@ -1223,8 +1225,7 @@ pub async fn realtime_start(
     let mut runtime_performance = None;
     let mut processed_bars_total = 0usize;
     if !history_bars.is_empty() {
-        let execution = interpreter
-            .run(&history_bars)
+        let execution = tokio::task::block_in_place(|| interpreter.run(&history_bars))
             .map_err(|e| error_response(ApiError::from(e)))?;
         processed_bars_total = execution.performance.bars_out;
         runtime_performance = Some(runtime_performance_response(
@@ -1440,7 +1441,47 @@ pub async fn realtime_history(
 
     merge_history_bars(&mut session.history_bars, incoming);
     trim_history(&mut session.history_bars, session.history_limit);
-    rebuild_interpreter(session)?;
+
+    // Run the heavy interpreter rebuild in a blocking thread so the tokio
+    // event loop stays responsive to /health and other requests.
+    let program = session.interpreter.program().clone();
+    let data_provider = session.runtime_data_provider.clone();
+    let syminfo = session.syminfo.clone();
+    let chart_left = session.chart_left_visible_bar_time;
+    let chart_right = session.chart_right_visible_bar_time;
+    let inputs = session.inputs.clone();
+    let execution_model = session.execution_model;
+    let history_bars = session.history_bars.clone();
+    let open_bar = session.open_bar;
+
+    let (new_interpreter, perf) = tokio::task::block_in_place(|| {
+        let mut interp = Interpreter::new(program);
+        interp.set_data_provider(data_provider);
+        interp.set_syminfo(syminfo);
+        interp.set_chart_viewport_time(chart_left, chart_right);
+        for (id, value) in inputs.iter() {
+            interp.set_input(id, value.clone());
+        }
+        apply_execution_model(&mut interp, execution_model);
+        if history_bars.is_empty() {
+            return Ok::<_, pine_runtime::RuntimeError>((interp, None));
+        }
+        let result = if open_bar {
+            interp.run_realtime(&history_bars)
+        } else {
+            interp.run(&history_bars)
+        }?;
+        Ok((interp, Some(result.performance)))
+    })
+    .map_err(|e| error_response(ApiError::from(e)))?;
+
+    session.interpreter = new_interpreter;
+    session.last_snapshot = None;
+    if let Some(perf) = perf {
+        update_runtime_performance(session, &perf);
+    } else {
+        session.runtime_performance = None;
+    }
 
     let snapshot = session.interpreter.snapshot(true);
     session.last_snapshot = Some(snapshot.clone());

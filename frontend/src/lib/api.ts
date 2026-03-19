@@ -912,7 +912,6 @@ export const api = {
   },
 
   async compile(code: string, pineVersion = 'v5', options?: RequestOptions): Promise<CompileResponse> {
-    await preflightApiHealth(options)
     const res = await client.post<CompileResponse>('/v1/compile', {
       code,
       pine_version: pineVersion,

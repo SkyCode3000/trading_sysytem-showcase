@@ -914,11 +914,14 @@ pub async fn backtest(
     api_stages.push(elapsed_stage("input_and_exec_config", stage_started));
 
     let stage_started = Instant::now();
-    let result = if req.realtime {
-        interpreter.run_realtime(&bars)
-    } else {
-        interpreter.run(&bars)
-    }
+    let is_realtime = req.realtime;
+    let result = tokio::task::block_in_place(|| {
+        if is_realtime {
+            interpreter.run_realtime(&bars)
+        } else {
+            interpreter.run(&bars)
+        }
+    })
     .map_err(|e| {
         debug_log(&format!("EXECUTION ERROR: {}", e));
         error_response(ApiError::from(e))

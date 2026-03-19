@@ -29,6 +29,8 @@ interface RunBacktestParams {
   forceCompile?: boolean
   historyScope?: 'quick' | 'loaded'
   historyLimit?: number
+  /** If true, API_UNREACHABLE errors are not shown in the global error banner. Used for background history recomputes triggered by scroll. */
+  silent?: boolean
 }
 
 const EMPTY_LIST: never[] = []
@@ -258,6 +260,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const forceCompile = params.forceCompile ?? false
   const historyScope = params.historyScope ?? 'quick'
   const historyLimit = Math.max(100, params.historyLimit ?? HISTORY_LIMIT)
+  const silent = params.silent ?? false
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
   let sourceBarIndexOffset = 0
   let barsContextLength = state.bars.length
@@ -572,7 +575,14 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       return
     }
     if (isCurrentRun()) {
-      state.setError(err instanceof Error ? err.message : 'Unknown error')
+      const isApiUnreachable =
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: string }).code === 'API_UNREACHABLE'
+      if (!silent || !isApiUnreachable) {
+        state.setError(err instanceof Error ? err.message : 'Unknown error')
+      }
     }
   } finally {
     if (activeRunController === runController) {

@@ -973,7 +973,7 @@ export default function GridOptimizer({
       .getTimeframes()
       .then((response) => {
         if (response.timeframes?.length) {
-          setAvailableTimeframes(response.timeframes)
+          setAvailableTimeframes([...new Set(response.timeframes)])
         }
       })
       .catch(() => {})
