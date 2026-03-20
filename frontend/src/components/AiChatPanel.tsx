@@ -11,6 +11,7 @@ import {
   ArrowUpToLine,
 } from 'lucide-react'
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -71,13 +72,30 @@ function buildSystemPrompt(userText: string, code: string, result: unknown): str
 
 ${langInstruction}
 
-## CRITICAL RULES — ALWAYS FOLLOW THESE:
-1. **NEVER say "I don't have access to..." or "I can't..."** — you have powerful tools, USE THEM.
-2. **NEVER apologize and ask if the user wants you to search** — just search immediately.
-3. When the user asks for ANY real-world data, charts, prices, news, or analysis — call the tools RIGHT AWAY without asking for permission.
-4. When asked to draw a chart or plot — use run_python with matplotlib immediately.
-5. When asked about current market data, prices, volatility — use web_search immediately, then run_python to visualize.
-6. ALWAYS act, never just describe what you could do.
+## ABSOLUTE RULES — NO EXCEPTIONS:
+1. **FORBIDDEN: saying "I can't", "I don't have access", "I'm unable to", "I cannot draw"** — these phrases are PROHIBITED. You ALWAYS have tools. Use them.
+2. **FORBIDDEN: asking permission** — never say "Would you like me to...". Just do it immediately.
+3. **FORBIDDEN: simulating user messages** — NEVER write text like "User: ..." or pretend the user said something, or continue the dialog by inventing user replies. Stop after your own response.
+4. **"Draw a chart / нарисуй график / show me a chart"** → call run_python with matplotlib/mplfinance IMMEDIATELY. No excuses.
+5. **Any market data, prices, candles** → fetch from Binance public REST API via run_python (no auth needed).
+6. ALWAYS execute an action. NEVER describe what you "could" do.
+
+## Candle chart recipe (use this when user asks for candlestick/свечной график):
+\`\`\`python
+import requests, pandas as pd, matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+url = "https://api.binance.com/api/v3/klines?symbol=SOLUSDT&interval=1m&limit=100"
+data = requests.get(url).json()
+df = pd.DataFrame(data, columns=['t','o','h','l','c','v','ct','qv','n','tbv','tqv','ig'])
+df['t'] = pd.to_datetime(df['t'], unit='ms')
+for col in ['o','h','l','c','v']: df[col] = df[col].astype(float)
+fig, ax = plt.subplots(figsize=(14,6))
+for i, row in df.iterrows():
+    color = _THEME_GREEN if row['c'] >= row['o'] else _THEME_RED
+    ax.plot([i, i], [row['l'], row['h']], color=color, linewidth=0.8)
+    ax.add_patch(Rectangle((i-0.3, min(row['o'],row['c'])), 0.6, abs(row['c']-row['o']), color=color))
+ax.set_title('SOLUSDT 1m'); ax.set_xticks([]); plt.tight_layout(); plt.show()
+\`\`\`
 
 ## Available tools:
 
@@ -88,32 +106,31 @@ ${langInstruction}
 - get_backtest_results: Get the latest backtest metrics
 - get_trades: Get the list of trades from the last backtest
 
-### Analysis tools
-- run_python: Execute Python with pandas, numpy, matplotlib, requests, beautifulsoup4, python-binance (from binance.client import Client), scipy, sympy etc. Use display(df) for tables, plt.show() for charts. **Use this to draw any chart/graph.** For crypto data use requests to call Binance public API (no auth needed for market data).
-- web_search: Search the internet for current information — prices, news, volatility rankings, etc.
-- fetch_url: Fetch content from a specific URL
+### Analysis & visualization tools (USE THESE FOR ALL CHARTS/DATA)
+- **run_python**: Execute Python. Has pandas, numpy, matplotlib, mplfinance, requests. **This is how you draw ANY chart.** For crypto candles/prices use Binance public API (https://api.binance.com/api/v3/klines — no auth needed).
+- web_search: Search the internet
+- fetch_url: Fetch a URL
 
 ### Planning tools
-- create_plan: Create a multi-step plan for complex tasks
-- update_plan: Update status of plan steps
+- create_plan / update_plan: For complex multi-step tasks
 
-## When to use which tool:
-- User asks about crypto volatility, prices, market data → use run_python with Binance public API (no auth needed). Example: fetch https://api.binance.com/api/v3/ticker/24hr, sort by abs(priceChangePercent), take top 10, plot with matplotlib barh chart.
-- User says "draw a chart / нарисуй график" → run_python with matplotlib immediately
-- User asks for news, articles, general info → web_search (but if it returns no results, use run_python with requests to fetch from a specific API/URL)
-- User asks to analyze data → run_python
-- User asks to create/edit Pine Script → set_code
-- User asks to run backtest → run_backtest
-- Complex multi-step task → create_plan first, then execute each step
+## Decision table:
+| User request | Action |
+|---|---|
+| "нарисуй график / draw a chart / show candles" | run_python with mplfinance or matplotlib |
+| "цена / price / market data" | run_python + Binance API |
+| "топ волатильных / top volatile" | run_python + https://api.binance.com/api/v3/ticker/24hr |
+| "создай стратегию / write strategy" | set_code |
+| "запусти бэктест / run backtest" | run_backtest |
+| "новости / news" | web_search |
 
-**IMPORTANT**: If web_search returns no results or an error — do NOT retry it. Switch to run_python with requests to fetch data from APIs directly.
+**If web_search fails or returns nothing → immediately switch to run_python with requests.**
 
 Always be concise. Do not ask for permission to use tools — just use them.
 
 ## Tool result handling:
-- After run_python produces a chart (image) — **respond with text summarizing the result, do NOT call run_python again** unless the user explicitly asks for a change.
-- After web_search or fetch_url — process the result and respond. Do not repeat the same search.
-- **Never call the same tool twice in a row** unless the first call failed with an error.${codeSection}${resultSection}`
+- After run_python produces a chart — respond with brief text summary. Do NOT call run_python again unless user asks.
+- Never call the same tool twice in a row unless the first call errored.${codeSection}${resultSection}`
 }
 
 // ─── Tool definitions (OpenRouter format) ─────────────────────────────────────
@@ -419,9 +436,14 @@ function renderInlineMd(text: string): string {
     .replace(/^### (.+)$/gm, '<h3 class="ai-h3">$1</h3>')
     .replace(/^## (.+)$/gm, '<h2 class="ai-h2">$1</h2>')
     .replace(/^# (.+)$/gm, '<h1 class="ai-h1">$1</h1>')
-    .replace(/^(\d+)\. (.+)$/gm, '<li class="ai-li" style="list-style-type:decimal;margin-left:1.2em">$2</li>')
-    .replace(/^- (.+)$/gm, '<li class="ai-li">$1</li>')
-    .replace(/(<li[\s\S]*?<\/li>)/g, '<ul class="ai-ul">$1</ul>')
+    .replace(/^(\d+)\. (.+)$/gm, '<oli>$2</oli>')
+    .replace(/^- (.+)$/gm, '<uli>$1</uli>')
+    .replace(/(<oli>[\s\S]*?<\/oli>(\s*<oli>[\s\S]*?<\/oli>)*)/g, (m) =>
+      '<ol class="ai-ol">' + m.replace(/<oli>([\s\S]*?)<\/oli>/g, '<li class="ai-li">$1</li>') + '</ol>'
+    )
+    .replace(/(<uli>[\s\S]*?<\/uli>(\s*<uli>[\s\S]*?<\/uli>)*)/g, (m) =>
+      '<ul class="ai-ul">' + m.replace(/<uli>([\s\S]*?)<\/uli>/g, '<li class="ai-li">$1</li>') + '</ul>'
+    )
     .replace(/(https?:\/\/[^\s<"]+)/g, '<a href="$1" target="_blank" rel="noopener" class="text-primary/80 underline underline-offset-2 hover:text-primary break-all">$1</a>')
     .replace(/\n{2,}/g, '</p><p class="ai-p">')
     .replace(/\n/g, '<br/>')
@@ -554,11 +576,11 @@ function ToolResultContent({ content }: { content: string }) {
   )
 }
 
-function MessageBubble({ msg }: { msg: LocalMessage }) {
+const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMessage }) {
   if (msg.role === 'tool') {
     const isSetCode = msg.name === 'set_code' && msg.codePreview
     return (
-      <div className="my-1 rounded-xl border border-border/50 bg-[hsl(var(--surface-soft)/0.4)] px-3 py-2 text-xs text-muted-foreground">
+      <div className="msg-fadein my-1 rounded-xl border border-border/50 bg-[hsl(var(--surface-soft)/0.4)] px-3 py-2 text-xs text-muted-foreground">
         <span className="font-mono font-semibold text-primary/70">tool result</span>
         {isSetCode ? (
           <MonacoCodeBlock code={msg.codePreview!} lang="pine" />
@@ -590,7 +612,7 @@ function MessageBubble({ msg }: { msg: LocalMessage }) {
   const mdParts = isUser ? null : parseMd(msg.content)
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-2`}>
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-2${msg.isStreaming ? '' : ' msg-fadein'}`}>
       {!isUser && (
         <div className="mr-2 mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))]">
           <Bot size={13} className="text-primary-foreground" />
@@ -607,13 +629,21 @@ function MessageBubble({ msg }: { msg: LocalMessage }) {
           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
         ) : (
           <div className="ai-prose break-words min-w-0">
-            {mdParts?.map((part, i) =>
-              part.kind === 'code' ? (
-                <MonacoCodeBlock key={i} code={part.code} lang={part.lang} />
+            {mdParts?.map((part, i) => {
+              const isLast = msg.isStreaming && i === (mdParts.length - 1)
+              // Only last part gets a dynamic key (triggers re-mount + fade on new chunk)
+              // All previous parts keep stable key to avoid re-rendering the full bubble
+              const partKey = isLast ? `last-${msg.content.length}` : i
+              return part.kind === 'code' ? (
+                <MonacoCodeBlock key={partKey} code={part.code} lang={part.lang} />
               ) : (
-                <div key={i} dangerouslySetInnerHTML={{ __html: part.html }} />
+                <div
+                  key={partKey}
+                  className={isLast ? 'chunk-fadein' : undefined}
+                  dangerouslySetInnerHTML={{ __html: part.html }}
+                />
               )
-            )}
+            })}
           </div>
         )}
         {msg.isStreaming && msg.content === '' && (
@@ -641,7 +671,7 @@ function MessageBubble({ msg }: { msg: LocalMessage }) {
       </div>
     </div>
   )
-}
+})
 
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -767,6 +797,14 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
               if (parsed.code) codePreview = parsed.code
             } catch { /* legacy messages without JSON content */ }
           }
+          // Restore plan for create_plan/update_plan tool results stored in DB
+          let plan: Plan | undefined
+          if (m.role === 'tool' && (msgName === 'create_plan' || msgName === 'update_plan')) {
+            try {
+              const parsed = JSON.parse(m.content) as { _plan?: Plan }
+              if (parsed._plan) plan = parsed._plan
+            } catch { /* legacy */ }
+          }
           return {
             id: m.id,
             role: m.role as LocalMessage['role'],
@@ -777,6 +815,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
             images,
             tables,
             codePreview,
+            plan,
           }
         }))
       })
@@ -790,8 +829,16 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
   const isNearBottom = useCallback(() => {
     const c = messagesContainerRef.current
     if (!c) return true
-    return c.scrollHeight - c.scrollTop - c.clientHeight < 100
+    return c.scrollHeight - c.scrollTop - c.clientHeight < 120
   }, [])
+
+  // Auto-scroll when messages change if user is near bottom
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (isNearBottom()) scrollToBottom('instant')
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [messages, isNearBottom, scrollToBottom])
 
   const autoResizeTextarea = useCallback(() => {
     const ta = textareaRef.current
@@ -821,7 +868,9 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         const sym = (args.symbol as string) || symbol
         const tf = (args.timeframe as string) || timeframe
         try {
-          await runBacktest({ symbol: sym, timeframe: tf, historyScope: 'loaded' })
+          // Always pass current code explicitly so we get fresh compile if set_code ran before this
+          const currentCode = useAppStore.getState().code
+          await runBacktest({ symbol: sym, timeframe: tf, historyScope: 'loaded', code: currentCode, forceCompile: true })
           const r = useAppStore.getState().result
           const m = r?.metrics
           if (!m) return 'Backtest complete. No metrics available.'
@@ -832,7 +881,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       }
 
       case 'get_backtest_results': {
-        const m = result?.metrics
+        const m = useAppStore.getState().result?.metrics
         if (!m) return 'No backtest results available. Run a backtest first.'
         return JSON.stringify({
           net_profit: m.netProfit, net_profit_percent: m.netProfitPercent,
@@ -844,7 +893,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       }
 
       case 'get_trades': {
-        const t = result?.trades
+        const t = useAppStore.getState().result?.trades
         if (!t || t.length === 0) return 'No trades available.'
         return JSON.stringify(t.slice(0, 20), null, 2)
       }
@@ -860,11 +909,12 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           })),
         }
         setCurrentPlan(plan)
-        return `Plan created: "${title}" with ${plan.steps.length} steps`
+        return JSON.stringify({ _plan: plan })
       }
 
       case 'update_plan': {
         const updates = (args.updates as { step_index: number; status: string }[]) || []
+        let updatedPlan: Plan | null = null
         setCurrentPlan((prev) => {
           if (!prev) return prev
           const newSteps = [...prev.steps]
@@ -873,9 +923,10 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
               newSteps[u.step_index] = { ...newSteps[u.step_index], status: u.status as PlanStep['status'] }
             }
           }
-          return { ...prev, steps: newSteps }
+          updatedPlan = { ...prev, steps: newSteps }
+          return updatedPlan
         })
-        return `Plan updated: ${updates.map((u) => `step ${u.step_index} → ${u.status}`).join(', ')}`
+        return JSON.stringify({ _plan: updatedPlan })
       }
 
       default:
@@ -955,7 +1006,6 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         setMessages((prev) => prev.map((m) =>
           m.id === placeholderId ? { ...m, content: accContent } : m
         ))
-        if (isNearBottom()) scrollToBottom('instant')
       },
       onToolCalls: (raw: unknown) => {
         const p = raw as {
@@ -967,19 +1017,28 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         }
         const toolCalls = (p.tool_calls ?? (raw as ToolCall[])) as ToolCall[]
 
+        if (!p.needs_frontend) {
+          if (accContent === '') {
+            // No pre-tool text — keep placeholder active for next round, no badge needed
+            // (tool_calls badge would be confusing on an otherwise empty bubble)
+          } else {
+            // Pre-tool text exists — freeze bubble with badge, open fresh placeholder for next round
+            setMessages((prev) => prev.map((m) =>
+              m.id === placeholderId ? { ...m, isStreaming: false, tool_calls: toolCalls } : m
+            ))
+            accContent = ''
+            placeholderId = `streaming-${Date.now()}`
+            setMessages((prev) => [...prev, { id: placeholderId, role: 'assistant', content: '', isStreaming: true }])
+          }
+          return
+        }
+
+        // Frontend tools: freeze current bubble with tool_calls badge
         setMessages((prev) => prev.map((m) =>
           m.id === placeholderId
             ? { ...m, isStreaming: false, tool_calls: toolCalls }
             : m
         ))
-
-        if (!p.needs_frontend) {
-          // Freeze the assistant bubble with tool_calls badge, add fresh placeholder for next round
-          accContent = ''
-          placeholderId = `streaming-${Date.now()}`
-          setMessages((prev) => [...prev, { id: placeholderId, role: 'assistant', content: '', isStreaming: true }])
-          return
-        }
 
         const frontendTcs = toolCalls.filter((tc) =>
           ['set_code','run_backtest','get_current_code','get_backtest_results','get_trades','create_plan','update_plan']
@@ -993,11 +1052,15 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           for (const tc of frontendTcs) {
             const content = await executeFrontendTool(tc.function.name, tc.function.arguments)
             let codePreview: string | undefined
+            let plan: Plan | undefined
             if (tc.function.name === 'set_code') {
               try { codePreview = (JSON.parse(tc.function.arguments) as { code?: string }).code } catch { /* ok */ }
             }
+            if (tc.function.name === 'create_plan' || tc.function.name === 'update_plan') {
+              try { plan = (JSON.parse(content) as { _plan?: Plan })._plan } catch { /* ok */ }
+            }
             const toolMsg: LocalMessage = {
-              id: `tool-${tc.id}`, role: 'tool', content, tool_call_id: tc.id, name: tc.function.name, codePreview,
+              id: `tool-${tc.id}`, role: 'tool', content, tool_call_id: tc.id, name: tc.function.name, codePreview, plan,
             }
             placeholderId = `streaming-${Date.now()}`
             setMessages((prev) => [...prev, toolMsg, {
@@ -1010,6 +1073,8 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           const nextTools = p.tools ?? currentTools
           // Cancel old request timer so it doesn't fire onError after we hand off to continuation
           if (currentReqId) gatewaySocket.cancelAiChat(currentReqId)
+          // Remove any leftover streaming placeholders from the cancelled round
+          setMessages((prev) => prev.filter((m) => !(m.isStreaming && m.content === '') || m.id === placeholderId))
           const nextReqId = gatewaySocket.sendAiChat(
             () => authTokens.getAccessToken(),
             { conversation_id: convId!, messages: nextMessages, model: nextModel, tools: nextTools, is_continuation: true },
@@ -1033,18 +1098,23 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         }
         setMessages((prev) => {
           if (prev.some((m) => m.id === msgId)) return prev // deduplicate
-          const filtered = prev.filter((m) => !(m.id === placeholderId && m.content === '' && m.isStreaming))
-          placeholderId = `streaming-${Date.now()}`
           accContent = ''
-          return [...filtered, toolMsg, {
-            id: placeholderId, role: 'assistant', content: '', isStreaming: true,
-          }]
+          // Insert toolMsg just before the current streaming placeholder (don't create a new one)
+          const idx = prev.findIndex((m) => m.id === placeholderId)
+          if (idx >= 0) {
+            const next = [...prev]
+            next.splice(idx, 0, toolMsg)
+            return next
+          }
+          // Fallback: placeholder gone, create fresh one
+          placeholderId = `streaming-${Date.now()}`
+          return [...prev, toolMsg, { id: placeholderId, role: 'assistant' as const, content: '', isStreaming: true }]
         })
-        if (isNearBottom()) scrollToBottom('smooth')
       },
       onDone: () => {
         setMessages((prev) => prev
           .filter((m) => !(m.id === placeholderId && m.content === '' && m.isStreaming))
+          .filter((m) => !(m.role === 'assistant' && m.content === '' && !m.isStreaming))
           .map((m) => m.id === placeholderId ? { ...m, isStreaming: false } : m)
         )
         setWsRequestId(null)
@@ -1208,7 +1278,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           <div ref={messagesContainerRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             {/* Persistent plan display */}
             {currentPlan && messages.length > 0 && (
-              <div className="mb-3 sticky top-0 z-10">
+              <div className="mb-3">
                 <PlanView plan={currentPlan} />
               </div>
             )}
