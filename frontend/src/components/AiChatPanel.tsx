@@ -305,6 +305,9 @@ interface LocalMessage {
   tool_call_id?: string
   name?: string
   isStreaming?: boolean
+  streamingChunk?: string
+  streamingChunkIndex?: number
+  hasStreamed?: boolean
   images?: string[]
   tables?: SandboxTableData[]
   plan?: Plan
@@ -428,8 +431,17 @@ function parseMd(text: string): MdPart[] {
   return parts
 }
 
-function renderInlineMd(text: string): string {
+function escapeHtml(text: string): string {
   return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function renderInlineMd(text: string): string {
+  return escapeHtml(text)
     .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -609,10 +621,19 @@ const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMessage }
   if (msg.role === 'system') return null
 
   const isUser = msg.role === 'user'
-  const mdParts = isUser ? null : parseMd(msg.content)
+  const isAssistant = msg.role === 'assistant'
+  const isStreaming = isAssistant && msg.isStreaming
+  const skipMsgFade = isAssistant && (msg.isStreaming || msg.hasStreamed)
+  const streamingChunk = isStreaming && msg.streamingChunk ? msg.streamingChunk : ''
+  const baseContent =
+    isStreaming && streamingChunk
+      ? msg.content.slice(0, Math.max(0, msg.content.length - streamingChunk.length))
+      : msg.content
+  const baseParts = isUser ? null : parseMd(baseContent)
+  const streamingParts = isStreaming ? parseMd(streamingChunk) : null
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-2${msg.isStreaming ? '' : ' msg-fadein'}`}>
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-2${skipMsgFade ? '' : ' msg-fadein'}`}>
       {!isUser && (
         <div className="mr-2 mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))]">
           <Bot size={13} className="text-primary-foreground" />
@@ -629,16 +650,25 @@ const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMessage }
           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
         ) : (
           <div className="ai-prose break-words min-w-0">
-            {mdParts?.map((part, i) => {
-              const isLast = msg.isStreaming && i === (mdParts.length - 1)
-              // Only last part gets a dynamic key (triggers re-mount + fade on new chunk)
-              // All previous parts keep stable key to avoid re-rendering the full bubble
-              const partKey = isLast ? `last-${msg.content.length}` : i
+            {baseParts?.map((part, i) => {
               return part.kind === 'code' ? (
-                <MonacoCodeBlock key={partKey} code={part.code} lang={part.lang} />
+                <MonacoCodeBlock key={`base-${i}`} code={part.code} lang={part.lang} />
               ) : (
                 <div
-                  key={partKey}
+                  key={`base-${i}`}
+                  dangerouslySetInnerHTML={{ __html: part.html }}
+                />
+              )
+            })}
+            {streamingParts?.map((part, i) => {
+              const isLast = i === (streamingParts.length - 1)
+              return part.kind === 'code' ? (
+                <div key={`stream-${i}-${msg.streamingChunkIndex ?? 0}`} className={isLast ? 'chunk-fadein' : undefined}>
+                  <MonacoCodeBlock code={part.code} lang={part.lang} />
+                </div>
+              ) : (
+                <div
+                  key={`stream-${i}-${msg.streamingChunkIndex ?? 0}`}
                   className={isLast ? 'chunk-fadein' : undefined}
                   dangerouslySetInnerHTML={{ __html: part.html }}
                 />
@@ -715,6 +745,20 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const wsRequestIdRef = useRef<string | null>(null)
+  const autoScrollRef = useRef(true)
+
+  useEffect(() => {
+    wsRequestIdRef.current = wsRequestId
+  }, [wsRequestId])
+
+  useEffect(() => {
+    return () => {
+      if (wsRequestIdRef.current) {
+        gatewaySocket.cancelAiChat(wsRequestIdRef.current)
+      }
+    }
+  }, [])
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -745,12 +789,24 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
 
   // Load settings on mount and when settings change
   useEffect(() => {
+    let cancelled = false
     api.getAiSettings()
       .then((s) => {
         setHasToken(!!s.openrouter_token)
-        if (s.selected_model) setSelectedModel(s.selected_model)
+        if (s.selected_model) {
+          // Validate model id looks like "provider/model-name", not a corrupted value
+          const isValidModel = /^[\w.-]+\/[\w.\-:]+$/.test(s.selected_model)
+          setSelectedModel(isValidModel ? s.selected_model : DEFAULT_MODEL_ID)
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) {
+          setHasToken(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
   }, [settingsRevision])
 
   // Load conversations on mount
@@ -770,13 +826,23 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
 
   // Load messages when conversation changes
   useEffect(() => {
+    if (wsRequestIdRef.current) {
+      gatewaySocket.cancelAiChat(wsRequestIdRef.current)
+      wsRequestIdRef.current = null
+      setWsRequestId(null)
+      setLoading(false)
+    }
     if (!activeConvId) {
       setMessages([])
+      setCurrentPlan(null)
       return
     }
-    api.listMessages(activeConvId)
-      .then((msgs) => {
-        setMessages(msgs.map((m) => {
+    let cancelled = false
+      api.listMessages(activeConvId)
+        .then((msgs) => {
+          if (cancelled) return
+        let restoredPlan: Plan | null = null
+        const nextMessages = msgs.map((m) => {
           // Decode images/tables stored in tool_calls metadata for tool messages
           let images: string[] | undefined
           let tables: SandboxTableData[] | undefined
@@ -802,7 +868,10 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           if (m.role === 'tool' && (msgName === 'create_plan' || msgName === 'update_plan')) {
             try {
               const parsed = JSON.parse(m.content) as { _plan?: Plan }
-              if (parsed._plan) plan = parsed._plan
+              if (parsed._plan) {
+                plan = parsed._plan
+                restoredPlan = parsed._plan
+              }
             } catch { /* legacy */ }
           }
           return {
@@ -817,9 +886,19 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
             codePreview,
             plan,
           }
-        }))
-      })
-      .catch(() => {})
+        })
+          setMessages(nextMessages)
+          setCurrentPlan(restoredPlan)
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setMessages([])
+            setCurrentPlan(null)
+          }
+        })
+    return () => {
+      cancelled = true
+    }
   }, [activeConvId])
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -832,13 +911,52 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
     return c.scrollHeight - c.scrollTop - c.clientHeight < 120
   }, [])
 
+  // Track if user stays near bottom, so we can preserve manual scroll when reading history
+  useEffect(() => {
+    const c = messagesContainerRef.current
+    if (!c) return
+    const updatePinned = () => {
+      autoScrollRef.current = isNearBottom()
+    }
+    updatePinned()
+    c.addEventListener('scroll', updatePinned, { passive: true })
+    return () => c.removeEventListener('scroll', updatePinned)
+  }, [isNearBottom])
+
+  const scrollIfNeeded = useCallback(() => {
+    if (autoScrollRef.current) {
+      scrollToBottom('instant')
+    }
+  }, [scrollToBottom])
+
   // Auto-scroll when messages change if user is near bottom
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      if (isNearBottom()) scrollToBottom('instant')
+      scrollIfNeeded()
+      requestAnimationFrame(scrollIfNeeded)
     })
     return () => cancelAnimationFrame(raf)
-  }, [messages, isNearBottom, scrollToBottom])
+  }, [messages, scrollIfNeeded])
+
+  // Keep scroll at bottom after DOM/content mutations inside the chat area (e.g. monaco/code rendering)
+  useEffect(() => {
+    const c = messagesContainerRef.current
+    if (!c) return
+
+    const observer = new MutationObserver(() => {
+      if (autoScrollRef.current) {
+        requestAnimationFrame(scrollIfNeeded)
+      }
+    })
+    observer.observe(c, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    })
+
+    return () => observer.disconnect()
+  }, [scrollIfNeeded])
 
   const autoResizeTextarea = useCallback(() => {
     const ta = textareaRef.current
@@ -873,16 +991,27 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           await runBacktest({ symbol: sym, timeframe: tf, historyScope: 'loaded', code: currentCode, forceCompile: true })
           const r = useAppStore.getState().result
           const m = r?.metrics
-          if (!m) return 'Backtest complete. No metrics available.'
-          return `Backtest complete: Net Profit ${m.netProfit?.toFixed(2)}, Return ${m.netProfitPercent?.toFixed(2)}%, Trades ${m.totalTrades}, Win Rate ${((m.winRate ?? 0) * 100).toFixed(1)}%, PF ${m.profitFactor?.toFixed(2)}, Max DD ${m.maxDrawdownPercent?.toFixed(2)}%`
+          if (!r) return 'Backtest complete. No result data available.'
+          if (!m) {
+            const trades = r.trades?.length ?? 0
+            return `Backtest complete. Trades executed: ${trades}. No summary metrics returned — strategy may have 0 trades due to entry conditions not being met on this symbol/timeframe. Consider adjusting entry conditions or trying a different timeframe.`
+          }
+          return `Backtest complete: Net Profit ${m.netProfit?.toFixed(2)}, Return ${m.netProfitPercent?.toFixed(2)}%, Trades ${m.totalTrades}, Win Rate ${(m.winRate ?? 0).toFixed(1)}%, PF ${m.profitFactor?.toFixed(2)}, Max DD ${m.maxDrawdownPercent?.toFixed(2)}%`
         } catch (e: unknown) {
           return `Backtest failed: ${e instanceof Error ? e.message : String(e)}`
         }
       }
 
       case 'get_backtest_results': {
-        const m = useAppStore.getState().result?.metrics
-        if (!m) return 'No backtest results available. Run a backtest first.'
+        const r = useAppStore.getState().result
+        if (!r) return 'No backtest results available. Run a backtest first.'
+        const m = r.metrics
+        if (!m) {
+          return JSON.stringify({
+            total_trades: r.trades?.length ?? 0,
+            note: 'metrics unavailable — 0 trades or strategy did not generate entries',
+          }, null, 2)
+        }
         return JSON.stringify({
           net_profit: m.netProfit, net_profit_percent: m.netProfitPercent,
           total_trades: m.totalTrades, winning_trades: m.winningTrades,
@@ -932,7 +1061,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       default:
         return `Unknown tool: ${name}`
     }
-  }, [code, setCode, symbol, timeframe, result])
+  }, [code, setCode, symbol, timeframe])
 
   // ─── Send message ───────────────────────────────────────────────────────────
 
@@ -974,7 +1103,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         const msg: AiChatRequestMessage = {
           role: m.role,
           // OpenRouter requires null (not empty string) for assistant content when tool_calls present
-          content: (m.role === 'assistant' && !m.content && m.tool_calls?.length) ? null as unknown as string : m.content,
+          content: (m.role === 'assistant' && !m.content && m.tool_calls?.length) ? null : m.content,
           tool_call_id: m.tool_call_id,
           name: m.name,
         }
@@ -1001,13 +1130,23 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
 
     // Recursive handler for frontend tool rounds — used both for initial and continuation rounds
     const makeFrontendRoundHandlers = (currentModel: string, currentTools: unknown): Parameters<typeof gatewaySocket.sendAiChat>[2] => ({
-      onChunk: (delta) => {
-        accContent += delta
-        setMessages((prev) => prev.map((m) =>
-          m.id === placeholderId ? { ...m, content: accContent } : m
-        ))
-      },
+        onChunk: (delta) => {
+          if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
+          accContent += delta
+          setMessages((prev) => prev.map((m) =>
+            m.id === placeholderId
+              ? {
+                  ...m,
+                  content: accContent,
+                  streamingChunk: delta,
+                  streamingChunkIndex: (m.streamingChunkIndex ?? 0) + 1,
+                  hasStreamed: true,
+                }
+              : m
+          ))
+        },
       onToolCalls: (raw: unknown) => {
+        if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
         const p = raw as {
           tool_calls?: ToolCall[]
           needs_frontend?: boolean
@@ -1024,7 +1163,9 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           } else {
             // Pre-tool text exists — freeze bubble with badge, open fresh placeholder for next round
             setMessages((prev) => prev.map((m) =>
-              m.id === placeholderId ? { ...m, isStreaming: false, tool_calls: toolCalls } : m
+              m.id === placeholderId
+                ? { ...m, isStreaming: false, streamingChunk: undefined, streamingChunkIndex: undefined, hasStreamed: true, tool_calls: toolCalls }
+                : m
             ))
             accContent = ''
             placeholderId = `streaming-${Date.now()}`
@@ -1036,7 +1177,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         // Frontend tools: freeze current bubble with tool_calls badge
         setMessages((prev) => prev.map((m) =>
           m.id === placeholderId
-            ? { ...m, isStreaming: false, tool_calls: toolCalls }
+            ? { ...m, isStreaming: false, streamingChunk: undefined, streamingChunkIndex: undefined, hasStreamed: true, tool_calls: toolCalls }
             : m
         ))
 
@@ -1081,10 +1222,12 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
             makeFrontendRoundHandlers(nextModel, nextTools),
           )
           currentReqId = nextReqId
+          wsRequestIdRef.current = nextReqId
           setWsRequestId(nextReqId)
         })()
       },
       onToolResult: (toolCallId: string, tn: string, content: string, images: unknown[], tables: unknown[]) => {
+        if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
         const msgId = `tool-${toolCallId}`
         let codePreview: string | undefined
         if (tn === 'set_code') {
@@ -1112,19 +1255,28 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         })
       },
       onDone: () => {
+        if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
+        wsRequestIdRef.current = null
         setMessages((prev) => prev
           .filter((m) => !(m.id === placeholderId && m.content === '' && m.isStreaming))
           .filter((m) => !(m.role === 'assistant' && m.content === '' && !m.isStreaming))
-          .map((m) => m.id === placeholderId ? { ...m, isStreaming: false } : m)
+          .map((m) => m.id === placeholderId
+            ? { ...m, isStreaming: false, streamingChunk: undefined, streamingChunkIndex: undefined }
+            : m
+          )
         )
         setWsRequestId(null)
         setLoading(false)
       },
       onError: (errMsg) => {
+        if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
+        wsRequestIdRef.current = null
         setWsRequestId(null)
         setLoading(false)
         setMessages((prev) => prev.map((m) =>
-          m.isStreaming ? { ...m, content: `Error: ${errMsg}`, isStreaming: false } : m
+          m.isStreaming
+            ? { ...m, content: `Error: ${errMsg}`, isStreaming: false, streamingChunk: undefined, streamingChunkIndex: undefined }
+            : m
         ))
       },
     })
@@ -1140,6 +1292,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       makeFrontendRoundHandlers(selectedModel, AI_TOOLS),
     )
     currentReqId = reqId
+    wsRequestIdRef.current = reqId
     setWsRequestId(reqId)
 
     if (messages.length === 0) {
@@ -1147,7 +1300,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
       }).catch(() => {})
     }
-  }, [loading, hasToken, activeConvId, messages, selectedModel, autoResizeTextarea, code, result, scrollToBottom, isNearBottom, executeFrontendTool])
+  }, [loading, hasToken, activeConvId, messages, selectedModel, autoResizeTextarea, code, result, scrollToBottom, executeFrontendTool, onOpenSettings])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1162,16 +1315,27 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       setConversations((prev) => [conv, ...prev])
       setActiveConvId(conv.id)
       setMessages([])
+      setCurrentPlan(null)
     } catch { /* ok */ }
   }
 
   const handleDeleteConversation = async (id: string) => {
     try {
       await api.deleteConversation(id)
-      setConversations((prev) => prev.filter((c) => c.id !== id))
+      const remaining = conversations.filter((c) => c.id !== id)
+      setConversations(remaining)
       if (activeConvId === id) {
-        const remaining = conversations.filter((c) => c.id !== id)
+        if (wsRequestIdRef.current) {
+          gatewaySocket.cancelAiChat(wsRequestIdRef.current)
+          wsRequestIdRef.current = null
+          setWsRequestId(null)
+          setLoading(false)
+        }
         setActiveConvId(remaining[0]?.id ?? null)
+        if (remaining.length === 0) {
+          setMessages([])
+          setCurrentPlan(null)
+        }
       }
     } catch { /* ok */ }
   }
@@ -1179,6 +1343,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
   const handleStop = () => {
     if (wsRequestId) {
       gatewaySocket.cancelAiChat(wsRequestId)
+      wsRequestIdRef.current = null
       setWsRequestId(null)
     }
     setLoading(false)

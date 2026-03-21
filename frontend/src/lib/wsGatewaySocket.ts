@@ -17,6 +17,7 @@ type GatewayRequest =
   | { type: 'subscribe'; channel: 'app_events'; token: string }
   | { type: 'unsubscribe'; channel: 'app_events' }
   | { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
+  | { type: 'cancel_ai_chat'; request_id: string }
   | { type: 'ping' }
 
 export type AiChatStreamHandlers = {
@@ -114,12 +115,10 @@ export class WsGatewaySocketClient {
     if (!this.send(msg)) {
       this.pendingAiRequests.push(msg)
     }
-    // Auto-fail if no response within timeout
     const timer = window.setTimeout(() => {
       if (this.aiRequests.has(requestId)) {
-        this.aiRequests.get(requestId)?.onError('Request timed out — please try again')
-        this.aiRequests.delete(requestId)
-        this.aiRequestTimers.delete(requestId)
+        this.aiRequests.get(requestId)?.onError('Request timed out. Please try again.')
+        this.clearAiRequest(requestId)
       }
     }, AI_REQUEST_TIMEOUT_MS)
     this.aiRequestTimers.set(requestId, timer)
@@ -127,12 +126,9 @@ export class WsGatewaySocketClient {
   }
 
   cancelAiChat(requestId: string) {
-    const timer = this.aiRequestTimers.get(requestId)
-    if (timer !== undefined) {
-      window.clearTimeout(timer)
-      this.aiRequestTimers.delete(requestId)
-    }
-    this.aiRequests.delete(requestId)
+    this.clearAiRequest(requestId)
+    this.send({ type: 'cancel_ai_chat', request_id: requestId })
+    this.maybeClose()
   }
 
   subscribeAppEvents(tokenProvider: () => string | null, handlers: AppHandlers) {
@@ -154,6 +150,29 @@ export class WsGatewaySocketClient {
 
   ping(): boolean {
     return this.send({ type: 'ping' })
+  }
+
+  private clearAiTimer(requestId: string) {
+    const timer = this.aiRequestTimers.get(requestId)
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+      this.aiRequestTimers.delete(requestId)
+    }
+  }
+
+  private clearAiRequest(requestId: string) {
+    this.clearAiTimer(requestId)
+    this.aiRequests.delete(requestId)
+    this.pendingAiRequests = this.pendingAiRequests.filter((req) => req.request_id !== requestId)
+  }
+
+  private failAllAiRequests(message: string) {
+    for (const [requestId, handlers] of this.aiRequests) {
+      handlers.onError(message)
+      this.clearAiTimer(requestId)
+    }
+    this.aiRequests.clear()
+    this.pendingAiRequests = []
   }
 
   private hasSubscriptions(): boolean {
@@ -218,38 +237,27 @@ export class WsGatewaySocketClient {
           const rid = parsed.payload?.request_id ?? parsed.request_id ?? '?'
           console.log(`[WsGateway] RAW incoming: ${parsed.type} req=${rid}`, 'activeReqs:', [...this.aiRequests.keys()])
         }
-      } catch { /* ignore */ }
+      } catch {
+        // ignore malformed debug payloads
+      }
       this.handleMessage(event.data)
     }
 
     socket.onclose = () => {
       if (this.socket !== socket) return
+      this.socket = null
       for (const handlers of this.realtimeSubs.values()) {
         handlers.onClose?.()
       }
       this.appEvents?.handlers.onClose?.()
 
-      // Fail all hanging AI requests so UI doesn't freeze
       if (this.aiRequests.size > 0) {
-        for (const [reqId, handlers] of this.aiRequests) {
-          if (this.shouldReconnect && this.reconnectAttempts < 5) {
-            // Will be re-queued in resubscribe via pendingAiRequests — skip erroring
-          } else {
-            handlers.onError('Connection lost')
-            this.aiRequests.delete(reqId)
-          }
-        }
+        this.failAllAiRequests('Connection lost')
       }
 
-      if (!this.shouldReconnect || !this.hasActivity()) return
-      if (this.reconnectAttempts >= 5) {
-        // Give up — fail all remaining AI requests
-        for (const [reqId, handlers] of this.aiRequests) {
-          handlers.onError('Connection lost after retries')
-          this.aiRequests.delete(reqId)
-        }
-        return
-      }
+      if (!this.shouldReconnect || !this.hasSubscriptions()) return
+      if (this.reconnectAttempts >= 5) return
+
       this.reconnectAttempts += 1
       const delayBase = Math.min(5000, 500 * 2 ** (this.reconnectAttempts - 1))
       const jitter = Math.floor(Math.random() * 250)
@@ -272,16 +280,6 @@ export class WsGatewaySocketClient {
     const pending = this.pendingAiRequests.splice(0)
     for (const req of pending) {
       this.send(req)
-    }
-    // Re-send active AI requests that were in-flight when connection dropped
-    for (const [reqId, handlers] of this.aiRequests) {
-      // Only re-send if we have the original request cached; otherwise error out
-      const cached = pending.find((r) => r.request_id === reqId)
-      if (!cached) {
-        // We lost the request payload — can't replay, fail it
-        handlers.onError('Connection reset — please retry')
-        this.aiRequests.delete(reqId)
-      }
     }
   }
 
@@ -355,10 +353,8 @@ export class WsGatewaySocketClient {
     if (envelope.type === 'ai_done' && payloadObj) {
       const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
       if (reqId) {
-        const t = this.aiRequestTimers.get(reqId)
-        if (t !== undefined) { window.clearTimeout(t); this.aiRequestTimers.delete(reqId) }
         this.aiRequests.get(reqId)?.onDone()
-        this.aiRequests.delete(reqId)
+        this.clearAiRequest(reqId)
       }
       return
     }
@@ -367,13 +363,12 @@ export class WsGatewaySocketClient {
       const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
       const msg = typeof payloadObj.message === 'string' ? payloadObj.message : 'AI error'
       if (reqId) {
-        const t = this.aiRequestTimers.get(reqId)
-        if (t !== undefined) { window.clearTimeout(t); this.aiRequestTimers.delete(reqId) }
         this.aiRequests.get(reqId)?.onError(msg)
-        this.aiRequests.delete(reqId)
+        this.clearAiRequest(reqId)
       }
       return
     }
+
     if (envelope.type === 'error') {
       const message =
         (payloadObj && typeof payloadObj.message === 'string' ? payloadObj.message : null) ??
@@ -410,7 +405,6 @@ export class WsGatewaySocketClient {
     }
 
     if (envelope.type === 'bar' && payloadObj) {
-    //  console.log('[WsGateway] Received bar event', payloadObj.session_id, 'realtimeSubs keys:', Array.from(this.realtimeSubs.keys()))
       if (
         typeof payloadObj.session_id === 'string' &&
         payloadObj.bar &&
@@ -418,7 +412,6 @@ export class WsGatewaySocketClient {
         typeof payloadObj.is_confirmed === 'boolean'
       ) {
         const handlers = this.realtimeSubs.get(payloadObj.session_id)
-      //  console.log('[WsGateway] handlers found:', !!handlers, 'onBar:', !!handlers?.onBar)
         const update: RealtimeBarUpdate = {
           bar: payloadObj.bar as BarData,
           is_new_bar: payloadObj.is_new_bar,

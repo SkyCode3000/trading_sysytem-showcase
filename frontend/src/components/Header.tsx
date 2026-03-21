@@ -56,8 +56,18 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
   )
   const prevSymbol = useRef(symbol)
   const prevTimeframe = useRef(timeframe)
+  const prevStrategyId = useRef(currentStrategy?.id ?? null)
   const hasAutoRun = useRef(false)
   const [strategiesReady, setStrategiesReady] = useState(false)
+
+  // Reset autoRun flag when a different strategy is loaded (not on manual code edits)
+  useEffect(() => {
+    const newId = currentStrategy?.id ?? null
+    if (newId !== prevStrategyId.current) {
+      prevStrategyId.current = newId
+      hasAutoRun.current = false
+    }
+  }, [currentStrategy])
 
   useEffect(() => {
     const symbolChanged = prevSymbol.current !== symbol

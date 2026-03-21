@@ -31,9 +31,9 @@ const SORT_OPTIONS = [
 ]
 
 const EXEC_MODES = [
-  { value: 'cpu', label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
-  { value: 'hybrid', label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy', disabled: true },
-  { value: 'gpu', label: 'Full GPU', description: 'Only for SMA crossover strategies', disabled: true },
+  { value: 'cpu' as const, label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
+  { value: 'hybrid' as const, label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy', disabled: true },
+  { value: 'gpu' as const, label: 'Full GPU', description: 'Only for SMA crossover strategies', disabled: true },
 ]
 
 const toLocalDateInput = (timestamp: number) => {
@@ -544,7 +544,7 @@ const formatPresetCount = (value: number) => {
 }
 
 export default function GridOptimizer({
-  onClose,
+  onClose: _onClose,
   embedded,
   onSelectResult,
   onOpenStudio,

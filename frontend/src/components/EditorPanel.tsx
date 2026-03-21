@@ -252,9 +252,7 @@ export default function EditorPanel() {
     closeEditorDialog,
     isLoading,
     runMode,
-    runStartedAt,
-    runBarsCount,
-    lastCompileKey,
+        lastCompileKey,
     backtestEngine,
     setBacktestEngine,
   } = useAppStore(
@@ -288,8 +286,7 @@ export default function EditorPanel() {
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const [strategyName, setStrategyName] = useState('')
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
-  const [now, setNow] = useState(() => Date.now())
-
+  
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
 
@@ -323,14 +320,7 @@ export default function EditorPanel() {
     }
   }, [isLoading, lastCompileKey])
 
-  useEffect(() => {
-    if (!isLoading) return
-    const timer = window.setInterval(() => {
-      setNow(Date.now())
-    }, 200)
-    return () => window.clearInterval(timer)
-  }, [isLoading])
-
+  
   useEffect(() => {
     const element = editorContainerRef.current
     if (!element) return
@@ -448,20 +438,7 @@ export default function EditorPanel() {
     }
   }, [compileDiagnostics, error, isLoading, lastCompileAt, runMode])
 
-  const progressInfo = useMemo(() => {
-    if (!isLoading) return null
-    const startedAt = runStartedAt ?? now
-    const elapsedMs = Math.max(0, now - startedAt)
-    const isFull = runMode === 'loaded'
-    const expectedMs = isFull ? 45000 : 8000
-    const softCap = isFull ? 96 : 92
-    return {
-      elapsedLabel: `${(elapsedMs / 1000).toFixed(1)}s`,
-      progress: Math.max(6, Math.min(softCap, (elapsedMs / expectedMs) * softCap)),
-      barsLabel: typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : '',
-    }
-  }, [isLoading, now, runBarsCount, runMode, runStartedAt])
-
+  
   return (
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">

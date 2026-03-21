@@ -2,9 +2,11 @@
 
 use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 use std::time::Instant;
 
 use crate::handlers::ws::build_ws_envelope;
+use crate::handlers::ai_contract::parse_and_validate_ai_request;
 use crate::handlers::sandbox::{execute_python, execute_web_fetch, execute_web_search};
 use crate::repositories::ai_repo::AiRepository;
 use crate::repositories::user_repo::UserRepository;
@@ -19,7 +21,7 @@ use axum::{
 use metrics::{counter, histogram};
 use reqwest::Client;
 use serde::Deserialize;
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 
 #[derive(Debug, Deserialize)]
 pub struct WsGatewayQuery {
@@ -46,6 +48,9 @@ enum WsGatewayRequest {
         token: String,
         request_id: String,
         payload: serde_json::Value,
+    },
+    CancelAiChat {
+        request_id: String,
     },
     Ping,
 }
@@ -127,6 +132,25 @@ fn record_ws_drop(
     .increment(count);
 }
 
+async fn send_ai_error(
+    out_tx: &mpsc::Sender<OutboundMessage>,
+    request_id: &str,
+    message: impl Into<String>,
+) {
+    let _ = out_tx
+        .send(OutboundMessage::new(
+            serde_json::json!({
+                "type": "ai_error",
+                "request_id": request_id,
+                "message": message.into(),
+            }),
+            "ai_chat",
+            "request",
+            None,
+        ))
+        .await;
+}
+
 pub async fn ws_gateway(
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
@@ -140,6 +164,8 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
     let (out_tx, mut out_rx) = mpsc::channel::<OutboundMessage>(1024);
     let mut realtime_subs: HashMap<String, SubscriptionHandle> = HashMap::new();
     let mut app_events_sub: Option<SubscriptionHandle> = None;
+    let ai_tasks: Arc<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> =
+        Arc::new(Mutex::new(HashMap::new()));
     counter!("ws_gateway_connections_total", "state" => "opened").increment(1);
 
     loop {
@@ -179,13 +205,22 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
                                 .await;
                             }
                             Ok(WsGatewayRequest::AiChat { token, request_id, payload }) => {
-                                handle_ai_chat_stream(
+                                let handle = handle_ai_chat_stream(
                                     &state,
                                     token,
-                                    request_id,
+                                    request_id.clone(),
                                     payload,
                                     &out_tx,
+                                    ai_tasks.clone(),
                                 );
+                                if let Some(old_task) = ai_tasks.lock().await.insert(request_id, handle) {
+                                    old_task.abort();
+                                }
+                            }
+                            Ok(WsGatewayRequest::CancelAiChat { request_id }) => {
+                                if let Some(task) = ai_tasks.lock().await.remove(&request_id) {
+                                    task.abort();
+                                }
                             }
                             Err(err) => {
                                 let _ = send_ws_value(
@@ -220,6 +255,9 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
     if let Some(handle) = app_events_sub {
         let _ = handle.shutdown.send(());
     }
+    for (_, task) in ai_tasks.lock().await.drain() {
+        task.abort();
+    }
     counter!("ws_gateway_connections_total", "state" => "closed").increment(1);
 }
 
@@ -229,19 +267,19 @@ fn handle_ai_chat_stream(
     request_id: String,
     payload: serde_json::Value,
     out_tx: &mpsc::Sender<OutboundMessage>,
-) {
+    ai_tasks: Arc<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>>,
+) -> tokio::task::JoinHandle<()> {
     let state = state.clone();
     let out_tx = out_tx.clone();
+    let cleanup_request_id = request_id.clone();
 
     tokio::spawn(async move {
+        let run = async {
         // Verify JWT
         let user_id = match state.auth().verify_access_token(&token) {
             Ok(claims) => claims.sub,
             Err(_) => {
-                let _ = out_tx.send(OutboundMessage::new(
-                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": "Invalid token"}),
-                    "ai_chat", "request", None,
-                )).await;
+                send_ai_error(&out_tx, &request_id, "Invalid token").await;
                 return;
             }
         };
@@ -251,10 +289,7 @@ fn handle_ai_chat_stream(
         let profile = match user_repo.get_profile(user_id).await {
             Ok(p) => p,
             Err(e) => {
-                let _ = out_tx.send(OutboundMessage::new(
-                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": e.to_string()}),
-                    "ai_chat", "request", None,
-                )).await;
+                send_ai_error(&out_tx, &request_id, e.to_string()).await;
                 return;
             }
         };
@@ -264,48 +299,71 @@ fn handle_ai_chat_stream(
                 .and_then(|t| t.as_str())
                 .map(|s| s.to_string())
         }) else {
-            let _ = out_tx.send(OutboundMessage::new(
-                serde_json::json!({"type": "ai_error", "request_id": request_id, "message": "OpenRouter token not configured"}),
-                "ai_chat", "request", None,
-            )).await;
+            send_ai_error(&out_tx, &request_id, "OpenRouter token not configured").await;
             return;
         };
 
-        let conv_id_str = payload.get("conversation_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let model = payload.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let tools = payload.get("tools").cloned();
+        let request = match parse_and_validate_ai_request(payload) {
+            Ok(req) => req,
+            Err(message) => {
+                send_ai_error(&out_tx, &request_id, message).await;
+                return;
+            }
+        };
+        let model = request.model.clone();
+        let tools = request.tools.clone();
+        let mut messages = request.messages_json();
         let ai_repo = AiRepository::new(state.db().pool().clone());
-
-        // Build initial messages list from payload
-        let mut messages: Vec<serde_json::Value> = payload
-            .get("messages")
-            .and_then(|m| m.as_array())
-            .cloned()
-            .unwrap_or_default();
+        let conv_id = match uuid::Uuid::parse_str(&request.conversation_id) {
+            Ok(id) => id,
+            Err(_) => {
+                send_ai_error(&out_tx, &request_id, "Invalid conversation_id").await;
+                return;
+            }
+        };
+        let is_continuation = request.is_continuation;
+        match ai_repo.get_conversation(user_id, conv_id).await {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                send_ai_error(&out_tx, &request_id, "Conversation not found").await;
+                return;
+            }
+            Err(e) => {
+                send_ai_error(&out_tx, &request_id, e.to_string()).await;
+                return;
+            }
+        }
 
         // Save user message only on the first round (not on frontend-tool continuation rounds)
-        let is_continuation = payload.get("is_continuation").and_then(|v| v.as_bool()).unwrap_or(false);
         if !is_continuation {
-            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
-                if let Some(last_user) = messages.iter().rev().find(|m| m.get("role").and_then(|r| r.as_str()) == Some("user")) {
-                    let content = last_user.get("content").and_then(|c| c.as_str()).unwrap_or("");
-                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "user", content, None, None, None).await {
-                        tracing::error!("[ai] failed to save user message: {e}");
-                    }
+            if let Some(last_user) = messages
+                .iter()
+                .rev()
+                .find(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
+            {
+                let content = last_user.get("content").and_then(|c| c.as_str()).unwrap_or("");
+                if let Err(e) = ai_repo
+                    .add_message(conv_id, user_id, "user", content, None, None, None)
+                    .await
+                {
+                    tracing::error!("[ai] failed to save user message: {e}");
                 }
             }
         } else {
             // On continuation rounds, save any trailing tool-role messages sent by the frontend
-            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
-                for msg in messages.iter().rev() {
-                    let role = msg.get("role").and_then(|r| r.as_str()).unwrap_or("");
-                    if role != "tool" { break; }
-                    let content = msg.get("content").and_then(|c| c.as_str()).unwrap_or("");
-                    let tool_call_id = msg.get("tool_call_id").and_then(|v| v.as_str());
-                    let name = msg.get("name").and_then(|v| v.as_str());
-                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "tool", content, None, tool_call_id, name).await {
-                        tracing::error!("[ai] failed to save frontend tool message: {e}");
-                    }
+            for msg in messages.iter().rev() {
+                let role = msg.get("role").and_then(|r| r.as_str()).unwrap_or("");
+                if role != "tool" {
+                    break;
+                }
+                let content = msg.get("content").and_then(|c| c.as_str()).unwrap_or("");
+                let tool_call_id = msg.get("tool_call_id").and_then(|v| v.as_str());
+                let name = msg.get("name").and_then(|v| v.as_str());
+                if let Err(e) = ai_repo
+                    .add_message(conv_id, user_id, "tool", content, None, tool_call_id, name)
+                    .await
+                {
+                    tracing::error!("[ai] failed to save frontend tool message: {e}");
                 }
             }
         }
@@ -337,10 +395,7 @@ fn handle_ai_chat_stream(
             {
                 Ok(r) => r,
                 Err(e) => {
-                    let _ = out_tx.send(OutboundMessage::new(
-                        serde_json::json!({"type": "ai_error", "request_id": request_id, "message": e.to_string()}),
-                        "ai_chat", "request", None,
-                    )).await;
+                    send_ai_error(&out_tx, &request_id, e.to_string()).await;
                     return;
                 }
             };
@@ -348,10 +403,7 @@ fn handle_ai_chat_stream(
             if !or_resp.status().is_success() {
                 let status = or_resp.status();
                 let body_text = or_resp.text().await.unwrap_or_default();
-                let _ = out_tx.send(OutboundMessage::new(
-                    serde_json::json!({"type": "ai_error", "request_id": request_id, "message": format!("OpenRouter {status}: {body_text}")}),
-                    "ai_chat", "request", None,
-                )).await;
+                send_ai_error(&out_tx, &request_id, format!("OpenRouter {status}: {body_text}")).await;
                 return;
             }
 
@@ -360,19 +412,17 @@ fn handle_ai_chat_stream(
             let mut tool_calls_buf: Vec<serde_json::Value> = Vec::new();
             let mut text_buf = String::new();
 
-            let mut byte_stream = {
-                use futures_util::StreamExt;
-                or_resp.bytes_stream()
-            };
             use futures_util::StreamExt;
+            let mut byte_stream = or_resp.bytes_stream();
             while let Some(chunk) = byte_stream.next().await {
                 let Ok(bytes) = chunk else { break };
-                let Ok(text) = std::str::from_utf8(&bytes) else { continue };
-                text_buf.push_str(text);
+                let text = String::from_utf8_lossy(&bytes);
+                text_buf.push_str(&text);
                 while let Some(pos) = text_buf.find('\n') {
                     let line = text_buf[..pos].trim_end_matches('\r').to_string();
                     text_buf = text_buf[pos + 1..].to_string();
                     let Some(data) = line.strip_prefix("data: ") else { continue };
+                    let data = data.trim();
                     if data == "[DONE]" { continue }
                     let Ok(val) = serde_json::from_str::<serde_json::Value>(data) else { continue };
                     let Some(delta) = val.get("choices").and_then(|c| c.get(0)).and_then(|c| c.get("delta")) else { continue };
@@ -412,12 +462,13 @@ fn handle_ai_chat_stream(
 
             // Save assistant message
             let tool_calls_json = if tool_calls_buf.is_empty() { None } else { Some(serde_json::json!(tool_calls_buf)) };
-            if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
-                if let Err(e) = ai_repo.add_message(conv_id, user_id, "assistant", &full_content, tool_calls_json.as_ref(), None, None).await {
-                    tracing::error!("[ai] failed to save assistant message: {e}");
-                }
-                let _ = ai_repo.touch_conversation(conv_id).await;
+            if let Err(e) = ai_repo
+                .add_message(conv_id, user_id, "assistant", &full_content, tool_calls_json.as_ref(), None, None)
+                .await
+            {
+                tracing::error!("[ai] failed to save assistant message: {e}");
             }
+            let _ = ai_repo.touch_conversation(conv_id).await;
 
             // No tool calls → done
             if tool_calls_buf.is_empty() {
@@ -457,10 +508,11 @@ fn handle_ai_chat_stream(
                 } else {
                     None
                 };
-                if let Ok(conv_id) = uuid::Uuid::parse_str(&conv_id_str) {
-                    if let Err(e) = ai_repo.add_message(conv_id, user_id, "tool", &tool_text, metadata.as_ref(), Some(&tc_id), Some(&fn_name)).await {
-                        tracing::error!("[ai] failed to save tool message {tc_id}: {e}");
-                    }
+                if let Err(e) = ai_repo
+                    .add_message(conv_id, user_id, "tool", &tool_text, metadata.as_ref(), Some(&tc_id), Some(&fn_name))
+                    .await
+                {
+                    tracing::error!("[ai] failed to save tool message {tc_id}: {e}");
                 }
 
                 let _ = out_tx.send(OutboundMessage::new(
@@ -515,7 +567,11 @@ fn handle_ai_chat_stream(
             serde_json::json!({"type": "ai_done", "request_id": request_id}),
             "ai_chat", "request", None,
         )).await;
-    });
+        };
+
+        run.await;
+        ai_tasks.lock().await.remove(&cleanup_request_id);
+    })
 }
 
 async fn execute_tool(name: &str, args: &serde_json::Value) -> (String, Vec<String>, Vec<serde_json::Value>) {

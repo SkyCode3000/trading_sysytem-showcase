@@ -14,7 +14,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'inputs', label: 'Inputs' },
   { id: 'properties', label: 'Properties' },
   { id: 'style', label: 'Style' },
-  { id: 'visibility', label: 'Visibility' },
+  /*{ id: 'visibility', label: 'Visibility' },*/
   { id: 'performance', label: 'Performance' },
 ]
 
@@ -74,9 +74,6 @@ export default function StrategySettingsPanel() {
           </svg>
         </Button>
         <div className="flex items-center gap-2">
-          <Button type="button" onClick={() => restoreStrategySettings()} variant="secondary" size="sm">
-            Cancel
-          </Button>
           <Button
             type="button"
             onClick={() => {

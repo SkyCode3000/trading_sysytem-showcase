@@ -111,7 +111,9 @@ function LlmTab() {
     api.getAiSettings()
       .then((s) => {
         setToken(s.openrouter_token ?? '')
-        setModel(s.selected_model ?? DEFAULT_MODEL_ID)
+        const raw = s.selected_model
+        const isValid = raw ? /^[\w.-]+\/[\w.\-:]+$/.test(raw) : false
+        setModel(isValid ? raw! : DEFAULT_MODEL_ID)
       })
       .catch(() => {})
   }, [])

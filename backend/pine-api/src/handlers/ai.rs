@@ -17,6 +17,7 @@ use crate::repositories::ai_repo::AiRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
+use crate::handlers::ai_contract::AiChatRequest;
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 
@@ -281,6 +282,11 @@ pub async fn add_message(
 ) -> Result<Json<MessageResponse>, (StatusCode, Json<ErrorResponse>)> {
     let conv_id = parse_uuid(&id)?;
     let repo = AiRepository::new(state.db().pool().clone());
+    repo
+        .get_conversation(auth.id, conv_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+        .ok_or_else(|| not_found("Conversation not found"))?;
     let row = repo
         .add_message(conv_id, auth.id, &req.role, &req.content, req.tool_calls.as_ref(), req.tool_call_id.as_deref(), req.name.as_deref())
         .await
@@ -298,27 +304,6 @@ pub async fn add_message(
 
 // ─── Chat (OpenRouter proxy) ──────────────────────────────────────────────────
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct ChatMessage {
-    pub role: String,
-    pub content: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_calls: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_call_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct AiChatRequest {
-    pub conversation_id: String,
-    pub messages: Vec<ChatMessage>,
-    pub model: String,
-    #[serde(default)]
-    pub tools: Option<serde_json::Value>,
-}
-
 #[derive(Debug, Serialize)]
 pub struct AiChatResponse {
     pub message: MessageResponse,
@@ -330,6 +315,14 @@ pub async fn ai_chat(
     auth: AuthUser,
     Json(req): Json<AiChatRequest>,
 ) -> Result<Json<AiChatResponse>, (StatusCode, Json<ErrorResponse>)> {
+    req.validate_basic().map_err(|message| {
+        error_response_with_code(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorCode::ApiInvalidRequest,
+            message.to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
     let conv_id = parse_uuid(&req.conversation_id)?;
 
     // Get OpenRouter token from user settings
@@ -364,8 +357,9 @@ pub async fn ai_chat(
 
     // Save the last user message
     if let Some(last_user) = req.messages.iter().rev().find(|m| m.role == "user") {
+        let content = last_user.content.clone().unwrap_or_default();
         ai_repo
-            .add_message(conv_id, auth.id, "user", &last_user.content, None, None, None)
+            .add_message(conv_id, auth.id, "user", &content, None, None, None)
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     }

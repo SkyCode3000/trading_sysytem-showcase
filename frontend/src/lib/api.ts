@@ -1439,7 +1439,7 @@ export interface AiMessage {
 
 export interface AiChatRequestMessage {
   role: string
-  content: string
+  content: string | null
   tool_calls?: unknown
   tool_call_id?: string
   name?: string
