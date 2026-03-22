@@ -512,7 +512,13 @@ pub async fn optimizer_delete(
             )
         })?;
 
-    if matches!(run.status.as_str(), "queued" | "running" | "canceling") {
+    let is_terminal = matches!(run.status.as_str(), "completed" | "failed" | "canceled");
+    if is_terminal {
+        state.optimizer_queue().forget(run_id).await;
+    }
+    let is_active = state.optimizer_queue().active_run_id().await == Some(run_id);
+    let is_pending = state.optimizer_queue().queue_position(run_id).await.is_some();
+    if is_active || is_pending {
         return Err(error_response_with_code(
             StatusCode::CONFLICT,
             ErrorCode::ApiInvalidRequest,

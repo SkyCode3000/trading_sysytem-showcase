@@ -1,0 +1,139 @@
+import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import Button from '../ui/Button'
+import IconButton from '../ui/IconButton'
+import Select from '../ui/Select'
+import {
+  formatDateInputValue,
+  formatDateTimeDisplay,
+  parseLocalDateTimeValue,
+} from './utils'
+
+const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+
+type DateTimePickerProps = {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+}
+
+export default function DateTimePicker({ value, onChange, placeholder }: DateTimePickerProps) {
+  const [open, setOpen] = useState(false)
+  const [draftDate, setDraftDate] = useState<Date>(parseLocalDateTimeValue(value) ?? new Date())
+  const [viewMonth, setViewMonth] = useState<Date>(new Date(draftDate.getFullYear(), draftDate.getMonth(), 1))
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const popoverRef = useRef<HTMLDivElement | null>(null)
+  const [popoverStyle, setPopoverStyle] = useState<{ top: number; left: number; width: number } | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const base = parseLocalDateTimeValue(value) ?? new Date()
+    setDraftDate(base)
+    setViewMonth(new Date(base.getFullYear(), base.getMonth(), 1))
+  }, [open, value])
+
+  useEffect(() => {
+    if (!open) return
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (containerRef.current?.contains(target)) return
+      if (popoverRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  const updatePopoverPosition = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const margin = 8
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
+    const width = Math.min(320, viewportWidth - margin * 2)
+    let left = rect.left
+    if (left + width > viewportWidth - margin) left = Math.max(margin, viewportWidth - margin - width)
+    if (left < margin) left = margin
+    const estimatedHeight = 430
+    const spaceBelow = viewportHeight - rect.bottom - margin
+    const spaceAbove = rect.top - margin
+    let top = rect.bottom + 8
+    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) top = Math.max(margin, rect.top - estimatedHeight - 8)
+    setPopoverStyle({ top, left, width })
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    updatePopoverPosition()
+  }, [open, updatePopoverPosition])
+
+  useEffect(() => {
+    if (!open) return
+    const handleReposition = () => updatePopoverPosition()
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
+    return () => {
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
+    }
+  }, [open, updatePopoverPosition])
+
+  const calendarDays = useMemo(() => {
+    const year = viewMonth.getFullYear()
+    const month = viewMonth.getMonth()
+    const firstDay = new Date(year, month, 1)
+    const startOffset = (firstDay.getDay() + 6) % 7
+    const startDate = new Date(year, month, 1 - startOffset)
+    return Array.from({ length: 42 }, (_, idx) => {
+      const nextDate = new Date(startDate)
+      nextDate.setDate(startDate.getDate() + idx)
+      return { date: nextDate, isCurrentMonth: nextDate.getMonth() === month }
+    })
+  }, [viewMonth])
+
+  const displayValue = value ? formatDateTimeDisplay(value) : ''
+
+  const handleDaySelect = (date: Date) => {
+    const next = new Date(date)
+    next.setHours(draftDate.getHours(), draftDate.getMinutes(), 0, 0)
+    setDraftDate(next)
+    if (date.getMonth() !== viewMonth.getMonth() || date.getFullYear() !== viewMonth.getFullYear()) {
+      setViewMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+    }
+  }
+
+  const handleApply = () => {
+    onChange(formatDateInputValue(draftDate))
+    setOpen(false)
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button ref={triggerRef} type="button" onClick={() => setOpen((prev) => !prev)} className="flex h-9 w-full items-center justify-between gap-2 rounded border border-border bg-secondary px-3 text-sm text-left" aria-haspopup="dialog" aria-expanded={open}>
+        <span className={displayValue ? 'text-foreground' : 'text-muted-foreground'}>{displayValue || placeholder || 'Select date & time'}</span>
+        <Calendar size={16} className="text-muted-foreground" />
+      </button>
+      {open && createPortal(
+        <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2"><div className="text-sm font-medium">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}</div><div className="flex items-center gap-2"><IconButton icon={<ChevronLeft size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} title="Previous month" /><IconButton icon={<ChevronRight size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} title="Next month" /></div></div>
+          <div className="px-3 py-2"><div className="grid grid-cols-7 text-xs text-muted-foreground">{WEEKDAY_LABELS.map((label) => <div key={label} className="py-1 text-center">{label}</div>)}</div><div className="grid grid-cols-7 gap-1">{calendarDays.map(({ date, isCurrentMonth }) => { const isSelected = date.getFullYear() === draftDate.getFullYear() && date.getMonth() === draftDate.getMonth() && date.getDate() === draftDate.getDate(); return <button key={date.toISOString()} type="button" onClick={() => handleDaySelect(date)} className={`h-8 rounded text-sm ${isSelected ? 'bg-primary text-primary-foreground' : isCurrentMonth ? 'text-foreground hover:bg-secondary/70' : 'text-muted-foreground/60 hover:bg-secondary/40'}`}>{date.getDate()}</button> })}</div></div>
+          <div className="border-t border-border px-3 py-2"><div className="flex items-center gap-2"><Select value={String(draftDate.getHours()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(Number(event.target.value), next.getMinutes(), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</Select><span className="text-sm text-muted-foreground">:</span><Select value={String(draftDate.getMinutes()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(next.getHours(), Number(event.target.value), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{MINUTES.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</Select><Button variant="ghost" size="sm" className="ml-auto" onClick={() => { const now = new Date(); setDraftDate(now); setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1)) }}>Now</Button></div></div>
+          <div className="flex items-center justify-between border-t border-border px-3 py-2"><Button variant="ghost" size="sm" onClick={() => { onChange(''); setOpen(false) }}>Clear</Button><div className="flex items-center gap-2"><Button variant="secondary" size="sm" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" size="sm" onClick={handleApply}>Apply</Button></div></div>
+        </div>,
+        document.body
+      )}
+    </div>
+  )
+}

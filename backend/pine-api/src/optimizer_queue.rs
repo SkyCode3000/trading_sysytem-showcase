@@ -91,6 +91,9 @@ impl OptimizerQueue {
         if let Some(flag) = map.get(&run_id) {
             flag.store(true, Ordering::Relaxed);
         }
+        drop(map);
+        let mut pending = self.pending_order.lock().await;
+        pending.retain(|value| *value != run_id);
     }
 
     pub async fn queue_position(&self, run_id: Uuid) -> Option<usize> {
@@ -100,6 +103,23 @@ impl OptimizerQueue {
 
     pub async fn active_run_id(&self) -> Option<Uuid> {
         *self.active_run.lock().await
+    }
+
+    pub async fn forget(&self, run_id: Uuid) {
+        {
+            let mut pending = self.pending_order.lock().await;
+            pending.retain(|value| *value != run_id);
+        }
+        {
+            let mut map = self.cancel_flags.lock().await;
+            map.remove(&run_id);
+        }
+        {
+            let mut active = self.active_run.lock().await;
+            if active.as_ref() == Some(&run_id) {
+                *active = None;
+            }
+        }
     }
 
     pub fn start(&self, state: AppState, mut receiver: mpsc::Receiver<OptimizerJob>) {
@@ -121,6 +141,10 @@ impl OptimizerQueue {
                 };
                 let cancel_flag = cancel_flag.unwrap_or_else(|| Arc::new(AtomicBool::new(false)));
                 let existing_run = repo.get_run(job.user_id, job.run_id).await.ok().flatten();
+                if existing_run.is_none() {
+                    queue.forget(job.run_id).await;
+                    continue;
+                }
                 let resume = load_resume_state(&repo, job.user_id, job.run_id, None).await;
                 if cancel_flag.load(Ordering::Relaxed) {
                     let _ = repo
@@ -144,6 +168,7 @@ impl OptimizerQueue {
                             partial_results: None,
                         },
                     ));
+                    queue.forget(job.run_id).await;
                     continue;
                 }
 
@@ -347,13 +372,7 @@ impl OptimizerQueue {
                         }
                     }
                 }
-
-                let mut map = queue.cancel_flags.lock().await;
-                map.remove(&job.run_id);
-                let mut active = queue.active_run.lock().await;
-                if active.as_ref() == Some(&job.run_id) {
-                    *active = None;
-                }
+                queue.forget(job.run_id).await;
             }
         });
     }

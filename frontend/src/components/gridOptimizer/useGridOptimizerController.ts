@@ -1,0 +1,476 @@
+import type { Dispatch, SetStateAction } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import type {
+  GridResult,
+  InputSchemaItem,
+  OptimizerRunDetailResponse,
+  OptimizerRunSummary,
+} from '../../lib/api'
+import { api } from '../../lib/api'
+import type { OptimizerRunUpdate } from '../../store/appEventsStore'
+import type { GpuModeStatus, NumericParamOverride, OptimizerSelectOption, ParamOverride, QueueTiming } from './types'
+import {
+  BASE_EXEC_MODES,
+  buildGpuModeStatus,
+  buildOptimizerOverrides,
+  buildOptimizerSpaceEstimate,
+  createDefaultOverride,
+  formatPresetCount,
+  parseDateInput,
+  toLocalDateInput,
+  estimateRunSpeed,
+  estimateRunningEtaMs,
+} from './utils'
+
+export default function useGridOptimizerController({
+  selectedStrategy,
+  selectedSymbols,
+  selectedTimeframes,
+  rangeFrom,
+  setRangeFrom,
+  rangeTo,
+  setRangeTo,
+  execMode,
+  setExecMode,
+  topK,
+  sortBy,
+  setIsRunModalOpen,
+  optimizerRuns,
+  lastOptimizerUpdate,
+}: {
+  selectedStrategy: { id: string; name: string; code: string } | null
+  selectedSymbols: string[]
+  selectedTimeframes: string[]
+  rangeFrom: string
+  setRangeFrom: (value: string) => void
+  rangeTo: string
+  setRangeTo: (value: string) => void
+  execMode: 'cpu' | 'hybrid' | 'gpu'
+  setExecMode: Dispatch<SetStateAction<'cpu' | 'hybrid' | 'gpu'>>
+  topK: number
+  sortBy: string
+  setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
+  optimizerRuns: Record<string, OptimizerRunUpdate>
+  lastOptimizerUpdate: OptimizerRunUpdate | null
+}) {
+  const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
+  const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
+  const [results, setResults] = useState<GridResult[]>([])
+  const [totalConfigs, setTotalConfigs] = useState(0)
+  const [executionTime, setExecutionTime] = useState(0)
+  const [isRunning, setIsRunning] = useState(false)
+  const [isLoadingInputs, setIsLoadingInputs] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const [runStatus, setRunStatus] = useState<string | null>(null)
+  const [runError, setRunError] = useState<string | null>(null)
+  const [runHistory, setRunHistory] = useState<OptimizerRunSummary[]>([])
+  const [isLoadingRuns, setIsLoadingRuns] = useState(false)
+  const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
+  const [isDeletingRun, setIsDeletingRun] = useState(false)
+  const [statusClock, setStatusClock] = useState(() => Date.now())
+  const [gpuModeStatus, setGpuModeStatus] = useState<GpuModeStatus>({
+    disabled: true,
+    summary: 'Select a strategy to check CUDA compatibility',
+    details: ['GPU compatibility is checked only after a strategy is selected and compiled.'],
+  })
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const lastDetailRunIdRef = useRef<string | null>(null)
+
+  const pickUpdatedField = <T,>(source: Record<string, unknown>, key: string, fallback: T) => {
+    return Object.prototype.hasOwnProperty.call(source, key) ? (source[key] as T) : fallback
+  }
+
+  const dedupeRunHistory = (runs: OptimizerRunSummary[]) => {
+    const unique = new Map<string, OptimizerRunSummary>()
+    for (const run of runs) {
+      if (!unique.has(run.id)) unique.set(run.id, run)
+    }
+    return Array.from(unique.values())
+  }
+
+  const preparedOptimizerOverrides = useMemo(
+    () => buildOptimizerOverrides(inputSchema, paramOverrides),
+    [inputSchema, paramOverrides]
+  )
+  const optimizerSpaceEstimate = useMemo(() => {
+    if (!selectedStrategy) return buildOptimizerSpaceEstimate([], 0, 0)
+    return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
+  }, [preparedOptimizerOverrides.enabled, selectedStrategy, selectedSymbols.length, selectedTimeframes.length])
+  const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
+  const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
+  const execModes = useMemo(
+    () => BASE_EXEC_MODES.map((mode) => mode.value === 'gpu' ? { ...mode, disabled: gpuModeStatus.disabled, description: gpuModeStatus.summary } : mode),
+    [gpuModeStatus]
+  )
+  const selectedResult = useMemo(() => {
+    if (results.length === 0) return null
+    if (selectedIndex !== null && results[selectedIndex]) return results[selectedIndex]
+    return results[0]
+  }, [results, selectedIndex])
+  const selectedResultView = selectedResult as (Record<string, unknown> & {
+    symbol?: string
+    timeframe?: string
+    inputs?: Record<string, unknown>
+  }) | null
+  const activeRunUpdate = useMemo(() => (activeRunId ? optimizerRuns[activeRunId] ?? null : null), [activeRunId, optimizerRuns])
+  const averageCompletedRunMs = useMemo(() => {
+    const durations = runHistory.map((run) => run.execution_time_ms).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
+    if (durations.length === 0) return null
+    return durations.reduce((total, value) => total + value, 0) / durations.length
+  }, [runHistory])
+  const queueTimingByRunId = useMemo(() => {
+    const ordered = [...runHistory].sort((lhs, rhs) => lhs.created_at - rhs.created_at)
+    const running = ordered.find((run) => run.status === 'running' || run.status === 'canceling')
+    const runningRemainingMs = (running && estimateRunningEtaMs(running, statusClock)) ?? (running ? averageCompletedRunMs : null)
+    const timing = new Map<string, QueueTiming>()
+    let queuedBefore = 0
+    for (const run of ordered) {
+      if (run.status !== 'queued') continue
+      const baseMs = (runningRemainingMs ?? 0) + (averageCompletedRunMs ?? 0) * queuedBefore
+      timing.set(run.id, {
+        position: queuedBefore + (running ? 2 : 1),
+        etaMs: runningRemainingMs != null || averageCompletedRunMs != null ? Math.max(0, baseMs) : null,
+      })
+      queuedBefore += 1
+    }
+    return timing
+  }, [averageCompletedRunMs, runHistory, statusClock])
+  const activeRunSummary = useMemo(() => runHistory.find((run) => run.id === activeRunId) ?? null, [activeRunId, runHistory])
+  const activeRunSpeed = activeRunSummary ? estimateRunSpeed(activeRunSummary, statusClock) : null
+  const activeRunEtaMs = activeRunSummary ? activeRunSummary.eta_ms ?? ((activeRunSummary.status === 'running' || activeRunSummary.status === 'canceling') ? estimateRunningEtaMs(activeRunSummary, statusClock) : queueTimingByRunId.get(activeRunSummary.id)?.etaMs ?? null) : null
+  const activeRunQueuePosition = activeRunSummary ? activeRunSummary.queue_position ?? queueTimingByRunId.get(activeRunSummary.id)?.position ?? null : null
+
+  useEffect(() => {
+    if (results.length === 0) {
+      setSelectedIndex(null)
+      return
+    }
+    if (selectedIndex === null || !results[selectedIndex]) setSelectedIndex(0)
+  }, [results, selectedIndex])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStatusClock(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!lastOptimizerUpdate) return
+    setRunHistory((prev) => {
+      const index = prev.findIndex((run) => run.id === lastOptimizerUpdate.run_id)
+      if (index === -1) {
+        return dedupeRunHistory([{ id: lastOptimizerUpdate.run_id, status: lastOptimizerUpdate.status, error: lastOptimizerUpdate.error ?? null, queue_position: lastOptimizerUpdate.queue_position ?? null, eta_ms: lastOptimizerUpdate.eta_ms ?? null, total_configs: lastOptimizerUpdate.total_configs ?? null, processed_configs: lastOptimizerUpdate.processed_configs ?? null, progress: lastOptimizerUpdate.progress ?? null, execution_time_ms: lastOptimizerUpdate.execution_time_ms ?? null, created_at: Date.now(), queued_at: lastOptimizerUpdate.queued_at ?? Date.now(), started_at: lastOptimizerUpdate.started_at ?? null, finished_at: lastOptimizerUpdate.finished_at ?? null }, ...prev])
+      }
+      const next = prev.slice()
+      const existing = next[index]
+      next[index] = {
+        ...existing,
+        status: lastOptimizerUpdate.status,
+        error: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'error', existing.error ?? null),
+        queue_position: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'queue_position', existing.queue_position ?? null),
+        eta_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'eta_ms', existing.eta_ms ?? null),
+        processed_configs: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'processed_configs', existing.processed_configs),
+        total_configs: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'total_configs', existing.total_configs),
+        progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'progress', existing.progress),
+        execution_time_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'execution_time_ms', existing.execution_time_ms),
+        finished_at: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'finished_at', existing.finished_at ?? null),
+        started_at: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'started_at', existing.started_at ?? null),
+      }
+      return dedupeRunHistory(next)
+    })
+  }, [lastOptimizerUpdate])
+
+  const loadInputs = useCallback(async () => {
+    if (!selectedStrategy) {
+      setInputSchema([])
+      setParamOverrides({})
+      setError('Select a saved strategy to extract inputs')
+      return
+    }
+    setIsLoadingInputs(true)
+    setError(null)
+    try {
+      const response = await api.extractInputs(selectedStrategy.code)
+      setInputSchema(response.inputs)
+      const newOverrides: Record<string, ParamOverride> = {}
+      for (const input of response.inputs) newOverrides[input.id] = createDefaultOverride(input)
+      setParamOverrides(newOverrides)
+      if (!response.is_strategy) {
+        setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to extract inputs')
+    } finally {
+      setIsLoadingInputs(false)
+    }
+  }, [selectedStrategy])
+
+  const loadRuns = useCallback(async () => {
+    setIsLoadingRuns(true)
+    try {
+      const response = await api.optimizerList()
+      setRunHistory(dedupeRunHistory(response.runs || []))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
+    } finally {
+      setIsLoadingRuns(false)
+    }
+  }, [])
+
+  const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
+    const result = detail.result
+    setResults(result?.results ?? [])
+    setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
+    setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
+    setRunStatus(detail.status)
+    setRunError(detail.error ?? null)
+    setIsRunning(detail.status === 'running' || detail.status === 'queued' || detail.status === 'canceling')
+    setSelectedIndex(null)
+    if (detail.request?.range?.from && detail.request?.range?.to) {
+      setRangeFrom(toLocalDateInput(detail.request.range.from))
+      setRangeTo(toLocalDateInput(detail.request.range.to))
+    }
+    setRunHistory((prev) => {
+      const index = prev.findIndex((run) => run.id === detail.id)
+      if (index === -1) {
+        return dedupeRunHistory([{
+          id: detail.id,
+          name: detail.name ?? null,
+          status: detail.status,
+          request_summary: detail.request_summary ?? null,
+          result_summary: detail.result_summary ?? null,
+          error: detail.error ?? null,
+          queue_position: detail.queue_position ?? null,
+          eta_ms: detail.eta_ms ?? null,
+          total_configs: detail.total_configs ?? null,
+          processed_configs: detail.processed_configs ?? null,
+          progress: detail.progress ?? null,
+          execution_time_ms: detail.execution_time_ms ?? null,
+          created_at: detail.created_at,
+          queued_at: detail.queued_at,
+          started_at: detail.started_at ?? null,
+          finished_at: detail.finished_at ?? null,
+        }, ...prev])
+      }
+      return dedupeRunHistory(prev.map((run) => run.id === detail.id ? { ...run, name: detail.name ?? run.name, status: detail.status, request_summary: detail.request_summary ?? run.request_summary, result_summary: detail.result_summary ?? run.result_summary, error: detail.error ?? run.error ?? null, queue_position: detail.queue_position ?? run.queue_position ?? null, eta_ms: detail.eta_ms ?? run.eta_ms ?? null, total_configs: detail.total_configs ?? run.total_configs ?? null, processed_configs: detail.processed_configs ?? run.processed_configs ?? null, progress: detail.progress ?? run.progress ?? null, execution_time_ms: detail.execution_time_ms ?? run.execution_time_ms ?? null, started_at: detail.started_at ?? run.started_at ?? null, finished_at: detail.finished_at ?? run.finished_at ?? null } : run))
+    })
+  }, [setRangeFrom, setRangeTo])
+
+  const loadRunDetail = useCallback(async (runId: string) => {
+    try {
+      const detail = await api.optimizerGet(runId)
+      applyRunDetail(detail)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load optimizer run')
+    }
+  }, [applyRunDetail])
+
+  useEffect(() => {
+    if (!activeRunUpdate) return
+    setRunStatus(activeRunUpdate.status)
+    setRunError(activeRunUpdate.error ?? null)
+    const status = activeRunUpdate.status
+    setIsRunning(status === 'running' || status === 'queued' || status === 'canceling')
+    if (activeRunUpdate.total_configs !== undefined) setTotalConfigs(activeRunUpdate.total_configs ?? 0)
+    if (activeRunUpdate.execution_time_ms !== undefined) setExecutionTime(activeRunUpdate.execution_time_ms ?? 0)
+    if (activeRunUpdate.partial_results && activeRunUpdate.partial_results.length > 0) setResults(activeRunUpdate.partial_results as GridResult[])
+    if (status === 'completed' && activeRunId && lastDetailRunIdRef.current !== activeRunId) {
+      lastDetailRunIdRef.current = activeRunId
+      loadRunDetail(activeRunId)
+    } else if (status === 'failed' || status === 'canceled') {
+      setIsRunning(false)
+    }
+  }, [activeRunUpdate, activeRunId, loadRunDetail])
+
+  useEffect(() => { loadInputs() }, [loadInputs])
+  useEffect(() => {
+    let cancelled = false
+    if (!selectedStrategy) {
+      setGpuModeStatus({ disabled: true, summary: 'Select a strategy to check CUDA compatibility', details: ['GPU compatibility is checked only after a strategy is selected and compiled.'] })
+      return () => { cancelled = true }
+    }
+    setGpuModeStatus({ disabled: true, summary: 'Checking CUDA compatibility...', details: ['The frontend is compiling the selected strategy and requesting CUDA compatibility from the backend.'] })
+    ;(async () => {
+      try {
+        const compileResponse = await api.compile(selectedStrategy.code)
+        if (cancelled) return
+        const compat = await api.engineCompat(compileResponse.ir_id, 'gpu')
+        if (cancelled) return
+        if (compat.supported) {
+          setGpuModeStatus({ disabled: false, summary: 'Runs optimizer calculations on CUDA', details: ['The backend confirmed that this strategy is compatible with the current CUDA optimizer path.'] })
+          return
+        }
+        setGpuModeStatus(buildGpuModeStatus(compat.reason))
+      } catch (err) {
+        if (cancelled) return
+        setGpuModeStatus({ disabled: true, summary: 'CUDA compatibility check failed', details: [err instanceof Error ? `The frontend could not complete the compatibility request: ${err.message}` : 'The frontend could not complete the compatibility request.'] })
+      }
+    })()
+    return () => { cancelled = true }
+  }, [selectedStrategy])
+  useEffect(() => {
+    if (execMode === 'gpu' && gpuModeStatus.disabled) setExecMode('cpu')
+  }, [execMode, gpuModeStatus.disabled, setExecMode])
+  useEffect(() => { loadRuns() }, [loadRuns])
+  useEffect(() => {
+    if (activeRunId || runHistory.length === 0) return
+    const latestRun = runHistory[0]
+    setActiveRunId(latestRun.id)
+    void loadRunDetail(latestRun.id)
+  }, [activeRunId, loadRunDetail, runHistory])
+
+  const updateNumericOverride = useCallback((id: string, field: keyof NumericParamOverride, value: number) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'numeric') return prev
+      return { ...prev, [id]: { ...override, [field]: value } }
+    })
+  }, [])
+
+  const setParamEnabled = useCallback((id: string, enabled: boolean) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override) return prev
+      return { ...prev, [id]: { ...override, enabled } }
+    })
+  }, [])
+
+  const toggleSelectOption = useCallback((id: string, option: OptimizerSelectOption, allowEmpty = false) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'select') return prev
+      const selected = new Set<OptimizerSelectOption>(override.options)
+      if (selected.has(option)) selected.delete(option)
+      else selected.add(option)
+      let nextOptions = Array.from(selected)
+      if (!allowEmpty && nextOptions.length === 0) {
+        const [fallback] = override.options
+        nextOptions = fallback !== undefined ? [fallback] : []
+      }
+      return { ...prev, [id]: { ...override, options: nextOptions } }
+    })
+  }, [])
+
+  const handleRun = useCallback(async () => {
+    if (!selectedStrategy) return setError('Select a saved strategy to run optimization')
+    if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) return setError('Select at least one symbol and timeframe')
+    if (preparedOptimizerOverrides.invalidReasons.length > 0) return setError(preparedOptimizerOverrides.invalidReasons.join(' '))
+    if (preparedOptimizerOverrides.enabled.length === 0) return setError('Enable at least one parameter to optimize')
+    if (optimizerSpaceEstimate.exceedsBackendLimit) {
+      const topContributors = optimizerSpaceEstimate.topDimensions.map((item) => `${item.id}=${formatPresetCount(item.count)}`).join(', ')
+      return setError(`Optimizer request is too large before launch: estimated ${formatPresetCount(optimizerSpaceEstimate.inputCombinations)} input combinations x ${formatPresetCount(optimizerSpaceEstimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(optimizerSpaceEstimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`)
+    }
+    setIsRunning(true)
+    setError(null)
+    setResults([])
+    setRunError(null)
+    try {
+      const from = parseDateInput(rangeFrom)
+      const to = parseDateInput(rangeTo)
+      const range = from && to ? { from, to } : undefined
+      const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
+      const response = await api.optimizerRun({ name: selectedStrategy.name, code: selectedStrategy.code, symbols: selectedSymbols, timeframes: selectedTimeframes, range, param_overrides: preparedOptimizerOverrides.overrides, top_k: topK, sort_by: sortBy, execution_mode: effectiveExecMode })
+      setActiveRunId(response.run_id)
+      setRunStatus(response.status)
+      lastDetailRunIdRef.current = null
+      setRunHistory((prev) => dedupeRunHistory([{ id: response.run_id, name: selectedStrategy.name, status: response.status, request_summary: { symbols: selectedSymbols, timeframes: selectedTimeframes, range: range ?? null, execution_mode: effectiveExecMode, sort_by: sortBy, top_k: topK, param_count: preparedOptimizerOverrides.enabled.length }, result_summary: null, error: null, queue_position: null, eta_ms: null, created_at: Date.now(), queued_at: response.queued_at, total_configs: null, processed_configs: 0, progress: 0, execution_time_ms: null, started_at: null, finished_at: null }, ...prev]))
+      setIsRunModalOpen(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Optimization failed')
+      setIsRunning(false)
+    }
+  }, [execMode, execModes, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, sortBy, topK])
+
+  const handleCancel = useCallback(async (runId = activeRunId) => {
+    if (!runId) return
+    setRunStatus('canceling')
+    try {
+      const response = await api.optimizerCancel(runId)
+      setRunStatus(response.status)
+      setRunHistory((prev) => dedupeRunHistory(prev.map((run) => run.id === runId ? { ...run, status: response.status } : run)))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel optimizer run')
+    }
+  }, [activeRunId])
+
+  const handleDeleteRun = useCallback(async () => {
+    if (!deleteCandidate) return
+    setIsDeletingRun(true)
+    try {
+      await api.optimizerDelete(deleteCandidate.id)
+      setRunHistory((prev) => dedupeRunHistory(prev.filter((run) => run.id !== deleteCandidate.id)))
+      if (activeRunId === deleteCandidate.id) {
+        setActiveRunId(null)
+        setResults([])
+        setRunStatus(null)
+        setRunError(null)
+        setTotalConfigs(0)
+        setExecutionTime(0)
+      }
+      setDeleteCandidate(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete optimizer run')
+    } finally {
+      setIsDeletingRun(false)
+    }
+  }, [activeRunId, deleteCandidate])
+
+  const handleSelectRun = useCallback(async (runId: string) => {
+    setActiveRunId(runId)
+    setSelectedIndex(null)
+    lastDetailRunIdRef.current = null
+    await loadRunDetail(runId)
+  }, [loadRunDetail])
+
+  const prepareNewRun = useCallback(() => {
+    setRunStatus(null)
+    setRunError(null)
+    setError(null)
+    setIsRunning(false)
+  }, [])
+
+  return {
+    paramOverrides,
+    inputSchema,
+    results,
+    totalConfigs,
+    executionTime,
+    isRunning,
+    isLoadingInputs,
+    error,
+    setError,
+    activeRunId,
+    setActiveRunId,
+    runStatus,
+    runError,
+    runHistory,
+    isLoadingRuns,
+    deleteCandidate,
+    setDeleteCandidate,
+    isDeletingRun,
+    statusClock,
+    gpuModeStatus,
+    selectedIndex,
+    setSelectedIndex,
+    preparedOptimizerOverrides,
+    optimizerSpaceEstimate,
+    estimatedPresetCount,
+    estimatedTotalJobs,
+    execModes,
+    selectedResult,
+    selectedResultView,
+    queueTimingByRunId,
+    activeRunSummary,
+    activeRunSpeed,
+    activeRunEtaMs,
+    activeRunQueuePosition,
+    updateNumericOverride,
+    setParamEnabled,
+    toggleSelectOption,
+    prepareNewRun,
+    handleRun,
+    handleCancel,
+    handleDeleteRun,
+    handleSelectRun,
+  }
+}
