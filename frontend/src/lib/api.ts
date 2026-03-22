@@ -1134,6 +1134,10 @@ export const api = {
     return res.data
   },
 
+  async optimizerDelete(id: string): Promise<void> {
+    await client.delete(`/v1/optimizer/runs/${id}`)
+  },
+
   async optimizerRepeat(id: string, body: { name?: string } = {}): Promise<OptimizerRunResponse> {
     const res = await client.post<OptimizerRunResponse>(`/v1/optimizer/runs/${id}/repeat`, body)
     return res.data
@@ -1319,10 +1323,34 @@ export interface OptimizerRunResponse {
   queued_at: number
 }
 
+export interface OptimizerRunRequestSummary {
+  symbols: string[]
+  timeframes: string[]
+  range?: { from: number; to: number } | null
+  execution_mode: 'cpu' | 'hybrid' | 'gpu' | string
+  sort_by: string
+  top_k: number
+  param_count: number
+}
+
+export interface OptimizerRunResultSummary {
+  symbol?: string | null
+  timeframe?: string | null
+  net_profit?: number | null
+  total_return_pct?: number | null
+  win_rate?: number | null
+  max_drawdown_pct?: number | null
+}
+
 export interface OptimizerRunSummary {
   id: string
   name?: string | null
   status: string
+  request_summary?: OptimizerRunRequestSummary | null
+  result_summary?: OptimizerRunResultSummary | null
+  error?: string | null
+  queue_position?: number | null
+  eta_ms?: number | null
   total_configs?: number | null
   processed_configs?: number | null
   progress?: number | null
@@ -1342,7 +1370,11 @@ export interface OptimizerRunDetailResponse {
   name?: string | null
   status: string
   request: GridOptimizeRequest
+  request_summary?: OptimizerRunRequestSummary | null
   result?: GridOptimizeResponse | null
+  result_summary?: OptimizerRunResultSummary | null
+  queue_position?: number | null
+  eta_ms?: number | null
   total_configs?: number | null
   processed_configs?: number | null
   progress?: number | null

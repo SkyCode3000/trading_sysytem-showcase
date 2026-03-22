@@ -6,6 +6,8 @@ export type OptimizerRunUpdate = {
   processed_configs?: number | null
   total_configs?: number | null
   progress?: number | null
+  queue_position?: number | null
+  eta_ms?: number | null
   execution_time_ms?: number | null
   queued_at?: number | null
   started_at?: number | null

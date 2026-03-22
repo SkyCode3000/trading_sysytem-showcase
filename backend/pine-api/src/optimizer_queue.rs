@@ -19,6 +19,15 @@ use crate::state::AppState;
 const QUEUE_CHANNEL_CAPACITY: usize = 64;
 const PROGRESS_CHANNEL_CAPACITY: usize = 16;
 
+fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc>) -> Option<i64> {
+    if processed <= 0 || total <= processed {
+        return None;
+    }
+    let elapsed_ms = (Utc::now() - *started_at).num_milliseconds().max(1);
+    let remaining = total - processed;
+    Some(((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64)
+}
+
 pub(crate) struct OptimizerJob {
     run_id: Uuid,
     user_id: Uuid,
@@ -29,6 +38,8 @@ pub(crate) struct OptimizerJob {
 pub struct OptimizerQueue {
     sender: mpsc::Sender<OptimizerJob>,
     cancel_flags: Arc<Mutex<HashMap<Uuid, Arc<AtomicBool>>>>,
+    pending_order: Arc<Mutex<Vec<Uuid>>>,
+    active_run: Arc<Mutex<Option<Uuid>>>,
 }
 
 impl OptimizerQueue {
@@ -37,6 +48,8 @@ impl OptimizerQueue {
         let queue = Self {
             sender,
             cancel_flags: Arc::new(Mutex::new(HashMap::new())),
+            pending_order: Arc::new(Mutex::new(Vec::new())),
+            active_run: Arc::new(Mutex::new(None)),
         };
         (queue, receiver)
     }
@@ -52,13 +65,25 @@ impl OptimizerQueue {
             let mut map = self.cancel_flags.lock().await;
             map.insert(run_id, cancel_flag);
         }
-        self.sender
+        {
+            let mut pending = self.pending_order.lock().await;
+            pending.push(run_id);
+        }
+        if let Err(err) = self
+            .sender
             .send(OptimizerJob {
                 run_id,
                 user_id,
                 request,
             })
             .await
+        {
+            let mut pending = self.pending_order.lock().await;
+            pending.retain(|value| *value != run_id);
+            return Err(err);
+        }
+
+        Ok(())
     }
 
     pub async fn cancel(&self, run_id: Uuid) {
@@ -68,11 +93,28 @@ impl OptimizerQueue {
         }
     }
 
+    pub async fn queue_position(&self, run_id: Uuid) -> Option<usize> {
+        let pending = self.pending_order.lock().await;
+        pending.iter().position(|value| *value == run_id).map(|index| index + 1)
+    }
+
+    pub async fn active_run_id(&self) -> Option<Uuid> {
+        *self.active_run.lock().await
+    }
+
     pub fn start(&self, state: AppState, mut receiver: mpsc::Receiver<OptimizerJob>) {
         let queue = self.clone();
         tokio::spawn(async move {
             let repo = OptimizerRepository::new(state.db().pool().clone());
             while let Some(job) = receiver.recv().await {
+                {
+                    let mut pending = queue.pending_order.lock().await;
+                    pending.retain(|value| *value != job.run_id);
+                }
+                {
+                    let mut active = queue.active_run.lock().await;
+                    *active = Some(job.run_id);
+                }
                 let cancel_flag = {
                     let map = queue.cancel_flags.lock().await;
                     map.get(&job.run_id).cloned()
@@ -92,6 +134,8 @@ impl OptimizerQueue {
                             processed_configs: None,
                             total_configs: None,
                             progress: None,
+                            queue_position: None,
+                            eta_ms: None,
                             execution_time_ms: None,
                             queued_at: None,
                             started_at: None,
@@ -104,6 +148,11 @@ impl OptimizerQueue {
                 }
 
                 let started_at = Utc::now();
+                let avg_completed_ms = repo
+                    .average_completed_execution_ms(job.user_id, 20)
+                    .await
+                    .ok()
+                    .flatten();
                 let _ = repo
                     .update_status(job.run_id, "running", Some(started_at), None, None)
                     .await;
@@ -123,6 +172,8 @@ impl OptimizerQueue {
                             .as_ref()
                             .and_then(|record| record.progress)
                             .or(Some(0.0)),
+                        queue_position: None,
+                        eta_ms: avg_completed_ms,
                         execution_time_ms: None,
                         queued_at: None,
                         started_at: Some(started_at.timestamp_millis()),
@@ -177,6 +228,7 @@ impl OptimizerQueue {
                         let partial_results = update
                             .partial_results
                             .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
+                        let eta_ms = estimate_eta_ms(processed, total, &started_at);
                         state_clone.emit_event(AppEvent::new(
                             user_id,
                             AppEventPayload::OptimizerUpdate {
@@ -185,6 +237,8 @@ impl OptimizerQueue {
                                 processed_configs: Some(processed),
                                 total_configs: Some(total),
                                 progress,
+                                queue_position: None,
+                                eta_ms,
                                 execution_time_ms: None,
                                 queued_at: None,
                                 started_at: None,
@@ -219,6 +273,8 @@ impl OptimizerQueue {
                             processed_configs: None,
                             total_configs: None,
                             progress: None,
+                            queue_position: None,
+                            eta_ms: None,
                             execution_time_ms: None,
                             queued_at: None,
                             started_at: None,
@@ -248,6 +304,8 @@ impl OptimizerQueue {
                                     processed_configs: Some(response.total_configs as i64),
                                     total_configs: Some(response.total_configs as i64),
                                     progress: Some(1.0),
+                                    queue_position: None,
+                                    eta_ms: None,
                                     execution_time_ms: Some(response.execution_time_ms as i64),
                                     queued_at: None,
                                     started_at: None,
@@ -276,6 +334,8 @@ impl OptimizerQueue {
                                     processed_configs: None,
                                     total_configs: None,
                                     progress: None,
+                                    queue_position: None,
+                                    eta_ms: None,
                                     execution_time_ms: None,
                                     queued_at: None,
                                     started_at: None,
@@ -290,6 +350,10 @@ impl OptimizerQueue {
 
                 let mut map = queue.cancel_flags.lock().await;
                 map.remove(&job.run_id);
+                let mut active = queue.active_run.lock().await;
+                if active.as_ref() == Some(&job.run_id) {
+                    *active = None;
+                }
             }
         });
     }

@@ -254,4 +254,50 @@ impl OptimizerRepository {
         .fetch_optional(&self.pool)
         .await
     }
+
+    pub async fn delete_run(
+        &self,
+        user_id: Uuid,
+        run_id: Uuid,
+    ) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            DELETE FROM optimizer_runs
+            WHERE user_id = $1 AND id = $2
+            "#,
+        )
+        .bind(user_id)
+        .bind(run_id)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn average_completed_execution_ms(
+        &self,
+        user_id: Uuid,
+        limit: i64,
+    ) -> Result<Option<i64>, sqlx::Error> {
+        let limit = limit.max(1).min(200);
+        sqlx::query_scalar::<_, Option<f64>>(
+            r#"
+            SELECT AVG(execution_time_ms::double precision)
+            FROM (
+                SELECT execution_time_ms
+                FROM optimizer_runs
+                WHERE user_id = $1
+                  AND status = 'completed'
+                  AND execution_time_ms IS NOT NULL
+                ORDER BY finished_at DESC NULLS LAST
+                LIMIT $2
+            ) recent
+            "#,
+        )
+        .bind(user_id)
+        .bind(limit)
+        .fetch_one(&self.pool)
+        .await
+        .map(|value| value.map(|avg| avg.round() as i64))
+    }
 }

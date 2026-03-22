@@ -194,7 +194,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/strategies/:id", axum::routing::delete(handlers::delete_strategy))
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
-        .route("/v1/optimizer/runs/:id", get(handlers::optimizer_get))
+        .route(
+            "/v1/optimizer/runs/:id",
+            get(handlers::optimizer_get).delete(handlers::optimizer_delete),
+        )
         .route("/v1/optimizer/runs/:id/repeat", post(handlers::optimizer_repeat))
         .route("/v1/optimizer/runs/:id/cancel", post(handlers::optimizer_cancel))
         .route("/v1/events/stream", get(handlers::events_stream))

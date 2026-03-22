@@ -23,6 +23,8 @@ pub enum AppEventPayload {
         processed_configs: Option<i64>,
         total_configs: Option<i64>,
         progress: Option<f64>,
+        queue_position: Option<i64>,
+        eta_ms: Option<i64>,
         execution_time_ms: Option<i64>,
         queued_at: Option<i64>,
         started_at: Option<i64>,

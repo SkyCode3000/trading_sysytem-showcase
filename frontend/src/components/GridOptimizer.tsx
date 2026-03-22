@@ -7,10 +7,27 @@ import {
   GridResult,
   InputSchemaItem,
   OptimizerRunDetailResponse,
+  OptimizerRunRequestSummary,
   OptimizerRunSummary,
   ParamRangeOverride,
 } from '../lib/api'
-import { Zap, X, ChevronDown, ChevronUp, Loader2, Search, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  Activity,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock3,
+  Gauge,
+  History,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
 import Button from './ui/Button'
@@ -299,6 +316,11 @@ type OptimizerSpaceEstimate = {
   exceedsBackendLimit: boolean
   isLarge: boolean
   topDimensions: Array<{ id: string; label: string; count: number }>
+}
+
+type QueueTiming = {
+  position: number
+  etaMs: number | null
 }
 
 type DateTimePickerProps = {
@@ -657,6 +679,77 @@ const formatPresetCount = (value: number | bigint) => {
   return new Intl.NumberFormat('en-US').format(Math.floor(value))
 }
 
+const formatSignedMetric = (value: number | null | undefined, digits = 2, suffix = '') => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '--'
+  return `${value.toFixed(digits)}${suffix}`
+}
+
+const formatWinRate = (value: number | null | undefined) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '--'
+  const normalized = value <= 1 ? value * 100 : value
+  return `${normalized.toFixed(1)}%`
+}
+
+const formatDurationMs = (value: number | null | undefined) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '--'
+  const totalSeconds = Math.round(value / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m ${seconds}s`
+  return `${seconds}s`
+}
+
+const formatDateRangeLabel = (range?: OptimizerRunRequestSummary['range'] | null) => {
+  if (!range?.from || !range?.to) return 'Open range'
+  return `${formatDateTimeDisplay(toLocalDateInput(range.from))} - ${formatDateTimeDisplay(
+    toLocalDateInput(range.to)
+  )}`
+}
+
+const formatListLabel = (items: string[] | undefined, emptyLabel: string) => {
+  if (!items || items.length === 0) return emptyLabel
+  if (items.length <= 2) return items.join(', ')
+  return `${items.slice(0, 2).join(', ')} +${items.length - 2}`
+}
+
+const computeRunProgressValue = (run: Pick<OptimizerRunSummary, 'progress' | 'processed_configs' | 'total_configs'>) => {
+  if (typeof run.progress === 'number' && Number.isFinite(run.progress)) return run.progress
+  if (
+    typeof run.processed_configs === 'number' &&
+    typeof run.total_configs === 'number' &&
+    run.total_configs > 0
+  ) {
+    return run.processed_configs / run.total_configs
+  }
+  return null
+}
+
+const estimateRunSpeed = (
+  run: Pick<OptimizerRunSummary, 'started_at' | 'processed_configs'>,
+  now: number
+) => {
+  if (!run.started_at || typeof run.processed_configs !== 'number' || run.processed_configs <= 0) {
+    return null
+  }
+  const elapsedSeconds = Math.max(0.001, (now - run.started_at) / 1000)
+  return run.processed_configs / elapsedSeconds
+}
+
+const estimateRunningEtaMs = (run: OptimizerRunSummary, now: number) => {
+  const speed = estimateRunSpeed(run, now)
+  if (
+    speed == null ||
+    typeof run.total_configs !== 'number' ||
+    typeof run.processed_configs !== 'number' ||
+    run.total_configs <= run.processed_configs
+  ) {
+    return null
+  }
+  return ((run.total_configs - run.processed_configs) / speed) * 1000
+}
+
 const buildOptimizerOverrides = (
   inputSchema: InputSchemaItem[],
   paramOverrides: Record<string, ParamOverride>
@@ -802,6 +895,10 @@ export default function GridOptimizer({
   const [runError, setRunError] = useState<string | null>(null)
   const [runHistory, setRunHistory] = useState<OptimizerRunSummary[]>([])
   const [isLoadingRuns, setIsLoadingRuns] = useState(false)
+  const [isRunModalOpen, setIsRunModalOpen] = useState(false)
+  const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
+  const [isDeletingRun, setIsDeletingRun] = useState(false)
+  const [statusClock, setStatusClock] = useState(() => Date.now())
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null)
@@ -1002,6 +1099,42 @@ export default function GridOptimizer({
 
   const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
   const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
+  const averageCompletedRunMs = useMemo(() => {
+    const durations = runHistory
+      .map((run) => run.execution_time_ms)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
+    if (durations.length === 0) return null
+    return durations.reduce((total, value) => total + value, 0) / durations.length
+  }, [runHistory])
+  const queueTimingByRunId = useMemo(() => {
+    const ordered = [...runHistory].sort((lhs, rhs) => lhs.created_at - rhs.created_at)
+    const running = ordered.find((run) => run.status === 'running' || run.status === 'canceling')
+    const runningRemainingMs =
+      (running && estimateRunningEtaMs(running, statusClock)) ??
+      (running ? averageCompletedRunMs : null)
+
+    const timing = new Map<string, QueueTiming>()
+    let queuedBefore = 0
+    for (const run of ordered) {
+      if (run.status !== 'queued') continue
+      const baseMs =
+        (runningRemainingMs ?? 0) +
+        (averageCompletedRunMs ?? 0) * queuedBefore
+      timing.set(run.id, {
+        position: queuedBefore + (running ? 2 : 1),
+        etaMs:
+          runningRemainingMs != null || averageCompletedRunMs != null
+            ? Math.max(0, baseMs)
+            : null,
+      })
+      queuedBefore += 1
+    }
+    return timing
+  }, [averageCompletedRunMs, runHistory, statusClock])
+  const activeRunSummary = useMemo(
+    () => runHistory.find((run) => run.id === activeRunId) ?? null,
+    [activeRunId, runHistory]
+  )
 
   useEffect(() => {
     if (results.length === 0) {
@@ -1014,6 +1147,13 @@ export default function GridOptimizer({
   }, [results, selectedIndex])
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      setStatusClock(Date.now())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
     if (!lastOptimizerUpdate) return
     setRunHistory((prev) => {
       const index = prev.findIndex((run) => run.id === lastOptimizerUpdate.run_id)
@@ -1022,6 +1162,9 @@ export default function GridOptimizer({
           {
             id: lastOptimizerUpdate.run_id,
             status: lastOptimizerUpdate.status,
+            error: lastOptimizerUpdate.error ?? null,
+            queue_position: lastOptimizerUpdate.queue_position ?? null,
+            eta_ms: lastOptimizerUpdate.eta_ms ?? null,
             total_configs: lastOptimizerUpdate.total_configs ?? null,
             processed_configs: lastOptimizerUpdate.processed_configs ?? null,
             progress: lastOptimizerUpdate.progress ?? null,
@@ -1039,6 +1182,9 @@ export default function GridOptimizer({
       next[index] = {
         ...existing,
         status: lastOptimizerUpdate.status,
+        error: lastOptimizerUpdate.error ?? existing.error ?? null,
+        queue_position: lastOptimizerUpdate.queue_position ?? existing.queue_position ?? null,
+        eta_ms: lastOptimizerUpdate.eta_ms ?? existing.eta_ms ?? null,
         processed_configs: lastOptimizerUpdate.processed_configs ?? existing.processed_configs,
         total_configs: lastOptimizerUpdate.total_configs ?? existing.total_configs,
         progress: lastOptimizerUpdate.progress ?? existing.progress,
@@ -1106,6 +1252,28 @@ export default function GridOptimizer({
       setRangeFrom(toLocalDateInput(detail.request.range.from))
       setRangeTo(toLocalDateInput(detail.request.range.to))
     }
+    setRunHistory((prev) =>
+      prev.map((run) =>
+        run.id === detail.id
+          ? {
+              ...run,
+              name: detail.name ?? run.name,
+              status: detail.status,
+              request_summary: detail.request_summary ?? run.request_summary,
+              result_summary: detail.result_summary ?? run.result_summary,
+              error: detail.error ?? run.error ?? null,
+              queue_position: detail.queue_position ?? run.queue_position ?? null,
+              eta_ms: detail.eta_ms ?? run.eta_ms ?? null,
+              total_configs: detail.total_configs ?? run.total_configs ?? null,
+              processed_configs: detail.processed_configs ?? run.processed_configs ?? null,
+              progress: detail.progress ?? run.progress ?? null,
+              execution_time_ms: detail.execution_time_ms ?? run.execution_time_ms ?? null,
+              started_at: detail.started_at ?? run.started_at ?? null,
+              finished_at: detail.finished_at ?? run.finished_at ?? null,
+            }
+          : run
+      )
+    )
   }, [setExecutionTime, setRangeFrom, setRangeTo, setResults, setRunError, setRunStatus, setSelectedIndex, setTotalConfigs])
 
   const loadRunDetail = useCallback(async (runId: string) => {
@@ -1226,6 +1394,13 @@ export default function GridOptimizer({
   useEffect(() => {
     loadRuns()
   }, [loadRuns])
+
+  useEffect(() => {
+    if (activeRunId || runHistory.length === 0) return
+    const latestRun = runHistory[0]
+    setActiveRunId(latestRun.id)
+    void loadRunDetail(latestRun.id)
+  }, [activeRunId, loadRunDetail, runHistory])
 
   useEffect(() => {
     if (selectedStrategyId) return
@@ -1523,6 +1698,7 @@ export default function GridOptimizer({
         execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
       const response = await api.optimizerRun({
+        name: selectedStrategy.name,
         code: selectedStrategy.code,
         symbols: selectedSymbols,
         timeframes: selectedTimeframes,
@@ -1540,26 +1716,77 @@ export default function GridOptimizer({
       setRunHistory((prev) => [
         {
           id: response.run_id,
+          name: selectedStrategy.name,
           status: response.status,
+          request_summary: {
+            symbols: selectedSymbols,
+            timeframes: selectedTimeframes,
+            range: range ?? null,
+            execution_mode: effectiveExecMode,
+            sort_by: sortBy,
+            top_k: topK,
+            param_count: preparedOptimizerOverrides.enabled.length,
+          },
+          result_summary: null,
+          error: null,
+          queue_position: null,
+          eta_ms: null,
           created_at: Date.now(),
           queued_at: response.queued_at,
+          total_configs: null,
+          processed_configs: 0,
+          progress: 0,
+          execution_time_ms: null,
+          started_at: null,
+          finished_at: null,
         },
         ...prev,
       ])
+      setIsRunModalOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Optimization failed')
       setIsRunning(false)
     }
   }
 
-  const handleCancel = async () => {
-    if (!activeRunId) return
+  const handleCancel = async (runId = activeRunId) => {
+    if (!runId) return
     setRunStatus('canceling')
     try {
-      const response = await api.optimizerCancel(activeRunId)
+      const response = await api.optimizerCancel(runId)
       setRunStatus(response.status)
+      setRunHistory((prev) =>
+        prev.map((run) =>
+          run.id === runId
+            ? { ...run, status: response.status }
+            : run
+        )
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel optimizer run')
+    }
+  }
+
+  const handleDeleteRun = async () => {
+    if (!deleteCandidate) return
+    setIsDeletingRun(true)
+    try {
+      await api.optimizerDelete(deleteCandidate.id)
+      setRunHistory((prev) => prev.filter((run) => run.id !== deleteCandidate.id))
+      if (activeRunId === deleteCandidate.id) {
+        setActiveRunId(null)
+        setResults([])
+        setRunStatus(null)
+        setRunProgress(null)
+        setRunError(null)
+        setTotalConfigs(0)
+        setExecutionTime(0)
+      }
+      setDeleteCandidate(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete optimizer run')
+    } finally {
+      setIsDeletingRun(false)
     }
   }
 
@@ -1569,6 +1796,19 @@ export default function GridOptimizer({
     lastDetailRunIdRef.current = null
     await loadRunDetail(runId)
   }
+
+  const activeRunSpeed = activeRunSummary
+    ? estimateRunSpeed(activeRunSummary, statusClock)
+    : null
+  const activeRunEtaMs = activeRunSummary
+    ? activeRunSummary.eta_ms ??
+      (activeRunSummary.status === 'running' || activeRunSummary.status === 'canceling'
+      ? estimateRunningEtaMs(activeRunSummary, statusClock)
+      : queueTimingByRunId.get(activeRunSummary.id)?.etaMs ?? null)
+    : null
+  const activeRunQueuePosition = activeRunSummary
+    ? activeRunSummary.queue_position ?? queueTimingByRunId.get(activeRunSummary.id)?.position ?? null
+    : null
 
   const shouldShowResultsPanel = results.length > 0 || Boolean(resultsPortal)
   const resultsPanel = shouldShowResultsPanel ? (
@@ -1665,34 +1905,211 @@ export default function GridOptimizer({
   const historyPanel = (
     <Panel className={`flex flex-col ${historyPortal ? 'h-full min-h-0' : ''}`}>
       <PanelHeader className="px-4 py-3">
-        <PanelTitle>Run History</PanelTitle>
-        {isLoadingRuns && (
-          <span className="text-xs text-muted-foreground">Loading...</span>
-        )}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <History size={16} className="text-muted-foreground" />
+            <PanelTitle>Run History</PanelTitle>
+          </div>
+          {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+        </div>
       </PanelHeader>
       {runHistory.length === 0 ? (
         <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
       ) : (
-        <div className="flex-1 min-h-0 overflow-auto divide-y divide-border">
-          {runHistory.map((run) => (
-            <button
-              key={run.id}
-              type="button"
-              onClick={() => handleSelectRun(run.id)}
-              className={`w-full text-left px-4 py-3 text-sm hover:bg-secondary/50 ${
-                run.id === activeRunId ? 'bg-secondary/60' : ''
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="font-medium">{run.name ?? run.id.slice(0, 8)}</div>
-                <div className="text-xs text-muted-foreground">{run.status}</div>
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {run.total_configs ? `${run.total_configs} configs` : 'Pending'}
-                {run.execution_time_ms ? ` - ${run.execution_time_ms}ms` : ''}
-              </div>
-            </button>
-          ))}
+        <div className="flex-1 min-h-0 space-y-3 overflow-auto px-4 pb-4">
+          {runHistory.map((run) => {
+            const progressValue = computeRunProgressValue(run)
+            const queueTiming = queueTimingByRunId.get(run.id)
+            const runSpeed =
+              run.status === 'running' || run.status === 'canceling'
+                ? estimateRunSpeed(run, statusClock)
+                : null
+            const runEtaMs =
+              run.eta_ms ??
+              (run.status === 'running' || run.status === 'canceling'
+                ? estimateRunningEtaMs(run, statusClock)
+                : queueTiming?.etaMs ?? null)
+            const canCancel = run.status === 'queued' || run.status === 'running' || run.status === 'canceling'
+            const canDelete = !canCancel
+
+            return (
+              <button
+                key={run.id}
+                type="button"
+                onClick={() => handleSelectRun(run.id)}
+                className={`w-full rounded-[22px] border px-4 py-4 text-left transition ${
+                  run.id === activeRunId
+                    ? 'border-primary/40 bg-[hsl(var(--surface-soft)/0.72)] shadow-[0_12px_30px_hsl(var(--shadow)/0.16)]'
+                    : 'border-border/70 bg-[hsl(var(--surface-soft)/0.38)] hover:border-primary/20 hover:bg-[hsl(var(--surface-soft)/0.55)]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {run.name ?? `Run ${run.id.slice(0, 8)}`}
+                    </div>
+                    <div className="mt-1 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                      {run.status}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {canCancel && (
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setActiveRunId(run.id)
+                          void handleCancel(run.id)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button
+                        variant="danger"
+                        size="xs"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setDeleteCandidate(run)
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-muted-foreground">
+                  <div className="flex items-start justify-between gap-3">
+                    <span>Pairs</span>
+                    <span className="text-right text-foreground">
+                      {formatListLabel(run.request_summary?.symbols, 'Not available')}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span>Timeframes</span>
+                    <span className="text-right text-foreground">
+                      {formatListLabel(run.request_summary?.timeframes, 'Not available')}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span>Date range</span>
+                    <span className="text-right text-foreground">
+                      {formatDateRangeLabel(run.request_summary?.range)}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span>Combinations</span>
+                    <span className="text-right text-foreground">
+                      {run.total_configs != null
+                        ? formatPresetCount(run.total_configs)
+                        : 'Estimating...'}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span>Runtime</span>
+                    <span className="text-right text-foreground">
+                      {formatDurationMs(run.execution_time_ms)}
+                    </span>
+                  </div>
+                </div>
+
+                {(run.status === 'queued' || run.status === 'running' || run.status === 'canceling') && (
+                  <div className="mt-3 space-y-2">
+                    {progressValue != null && (run.status === 'running' || run.status === 'canceling') && (
+                      <>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Progress</span>
+                          <span className="font-medium text-foreground">
+                            {(progressValue * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.9)]">
+                          <div
+                            className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))]"
+                            style={{ width: `${Math.max(0, Math.min(100, progressValue * 100))}%` }}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-2 text-xs text-muted-foreground">
+                      {run.status === 'queued' && (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Queue position</span>
+                            <span className="font-medium text-foreground">
+                              {run.queue_position ?? queueTiming?.position ?? '--'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Approx. start</span>
+                            <span className="font-medium text-foreground">
+                              {formatDurationMs(runEtaMs)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      {(run.status === 'running' || run.status === 'canceling') && (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Speed</span>
+                            <span className="font-medium text-foreground">
+                              {runSpeed ? `${formatSignedMetric(runSpeed, 1)} presets/s` : '--'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Approx. finish</span>
+                            <span className="font-medium text-foreground">
+                              {formatDurationMs(runEtaMs)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {run.status === 'completed' && run.result_summary && (
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        Max Profit
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">
+                        {formatSignedMetric(run.result_summary.net_profit, 2)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        Win Rate
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">
+                        {formatWinRate(run.result_summary.win_rate)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        Drawdown
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-foreground">
+                        {formatSignedMetric(run.result_summary.max_drawdown_pct, 2, '%')}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {run.error && (
+                  <div className="mt-3 rounded-xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+                    {run.error}
+                  </div>
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
     </Panel>
@@ -1726,8 +2143,8 @@ export default function GridOptimizer({
               Return %
             </div>
             <div className="mt-2 text-sm font-semibold text-foreground">
-              {typeof selectedResultView.total_return === 'number'
-                ? selectedResultView.total_return.toFixed(2)
+              {typeof selectedResultView.total_return_pct === 'number'
+                ? selectedResultView.total_return_pct.toFixed(2)
                 : '--'}
             </div>
           </div>
@@ -1736,8 +2153,8 @@ export default function GridOptimizer({
               Sharpe
             </div>
             <div className="mt-2 text-sm font-semibold text-foreground">
-              {typeof selectedResultView.sharpe === 'number'
-                ? selectedResultView.sharpe.toFixed(2)
+              {typeof selectedResultView.sharpe_ratio === 'number'
+                ? selectedResultView.sharpe_ratio.toFixed(2)
                 : '--'}
             </div>
           </div>
@@ -1757,7 +2174,7 @@ export default function GridOptimizer({
             </div>
             <div className="mt-2 text-sm font-semibold text-foreground">
               {typeof selectedResultView.win_rate === 'number'
-                ? `${selectedResultView.win_rate.toFixed(2)}%`
+                ? formatWinRate(selectedResultView.win_rate)
                 : '--'}
             </div>
           </div>
@@ -1846,7 +2263,7 @@ export default function GridOptimizer({
   const historyNode = historyPortal ? createPortal(historyPanel, historyPortal) : historyPanel
   const optimizerSpaceTopContributors = optimizerSpaceEstimate.topDimensions
     .map((item) => `${item.label}: ${formatPresetCount(item.count)}`)
-    .join(' • ')
+    .join(' | ')
   const isRunBlockedByPreflight =
     preparedOptimizerOverrides.invalidReasons.length > 0 || optimizerSpaceEstimate.exceedsBackendLimit
 
@@ -1879,11 +2296,47 @@ export default function GridOptimizer({
   ]
 
   const content = (
-      <Panel
-        className={`overflow-hidden flex flex-col ${
-        embedded ? 'h-full' : 'w-[90vw] max-w-5xl max-h-[90vh]'
-      }`}
+    <div
+      className={
+        embedded
+          ? `fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6 transition-opacity ${
+              isRunModalOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+            }`
+          : 'fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.7)]'
+      }
+      onClick={() => {
+        if (embedded) setIsRunModalOpen(false)
+      }}
     >
+      <div
+        className="w-[min(1100px,96vw)] max-h-[92vh]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Panel className="flex max-h-[92vh] flex-col overflow-hidden">
+          <PanelHeader className="border-b border-border/70 px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <PanelTitle>New Optimizer Run</PanelTitle>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Configure strategy, scope, parameter grid, and execution mode.
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (embedded) {
+                    setIsRunModalOpen(false)
+                  } else {
+                    _onClose?.()
+                  }
+                }}
+              >
+                <X size={16} />
+                Close
+              </Button>
+            </div>
+          </PanelHeader>
       <PanelContent className="flex-1 overflow-auto space-y-4">
         <Panel>
           <PanelContent className="space-y-2">
@@ -2495,7 +2948,7 @@ export default function GridOptimizer({
                   {isRunning ? 'Queued...' : 'Run Optimization'}
                 </Button>
                 {isRunning && (
-                  <Button onClick={handleCancel} variant="outline" size="md">
+                  <Button onClick={() => void handleCancel()} variant="outline" size="md">
                     Cancel
                   </Button>
                 )}
@@ -2673,17 +3126,155 @@ export default function GridOptimizer({
               </div>
             </div>
           </Modal>
-      </PanelContent>
-    </Panel>
+        </PanelContent>
+        </Panel>
+      </div>
+    </div>
   )
 
-  if (embedded) {
-    return <div className="h-full">{content}</div>
+  if (!embedded) {
+    return content
   }
 
   return (
-    <div className="fixed inset-0 bg-[hsl(var(--shadow)/0.7)] flex items-center justify-center z-50">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <Panel className="overflow-hidden">
+        <PanelContent className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Gauge size={16} />
+              Optimizer Control
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Create a new run in a modal, track queue/runtime status, and inspect completed results.
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" size="md" onClick={() => setIsRunModalOpen(true)}>
+              <Plus size={16} />
+              New Run
+            </Button>
+            {activeRunSummary && (activeRunSummary.status === 'queued' || activeRunSummary.status === 'running' || activeRunSummary.status === 'canceling') && (
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => void handleCancel(activeRunSummary.id)}
+              >
+                Cancel Active Run
+              </Button>
+            )}
+          </div>
+        </PanelContent>
+      </Panel>
+
+      <Panel className="overflow-hidden">
+        <PanelContent className="grid grid-cols-1 gap-3 p-4 md:grid-cols-4">
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Selected run
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {activeRunSummary?.name ?? 'No run selected'}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {activeRunSummary?.status ?? 'Choose a run from history'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              <Activity size={12} />
+              Progress
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {activeRunSummary ? `${((computeRunProgressValue(activeRunSummary) ?? 0) * 100).toFixed(1)}%` : '--'}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {activeRunSummary?.processed_configs != null && activeRunSummary?.total_configs != null
+                ? `${formatPresetCount(activeRunSummary.processed_configs)} / ${formatPresetCount(activeRunSummary.total_configs)} configs`
+                : 'No live metrics yet'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              <Zap size={12} />
+              Speed
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {activeRunSpeed ? `${formatSignedMetric(activeRunSpeed, 1)} presets/s` : '--'}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {activeRunSummary?.status === 'queued'
+                ? `Queue position ${activeRunQueuePosition ?? '--'}`
+                : 'Updated from processed configs'}
+            </div>
+          </div>
+          <div className="shell-panel-soft rounded-[18px] p-3">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              <Clock3 size={12} />
+              ETA
+            </div>
+            <div className="mt-2 text-sm font-semibold text-foreground">
+              {formatDurationMs(activeRunEtaMs)}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {activeRunSummary?.status === 'queued'
+                ? 'Approximate time until start'
+                : activeRunSummary?.status === 'running' || activeRunSummary?.status === 'canceling'
+                  ? 'Approximate time until finish'
+                  : 'Select a queued or running run'}
+            </div>
+          </div>
+        </PanelContent>
+      </Panel>
+
+      {(error || runError) && (
+        <div className="rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-[hsl(var(--tv-red))]">
+          {error ?? runError}
+        </div>
+      )}
+
       {content}
+
+      <Modal
+        open={deleteCandidate != null}
+        onClose={() => {
+          if (isDeletingRun) return
+          setDeleteCandidate(null)
+        }}
+        ariaLabel="Delete optimizer run"
+        panelClassName="w-[480px] max-w-[92vw] p-0 overflow-hidden"
+      >
+        <div className="flex flex-col">
+          <div className="border-b border-border/70 px-5 py-4">
+            <div className="text-base font-semibold text-foreground">Delete optimizer run</div>
+            <div className="mt-1 text-sm text-muted-foreground">
+              This removes the run from history. Active runs must be canceled first.
+            </div>
+          </div>
+          <div className="px-5 py-4 text-sm text-foreground">
+            Delete <strong>{deleteCandidate?.name ?? deleteCandidate?.id.slice(0, 8)}</strong>?
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 py-4">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setDeleteCandidate(null)}
+              disabled={isDeletingRun}
+            >
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => void handleDeleteRun()}
+              disabled={isDeletingRun}
+            >
+              <Trash2 size={14} />
+              {isDeletingRun ? 'Deleting...' : 'Delete'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
