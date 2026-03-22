@@ -211,6 +211,7 @@ type OptimizerSelectOption = string | number | boolean
 
 const BOOLEAN_INPUT_TYPES = new Set(['bool', 'boolean'])
 const NUMERIC_INPUT_TYPES = new Set(['int', 'integer', 'float', 'float64', 'number'])
+const BACKEND_USIZE_MAX = 18_446_744_073_709_551_615n
 
 const isBooleanInputType = (value: string) => BOOLEAN_INPUT_TYPES.has((value || '').toLowerCase())
 const isNumericInputType = (value: string) => NUMERIC_INPUT_TYPES.has((value || '').toLowerCase())
@@ -284,6 +285,21 @@ interface ReadonlyParamOverride {
 }
 
 type ParamOverride = NumericParamOverride | SelectParamOverride | ReadonlyParamOverride
+
+type OptimizerPreparedOverrides = {
+  overrides: Record<string, ParamRangeOverride>
+  enabled: Array<{ id: string; label: string; count: number }>
+  invalidReasons: string[]
+}
+
+type OptimizerSpaceEstimate = {
+  inputCombinations: bigint
+  marketSlots: bigint
+  totalConfigs: bigint
+  exceedsBackendLimit: boolean
+  isLarge: boolean
+  topDimensions: Array<{ id: string; label: string; count: number }>
+}
 
 type DateTimePickerProps = {
   value: string
@@ -616,12 +632,6 @@ const createDefaultOverride = (input: InputSchemaItem): ParamOverride => {
   }
 }
 
-const estimateSelectCount = (input: InputSchemaItem, override: SelectParamOverride) => {
-  if (override.options.length > 0) return override.options.length
-  if (isBooleanInputType(input.param_type)) return 1
-  return 0
-}
-
 const estimateNumericCount = (input: NumericParamOverride) => {
   if (!Number.isFinite(input.min) || !Number.isFinite(input.max) || !Number.isFinite(input.step)) return 0
   if (input.step <= 0) return 0
@@ -629,10 +639,102 @@ const estimateNumericCount = (input: NumericParamOverride) => {
   return Math.floor((input.max - input.min) / input.step) + 1
 }
 
-const formatPresetCount = (value: number) => {
+const formatLargeInteger = (value: bigint) => {
+  if (value === 0n) return '0'
+  const raw = value.toString()
+  if (raw.length <= 15) return new Intl.NumberFormat('en-US').format(Number(raw))
+  const exponent = raw.length - 1
+  const mantissaDigits = raw.slice(0, 4)
+  const decimal = mantissaDigits.slice(1).replace(/0+$/, '')
+  const mantissa = decimal ? `${mantissaDigits[0]}.${decimal}` : mantissaDigits[0]
+  return `${mantissa}e${exponent}`
+}
+
+const formatPresetCount = (value: number | bigint) => {
+  if (typeof value === 'bigint') return formatLargeInteger(value)
   if (!Number.isFinite(value)) return '--'
   if (value === 0) return '0'
   return new Intl.NumberFormat('en-US').format(Math.floor(value))
+}
+
+const buildOptimizerOverrides = (
+  inputSchema: InputSchemaItem[],
+  paramOverrides: Record<string, ParamOverride>
+): OptimizerPreparedOverrides => {
+  const overrides: Record<string, ParamRangeOverride> = {}
+  const enabled: Array<{ id: string; label: string; count: number }> = []
+  const invalidReasons: string[] = []
+  const inputById = new Map(inputSchema.map((input) => [input.id, input]))
+
+  for (const [id, override] of Object.entries(paramOverrides)) {
+    if (!override.enabled || override.kind === 'readonly') continue
+
+    const input = inputById.get(id)
+    const label = input?.title || id
+
+    if (override.kind === 'numeric') {
+      if (
+        !Number.isFinite(override.min) ||
+        !Number.isFinite(override.max) ||
+        !Number.isFinite(override.step)
+      ) {
+        invalidReasons.push(`${label}: enter finite min, max, and step values.`)
+        continue
+      }
+      if (override.step <= 0) {
+        invalidReasons.push(`${label}: step must be greater than 0.`)
+        continue
+      }
+      if (override.max < override.min) {
+        invalidReasons.push(`${label}: max must be greater than or equal to min.`)
+        continue
+      }
+      const count = estimateNumericCount(override)
+      if (count <= 0) {
+        invalidReasons.push(`${label}: the selected numeric range produces 0 presets.`)
+        continue
+      }
+      overrides[id] = { min: override.min, max: override.max, step: override.step }
+      enabled.push({ id, label, count })
+      continue
+    }
+
+    const selectedOptions =
+      override.options.length > 0
+        ? override.options
+        : input && isBooleanInputType(input.param_type)
+          ? [false]
+          : []
+
+    if (selectedOptions.length === 0) continue
+    overrides[id] = { options: selectedOptions }
+    enabled.push({ id, label, count: selectedOptions.length })
+  }
+
+  return { overrides, enabled, invalidReasons }
+}
+
+const buildOptimizerSpaceEstimate = (
+  enabled: Array<{ id: string; label: string; count: number }>,
+  symbolCount: number,
+  timeframeCount: number
+): OptimizerSpaceEstimate => {
+  const inputCombinations =
+    enabled.length === 0 ? 0n : enabled.reduce((total, item) => total * BigInt(item.count), 1n)
+  const marketSlots = BigInt(Math.max(0, symbolCount)) * BigInt(Math.max(0, timeframeCount))
+  const totalConfigs = inputCombinations * marketSlots
+  const topDimensions = [...enabled]
+    .sort((lhs, rhs) => rhs.count - lhs.count || lhs.label.localeCompare(rhs.label))
+    .slice(0, 8)
+
+  return {
+    inputCombinations,
+    marketSlots,
+    totalConfigs,
+    exceedsBackendLimit: totalConfigs > BACKEND_USIZE_MAX,
+    isLarge: totalConfigs >= 1_000_000n,
+    topDimensions,
+  }
 }
 
 export default function GridOptimizer({
@@ -877,33 +979,29 @@ export default function GridOptimizer({
     updateMenuPosition(sortMenuTriggerRef, setSortMenuStyle)
   }, [updateMenuPosition])
 
-  const estimatedPresetCount = useMemo(() => {
-    if (!selectedStrategy) return 0
-    let count = 1
+  const preparedOptimizerOverrides = useMemo(
+    () => buildOptimizerOverrides(inputSchema, paramOverrides),
+    [inputSchema, paramOverrides]
+  )
 
-    for (const input of inputSchema) {
-      const override = paramOverrides[input.id]
-      if (!override || !override.enabled || override.kind === 'readonly') continue
-
-      let paramCount = 0
-      if (override.kind === 'numeric') {
-        paramCount = estimateNumericCount(override)
-      } else if (override.kind === 'select') {
-        paramCount = estimateSelectCount(input, override)
-      }
-
-      if (paramCount <= 0) return 0
-      count *= paramCount
+  const optimizerSpaceEstimate = useMemo(() => {
+    if (!selectedStrategy) {
+      return buildOptimizerSpaceEstimate([], 0, 0)
     }
+    return buildOptimizerSpaceEstimate(
+      preparedOptimizerOverrides.enabled,
+      selectedSymbols.length,
+      selectedTimeframes.length
+    )
+  }, [
+    preparedOptimizerOverrides.enabled,
+    selectedStrategy,
+    selectedSymbols.length,
+    selectedTimeframes.length,
+  ])
 
-    return count
-  }, [inputSchema, paramOverrides, selectedStrategy])
-
-  const estimatedTotalJobs = useMemo(() => {
-    if (!selectedStrategy) return 0
-    if (estimatedPresetCount === 0) return 0
-    return estimatedPresetCount * Math.max(0, selectedSymbols.length) * Math.max(0, selectedTimeframes.length)
-  }, [estimatedPresetCount, selectedSymbols.length, selectedTimeframes.length, selectedStrategy])
+  const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
+  const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
 
   useEffect(() => {
     if (results.length === 0) {
@@ -1385,49 +1483,38 @@ export default function GridOptimizer({
       return
     }
 
-    const enabledParams = Object.entries(paramOverrides).filter(([id, o]) => {
-      if (!o.enabled || o.kind === 'readonly') return false
-      if (o.kind === 'select' && o.options.length === 0) {
-        const input = inputSchema.find((item) => item.id === id)
-        if (!input || !isBooleanInputType(input.param_type)) {
-          return false
-        }
-      }
-      return true
-    })
-    if (enabledParams.length === 0) {
+    if (preparedOptimizerOverrides.invalidReasons.length > 0) {
+      setError(preparedOptimizerOverrides.invalidReasons.join(' '))
+      return
+    }
+
+    if (preparedOptimizerOverrides.enabled.length === 0) {
       setError('Enable at least one parameter to optimize')
       return
     }
 
+    if (optimizerSpaceEstimate.exceedsBackendLimit) {
+      const topContributors = optimizerSpaceEstimate.topDimensions
+        .map((item) => `${item.id}=${formatPresetCount(item.count)}`)
+        .join(', ')
+      setError(
+        `Optimizer request is too large before launch: estimated ${formatPresetCount(
+          optimizerSpaceEstimate.inputCombinations
+        )} input combinations x ${formatPresetCount(
+          optimizerSpaceEstimate.marketSlots
+        )} symbol/timeframe slots = ${formatPresetCount(
+          optimizerSpaceEstimate.totalConfigs
+        )} total configs. Main contributors: ${topContributors}.`
+      )
+      return
+    }
+
     setIsRunning(true)
-      setError(null)
-      setResults([])
-      setRunError(null)
+    setError(null)
+    setResults([])
+    setRunError(null)
 
     try {
-      const overrides: Record<string, ParamRangeOverride> = {}
-      for (const [id, override] of Object.entries(paramOverrides)) {
-        if (!override.enabled) continue
-        if (override.kind === 'readonly') continue
-
-        if (override.kind === 'numeric') {
-          overrides[id] = { min: override.min, max: override.max, step: override.step }
-          continue
-        }
-
-        const selectedOptions = override.options
-        if (selectedOptions.length > 0) {
-          overrides[id] = { options: selectedOptions }
-        } else {
-          const input = inputSchema.find((item) => item.id === id)
-          const fallback = input && isBooleanInputType(input.param_type) ? [false] : []
-          if (fallback.length > 0) {
-            overrides[id] = { options: fallback }
-          }
-        }
-      }
-
       const from = parseDateInput(rangeFrom)
       const to = parseDateInput(rangeTo)
       const range = from && to ? { from, to } : undefined
@@ -1440,7 +1527,7 @@ export default function GridOptimizer({
         symbols: selectedSymbols,
         timeframes: selectedTimeframes,
         range,
-        param_overrides: overrides,
+        param_overrides: preparedOptimizerOverrides.overrides,
         top_k: topK,
         sort_by: sortBy,
         execution_mode: effectiveExecMode,
@@ -1757,6 +1844,11 @@ export default function GridOptimizer({
     resultsPanel && resultsPortal ? createPortal(resultsPanel, resultsPortal) : resultsPanel
   const detailNode = detailPortal ? createPortal(detailPanel, detailPortal) : detailPanel
   const historyNode = historyPortal ? createPortal(historyPanel, historyPortal) : historyPanel
+  const optimizerSpaceTopContributors = optimizerSpaceEstimate.topDimensions
+    .map((item) => `${item.label}: ${formatPresetCount(item.count)}`)
+    .join(' • ')
+  const isRunBlockedByPreflight =
+    preparedOptimizerOverrides.invalidReasons.length > 0 || optimizerSpaceEstimate.exceedsBackendLimit
 
   const scopeSummaryRows = [
     {
@@ -1769,7 +1861,7 @@ export default function GridOptimizer({
     },
     {
       label: 'Parameters',
-      value: `${Object.values(paramOverrides).filter((override) => override.enabled).length} active`,
+      value: `${preparedOptimizerOverrides.enabled.length} active`,
       description: `${formatPresetCount(estimatedPresetCount)} preset combinations`,
     },
     {
@@ -1884,6 +1976,99 @@ export default function GridOptimizer({
                 </div>
               ))}
             </div>
+          </PanelContent>
+        </Panel>
+
+        <Panel>
+          <PanelContent className="space-y-3">
+            <div>
+              <div className="text-sm font-semibold text-foreground">Optimization preflight</div>
+              <div className="text-xs text-muted-foreground">
+                Estimate the grid size before the backend queues the run.
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="shell-panel-soft rounded-[18px] p-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Input combinations
+                </div>
+                <div className="mt-2 text-base font-semibold text-foreground">
+                  {formatPresetCount(optimizerSpaceEstimate.inputCombinations)}
+                </div>
+              </div>
+              <div className="shell-panel-soft rounded-[18px] p-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Symbol/timeframe slots
+                </div>
+                <div className="mt-2 text-base font-semibold text-foreground">
+                  {formatPresetCount(optimizerSpaceEstimate.marketSlots)}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {selectedSymbols.length} symbols x {selectedTimeframes.length} timeframes
+                </div>
+              </div>
+              <div className="shell-panel-soft rounded-[18px] p-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Estimated total configs
+                </div>
+                <div className="mt-2 text-base font-semibold text-foreground">
+                  {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
+                </div>
+              </div>
+            </div>
+
+            {!selectedStrategy ? (
+              <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
+                Select a saved strategy to compute the optimizer preflight.
+              </div>
+            ) : preparedOptimizerOverrides.invalidReasons.length > 0 ? (
+              <div className="rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+                <div className="font-semibold">Fix invalid parameter ranges before launch</div>
+                <ul className="mt-2 space-y-1">
+                  {preparedOptimizerOverrides.invalidReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : preparedOptimizerOverrides.enabled.length === 0 ? (
+              <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
+                Enable at least one parameter to generate optimization presets.
+              </div>
+            ) : optimizerSpaceEstimate.exceedsBackendLimit ? (
+              <div className="rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+                <div className="font-semibold">
+                  This run will be rejected before start because the grid is too large
+                </div>
+                <div className="mt-1">
+                  Estimated {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} input
+                  combinations x {formatPresetCount(optimizerSpaceEstimate.marketSlots)} market
+                  slots = {formatPresetCount(optimizerSpaceEstimate.totalConfigs)} total configs.
+                </div>
+                {optimizerSpaceTopContributors && (
+                  <div className="mt-2 text-[hsl(var(--tv-red))]">
+                    Main contributors: {optimizerSpaceTopContributors}
+                  </div>
+                )}
+              </div>
+            ) : optimizerSpaceEstimate.isLarge ? (
+              <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2 text-xs text-muted-foreground">
+                <div className="font-semibold text-foreground">Large but valid grid</div>
+                <div className="mt-1">
+                  The backend should accept this run, but the search space is already large and can
+                  take noticeable time.
+                </div>
+                {optimizerSpaceTopContributors && (
+                  <div className="mt-2">Main contributors: {optimizerSpaceTopContributors}</div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
+                {optimizerSpaceTopContributors
+                  ? `Main contributors: ${optimizerSpaceTopContributors}`
+                  : 'The current grid size is small enough to queue normally.'}
+              </div>
+            )}
           </PanelContent>
         </Panel>
 
@@ -2301,7 +2486,7 @@ export default function GridOptimizer({
                 )}
                 <Button
                   onClick={handleRun}
-                  disabled={isRunning || !selectedStrategy}
+                  disabled={isRunning || !selectedStrategy || isRunBlockedByPreflight}
                   variant="primary"
                   size="md"
                   className="flex-1 min-h-[44px]"

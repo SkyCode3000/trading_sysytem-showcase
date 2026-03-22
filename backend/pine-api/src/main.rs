@@ -7,6 +7,7 @@ use axum::{
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
+use std::ffi::OsString;
 
 mod auth;
 mod bot_manager;
@@ -34,8 +35,80 @@ use logging::{init_logging, LogConfig};
 use metrics::{init_metrics, metrics_handler, metrics_middleware};
 use state::AppState;
 
+const BIN_NAME: &str = env!("CARGO_PKG_NAME");
+const BIN_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+enum CliAction {
+    Run,
+    ExitSuccess,
+    ExitFailure(i32),
+}
+
+fn print_usage() {
+    println!(
+        "\
+{BIN_NAME} {BIN_VERSION}
+Pine Terminal HTTP API server
+
+Usage:
+  {BIN_NAME} [OPTIONS]
+
+Options:
+  -h, --help       Print help and exit
+  -V, --version    Print version and exit"
+    );
+}
+
+fn print_usage_error() {
+    eprintln!(
+        "\
+{BIN_NAME} {BIN_VERSION}
+Pine Terminal HTTP API server
+
+Usage:
+  {BIN_NAME} [OPTIONS]
+
+Options:
+  -h, --help       Print help and exit
+  -V, --version    Print version and exit"
+    );
+}
+
+fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
+    let mut unexpected = Vec::new();
+
+    for arg in args.into_iter().skip(1) {
+        match arg.to_string_lossy().as_ref() {
+            "-h" | "--help" => {
+                print_usage();
+                return CliAction::ExitSuccess;
+            }
+            "-V" | "--version" => {
+                println!("{BIN_NAME} {BIN_VERSION}");
+                return CliAction::ExitSuccess;
+            }
+            other => unexpected.push(other.to_owned()),
+        }
+    }
+
+    if unexpected.is_empty() {
+        CliAction::Run
+    } else {
+        eprintln!("Unexpected argument(s): {}", unexpected.join(", "));
+        eprintln!();
+        print_usage_error();
+        CliAction::ExitFailure(2)
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    match handle_cli_args(std::env::args_os()) {
+        CliAction::Run => {}
+        CliAction::ExitSuccess => return Ok(()),
+        CliAction::ExitFailure(code) => std::process::exit(code),
+    }
+
     // Load configuration
     let config = AppConfig::from_env();
 
