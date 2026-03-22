@@ -30,11 +30,103 @@ const SORT_OPTIONS = [
   { value: 'min_drawdown', label: 'Min Drawdown' },
 ]
 
-const EXEC_MODES = [
+const BASE_EXEC_MODES = [
   { value: 'cpu' as const, label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
-  { value: 'hybrid' as const, label: 'Hybrid (GPU+CPU)', description: 'GPU indicators + CPU strategy', disabled: true },
-  { value: 'gpu' as const, label: 'Full GPU', description: 'Only for SMA crossover strategies', disabled: true },
+  { value: 'hybrid' as const, label: 'Hybrid (GPU+CPU)', description: 'Not implemented in the optimizer backend yet', disabled: true },
+  { value: 'gpu' as const, label: 'Full GPU', description: 'Runs optimizer calculations on CUDA when the strategy is compatible', disabled: false },
 ]
+
+type GpuModeStatus = {
+  disabled: boolean
+  summary: string
+  details: string[]
+}
+
+const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
+  const rawReason = reason?.trim()
+  if (!rawReason) {
+    return {
+      disabled: true,
+      summary: 'CUDA compatibility has not been checked yet',
+      details: [
+        'The optimizer has not received a compatibility result from the backend yet.',
+      ],
+    }
+  }
+
+  const normalized = rawReason.toLowerCase()
+  if (normalized.includes('gpu adapter not available')) {
+    return {
+      disabled: true,
+      summary: 'CUDA is unavailable on the backend host',
+      details: [
+        'The backend did not detect a usable NVIDIA CUDA device for optimizer execution.',
+        'This is an environment issue, not a problem in the strategy code.',
+        `Backend reason: ${rawReason}`,
+      ],
+    }
+  }
+
+  if (
+    normalized.includes('supports strategy backtests only') ||
+    normalized.includes('strategy kernels only') ||
+    normalized.includes('requires strategy() metadata')
+  ) {
+    return {
+      disabled: true,
+      summary: 'Only Pine strategies can run on CUDA',
+      details: [
+        'The current script is not recognized as a valid strategy for the CUDA optimizer path.',
+        'GPU optimization requires a script with `strategy(...)` metadata and actual strategy execution logic.',
+        `Backend reason: ${rawReason}`,
+      ],
+    }
+  }
+
+  if (normalized.includes('strategy is not supported by the universal cuda vm runtime')) {
+    return {
+      disabled: true,
+      summary: 'This strategy uses constructs not supported by the current CUDA runtime',
+      details: [
+        'The strategy compiles, but the universal CUDA VM cannot build a valid GPU kernel for it.',
+        'In practice this usually means the code contains language features or runtime behavior that are still unsupported on the GPU path.',
+        'The optimizer will continue to work on CPU, but this strategy cannot currently be calculated on CUDA.',
+        `Backend reason: ${rawReason}`,
+      ],
+    }
+  }
+
+  if (normalized.includes('failed to build universal cuda vm kernel')) {
+    return {
+      disabled: true,
+      summary: 'The backend failed to build a CUDA kernel for this strategy',
+      details: [
+        'The strategy reached the GPU compilation stage, but kernel generation failed.',
+        'This usually means an unsupported operation or an internal limitation in the current CUDA backend.',
+        `Backend reason: ${rawReason}`,
+      ],
+    }
+  }
+
+  if (normalized.includes('checking cuda compatibility')) {
+    return {
+      disabled: true,
+      summary: 'Checking CUDA compatibility...',
+      details: [
+        'The frontend is compiling the strategy and asking the backend whether this code can run on the CUDA optimizer path.',
+      ],
+    }
+  }
+
+  return {
+    disabled: true,
+    summary: 'CUDA optimization is unavailable for this strategy',
+    details: [
+      'The backend rejected this strategy for the current GPU execution path.',
+      `Backend reason: ${rawReason}`,
+    ],
+  }
+}
 
 const toLocalDateInput = (timestamp: number) => {
   const date = new Date(timestamp)
@@ -611,6 +703,13 @@ export default function GridOptimizer({
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null)
+  const [gpuModeStatus, setGpuModeStatus] = useState<GpuModeStatus>({
+    disabled: true,
+    summary: 'Select a strategy to check CUDA compatibility',
+    details: [
+      'GPU compatibility is checked only after a strategy is selected and compiled.',
+    ],
+  })
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const lastDetailRunIdRef = useRef<string | null>(null)
@@ -657,6 +756,19 @@ export default function GridOptimizer({
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
     [strategies, selectedStrategyId]
+  )
+  const execModes = useMemo(
+    () =>
+      BASE_EXEC_MODES.map((mode) =>
+        mode.value === 'gpu'
+          ? {
+              ...mode,
+              disabled: gpuModeStatus.disabled,
+              description: gpuModeStatus.summary,
+            }
+          : mode
+      ),
+    [gpuModeStatus]
   )
   const selectedResult = useMemo(() => {
     if (results.length === 0) return null
@@ -943,6 +1055,75 @@ export default function GridOptimizer({
   useEffect(() => {
     loadInputs()
   }, [loadInputs])
+
+  useEffect(() => {
+    let cancelled = false
+
+    if (!selectedStrategy) {
+      setGpuModeStatus({
+        disabled: true,
+        summary: 'Select a strategy to check CUDA compatibility',
+        details: [
+          'GPU compatibility is checked only after a strategy is selected and compiled.',
+        ],
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setGpuModeStatus({
+      disabled: true,
+      summary: 'Checking CUDA compatibility...',
+      details: [
+        'The frontend is compiling the selected strategy and requesting CUDA compatibility from the backend.',
+      ],
+    })
+
+    ;(async () => {
+      try {
+        const compileResponse = await api.compile(selectedStrategy.code)
+        if (cancelled) return
+
+        const compat = await api.engineCompat(compileResponse.ir_id, 'gpu')
+        if (cancelled) return
+
+        if (compat.supported) {
+          setGpuModeStatus({
+            disabled: false,
+            summary: 'Runs optimizer calculations on CUDA',
+            details: [
+              'The backend confirmed that this strategy is compatible with the current CUDA optimizer path.',
+            ],
+          })
+          return
+        }
+
+        setGpuModeStatus(buildGpuModeStatus(compat.reason))
+      } catch (err) {
+        if (cancelled) return
+        setGpuModeStatus({
+          disabled: true,
+          summary: 'CUDA compatibility check failed',
+          details: [
+            err instanceof Error
+              ? `The frontend could not complete the compatibility request: ${err.message}`
+              : 'The frontend could not complete the compatibility request.',
+          ],
+        })
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedStrategy])
+
+  useEffect(() => {
+    if (execMode === 'gpu' && gpuModeStatus.disabled) {
+      setExecMode('cpu')
+    }
+  }, [execMode, gpuModeStatus.disabled])
 
   useEffect(() => {
     loadRuns()
@@ -1252,7 +1433,7 @@ export default function GridOptimizer({
       const range = from && to ? { from, to } : undefined
 
       const effectiveExecMode =
-        EXEC_MODES.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
+        execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
       const response = await api.optimizerRun({
         code: selectedStrategy.code,
@@ -1986,10 +2167,10 @@ export default function GridOptimizer({
                     ref={modeMenuTriggerRef}
                     onClick={() => setModeMenuOpen((prev) => !prev)}
                     className="flex h-9 min-w-[170px] items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
-                    title={EXEC_MODES.find((m) => m.value === execMode)?.description}
+                    title={execModes.find((m) => m.value === execMode)?.description}
                     aria-expanded={modeMenuOpen}
                   >
-                    <span>{EXEC_MODES.find((m) => m.value === execMode)?.label ?? 'Mode'}</span>
+                    <span>{execModes.find((m) => m.value === execMode)?.label ?? 'Mode'}</span>
                     <ChevronDown size={16} className="text-muted-foreground" />
                   </button>
                   {modeMenuOpen &&
@@ -2007,7 +2188,7 @@ export default function GridOptimizer({
                         className="shell-panel rounded-[20px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl"
                       >
                         <div className="max-h-60 overflow-auto py-1">
-                          {EXEC_MODES.map((mode) => (
+                          {execModes.map((mode) => (
                             <button
                               key={mode.value}
                               type="button"
@@ -2023,7 +2204,10 @@ export default function GridOptimizer({
                                   : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
                               } ${mode.disabled ? 'text-muted-foreground/55 cursor-not-allowed' : ''}`}
                             >
-                              {mode.label}
+                              <div className="font-medium">{mode.label}</div>
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                {mode.description}
+                              </div>
                             </button>
                           ))}
                         </div>
@@ -2032,6 +2216,21 @@ export default function GridOptimizer({
                     )}
                 </div>
               </div>
+              {gpuModeStatus.disabled && (
+                <div className="w-full rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2">
+                  <div className="text-xs font-semibold text-foreground">
+                    Why GPU optimization is disabled
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {gpuModeStatus.summary}
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    {gpuModeStatus.details.map((detail, index) => (
+                      <li key={`${index}-${detail}`}>{detail}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <label className="text-sm font-semibold">Top K:</label>
                 <Input
