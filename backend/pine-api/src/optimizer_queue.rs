@@ -98,7 +98,10 @@ impl OptimizerQueue {
 
     pub async fn queue_position(&self, run_id: Uuid) -> Option<usize> {
         let pending = self.pending_order.lock().await;
-        pending.iter().position(|value| *value == run_id).map(|index| index + 1)
+        pending
+            .iter()
+            .position(|value| *value == run_id)
+            .map(|index| index + 1)
     }
 
     pub async fn active_run_id(&self) -> Option<Uuid> {

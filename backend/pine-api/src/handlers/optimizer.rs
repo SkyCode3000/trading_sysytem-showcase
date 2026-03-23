@@ -132,7 +132,9 @@ fn estimate_running_eta_ms(
     if processed > 0 && total > processed {
         let elapsed_ms = (Utc::now() - started_at).num_milliseconds().max(1);
         let remaining = total - processed;
-        return Some(((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64);
+        return Some(
+            ((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64,
+        );
     }
     fallback_ms
 }
@@ -172,7 +174,9 @@ async fn build_run_timing(
                 Some(0)
             } else {
                 match (active_remaining, average_completed_ms) {
-                    (Some(active_eta), Some(avg)) => Some(active_eta + avg.saturating_mul(pending_before)),
+                    (Some(active_eta), Some(avg)) => {
+                        Some(active_eta + avg.saturating_mul(pending_before))
+                    }
                     (Some(active_eta), None) if pending_before == 0 => Some(active_eta),
                     (None, Some(avg)) => Some(avg.saturating_mul(pending_before)),
                     _ => None,
@@ -295,28 +299,29 @@ pub async fn optimizer_list(
     };
     let mut summaries = Vec::with_capacity(runs.len());
     for run in runs {
-            let timing = build_run_timing(&state, &run, average_completed_ms, active_run.as_ref()).await;
-            let request_summary = summarize_request(&run.request);
-            let result_summary = summarize_result(&run.result);
-            summaries.push(OptimizeRunSummary {
-                id: run.id.to_string(),
-                name: run.name,
-                status: run.status,
-                request_summary,
-                result_summary,
-                error: run.error,
-                queue_position: timing.queue_position,
-                eta_ms: timing.eta_ms,
-                total_configs: run.total_configs,
-                processed_configs: run.processed_configs,
-                progress: run.progress,
-                execution_time_ms: run.execution_time_ms,
-                created_at: run.created_at.timestamp_millis(),
-                queued_at: run.queued_at.timestamp_millis(),
-                started_at: run.started_at.map(|value| value.timestamp_millis()),
-                finished_at: run.finished_at.map(|value| value.timestamp_millis()),
-            });
-        }
+        let timing =
+            build_run_timing(&state, &run, average_completed_ms, active_run.as_ref()).await;
+        let request_summary = summarize_request(&run.request);
+        let result_summary = summarize_result(&run.result);
+        summaries.push(OptimizeRunSummary {
+            id: run.id.to_string(),
+            name: run.name,
+            status: run.status,
+            request_summary,
+            result_summary,
+            error: run.error,
+            queue_position: timing.queue_position,
+            eta_ms: timing.eta_ms,
+            total_configs: run.total_configs,
+            processed_configs: run.processed_configs,
+            progress: run.progress,
+            execution_time_ms: run.execution_time_ms,
+            created_at: run.created_at.timestamp_millis(),
+            queued_at: run.queued_at.timestamp_millis(),
+            started_at: run.started_at.map(|value| value.timestamp_millis()),
+            finished_at: run.finished_at.map(|value| value.timestamp_millis()),
+        });
+    }
 
     Ok(Json(OptimizeRunsResponse { runs: summaries }))
 }
@@ -517,7 +522,11 @@ pub async fn optimizer_delete(
         state.optimizer_queue().forget(run_id).await;
     }
     let is_active = state.optimizer_queue().active_run_id().await == Some(run_id);
-    let is_pending = state.optimizer_queue().queue_position(run_id).await.is_some();
+    let is_pending = state
+        .optimizer_queue()
+        .queue_position(run_id)
+        .await
+        .is_some();
     if is_active || is_pending {
         return Err(error_response_with_code(
             StatusCode::CONFLICT,

@@ -41,11 +41,10 @@ impl AiChatRequest {
     }
 }
 
-pub(crate) fn parse_and_validate_ai_request(
-    payload: Value,
-) -> Result<AiChatRequest, String> {
-    let req: AiChatRequest = serde_json::from_value(payload)
-        .map_err(|err| format!("Invalid request: {err}"))?;
-    req.validate_basic().map_err(|message| message.to_string())?;
+pub(crate) fn parse_and_validate_ai_request(payload: Value) -> Result<AiChatRequest, String> {
+    let req: AiChatRequest =
+        serde_json::from_value(payload).map_err(|err| format!("Invalid request: {err}"))?;
+    req.validate_basic()
+        .map_err(|message| message.to_string())?;
     Ok(req)
 }

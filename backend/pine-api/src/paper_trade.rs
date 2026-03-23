@@ -487,7 +487,10 @@ impl PaperTradeService {
                 let Some(last_price) = state.last_prices.get(symbol).copied() else {
                     return qty;
                 };
-                let Some(balance) = state.accounts.get(account_id).map(|account| account.balance)
+                let Some(balance) = state
+                    .accounts
+                    .get(account_id)
+                    .map(|account| account.balance)
                 else {
                     return qty;
                 };
@@ -963,8 +966,7 @@ impl PaperTradeService {
                     order.avg_fill_price = Some(new_avg);
                     if new_filled + 1e-12 >= order.qty {
                         order.status = PaperOrderStatus::Filled;
-                    } else if order.time_in_force == PaperTimeInForce::Ioc
-                    {
+                    } else if order.time_in_force == PaperTimeInForce::Ioc {
                         order.status = PaperOrderStatus::Canceled;
                     } else {
                         order.status = PaperOrderStatus::PartiallyFilled;

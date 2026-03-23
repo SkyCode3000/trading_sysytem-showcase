@@ -13,6 +13,8 @@ import GridOptimizerRunModal from './gridOptimizer/GridOptimizerRunModal'
 import DateTimePicker from './gridOptimizer/DateTimePicker'
 import useGridOptimizerController from './gridOptimizer/useGridOptimizerController'
 import useGridOptimizerSelectionMenus from './gridOptimizer/useGridOptimizerSelectionMenus'
+import StrategyCompileStatusPanel from './strategyCompile/StrategyCompileStatusPanel'
+import useStrategyCompileStatus from './strategyCompile/useStrategyCompileStatus'
 import {
   SORT_OPTIONS,
   buildSelectOptions,
@@ -86,6 +88,7 @@ export default function GridOptimizer({
     strategies,
     currentStrategy,
   })
+  const compileStatus = useStrategyCompileStatus(selection.selectedStrategy)
 
   const controller = useGridOptimizerController({
     selectedStrategy: selection.selectedStrategy,
@@ -102,6 +105,9 @@ export default function GridOptimizer({
     setIsRunModalOpen: selection.setIsRunModalOpen,
     optimizerRuns,
     lastOptimizerUpdate,
+    strategyCompileStatus: compileStatus.status,
+    isStrategyCompileLoading: compileStatus.isLoading,
+    strategyCompileError: compileStatus.error,
   })
 
   const scopeSummaryRows = useMemo(
@@ -329,6 +335,13 @@ export default function GridOptimizer({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
+      <StrategyCompileStatusPanel
+        title="Strategy Compile Pipeline"
+        status={compileStatus.status}
+        artifacts={compileStatus.artifacts}
+        isLoading={compileStatus.isLoading}
+        error={compileStatus.error}
+      />
       <GridOptimizerEmbeddedSummary
         activeRunSummary={controller.activeRunSummary}
         activeRunSpeed={controller.activeRunSpeed}

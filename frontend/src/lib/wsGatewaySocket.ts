@@ -1,6 +1,11 @@
 import type { BarData, RealtimeDelta, RealtimeSnapshot } from './api'
 import { API_BASE_URL } from './api'
-import type { AppEventsHandlers, BotUpdateEvent, OptimizerUpdateEvent } from './appEventsSocket'
+import type {
+  AppEventsHandlers,
+  BotUpdateEvent,
+  OptimizerUpdateEvent,
+  StrategyCompileUpdateEvent,
+} from './appEventsSocket'
 import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
 
 type WsEnvelope = {
@@ -427,6 +432,16 @@ export class WsGatewaySocketClient {
       const event: OptimizerUpdateEvent = {
         ...(payloadObj as Omit<OptimizerUpdateEvent, 'type'>),
         type: 'optimizer_update',
+        ...meta,
+      }
+      this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (envelope.type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
+      const event: StrategyCompileUpdateEvent = {
+        ...(payloadObj as Omit<StrategyCompileUpdateEvent, 'type'>),
+        type: 'strategy_compile_update',
         ...meta,
       }
       this.appEvents?.handlers.onEvent(event)

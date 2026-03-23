@@ -255,11 +255,7 @@ impl OptimizerRepository {
         .await
     }
 
-    pub async fn delete_run(
-        &self,
-        user_id: Uuid,
-        run_id: Uuid,
-    ) -> Result<bool, sqlx::Error> {
+    pub async fn delete_run(&self, user_id: Uuid, run_id: Uuid) -> Result<bool, sqlx::Error> {
         let result = sqlx::query(
             r#"
             DELETE FROM optimizer_runs

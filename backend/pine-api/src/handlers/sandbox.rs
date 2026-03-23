@@ -1,16 +1,12 @@
 //! Sandbox execution handlers — Python script runner, web fetch, web search
 
-use axum::{
-    extract::State,
-    http::StatusCode,
-    Json,
-};
+use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
 use crate::auth::AuthUser;
-use crate::handlers::common::{error_response, ErrorResponse};
 use crate::error::ApiError;
+use crate::handlers::common::{error_response, ErrorResponse};
 use crate::state::AppState;
 
 const MAX_TIMEOUT_SECS: u64 = 60;
@@ -168,16 +164,24 @@ pub async fn execute_python(code: &str, timeout_secs: u64) -> RunPythonResponse 
     let sandbox_dir = std::env::temp_dir().join("pine_sandbox").join(&run_id);
     if tokio::fs::create_dir_all(&sandbox_dir).await.is_err() {
         return RunPythonResponse {
-            stdout: String::new(), stderr: String::new(), exit_code: None,
-            images: vec![], tables: vec![], error: Some("Failed to create sandbox dir".into()),
+            stdout: String::new(),
+            stderr: String::new(),
+            exit_code: None,
+            images: vec![],
+            tables: vec![],
+            error: Some("Failed to create sandbox dir".into()),
         };
     }
     let full_code = format!("{}\n{}\n{}", PYTHON_PREAMBLE, code, PYTHON_EPILOGUE);
     let script_path = sandbox_dir.join("script.py");
     if tokio::fs::write(&script_path, &full_code).await.is_err() {
         return RunPythonResponse {
-            stdout: String::new(), stderr: String::new(), exit_code: None,
-            images: vec![], tables: vec![], error: Some("Failed to write script".into()),
+            stdout: String::new(),
+            stderr: String::new(),
+            exit_code: None,
+            images: vec![],
+            tables: vec![],
+            error: Some("Failed to write script".into()),
         };
     }
     let python_cmd = find_python().await;
@@ -188,9 +192,12 @@ pub async fn execute_python(code: &str, timeout_secs: u64) -> RunPythonResponse 
             .env("_SANDBOX_DIR", sandbox_dir.to_str().unwrap_or("."))
             .env("PYTHONIOENCODING", "utf-8")
             .output(),
-    ).await;
+    )
+    .await;
     let cleanup_dir = sandbox_dir.clone();
-    tokio::spawn(async move { let _ = tokio::fs::remove_dir_all(cleanup_dir).await; });
+    tokio::spawn(async move {
+        let _ = tokio::fs::remove_dir_all(cleanup_dir).await;
+    });
     match result {
         Ok(Ok(output)) => {
             let raw_stdout = String::from_utf8_lossy(&output.stdout);
@@ -200,17 +207,25 @@ pub async fn execute_python(code: &str, timeout_secs: u64) -> RunPythonResponse 
                 stdout: truncate_str(&stdout, MAX_OUTPUT_BYTES),
                 stderr: truncate_str(&stderr.to_string(), MAX_OUTPUT_BYTES),
                 exit_code: output.status.code(),
-                images, tables, error: None,
+                images,
+                tables,
+                error: None,
             }
         }
         Ok(Err(e)) => RunPythonResponse {
-            stdout: String::new(), stderr: String::new(), exit_code: None,
-            images: vec![], tables: vec![],
+            stdout: String::new(),
+            stderr: String::new(),
+            exit_code: None,
+            images: vec![],
+            tables: vec![],
             error: Some(format!("Failed to execute Python: {e}")),
         },
         Err(_) => RunPythonResponse {
-            stdout: String::new(), stderr: format!("Timed out after {timeout}s"),
-            exit_code: None, images: vec![], tables: vec![],
+            stdout: String::new(),
+            stderr: format!("Timed out after {timeout}s"),
+            exit_code: None,
+            images: vec![],
+            tables: vec![],
             error: Some(format!("Execution timed out after {timeout}s")),
         },
     }
@@ -299,16 +314,37 @@ pub async fn execute_web_fetch(url: &str, max_bytes: Option<usize>) -> WebFetchR
         .build()
     {
         Ok(c) => c,
-        Err(e) => return WebFetchResponse { content: String::new(), status: 0, content_type: None, error: Some(e.to_string()) },
+        Err(e) => {
+            return WebFetchResponse {
+                content: String::new(),
+                status: 0,
+                content_type: None,
+                error: Some(e.to_string()),
+            }
+        }
     };
     match client.get(url).send().await {
         Ok(resp) => {
             let status = resp.status().as_u16();
-            let ct = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).map(String::from);
+            let ct = resp
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok())
+                .map(String::from);
             let body = resp.text().await.unwrap_or_default();
-            WebFetchResponse { content: truncate_str(&body, max), status, content_type: ct, error: None }
+            WebFetchResponse {
+                content: truncate_str(&body, max),
+                status,
+                content_type: ct,
+                error: None,
+            }
         }
-        Err(e) => WebFetchResponse { content: String::new(), status: 0, content_type: None, error: Some(format!("Fetch failed: {e}")) },
+        Err(e) => WebFetchResponse {
+            content: String::new(),
+            status: 0,
+            content_type: None,
+            error: Some(format!("Fetch failed: {e}")),
+        },
     }
 }
 
@@ -374,13 +410,17 @@ pub async fn execute_web_search(query: &str, num_results: usize) -> WebSearchRes
     }
 
     if results.is_empty() {
-        let html_url = format!("https://html.duckduckgo.com/html/?q={}", urlencoding::encode(query));
+        let html_url = format!(
+            "https://html.duckduckgo.com/html/?q={}",
+            urlencoding::encode(query)
+        );
         if let Ok(resp) = client
             .get(&html_url)
             .header("Accept", "text/html,application/xhtml+xml")
             .header("Accept-Language", "en-US,en;q=0.9,ru;q=0.8")
             .header("Referer", "https://duckduckgo.com/")
-            .send().await
+            .send()
+            .await
         {
             if resp.status().is_success() {
                 if let Ok(html) = resp.text().await {
@@ -396,7 +436,10 @@ pub async fn execute_web_search(query: &str, num_results: usize) -> WebSearchRes
             error: Some(format!("Search returned no results for: {query}. Try using run_python with requests to fetch data directly from an API.")),
         }
     } else {
-        WebSearchResponse { results, error: None }
+        WebSearchResponse {
+            results,
+            error: None,
+        }
     }
 }
 
@@ -413,10 +456,17 @@ fn parse_ddg_json(json: &serde_json::Value, max: usize) -> Vec<SearchResult> {
 
     // Abstract (instant answer)
     if let (Some(text), Some(url)) = (
-        json.get("Abstract").and_then(|v| v.as_str()).filter(|s| !s.is_empty()),
-        json.get("AbstractURL").and_then(|v| v.as_str()).filter(|s| !s.is_empty()),
+        json.get("Abstract")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty()),
+        json.get("AbstractURL")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty()),
     ) {
-        let title = json.get("Heading").and_then(|v| v.as_str()).unwrap_or("Result");
+        let title = json
+            .get("Heading")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Result");
         results.push(SearchResult {
             title: title.to_string(),
             url: url.to_string(),
@@ -427,8 +477,14 @@ fn parse_ddg_json(json: &serde_json::Value, max: usize) -> Vec<SearchResult> {
     // RelatedTopics
     if let Some(topics) = json.get("RelatedTopics").and_then(|v| v.as_array()) {
         for topic in topics.iter().take(max.saturating_sub(results.len())) {
-            let text = topic.get("Text").and_then(|v| v.as_str()).unwrap_or_default();
-            let url = topic.get("FirstURL").and_then(|v| v.as_str()).unwrap_or_default();
+            let text = topic
+                .get("Text")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            let url = topic
+                .get("FirstURL")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
             if !text.is_empty() && !url.is_empty() {
                 let (title, snippet) = if let Some(pos) = text.find(" - ") {
                     (&text[..pos], &text[pos + 3..])
@@ -456,18 +512,24 @@ fn parse_ddg_results(html: &str, max: usize) -> Vec<SearchResult> {
     while results.len() < max {
         // Find next occurrence of result__a class
         let marker = "result__a";
-        let Some(m_off) = html[pos..].find(marker) else { break };
+        let Some(m_off) = html[pos..].find(marker) else {
+            break;
+        };
         let abs_m = pos + m_off;
 
         // Walk back to find the opening < of this <a tag
         let tag_open = match html[..abs_m].rfind('<') {
             Some(i) => i,
-            None => { pos = abs_m + marker.len(); continue; }
+            None => {
+                pos = abs_m + marker.len();
+                continue;
+            }
         };
 
         // Find the closing > of this opening tag
         let Some(tag_close_off) = html[abs_m..].find('>') else {
-            pos = abs_m + marker.len(); continue;
+            pos = abs_m + marker.len();
+            continue;
         };
         let tag_close = abs_m + tag_close_off;
         let tag_text = &html[tag_open..=tag_close];
@@ -475,29 +537,39 @@ fn parse_ddg_results(html: &str, max: usize) -> Vec<SearchResult> {
         // Extract href from the tag
         let href = if let Some(href_pos) = tag_text.find("href=\"") {
             let start = href_pos + 6;
-            let end = tag_text[start..].find('"').map(|i| start + i).unwrap_or(start);
+            let end = tag_text[start..]
+                .find('"')
+                .map(|i| start + i)
+                .unwrap_or(start);
             let raw = &tag_text[start..end];
             // Skip internal DDG navigation links
             if raw == "/html/" || raw == "/" || raw.starts_with("/html/?") {
-                pos = tag_close + 1; continue;
+                pos = tag_close + 1;
+                continue;
             }
             decode_ddg_url(raw)
         } else {
-            pos = tag_close + 1; continue;
+            pos = tag_close + 1;
+            continue;
         };
 
         // Skip non-http URLs
         if !href.starts_with("http") {
-            pos = tag_close + 1; continue;
+            pos = tag_close + 1;
+            continue;
         }
 
         // Title is between > and </a>
         let title_start = tag_close + 1;
-        let title_end = html[title_start..].find("</a>").map(|i| title_start + i).unwrap_or(title_start);
+        let title_end = html[title_start..]
+            .find("</a>")
+            .map(|i| title_start + i)
+            .unwrap_or(title_start);
         let title = html_decode(&strip_html_tags(&html[title_start..title_end]));
 
         if title.is_empty() {
-            pos = title_end + 1; continue;
+            pos = title_end + 1;
+            continue;
         }
 
         // Snippet: find result__snippet in next ~2000 chars
@@ -505,14 +577,24 @@ fn parse_ddg_results(html: &str, max: usize) -> Vec<SearchResult> {
         let search_end = search_window.min(html.len());
         let snippet = if let Some(snip_off) = html[title_end..search_end].find("result__snippet") {
             let abs_snip = title_end + snip_off;
-            let snip_tag_end = html[abs_snip..].find('>').map(|i| abs_snip + i + 1).unwrap_or(abs_snip);
-            let snip_close = html[snip_tag_end..].find("</").map(|i| snip_tag_end + i).unwrap_or(snip_tag_end);
+            let snip_tag_end = html[abs_snip..]
+                .find('>')
+                .map(|i| abs_snip + i + 1)
+                .unwrap_or(abs_snip);
+            let snip_close = html[snip_tag_end..]
+                .find("</")
+                .map(|i| snip_tag_end + i)
+                .unwrap_or(snip_tag_end);
             html_decode(&strip_html_tags(&html[snip_tag_end..snip_close]))
         } else {
             String::new()
         };
 
-        results.push(SearchResult { title, url: href, snippet });
+        results.push(SearchResult {
+            title,
+            url: href,
+            snippet,
+        });
         pos = title_end + 1;
     }
 
@@ -523,7 +605,10 @@ fn decode_ddg_url(raw: &str) -> String {
     // DuckDuckGo wraps URLs: //duckduckgo.com/l/?uddg=<encoded>&...
     if let Some(uddg_pos) = raw.find("uddg=") {
         let start = uddg_pos + 5;
-        let end = raw[start..].find('&').map(|i| start + i).unwrap_or(raw.len());
+        let end = raw[start..]
+            .find('&')
+            .map(|i| start + i)
+            .unwrap_or(raw.len());
         urlencoding::decode(&raw[start..end])
             .map(|s| s.to_string())
             .unwrap_or_else(|_| raw.to_string())

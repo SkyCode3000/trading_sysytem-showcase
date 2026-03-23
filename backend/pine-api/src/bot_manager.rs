@@ -196,9 +196,7 @@ fn parse_execution_mode(config: &serde_json::Value) -> BotExecutionMode {
         .as_deref()
     {
         Some("bar_close") | Some("bar-close") | Some("close") => BotExecutionMode::BarClose,
-        Some("tick_driven") | Some("tick-driven") | Some("tick") => {
-            BotExecutionMode::TickDriven
-        }
+        Some("tick_driven") | Some("tick-driven") | Some("tick") => BotExecutionMode::TickDriven,
         _ => BotExecutionMode::Intrabar,
     }
 }
@@ -1629,7 +1627,11 @@ async fn close_bot_position_runtime(
 mod tests {
     use super::*;
 
-    fn sample_pending_order(order_type: StrategyOrderType, from_entry: &str, qty: f64) -> PendingOrder {
+    fn sample_pending_order(
+        order_type: StrategyOrderType,
+        from_entry: &str,
+        qty: f64,
+    ) -> PendingOrder {
         PendingOrder {
             id: "o".to_string(),
             direction: TradeDirection::Short,

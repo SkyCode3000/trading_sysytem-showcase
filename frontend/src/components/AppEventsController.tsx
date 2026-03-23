@@ -8,8 +8,9 @@ import { shallow } from 'zustand/shallow'
 
 export default function AppEventsController() {
   const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
-  const { applyOptimizerUpdate, applyBotUpdate } = useAppEventsStore(
+  const { applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate } = useAppEventsStore(
     (state) => ({
+      applyStrategyCompileUpdate: state.applyStrategyCompileUpdate,
       applyOptimizerUpdate: state.applyOptimizerUpdate,
       applyBotUpdate: state.applyBotUpdate,
     }),
@@ -22,6 +23,10 @@ export default function AppEventsController() {
     }
     gatewaySocket.subscribeAppEvents(() => authTokens.getAccessToken(), {
       onEvent: (event: AppEvent) => {
+        if (event.type === 'strategy_compile_update') {
+          applyStrategyCompileUpdate(event)
+          return
+        }
         if (event.type === 'optimizer_update') {
           applyOptimizerUpdate(event)
           return
@@ -34,7 +39,7 @@ export default function AppEventsController() {
     return () => {
       gatewaySocket.unsubscribeAppEvents()
     }
-  }, [user, applyOptimizerUpdate, applyBotUpdate])
+  }, [user, applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate])
 
   return null
 }

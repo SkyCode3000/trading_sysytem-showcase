@@ -5,6 +5,7 @@ import type {
   InputSchemaItem,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
+  StrategyCompileStatus,
 } from '../../lib/api'
 import { api } from '../../lib/api'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
@@ -37,6 +38,9 @@ export default function useGridOptimizerController({
   setIsRunModalOpen,
   optimizerRuns,
   lastOptimizerUpdate,
+  strategyCompileStatus,
+  isStrategyCompileLoading,
+  strategyCompileError,
 }: {
   selectedStrategy: { id: string; name: string; code: string } | null
   selectedSymbols: string[]
@@ -52,6 +56,9 @@ export default function useGridOptimizerController({
   setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
   optimizerRuns: Record<string, OptimizerRunUpdate>
   lastOptimizerUpdate: OptimizerRunUpdate | null
+  strategyCompileStatus: StrategyCompileStatus | null
+  isStrategyCompileLoading: boolean
+  strategyCompileError: string | null
 }) {
   const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
   const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
@@ -69,11 +76,6 @@ export default function useGridOptimizerController({
   const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
   const [isDeletingRun, setIsDeletingRun] = useState(false)
   const [statusClock, setStatusClock] = useState(() => Date.now())
-  const [gpuModeStatus, setGpuModeStatus] = useState<GpuModeStatus>({
-    disabled: true,
-    summary: 'Select a strategy to check CUDA compatibility',
-    details: ['GPU compatibility is checked only after a strategy is selected and compiled.'],
-  })
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const lastDetailRunIdRef = useRef<string | null>(null)
 
@@ -97,6 +99,53 @@ export default function useGridOptimizerController({
     if (!selectedStrategy) return buildOptimizerSpaceEstimate([], 0, 0)
     return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
   }, [preparedOptimizerOverrides.enabled, selectedStrategy, selectedSymbols.length, selectedTimeframes.length])
+  const gpuModeStatus = useMemo<GpuModeStatus>(() => {
+    if (!selectedStrategy) {
+      return {
+        disabled: true,
+        summary: 'Select a saved strategy to prepare CUDA',
+        details: ['GPU optimization is available only for saved strategies with a completed background compile pipeline.'],
+      }
+    }
+    if (isStrategyCompileLoading && !strategyCompileStatus) {
+      return {
+        disabled: true,
+        summary: 'Loading compile status...',
+        details: ['The frontend is waiting for the backend compile pipeline state for the selected strategy.'],
+      }
+    }
+    if (strategyCompileError) {
+      return {
+        disabled: true,
+        summary: 'Compile status request failed',
+        details: [strategyCompileError],
+      }
+    }
+    if (!strategyCompileStatus || strategyCompileStatus.status === 'not_started') {
+      return {
+        disabled: true,
+        summary: 'CUDA kernel has not been prepared yet',
+        details: ['The saved strategy has not finished the background compile pipeline yet.'],
+      }
+    }
+    if (strategyCompileStatus.status === 'queued' || strategyCompileStatus.status === 'running') {
+      return {
+        disabled: true,
+        summary: `CUDA preparation in progress: ${strategyCompileStatus.stage}`,
+        details: [
+          strategyCompileStatus.message ?? 'The backend is still compiling IR and building CUDA kernels for this strategy.',
+        ],
+      }
+    }
+    if (strategyCompileStatus.cuda_ready) {
+      return {
+        disabled: false,
+        summary: 'CUDA kernel is ready for optimizer runs',
+        details: ['The backend finished the compile pipeline and exported CUDA kernels for this strategy version.'],
+      }
+    }
+    return buildGpuModeStatus(strategyCompileStatus.cuda_reason ?? strategyCompileStatus.error ?? 'CUDA kernel is not ready for this strategy version')
+  }, [isStrategyCompileLoading, selectedStrategy, strategyCompileError, strategyCompileStatus])
   const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
   const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
   const execModes = useMemo(
@@ -283,31 +332,6 @@ export default function useGridOptimizerController({
   }, [activeRunUpdate, activeRunId, loadRunDetail])
 
   useEffect(() => { loadInputs() }, [loadInputs])
-  useEffect(() => {
-    let cancelled = false
-    if (!selectedStrategy) {
-      setGpuModeStatus({ disabled: true, summary: 'Select a strategy to check CUDA compatibility', details: ['GPU compatibility is checked only after a strategy is selected and compiled.'] })
-      return () => { cancelled = true }
-    }
-    setGpuModeStatus({ disabled: true, summary: 'Checking CUDA compatibility...', details: ['The frontend is compiling the selected strategy and requesting CUDA compatibility from the backend.'] })
-    ;(async () => {
-      try {
-        const compileResponse = await api.compile(selectedStrategy.code)
-        if (cancelled) return
-        const compat = await api.engineCompat(compileResponse.ir_id, 'gpu')
-        if (cancelled) return
-        if (compat.supported) {
-          setGpuModeStatus({ disabled: false, summary: 'Runs optimizer calculations on CUDA', details: ['The backend confirmed that this strategy is compatible with the current CUDA optimizer path.'] })
-          return
-        }
-        setGpuModeStatus(buildGpuModeStatus(compat.reason))
-      } catch (err) {
-        if (cancelled) return
-        setGpuModeStatus({ disabled: true, summary: 'CUDA compatibility check failed', details: [err instanceof Error ? `The frontend could not complete the compatibility request: ${err.message}` : 'The frontend could not complete the compatibility request.'] })
-      }
-    })()
-    return () => { cancelled = true }
-  }, [selectedStrategy])
   useEffect(() => {
     if (execMode === 'gpu' && gpuModeStatus.disabled) setExecMode('cpu')
   }, [execMode, gpuModeStatus.disabled, setExecMode])

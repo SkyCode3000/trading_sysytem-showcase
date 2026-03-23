@@ -307,16 +307,18 @@ fn bars_cover_request(
 
             true
         }
-        (Some(start), None) => bars
-            .first()
-            .map(|bar| bar.time <= start)
-            .unwrap_or(false)
-            && limit.map(|value| bars.len() >= value as usize).unwrap_or(true),
-        (None, Some(end)) => bars
-            .last()
-            .map(|bar| bar.time <= end)
-            .unwrap_or(false)
-            && limit.map(|value| bars.len() >= value as usize).unwrap_or(true),
+        (Some(start), None) => {
+            bars.first().map(|bar| bar.time <= start).unwrap_or(false)
+                && limit
+                    .map(|value| bars.len() >= value as usize)
+                    .unwrap_or(true)
+        }
+        (None, Some(end)) => {
+            bars.last().map(|bar| bar.time <= end).unwrap_or(false)
+                && limit
+                    .map(|value| bars.len() >= value as usize)
+                    .unwrap_or(true)
+        }
         (None, None) => limit
             .map(|value| bars.len() >= value as usize)
             .unwrap_or(!bars.is_empty()),
@@ -918,7 +920,8 @@ impl DataProvider {
         limit: Option<u32>,
     ) -> Result<Vec<Bar>, DataError> {
         const BINANCE_LIMIT: u32 = 1000;
-        let fetch_full_bounded_range = limit.is_none() && start_time.is_some() && end_time.is_some();
+        let fetch_full_bounded_range =
+            limit.is_none() && start_time.is_some() && end_time.is_some();
         let requested = limit.unwrap_or(BINANCE_LIMIT);
         if !fetch_full_bounded_range && requested <= BINANCE_LIMIT {
             return self

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { StrategyCompileArtifact } from '../lib/api'
 
 export type OptimizerRunUpdate = {
   run_id: string
@@ -23,20 +24,54 @@ export type BotUpdate = {
   updated_at: number
 }
 
+export type StrategyCompileUpdate = {
+  strategy_id: string
+  strategy_name: string
+  version: number
+  job_id: string
+  status: string
+  stage: string
+  progress?: number | null
+  message?: string | null
+  ir_id?: string | null
+  cuda_ready: boolean
+  cuda_supported?: boolean | null
+  cuda_reason?: string | null
+  error?: string | null
+  created_at: number
+  updated_at: number
+  started_at?: number | null
+  finished_at?: number | null
+  artifacts: StrategyCompileArtifact[]
+}
+
 type AppEventsState = {
+  strategyCompiles: Record<string, StrategyCompileUpdate>
+  lastStrategyCompileUpdate: StrategyCompileUpdate | null
   optimizerRuns: Record<string, OptimizerRunUpdate>
   lastOptimizerUpdate: OptimizerRunUpdate | null
   botUpdates: Record<string, BotUpdate>
   lastBotUpdate: BotUpdate | null
+  applyStrategyCompileUpdate: (update: StrategyCompileUpdate) => void
   applyOptimizerUpdate: (update: OptimizerRunUpdate) => void
   applyBotUpdate: (update: BotUpdate) => void
 }
 
 export const useAppEventsStore = create<AppEventsState>((set) => ({
+  strategyCompiles: {},
+  lastStrategyCompileUpdate: null,
   optimizerRuns: {},
   lastOptimizerUpdate: null,
   botUpdates: {},
   lastBotUpdate: null,
+  applyStrategyCompileUpdate: (update) =>
+    set((state) => ({
+      strategyCompiles: {
+        ...state.strategyCompiles,
+        [update.strategy_id]: { ...state.strategyCompiles[update.strategy_id], ...update },
+      },
+      lastStrategyCompileUpdate: update,
+    })),
   applyOptimizerUpdate: (update) =>
     set((state) => ({
       optimizerRuns: {

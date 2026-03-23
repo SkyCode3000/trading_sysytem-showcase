@@ -12,12 +12,12 @@ use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
+use crate::handlers::ai_contract::AiChatRequest;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::repositories::ai_repo::AiRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
-use crate::handlers::ai_contract::AiChatRequest;
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 
@@ -96,8 +96,8 @@ pub async fn update_ai_settings(
         ai.selected_model = if model.is_empty() { None } else { Some(model) };
     }
 
-    let ai_json = serde_json::to_value(&ai)
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let ai_json =
+        serde_json::to_value(&ai).map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     if let serde_json::Value::Object(ref mut map) = current_settings {
         map.insert("ai".to_string(), ai_json);
@@ -154,12 +154,15 @@ pub async fn list_conversations(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     Ok(Json(ConversationsListResponse {
-        conversations: rows.into_iter().map(|r| ConversationResponse {
-            id: r.id.to_string(),
-            title: r.title,
-            created_at: r.created_at.timestamp_millis(),
-            updated_at: r.updated_at.timestamp_millis(),
-        }).collect(),
+        conversations: rows
+            .into_iter()
+            .map(|r| ConversationResponse {
+                id: r.id.to_string(),
+                title: r.title,
+                created_at: r.created_at.timestamp_millis(),
+                updated_at: r.updated_at.timestamp_millis(),
+            })
+            .collect(),
     }))
 }
 
@@ -251,15 +254,18 @@ pub async fn list_messages(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     Ok(Json(MessagesListResponse {
-        messages: rows.into_iter().map(|r| MessageResponse {
-            id: r.id.to_string(),
-            role: r.role,
-            content: r.content,
-            tool_calls: r.tool_calls,
-            tool_call_id: r.tool_call_id,
-            name: r.name,
-            created_at: r.created_at.timestamp_millis(),
-        }).collect(),
+        messages: rows
+            .into_iter()
+            .map(|r| MessageResponse {
+                id: r.id.to_string(),
+                role: r.role,
+                content: r.content,
+                tool_calls: r.tool_calls,
+                tool_call_id: r.tool_call_id,
+                name: r.name,
+                created_at: r.created_at.timestamp_millis(),
+            })
+            .collect(),
     }))
 }
 
@@ -282,13 +288,20 @@ pub async fn add_message(
 ) -> Result<Json<MessageResponse>, (StatusCode, Json<ErrorResponse>)> {
     let conv_id = parse_uuid(&id)?;
     let repo = AiRepository::new(state.db().pool().clone());
-    repo
-        .get_conversation(auth.id, conv_id)
+    repo.get_conversation(auth.id, conv_id)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?
         .ok_or_else(|| not_found("Conversation not found"))?;
     let row = repo
-        .add_message(conv_id, auth.id, &req.role, &req.content, req.tool_calls.as_ref(), req.tool_call_id.as_deref(), req.name.as_deref())
+        .add_message(
+            conv_id,
+            auth.id,
+            &req.role,
+            &req.content,
+            req.tool_calls.as_ref(),
+            req.tool_call_id.as_deref(),
+            req.name.as_deref(),
+        )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     Ok(Json(MessageResponse {
@@ -384,7 +397,11 @@ pub async fn ai_chat(
         .json(&or_body)
         .send()
         .await
-        .map_err(|e| error_response(ApiError::internal(format!("OpenRouter request failed: {e}"))))?;
+        .map_err(|e| {
+            error_response(ApiError::internal(format!(
+                "OpenRouter request failed: {e}"
+            )))
+        })?;
 
     if !or_resp.status().is_success() {
         let status = or_resp.status();
@@ -397,24 +414,45 @@ pub async fn ai_chat(
         ));
     }
 
-    let or_json: serde_json::Value = or_resp
-        .json()
-        .await
-        .map_err(|e| error_response(ApiError::internal(format!("Failed to parse OpenRouter response: {e}"))))?;
+    let or_json: serde_json::Value = or_resp.json().await.map_err(|e| {
+        error_response(ApiError::internal(format!(
+            "Failed to parse OpenRouter response: {e}"
+        )))
+    })?;
 
     let choice = or_json
         .get("choices")
         .and_then(|c| c.get(0))
         .and_then(|c| c.get("message"))
-        .ok_or_else(|| error_response(ApiError::internal("Invalid OpenRouter response format".to_string())))?;
+        .ok_or_else(|| {
+            error_response(ApiError::internal(
+                "Invalid OpenRouter response format".to_string(),
+            ))
+        })?;
 
-    let role = choice.get("role").and_then(|r| r.as_str()).unwrap_or("assistant").to_string();
-    let content = choice.get("content").and_then(|c| c.as_str()).unwrap_or("").to_string();
+    let role = choice
+        .get("role")
+        .and_then(|r| r.as_str())
+        .unwrap_or("assistant")
+        .to_string();
+    let content = choice
+        .get("content")
+        .and_then(|c| c.as_str())
+        .unwrap_or("")
+        .to_string();
     let tool_calls = choice.get("tool_calls").cloned();
 
     // Save assistant message
     let saved = ai_repo
-        .add_message(conv_id, auth.id, &role, &content, tool_calls.as_ref(), None, None)
+        .add_message(
+            conv_id,
+            auth.id,
+            &role,
+            &content,
+            tool_calls.as_ref(),
+            None,
+            None,
+        )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
@@ -461,10 +499,11 @@ pub async fn list_ai_models(
         req = req.bearer_auth(t);
     }
 
-    let resp = req
-        .send()
-        .await
-        .map_err(|e| error_response(ApiError::internal(format!("OpenRouter request failed: {e}"))))?;
+    let resp = req.send().await.map_err(|e| {
+        error_response(ApiError::internal(format!(
+            "OpenRouter request failed: {e}"
+        )))
+    })?;
 
     let json: serde_json::Value = resp
         .json()

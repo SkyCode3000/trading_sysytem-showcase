@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, RwLock};
 use tracing::warn;
 
-use pine_compiler::CompilerConfig;
 use pine_compiler::CompilePerformance;
+use pine_compiler::CompilerConfig;
 use pine_ir::program::PineVersion;
 use pine_ir::{IrProgram, IrValue};
 use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
@@ -21,6 +21,7 @@ use pine_runtime::RealtimeSnapshot;
 use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
+use crate::compile_jobs::StrategyCompileJobs;
 use crate::compiler_cache::compile_cached;
 use crate::config::{
     AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
@@ -31,6 +32,7 @@ use crate::events::AppEvent;
 use crate::optimizer_queue::OptimizerQueue;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::passwords::PasswordService;
+use crate::paths::server_data_dir;
 use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
@@ -187,13 +189,15 @@ struct AppStateInner {
     optimizer_queue: OptimizerQueue,
     /// Application event broadcaster
     event_tx: broadcast::Sender<AppEvent>,
+    /// Strategy compile job state
+    compile_jobs: StrategyCompileJobs,
 }
 
 impl AppState {
     /// Create new app state
     pub async fn new(config: &AppConfig) -> anyhow::Result<Self> {
         // Create data directory if it doesn't exist
-        let data_dir = std::env::current_dir().unwrap_or_default().join("data");
+        let data_dir = server_data_dir();
         std::fs::create_dir_all(&data_dir).ok();
         let _db_path = data_dir.join("strategies.db");
 
@@ -255,6 +259,7 @@ impl AppState {
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,
                 event_tx,
+                compile_jobs: StrategyCompileJobs::new(),
             }),
         };
 
@@ -612,6 +617,11 @@ impl AppState {
     /// App events broadcaster
     pub fn events(&self) -> broadcast::Sender<AppEvent> {
         self.inner.event_tx.clone()
+    }
+
+    /// Strategy compile jobs
+    pub fn compile_jobs(&self) -> &StrategyCompileJobs {
+        &self.inner.compile_jobs
     }
 
     /// Emit app event

@@ -4,14 +4,15 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use std::ffi::OsString;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
-use std::ffi::OsString;
 
 mod auth;
 mod bot_manager;
 mod cache;
+mod compile_jobs;
 mod compiler_cache;
 mod config;
 mod data;
@@ -24,6 +25,7 @@ mod metrics;
 mod optimizer_queue;
 mod paper_trade;
 mod passwords;
+mod paths;
 mod performance;
 mod realtime_support;
 mod repositories;
@@ -192,6 +194,14 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/strategies", post(handlers::save_strategy))
         .route("/v1/strategies/:id", get(handlers::get_strategy))
         .route("/v1/strategies/:id", axum::routing::delete(handlers::delete_strategy))
+        .route(
+            "/v1/strategies/:id/compile",
+            get(handlers::get_strategy_compile_status).post(handlers::queue_strategy_compile),
+        )
+        .route(
+            "/v1/strategies/:id/artifacts/:artifact_id",
+            get(handlers::download_strategy_artifact),
+        )
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(

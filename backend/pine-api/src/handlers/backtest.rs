@@ -668,7 +668,10 @@ pub async fn backtest(
             .await
         {
             if let Some(obj) = cached.as_object_mut() {
-                obj.insert("run_id".to_string(), serde_json::Value::String(run_id.clone()));
+                obj.insert(
+                    "run_id".to_string(),
+                    serde_json::Value::String(run_id.clone()),
+                );
             }
             debug_log("Backtest cache hit");
             return Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response());
@@ -677,7 +680,11 @@ pub async fn backtest(
     api_stages.push(elapsed_stage("cache_lookup", stage_started));
 
     let stage_started = Instant::now();
-    let ohlcv_limit = if req.range.is_some() { None } else { Some(1000) };
+    let ohlcv_limit = if req.range.is_some() {
+        None
+    } else {
+        Some(1000)
+    };
     let mut bars = if let Some(custom) = req.bars.as_ref() {
         custom
             .iter()
@@ -849,7 +856,11 @@ pub async fn backtest(
                         alert_conditions: Vec::new(),
                         performance,
                     };
-                    cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
+                    cache_backtest_response(
+                        state.clone(),
+                        response.run_hash.clone(),
+                        response.clone(),
+                    );
                     return Ok(Json(response).into_response());
                 }
                 Err(err) => {
@@ -862,17 +873,22 @@ pub async fn backtest(
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
     let builtins_version = program.builtins_version.clone();
-    let input_values = req.inputs.as_ref().and_then(|v| v.as_object()).map(|inputs| {
-        program
-            .inputs
-            .iter()
-            .filter_map(|input| {
-                inputs.get(&input.id).and_then(|val| {
-                    json_to_ir_value(input.param_type, val).map(|ir_val| (input.id.clone(), ir_val))
+    let input_values = req
+        .inputs
+        .as_ref()
+        .and_then(|v| v.as_object())
+        .map(|inputs| {
+            program
+                .inputs
+                .iter()
+                .filter_map(|input| {
+                    inputs.get(&input.id).and_then(|val| {
+                        json_to_ir_value(input.param_type, val)
+                            .map(|ir_val| (input.id.clone(), ir_val))
+                    })
                 })
-            })
-            .collect::<Vec<_>>()
-    });
+                .collect::<Vec<_>>()
+        });
 
     let stage_started = Instant::now();
     debug_log("Starting interpreter...");
@@ -1001,7 +1017,11 @@ pub async fn backtest(
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
         plot_definitions: result.plot_definitions,
-        logs: if include_logs { result.logs } else { Vec::new() },
+        logs: if include_logs {
+            result.logs
+        } else {
+            Vec::new()
+        },
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,

@@ -16,6 +16,37 @@ export type OptimizerUpdateEvent = {
   server_time?: number
 }
 
+export type StrategyCompileUpdateEvent = {
+  type: 'strategy_compile_update'
+  strategy_id: string
+  strategy_name: string
+  version: number
+  job_id: string
+  status: string
+  stage: string
+  progress?: number | null
+  message?: string | null
+  ir_id?: string | null
+  cuda_ready: boolean
+  cuda_supported?: boolean | null
+  cuda_reason?: string | null
+  error?: string | null
+  created_at: number
+  updated_at: number
+  started_at?: number | null
+  finished_at?: number | null
+  artifacts: {
+    id: string
+    label: string
+    kind: string
+    file_name: string
+    download_url: string
+    size_bytes: number
+  }[]
+  seq?: number
+  server_time?: number
+}
+
 export type BotUpdateEvent = {
   type: 'bot_update'
   bot_id: string
@@ -26,7 +57,7 @@ export type BotUpdateEvent = {
   server_time?: number
 }
 
-export type AppEvent = OptimizerUpdateEvent | BotUpdateEvent
+export type AppEvent = StrategyCompileUpdateEvent | OptimizerUpdateEvent | BotUpdateEvent
 
 export type AppEventsHandlers = {
   onEvent: (event: AppEvent) => void
@@ -91,6 +122,13 @@ const parseEvent = (payload: string): AppEvent | null => {
       return {
         ...(payloadObj as Omit<OptimizerUpdateEvent, 'type'>),
         type: 'optimizer_update',
+        ...meta,
+      }
+    }
+    if (envelope.type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
+      return {
+        ...(payloadObj as Omit<StrategyCompileUpdateEvent, 'type'>),
+        type: 'strategy_compile_update',
         ...meta,
       }
     }

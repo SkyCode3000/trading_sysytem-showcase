@@ -814,6 +814,37 @@ export interface StrategyResponse {
   updated_at: number
 }
 
+export interface StrategyCompileArtifact {
+  id: string
+  label: string
+  kind: string
+  file_name: string
+  download_url: string
+  size_bytes: number
+}
+
+export interface StrategyCompileStatus {
+  job_id: string
+  strategy_id: string
+  strategy_name: string
+  version: number
+  status: string
+  stage: string
+  progress?: number | null
+  message?: string | null
+  ir_id?: string | null
+  ir_hash?: string | null
+  cuda_ready: boolean
+  cuda_supported?: boolean | null
+  cuda_reason?: string | null
+  artifacts: StrategyCompileArtifact[]
+  created_at: number
+  updated_at: number
+  started_at?: number | null
+  finished_at?: number | null
+  error?: string | null
+}
+
 export interface BotResponse {
   id: string
   strategy_id?: string | null
@@ -1102,6 +1133,20 @@ export const api = {
       inputs_schema: options?.inputs_schema,
     })
     return res.data
+  },
+
+  async getStrategyCompileStatus(id: string): Promise<StrategyCompileStatus> {
+    const res = await client.get<StrategyCompileStatus>(`/v1/strategies/${id}/compile`)
+    return res.data
+  },
+
+  async queueStrategyCompile(id: string): Promise<StrategyCompileStatus> {
+    const res = await client.post<StrategyCompileStatus>(`/v1/strategies/${id}/compile`)
+    return res.data
+  },
+
+  strategyArtifactUrl(id: string, artifactId: string): string {
+    return `${API_BASE_URL}/v1/strategies/${id}/artifacts/${artifactId}`
   },
 
   async deleteStrategy(id: string): Promise<void> {

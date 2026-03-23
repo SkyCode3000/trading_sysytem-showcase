@@ -10,6 +10,7 @@
 //! - `strategy` - Strategy CRUD operations
 
 mod ai;
+mod ai_contract;
 mod auth;
 mod backtest;
 mod bots;
@@ -28,10 +29,10 @@ mod sandbox;
 mod strategy;
 mod ws;
 mod ws_gateway;
-mod ai_contract;
 
 // Re-export all handlers and types
 pub use ai::*;
+pub use ai_contract::*;
 pub use auth::*;
 pub use backtest::*;
 pub use bots::*;
@@ -49,4 +50,3 @@ pub use render::*;
 pub use sandbox::*;
 pub use strategy::*;
 pub use ws_gateway::*;
-pub use ai_contract::*;

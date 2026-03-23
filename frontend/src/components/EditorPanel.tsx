@@ -16,7 +16,8 @@ import {
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
-import Select from './ui/Select'
+import StrategyCompileStatusPanel from './strategyCompile/StrategyCompileStatusPanel'
+import useStrategyCompileStatus from './strategyCompile/useStrategyCompileStatus'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
@@ -252,9 +253,7 @@ export default function EditorPanel() {
     closeEditorDialog,
     isLoading,
     runMode,
-        lastCompileKey,
-    backtestEngine,
-    setBacktestEngine,
+    lastCompileKey,
   } = useAppStore(
     (state) => ({
       code: state.code,
@@ -271,11 +270,7 @@ export default function EditorPanel() {
       closeEditorDialog: state.closeEditorDialog,
       isLoading: state.isLoading,
       runMode: state.runMode,
-      runStartedAt: state.runStartedAt,
-      runBarsCount: state.runBarsCount,
       lastCompileKey: state.lastCompileKey,
-      backtestEngine: state.backtestEngine,
-      setBacktestEngine: state.setBacktestEngine,
     }),
     shallow
   )
@@ -286,6 +281,9 @@ export default function EditorPanel() {
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const [strategyName, setStrategyName] = useState('')
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
+  const compileStatus = useStrategyCompileStatus(
+    currentStrategy ? { id: currentStrategy.id, name: currentStrategy.name } : null
+  )
   
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -484,6 +482,18 @@ export default function EditorPanel() {
           </Button>
         </div>
       </div>
+
+      {(compileStatus.isLoading || compileStatus.error || compileStatus.status) ? (
+        <div className="border-b border-border/50 px-4 py-3">
+          <StrategyCompileStatusPanel
+            title="Saved Strategy Compile Pipeline"
+            status={compileStatus.status}
+            artifacts={compileStatus.artifacts}
+            isLoading={compileStatus.isLoading}
+            error={compileStatus.error}
+          />
+        </div>
+      ) : null}
 
       <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
         <Editor
