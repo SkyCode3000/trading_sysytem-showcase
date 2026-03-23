@@ -25,7 +25,6 @@ export const SORT_OPTIONS = [
 
 export const BASE_EXEC_MODES = [
   { value: 'cpu' as const, label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
-  { value: 'hybrid' as const, label: 'Hybrid (GPU+CPU)', description: 'Not implemented in the optimizer backend yet', disabled: true },
   { value: 'gpu' as const, label: 'Full GPU', description: 'Runs optimizer calculations on CUDA when the strategy is compatible', disabled: false },
 ]
 

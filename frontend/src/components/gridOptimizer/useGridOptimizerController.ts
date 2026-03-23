@@ -49,8 +49,8 @@ export default function useGridOptimizerController({
   setRangeFrom: (value: string) => void
   rangeTo: string
   setRangeTo: (value: string) => void
-  execMode: 'cpu' | 'hybrid' | 'gpu'
-  setExecMode: Dispatch<SetStateAction<'cpu' | 'hybrid' | 'gpu'>>
+  execMode: 'cpu' | 'gpu'
+  setExecMode: Dispatch<SetStateAction<'cpu' | 'gpu'>>
   topK: number
   sortBy: string
   setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
@@ -81,6 +81,16 @@ export default function useGridOptimizerController({
 
   const pickUpdatedField = <T,>(source: Record<string, unknown>, key: string, fallback: T) => {
     return Object.prototype.hasOwnProperty.call(source, key) ? (source[key] as T) : fallback
+  }
+
+  const pickUpdatedTimestamp = (
+    source: Record<string, unknown>,
+    key: string,
+    fallback: number | null | undefined
+  ) => {
+    if (!Object.prototype.hasOwnProperty.call(source, key)) return fallback
+    const value = source[key]
+    return typeof value === 'number' ? value : fallback
   }
 
   const dedupeRunHistory = (runs: OptimizerRunSummary[]) => {
@@ -222,8 +232,8 @@ export default function useGridOptimizerController({
         total_configs: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'total_configs', existing.total_configs),
         progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'progress', existing.progress),
         execution_time_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'execution_time_ms', existing.execution_time_ms),
-        finished_at: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'finished_at', existing.finished_at ?? null),
-        started_at: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'started_at', existing.started_at ?? null),
+        finished_at: pickUpdatedTimestamp(lastOptimizerUpdate as Record<string, unknown>, 'finished_at', existing.finished_at ?? null),
+        started_at: pickUpdatedTimestamp(lastOptimizerUpdate as Record<string, unknown>, 'started_at', existing.started_at ?? null),
       }
       return dedupeRunHistory(next)
     })

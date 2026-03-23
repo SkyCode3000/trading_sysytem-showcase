@@ -83,9 +83,9 @@ interface GridOptimizerRunModalProps {
   setParamEnabled: (inputId: string, enabled: boolean) => void
   updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
-  execModes: Array<{ value: 'cpu' | 'hybrid' | 'gpu'; label: string; description: string; disabled: boolean }>
-  execMode: 'cpu' | 'hybrid' | 'gpu'
-  setExecMode: Dispatch<SetStateAction<'cpu' | 'hybrid' | 'gpu'>>
+  execModes: Array<{ value: 'cpu' | 'gpu'; label: string; description: string; disabled: boolean }>
+  execMode: 'cpu' | 'gpu'
+  setExecMode: Dispatch<SetStateAction<'cpu' | 'gpu'>>
   gpuModeStatus: { disabled: boolean; summary: string; details: string[] }
   topK: number
   setTopK: Dispatch<SetStateAction<number>>

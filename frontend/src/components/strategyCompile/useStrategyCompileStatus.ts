@@ -7,6 +7,8 @@ type StrategyRef = {
   name: string
 } | null
 
+const isActiveStatus = (value?: string | null) => value === 'queued' || value === 'running'
+
 export default function useStrategyCompileStatus(strategy: StrategyRef) {
   const liveStatus = useAppEventsStore((state) =>
     strategy?.id ? state.strategyCompiles[strategy.id] ?? null : null
@@ -45,6 +47,14 @@ export default function useStrategyCompileStatus(strategy: StrategyRef) {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    if (!strategy?.id || !isActiveStatus(status?.status)) return
+    const timer = window.setInterval(() => {
+      void load()
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [load, status?.status, strategy?.id])
 
   useEffect(() => {
     if (!liveStatus || !strategy?.id || liveStatus.strategy_id !== strategy.id) return

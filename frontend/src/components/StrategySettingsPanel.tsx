@@ -23,13 +23,11 @@ export default function StrategySettingsPanel() {
   const {
     inputsSchema,
     snapshotStrategySettings,
-    restoreStrategySettings,
     applyStrategySettings,
     resetStrategySettings,
   } = useAppStore((state) => ({
     inputsSchema: state.inputsSchema,
     snapshotStrategySettings: state.snapshotStrategySettings,
-    restoreStrategySettings: state.restoreStrategySettings,
     applyStrategySettings: state.applyStrategySettings,
     resetStrategySettings: state.resetStrategySettings,
   }))

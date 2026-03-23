@@ -50,7 +50,7 @@ export default function useGridOptimizerSelectionMenus({
   const [symbolDraft, setSymbolDraft] = useState<string[]>([])
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
-  const [execMode, setExecMode] = useState<'cpu' | 'hybrid' | 'gpu'>('cpu')
+  const [execMode, setExecMode] = useState<'cpu' | 'gpu'>('cpu')
   const [showParams, setShowParams] = useState(true)
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')

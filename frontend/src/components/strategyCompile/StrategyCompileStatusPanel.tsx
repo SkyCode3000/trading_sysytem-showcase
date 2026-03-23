@@ -1,7 +1,7 @@
 import type { StrategyCompileStatus } from '../../lib/api'
 
 const formatTimestamp = (value?: number | null) => {
-  if (!value) return '—'
+  if (!value) return '-'
   return new Date(value).toLocaleString()
 }
 
@@ -22,6 +22,14 @@ const stageLabel = (stage: string) => {
       return 'Checking CUDA'
     case 'prewarming_cuda':
       return 'Building CUDA kernels'
+    case 'prewarming_cuda_full':
+      return 'Building CUDA full kernel'
+    case 'prewarming_cuda_summary':
+      return 'Building CUDA summary kernel'
+    case 'prewarming_cuda_summary_no_drawdown':
+      return 'Building CUDA summary kernel without drawdown'
+    case 'finalizing_artifacts':
+      return 'Finalizing artifacts'
     case 'completed':
       return 'Completed'
     case 'failed':
@@ -53,7 +61,8 @@ export default function StrategyCompileStatusPanel({
 }) {
   if (!status && !isLoading && !error) return null
 
-  const progressValue = typeof status?.progress === 'number' ? Math.max(0, Math.min(1, status.progress)) : null
+  const progressValue =
+    typeof status?.progress === 'number' ? Math.max(0, Math.min(1, status.progress)) : null
   const progressLabel = formatPercent(status?.progress)
 
   return (
@@ -78,9 +87,7 @@ export default function StrategyCompileStatusPanel({
         </div>
       </div>
 
-      {status?.message ? (
-        <div className="mt-3 text-sm text-foreground/90">{status.message}</div>
-      ) : null}
+      {status?.message ? <div className="mt-3 text-sm text-foreground/90">{status.message}</div> : null}
       {error ? <div className="mt-3 text-sm text-red-400">{error}</div> : null}
       {status?.error ? <div className="mt-3 text-sm text-red-400">{status.error}</div> : null}
 
@@ -102,16 +109,16 @@ export default function StrategyCompileStatusPanel({
       <div className="mt-4 grid gap-2 text-[12px] text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
         <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">Version</div>
-          <div className="mt-1 text-foreground">{status?.version ?? '—'}</div>
+          <div className="mt-1 text-foreground">{status?.version ?? '-'}</div>
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">IR</div>
-          <div className="mt-1 text-foreground">{status?.ir_id ?? '—'}</div>
+          <div className="mt-1 text-foreground">{status?.ir_id ?? '-'}</div>
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">CUDA</div>
           <div className="mt-1 text-foreground">
-            {status ? (status.cuda_ready ? 'Ready' : status.cuda_reason ?? 'Not ready') : '—'}
+            {status ? (status.cuda_ready ? 'Ready' : status.cuda_reason ?? 'Not ready') : '-'}
           </div>
         </div>
         <div>

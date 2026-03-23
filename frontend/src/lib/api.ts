@@ -1344,7 +1344,7 @@ export interface GridOptimizeRequest {
   param_overrides?: Record<string, ParamRangeOverride>
   top_k?: number
   sort_by?: string
-  execution_mode?: 'cpu' | 'hybrid' | 'gpu'
+  execution_mode?: 'cpu' | 'gpu'
 }
 
 export type ParamRangeOverride = 
@@ -1372,7 +1372,7 @@ export interface OptimizerRunRequestSummary {
   symbols: string[]
   timeframes: string[]
   range?: { from: number; to: number } | null
-  execution_mode: 'cpu' | 'hybrid' | 'gpu' | string
+  execution_mode: 'cpu' | 'gpu' | string
   sort_by: string
   top_k: number
   param_count: number

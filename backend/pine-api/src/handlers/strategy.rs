@@ -232,6 +232,24 @@ fn content_type_for_file(file_name: &str) -> &'static str {
     }
 }
 
+fn cuda_flavor_stage_name(flavor: pine_gpu::GenericCudaVmArtifactFlavor) -> &'static str {
+    match flavor {
+        pine_gpu::GenericCudaVmArtifactFlavor::Full => "prewarming_cuda_full",
+        pine_gpu::GenericCudaVmArtifactFlavor::Summary => "prewarming_cuda_summary",
+        pine_gpu::GenericCudaVmArtifactFlavor::SummaryNoDrawdown => {
+            "prewarming_cuda_summary_no_drawdown"
+        }
+    }
+}
+
+fn cuda_flavor_label(flavor: pine_gpu::GenericCudaVmArtifactFlavor) -> &'static str {
+    match flavor {
+        pine_gpu::GenericCudaVmArtifactFlavor::Full => "full",
+        pine_gpu::GenericCudaVmArtifactFlavor::Summary => "summary",
+        pine_gpu::GenericCudaVmArtifactFlavor::SummaryNoDrawdown => "summary_no_drawdown",
+    }
+}
+
 fn build_initial_compile_status(strategy: &StrategyWithCode) -> StrategyCompileStatus {
     let job_id = Uuid::new_v4();
     let mut initial = build_status(
@@ -400,28 +418,62 @@ fn spawn_strategy_compile_task(
 
         if cuda_supported {
             status.stage = "prewarming_cuda".to_string();
-            status.progress = Some(0.72);
-            status.message = Some("Building CUDA kernels and exporting artifacts.".to_string());
+            status.progress = Some(0.66);
+            status.message = Some(
+                "Starting CUDA kernel build and artifact export for all optimizer flavors."
+                    .to_string(),
+            );
             status.cuda_supported = Some(true);
             status.updated_at = Utc::now().timestamp_millis();
-            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await
+            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
+                .await
             {
                 return;
             }
         }
 
-        let program = compiled.program.clone();
-        let export_result =
-            tokio::task::spawn_blocking(move || -> Result<Vec<StrategyCompileArtifact>, String> {
-                let dir = strategy_artifacts_dir(strategy_id, version);
-                std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-                let kernel_artifacts = pine_gpu::export_generic_cuda_vm_artifacts(&program, None)
-                    .map_err(|err| err.to_string())?;
-                let mut exported = Vec::new();
-                for kernel_artifact in kernel_artifacts {
-                    let flavor = kernel_artifact.flavor.clone();
-                    let cu_file_name = format!("{flavor}.cu");
-                    let ptx_file_name = format!("{flavor}.ptx");
+        let base_artifacts = status.artifacts.clone();
+        let mut exported_artifacts = Vec::new();
+        let flavors = [
+            (
+                pine_gpu::GenericCudaVmArtifactFlavor::Full,
+                0.74_f64,
+                "Building CUDA full kernel and PTX.",
+            ),
+            (
+                pine_gpu::GenericCudaVmArtifactFlavor::Summary,
+                0.82_f64,
+                "Building CUDA summary kernel and PTX.",
+            ),
+            (
+                pine_gpu::GenericCudaVmArtifactFlavor::SummaryNoDrawdown,
+                0.90_f64,
+                "Building CUDA summary_no_drawdown kernel and PTX.",
+            ),
+        ];
+
+        for (flavor, progress, message) in flavors {
+            status.stage = cuda_flavor_stage_name(flavor).to_string();
+            status.progress = Some(progress);
+            status.message = Some(message.to_string());
+            status.updated_at = Utc::now().timestamp_millis();
+            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
+                .await
+            {
+                return;
+            }
+
+            let program = compiled.program.clone();
+            let flavor_label = cuda_flavor_label(flavor).to_string();
+            let export_result = tokio::task::spawn_blocking(
+                move || -> Result<Vec<StrategyCompileArtifact>, String> {
+                    let dir = strategy_artifacts_dir(strategy_id, version);
+                    std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+                    let kernel_artifact =
+                        pine_gpu::export_generic_cuda_vm_artifact(&program, None, flavor)
+                            .map_err(|err| err.to_string())?;
+                    let cu_file_name = format!("{flavor_label}.cu");
+                    let ptx_file_name = format!("{flavor_label}.ptx");
                     let cu_path = dir.join(&cu_file_name);
                     let ptx_path = dir.join(&ptx_file_name);
                     std::fs::write(&cu_path, kernel_artifact.source.as_bytes())
@@ -434,61 +486,91 @@ fn spawn_strategy_compile_task(
                     let ptx_size = std::fs::metadata(&ptx_path)
                         .map(|meta| meta.len())
                         .unwrap_or(0);
-                    exported.push(StrategyCompileArtifact {
-                        id: format!("{flavor}-cu"),
-                        label: format!("{flavor} CUDA source"),
-                        kind: "cu".to_string(),
-                        file_name: cu_file_name,
-                        download_url: artifact_download_url(strategy_id, &format!("{flavor}-cu")),
-                        size_bytes: cu_size,
-                    });
-                    exported.push(StrategyCompileArtifact {
-                        id: format!("{flavor}-ptx"),
-                        label: format!("{flavor} PTX"),
-                        kind: "ptx".to_string(),
-                        file_name: ptx_file_name,
-                        download_url: artifact_download_url(strategy_id, &format!("{flavor}-ptx")),
-                        size_bytes: ptx_size,
-                    });
-                }
-                Ok(exported)
-            })
+                    Ok(vec![
+                        StrategyCompileArtifact {
+                            id: format!("{flavor_label}-cu"),
+                            label: format!("{flavor_label} CUDA source"),
+                            kind: "cu".to_string(),
+                            file_name: cu_file_name,
+                            download_url: artifact_download_url(
+                                strategy_id,
+                                &format!("{flavor_label}-cu"),
+                            ),
+                            size_bytes: cu_size,
+                        },
+                        StrategyCompileArtifact {
+                            id: format!("{flavor_label}-ptx"),
+                            label: format!("{flavor_label} PTX"),
+                            kind: "ptx".to_string(),
+                            file_name: ptx_file_name,
+                            download_url: artifact_download_url(
+                                strategy_id,
+                                &format!("{flavor_label}-ptx"),
+                            ),
+                            size_bytes: ptx_size,
+                        },
+                    ])
+                },
+            )
             .await
             .map_err(|err| err.to_string())
             .and_then(|result| result);
 
-        match export_result {
-            Ok(mut artifacts) => {
-                let finished_at = Utc::now().timestamp_millis();
-                let mut all_artifacts = status.artifacts.clone();
-                all_artifacts.append(&mut artifacts);
-                status.artifacts = all_artifacts;
-                status.status = "completed".to_string();
-                status.stage = "completed".to_string();
-                status.progress = Some(1.0);
-                status.message =
-                    Some("Compile pipeline finished. CUDA kernels are ready.".to_string());
-                status.cuda_ready = true;
-                status.cuda_supported = Some(true);
-                status.cuda_reason = None;
-                status.updated_at = finished_at;
-                status.finished_at = Some(finished_at);
-                let _ =
-                    publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
-            }
-            Err(err) => {
-                let failed_at = Utc::now().timestamp_millis();
-                status.status = "failed".to_string();
-                status.stage = "failed".to_string();
-                status.progress = Some(1.0);
-                status.message = Some("Failed to export CUDA artifacts.".to_string());
-                status.error = Some(err);
-                status.updated_at = failed_at;
-                status.finished_at = Some(failed_at);
-                let _ =
-                    publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
+            match export_result {
+                Ok(mut artifacts) => {
+                    exported_artifacts.append(&mut artifacts);
+                    let mut all_artifacts = base_artifacts.clone();
+                    all_artifacts.extend(exported_artifacts.clone());
+                    status.artifacts = all_artifacts;
+                    status.updated_at = Utc::now().timestamp_millis();
+                    if !publish_compile_status(
+                        &state_for_task,
+                        owner_id,
+                        strategy_id,
+                        status.clone(),
+                    )
+                    .await
+                    {
+                        return;
+                    }
+                }
+                Err(err) => {
+                    let failed_at = Utc::now().timestamp_millis();
+                    status.status = "failed".to_string();
+                    status.stage = "failed".to_string();
+                    status.progress = Some(1.0);
+                    status.message =
+                        Some("Failed while exporting one of the CUDA kernel flavors.".to_string());
+                    status.error = Some(err);
+                    status.updated_at = failed_at;
+                    status.finished_at = Some(failed_at);
+                    let _ =
+                        publish_compile_status(&state_for_task, owner_id, strategy_id, status)
+                            .await;
+                    return;
+                }
             }
         }
+
+        status.stage = "finalizing_artifacts".to_string();
+        status.progress = Some(0.97);
+        status.message = Some("Finalizing compile artifacts and marking CUDA as ready.".to_string());
+        status.updated_at = Utc::now().timestamp_millis();
+        if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
+            return;
+        }
+
+        let finished_at = Utc::now().timestamp_millis();
+        status.status = "completed".to_string();
+        status.stage = "completed".to_string();
+        status.progress = Some(1.0);
+        status.message = Some("Compile pipeline finished. CUDA kernels are ready.".to_string());
+        status.cuda_ready = true;
+        status.cuda_supported = Some(true);
+        status.cuda_reason = None;
+        status.updated_at = finished_at;
+        status.finished_at = Some(finished_at);
+        let _ = publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
     });
 }
 
