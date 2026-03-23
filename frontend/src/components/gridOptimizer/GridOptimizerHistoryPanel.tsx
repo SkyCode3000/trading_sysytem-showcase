@@ -20,7 +20,10 @@ interface GridOptimizerHistoryPanelProps {
   onCancelRun: (runId: string) => void
   onDeleteRun: (run: OptimizerRunSummary) => void
   computeRunProgressValue: (run: Pick<OptimizerRunSummary, 'progress' | 'processed_configs' | 'total_configs'>) => number | null
-  estimateRunSpeed: (run: Pick<OptimizerRunSummary, 'started_at' | 'processed_configs'>, now: number) => number | null
+  estimateRunSpeed: (
+    run: Pick<OptimizerRunSummary, 'started_at' | 'processed_configs' | 'total_configs' | 'eta_ms'>,
+    now: number
+  ) => number | null
   estimateRunningEtaMs: (run: OptimizerRunSummary, now: number) => number | null
   formatListLabel: (items: string[] | undefined, emptyLabel: string) => string
   formatDateRangeLabel: (range?: { from: number; to: number } | null) => string
@@ -240,7 +243,7 @@ export default function GridOptimizerHistoryPanel({
                           <div className="flex items-center justify-between gap-3">
                             <span>Speed</span>
                             <span className="font-medium text-foreground">
-                              {runSpeed ? `${formatSignedMetric(runSpeed, 1)} presets/s` : isCalibrating ? 'Calibrating...' : '--'}
+                              {runSpeed ? `${formatSignedMetric(runSpeed, 1)} configs/s` : isCalibrating ? 'Calibrating...' : '--'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-3">

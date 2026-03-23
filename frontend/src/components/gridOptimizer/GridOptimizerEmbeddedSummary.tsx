@@ -73,7 +73,7 @@ export default function GridOptimizerEmbeddedSummary({
           </div>
           <div className="shell-panel-soft rounded-[18px] p-3">
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground"><Zap size={12} />Speed</div>
-            <div className="mt-2 text-sm font-semibold text-foreground">{activeRunSpeed ? `${formatSignedMetric(activeRunSpeed, 1)} presets/s` : '--'}</div>
+            <div className="mt-2 text-sm font-semibold text-foreground">{activeRunSpeed ? `${formatSignedMetric(activeRunSpeed, 1)} configs/s` : '--'}</div>
             <div className="mt-1 text-xs text-muted-foreground">{activeRunSummary?.status === 'queued' ? `Queue position ${activeRunQueuePosition ?? '--'}` : 'Updated from processed configs'}</div>
           </div>
           <div className="shell-panel-soft rounded-[18px] p-3">
