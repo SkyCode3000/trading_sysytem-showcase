@@ -257,7 +257,7 @@ mod tests {
             "execution_time_ms": 42,
             "input_schema": [],
             "engine_attempted": "specialized_cuda_optimizer",
-            "engine_used": "universal_cuda_vm",
+            "engine_used": "specialized_cuda_optimizer",
             "engine_fallback_reason": "no specialized optimizer engine matched planner decision",
             "optimizer_planner_tier": "specialized_exact",
             "specialized_engine": null,
@@ -282,7 +282,7 @@ mod tests {
             summary.engine_attempted.as_deref(),
             Some("specialized_cuda_optimizer")
         );
-        assert_eq!(summary.engine_used.as_deref(), Some("universal_cuda_vm"));
+        assert_eq!(summary.engine_used.as_deref(), Some("specialized_cuda_optimizer"));
         assert_eq!(
             summary.optimizer_planner_tier.as_deref(),
             Some("specialized_exact")
