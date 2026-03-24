@@ -15,7 +15,7 @@ use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::handlers::gpu::{
     grid_optimize_checkpoint_from_value, GridOptimizeApiRequest, GridOptimizeApiResponse,
-    GridResultApi, TimeRange,
+    GridOptimizeCheckpoint, GridResultApi, TimeRange,
 };
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
@@ -36,6 +36,7 @@ pub struct OptimizeRunsQuery {
 #[derive(Debug, Deserialize)]
 pub struct OptimizeRepeatRequest {
     pub name: Option<String>,
+    pub resume_from_checkpoint: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,6 +113,11 @@ pub struct OptimizeRunResultSummary {
     pub total_return_pct: Option<f64>,
     pub win_rate: Option<f64>,
     pub max_drawdown_pct: Option<f64>,
+    pub engine_attempted: Option<String>,
+    pub engine_used: Option<String>,
+    pub engine_fallback_reason: Option<String>,
+    pub optimizer_planner_tier: Option<String>,
+    pub specialized_engine: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -217,7 +223,134 @@ fn summarize_result(result: &Option<serde_json::Value>) -> Option<OptimizeRunRes
         total_return_pct: best.map(|item| item.total_return_pct),
         win_rate: best.map(|item| item.win_rate),
         max_drawdown_pct: best.map(|item| item.max_drawdown_pct),
+        engine_attempted: parsed.engine_attempted,
+        engine_used: parsed.engine_used,
+        engine_fallback_reason: parsed.engine_fallback_reason,
+        optimizer_planner_tier: parsed.optimizer_planner_tier,
+        specialized_engine: parsed.specialized_engine,
     })
+}
+
+fn repeat_resume_checkpoint(
+    run: &crate::repositories::optimizer_repo::OptimizerRunRecord,
+    resume_from_checkpoint: Option<bool>,
+) -> Option<GridOptimizeCheckpoint> {
+    let checkpoint = run
+        .result
+        .as_ref()
+        .and_then(grid_optimize_checkpoint_from_value)?;
+    let should_resume = resume_from_checkpoint.unwrap_or(matches!(
+        run.status.as_str(),
+        "failed" | "canceled" | "canceling"
+    ));
+    should_resume.then_some(checkpoint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summarize_result_preserves_optimizer_engine_metadata() {
+        let result = serde_json::json!({
+            "total_configs": 12,
+            "execution_time_ms": 42,
+            "input_schema": [],
+            "engine_attempted": "specialized_cuda_optimizer",
+            "engine_used": "universal_cuda_vm",
+            "engine_fallback_reason": "no specialized optimizer engine matched planner decision",
+            "optimizer_planner_tier": "specialized_exact",
+            "specialized_engine": null,
+            "results": [{
+                "symbol": "BTCUSDT",
+                "timeframe": "1h",
+                "inputs": {"fast": 5, "slow": 20},
+                "net_profit": 100.0,
+                "total_return_pct": 10.0,
+                "num_trades": 4,
+                "win_rate": 0.75,
+                "max_drawdown_pct": 5.0,
+                "sharpe_ratio": 1.2,
+                "profit_factor": 1.8
+            }]
+        });
+
+        let summary = summarize_result(&Some(result)).expect("summary should deserialize");
+
+        assert_eq!(summary.symbol.as_deref(), Some("BTCUSDT"));
+        assert_eq!(
+            summary.engine_attempted.as_deref(),
+            Some("specialized_cuda_optimizer")
+        );
+        assert_eq!(summary.engine_used.as_deref(), Some("universal_cuda_vm"));
+        assert_eq!(
+            summary.optimizer_planner_tier.as_deref(),
+            Some("specialized_exact")
+        );
+        assert!(summary.specialized_engine.is_none());
+    }
+
+    #[test]
+    fn repeat_resume_checkpoint_defaults_to_canceled_runs() {
+        let run = crate::repositories::optimizer_repo::OptimizerRunRecord {
+            id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            name: Some("resume me".to_string()),
+            status: "canceled".to_string(),
+            request: serde_json::json!({}),
+            result: Some(serde_json::json!({
+                "kind": "optimizer_checkpoint",
+                "processed": 32,
+                "total": 64,
+                "partial_results": []
+            })),
+            total_configs: Some(64),
+            execution_time_ms: None,
+            created_at: Utc::now(),
+            queued_at: Utc::now(),
+            started_at: None,
+            finished_at: None,
+            updated_at: Utc::now(),
+            processed_configs: Some(32),
+            progress: Some(0.5),
+            error: None,
+        };
+
+        let checkpoint =
+            repeat_resume_checkpoint(&run, None).expect("canceled run should resume by default");
+        assert_eq!(checkpoint.processed_configs, 32);
+        assert_eq!(checkpoint.total_configs, 64);
+    }
+
+    #[test]
+    fn repeat_resume_checkpoint_skips_completed_runs_without_override() {
+        let run = crate::repositories::optimizer_repo::OptimizerRunRecord {
+            id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            name: Some("done".to_string()),
+            status: "completed".to_string(),
+            request: serde_json::json!({}),
+            result: Some(serde_json::json!({
+                "kind": "optimizer_checkpoint",
+                "processed": 64,
+                "total": 64,
+                "partial_results": []
+            })),
+            total_configs: Some(64),
+            execution_time_ms: Some(10),
+            created_at: Utc::now(),
+            queued_at: Utc::now(),
+            started_at: None,
+            finished_at: None,
+            updated_at: Utc::now(),
+            processed_configs: Some(64),
+            progress: Some(1.0),
+            error: None,
+        };
+
+        assert!(repeat_resume_checkpoint(&run, None).is_none());
+        assert!(repeat_resume_checkpoint(&run, Some(true)).is_some());
+    }
 }
 
 pub async fn optimizer_run(
@@ -436,6 +569,7 @@ pub async fn optimizer_repeat(
     let run_name = run.name.clone();
     let request: GridOptimizeApiRequest = serde_json::from_value(run_request.clone())
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let resume_checkpoint = repeat_resume_checkpoint(&run, body.resume_from_checkpoint);
     let name = body
         .name
         .as_deref()
@@ -444,9 +578,29 @@ pub async fn optimizer_repeat(
         .or_else(|| Some(format!("Repeat of {}", run_id)));
 
     let record = repo
-        .create_run(auth.id, name.as_deref(), &run_request, None)
+        .create_run(
+            auth.id,
+            name.as_deref(),
+            &run_request,
+            resume_checkpoint
+                .as_ref()
+                .map(|checkpoint| checkpoint.total_configs as i64)
+                .or(run.total_configs),
+        )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    if let Some(checkpoint) = resume_checkpoint.as_ref() {
+        let checkpoint_json = serde_json::to_value(checkpoint)
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        repo.update_checkpoint(
+            record.id,
+            &checkpoint_json,
+            checkpoint.processed_configs as i64,
+            Some(checkpoint.total_configs as i64),
+        )
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    }
     state
         .optimizer_queue()
         .enqueue(record.id, auth.id, request)
@@ -469,9 +623,22 @@ pub async fn optimizer_repeat(
         AppEventPayload::OptimizerUpdate {
             run_id: record.id.to_string(),
             status: record.status.clone(),
-            processed_configs: record.processed_configs,
-            total_configs: record.total_configs,
-            progress: record.progress,
+            processed_configs: resume_checkpoint
+                .as_ref()
+                .map(|checkpoint| checkpoint.processed_configs as i64)
+                .or(record.processed_configs),
+            total_configs: resume_checkpoint
+                .as_ref()
+                .map(|checkpoint| checkpoint.total_configs as i64)
+                .or(record.total_configs),
+            progress: resume_checkpoint
+                .as_ref()
+                .and_then(|checkpoint| {
+                    (checkpoint.total_configs > 0).then_some(
+                        checkpoint.processed_configs as f64 / checkpoint.total_configs as f64,
+                    )
+                })
+                .or(record.progress),
             queue_position: timing.queue_position,
             eta_ms: timing.eta_ms,
             execution_time_ms: record.execution_time_ms,
@@ -479,7 +646,9 @@ pub async fn optimizer_repeat(
             started_at: record.started_at.map(|value| value.timestamp_millis()),
             finished_at: record.finished_at.map(|value| value.timestamp_millis()),
             error: record.error.clone(),
-            partial_results: None,
+            partial_results: resume_checkpoint
+                .as_ref()
+                .and_then(|checkpoint| serde_json::to_value(&checkpoint.partial_results).ok()),
         },
     ));
 

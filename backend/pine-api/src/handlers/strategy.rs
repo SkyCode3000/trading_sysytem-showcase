@@ -425,8 +425,7 @@ fn spawn_strategy_compile_task(
             );
             status.cuda_supported = Some(true);
             status.updated_at = Utc::now().timestamp_millis();
-            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
-                .await
+            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await
             {
                 return;
             }
@@ -457,8 +456,7 @@ fn spawn_strategy_compile_task(
             status.progress = Some(progress);
             status.message = Some(message.to_string());
             status.updated_at = Utc::now().timestamp_millis();
-            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
-                .await
+            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await
             {
                 return;
             }
@@ -544,9 +542,8 @@ fn spawn_strategy_compile_task(
                     status.error = Some(err);
                     status.updated_at = failed_at;
                     status.finished_at = Some(failed_at);
-                    let _ =
-                        publish_compile_status(&state_for_task, owner_id, strategy_id, status)
-                            .await;
+                    let _ = publish_compile_status(&state_for_task, owner_id, strategy_id, status)
+                        .await;
                     return;
                 }
             }
@@ -554,7 +551,8 @@ fn spawn_strategy_compile_task(
 
         status.stage = "finalizing_artifacts".to_string();
         status.progress = Some(0.97);
-        status.message = Some("Finalizing compile artifacts and marking CUDA as ready.".to_string());
+        status.message =
+            Some("Finalizing compile artifacts and marking CUDA as ready.".to_string());
         status.updated_at = Utc::now().timestamp_millis();
         if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
             return;
