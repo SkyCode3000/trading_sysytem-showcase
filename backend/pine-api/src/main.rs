@@ -1,4 +1,5 @@
 //! Pine Terminal API Server
+#![allow(dead_code)]
 
 use axum::{
     routing::{get, post},

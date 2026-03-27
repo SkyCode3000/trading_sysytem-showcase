@@ -1,7 +1,5 @@
 //! Bridge between async API data provider and pine-runtime sync DataProvider.
 
-use std::sync::Arc;
-
 use pine_runtime::data_provider::{
     DataProvider, DataProviderError, DividendData, EarningsData, FinancialData, SecurityRequest,
     SplitData, TimeSeriesData,

@@ -32,10 +32,12 @@ mod ws_gateway;
 
 // Re-export all handlers and types
 pub use ai::*;
+#[allow(unused_imports)]
 pub use ai_contract::*;
 pub use auth::*;
 pub use backtest::*;
 pub use bots::*;
+#[allow(unused_imports)]
 pub use common::*;
 pub use compile::*;
 pub use data::*;

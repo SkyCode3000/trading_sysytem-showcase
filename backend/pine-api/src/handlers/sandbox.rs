@@ -5,8 +5,7 @@ use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
 use crate::auth::AuthUser;
-use crate::error::ApiError;
-use crate::handlers::common::{error_response, ErrorResponse};
+use crate::handlers::common::ErrorResponse;
 use crate::state::AppState;
 
 const MAX_TIMEOUT_SECS: u64 = 60;
