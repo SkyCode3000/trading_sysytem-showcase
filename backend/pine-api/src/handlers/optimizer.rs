@@ -256,11 +256,11 @@ mod tests {
             "total_configs": 12,
             "execution_time_ms": 42,
             "input_schema": [],
-            "engine_attempted": "specialized_cuda_optimizer",
-            "engine_used": "specialized_cuda_optimizer",
-            "engine_fallback_reason": "no specialized optimizer engine matched planner decision",
-            "optimizer_planner_tier": "specialized_exact",
-            "specialized_engine": null,
+            "engine_attempted": "native_codegen_optimizer",
+            "engine_used": "native_codegen_optimizer",
+            "engine_fallback_reason": "native optimizer metadata missing",
+            "optimizer_planner_tier": "native_exact",
+            "specialized_engine": "native_codegen",
             "results": [{
                 "symbol": "BTCUSDT",
                 "timeframe": "1h",
@@ -280,14 +280,14 @@ mod tests {
         assert_eq!(summary.symbol.as_deref(), Some("BTCUSDT"));
         assert_eq!(
             summary.engine_attempted.as_deref(),
-            Some("specialized_cuda_optimizer")
+            Some("native_codegen_optimizer")
         );
-        assert_eq!(summary.engine_used.as_deref(), Some("specialized_cuda_optimizer"));
+        assert_eq!(summary.engine_used.as_deref(), Some("native_codegen_optimizer"));
         assert_eq!(
             summary.optimizer_planner_tier.as_deref(),
-            Some("specialized_exact")
+            Some("native_exact")
         );
-        assert!(summary.specialized_engine.is_none());
+        assert_eq!(summary.specialized_engine.as_deref(), Some("native_codegen"));
     }
 
     #[test]
