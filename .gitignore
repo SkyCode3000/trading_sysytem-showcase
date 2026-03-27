@@ -62,6 +62,7 @@ venv/
 .idea/
 .vscode/
 .claude/
+.cursor/
 *.swp
 *.swo
 *~
@@ -128,6 +129,7 @@ test_output.txt
 # Tools temp artifacts
 /tools/temp_*.txt
 /tools/tmp_*.txt
+/tools/tmp/
 
 # ===================
 # Root-level temporary scripts
@@ -160,3 +162,14 @@ test_output.txt
 /.chrome-profile/
 /deploy/ubuntu/bundle/
 /deploy/ubuntu/.artifacts/
+/target_cargo/
+/target_cargo_optimizer_ir_gpu5/
+/tmp/
+/build_check.txt
+/runtime_logs*.txt
+/Screenshot_*.png
+/compile_small*.json
+/pine.logs
+/pine_debug.log
+/pine-logs-*.csv
+/Microsoft.Services.Store.winmd

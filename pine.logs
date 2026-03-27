@@ -1,7 +1,0 @@
-[2026-03-14T23:05:00.000-00:00]: ORDER_EVT|bar=5749|time=1773529500000|idx=80|eid=B10_1|sid=S10_1|buyP=70567.1666666667|sellP=71093.5833333333|qty=0.0001190355|st=0|actBuy=false|actSell=true|pos=0.00022|openTrades=2|closedTrades=350
-[2026-03-14T23:05:00.000-00:00]: GRID_EVT|bar=5749|time=1773529500000|o=70879.56|h=71093.72|l=70879.56|c=71014|barBuys=0|barSells=1|pos=0.00022|openTrades=2|closedTrades=350|net=33.8351034813
-[2026-03-14T23:05:00.000-00:00]: TV_CLOSE|bar=5749|time=1773529500000|pos=0.00022|openTrades=2|closedTrades=350|net=33.8351034813
-[2026-03-15T02:45:00.000-00:00]: ORDER_EVT|bar=5793|time=1773542700000|idx=81|eid=B10_2|sid=S10_2|buyP=70567.1666666667|sellP=71620|qty=0.0001190355|st=0|actBuy=false|actSell=true|pos=0|openTrades=0|closedTrades=352
-[2026-03-15T02:45:00.000-00:00]: ORDER_EVT|bar=5793|time=1773542700000|idx=88|eid=B11_1|sid=S11_1|buyP=71093.5833333333|sellP=71620|qty=0.0001181541|st=0|actBuy=false|actSell=true|pos=0|openTrades=0|closedTrades=352
-[2026-03-15T02:45:00.000-00:00]: GRID_EVT|bar=5793|time=1773542700000|o=71419.99|h=71630|l=71366.38|c=71624.08|barBuys=0|barSells=2|pos=0|openTrades=0|closedTrades=352|net=34.0533940813
-[2026-03-15T02:45:00.000-00:00]: TV_CLOSE|bar=5793|time=1773542700000|pos=0|openTrades=0|closedTrades=352|net=34.0533940813
