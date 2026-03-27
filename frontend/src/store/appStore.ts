@@ -30,6 +30,7 @@ import { normalizeTimeframe } from '../lib/timeframe'
 
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
 const LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strategy_v1'
+const STRATEGY_SETTINGS_STORAGE_KEY = 'pine_terminal_strategy_settings_v1'
 
 type UserSettings = {
   symbol?: string
@@ -83,6 +84,9 @@ const writeLastOpenedStrategyId = (strategyId: string | null) => {
     // Ignore storage failures.
   }
 }
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 export interface BacktestResult {
   runId: string
@@ -316,6 +320,8 @@ export interface StrategySettingsSnapshot {
   plotStyles: Record<string, PlotStyle>
 }
 
+type StrategySettingsStorage = Record<string, StrategySettingsSnapshot>
+
 export type ChartViewRange = {
   from: number
   to: number
@@ -396,6 +402,126 @@ const clonePlotStyles = (plotStyles: Record<string, PlotStyle>) =>
     Object.entries(plotStyles).map(([id, style]) => [id, { ...style }])
   )
 
+const cloneStrategySettingsSnapshot = (
+  snapshot: StrategySettingsSnapshot
+): StrategySettingsSnapshot => ({
+  inputValues: { ...snapshot.inputValues },
+  strategyProperties: { ...snapshot.strategyProperties },
+  styleSettings: { ...snapshot.styleSettings },
+  visibilitySettings: cloneVisibilitySettings(snapshot.visibilitySettings),
+  plotStyles: clonePlotStyles(snapshot.plotStyles),
+})
+
+const readStrategySettingsStorage = (): StrategySettingsStorage => {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(STRATEGY_SETTINGS_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!isPlainObject(parsed)) return {}
+    return Object.entries(parsed).reduce<StrategySettingsStorage>((acc, [strategyId, value]) => {
+      if (!isPlainObject(value)) return acc
+      const snapshot = value as Record<string, unknown>
+      acc[strategyId] = {
+        inputValues: isPlainObject(snapshot.inputValues) ? { ...snapshot.inputValues } : {},
+        strategyProperties: {
+          ...DEFAULT_STRATEGY_PROPERTIES,
+          ...(isPlainObject(snapshot.strategyProperties) ? snapshot.strategyProperties : {}),
+        },
+        styleSettings: {
+          ...DEFAULT_STYLE_SETTINGS,
+          ...(isPlainObject(snapshot.styleSettings) ? snapshot.styleSettings : {}),
+        },
+        visibilitySettings: cloneVisibilitySettings({
+          ...DEFAULT_VISIBILITY_SETTINGS,
+          ...(isPlainObject(snapshot.visibilitySettings) ? snapshot.visibilitySettings : {}),
+        } as VisibilitySettings),
+        plotStyles: isPlainObject(snapshot.plotStyles)
+          ? Object.fromEntries(
+              Object.entries(snapshot.plotStyles).map(([plotId, plotStyle]) => [
+                plotId,
+                {
+                  ...DEFAULT_PLOT_STYLE,
+                  ...(isPlainObject(plotStyle) ? plotStyle : {}),
+                },
+              ])
+            )
+          : {},
+      }
+      return acc
+    }, {})
+  } catch {
+    return {}
+  }
+}
+
+const writeStrategySettingsStorage = (storage: StrategySettingsStorage) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(STRATEGY_SETTINGS_STORAGE_KEY, JSON.stringify(storage))
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+const readPersistedStrategySettings = (strategyId: string | null) => {
+  if (!strategyId) return null
+  const storage = readStrategySettingsStorage()
+  return storage[strategyId] ? cloneStrategySettingsSnapshot(storage[strategyId]) : null
+}
+
+const buildStrategySettingsSnapshot = (state: {
+  inputsSchema: InputSchema[]
+  inputValues: Record<string, unknown>
+  strategyProperties: StrategyProperties | null
+  styleSettings: StyleSettings | null
+  visibilitySettings: VisibilitySettings | null
+  plotStyles: Record<string, PlotStyle> | null
+}): StrategySettingsSnapshot => {
+  const defaults = Object.fromEntries(
+    (state.inputsSchema || []).map((input) => [input.id, input.default])
+  )
+  return {
+    inputValues: { ...defaults, ...state.inputValues },
+    strategyProperties: {
+      ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
+    },
+    styleSettings: {
+      ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
+    },
+    visibilitySettings: cloneVisibilitySettings(
+      state.visibilitySettings || DEFAULT_VISIBILITY_SETTINGS
+    ),
+    plotStyles: clonePlotStyles(state.plotStyles || {}),
+  }
+}
+
+const persistStrategySettings = (
+  strategyId: string | null,
+  snapshot: StrategySettingsSnapshot
+) => {
+  if (!strategyId) return
+  const storage = readStrategySettingsStorage()
+  storage[strategyId] = cloneStrategySettingsSnapshot(snapshot)
+  writeStrategySettingsStorage(storage)
+}
+
+const resolveStrategyInputValues = (
+  schema: InputSchema[],
+  currentValues: Record<string, unknown>,
+  persistedValues?: Record<string, unknown> | null
+) => {
+  const defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
+  if (!Object.keys(defaults).length) {
+    return persistedValues ? { ...persistedValues } : { ...currentValues }
+  }
+  const base = persistedValues && Object.keys(persistedValues).length > 0 ? persistedValues : currentValues
+  return Object.entries(defaults).reduce<Record<string, unknown>>((acc, [id, defaultValue]) => {
+    acc[id] = Object.prototype.hasOwnProperty.call(base, id) ? base[id] : defaultValue
+    return acc
+  }, {})
+}
+
 interface AppState {
   // Code
   code: string
@@ -439,7 +565,11 @@ interface AppState {
   setInputsSchema: (schema: InputSchema[]) => void
   inputValues: Record<string, unknown>
   setInputValue: (id: string, value: unknown) => void
-  setInputValues: (values: Record<string, unknown>) => void
+  setInputValues: (
+    values:
+      | Record<string, unknown>
+      | ((prev: Record<string, unknown>) => Record<string, unknown>)
+  ) => void
   
   // Loading state
   isLoading: boolean
@@ -1052,12 +1182,51 @@ export const useAppStore = create<AppState>((set) => ({
   setBacktestEngine: (backtestEngine) => set({ backtestEngine }),
 
   inputsSchema: [],
-  setInputsSchema: (inputsSchema) => set({ inputsSchema }),
+  setInputsSchema: (inputsSchema) =>
+    set((state) => {
+      const persisted = readPersistedStrategySettings(state.currentStrategy?.id ?? null)
+      const inputValues = resolveStrategyInputValues(
+        inputsSchema,
+        state.inputValues,
+        persisted?.inputValues
+      )
+      return {
+        inputsSchema,
+        inputValues,
+        strategyProperties: persisted?.strategyProperties
+          ? { ...persisted.strategyProperties }
+          : state.strategyProperties,
+        styleSettings: persisted?.styleSettings
+          ? { ...persisted.styleSettings }
+          : state.styleSettings,
+        visibilitySettings: persisted?.visibilitySettings
+          ? cloneVisibilitySettings(persisted.visibilitySettings)
+          : state.visibilitySettings,
+        plotStyles: persisted?.plotStyles
+          ? clonePlotStyles(persisted.plotStyles)
+          : state.plotStyles,
+      }
+    }),
   inputValues: {},
-  setInputValue: (id, value) => set((state) => ({
-    inputValues: { ...state.inputValues, [id]: value },
-  })),
-  setInputValues: (values) => set({ inputValues: values }),
+  setInputValue: (id, value) =>
+    set((state) => {
+      const inputValues = { ...state.inputValues, [id]: value }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, inputValues })
+      )
+      return { inputValues }
+    }),
+  setInputValues: (values) =>
+    set((state) => {
+      const nextValues =
+        typeof values === 'function' ? values(state.inputValues) : values
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, inputValues: nextValues })
+      )
+      return { inputValues: nextValues }
+    }),
   
   isLoading: false,
   setIsLoading: (isLoading) => set({ isLoading }),
@@ -1089,10 +1258,20 @@ export const useAppStore = create<AppState>((set) => ({
   
   currentStrategy: null,
   setCurrentStrategy: (currentStrategy) => {
+    const persisted = readPersistedStrategySettings(currentStrategy?.id ?? null)
     writeLastOpenedStrategyId(currentStrategy?.id ?? null)
     set({
       currentStrategy,
       lastOpenedStrategyId: currentStrategy?.id ?? null,
+      inputValues: persisted?.inputValues ? { ...persisted.inputValues } : {},
+      strategyProperties: persisted?.strategyProperties
+        ? { ...persisted.strategyProperties }
+        : null,
+      styleSettings: persisted?.styleSettings ? { ...persisted.styleSettings } : null,
+      visibilitySettings: persisted?.visibilitySettings
+        ? cloneVisibilitySettings(persisted.visibilitySettings)
+        : null,
+      plotStyles: persisted?.plotStyles ? clonePlotStyles(persisted.plotStyles) : null,
     })
   },
   lastOpenedStrategyId: DEFAULT_LAST_OPENED_STRATEGY_ID,
@@ -1109,59 +1288,68 @@ export const useAppStore = create<AppState>((set) => ({
 
   // Strategy Settings Panel
   strategyProperties: null,
-  setStrategyProperty: (key, value) => set((state) => ({
-    strategyProperties: {
-      ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
-      [key]: value,
-    },
-  })),
+  setStrategyProperty: (key, value) =>
+    set((state) => {
+      const strategyProperties = {
+        ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
+        [key]: value,
+      }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, strategyProperties })
+      )
+      return { strategyProperties }
+    }),
   styleSettings: null,
-  setStyleSetting: (key, value) => set((state) => ({
-    styleSettings: {
-      ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
-      [key]: value,
-    },
-  })),
+  setStyleSetting: (key, value) =>
+    set((state) => {
+      const styleSettings = {
+        ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
+        [key]: value,
+      }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, styleSettings })
+      )
+      return { styleSettings }
+    }),
   visibilitySettings: null,
-  setVisibilitySetting: (key, value) => set((state) => ({
-    visibilitySettings: {
-      ...(state.visibilitySettings
-        ? cloneVisibilitySettings(state.visibilitySettings)
-        : cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS)),
-      [key]: value,
-    },
-  })),
+  setVisibilitySetting: (key, value) =>
+    set((state) => {
+      const visibilitySettings = {
+        ...(state.visibilitySettings
+          ? cloneVisibilitySettings(state.visibilitySettings)
+          : cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS)),
+        [key]: value,
+      }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, visibilitySettings })
+      )
+      return { visibilitySettings }
+    }),
   plotStyles: null,
-  setPlotStyle: (plotId, style) => set((state) => ({
-    plotStyles: {
-      ...(state.plotStyles || {}),
-      [plotId]: {
-        ...(state.plotStyles?.[plotId] || { ...DEFAULT_PLOT_STYLE }),
-        ...style,
-      },
-    },
-  })),
+  setPlotStyle: (plotId, style) =>
+    set((state) => {
+      const plotStyles = {
+        ...(state.plotStyles || {}),
+        [plotId]: {
+          ...(state.plotStyles?.[plotId] || { ...DEFAULT_PLOT_STYLE }),
+          ...style,
+        },
+      }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, plotStyles })
+      )
+      return { plotStyles }
+    }),
 
   settingsSnapshot: null,
   snapshotStrategySettings: () =>
     set((state) => {
-      const defaults = Object.fromEntries(
-        (state.inputsSchema || []).map((input) => [input.id, input.default])
-      )
       return {
-        settingsSnapshot: {
-          inputValues: { ...defaults, ...state.inputValues },
-          strategyProperties: {
-            ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
-          },
-          styleSettings: {
-            ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
-          },
-          visibilitySettings: cloneVisibilitySettings(
-            state.visibilitySettings || DEFAULT_VISIBILITY_SETTINGS
-          ),
-          plotStyles: clonePlotStyles(state.plotStyles || {}),
-        },
+        settingsSnapshot: buildStrategySettingsSnapshot(state),
       }
     }),
   restoreStrategySettings: () =>
@@ -1176,32 +1364,27 @@ export const useAppStore = create<AppState>((set) => ({
       }
     }),
   applyStrategySettings: () =>
-    set((state) => ({
-      settingsSnapshot: {
-        inputValues: { ...state.inputValues },
-        strategyProperties: {
-          ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
-        },
-        styleSettings: {
-          ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
-        },
-        visibilitySettings: cloneVisibilitySettings(
-          state.visibilitySettings || DEFAULT_VISIBILITY_SETTINGS
-        ),
-        plotStyles: clonePlotStyles(state.plotStyles || {}),
-      },
-    })),
+    set((state) => {
+      const settingsSnapshot = buildStrategySettingsSnapshot(state)
+      persistStrategySettings(state.currentStrategy?.id ?? null, settingsSnapshot)
+      return { settingsSnapshot }
+    }),
   resetStrategySettings: () =>
     set((state) => {
       const defaults = Object.fromEntries(
         (state.inputsSchema || []).map((input) => [input.id, input.default])
       )
-      return {
+      const nextState = {
         inputValues: defaults,
         strategyProperties: { ...DEFAULT_STRATEGY_PROPERTIES },
         styleSettings: { ...DEFAULT_STYLE_SETTINGS },
         visibilitySettings: cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS),
         plotStyles: {},
       }
+      persistStrategySettings(
+        state.currentStrategy?.id ?? null,
+        buildStrategySettingsSnapshot({ ...state, ...nextState })
+      )
+      return nextState
     }),
 }))

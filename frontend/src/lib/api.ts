@@ -394,7 +394,13 @@ export interface InputSchema {
   min?: number
   max?: number
   step?: number
-  options?: string[]
+  options?: Array<string | number | boolean>
+  tooltip?: string | null
+  inline?: string | null
+  group?: string | null
+  display?: number | null
+  confirm?: boolean | null
+  active?: boolean | null
 }
 
 export interface Diagnostic {

@@ -5,6 +5,44 @@ import type { InputSchema } from '../../lib/api'
 import { ChevronDown } from 'lucide-react'
 import { NumericInput } from './SettingsControls'
 
+type InputRow = {
+  inlineId: string | null
+  items: InputSchema[]
+}
+
+type InputSection = {
+  key: string
+  label: string | null
+  rows: InputRow[]
+}
+
+const resolveInputType = (input: InputSchema) => input.param_type || input.type
+
+const buildInputSections = (inputs: InputSchema[]): InputSection[] => {
+  const sections: InputSection[] = []
+
+  inputs.forEach((input) => {
+    const groupLabel = input.group?.trim() || null
+    const key = groupLabel || '__default__'
+    let section = sections[sections.length - 1]
+    if (!section || section.key !== key) {
+      section = { key, label: groupLabel, rows: [] }
+      sections.push(section)
+    }
+
+    const inlineId = input.inline?.trim() || null
+    const lastRow = section.rows[section.rows.length - 1]
+    if (inlineId && lastRow?.inlineId === inlineId) {
+      lastRow.items.push(input)
+      return
+    }
+
+    section.rows.push({ inlineId, items: [input] })
+  })
+
+  return sections
+}
+
 export default function InputsTab() {
   const { inputsSchema, inputValues, setInputValue, lastCompileKey } = useAppStore(
     (state) => ({
@@ -32,15 +70,15 @@ export default function InputsTab() {
   const formatBooleanValue = (raw: unknown) =>
     raw === true || raw === 'true' || raw === 1 || raw === '1'
 
-  const renderBooleanInput = (input: InputSchema, value: unknown) => {
+  const renderBooleanControl = (input: InputSchema, value: unknown, disabled: boolean) => {
     const isTrue = formatBooleanValue(value)
     const isFalse = !isTrue
     const toggleButtonBase =
       'h-8 min-w-16 rounded-[6px] border px-3 text-[12px] font-medium transition-colors'
     return (
-      <div key={input.id} className="flex items-center gap-4 py-2">
-        <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-        <div className="flex rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] p-1">
+        <div
+          className={`flex rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] p-1 ${disabled ? 'pointer-events-none opacity-60' : ''}`}
+        >
           <button
             type="button"
             onClick={() => setInputValue(input.id, true)}
@@ -66,7 +104,6 @@ export default function InputsTab() {
             False
           </button>
         </div>
-      </div>
     )
   }
 
@@ -93,91 +130,125 @@ export default function InputsTab() {
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
   const mutedClass = "text-[13px] text-[hsl(var(--muted-foreground))]"
 
-  const renderInput = (input: InputSchema) => {
+  const renderInputControl = (input: InputSchema) => {
     const value = getValue(input)
+    const inputType = resolveInputType(input)
+    const disabled = input.active === false
 
-    switch (input.type) {
+    switch (inputType) {
       case 'bool':
-        return renderBooleanInput(input, value)
+        return renderBooleanControl(input, value, disabled)
 
       case 'int':
       case 'float':
         return (
-          <div key={input.id} className="flex items-center gap-4 py-2">
-            <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-            <NumericInput
-              value={value as number}
-              min={input.min}
-              max={input.max}
-              step={input.step || (input.type === 'float' ? 0.1 : 1)}
-              fallbackValue={input.default as number}
-              showStepper={false}
-              onChange={(num) =>
-                setInputValue(input.id, input.type === 'int' ? Math.trunc(num) : num)
-              }
-              className="w-[120px]"
-            />
-          </div>
+          <NumericInput
+            value={value as number}
+            min={input.min}
+            max={input.max}
+            step={input.step || (inputType === 'float' ? 0.1 : 1)}
+            fallbackValue={input.default as number}
+            showStepper={false}
+            disabled={disabled}
+            onChange={(num) =>
+              setInputValue(input.id, inputType === 'int' ? Math.trunc(num) : num)
+            }
+            className="w-full"
+          />
         )
 
       case 'string':
+      case 'enum':
         if (input.options && input.options.length > 0) {
           return (
-            <div key={input.id} className="flex items-center gap-4 py-2">
-              <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-              <div className="relative min-w-[120px]">
-                <select
-                  value={value as string}
-                  onChange={(e) => setInputValue(input.id, e.target.value)}
-                  className={selectClass}
-                >
-                  {input.options.map((opt: string) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
-                <ChevronDown className={selectIconClass} />
-              </div>
+            <div className="relative min-w-[120px]">
+              <select
+                value={String(value)}
+                onChange={(e) => setInputValue(input.id, e.target.value)}
+                className={selectClass}
+                disabled={disabled}
+              >
+                {input.options.map((opt) => (
+                  <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
+                ))}
+              </select>
+              <ChevronDown className={selectIconClass} />
             </div>
           )
         }
         return (
-          <div key={input.id} className="flex items-center gap-4 py-2">
-            <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-            <input
-              type="text"
-              value={value as string}
-              onChange={(e) => setInputValue(input.id, e.target.value)}
-              className={`${baseInputClass} w-[120px]`}
-            />
-          </div>
+          <input
+            type="text"
+            value={String(value ?? '')}
+            onChange={(e) => setInputValue(input.id, e.target.value)}
+            className={`${baseInputClass} w-full`}
+            disabled={disabled}
+          />
         )
 
       case 'color':
         return (
-          <div key={input.id} className="flex items-center gap-4 py-2">
-            <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-            <input
-              type="color"
-              value={value as string}
-              onChange={(e) => setInputValue(input.id, e.target.value)}
-              className="h-8 w-12 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] cursor-pointer"
-            />
-          </div>
+          <input
+            type="color"
+            value={String(value ?? '#000000')}
+            onChange={(e) => setInputValue(input.id, e.target.value)}
+            className="h-8 w-14 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] cursor-pointer"
+            disabled={disabled}
+          />
         )
 
       default:
-        return (
-          <div key={input.id} className="flex items-center gap-4 py-2">
-            <span className={`w-[100px] ${labelClass}`}>{input.title || input.id}</span>
-            <span className={mutedClass}>{String(value)}</span>
-          </div>
-        )
+        return <span className={mutedClass}>{String(value)}</span>
     }
   }
 
+  const renderInputField = (input: InputSchema, inline = false) => {
+    const helperText =
+      input.active === false ? 'Controlled by another setting.' : input.tooltip || null
+
+    return (
+      <div
+        key={input.id}
+        className={inline ? 'min-w-[180px] flex-1' : 'py-2'}
+      >
+        <div className={inline ? 'space-y-1.5' : 'flex items-start gap-4'}>
+          <div className={inline ? undefined : 'w-[136px] pt-1'}>
+            <div className={labelClass}>{input.title || input.id}</div>
+            {helperText && (
+              <div className="mt-1 text-[11px] leading-4 text-[hsl(var(--muted-foreground))]">
+                {helperText}
+              </div>
+            )}
+          </div>
+          <div className={inline ? 'w-full' : 'min-w-[140px] flex-1'} title={input.tooltip || undefined}>
+            {renderInputControl(input)}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const sections = buildInputSections(visibleInputs)
+
   return (
     <div className="px-4 pt-3">
-      {visibleInputs.map((input) => renderInput(input))}
+      {sections.map((section) => (
+        <div key={section.key} className="pb-4 last:pb-0">
+          {section.label && (
+            <div className="mb-2 border-b border-[hsl(var(--border))] pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--muted-foreground))]">
+              {section.label}
+            </div>
+          )}
+          {section.rows.map((row, index) => (
+            <div
+              key={`${section.key}:${row.inlineId || index}`}
+              className={row.inlineId ? 'flex flex-wrap gap-4 py-2' : undefined}
+            >
+              {row.items.map((input) => renderInputField(input, Boolean(row.inlineId)))}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

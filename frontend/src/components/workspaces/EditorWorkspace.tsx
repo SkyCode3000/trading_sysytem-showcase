@@ -55,6 +55,8 @@ const PanelFallback = ({ label }: { label: string }) => (
 )
 
 export default function EditorWorkspace() {
+  const MOBILE_INSPECTOR_BREAKPOINT = 1360
+  const MOBILE_INSPECTOR_RESTORE_BREAKPOINT = 1480
   const [editorWidth, setEditorWidth] = useState(() => {
     if (typeof window === 'undefined') return 640
     return Math.max(600, Math.min(980, Math.round(window.innerWidth * 0.48)))
@@ -76,6 +78,7 @@ export default function EditorWorkspace() {
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
+  const autoCollapsedInspectorRef = useRef(false)
   const rafRef = useRef<number | null>(null)
   const pendingSizesRef = useRef<{
     editorWidth?: number
@@ -102,6 +105,49 @@ export default function EditorWorkspace() {
         window.cancelAnimationFrame(rafRef.current)
       }
     }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const syncInspectorLayout = () => {
+      const width = window.innerWidth
+      if (width <= MOBILE_INSPECTOR_BREAKPOINT && !isInspectorCollapsed) {
+        autoCollapsedInspectorRef.current = true
+        setIsInspectorCollapsed(true)
+      } else if (
+        width >= MOBILE_INSPECTOR_RESTORE_BREAKPOINT &&
+        autoCollapsedInspectorRef.current
+      ) {
+        autoCollapsedInspectorRef.current = false
+        setIsInspectorCollapsed(false)
+      }
+    }
+
+    syncInspectorLayout()
+    window.addEventListener('resize', syncInspectorLayout)
+    return () => window.removeEventListener('resize', syncInspectorLayout)
+  }, [isInspectorCollapsed])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== 's'
+      ) {
+        return
+      }
+      event.preventDefault()
+      autoCollapsedInspectorRef.current = false
+      setIsInspectorCollapsed((prev) => !prev)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
   const handleMouseMove = useCallback(
@@ -184,8 +230,12 @@ export default function EditorWorkspace() {
 
             <button
               type="button"
-              onClick={() => setIsInspectorCollapsed((prev) => !prev)}
+              onClick={() => {
+                autoCollapsedInspectorRef.current = false
+                setIsInspectorCollapsed((prev) => !prev)
+              }}
               className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+              title="Toggle strategy inspector (Alt+S)"
             >
               <Settings2 size={14} />
               <span>{isInspectorCollapsed ? 'Show inspector' : 'Hide inspector'}</span>

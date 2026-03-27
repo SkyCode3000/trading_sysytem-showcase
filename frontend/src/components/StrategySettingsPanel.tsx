@@ -14,7 +14,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'inputs', label: 'Inputs' },
   { id: 'properties', label: 'Properties' },
   { id: 'style', label: 'Style' },
-  /*{ id: 'visibility', label: 'Visibility' },*/
+  { id: 'visibility', label: 'Visibility' },
   { id: 'performance', label: 'Performance' },
 ]
 
