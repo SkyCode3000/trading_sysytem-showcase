@@ -130,6 +130,7 @@ test_output.txt
 /tools/temp_*.txt
 /tools/tmp_*.txt
 /tools/tmp/
+/.tmp/nsight_compute_*/
 
 # ===================
 # Root-level temporary scripts
