@@ -359,7 +359,7 @@ fn spawn_strategy_compile_task(
 
         let program = compiled.program.clone();
         let cuda_support = tokio::task::spawn_blocking(move || {
-            pine_gpu::check_cuda_backtest_support(&program, None)
+            pine_gpu::detect_gpu_support(&program, &pine_gpu::PineCudaCompileOptions::default())
         })
         .await
         .map_err(|err| err.to_string());
@@ -372,7 +372,7 @@ fn spawn_strategy_compile_task(
                 status.stage = "completed".to_string();
                 status.progress = Some(1.0);
                 status.message = Some(
-                    "IR is ready, but CUDA is not available for this strategy version.".to_string(),
+                    "IR is ready, but GPU optimizer kernels are not available for this strategy version.".to_string(),
                 );
                 status.cuda_supported = Some(false);
                 status.cuda_reason = Some(err.to_string());

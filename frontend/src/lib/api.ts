@@ -1426,6 +1426,7 @@ export interface OptimizerRunDetailResponse {
   request_summary?: OptimizerRunRequestSummary | null
   result?: GridOptimizeResponse | null
   result_summary?: OptimizerRunResultSummary | null
+  partial_results?: GridResult[] | null
   queue_position?: number | null
   eta_ms?: number | null
   total_configs?: number | null

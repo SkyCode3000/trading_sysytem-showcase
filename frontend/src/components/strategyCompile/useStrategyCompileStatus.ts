@@ -8,6 +8,14 @@ type StrategyRef = {
 } | null
 
 const isActiveStatus = (value?: string | null) => value === 'queued' || value === 'running'
+const isStaleBacktestCompatFailure = (status: StrategyCompileStatus | null) => {
+  if (!status || status.cuda_ready) return false
+  const reason = (status.cuda_reason ?? '').toLowerCase()
+  return (
+    reason.includes('full native backtest mode is designed') ||
+    reason.includes('one-shot backtest entrypoint is not wired yet')
+  )
+}
 
 export default function useStrategyCompileStatus(strategy: StrategyRef) {
   const liveStatus = useAppEventsStore((state) =>
@@ -29,7 +37,10 @@ export default function useStrategyCompileStatus(strategy: StrategyRef) {
     try {
       const current = await api.getStrategyCompileStatus(strategy.id)
       setStatus(current)
-      if (current.status === 'not_started' && !autoQueuedRef.current.has(strategy.id)) {
+      if (
+        (current.status === 'not_started' || isStaleBacktestCompatFailure(current)) &&
+        !autoQueuedRef.current.has(strategy.id)
+      ) {
         autoQueuedRef.current.add(strategy.id)
         const queued = await api.queueStrategyCompile(strategy.id)
         setStatus(queued)

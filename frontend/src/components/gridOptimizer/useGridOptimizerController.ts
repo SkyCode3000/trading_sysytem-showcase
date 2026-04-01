@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import type {
   GridResult,
   InputSchemaItem,
@@ -81,7 +81,6 @@ export default function useGridOptimizerController({
   const [isDeletingRun, setIsDeletingRun] = useState(false)
   const [statusClock, setStatusClock] = useState(() => Date.now())
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
-  const lastDetailRunIdRef = useRef<string | null>(null)
 
   const pickUpdatedField = <T,>(source: Record<string, unknown>, key: string, fallback: T) => {
     return Object.prototype.hasOwnProperty.call(source, key) ? (source[key] as T) : fallback
@@ -287,7 +286,7 @@ export default function useGridOptimizerController({
 
   const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
     const result = detail.result
-    setResults(result?.results ?? [])
+    setResults(result?.results ?? detail.partial_results ?? [])
     setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
     setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
     setRunStatus(detail.status)
@@ -342,13 +341,10 @@ export default function useGridOptimizerController({
     if (activeRunUpdate.total_configs !== undefined) setTotalConfigs(activeRunUpdate.total_configs ?? 0)
     if (activeRunUpdate.execution_time_ms !== undefined) setExecutionTime(activeRunUpdate.execution_time_ms ?? 0)
     if (activeRunUpdate.partial_results && activeRunUpdate.partial_results.length > 0) setResults(activeRunUpdate.partial_results as GridResult[])
-    if (status === 'completed' && activeRunId && lastDetailRunIdRef.current !== activeRunId) {
-      lastDetailRunIdRef.current = activeRunId
-      loadRunDetail(activeRunId)
-    } else if (status === 'failed' || status === 'canceled') {
+    if (status === 'failed' || status === 'canceled' || status === 'completed') {
       setIsRunning(false)
     }
-  }, [activeRunUpdate, activeRunId, loadRunDetail])
+  }, [activeRunUpdate])
 
   useEffect(() => { loadInputs() }, [loadInputs])
   useEffect(() => {
@@ -361,17 +357,6 @@ export default function useGridOptimizerController({
     setActiveRunId(latestRun.id)
     void loadRunDetail(latestRun.id)
   }, [activeRunId, loadRunDetail, runHistory])
-
-  useEffect(() => {
-    if (!activeRunId) return
-    const activeStatus = activeRunSummary?.status ?? runStatus
-    if (!isActiveOptimizerStatus(activeStatus)) return
-    const timer = window.setInterval(() => {
-      void loadRunDetail(activeRunId)
-      void loadRuns()
-    }, 1500)
-    return () => window.clearInterval(timer)
-  }, [activeRunId, activeRunSummary?.status, loadRunDetail, loadRuns, runStatus])
 
   const updateNumericOverride = useCallback((id: string, field: keyof NumericParamOverride, value: number) => {
     setParamOverrides((prev) => {
@@ -426,16 +411,13 @@ export default function useGridOptimizerController({
       const response = await api.optimizerRun({ name: selectedStrategy.name, code: selectedStrategy.code, symbols: selectedSymbols, timeframes: selectedTimeframes, range, param_overrides: preparedOptimizerOverrides.overrides, top_k: topK, sort_by: sortBy, execution_mode: effectiveExecMode })
       setActiveRunId(response.run_id)
       setRunStatus(response.status)
-      lastDetailRunIdRef.current = null
       setRunHistory((prev) => dedupeRunHistory([{ id: response.run_id, name: selectedStrategy.name, status: response.status, request_summary: { symbols: selectedSymbols, timeframes: selectedTimeframes, range: range ?? null, execution_mode: effectiveExecMode, sort_by: sortBy, top_k: topK, param_count: preparedOptimizerOverrides.enabled.length }, result_summary: null, error: null, queue_position: null, eta_ms: null, created_at: Date.now(), queued_at: response.queued_at, total_configs: null, processed_configs: 0, progress: 0, execution_time_ms: null, started_at: null, finished_at: null }, ...prev]))
-      void loadRunDetail(response.run_id)
-      void loadRuns()
       setIsRunModalOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Optimization failed')
       setIsRunning(false)
     }
-  }, [execMode, execModes, loadRunDetail, loadRuns, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, sortBy, topK])
+  }, [execMode, execModes, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, sortBy, topK])
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return
@@ -474,7 +456,6 @@ export default function useGridOptimizerController({
   const handleSelectRun = useCallback(async (runId: string) => {
     setActiveRunId(runId)
     setSelectedIndex(null)
-    lastDetailRunIdRef.current = null
     await loadRunDetail(runId)
   }, [loadRunDetail])
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { StrategyCompileArtifact } from '../lib/api'
+import type { GridResult, StrategyCompileArtifact } from '../lib/api'
 
 export type OptimizerRunUpdate = {
   run_id: string
@@ -14,7 +14,7 @@ export type OptimizerRunUpdate = {
   started_at?: number | null
   finished_at?: number | null
   error?: string | null
-  partial_results?: unknown[] | null
+  partial_results?: GridResult[] | null
 }
 
 export type BotUpdate = {

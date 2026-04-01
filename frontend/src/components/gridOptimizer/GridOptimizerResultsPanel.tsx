@@ -23,6 +23,7 @@ export default function GridOptimizerResultsPanel({
   setSelectedIndex,
   onSelectResult,
 }: GridOptimizerResultsPanelProps) {
+  const formatCount = (value: number) => new Intl.NumberFormat('en-US').format(Math.floor(value))
   const shouldShow = results.length > 0 || Boolean(resultsPortal)
   if (!shouldShow) return null
 
@@ -30,9 +31,11 @@ export default function GridOptimizerResultsPanel({
     <Panel className={`flex flex-col ${resultsPortal ? 'h-full min-h-0' : ''}`}>
       <PanelHeader className="px-4 py-3">
         <PanelTitle>
-          {totalConfigs > 0 ? `Results (${results.length} of ${totalConfigs} configs)` : `Results (${results.length})`}
+          {totalConfigs > 0
+            ? `Results (${formatCount(results.length)} of ${formatCount(totalConfigs)} configs)`
+            : `Results (${formatCount(results.length)})`}
         </PanelTitle>
-        {executionTime > 0 && <span className="text-sm text-muted-foreground">{executionTime}ms</span>}
+        {executionTime > 0 && <span className="text-sm text-muted-foreground">{formatCount(executionTime)} ms</span>}
       </PanelHeader>
       {results.length > 0 ? (
         <div className="flex-1 min-h-0 overflow-auto">

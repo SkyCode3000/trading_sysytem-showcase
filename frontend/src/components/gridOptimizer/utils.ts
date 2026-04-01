@@ -301,7 +301,10 @@ export const formatPresetCount = (value: number | bigint) => {
 
 export const formatSignedMetric = (value: number | null | undefined, digits = 2, suffix = '') => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '--'
-  return `${value.toFixed(digits)}${suffix}`
+  return `${new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value)}${suffix}`
 }
 
 export const formatWinRate = (value: number | null | undefined) => {

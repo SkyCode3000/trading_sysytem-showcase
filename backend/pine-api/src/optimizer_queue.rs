@@ -6,6 +6,7 @@ use std::sync::{
 
 use chrono::Utc;
 use tokio::sync::{mpsc, Mutex};
+use tokio::time::{Duration, Instant};
 use uuid::Uuid;
 
 use crate::events::{AppEvent, AppEventPayload};
@@ -18,6 +19,7 @@ use crate::state::AppState;
 
 const QUEUE_CHANNEL_CAPACITY: usize = 64;
 const PROGRESS_CHANNEL_CAPACITY: usize = 16;
+const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 
 fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc>) -> Option<i64> {
     if processed <= 0 || total <= processed {
@@ -26,6 +28,58 @@ fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc
     let elapsed_ms = (Utc::now() - *started_at).num_milliseconds().max(1);
     let remaining = total - processed;
     Some(((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64)
+}
+
+async fn persist_and_emit_progress(
+    repo: &OptimizerRepository,
+    state: &AppState,
+    run_id: Uuid,
+    user_id: Uuid,
+    started_at: &chrono::DateTime<Utc>,
+    update: ProgressUpdate,
+) {
+    let processed = update.processed as i64;
+    let total = update.total as i64;
+    let _ = repo.update_progress(run_id, processed, Some(total)).await;
+    if let Some(partial_results) = update.partial_results.as_ref() {
+        let checkpoint = GridOptimizeCheckpoint::new(
+            update.processed,
+            update.total,
+            partial_results.clone(),
+        );
+        if let Ok(checkpoint_json) = serde_json::to_value(&checkpoint) {
+            let _ = repo
+                .update_checkpoint(run_id, &checkpoint_json, processed, Some(total))
+                .await;
+        }
+    }
+    let progress = if total > 0 {
+        Some(processed as f64 / total as f64)
+    } else {
+        None
+    };
+    let partial_results = update
+        .partial_results
+        .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
+    let eta_ms = estimate_eta_ms(processed, total, started_at);
+    state.emit_event(AppEvent::new(
+        user_id,
+        AppEventPayload::OptimizerUpdate {
+            run_id: run_id.to_string(),
+            status: "running".to_string(),
+            processed_configs: Some(processed),
+            total_configs: Some(total),
+            progress,
+            queue_position: None,
+            eta_ms,
+            execution_time_ms: None,
+            queued_at: None,
+            started_at: None,
+            finished_at: None,
+            error: None,
+            partial_results: partial_results.filter(|v| !v.is_null()),
+        },
+    ));
 }
 
 pub(crate) struct OptimizerJob {
@@ -225,56 +279,36 @@ impl OptimizerQueue {
                 let run_id = job.run_id;
 
                 let progress_task = tokio::spawn(async move {
+                    let mut pending: Option<ProgressUpdate> = None;
+                    let mut last_flush_at = Instant::now() - PROGRESS_EMIT_INTERVAL;
                     while let Some(update) = progress_rx.recv().await {
-                        let processed = update.processed as i64;
-                        let total = update.total as i64;
-                        let _ = repo_clone
-                            .update_progress(run_id, processed, Some(total))
-                            .await;
-                        if let Some(partial_results) = update.partial_results.as_ref() {
-                            let checkpoint = GridOptimizeCheckpoint::new(
-                                update.processed,
-                                update.total,
-                                partial_results.clone(),
-                            );
-                            if let Ok(checkpoint_json) = serde_json::to_value(&checkpoint) {
-                                let _ = repo_clone
-                                    .update_checkpoint(
-                                        run_id,
-                                        &checkpoint_json,
-                                        processed,
-                                        Some(total),
-                                    )
-                                    .await;
+                        let is_terminal = update.processed >= update.total;
+                        pending = Some(update);
+                        if is_terminal || last_flush_at.elapsed() >= PROGRESS_EMIT_INTERVAL {
+                            if let Some(latest) = pending.take() {
+                                persist_and_emit_progress(
+                                    &repo_clone,
+                                    &state_clone,
+                                    run_id,
+                                    user_id,
+                                    &started_at,
+                                    latest,
+                                )
+                                .await;
+                                last_flush_at = Instant::now();
                             }
                         }
-                        let progress = if total > 0 {
-                            Some(processed as f64 / total as f64)
-                        } else {
-                            None
-                        };
-                        let partial_results = update
-                            .partial_results
-                            .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
-                        let eta_ms = estimate_eta_ms(processed, total, &started_at);
-                        state_clone.emit_event(AppEvent::new(
+                    }
+                    if let Some(latest) = pending.take() {
+                        persist_and_emit_progress(
+                            &repo_clone,
+                            &state_clone,
+                            run_id,
                             user_id,
-                            AppEventPayload::OptimizerUpdate {
-                                run_id: run_id.to_string(),
-                                status: "running".to_string(),
-                                processed_configs: Some(processed),
-                                total_configs: Some(total),
-                                progress,
-                                queue_position: None,
-                                eta_ms,
-                                execution_time_ms: None,
-                                queued_at: None,
-                                started_at: None,
-                                finished_at: None,
-                                error: None,
-                                partial_results: partial_results.filter(|v| !v.is_null()),
-                            },
-                        ));
+                            &started_at,
+                            latest,
+                        )
+                        .await;
                     }
                 });
 
@@ -339,7 +373,11 @@ impl OptimizerQueue {
                                     started_at: None,
                                     finished_at: Some(finished_at.timestamp_millis()),
                                     error: None,
-                                    partial_results: None,
+                                    partial_results: Some(
+                                        serde_json::to_value(&response.results)
+                                            .unwrap_or(serde_json::Value::Null),
+                                    )
+                                    .filter(|value| !value.is_null()),
                                 },
                             ));
                         }

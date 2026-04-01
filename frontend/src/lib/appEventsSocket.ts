@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './api'
+import type { GridResult } from './api'
 
 export type OptimizerUpdateEvent = {
   type: 'optimizer_update'
@@ -12,6 +13,7 @@ export type OptimizerUpdateEvent = {
   started_at?: number | null
   finished_at?: number | null
   error?: string | null
+  partial_results?: GridResult[] | null
   seq?: number
   server_time?: number
 }

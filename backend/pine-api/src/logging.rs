@@ -74,7 +74,7 @@ impl LogConfig {
     /// Create development config (Pretty, verbose)
     pub fn development() -> Self {
         Self {
-            filter: "debug,pine_api=trace,pine_runtime=debug,pine_compiler=debug".to_string(),
+            filter: "debug,pine_api=trace,pine_runtime=debug,pine_compiler=debug,sqlx=warn,pine_gpu::optimizer_session=info".to_string(),
             format: LogFormat::Pretty,
             include_location: true,
             include_target: true,
