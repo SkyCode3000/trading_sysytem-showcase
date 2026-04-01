@@ -401,9 +401,8 @@ fn spawn_strategy_compile_task(
         if cuda_supported {
             status.stage = "prewarming_cuda".to_string();
             status.progress = Some(0.66);
-            status.message = Some(
-                "Starting native CUDA kernel build and artifact export.".to_string(),
-            );
+            status.message =
+                Some("Starting native CUDA kernel build and artifact export.".to_string());
             status.cuda_supported = Some(true);
             status.updated_at = Utc::now().timestamp_millis();
             if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await
@@ -422,12 +421,12 @@ fn spawn_strategy_compile_task(
         }
 
         let program = compiled.program.clone();
-        let export_result = tokio::task::spawn_blocking(
-            move || -> Result<Vec<StrategyCompileArtifact>, String> {
+        let export_result =
+            tokio::task::spawn_blocking(move || -> Result<Vec<StrategyCompileArtifact>, String> {
                 let dir = strategy_artifacts_dir(strategy_id, version);
                 std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-                let kernel_artifact =
-                    pine_gpu::export_native_cuda_artifact(&program).map_err(|err| err.to_string())?;
+                let kernel_artifact = pine_gpu::export_native_cuda_artifact(&program)
+                    .map_err(|err| err.to_string())?;
                 let cu_file_name = "native.cu".to_string();
                 let ptx_file_name = "native.ptx".to_string();
                 let cu_path = dir.join(&cu_file_name);
@@ -460,11 +459,10 @@ fn spawn_strategy_compile_task(
                         size_bytes: ptx_size,
                     },
                 ])
-            },
-        )
-        .await
-        .map_err(|err| err.to_string())
-        .and_then(|result| result);
+            })
+            .await
+            .map_err(|err| err.to_string())
+            .and_then(|result| result);
 
         match export_result {
             Ok(artifacts) => {
@@ -487,8 +485,8 @@ fn spawn_strategy_compile_task(
                 status.error = Some(err);
                 status.updated_at = failed_at;
                 status.finished_at = Some(failed_at);
-                let _ = publish_compile_status(&state_for_task, owner_id, strategy_id, status)
-                    .await;
+                let _ =
+                    publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
                 return;
             }
         }

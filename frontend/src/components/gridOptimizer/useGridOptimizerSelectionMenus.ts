@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import type { OptimizerExecutionMode } from '../../lib/api'
 import {
   DEFAULT_SYMBOLS,
   DEFAULT_TIMEFRAMES,
@@ -50,7 +51,7 @@ export default function useGridOptimizerSelectionMenus({
   const [symbolDraft, setSymbolDraft] = useState<string[]>([])
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
-  const [execMode, setExecMode] = useState<'cpu' | 'gpu'>('cpu')
+  const [execMode, setExecMode] = useState<OptimizerExecutionMode>('cpu')
   const [showParams, setShowParams] = useState(true)
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')

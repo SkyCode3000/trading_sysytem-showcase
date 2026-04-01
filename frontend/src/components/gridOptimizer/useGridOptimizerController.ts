@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import type {
   GridResult,
   InputSchemaItem,
+  OptimizerExecutionMode,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
   StrategyCompileStatus,
@@ -52,8 +53,8 @@ export default function useGridOptimizerController({
   setRangeFrom: (value: string) => void
   rangeTo: string
   setRangeTo: (value: string) => void
-  execMode: 'cpu' | 'gpu'
-  setExecMode: Dispatch<SetStateAction<'cpu' | 'gpu'>>
+  execMode: OptimizerExecutionMode
+  setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
   topK: number
   sortBy: string
   setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
@@ -162,7 +163,12 @@ export default function useGridOptimizerController({
   const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
   const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
   const execModes = useMemo(
-    () => BASE_EXEC_MODES.map((mode) => mode.value === 'gpu' ? { ...mode, disabled: gpuModeStatus.disabled, description: gpuModeStatus.summary } : mode),
+    () =>
+      BASE_EXEC_MODES.map((mode) =>
+        mode.value === 'cpu'
+          ? mode
+          : { ...mode, disabled: gpuModeStatus.disabled, description: gpuModeStatus.summary }
+      ),
     [gpuModeStatus]
   )
   const selectedResult = useMemo(() => {
@@ -346,7 +352,7 @@ export default function useGridOptimizerController({
 
   useEffect(() => { loadInputs() }, [loadInputs])
   useEffect(() => {
-    if (execMode === 'gpu' && gpuModeStatus.disabled) setExecMode('cpu')
+    if (execMode !== 'cpu' && gpuModeStatus.disabled) setExecMode('cpu')
   }, [execMode, gpuModeStatus.disabled, setExecMode])
   useEffect(() => { loadRuns() }, [loadRuns])
   useEffect(() => {

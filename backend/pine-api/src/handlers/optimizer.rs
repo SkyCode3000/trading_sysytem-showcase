@@ -282,12 +282,18 @@ mod tests {
             summary.engine_attempted.as_deref(),
             Some("native_codegen_optimizer")
         );
-        assert_eq!(summary.engine_used.as_deref(), Some("native_codegen_optimizer"));
+        assert_eq!(
+            summary.engine_used.as_deref(),
+            Some("native_codegen_optimizer")
+        );
         assert_eq!(
             summary.optimizer_planner_tier.as_deref(),
             Some("native_exact")
         );
-        assert_eq!(summary.specialized_engine.as_deref(), Some("native_codegen"));
+        assert_eq!(
+            summary.specialized_engine.as_deref(),
+            Some("native_codegen")
+        );
     }
 
     #[test]

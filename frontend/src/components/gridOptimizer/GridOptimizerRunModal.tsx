@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import type { ComponentType, Dispatch, SetStateAction } from 'react'
-import type { InputSchemaItem } from '../../lib/api'
+import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
 import { ChevronDown, ChevronUp, Loader2, Search, X, Zap } from 'lucide-react'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
@@ -83,9 +83,9 @@ interface GridOptimizerRunModalProps {
   setParamEnabled: (inputId: string, enabled: boolean) => void
   updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
-  execModes: Array<{ value: 'cpu' | 'gpu'; label: string; description: string; disabled: boolean }>
-  execMode: 'cpu' | 'gpu'
-  setExecMode: Dispatch<SetStateAction<'cpu' | 'gpu'>>
+  execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
+  execMode: OptimizerExecutionMode
+  setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
   gpuModeStatus: { disabled: boolean; summary: string; details: string[] }
   topK: number
   setTopK: Dispatch<SetStateAction<number>>

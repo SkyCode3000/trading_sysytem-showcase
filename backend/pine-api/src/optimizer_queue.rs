@@ -513,7 +513,7 @@ mod tests {
             "timeframes": ["1h"],
             "top_k": 10,
             "sort_by": "return",
-            "execution_mode": "cuda",
+            "execution_mode": "gpu_full_parity",
         });
         let record = repo
             .create_run(user_id, Some("queue checkpoint test"), &request, Some(128))
@@ -563,7 +563,7 @@ mod tests {
             "timeframes": ["4h"],
             "top_k": 10,
             "sort_by": "return",
-            "execution_mode": "cuda",
+            "execution_mode": "gpu_full_parity",
         });
         let record = repo
             .create_run(user_id, Some("queue mismatch test"), &request, Some(64))

@@ -1342,6 +1342,8 @@ export interface ExtractInputsResponse {
   is_strategy: boolean
 }
 
+export type OptimizerExecutionMode = 'cpu' | 'gpu_fast' | 'gpu_full_parity'
+
 export interface GridOptimizeRequest {
   code: string
   symbols: string[]
@@ -1350,7 +1352,7 @@ export interface GridOptimizeRequest {
   param_overrides?: Record<string, ParamRangeOverride>
   top_k?: number
   sort_by?: string
-  execution_mode?: 'cpu' | 'gpu'
+  execution_mode?: OptimizerExecutionMode
 }
 
 export type ParamRangeOverride = 
@@ -1378,7 +1380,7 @@ export interface OptimizerRunRequestSummary {
   symbols: string[]
   timeframes: string[]
   range?: { from: number; to: number } | null
-  execution_mode: 'cpu' | 'gpu' | string
+  execution_mode: OptimizerExecutionMode | string
   sort_by: string
   top_k: number
   param_count: number

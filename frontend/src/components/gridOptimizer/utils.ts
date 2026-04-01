@@ -1,5 +1,6 @@
 import type {
   InputSchemaItem,
+  OptimizerExecutionMode,
   OptimizerRunRequestSummary,
   OptimizerRunSummary,
   ParamRangeOverride,
@@ -24,8 +25,24 @@ export const SORT_OPTIONS = [
 ]
 
 export const BASE_EXEC_MODES = [
-  { value: 'cpu' as const, label: 'CPU (Parallel)', description: 'Uses all CPU cores with rayon', disabled: false },
-  { value: 'gpu' as const, label: 'Full GPU', description: 'Runs optimizer calculations on CUDA when the strategy is compatible', disabled: false },
+  {
+    value: 'cpu' as const satisfies OptimizerExecutionMode,
+    label: 'CPU',
+    description: 'Exact optimizer path on the CPU with rayon parallelism',
+    disabled: false,
+  },
+  {
+    value: 'gpu_fast' as const satisfies OptimizerExecutionMode,
+    label: 'GPU Fast',
+    description: 'Lightweight GPU screening engine for maximum throughput',
+    disabled: false,
+  },
+  {
+    value: 'gpu_full_parity' as const satisfies OptimizerExecutionMode,
+    label: 'GPU Full Parity',
+    description: 'Exact native GPU strategy runtime with full parity semantics',
+    disabled: false,
+  },
 ]
 
 const BOOLEAN_INPUT_TYPES = new Set(['bool', 'boolean'])
@@ -38,7 +55,7 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
     return {
       disabled: true,
       summary: 'CUDA compatibility has not been checked yet',
-      details: ['The optimizer has not received a compatibility result from the backend yet.'],
+      details: ['The optimizer has not received a GPU compatibility result from the backend yet.'],
     }
   }
 
@@ -48,7 +65,7 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
       disabled: true,
       summary: 'CUDA is unavailable on the backend host',
       details: [
-        'The backend did not detect a usable NVIDIA CUDA device for optimizer execution.',
+        'The backend did not detect a usable NVIDIA CUDA device for GPU execution.',
         'This is an environment issue, not a problem in the strategy code.',
         `Backend reason: ${rawReason}`,
       ],
@@ -65,7 +82,7 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
       summary: 'Only Pine strategies can run on CUDA',
       details: [
         'The current script is not recognized as a valid strategy for the CUDA optimizer path.',
-        'GPU optimization requires a script with `strategy(...)` metadata and actual strategy execution logic.',
+        'GPU execution requires a script with `strategy(...)` metadata and actual strategy execution logic.',
         `Backend reason: ${rawReason}`,
       ],
     }
@@ -108,10 +125,10 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
 
   return {
     disabled: true,
-    summary: 'CUDA optimization is unavailable for this strategy',
-    details: [
-      'The backend rejected this strategy for the current GPU execution path.',
-      `Backend reason: ${rawReason}`,
+      summary: 'GPU execution is unavailable for this strategy',
+      details: [
+        'The backend rejected this strategy for the current GPU execution path.',
+        `Backend reason: ${rawReason}`,
     ],
   }
 }
