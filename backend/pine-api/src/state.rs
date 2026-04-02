@@ -668,6 +668,7 @@ if ta.crossunder(close, ma)
     strategy.close("L")
 plot(close)
 "#;
+const GPU_FAST_WARMUP_CONFIGS: usize = 1_024;
 
 async fn warm_runtime_engine(state: &AppState) {
     let compiler = state.compiler_config();
@@ -711,6 +712,42 @@ async fn warm_runtime_engine(state: &AppState) {
 
     if let Err(err) = interpreter.run(&bars) {
         warn!("Runtime warm-up execute failed: {}", err);
+    }
+
+    warm_gpu_fast_runtime(&cached.program, &bars);
+}
+
+fn warm_gpu_fast_runtime(program: &IrProgram, bars: &[Bar]) {
+    if !pine_gpu::is_cuda_available() {
+        return;
+    }
+
+    let mut data_cache = HashMap::new();
+    data_cache.insert(
+        ("__warmup__".to_string(), "1m".to_string()),
+        bars.to_vec(),
+    );
+    let combination_plan = pine_gpu::CudaOptimizerCombinationPlan {
+        param_values: Vec::new(),
+        total: GPU_FAST_WARMUP_CONFIGS,
+    };
+    let fast_config = pine_gpu::CudaFastOptimizeConfig {
+        sort_metric: pine_gpu::CudaOptimizerSortMetric::TotalReturn,
+        shortlist_size: 8,
+        result_limit: 1,
+        exact_candidate_limit: None,
+    };
+
+    if let Err(err) = pine_gpu::run_strategy_grid_optimize_fast_with_combination_plan_range_with_options(
+        program,
+        &data_cache,
+        &combination_plan,
+        0,
+        GPU_FAST_WARMUP_CONFIGS,
+        &fast_config,
+        &pine_gpu::StrategyRunOptions::fast(),
+    ) {
+        warn!("GPU fast runtime warm-up failed: {}", err);
     }
 }
 

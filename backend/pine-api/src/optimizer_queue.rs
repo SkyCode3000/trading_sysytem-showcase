@@ -42,11 +42,8 @@ async fn persist_and_emit_progress(
     let total = update.total as i64;
     let _ = repo.update_progress(run_id, processed, Some(total)).await;
     if let Some(partial_results) = update.partial_results.as_ref() {
-        let checkpoint = GridOptimizeCheckpoint::new(
-            update.processed,
-            update.total,
-            partial_results.clone(),
-        );
+        let checkpoint =
+            GridOptimizeCheckpoint::new(update.processed, update.total, partial_results.clone());
         if let Ok(checkpoint_json) = serde_json::to_value(&checkpoint) {
             let _ = repo
                 .update_checkpoint(run_id, &checkpoint_json, processed, Some(total))
