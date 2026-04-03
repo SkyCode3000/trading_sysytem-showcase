@@ -1,0 +1,270 @@
+// ═══════════════════════════════════════════════════════════════
+// Channel GRID Bot [Lexx Style]
+// ═══════════════════════════════════════════════════════════════
+// Стратегия сеточной торговли по методике Lexx Trading Platform.
+// Логика: сетка buy-лимиток в диапазоне. При исполнении buy
+// объём дробится на N sell-ордеров, распределённых по уровням
+// выше цены покупки. При исполнении всех sell — цикл
+// перезапускается (опционально).
+// ═══════════════════════════════════════════════════════════════
+//@version=5
+strategy("Channel GRID Bot [Lexx Style]",
+     shorttitle    = "GRID Bot",
+     overlay       = true,
+     pyramiding    = 500,
+     initial_capital = 10000,
+     default_qty_type = strategy.cash,
+     default_qty_value = 20,
+     commission_type = strategy.commission.percent,
+     commission_value = 0.1,
+     process_orders_on_close = false,
+     calc_on_every_tick = true,
+     max_lines_count  = 500,
+     max_labels_count = 500)
+
+// ─────────────────────────────────────────────────────────────
+// INPUTS
+// ─────────────────────────────────────────────────────────────
+string GRP_GRID  = "═══ Сетка (Grid) ═══"
+float  i_top     = input.float(75000.0,  "Верхняя граница",     group = GRP_GRID)
+float  i_bottom  = input.float(58000.0,  "Нижняя граница",      group = GRP_GRID)
+int    i_levels  = input.int(10,         "Кол-во уровней buy",  group = GRP_GRID, minval = 2, maxval = 50)
+int    i_parts   = input.int(5,          "Sell-частей на buy",   group = GRP_GRID, minval = 1, maxval = 10,
+     tooltip = "При исполнении одного buy его объём делится\nна это кол-во sell-ордеров,\nрасставленных по уровням выше.")
+
+string GRP_MONEY = "═══ Капитал ═══"
+float  i_size    = input.float(20.0,     "Объём на уровень (USDT)", group = GRP_MONEY, minval = 1)
+
+string GRP_CTRL  = "═══ Управление ═══"
+bool   i_restart = input.bool(true,      "Авто-перезапуск",     group = GRP_CTRL,
+     tooltip = "После исполнения всех sell бот снова\nвыставляет buy на этом уровне.")
+bool   i_useSL   = input.bool(false,     "Стоп-лосс (общий)",  group = GRP_CTRL)
+float  i_slPct   = input.float(5.0,      "SL % ниже дна сетки", group = GRP_CTRL, minval = 0.1, maxval = 50,
+     tooltip = "Закрыть все позиции, если цена уйдёт\nна X% ниже нижней границы сетки.")
+int    i_startTS = input.time(timestamp("2024-01-01"), "Дата старта", group = GRP_CTRL)
+
+string GRP_VIS   = "═══ Визуализация ═══"
+bool   i_lines   = input.bool(true,      "Линии сетки",        group = GRP_VIS)
+bool   i_table   = input.bool(true,      "Таблица статусов",   group = GRP_VIS)
+color  i_cBuy    = input.color(#26a69a,  "Цвет buy",           group = GRP_VIS)
+color  i_cSell   = input.color(#ef5350,  "Цвет sell",          group = GRP_VIS)
+color  i_cDone   = input.color(#78909c,  "Цвет done",          group = GRP_VIS)
+
+// ─────────────────────────────────────────────────────────────
+// CONSTANTS & GRID MATH
+// ─────────────────────────────────────────────────────────────
+MAX_LVL  = 50
+MAX_PART = 10
+
+float gridStep = (i_top - i_bottom) / i_levels
+
+f_price(int idx) =>
+    i_bottom + idx * gridStep
+
+// ─────────────────────────────────────────────────────────────
+// STATE ARRAYS  (persistent across bars)
+// ─────────────────────────────────────────────────────────────
+// Level state:  0 = ready  |  1 = buy pending  |  2 = sells active  |  3 = done
+var int[]  st_level   = array.new_int(MAX_LVL, 0)
+var int[]  st_sells   = array.new_int(MAX_LVL, 0)          // кол-во исполненных sell
+var bool[] st_sfill   = array.new_bool(MAX_LVL * MAX_PART, false)  // sell[i*10+j] filled?
+var int    totalCycles = 0
+var float  totalProfit = 0.0
+
+// Reset on first bar
+if barstate.isfirst
+    for i = 0 to MAX_LVL - 1
+        array.set(st_level, i, 0)
+        array.set(st_sells, i, 0)
+    for k = 0 to MAX_LVL * MAX_PART - 1
+        array.set(st_sfill, k, false)
+    totalCycles := 0
+    totalProfit := 0.0
+
+// Helper: sell-fill index in flat array
+f_sidx(int lvl, int part) =>
+    lvl * MAX_PART + (part - 1)
+
+// ─────────────────────────────────────────────────────────────
+// STOP-LOSS (общий для всей сетки)
+// ─────────────────────────────────────────────────────────────
+float slPrice = i_bottom * (1.0 - i_slPct / 100.0)
+var bool slHit = false
+
+if i_useSL and not slHit and low <= slPrice
+    strategy.close_all("GRID_SL")
+    slHit := true
+
+// ─────────────────────────────────────────────────────────────
+// MAIN TRADING LOGIC
+// ─────────────────────────────────────────────────────────────
+bool inTime = time >= i_startTS and not slHit
+
+if inTime
+    for i = 0 to i_levels - 1
+        float buyP  = f_price(i)
+        int   state = array.get(st_level, i)
+        float qty   = i_size / buyP
+        string gTag = "G" + str.tostring(i + 1)
+
+        // ── STATE 0 → Выставить buy-лимитку ──────────────
+        if state == 0
+            strategy.order(gTag, strategy.long, qty = qty, limit = buyP)
+            array.set(st_level, i, 1)
+
+        // ── STATE 1 → Ожидание исполнения buy ────────────
+        else if state == 1
+            if low <= buyP
+                // Buy исполнен → дробим на sell-части
+                array.set(st_level, i, 2)
+                array.set(st_sells, i, 0)
+                // Сбросить флаги sell для этого уровня
+                for j = 1 to i_parts
+                    array.set(st_sfill, f_sidx(i, j), false)
+                // Разместить sell-ордера выше
+                float sQty = qty / i_parts
+                for j = 1 to i_parts
+                    float sP = buyP + j * gridStep
+                    strategy.order(gTag + "s" + str.tostring(j), strategy.short,
+                         qty = sQty, limit = sP)
+
+        // ── STATE 2 → Отслеживание sell-ордеров ──────────
+        else if state == 2
+            int cnt = 0
+            for j = 1 to i_parts
+                int idx = f_sidx(i, j)
+                if array.get(st_sfill, idx)
+                    cnt += 1
+                else
+                    float sP = buyP + j * gridStep
+                    if high >= sP
+                        array.set(st_sfill, idx, true)
+                        cnt += 1
+            array.set(st_sells, i, cnt)
+
+            // Все sell исполнены → цикл завершён
+            if cnt >= i_parts
+                totalCycles += 1
+                totalProfit += i_size * (gridStep / buyP) * i_parts  // приблиз. профит
+                if i_restart
+                    array.set(st_level, i, 0)
+                    array.set(st_sells, i, 0)
+                else
+                    array.set(st_level, i, 3)
+                    // Отменить оставшиеся ордера (на всякий случай)
+                    strategy.cancel(gTag)
+                    for j = 1 to i_parts
+                        strategy.cancel(gTag + "s" + str.tostring(j))
+
+        // ── STATE 3 → Завершён (без перезапуска) ─────────
+        // Ничего не делаем
+
+// ─────────────────────────────────────────────────────────────
+// VISUALIZATION: GRID LINES & LABELS
+// ─────────────────────────────────────────────────────────────
+if i_lines and barstate.islast
+    // Buy levels
+    for i = 0 to i_levels - 1
+        float  p  = f_price(i)
+        int    s  = array.get(st_level, i)
+        color  c  = s <= 1 ? i_cBuy : s == 2 ? i_cSell : i_cDone
+        line.new(bar_index - 80, p, bar_index + 15, p,
+             color = c, style = line.style_dashed, width = 1)
+        label.new(bar_index + 17, p,
+             "G" + str.tostring(i + 1) + "  " + str.tostring(p, "#.##"),
+             color     = color.new(c, 85),
+             textcolor = c,
+             style     = label.style_label_left,
+             size      = size.small)
+
+    // Top boundary
+    line.new(bar_index - 80, i_top, bar_index + 15, i_top,
+         color = color.new(color.white, 60), style = line.style_solid, width = 2)
+    label.new(bar_index + 17, i_top,
+         "TOP  " + str.tostring(i_top, "#.##"),
+         color     = color.new(color.white, 85),
+         textcolor = color.white,
+         style     = label.style_label_left,
+         size      = size.small)
+
+    // SL line
+    if i_useSL
+        line.new(bar_index - 80, slPrice, bar_index + 15, slPrice,
+             color = color.orange, style = line.style_dotted, width = 2)
+        label.new(bar_index + 17, slPrice,
+             "SL  " + str.tostring(slPrice, "#.##"),
+             color     = color.new(color.orange, 85),
+             textcolor = color.orange,
+             style     = label.style_label_left,
+             size      = size.small)
+
+// ─────────────────────────────────────────────────────────────
+// VISUALIZATION: STATUS TABLE
+// ─────────────────────────────────────────────────────────────
+var table tbl = na
+
+if i_table and barstate.islast
+    tbl := table.new(position.top_right, 5, i_levels + 3,
+         bgcolor      = color.new(#1a1a2e, 5),
+         border_width = 1,
+         border_color = color.new(color.gray, 70))
+
+    // ── Header ──
+    table.cell(tbl, 0, 0, "  #  ",     text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 1, 0, "  Цена  ",  text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 2, 0, " Статус ",  text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 3, 0, " Sells ",   text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 4, 0, " Объём ",   text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+
+    // ── Rows (сверху вниз) ──
+    for i = 0 to i_levels - 1
+        int  ri = i_levels - 1 - i          // reverse: top level first
+        float p = f_price(ri)
+        int   s = array.get(st_level, ri)
+        int  sf = array.get(st_sells, ri)
+
+        string sText = s == 0 ? "Ready"   :
+                        s == 1 ? "Buy ⏳"  :
+                        s == 2 ? "Sell ⏳" : "Done ✓"
+        color  sCol  = s == 0 ? i_cBuy    :
+                        s == 1 ? color.yellow :
+                        s == 2 ? i_cSell   : i_cDone
+        string fText = s == 2 ? str.tostring(sf) + "/" + str.tostring(i_parts) :
+                        s == 3 ? str.tostring(i_parts) + "/" + str.tostring(i_parts) : "—"
+        string vText = str.tostring(i_size, "#.#")
+
+        int row = i + 1
+        table.cell(tbl, 0, row, "G" + str.tostring(ri + 1), text_color = color.white,  text_size = size.tiny)
+        table.cell(tbl, 1, row, str.tostring(p, "#.##"),     text_color = color.white,  text_size = size.tiny)
+        table.cell(tbl, 2, row, sText,                       text_color = sCol,         text_size = size.tiny)
+        table.cell(tbl, 3, row, fText,                       text_color = color.white,  text_size = size.tiny)
+        table.cell(tbl, 4, row, vText,                       text_color = color.gray,   text_size = size.tiny)
+
+    // ── Summary rows ──
+    int r1 = i_levels + 1
+    int r2 = i_levels + 2
+    table.cell(tbl, 0, r1, "Циклов",  text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 1, r1, str.tostring(totalCycles),
+         text_color = #26a69a, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 2, r1, "Шаг",     text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 3, r1, str.tostring(gridStep, "#.##"),
+         text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 4, r1, "",        text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+
+    table.cell(tbl, 0, r2, "~ P&L",   text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 1, r2, str.tostring(strategy.netprofit, "#.##") + " $",
+         text_color = strategy.netprofit >= 0 ? #26a69a : #ef5350,
+         text_size  = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 2, r2, "Win%",    text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+    float winPct = strategy.wintrades > 0 ?
+         strategy.wintrades / (strategy.wintrades + strategy.losstrades) * 100 : 0.0
+    table.cell(tbl, 3, r2, str.tostring(winPct, "#.#") + "%",
+         text_color = winPct >= 50 ? #26a69a : #ef5350,
+         text_size  = size.tiny, bgcolor = #16213e)
+    table.cell(tbl, 4, r2, "",        text_color = color.white, text_size = size.tiny, bgcolor = #16213e)
+
+// ─────────────────────────────────────────────────────────────
+// BACKGROUND TINT (inside grid range)
+// ─────────────────────────────────────────────────────────────
+bool inGrid = close >= i_bottom and close <= i_top
+bgcolor(inGrid ? color.new(i_cBuy, 95) : na)
