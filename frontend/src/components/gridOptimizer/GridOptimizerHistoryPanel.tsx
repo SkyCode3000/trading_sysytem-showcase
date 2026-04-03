@@ -80,27 +80,27 @@ export default function GridOptimizerHistoryPanel({
           {runHistory.map((run) => {
             const progressValue = computeRunProgressValue(run)
             const queueTiming = queueTimingByRunId.get(run.id)
-            const isRunningLike = run.status === 'running' || run.status === 'canceling'
-            const isCalibrating = isRunningLike && (run.processed_configs ?? 0) < 64
+            const isRunning = run.status === 'running'
+            const isCanceling = run.status === 'canceling'
+            const isCalibrating = isRunning && (run.processed_configs ?? 0) < 64
             const runtimeMs =
               run.execution_time_ms ??
-              (isRunningLike && run.started_at
+              (isRunning && run.started_at
                 ? Math.max(0, statusClock - run.started_at)
                 : null)
             const runSpeed =
-              isRunningLike && !isCalibrating
+              isRunning && !isCalibrating
                 ? estimateRunSpeed(run, statusClock)
                 : null
             const runEtaMs =
-              isCalibrating
-                ? null
-                : run.eta_ms ??
-                  (isRunningLike
-                ? estimateRunningEtaMs(run, statusClock)
-                : queueTiming?.etaMs ?? null)
-            const canCancel =
-              run.status === 'queued' || run.status === 'running' || run.status === 'canceling'
-            const canDelete = run.status !== 'queued' && run.status !== 'running'
+              run.status === 'queued'
+                ? run.eta_ms ?? queueTiming?.etaMs ?? null
+                : isRunning && !isCalibrating
+                  ? run.eta_ms ?? estimateRunningEtaMs(run, statusClock)
+                  : null
+            const canCancel = run.status === 'queued' || run.status === 'running'
+            const canDelete =
+              run.status !== 'queued' && run.status !== 'running' && run.status !== 'canceling'
 
             return (
               <div
@@ -193,7 +193,7 @@ export default function GridOptimizerHistoryPanel({
 
                 {(run.status === 'queued' || run.status === 'running' || run.status === 'canceling') && (
                   <div className="mt-3 space-y-2">
-                    {progressValue != null && isRunningLike && (
+                    {progressValue != null && (isRunning || isCanceling) && (
                       <>
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">Progress</span>
@@ -233,7 +233,12 @@ export default function GridOptimizerHistoryPanel({
                           </div>
                         </>
                       )}
-                      {isRunningLike && (
+                      {isCanceling && (
+                        <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">
+                          Cancellation requested. Speed and ETA are hidden until the backend finalizes the run state.
+                        </div>
+                      )}
+                      {isRunning && (
                         <>
                           {isCalibrating && (
                             <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">

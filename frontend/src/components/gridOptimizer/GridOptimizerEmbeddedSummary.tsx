@@ -32,6 +32,10 @@ export default function GridOptimizerEmbeddedSummary({
   error,
   runError,
 }: GridOptimizerEmbeddedSummaryProps) {
+  const isQueued = activeRunSummary?.status === 'queued'
+  const isRunning = activeRunSummary?.status === 'running'
+  const isCanceling = activeRunSummary?.status === 'canceling'
+
   return (
     <>
       <Panel className="overflow-hidden">
@@ -50,7 +54,7 @@ export default function GridOptimizerEmbeddedSummary({
               <Plus size={16} />
               New Run
             </Button>
-            {activeRunSummary && (activeRunSummary.status === 'queued' || activeRunSummary.status === 'running' || activeRunSummary.status === 'canceling') && (
+            {activeRunSummary && (activeRunSummary.status === 'queued' || activeRunSummary.status === 'running') && (
               <Button variant="outline" size="md" onClick={onCancelActiveRun}>
                 Cancel Active Run
               </Button>
@@ -74,12 +78,28 @@ export default function GridOptimizerEmbeddedSummary({
           <div className="shell-panel-soft rounded-[18px] p-3">
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground"><Zap size={12} />Speed</div>
             <div className="mt-2 text-sm font-semibold text-foreground">{activeRunSpeed ? `${formatSignedMetric(activeRunSpeed, 1)} configs/s` : '--'}</div>
-            <div className="mt-1 text-xs text-muted-foreground">{activeRunSummary?.status === 'queued' ? `Queue position ${activeRunQueuePosition ?? '--'}` : 'Updated from processed configs'}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {isQueued
+                ? `Queue position ${activeRunQueuePosition ?? '--'}`
+                : isRunning
+                  ? 'Updated from processed configs'
+                  : isCanceling
+                    ? 'Hidden while cancellation is pending'
+                    : 'Select a queued or running run'}
+            </div>
           </div>
           <div className="shell-panel-soft rounded-[18px] p-3">
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground"><Clock3 size={12} />ETA</div>
             <div className="mt-2 text-sm font-semibold text-foreground">{formatDurationMs(activeRunEtaMs)}</div>
-            <div className="mt-1 text-xs text-muted-foreground">{activeRunSummary?.status === 'queued' ? 'Approximate time until start' : activeRunSummary?.status === 'running' || activeRunSummary?.status === 'canceling' ? 'Approximate time until finish' : 'Select a queued or running run'}</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {isQueued
+                ? 'Approximate time until start'
+                : isRunning
+                  ? 'Approximate time until finish'
+                  : isCanceling
+                    ? 'Hidden while cancellation is pending'
+                    : 'Select a queued or running run'}
+            </div>
           </div>
         </PanelContent>
       </Panel>
