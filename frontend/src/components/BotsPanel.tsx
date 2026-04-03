@@ -10,6 +10,7 @@ import {
   BotLogRecord,
 } from '../lib/api'
 import { loadSymbols } from '../lib/marketMetadata'
+import { loadStrategies, peekCachedStrategies } from '../lib/strategyCatalog'
 import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
@@ -44,7 +45,9 @@ type BotsPanelProps = {
 
 export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
   const [bots, setBots] = useState<BotResponse[]>([])
-  const [strategies, setStrategies] = useState<StrategyResponse[]>([])
+  const [strategies, setStrategies] = useState<StrategyResponse[]>(
+    () => peekCachedStrategies() ?? []
+  )
   const [symbols, setSymbols] = useState<string[]>([])
   // timeframes handled by TimeframeSelector component
   const [strategyId, setStrategyId] = useState<string | null>(null)
@@ -107,13 +110,13 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
       setIsBotDetailsLoading(false)
     }
   }, [])
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (force = false) => {
     setIsLoading(true)
     setError(null)
     try {
       const [botsRes, strategiesRes, symbolsRes] = await Promise.all([
         api.listBots(),
-        api.listStrategies(),
+        loadStrategies({ maxAgeMs: force ? 0 : 60 * 1000, force }),
         loadSymbols({ maxAgeMs: 60 * 1000 }),
       ])
       setBots(botsRes)
@@ -142,7 +145,7 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
   ])
 
   useEffect(() => {
-    loadData()
+    void loadData()
   }, [loadData])
 
   useEffect(() => {
@@ -370,7 +373,12 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
             <strong>{bots.length}</strong> active configs
           </span>
           {isLoading && <span className="text-xs text-muted-foreground">Loading...</span>}
-          <Button onClick={loadData} disabled={isLoading} variant="ghost" size="xs">
+          <Button
+            onClick={() => void loadData(true)}
+            disabled={isLoading}
+            variant="ghost"
+            size="xs"
+          >
             Refresh
           </Button>
         </div>

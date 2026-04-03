@@ -25,6 +25,11 @@ let previousStructureKeyInput:
   | null = null
 let previousStructureKey = ''
 
+const formatPaneProportions = (paneProportions?: PaneProportions) => {
+  if (!paneProportions) return 'n'
+  return `${paneProportions.main}:${paneProportions.indicator}`
+}
+
 export const buildStructureKey = ({
   safeResult,
   scriptMetadata,
@@ -50,31 +55,37 @@ export const buildStructureKey = ({
   ) {
     return previousStructureKey
   }
-  const key = JSON.stringify({
-    overlay: scriptMetadata?.overlay ?? true,
-    showVolume,
-    paneProportions: paneProportions ?? null,
-    plots: plotDefs.map((plot) => ({
-      id: plot.id,
-      plot_type: plot.plot_type,
-      linewidth: plot.linewidth,
-      style: plot.style,
-      trackprice: plot.trackprice,
-      histbase: plot.histbase ?? null,
-      offset: plot.offset,
-      show_last: plot.show_last ?? null,
-      precision: plot.precision ?? null,
-      force_overlay: plot.force_overlay ?? null,
-      series_type: plotStyles?.[plot.id]?.seriesType ?? null,
-    })),
-    fills: fills.map((fill) => ({
-      plot1_id: fill.plot1_id,
-      plot2_id: fill.plot2_id,
-      color: fill.color,
-    })),
-    plotBars: plotBars.map((plot) => plot.id),
-    plotCandles: plotCandles.map((plot) => plot.id),
-  })
+  const plotsKey = plotDefs
+    .map((plot) =>
+      [
+        plot.id,
+        plot.plot_type,
+        plot.linewidth,
+        plot.style,
+        plot.trackprice ? 1 : 0,
+        plot.histbase ?? '',
+        plot.offset,
+        plot.show_last ?? '',
+        plot.precision ?? '',
+        plot.force_overlay ?? '',
+        plotStyles?.[plot.id]?.seriesType ?? '',
+      ].join(':')
+    )
+    .join('|')
+  const fillsKey = fills
+    .map((fill) => `${fill.plot1_id}:${fill.plot2_id}:${fill.color}`)
+    .join('|')
+  const plotBarsKey = plotBars.map((plot) => plot.id).join('|')
+  const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')
+  const key = [
+    `o:${overlay ? 1 : 0}`,
+    `v:${showVolume ? 1 : 0}`,
+    `pp:${formatPaneProportions(paneProportions)}`,
+    `p:${plotsKey}`,
+    `f:${fillsKey}`,
+    `b:${plotBarsKey}`,
+    `c:${plotCandlesKey}`,
+  ].join(';')
   previousStructureKeyInput = {
     plotDefs,
     fills,

@@ -223,6 +223,7 @@ export default function ChartCanvas({
   const prevContextRef = useRef(contextKey)
   const readyNotifiedRef = useRef(false)
   const pendingRenderRef = useRef(false)
+  const renderFrameRef = useRef<number | null>(null)
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
 
   const safeResult = useMemo(() => buildSafeResult(result), [result])
@@ -347,6 +348,15 @@ export default function ChartCanvas({
   }, [])
 
   useEffect(() => {
+    return () => {
+      if (renderFrameRef.current !== null) {
+        window.cancelAnimationFrame(renderFrameRef.current)
+        renderFrameRef.current = null
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     barsRef.current = bars
   }, [bars])
 
@@ -429,66 +439,88 @@ export default function ChartCanvas({
       structureKeyRef,
       priceLinesRef,
       persistedRangeRef,
-        persistedPriceRangesRef,
-        persistedIndicatorPaneIndexRef,
-        needsRangeRestoreRef,
-        needsPriceRangeRestoreRef,
-        skipRangePersistRef,
-        pendingRangeRef,
-        autoScrollRef,
-        lastBarTimeRef,
-        shouldFitRef,
-        readyNotifiedRef,
-        rangeHoldUntilRef,
-      }),
-      []
-    )
+      persistedPriceRangesRef,
+      persistedIndicatorPaneIndexRef,
+      needsRangeRestoreRef,
+      needsPriceRangeRestoreRef,
+      skipRangePersistRef,
+      pendingRangeRef,
+      autoScrollRef,
+      lastBarTimeRef,
+      shouldFitRef,
+      readyNotifiedRef,
+      rangeHoldUntilRef,
+    }),
+    []
+  )
 
-    useEffect(() => {
-      const chart = chartRef.current
-      if (!chart || !chartReady) return
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart || !chartReady) return
+
+    if (renderFrameRef.current !== null) {
+      window.cancelAnimationFrame(renderFrameRef.current)
+      renderFrameRef.current = null
+    }
+
+    if (!pageVisible) {
+      pendingRenderRef.current = true
+      return
+    }
+
+    pendingRenderRef.current = false
+    renderFrameRef.current = window.requestAnimationFrame(() => {
+      renderFrameRef.current = null
+      const nextChart = chartRef.current
+      if (!nextChart) return
       if (!pageVisible) {
         pendingRenderRef.current = true
         return
       }
-      if (pendingRenderRef.current) {
-        pendingRenderRef.current = false
-      }
+
       renderChartCycle({
-        chart,
+        chart: nextChart,
         hasData,
         bars,
         safeResult,
-      scriptMetadata,
-      showVolume,
-      paneProportions,
-      effectiveBarSpacing,
-      mainPriceFormat,
-      structureKey,
-      plotStyles,
-      styleSettings,
-      indicatorVisible,
-      viewRange,
-      priceRanges,
-      barIndexOffset,
-      hideLabels,
-      gridLineTimes,
-      priceTicks,
-      indicatorPriceTicks,
-      normalizedIndicatorScaleMargins,
-      useCustomVertGrid,
-      formatPrice: priceLabelFormatter,
-      onReady,
-      applyRangeUpdate,
-      hasLogicalRange,
-      useLogicalRange,
-      viewRangeFromIndex,
-      viewRangeToIndex,
-      normalizedLeftOffset,
-      normalizedRightOffset,
-      futureRightReserve,
-      refs: renderRefs,
+        scriptMetadata,
+        showVolume,
+        paneProportions,
+        effectiveBarSpacing,
+        mainPriceFormat,
+        structureKey,
+        plotStyles,
+        styleSettings,
+        indicatorVisible,
+        viewRange,
+        priceRanges,
+        barIndexOffset,
+        hideLabels,
+        gridLineTimes,
+        priceTicks,
+        indicatorPriceTicks,
+        normalizedIndicatorScaleMargins,
+        useCustomVertGrid,
+        formatPrice: priceLabelFormatter,
+        onReady,
+        applyRangeUpdate,
+        hasLogicalRange,
+        useLogicalRange,
+        viewRangeFromIndex,
+        viewRangeToIndex,
+        normalizedLeftOffset,
+        normalizedRightOffset,
+        futureRightReserve,
+        refs: renderRefs,
+      })
     })
+
+    return () => {
+      if (renderFrameRef.current !== null) {
+        window.cancelAnimationFrame(renderFrameRef.current)
+        renderFrameRef.current = null
+      }
+    }
   }, [
     chartReady,
     chartRef,

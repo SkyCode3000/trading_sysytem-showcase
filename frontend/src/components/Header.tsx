@@ -1,8 +1,12 @@
 import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
+import {
+  loadStrategies,
+  peekCachedStrategies,
+  toStrategyListItems,
+} from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
 import { useThemeStore } from '../store/themeStore'
 import IconButton from './ui/IconButton'
@@ -92,28 +96,30 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
 
   useEffect(() => {
     let cancelled = false
-    setStrategiesReady(false)
+    const applyStrategies = (list: ReturnType<typeof toStrategyListItems>) => {
+      setStrategies(list)
+      const latestState = useAppStore.getState()
+      if (!latestState.currentStrategy && latestState.lastOpenedStrategyId) {
+        const restored = list.find((item) => item.id === latestState.lastOpenedStrategyId)
+        if (restored) {
+          setCurrentStrategy(restored)
+          setCode(restored.code)
+        }
+      }
+    }
 
-    void api
-      .listStrategies()
+    const cached = peekCachedStrategies()
+    if (cached) {
+      applyStrategies(toStrategyListItems(cached))
+      setStrategiesReady(true)
+    } else {
+      setStrategiesReady(false)
+    }
+
+    void loadStrategies({ maxAgeMs: 60 * 1000 })
       .then((list) => {
         if (cancelled) return
-        const mapped = list.map((s) => ({
-          id: s.id,
-          name: s.name,
-          code: s.code,
-          createdAt: s.created_at,
-          updatedAt: s.updated_at,
-        }))
-        setStrategies(mapped)
-        const latestState = useAppStore.getState()
-        if (!latestState.currentStrategy && latestState.lastOpenedStrategyId) {
-          const restored = mapped.find((item) => item.id === latestState.lastOpenedStrategyId)
-          if (restored) {
-            setCurrentStrategy(restored)
-            setCode(restored.code)
-          }
-        }
+        applyStrategies(toStrategyListItems(list))
       })
       .catch(() => {})
       .finally(() => {

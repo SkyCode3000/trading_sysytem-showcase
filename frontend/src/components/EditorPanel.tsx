@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { addHistoryEntry } from '../lib/editorHistory'
+import { toStrategyListItems, upsertCachedStrategy } from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
@@ -378,16 +379,7 @@ export default function EditorPanel() {
         createdAt: saved.created_at,
         updatedAt: saved.updated_at,
       })
-      const list = await api.listStrategies()
-      setStrategies(
-        list.map((s) => ({
-          id: s.id,
-          name: s.name,
-          code: s.code,
-          createdAt: s.created_at,
-          updatedAt: s.updated_at,
-        }))
-      )
+      setStrategies(toStrategyListItems(upsertCachedStrategy(saved)))
       addHistoryEntry({
         strategyId: saved.id,
         name: saved.name,

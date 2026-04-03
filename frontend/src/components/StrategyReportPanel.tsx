@@ -6,6 +6,25 @@ import { mergeSyminfo } from '../lib/syminfo'
 import type { OhlcvBar } from '../store/appStore'
 import EquityCurveChart from './EquityCurveChart'
 
+const EMPTY_BARS: OhlcvBar[] = []
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 2,
+})
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
 export default function StrategyReportPanel() {
   const [subTab, setSubTab] = useState<'overview' | 'trades'>('overview')
   const listRef = useRef<HTMLDivElement>(null)
@@ -34,6 +53,7 @@ export default function StrategyReportPanel() {
   const metrics = result?.metrics
   const trades = useMemo(() => result?.trades ?? [], [result?.trades])
   const equityCurve = result?.equityCurve
+  const tradeBars = subTab === 'trades' ? bars : EMPTY_BARS
   const syminfo = useMemo(
     () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
     [marketSyminfo, result?.syminfo]
@@ -51,10 +71,7 @@ export default function StrategyReportPanel() {
 
   const formatCompact = (num: number) => {
     if (!Number.isFinite(num)) return '--'
-    return new Intl.NumberFormat('en-US', {
-      notation: 'compact',
-      maximumFractionDigits: 2,
-    }).format(num)
+    return COMPACT_NUMBER_FORMATTER.format(num)
   }
 
   const formatPercent = (num: number) => {
@@ -72,26 +89,13 @@ export default function StrategyReportPanel() {
   const formatDateTime = (time?: number) => {
     const ms = normalizeTimeMs(time)
     if (!ms) return '--'
-    const date = new Date(ms)
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(date)
+    return DATE_TIME_FORMATTER.format(new Date(ms))
   }
 
   const formatDateOnly = useCallback((time?: number) => {
     const ms = normalizeTimeMs(time)
     if (!ms) return '--'
-    const date = new Date(ms)
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(date)
+    return DATE_FORMATTER.format(new Date(ms))
   }, [normalizeTimeMs])
 
   const findBarIndexByTime = useCallback((series: OhlcvBar[], time?: number | null) => {
@@ -129,14 +133,51 @@ export default function StrategyReportPanel() {
   }, [])
 
   const tradeRows = useMemo(() => {
-    if (trades.length === 0) return []
+    if (subTab !== 'trades' || trades.length === 0) return []
     const items = trades.map((trade, index) => {
       const entryTimeMs = normalizeTimeMs(trade.entryTime)
       const exitTimeMs = normalizeTimeMs(trade.exitTime)
-      const entryIndex = entryTimeMs !== null ? findBarIndexByTime(bars, entryTimeMs) : null
-      const exitIndex = exitTimeMs !== null ? findBarIndexByTime(bars, exitTimeMs) : null
+      const entryIndex =
+        entryTimeMs !== null ? findBarIndexByTime(tradeBars, entryTimeMs) : null
+      const exitIndex =
+        exitTimeMs !== null ? findBarIndexByTime(tradeBars, exitTimeMs) : null
       const sortTime = exitTimeMs ?? entryTimeMs ?? 0
       const key = buildTradeKey(trade, index)
+      const tradeStartIndex =
+        entryIndex !== null && exitIndex !== null
+          ? Math.min(entryIndex, exitIndex)
+          : entryIndex ?? exitIndex
+      const tradeEndIndex =
+        entryIndex !== null && exitIndex !== null
+          ? Math.max(entryIndex, exitIndex)
+          : entryIndex ?? exitIndex
+      let mfe = null as number | null
+      let mae = null as number | null
+      if (
+        tradeStartIndex !== null &&
+        tradeEndIndex !== null &&
+        tradeStartIndex >= 0 &&
+        tradeEndIndex < tradeBars.length &&
+        trade.entryPrice > 0
+      ) {
+        let maxHigh = -Infinity
+        let minLow = Infinity
+        for (let i = tradeStartIndex; i <= tradeEndIndex; i += 1) {
+          const bar = tradeBars[i]
+          if (bar.high > maxHigh) maxHigh = bar.high
+          if (bar.low < minLow) minLow = bar.low
+        }
+        if (Number.isFinite(maxHigh) && Number.isFinite(minLow)) {
+          const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
+          if (isLong) {
+            mfe = Math.max(0, maxHigh - trade.entryPrice)
+            mae = Math.max(0, trade.entryPrice - minLow)
+          } else {
+            mfe = Math.max(0, trade.entryPrice - minLow)
+            mae = Math.max(0, maxHigh - trade.entryPrice)
+          }
+        }
+      }
       return {
         key,
         trade,
@@ -145,6 +186,10 @@ export default function StrategyReportPanel() {
         entryIndex,
         exitIndex,
         sortTime,
+        tradeStartIndex,
+        tradeEndIndex,
+        mfe,
+        mae,
       }
     })
     const sortedAsc = items.slice().sort((a, b) => a.sortTime - b.sortTime)
@@ -158,7 +203,7 @@ export default function StrategyReportPanel() {
       ...item,
       cumulativePnl: cumulativeByKey.get(item.key) ?? 0,
     }))
-  }, [trades, bars, buildTradeKey, findBarIndexByTime, normalizeTimeMs])
+  }, [trades, tradeBars, buildTradeKey, findBarIndexByTime, normalizeTimeMs, subTab])
 
   const sortedTradeRows = useMemo(() => {
     return tradeRows.slice().sort((a, b) => b.sortTime - a.sortTime)
@@ -424,40 +469,8 @@ export default function StrategyReportPanel() {
                     const exitPrice = trade.exitPrice || 0
                     const entryIndex = item.entryIndex
                     const exitIndex = item.exitIndex
-                    const tradeStartIndex =
-                      entryIndex !== null && exitIndex !== null
-                        ? Math.min(entryIndex, exitIndex)
-                        : entryIndex ?? exitIndex
-                    const tradeEndIndex =
-                      entryIndex !== null && exitIndex !== null
-                        ? Math.max(entryIndex, exitIndex)
-                        : entryIndex ?? exitIndex
-                    let mfe = null as number | null
-                    let mae = null as number | null
-                    if (
-                      tradeStartIndex !== null &&
-                      tradeEndIndex !== null &&
-                      tradeStartIndex >= 0 &&
-                      tradeEndIndex < bars.length &&
-                      entryPrice > 0
-                    ) {
-                      let maxHigh = -Infinity
-                      let minLow = Infinity
-                      for (let i = tradeStartIndex; i <= tradeEndIndex; i += 1) {
-                        const bar = bars[i]
-                        if (bar.high > maxHigh) maxHigh = bar.high
-                        if (bar.low < minLow) minLow = bar.low
-                      }
-                      if (Number.isFinite(maxHigh) && Number.isFinite(minLow)) {
-                        if (isLong) {
-                          mfe = Math.max(0, maxHigh - entryPrice)
-                          mae = Math.max(0, entryPrice - minLow)
-                        } else {
-                          mfe = Math.max(0, entryPrice - minLow)
-                          mae = Math.max(0, maxHigh - entryPrice)
-                        }
-                      }
-                    }
+                    const mfe = item.mfe
+                    const mae = item.mae
                     const pnl = trade.pnl || 0
                     const pnlPercent = initialCapital > 0 ? (pnl / initialCapital) * 100 : NaN
                     const cumulative = item.cumulativePnl || 0

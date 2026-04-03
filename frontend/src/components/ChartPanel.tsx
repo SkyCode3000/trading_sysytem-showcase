@@ -28,6 +28,24 @@ type HistoryRequest = {
   range: { from: number; to: number }
 }
 
+const latestNonNullValueCache = new WeakMap<(number | null)[], number | null>()
+
+const getLatestNonNullValue = (values: (number | null)[]) => {
+  if (latestNonNullValueCache.has(values)) {
+    return latestNonNullValueCache.get(values) ?? null
+  }
+  let latest: number | null = null
+  for (let i = values.length - 1; i >= 0; i -= 1) {
+    const value = values[i]
+    if (value !== null && value !== undefined) {
+      latest = value
+      break
+    }
+  }
+  latestNonNullValueCache.set(values, latest)
+  return latest
+}
+
 const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
   if (incoming.length === 0) return existing.slice()
   const map = new Map<number, OhlcvBar>()
@@ -305,6 +323,9 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   const historyContextVersionRef = useRef(0)
   const historyStatusTimerRef = useRef<number | null>(null)
   const historyRecomputeTimerRef = useRef<number | null>(null)
+  const deferredInputValues = useDeferredValue(inputValues)
+  const deferredPlotDefinitions = useDeferredValue(result?.plotDefinitions)
+  const deferredPlots = useDeferredValue(result?.plots)
 
   const showHistoryStatus = useCallback(
     (
@@ -353,32 +374,30 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     (value: number) => formatPriceValue(value, statusLineFormat),
     [statusLineFormat]
   )
+  const showInputValuesInStatusLine = effectiveStyleSettings.inputsInStatusLine
+  const showPlotValuesInStatusLine = effectiveStyleSettings.valuesInStatusLine
   const statusLineInputs = useMemo(() => {
+    if (!showInputValuesInStatusLine || !inputsSchema.length) return []
+    const values = deferredInputValues
     if (!inputsSchema.length) return []
     return inputsSchema.map((input) => {
-      const value = inputValues[input.id] ?? input.default
+      const value = values[input.id] ?? input.default
       return {
         id: input.id,
         label: input.title || input.id,
         value: String(value),
       }
     })
-  }, [inputsSchema, inputValues])
+  }, [deferredInputValues, inputsSchema, showInputValuesInStatusLine])
   const statusLineValues = useMemo(() => {
-    const plots = result?.plotDefinitions || []
-    const plotValues = result?.plots || {}
+    if (!showPlotValuesInStatusLine) return []
+    const plots = deferredPlotDefinitions || []
+    const plotValues = deferredPlots || {}
     return plots
       .map((plot) => {
         const values = plotValues[plot.id]
         if (!values || values.length === 0) return null
-        let latest: number | null = null
-        for (let i = values.length - 1; i >= 0; i -= 1) {
-          const value = values[i]
-          if (value !== null && value !== undefined) {
-            latest = value
-            break
-          }
-        }
+        const latest = getLatestNonNullValue(values)
         if (latest === null || latest === undefined) return null
         return {
           id: plot.id,
@@ -387,9 +406,8 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         }
       })
       .filter((item): item is { id: string; label: string; value: string } => Boolean(item))
-  }, [result?.plotDefinitions, result?.plots, formatValue])
-  const showStatusLine =
-    effectiveStyleSettings.valuesInStatusLine || effectiveStyleSettings.inputsInStatusLine
+  }, [deferredPlotDefinitions, deferredPlots, formatValue, showPlotValuesInStatusLine])
+  const showStatusLine = showPlotValuesInStatusLine || showInputValuesInStatusLine
   const effectiveBarIndexOffset = useMemo(() => {
     const sourceOffset = result?.sourceBarIndexOffset ?? 0
     const resultBarsContextLength = result?.barsContextLength ?? bars.length
