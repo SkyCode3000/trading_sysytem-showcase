@@ -689,7 +689,7 @@ async fn warm_runtime_engine(state: &AppState) {
         }
     };
 
-    let mut interpreter = Interpreter::new(cached.program);
+    let program = cached.program;
     let mut bars = Vec::with_capacity(256);
     let mut price = 100.0;
     for i in 0..256 {
@@ -710,11 +710,13 @@ async fn warm_runtime_engine(state: &AppState) {
         price = close;
     }
 
+    warm_gpu_fast_runtime(&program, &bars);
+
+    let mut interpreter = Interpreter::new(program);
+
     if let Err(err) = interpreter.run(&bars) {
         warn!("Runtime warm-up execute failed: {}", err);
     }
-
-    warm_gpu_fast_runtime(&cached.program, &bars);
 }
 
 fn warm_gpu_fast_runtime(program: &IrProgram, bars: &[Bar]) {
