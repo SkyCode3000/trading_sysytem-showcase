@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
@@ -54,7 +54,7 @@ export default function InputsTab() {
     shallow
   )
 
-  const inputs: InputSchema[] = inputsSchema || []
+  const inputs: InputSchema[] = useMemo(() => inputsSchema || [], [inputsSchema])
   const fallbackSchemaRef = useRef<InputSchema[]>(inputs)
   const lastCompileKeyRef = useRef<string | null>(lastCompileKey)
 

@@ -1,6 +1,16 @@
 import { Search } from 'lucide-react'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { api } from '../lib/api'
+import { loadSymbols, peekCachedSymbols } from '../lib/marketMetadata'
 import { runBacktest } from '../lib/backtestRunner'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
@@ -47,9 +57,6 @@ type SymbolSearchModalProps = {
   onSelect: (symbol: string) => void
   onClose: () => void
 }
-
-let cachedSymbols: string[] | null = null
-
 const QUOTE_SUFFIXES = [
   'USDT',
   'USDC',
@@ -90,6 +97,7 @@ const SymbolSearchModal = ({
   const [query, setQuery] = useState('')
   const [activeQuote, setActiveQuote] = useState('ALL')
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const deferredQuery = useDeferredValue(query)
 
   useEffect(() => {
     if (!open) return
@@ -99,7 +107,7 @@ const SymbolSearchModal = ({
     return () => window.clearTimeout(timer)
   }, [open])
 
-  const normalizedQuery = query.trim().toLowerCase()
+  const normalizedQuery = deferredQuery.trim().toLowerCase()
   const filteredSymbols = useMemo(() => {
     if (!normalizedQuery) return symbols
     return symbols.filter((item) => item.toLowerCase().includes(normalizedQuery))
@@ -290,12 +298,9 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     }),
     shallow
   )
-  const [symbolOptions, setSymbolOptions] = useState<string[]>([
-    'BTCUSDT',
-    'ETHUSDT',
-    'BNBUSDT',
-    'SOLUSDT',
-  ])
+  const [symbolOptions, setSymbolOptions] = useState<string[]>(
+    () => peekCachedSymbols() ?? ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
+  )
   const [showSymbolModal, setShowSymbolModal] = useState(false)
   const historyContextVersionRef = useRef(0)
   const historyStatusTimerRef = useRef<number | null>(null)
@@ -471,27 +476,33 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   }, [chartViewRange, setChartViewRange])
 
   useEffect(() => {
-    if (cachedSymbols && cachedSymbols.length > 0) {
-      setSymbolOptions(cachedSymbols)
-      if (!cachedSymbols.includes(symbol)) {
-        setSymbol(cachedSymbols[0])
+    const cached = peekCachedSymbols()
+    if (cached && cached.length > 0) {
+      setSymbolOptions(cached)
+      if (!cached.includes(symbol)) {
+        setSymbol(cached[0])
       }
+    }
+
+    if (!showSymbolModal) {
       return
     }
-    api
-      .getSymbols()
-      .then((res) => {
-        if (res.symbols && res.symbols.length > 0) {
-          const next = res.symbols.slice()
-          cachedSymbols = next
-          setSymbolOptions(next)
-          if (!next.includes(symbol)) {
-            setSymbol(next[0])
-          }
+
+    let cancelled = false
+    void loadSymbols({ maxAgeMs: 60 * 1000 })
+      .then((next) => {
+        if (cancelled || next.length === 0) return
+        setSymbolOptions(next)
+        if (!next.includes(useAppStore.getState().symbol)) {
+          setSymbol(next[0])
         }
       })
       .catch(() => {})
-  }, [setSymbol, symbol])
+
+    return () => {
+      cancelled = true
+    }
+  }, [setSymbol, showSymbolModal, symbol])
 
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest) => {

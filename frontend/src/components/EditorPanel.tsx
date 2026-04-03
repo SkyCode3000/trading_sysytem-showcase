@@ -34,6 +34,24 @@ const hexAlpha = (color: string, alpha: number): string => {
   return color
 }
 
+const scheduleIdleTask = (task: () => void, timeoutMs = 1200) => {
+  const view = window as Window & {
+    requestIdleCallback?: (
+      callback: IdleRequestCallback,
+      options?: IdleRequestOptions
+    ) => number
+    cancelIdleCallback?: (handle: number) => void
+  }
+
+  if (typeof view.requestIdleCallback === 'function') {
+    const handle = view.requestIdleCallback(() => task(), { timeout: timeoutMs })
+    return () => view.cancelIdleCallback?.(handle)
+  }
+
+  const handle = window.setTimeout(task, 220)
+  return () => window.clearTimeout(handle)
+}
+
 type MonacoApi = {
   editor: {
     setModelMarkers: (model: unknown, owner: string, markers: unknown[]) => void
@@ -279,6 +297,7 @@ export default function EditorPanel() {
   const monacoRef = useRef<MonacoApi | null>(null)
   const runRef = useRef<() => void>(() => {})
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
+  const languageFeaturesCleanupRef = useRef<(() => void) | null>(null)
   const [strategyName, setStrategyName] = useState('')
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
   const compileStatus = useStrategyCompileStatus(
@@ -331,6 +350,15 @@ export default function EditorPanel() {
     })
     observer.observe(element)
     return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      languageFeaturesCleanupRef.current?.()
+      languageFeaturesCleanupRef.current = null
+      editorRef.current = null
+      monacoRef.current = null
+    }
   }, [])
 
   useEffect(() => {
@@ -602,9 +630,17 @@ export default function EditorPanel() {
                 (editor as MonacoEditor).layout({ width, height })
               }
             }
-            void import('../lib/pineLanguage')
-              .then(({ registerPineLanguageFeatures }) => registerPineLanguageFeatures(monaco))
-              .catch(() => {})
+            languageFeaturesCleanupRef.current?.()
+            languageFeaturesCleanupRef.current = scheduleIdleTask(() => {
+              void import('../lib/pineLanguage')
+                .then(({ registerPineLanguageFeatures }) => {
+                  if (monacoRef.current !== (monaco as MonacoApi)) {
+                    return
+                  }
+                  registerPineLanguageFeatures(monaco)
+                })
+                .catch(() => {})
+            })
             if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
               (editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
                 monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,

@@ -9,6 +9,7 @@ import {
   BotFillRecord,
   BotLogRecord,
 } from '../lib/api'
+import { loadSymbols } from '../lib/marketMetadata'
 import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
@@ -113,16 +114,19 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
       const [botsRes, strategiesRes, symbolsRes] = await Promise.all([
         api.listBots(),
         api.listStrategies(),
-        api.getSymbols(),
+        loadSymbols({ maxAgeMs: 60 * 1000 }),
       ])
       setBots(botsRes)
       setStrategies(strategiesRes)
-      setSymbols(symbolsRes.symbols ?? [])
-      if (!strategyId && strategiesRes.length > 0) {
-        setStrategyId(strategiesRes[0].id)
-      }
-      if (symbolsRes.symbols?.length) {
-        setSymbol(symbolsRes.symbols[0])
+      setSymbols(symbolsRes)
+      setStrategyId((current) => {
+        if (current && strategiesRes.some((strategy) => strategy.id === current)) {
+          return current
+        }
+        return strategiesRes[0]?.id ?? null
+      })
+      if (symbolsRes.length > 0) {
+        setSymbol((current) => (symbolsRes.includes(current) ? current : symbolsRes[0]))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bots')
@@ -130,12 +134,9 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
       setIsLoading(false)
     }
   }, [
-    strategyId,
     setBots,
     setStrategies,
     setSymbols,
-    setStrategyId,
-    setSymbol,
     setIsLoading,
     setError,
   ])

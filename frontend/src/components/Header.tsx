@@ -29,7 +29,6 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
     currentStrategy,
     setCurrentStrategy,
     setCode,
-    lastOpenedStrategyId,
     setStrategies,
     scriptMetadata,
   } = useAppStore(
@@ -40,7 +39,6 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
       currentStrategy: state.currentStrategy,
       setCurrentStrategy: state.setCurrentStrategy,
       setCode: state.setCode,
-      lastOpenedStrategyId: state.lastOpenedStrategyId,
       setStrategies: state.setStrategies,
       scriptMetadata: state.scriptMetadata,
     }),
@@ -93,9 +91,13 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
   }, [strategiesReady, symbol, timeframe, code])
 
   useEffect(() => {
-    api
+    let cancelled = false
+    setStrategiesReady(false)
+
+    void api
       .listStrategies()
       .then((list) => {
+        if (cancelled) return
         const mapped = list.map((s) => ({
           id: s.id,
           name: s.name,
@@ -104,19 +106,26 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
           updatedAt: s.updated_at,
         }))
         setStrategies(mapped)
-        if (!currentStrategy && lastOpenedStrategyId) {
-          const restored = mapped.find((item) => item.id === lastOpenedStrategyId)
+        const latestState = useAppStore.getState()
+        if (!latestState.currentStrategy && latestState.lastOpenedStrategyId) {
+          const restored = mapped.find((item) => item.id === latestState.lastOpenedStrategyId)
           if (restored) {
             setCurrentStrategy(restored)
             setCode(restored.code)
           }
         }
-        setStrategiesReady(true)
       })
-      .catch(() => {
-        setStrategiesReady(true)
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setStrategiesReady(true)
+        }
       })
-  }, [currentStrategy, lastOpenedStrategyId, setCode, setCurrentStrategy, setStrategies])
+
+    return () => {
+      cancelled = true
+    }
+  }, [setCode, setCurrentStrategy, setStrategies])
 
   return (
     <header className="border-b border-white/5 px-4 py-2 backdrop-blur-xl">

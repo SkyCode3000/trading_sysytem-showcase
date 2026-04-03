@@ -1,12 +1,17 @@
 import type { MutableRefObject } from 'react'
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react'
 import type { OptimizerExecutionMode } from '../../lib/api'
+import {
+  loadSymbols,
+  loadTimeframes,
+  peekCachedSymbols,
+  peekCachedTimeframes,
+} from '../../lib/marketMetadata'
 import {
   DEFAULT_SYMBOLS,
   DEFAULT_TIMEFRAMES,
   formatTimeframeLabel,
 } from './utils'
-import { api } from '../../lib/api'
 
 type StrategyOption = {
   id: string
@@ -42,8 +47,12 @@ export default function useGridOptimizerSelectionMenus({
   strategies: StrategyOption[]
   currentStrategy: { id: string } | null
 }) {
-  const [availableSymbols, setAvailableSymbols] = useState<string[]>(DEFAULT_SYMBOLS)
-  const [availableTimeframes, setAvailableTimeframes] = useState<string[]>(DEFAULT_TIMEFRAMES)
+  const [availableSymbols, setAvailableSymbols] = useState<string[]>(
+    () => peekCachedSymbols() ?? DEFAULT_SYMBOLS
+  )
+  const [availableTimeframes, setAvailableTimeframes] = useState<string[]>(
+    () => peekCachedTimeframes() ?? DEFAULT_TIMEFRAMES
+  )
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([DEFAULT_SYMBOLS[0] ?? 'BTCUSDT'])
   const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>([DEFAULT_TIMEFRAMES[3] ?? DEFAULT_TIMEFRAMES[0] ?? '1h'])
   const [showSymbolModal, setShowSymbolModal] = useState(false)
@@ -78,12 +87,13 @@ export default function useGridOptimizerSelectionMenus({
   const [modeMenuStyle, setModeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [sortMenuStyle, setSortMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [timeframeMenuStyle, setTimeframeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
+  const deferredSymbolQuery = useDeferredValue(symbolQuery)
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
     [strategies, selectedStrategyId]
   )
-  const normalizedSymbolQuery = symbolQuery.trim().toLowerCase()
+  const normalizedSymbolQuery = deferredSymbolQuery.trim().toLowerCase()
   const filteredSymbols = useMemo(() => {
     if (!normalizedSymbolQuery) return availableSymbols
     return availableSymbols.filter((item) => item.toLowerCase().includes(normalizedSymbolQuery))
@@ -115,15 +125,23 @@ export default function useGridOptimizerSelectionMenus({
   }, [currentStrategy, selectedStrategyId, strategies])
 
   useEffect(() => {
-    api.getSymbols().then((response) => {
-      if (response.symbols?.length) setAvailableSymbols(response.symbols)
-    }).catch(() => {})
+    loadSymbols({ maxAgeMs: 5 * 60 * 1000 })
+      .then((symbols) => {
+        if (symbols.length > 0) {
+          setAvailableSymbols(symbols)
+        }
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
-    api.getTimeframes().then((response) => {
-      if (response.timeframes?.length) setAvailableTimeframes([...new Set(response.timeframes)])
-    }).catch(() => {})
+    loadTimeframes({ maxAgeMs: 5 * 60 * 1000 })
+      .then((timeframes) => {
+        if (timeframes.length > 0) {
+          setAvailableTimeframes(timeframes)
+        }
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
