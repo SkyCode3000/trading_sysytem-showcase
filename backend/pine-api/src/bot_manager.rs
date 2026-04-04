@@ -1640,6 +1640,8 @@ mod tests {
             qty_type: pine_ir::program::QtyType::Contracts,
             order_type,
             placed_bar: 1,
+            placement_position_direction: None,
+            placement_entry_count: 0,
             from_entry: from_entry.to_string(),
             oca_name: None,
             oca_type: pine_runtime::strategy::OcaType::None,
