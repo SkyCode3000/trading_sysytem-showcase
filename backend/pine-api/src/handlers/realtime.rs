@@ -1413,6 +1413,7 @@ pub async fn realtime_history(
         )
     })?;
 
+    let client_history = req.history.is_some();
     let mut incoming = if let Some(history) = req.history {
         history
             .into_iter()
@@ -1437,10 +1438,20 @@ pub async fn realtime_history(
         incoming.sort_by_key(|bar| bar.time);
         incoming.dedup_by_key(|bar| bar.time);
     }
-    let response_bars: Vec<BarData> = incoming.iter().map(bar_to_data).collect();
+    let response_bars: Vec<BarData> = if client_history {
+        Vec::new()
+    } else {
+        incoming.iter().map(bar_to_data).collect()
+    };
 
-    merge_history_bars(&mut session.history_bars, incoming);
-    trim_history(&mut session.history_bars, session.history_limit);
+    if client_history {
+        session.history_bars = incoming;
+    } else {
+        merge_history_bars(&mut session.history_bars, incoming);
+    }
+    if let Some(limit) = session.history_limit.as_mut() {
+        *limit = (*limit).max(session.history_bars.len());
+    }
 
     // Run the heavy interpreter rebuild in a blocking thread so the tokio
     // event loop stays responsive to /health and other requests.

@@ -3,6 +3,11 @@ export type HistoryRequest = {
   range: { from: number; to: number }
 }
 
+export type HistoryLoadResult =
+  | { kind: 'loaded'; added: number }
+  | { kind: 'exhausted' }
+  | { kind: 'rejected' }
+
 export type ChartViewRange = {
   from: number
   to: number

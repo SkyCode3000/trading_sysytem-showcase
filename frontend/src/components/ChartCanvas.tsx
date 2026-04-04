@@ -24,6 +24,7 @@ import { isNearRightEdge, isValidLogicalRange, type LogicalRange } from './chart
 import {
   type ChartPriceRanges,
   type ChartViewRange,
+  type HistoryLoadResult,
   type HistoryRequest,
 } from './chartCanvas/types'
 import { useChartRangeTracking } from './chartCanvas/useRangeTracking'
@@ -168,7 +169,7 @@ type ChartCanvasProps = {
   priceScaleWidth?: number
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
-  onRequestMoreHistory?: (request: HistoryRequest) => Promise<number>
+  onRequestMoreHistory?: (request: HistoryRequest) => Promise<HistoryLoadResult>
   onReady?: () => void
 }
 

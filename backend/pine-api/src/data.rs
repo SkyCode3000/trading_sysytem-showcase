@@ -273,6 +273,20 @@ fn timeframe_millis(raw: &str) -> Option<i64> {
     minutes.checked_mul(60_000)
 }
 
+fn bars_are_contiguous(bars: &[Bar], timeframe_ms: i64) -> bool {
+    if timeframe_ms <= 0 || bars.len() <= 1 {
+        return true;
+    }
+
+    bars.windows(2).all(|window| {
+        window[1]
+            .time
+            .checked_sub(window[0].time)
+            .map(|delta| delta == timeframe_ms)
+            .unwrap_or(false)
+    })
+}
+
 fn bars_cover_request(
     bars: &[Bar],
     timeframe: &str,
@@ -282,6 +296,12 @@ fn bars_cover_request(
 ) -> bool {
     if bars.is_empty() {
         return false;
+    }
+
+    if let Some(tf_ms) = timeframe_millis(timeframe) {
+        if !bars_are_contiguous(bars, tf_ms) {
+            return false;
+        }
     }
 
     match (start_time, end_time) {
@@ -3477,5 +3497,75 @@ mod tests {
         assert_eq!(meta.mintick, Some(1.0));
         assert_eq!(meta.minmove, Some(1));
         assert_eq!(meta.pricescale, Some(1));
+    }
+
+    #[test]
+    fn test_bars_cover_request_rejects_gapped_end_only_windows() {
+        let bars = vec![
+            Bar {
+                time: 0,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                close_time: None,
+                volume: 1.0,
+            },
+            Bar {
+                time: 60_000,
+                open: 2.0,
+                high: 2.0,
+                low: 2.0,
+                close: 2.0,
+                close_time: None,
+                volume: 1.0,
+            },
+            Bar {
+                time: 180_000,
+                open: 3.0,
+                high: 3.0,
+                low: 3.0,
+                close: 3.0,
+                close_time: None,
+                volume: 1.0,
+            },
+        ];
+
+        assert!(!bars_cover_request(&bars, "1m", None, Some(179_999), Some(3)));
+    }
+
+    #[test]
+    fn test_bars_cover_request_accepts_contiguous_end_only_windows() {
+        let bars = vec![
+            Bar {
+                time: 0,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                close_time: None,
+                volume: 1.0,
+            },
+            Bar {
+                time: 60_000,
+                open: 2.0,
+                high: 2.0,
+                low: 2.0,
+                close: 2.0,
+                close_time: None,
+                volume: 1.0,
+            },
+            Bar {
+                time: 120_000,
+                open: 3.0,
+                high: 3.0,
+                low: 3.0,
+                close: 3.0,
+                close_time: None,
+                volume: 1.0,
+            },
+        ];
+
+        assert!(bars_cover_request(&bars, "1m", None, Some(179_999), Some(3)));
     }
 }

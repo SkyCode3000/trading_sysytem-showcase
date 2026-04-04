@@ -1,38 +1,13 @@
 import { Suspense, lazy, useCallback } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
-import type { OhlcvBar } from '../store/appStore'
+import { mergePrependedHistory } from '../lib/historyPaging'
+import { timeframeToMs } from '../lib/timeframe'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
-
-type HistoryRequest = {
-  earliestTime: number
-  range: { from: number; to: number }
-}
-
-const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
-  if (incoming.length === 0) return existing.slice()
-  const map = new Map<number, OhlcvBar>()
-  existing.forEach((bar) => map.set(bar.time, bar))
-  incoming.forEach((bar) => map.set(bar.time, bar))
-  return Array.from(map.values()).sort((a, b) => a.time - b.time)
-}
-
-const mergeBarsWithShift = (existing: OhlcvBar[], incoming: OhlcvBar[]) => {
-  const previousFirstTime = existing[0]?.time ?? null
-  const merged = mergeBars(existing, incoming)
-  if (!previousFirstTime) {
-    return { merged, shift: 0 }
-  }
-  const shiftIndex = merged.findIndex((bar) => bar.time === previousFirstTime)
-  if (shiftIndex > 0) {
-    return { merged, shift: shiftIndex }
-  }
-  const fallbackShift = Math.max(merged.length - existing.length, 0)
-  return { merged, shift: fallbackShift }
-}
 
 export default function BotChartPanel() {
   const {
@@ -65,40 +40,59 @@ export default function BotChartPanel() {
   )
 
   const handleRequestMoreHistory = useCallback(
-    async ({ earliestTime }: HistoryRequest) => {
+    async ({ earliestTime }: HistoryRequest): Promise<HistoryLoadResult> => {
       if (!symbol || !timeframe) {
-        return 0
+        return { kind: 'rejected' }
       }
       const endTime = earliestTime - 1
-      try {
-        if (realtimeSessionId) {
-          const historyRes = await api.realtimeHistory({
-            session_id: realtimeSessionId,
-            end_time: endTime,
-            limit: 1000,
-          })
-          const newBars = historyRes.bars || []
-          if (newBars.length > 0) {
-            const currentBars = useBotChartStore.getState().bars
-            const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
-            setBars(merged)
-            applyRealtimeSnapshot(historyRes.snapshot)
-            return shift
-          }
-          return 0
+      const timeframeMs = timeframeToMs(timeframe)
+      const requestHistoryBatch = async () => {
+        const primaryRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
+        const currentBars = useBotChartStore.getState().bars
+        const primaryMerge = mergePrependedHistory(currentBars, primaryRes.bars || [], { timeframe })
+        if (
+          primaryMerge.status !== 'invalid' ||
+          !timeframeMs ||
+          timeframe.endsWith('M')
+        ) {
+          return primaryMerge
         }
 
-        const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
-        const newBars = dataRes.bars || []
-        if (newBars.length > 0) {
-          const currentBars = useBotChartStore.getState().bars
-          const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
-          setBars(merged)
-          return shift
+        const startTime = endTime - timeframeMs * 1000
+        const fallbackRes = await api.getData(symbol, timeframe, startTime, endTime, 1000)
+        return mergePrependedHistory(useBotChartStore.getState().bars, fallbackRes.bars || [], {
+          timeframe,
+        })
+      }
+      try {
+        if (realtimeSessionId) {
+          const mergeResult = await requestHistoryBatch()
+          if (mergeResult.status === 'invalid') {
+            return { kind: 'rejected' }
+          }
+          if (mergeResult.status === 'empty') {
+            return { kind: 'exhausted' }
+          }
+          const historyRes = await api.realtimeHistory({
+            session_id: realtimeSessionId,
+            history: mergeResult.merged,
+          })
+          setBars(mergeResult.merged)
+          applyRealtimeSnapshot(historyRes.snapshot)
+          return { kind: 'loaded', added: mergeResult.added }
         }
-        return newBars.length
+
+        const mergeResult = await requestHistoryBatch()
+        if (mergeResult.status === 'invalid') {
+          return { kind: 'rejected' }
+        }
+        if (mergeResult.status === 'loaded') {
+          setBars(mergeResult.merged)
+          return { kind: 'loaded', added: mergeResult.added }
+        }
+        return { kind: 'exhausted' }
       } catch {
-        return 0
+        return { kind: 'rejected' }
       }
     },
     [symbol, timeframe, setBars, realtimeSessionId, applyRealtimeSnapshot]

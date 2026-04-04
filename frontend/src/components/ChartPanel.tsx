@@ -10,23 +10,20 @@ import {
   useState,
 } from 'react'
 import { api } from '../lib/api'
+import { mergePrependedHistory } from '../lib/historyPaging'
 import { loadSymbols, peekCachedSymbols } from '../lib/marketMetadata'
 import { runBacktest } from '../lib/backtestRunner'
+import { timeframeToMs } from '../lib/timeframe'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
-import type { OhlcvBar } from '../store/appStore'
 import { DEFAULT_STYLE_SETTINGS } from '../store/appStore'
 import { formatPriceValue, resolveMainPriceFormat, type SeriesPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
+import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
 import TimeframeSelector from './TimeframeSelector'
 import Modal from './ui/Modal'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
-
-type HistoryRequest = {
-  earliestTime: number
-  range: { from: number; to: number }
-}
 
 const latestNonNullValueCache = new WeakMap<(number | null)[], number | null>()
 
@@ -44,28 +41,6 @@ const getLatestNonNullValue = (values: (number | null)[]) => {
   }
   latestNonNullValueCache.set(values, latest)
   return latest
-}
-
-const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
-  if (incoming.length === 0) return existing.slice()
-  const map = new Map<number, OhlcvBar>()
-  existing.forEach((bar) => map.set(bar.time, bar))
-  incoming.forEach((bar) => map.set(bar.time, bar))
-  return Array.from(map.values()).sort((a, b) => a.time - b.time)
-}
-
-const mergeBarsWithShift = (existing: OhlcvBar[], incoming: OhlcvBar[]) => {
-  const previousFirstTime = existing[0]?.time ?? null
-  const merged = mergeBars(existing, incoming)
-  if (!previousFirstTime) {
-    return { merged, shift: 0 }
-  }
-  const shiftIndex = merged.findIndex((bar) => bar.time === previousFirstTime)
-  if (shiftIndex > 0) {
-    return { merged, shift: shiftIndex }
-  }
-  const fallbackShift = Math.max(merged.length - existing.length, 0)
-  return { merged, shift: fallbackShift }
 }
 
 type SymbolSearchModalProps = {
@@ -523,20 +498,43 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   }, [setSymbol, showSymbolModal, symbol])
 
   const handleRequestMoreHistory = useCallback(
-    async ({ earliestTime }: HistoryRequest) => {
+    async ({ earliestTime }: HistoryRequest): Promise<HistoryLoadResult> => {
       const contextVersion = historyContextVersionRef.current
       const expectedSymbol = symbol
       const expectedTimeframe = timeframe
       const expectedSessionId = realtimeSessionId
       const endTime = earliestTime - 1
+      const timeframeMs = timeframeToMs(expectedTimeframe)
+      const requestHistoryBatch = async () => {
+        const primaryRes = await api.getData(expectedSymbol, expectedTimeframe, undefined, endTime, 1000)
+        const currentBars = useAppStore.getState().bars
+        const primaryMerge = mergePrependedHistory(currentBars, primaryRes.bars || [], {
+          timeframe: expectedTimeframe,
+        })
+        if (
+          primaryMerge.status !== 'invalid' ||
+          !timeframeMs ||
+          expectedTimeframe.endsWith('M')
+        ) {
+          return primaryMerge
+        }
+
+        const startTime = endTime - timeframeMs * 1000
+        const fallbackRes = await api.getData(
+          expectedSymbol,
+          expectedTimeframe,
+          startTime,
+          endTime,
+          1000
+        )
+        return mergePrependedHistory(useAppStore.getState().bars, fallbackRes.bars || [], {
+          timeframe: expectedTimeframe,
+        })
+      }
       try {
         showHistoryStatus('loading', 'Loading deeper history...')
         if (realtimeSessionId) {
-          const historyRes = await api.realtimeHistory({
-            session_id: realtimeSessionId,
-            end_time: endTime,
-            limit: 1000,
-          })
+          const mergeResult = await requestHistoryBatch()
           const latestState = useAppStore.getState()
           if (
             historyContextVersionRef.current !== contextVersion ||
@@ -544,56 +542,73 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
             latestState.timeframe !== expectedTimeframe ||
             latestState.realtimeSessionId !== expectedSessionId
           ) {
-            return 0
+            return { kind: 'rejected' }
           }
-          const newBars = historyRes.bars || []
-          if (historyRes.performance) {
-            const latest = useAppStore.getState().result
-            if (latest) {
-              useAppStore.getState().setResult({
-                ...latest,
-                performance: {
-                  compile: historyRes.performance.compile ?? latest.performance?.compile,
-                  runtime: historyRes.performance.runtime ?? latest.performance?.runtime,
-                },
-              })
-            }
+          if (mergeResult.status === 'invalid') {
+            showHistoryStatus('error', 'History boundary mismatch. No contiguous older bars found.', 2600)
+            return { kind: 'rejected' }
           }
-          if (newBars.length > 0) {
-          const currentBars = useAppStore.getState().bars
-          const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
-          setBars(merged)
+          if (mergeResult.status === 'empty') {
+            showHistoryStatus('done', 'No more history available', 1600)
+            return { kind: 'exhausted' }
+          }
+
+          const historyRes = await api.realtimeHistory({
+            session_id: realtimeSessionId,
+            history: mergeResult.merged,
+          })
+          const afterHistoryState = useAppStore.getState()
+          if (
+            historyContextVersionRef.current !== contextVersion ||
+            afterHistoryState.symbol !== expectedSymbol ||
+            afterHistoryState.timeframe !== expectedTimeframe ||
+            afterHistoryState.realtimeSessionId !== expectedSessionId
+          ) {
+            return { kind: 'rejected' }
+          }
+
+          setBars(mergeResult.merged)
           applyRealtimeSnapshot(historyRes.snapshot)
-          showHistoryStatus('done', `Loaded ${newBars.length} bars`, 1800)
-          return shift
+          const latest = useAppStore.getState().result
+          if (latest) {
+            useAppStore.getState().setResult({
+              ...latest,
+              sourceBarIndexOffset: 0,
+              barsContextLength: mergeResult.merged.length,
+              performance: {
+                compile: historyRes.performance?.compile ?? latest.performance?.compile,
+                runtime: historyRes.performance?.runtime ?? latest.performance?.runtime,
+              },
+            })
           }
-          showHistoryStatus('done', 'No more history available', 1600)
-          return 0
+          showHistoryStatus('done', `Loaded ${mergeResult.added} bars`, 1800)
+          return { kind: 'loaded', added: mergeResult.added }
         }
 
-        const dataRes = await api.getData(symbol, timeframe, undefined, endTime, 1000)
+        const mergeResult = await requestHistoryBatch()
         const latestState = useAppStore.getState()
         if (
           historyContextVersionRef.current !== contextVersion ||
           latestState.symbol !== expectedSymbol ||
           latestState.timeframe !== expectedTimeframe
         ) {
-          return 0
+          return { kind: 'rejected' }
         }
-        const newBars = dataRes.bars || []
-        if (newBars.length > 0) {
-          const currentBars = useAppStore.getState().bars
-          const { merged, shift } = mergeBarsWithShift(currentBars, newBars)
-          setBars(merged)
-          showHistoryStatus('done', `Loaded ${newBars.length} bars`, 1200)
+        if (mergeResult.status === 'invalid') {
+          showHistoryStatus('error', 'History boundary mismatch. No contiguous older bars found.', 2600)
+          return { kind: 'rejected' }
+        }
+        if (mergeResult.status === 'loaded') {
+          setBars(mergeResult.merged)
+          showHistoryStatus('done', `Loaded ${mergeResult.added} bars`, 1200)
           scheduleHistoryRecompute(contextVersion, expectedSymbol, expectedTimeframe)
-          return shift
+          return { kind: 'loaded', added: mergeResult.added }
         }
         showHistoryStatus('done', 'No more history available', 1600)
-        return 0
+        return { kind: 'exhausted' }
       } catch {
         showHistoryStatus('error', 'History load failed. Retry scrolling.', 2600)
-        return 0
+        return { kind: 'rejected' }
       }
     },
     [

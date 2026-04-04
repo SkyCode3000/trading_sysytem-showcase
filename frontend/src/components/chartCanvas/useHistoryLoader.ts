@@ -2,13 +2,13 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { IChartApi } from 'lightweight-charts'
 import type { OhlcvBar } from '../../store/appStore'
 import type { LogicalRange } from './range'
-import type { HistoryRequest } from './types'
+import type { HistoryLoadResult, HistoryRequest } from './types'
 
 type HistoryLoaderInput = {
   chartRef: MutableRefObject<IChartApi | null>
   chartReady: boolean
   bars: OhlcvBar[]
-  onRequestMoreHistory?: (request: HistoryRequest) => Promise<number>
+  onRequestMoreHistory?: (request: HistoryRequest) => Promise<HistoryLoadResult>
   historyLoadingRef: MutableRefObject<boolean>
   pendingRangeRef: MutableRefObject<{ from?: number; to?: number; shift: number } | null>
   lastHistoryTimeRef: MutableRefObject<number | null>
@@ -56,16 +56,20 @@ export const useHistoryLoader = ({
       pendingRangeRef.current = { from: range.from, to: range.to, shift: 0 }
 
       try {
-        const added = await onRequestMoreHistory({ earliestTime: earliest, range })
-        if (added > 0) {
+        const result = await onRequestMoreHistory({ earliestTime: earliest, range })
+        if (result.kind === 'loaded' && result.added > 0) {
           if (pendingRangeRef.current) {
-            pendingRangeRef.current.shift = added
+            pendingRangeRef.current.shift = result.added
           }
         } else {
           pendingRangeRef.current = null
+          if (result.kind === 'rejected') {
+            lastHistoryTimeRef.current = null
+          }
         }
       } catch {
         pendingRangeRef.current = null
+        lastHistoryTimeRef.current = null
       } finally {
         historyLoadingRef.current = false
       }
