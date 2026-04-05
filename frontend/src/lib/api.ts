@@ -390,6 +390,7 @@ export interface InputSchema {
   title: string
   type: string
   param_type?: string
+  input_kind?: string
   default: unknown
   min?: number
   max?: number
@@ -1444,11 +1445,12 @@ export interface InputSchemaItem {
   id: string
   title: string
   param_type: string
+  input_kind?: string
   default_value: unknown
   min?: number
   max?: number
   step?: number
-  options?: string[]
+  options?: Array<string | number | boolean>
 }
 
 export interface GridResult {

@@ -11,9 +11,10 @@ export const COMMON_SOURCE_OPTIONS = [
 ] as const
 
 export const resolveInputParamType = (input: {
+  input_kind?: string | null
   param_type?: string | null
   type?: string | null
-}) => (input.param_type || input.type || '').toLowerCase()
+}) => (input.input_kind || input.param_type || input.type || '').toLowerCase()
 
 export const getInputSelectOptions = (
   paramType: string,

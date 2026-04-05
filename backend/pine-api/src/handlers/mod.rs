@@ -20,6 +20,7 @@ mod data;
 mod events;
 mod gpu;
 mod health;
+mod input_schema;
 mod optimizer;
 mod paper_trade;
 mod profile;

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
+import {
+  loadSymbols,
+  loadTimeframes,
+  peekCachedSymbols,
+  peekCachedTimeframes,
+} from '../../lib/marketMetadata'
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
@@ -73,6 +79,12 @@ export default function InputsTab() {
   const fallbackSchemaRef = useRef<InputSchema[]>(inputs)
   const lastCompileKeyRef = useRef<string | null>(lastCompileKey)
   const [autoRunRevision, setAutoRunRevision] = useState(0)
+  const [availableSymbols, setAvailableSymbols] = useState<string[]>(
+    () => peekCachedSymbols() ?? []
+  )
+  const [availableTimeframes, setAvailableTimeframes] = useState<string[]>(
+    () => peekCachedTimeframes() ?? []
+  )
 
   useEffect(() => {
     if (inputs.length > 0) {
@@ -137,6 +149,37 @@ export default function InputsTab() {
   }
 
   const visibleInputs = inputs.length > 0 ? inputs : fallbackSchemaRef.current
+  const visibleInputKindsKey = useMemo(
+    () =>
+      visibleInputs
+        .map((input) => `${input.id}:${resolveInputParamType(input)}`)
+        .join('|'),
+    [visibleInputs]
+  )
+
+  useEffect(() => {
+    const needsSymbols = visibleInputs.some((input) => resolveInputParamType(input) === 'symbol')
+    const needsTimeframes = visibleInputs.some(
+      (input) => resolveInputParamType(input) === 'timeframe'
+    )
+
+    if (!needsSymbols && !needsTimeframes) return
+
+    let canceled = false
+
+    void Promise.all([
+      needsSymbols ? loadSymbols().catch(() => []) : Promise.resolve<string[]>([]),
+      needsTimeframes ? loadTimeframes().catch(() => []) : Promise.resolve<string[]>([]),
+    ]).then(([symbols, timeframes]) => {
+      if (canceled) return
+      if (symbols.length > 0) setAvailableSymbols(symbols)
+      if (timeframes.length > 0) setAvailableTimeframes(timeframes)
+    })
+
+    return () => {
+      canceled = true
+    }
+  }, [visibleInputKindsKey, visibleInputs])
 
   if (visibleInputs.length === 0) {
     return (
@@ -165,6 +208,14 @@ export default function InputsTab() {
     const inputType = resolveInputParamType(input)
     const disabled = input.active === false
     const selectOptions = getInputSelectOptions(inputType, input.options)
+    const timeframeOptions =
+      inputType === 'timeframe'
+        ? selectOptions.length > 0
+          ? selectOptions
+          : availableTimeframes
+        : selectOptions
+    const symbolOptions = input.options ?? []
+    const symbolListId = `symbol-input-${input.id}`
 
     switch (inputType) {
       case 'bool':
@@ -172,12 +223,13 @@ export default function InputsTab() {
 
       case 'int':
       case 'float':
+      case 'price':
         return (
           <NumericInput
             value={value as number}
             min={input.min}
             max={input.max}
-            step={input.step || (inputType === 'float' ? 0.1 : 1)}
+            step={input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)}
             fallbackValue={input.default as number}
             showStepper
             stepperVisibility="always"
@@ -190,7 +242,6 @@ export default function InputsTab() {
         )
 
       case 'source':
-      case 'string':
       case 'enum':
         if (selectOptions.length > 0) {
           return (
@@ -208,6 +259,131 @@ export default function InputsTab() {
               >
                 {selectOptions.map((opt) => (
                   <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
+                ))}
+              </select>
+              <ChevronDown className={selectIconClass} />
+            </div>
+          )
+        }
+        return (
+          <input
+            type="text"
+            value={String(value ?? '')}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
+            className={`${baseInputClass} w-full`}
+            disabled={disabled}
+          />
+        )
+
+      case 'timeframe':
+        if (timeframeOptions.length > 0) {
+          return (
+            <div className="relative min-w-[120px]">
+              <select
+                value={String(value)}
+                onChange={(e) =>
+                  updateInputValue(
+                    input.id,
+                    resolveTypedInputOptionValue(timeframeOptions, e.target.value)
+                  )
+                }
+                className={selectClass}
+                disabled={disabled}
+              >
+                {timeframeOptions.map((opt) => (
+                  <option key={String(opt)} value={String(opt)}>
+                    {String(opt)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className={selectIconClass} />
+            </div>
+          )
+        }
+        return (
+          <input
+            type="text"
+            value={String(value ?? '')}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
+            className={`${baseInputClass} w-full font-mono`}
+            disabled={disabled}
+          />
+        )
+
+      case 'symbol':
+        if (symbolOptions.length > 0) {
+          return (
+            <div className="relative min-w-[120px]">
+              <select
+                value={String(value)}
+                onChange={(e) =>
+                  updateInputValue(
+                    input.id,
+                    resolveTypedInputOptionValue(symbolOptions, e.target.value)
+                  )
+                }
+                className={selectClass}
+                disabled={disabled}
+              >
+                {symbolOptions.map((opt) => (
+                  <option key={String(opt)} value={String(opt)}>
+                    {String(opt)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className={selectIconClass} />
+            </div>
+          )
+        }
+        return (
+          <>
+            <input
+              type="text"
+              list={availableSymbols.length > 0 ? symbolListId : undefined}
+              value={String(value ?? '')}
+              onChange={(e) => updateInputValue(input.id, e.target.value)}
+              className={`${baseInputClass} w-full font-mono`}
+              disabled={disabled}
+            />
+            {availableSymbols.length > 0 ? (
+              <datalist id={symbolListId}>
+                {availableSymbols.map((symbol) => (
+                  <option key={symbol} value={symbol} />
+                ))}
+              </datalist>
+            ) : null}
+          </>
+        )
+
+      case 'text_area':
+        return (
+          <textarea
+            value={String(value ?? '')}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
+            className={`${baseTextareaClass} min-h-[88px] w-full resize-y`}
+            disabled={disabled}
+          />
+        )
+
+      case 'string':
+        if (selectOptions.length > 0) {
+          return (
+            <div className="relative min-w-[120px]">
+              <select
+                value={String(value)}
+                onChange={(e) =>
+                  updateInputValue(
+                    input.id,
+                    resolveTypedInputOptionValue(selectOptions, e.target.value)
+                  )
+                }
+                className={selectClass}
+                disabled={disabled}
+              >
+                {selectOptions.map((opt) => (
+                  <option key={String(opt)} value={String(opt)}>
+                    {String(opt)}
+                  </option>
                 ))}
               </select>
               <ChevronDown className={selectIconClass} />

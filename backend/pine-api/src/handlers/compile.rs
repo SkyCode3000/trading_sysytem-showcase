@@ -8,6 +8,7 @@ use pine_compiler::CompilerConfig;
 use pine_ir::{program::PineVersion, IrProgram};
 
 use super::common::{debug_log, error_response, ErrorResponse};
+use super::input_schema::{infer_program_input_kinds, resolved_input_kind};
 use crate::compiler_cache::{compile_cached, Diagnostic, ENGINE_SEMANTICS_VERSION};
 use crate::error::ApiError;
 use crate::performance::{compile_performance_response, CompilePerformanceResponse};
@@ -84,6 +85,7 @@ pub struct InputSchema {
     pub title: String,
     #[serde(rename = "type")]
     pub param_type: String,
+    pub input_kind: String,
     pub default: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
@@ -108,6 +110,8 @@ pub struct InputSchema {
 }
 
 fn build_inputs_schema(program: &IrProgram) -> Vec<InputSchema> {
+    let input_kinds = infer_program_input_kinds(program);
+
     program
         .inputs
         .iter()
@@ -115,6 +119,7 @@ fn build_inputs_schema(program: &IrProgram) -> Vec<InputSchema> {
             id: input.id.clone(),
             title: input.title.clone(),
             param_type: format!("{:?}", input.param_type).to_lowercase(),
+            input_kind: resolved_input_kind(input, &input_kinds).to_string(),
             default: input.default_value.clone(),
             min: input.min,
             max: input.max,

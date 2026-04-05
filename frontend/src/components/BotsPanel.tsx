@@ -9,7 +9,11 @@ import {
   BotFillRecord,
   BotLogRecord,
 } from '../lib/api'
-import { loadSymbols } from '../lib/marketMetadata'
+import {
+  loadSymbols,
+  loadTimeframes,
+  peekCachedTimeframes,
+} from '../lib/marketMetadata'
 import { loadStrategies, peekCachedStrategies } from '../lib/strategyCatalog'
 import TimeframeSelector from './TimeframeSelector'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
@@ -59,6 +63,9 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
     () => peekCachedStrategies() ?? []
   )
   const [symbols, setSymbols] = useState<string[]>([])
+  const [availableInputTimeframes, setAvailableInputTimeframes] = useState<string[]>(
+    () => peekCachedTimeframes() ?? []
+  )
   // timeframes handled by TimeframeSelector component
   const [strategyId, setStrategyId] = useState<string | null>(null)
   const [symbol, setSymbol] = useState<string>('BTCUSDT')
@@ -124,14 +131,16 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
     setIsLoading(true)
     setError(null)
     try {
-      const [botsRes, strategiesRes, symbolsRes] = await Promise.all([
+      const [botsRes, strategiesRes, symbolsRes, timeframesRes] = await Promise.all([
         api.listBots(),
         loadStrategies({ maxAgeMs: force ? 0 : 60 * 1000, force }),
         loadSymbols({ maxAgeMs: 60 * 1000 }),
+        loadTimeframes({ maxAgeMs: 60 * 1000 }).catch(() => peekCachedTimeframes() ?? []),
       ])
       setBots(botsRes)
       setStrategies(strategiesRes)
       setSymbols(symbolsRes)
+      setAvailableInputTimeframes(timeframesRes)
       setStrategyId((current) => {
         if (current && strategiesRes.some((strategy) => strategy.id === current)) {
           return current
@@ -491,6 +500,14 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                   const label = input.title || input.id
                   const inputType = resolveInputParamType(input)
                   const selectOptions = getInputSelectOptions(inputType, input.options)
+                  const timeframeOptions =
+                    inputType === 'timeframe'
+                      ? selectOptions.length > 0
+                        ? selectOptions
+                        : availableInputTimeframes
+                      : selectOptions
+                  const symbolOptions = input.options ?? []
+                  const symbolListId = `bot-input-symbol-${input.id}`
 
                   if (inputType === 'bool' || inputType === 'boolean') {
                     return (
@@ -505,6 +522,32 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                             onChange={(e) => updateInputValue(input.id, e.target.checked)}
                           />
                         </div>
+                      </div>
+                    )
+                  }
+
+                  if (inputType === 'timeframe' && timeframeOptions.length > 0) {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <Select
+                          value={String(value)}
+                          onChange={(e) =>
+                            updateInputValue(
+                              input.id,
+                              resolveTypedInputOptionValue(timeframeOptions, e.target.value)
+                            )
+                          }
+                          className="w-full px-2 py-1 text-sm"
+                        >
+                          {timeframeOptions.map((opt) => (
+                            <option key={String(opt)} value={String(opt)}>
+                              {String(opt)}
+                            </option>
+                          ))}
+                        </Select>
                       </div>
                     )
                   }
@@ -531,6 +574,59 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                             </option>
                           ))}
                         </Select>
+                      </div>
+                    )
+                  }
+
+                  if (inputType === 'symbol') {
+                    if (symbolOptions.length > 0) {
+                      return (
+                        <div key={input.id} className="contents">
+                          <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                            {label}
+                          </div>
+                          <Select
+                            value={String(value)}
+                            onChange={(e) =>
+                              updateInputValue(
+                                input.id,
+                                resolveTypedInputOptionValue(symbolOptions, e.target.value)
+                              )
+                            }
+                            className="w-full px-2 py-1 text-sm"
+                          >
+                            {symbolOptions.map((opt) => (
+                              <option key={String(opt)} value={String(opt)}>
+                                {String(opt)}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <div>
+                          <Input
+                            type="text"
+                            list={symbols.length > 0 ? symbolListId : undefined}
+                            value={String(value ?? '')}
+                            onChange={(e) => updateInputValue(input.id, e.target.value)}
+                            size="sm"
+                            className="font-mono"
+                          />
+                          {symbols.length > 0 ? (
+                            <datalist id={symbolListId}>
+                              {symbols.map((item) => (
+                                <option key={item} value={item} />
+                              ))}
+                            </datalist>
+                          ) : null}
+                        </div>
                       </div>
                     )
                   }
@@ -590,6 +686,21 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                     )
                   }
 
+                  if (inputType === 'text_area') {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <textarea
+                          value={String(value ?? '')}
+                          onChange={(e) => updateInputValue(input.id, e.target.value)}
+                          className="min-h-[96px] w-full rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3 py-2 text-sm text-foreground outline-none transition-colors focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        />
+                      </div>
+                    )
+                  }
+
                   const numericValue = typeof value === 'number' ? value : Number(value)
                   const isNumeric = Number.isFinite(numericValue)
 
@@ -598,12 +709,12 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                       <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
                         {label}
                       </div>
-                      {isNumeric ? (
+                      {isNumeric || inputType === 'price' ? (
                         <NumericInput
-                          value={numericValue}
+                          value={isNumeric ? numericValue : Number(input.default_value ?? 0)}
                           min={input.min}
                           max={input.max}
-                          step={input.step ?? 1}
+                          step={input.step ?? (inputType === 'price' ? 0.1 : 1)}
                           fallbackValue={typeof input.default_value === 'number' ? input.default_value : 0}
                           stepperVisibility="always"
                           align="right"

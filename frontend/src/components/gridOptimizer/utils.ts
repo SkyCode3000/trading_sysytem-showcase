@@ -13,7 +13,7 @@ import type {
   OptimizerSpaceEstimate,
   ParamOverride,
 } from './types'
-import { getInputSelectOptions } from '../../lib/pineInputs'
+import { getInputSelectOptions, resolveInputParamType } from '../../lib/pineInputs'
 
 export const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 export const DEFAULT_TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d']
@@ -238,8 +238,9 @@ export const toNumberValue = (value: unknown, fallback = 0) => {
 }
 
 export const buildSelectOptions = (input: InputSchemaItem): OptimizerSelectOption[] => {
+  const inputType = resolveInputParamType(input)
   const rawOptions = getInputSelectOptions(
-    (input.param_type || '').toLowerCase(),
+    inputType,
     input.options as Array<string | number | boolean> | undefined
   )
   if (rawOptions.length > 0) {
@@ -255,12 +256,18 @@ export const buildSelectOptions = (input: InputSchemaItem): OptimizerSelectOptio
     return deduped
   }
 
-  if (isBooleanInputType(input.param_type)) return [true, false]
+  if (inputType === 'timeframe') {
+    return [...DEFAULT_TIMEFRAMES]
+  }
+
+  if (isBooleanInputType(inputType)) return [true, false]
   return []
 }
 
 export const createDefaultOverride = (input: InputSchemaItem): ParamOverride => {
-  if (isNumericInputType(input.param_type)) {
+  const inputType = resolveInputParamType(input)
+
+  if (isNumericInputType(inputType) || inputType === 'price') {
     const base = toNumberValue(input.default_value, 1)
     const fallbackMin = Number.isFinite(base) ? base * 0.5 : 1
     const min = toNumberValue(input.min, fallbackMin)
@@ -411,7 +418,13 @@ export const buildOptimizerOverrides = (
       continue
     }
 
-    const selectedOptions = override.options.length > 0 ? override.options : input && isBooleanInputType(input.param_type) ? [false] : []
+    const inputType = input ? resolveInputParamType(input) : ''
+    const selectedOptions =
+      override.options.length > 0
+        ? override.options
+        : input && isBooleanInputType(inputType)
+          ? [false]
+          : []
     if (selectedOptions.length === 0) continue
     overrides[id] = { options: selectedOptions }
     enabled.push({ id, label, count: selectedOptions.length })
