@@ -10,6 +10,7 @@ import { useThemeStore } from './store/themeStore'
 
 const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
 const SettingsModal = lazy(() => import('./components/SettingsModal'))
+const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
 
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
@@ -55,13 +56,15 @@ function App() {
     shallow
   )
   const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
-  const [aiPanelOpen, setAiPanelOpen] = useState(false)
+  const [auxPanel, setAuxPanel] = useState<'ai' | 'monitor' | null>(null)
   const [aiPanelWidth, setAiPanelWidth] = useState(420)
+  const [monitorPanelWidth, setMonitorPanelWidth] = useState(420)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsKey, setSettingsKey] = useState(0)
   const isDraggingAi = useRef(false)
   const rafAi = useRef<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const auxPanelWidth = auxPanel === 'monitor' ? monitorPanelWidth : aiPanelWidth
 
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
@@ -149,7 +152,14 @@ function App() {
 
   return (
     <div className="app-shell h-screen flex flex-col text-foreground">
-      <Header activeTab={activeTab} onTabChange={setActiveTab} aiPanelOpen={aiPanelOpen} onToggleAiPanel={() => setAiPanelOpen((v) => !v)} onOpenSettings={() => setSettingsOpen(true)} />
+      <Header
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        auxPanel={auxPanel}
+        onToggleAiPanel={() => setAuxPanel((current) => (current === 'ai' ? null : 'ai'))}
+        onToggleMonitorPanel={() => setAuxPanel((current) => (current === 'monitor' ? null : 'monitor'))}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
       {error && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
@@ -181,7 +191,7 @@ function App() {
             {activeTab === 'bots' && <BotsWorkspace />}
           </Suspense>
         </div>
-        {aiPanelOpen && (
+        {auxPanel && (
           <>
             <div
               className="group flex h-full w-4 flex-shrink-0 cursor-col-resize items-center justify-center"
@@ -193,7 +203,14 @@ function App() {
                   if (!isDraggingAi.current) return
                   const w = Math.max(300, Math.min(700, window.innerWidth - e.clientX))
                   if (rafAi.current !== null) cancelAnimationFrame(rafAi.current)
-                  rafAi.current = requestAnimationFrame(() => { setAiPanelWidth(w); rafAi.current = null })
+                  rafAi.current = requestAnimationFrame(() => {
+                    if (auxPanel === 'monitor') {
+                      setMonitorPanelWidth(w)
+                    } else {
+                      setAiPanelWidth(w)
+                    }
+                    rafAi.current = null
+                  })
                 }
                 const onUp = () => {
                   isDraggingAi.current = false
@@ -209,11 +226,15 @@ function App() {
               <div className="h-24 w-[3px] rounded-full bg-border transition-colors group-hover:bg-primary/80" />
             </div>
             <div
-              style={{ width: aiPanelWidth }}
+              style={{ width: auxPanelWidth }}
               className="flex flex-shrink-0 flex-col border-l border-border/40 bg-[hsl(var(--surface)/0.97)] backdrop-blur-xl"
             >
               <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI…</div>}>
-                <AiChatPanel settingsRevision={settingsKey} onOpenSettings={() => setSettingsOpen(true)} />
+                {auxPanel === 'ai' ? (
+                  <AiChatPanel settingsRevision={settingsKey} onOpenSettings={() => setSettingsOpen(true)} />
+                ) : (
+                  <SystemMonitorPanel onClose={() => setAuxPanel(null)} />
+                )}
               </Suspense>
             </div>
           </>

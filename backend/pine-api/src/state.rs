@@ -39,6 +39,7 @@ use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
 use crate::repositories::user_repo::UserRepository;
+use crate::system_monitor::SystemMonitorService;
 
 /// Active realtime session state
 pub struct RealtimeSession {
@@ -191,6 +192,8 @@ struct AppStateInner {
     event_tx: broadcast::Sender<AppEvent>,
     /// Strategy compile job state
     compile_jobs: StrategyCompileJobs,
+    /// Live system monitor sampler and broadcaster
+    system_monitor: SystemMonitorService,
 }
 
 impl AppState {
@@ -234,6 +237,7 @@ impl AppState {
 
         let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
         let (event_tx, _event_rx) = broadcast::channel(256);
+        let system_monitor = SystemMonitorService::new(Some(250), Some(240));
 
         let state = Self {
             inner: Arc::new(AppStateInner {
@@ -260,6 +264,7 @@ impl AppState {
                 optimizer_queue,
                 event_tx,
                 compile_jobs: StrategyCompileJobs::new(),
+                system_monitor,
             }),
         };
 
@@ -624,6 +629,11 @@ impl AppState {
         &self.inner.compile_jobs
     }
 
+    /// Shared live system monitor service
+    pub fn system_monitor(&self) -> &SystemMonitorService {
+        &self.inner.system_monitor
+    }
+
     /// Emit app event
     pub fn emit_event(&self, event: AppEvent) {
         let _ = self.inner.event_tx.send(event);
@@ -725,10 +735,7 @@ fn warm_gpu_fast_runtime(program: &IrProgram, bars: &[Bar]) {
     }
 
     let mut data_cache = HashMap::new();
-    data_cache.insert(
-        ("__warmup__".to_string(), "1m".to_string()),
-        bars.to_vec(),
-    );
+    data_cache.insert(("__warmup__".to_string(), "1m".to_string()), bars.to_vec());
     let combination_plan = pine_gpu::CudaOptimizerCombinationPlan {
         param_values: Vec::new(),
         total: GPU_FAST_WARMUP_CONFIGS,
@@ -740,15 +747,17 @@ fn warm_gpu_fast_runtime(program: &IrProgram, bars: &[Bar]) {
         exact_candidate_limit: None,
     };
 
-    if let Err(err) = pine_gpu::run_strategy_grid_optimize_fast_with_combination_plan_range_with_options(
-        program,
-        &data_cache,
-        &combination_plan,
-        0,
-        GPU_FAST_WARMUP_CONFIGS,
-        &fast_config,
-        &pine_gpu::StrategyRunOptions::fast(),
-    ) {
+    if let Err(err) =
+        pine_gpu::run_strategy_grid_optimize_fast_with_combination_plan_range_with_options(
+            program,
+            &data_cache,
+            &combination_plan,
+            0,
+            GPU_FAST_WARMUP_CONFIGS,
+            &fast_config,
+            &pine_gpu::StrategyRunOptions::fast(),
+        )
+    {
         warn!("GPU fast runtime warm-up failed: {}", err);
     }
 }

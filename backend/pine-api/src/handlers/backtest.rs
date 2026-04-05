@@ -380,7 +380,9 @@ pub fn json_to_ir_value(
         if normalized.len() != 6 || !normalized.chars().all(|ch| ch.is_ascii_hexdigit()) {
             return None;
         }
-        i64::from_str_radix(normalized, 16).ok().map(pine_ir::IrValue::int)
+        i64::from_str_radix(normalized, 16)
+            .ok()
+            .map(pine_ir::IrValue::int)
     };
 
     match param_type {
@@ -397,17 +399,13 @@ pub fn json_to_ir_value(
         | pine_ir::program::InputType::Session => value
             .as_str()
             .map(|s| pine_ir::IrValue::string(s.to_string())),
-        pine_ir::program::InputType::Time => value
-            .as_i64()
-            .map(pine_ir::IrValue::int)
-            .or_else(|| {
-                value.as_str().and_then(|s| {
-                    s.trim()
-                        .parse::<i64>()
-                        .ok()
-                        .map(pine_ir::IrValue::int)
-                })
-            }),
+        pine_ir::program::InputType::Time => {
+            value.as_i64().map(pine_ir::IrValue::int).or_else(|| {
+                value
+                    .as_str()
+                    .and_then(|s| s.trim().parse::<i64>().ok().map(pine_ir::IrValue::int))
+            })
+        }
     }
 }
 

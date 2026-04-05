@@ -32,6 +32,7 @@ mod realtime_support;
 mod repositories;
 mod runtime_provider;
 mod state;
+mod system_monitor;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};

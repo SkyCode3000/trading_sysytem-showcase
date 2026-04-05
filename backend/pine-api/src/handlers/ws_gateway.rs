@@ -58,6 +58,16 @@ enum WsGatewayRequest {
 struct SubscriptionHandle {
     shutdown: oneshot::Sender<()>,
     _task: tokio::task::JoinHandle<()>,
+    cleanup: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl SubscriptionHandle {
+    fn close(self) {
+        let _ = self.shutdown.send(());
+        if let Some(cleanup) = self.cleanup {
+            cleanup();
+        }
+    }
 }
 
 struct OutboundMessage {
@@ -164,6 +174,7 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
     let (out_tx, mut out_rx) = mpsc::channel::<OutboundMessage>(1024);
     let mut realtime_subs: HashMap<String, SubscriptionHandle> = HashMap::new();
     let mut app_events_sub: Option<SubscriptionHandle> = None;
+    let mut system_monitor_sub: Option<SubscriptionHandle> = None;
     let ai_tasks: Arc<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> =
         Arc::new(Mutex::new(HashMap::new()));
     counter!("ws_gateway_connections_total", "state" => "opened").increment(1);
@@ -188,6 +199,7 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
                                     &out_tx,
                                     &mut realtime_subs,
                                     &mut app_events_sub,
+                                    &mut system_monitor_sub,
                                     &mut socket,
                                     &mut seq,
                                 )
@@ -199,6 +211,7 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
                                     session_id,
                                     &mut realtime_subs,
                                     &mut app_events_sub,
+                                    &mut system_monitor_sub,
                                     &mut socket,
                                     &mut seq,
                                 )
@@ -250,10 +263,13 @@ async fn ws_gateway_socket(mut socket: WebSocket, state: AppState, query_token: 
     }
 
     for (_, handle) in realtime_subs.drain() {
-        let _ = handle.shutdown.send(());
+        handle.close();
     }
     if let Some(handle) = app_events_sub {
-        let _ = handle.shutdown.send(());
+        handle.close();
+    }
+    if let Some(handle) = system_monitor_sub {
+        handle.close();
     }
     for (_, task) in ai_tasks.lock().await.drain() {
         task.abort();
@@ -765,6 +781,7 @@ async fn handle_subscribe(
     out_tx: &mpsc::Sender<OutboundMessage>,
     realtime_subs: &mut HashMap<String, SubscriptionHandle>,
     app_events_sub: &mut Option<SubscriptionHandle>,
+    system_monitor_sub: &mut Option<SubscriptionHandle>,
     socket: &mut WebSocket,
     seq: &mut u64,
 ) {
@@ -848,6 +865,7 @@ async fn handle_subscribe(
                 SubscriptionHandle {
                     shutdown: shutdown_tx,
                     _task: task,
+                    cleanup: None,
                 },
             );
         }
@@ -881,7 +899,7 @@ async fn handle_subscribe(
             let target_id = hash_label(&user_id_str);
 
             if let Some(handle) = app_events_sub.take() {
-                let _ = handle.shutdown.send(());
+                handle.close();
             }
 
             let mut rx = state.events().subscribe();
@@ -927,6 +945,99 @@ async fn handle_subscribe(
             *app_events_sub = Some(SubscriptionHandle {
                 shutdown: shutdown_tx,
                 _task: task,
+                cleanup: None,
+            });
+        }
+        "system_monitor" => {
+            let token = token
+                .or_else(|| query_token.map(|value| value.to_string()))
+                .unwrap_or_default();
+            if token.trim().is_empty() {
+                let _ = send_ws_value(
+                    socket,
+                    seq,
+                    serde_json::json!({"type": "error", "message": "token is required", "channel": "system_monitor"}),
+                )
+                .await;
+                return;
+            }
+            let claims = match state.auth().verify_access_token(&token) {
+                Ok(claims) => claims,
+                Err(_) => {
+                    let _ = send_ws_value(
+                        socket,
+                        seq,
+                        serde_json::json!({"type": "error", "message": "Invalid token", "channel": "system_monitor"}),
+                    )
+                    .await;
+                    return;
+                }
+            };
+            let user_id = claims.sub;
+            let user_id_str = user_id.to_string();
+            let target_id = hash_label(&user_id_str);
+
+            if let Some(handle) = system_monitor_sub.take() {
+                handle.close();
+            }
+
+            state.system_monitor().register_subscriber();
+            let snapshot = state.system_monitor().snapshot().await;
+            let _ = out_tx
+                .send(OutboundMessage::new(
+                    serde_json::json!({
+                        "type": "system_monitor_snapshot",
+                        "snapshot": snapshot,
+                    }),
+                    "system_monitor",
+                    "user",
+                    Some(target_id.clone()),
+                ))
+                .await;
+
+            let mut rx = state.system_monitor().subscribe();
+            let (shutdown_tx, mut shutdown_rx) = oneshot::channel();
+            let tx = out_tx.clone();
+            let target_id_clone = target_id.clone();
+            let task = tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        _ = &mut shutdown_rx => break,
+                        update = rx.recv() => {
+                            match update {
+                                Ok(sample) => {
+                                    match tx.try_send(OutboundMessage::new(
+                                        serde_json::json!({
+                                            "type": "system_monitor_update",
+                                            "sample": sample,
+                                        }),
+                                        "system_monitor",
+                                        "user",
+                                        Some(target_id_clone.clone()),
+                                    )) {
+                                        Ok(_) => {}
+                                        Err(mpsc::error::TrySendError::Closed(_)) => break,
+                                        Err(mpsc::error::TrySendError::Full(_)) => {
+                                            record_ws_drop("system_monitor", "user", &target_id_clone, "queue_full", 1);
+                                            continue;
+                                        }
+                                    }
+                                }
+                                Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                                    record_ws_drop("system_monitor", "user", &target_id_clone, "broadcast_lag", skipped as u64);
+                                    continue;
+                                }
+                                Err(broadcast::error::RecvError::Closed) => break,
+                            }
+                        }
+                    }
+                }
+            });
+            let service = state.system_monitor().clone();
+            *system_monitor_sub = Some(SubscriptionHandle {
+                shutdown: shutdown_tx,
+                _task: task,
+                cleanup: Some(Box::new(move || service.unregister_subscriber())),
             });
         }
         _ => {
@@ -945,6 +1056,7 @@ async fn handle_unsubscribe(
     session_id: Option<String>,
     realtime_subs: &mut HashMap<String, SubscriptionHandle>,
     app_events_sub: &mut Option<SubscriptionHandle>,
+    system_monitor_sub: &mut Option<SubscriptionHandle>,
     socket: &mut WebSocket,
     seq: &mut u64,
 ) {
@@ -960,12 +1072,17 @@ async fn handle_unsubscribe(
                 return;
             };
             if let Some(handle) = realtime_subs.remove(&session_id) {
-                let _ = handle.shutdown.send(());
+                handle.close();
             }
         }
         "app_events" => {
             if let Some(handle) = app_events_sub.take() {
-                let _ = handle.shutdown.send(());
+                handle.close();
+            }
+        }
+        "system_monitor" => {
+            if let Some(handle) = system_monitor_sub.take() {
+                handle.close();
             }
         }
         _ => {

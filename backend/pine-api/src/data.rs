@@ -3531,7 +3531,13 @@ mod tests {
             },
         ];
 
-        assert!(!bars_cover_request(&bars, "1m", None, Some(179_999), Some(3)));
+        assert!(!bars_cover_request(
+            &bars,
+            "1m",
+            None,
+            Some(179_999),
+            Some(3)
+        ));
     }
 
     #[test]
@@ -3566,6 +3572,12 @@ mod tests {
             },
         ];
 
-        assert!(bars_cover_request(&bars, "1m", None, Some(179_999), Some(3)));
+        assert!(bars_cover_request(
+            &bars,
+            "1m",
+            None,
+            Some(179_999),
+            Some(3)
+        ));
     }
 }

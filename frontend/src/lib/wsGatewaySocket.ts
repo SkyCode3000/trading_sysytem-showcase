@@ -7,6 +7,7 @@ import type {
   StrategyCompileUpdateEvent,
 } from './appEventsSocket'
 import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
+import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
 
 type WsEnvelope = {
   type: string
@@ -21,6 +22,8 @@ type GatewayRequest =
   | { type: 'unsubscribe'; channel: 'realtime'; session_id: string }
   | { type: 'subscribe'; channel: 'app_events'; token: string }
   | { type: 'unsubscribe'; channel: 'app_events' }
+  | { type: 'subscribe'; channel: 'system_monitor'; token: string }
+  | { type: 'unsubscribe'; channel: 'system_monitor' }
   | { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
   | { type: 'cancel_ai_chat'; request_id: string }
   | { type: 'ping' }
@@ -36,6 +39,14 @@ export type AiChatStreamHandlers = {
 type RealtimeHandlers = RealtimeSocketHandlers
 
 type AppHandlers = AppEventsHandlers
+
+export type SystemMonitorHandlers = {
+  onSnapshot: (snapshot: SystemMonitorSnapshot) => void
+  onUpdate: (sample: SystemMonitorSample) => void
+  onError?: (message: string) => void
+  onOpen?: () => void
+  onClose?: () => void
+}
 
 const buildWsUrl = (path: string): string => {
   const base = new URL(API_BASE_URL)
@@ -82,6 +93,7 @@ export class WsGatewaySocketClient {
   private socket: WebSocket | null = null
   private realtimeSubs = new Map<string, RealtimeHandlers>()
   private appEvents: { tokenProvider: () => string | null; handlers: AppHandlers } | null = null
+  private systemMonitor: { tokenProvider: () => string | null; handlers: SystemMonitorHandlers } | null = null
   private aiRequests = new Map<string, AiChatStreamHandlers>()
   private aiRequestTimers = new Map<string, number>()
   private pendingAiRequests: PendingAiRequest[] = []
@@ -149,6 +161,19 @@ export class WsGatewaySocketClient {
     this.maybeClose()
   }
 
+  subscribeSystemMonitor(tokenProvider: () => string | null, handlers: SystemMonitorHandlers) {
+    this.systemMonitor = { tokenProvider, handlers }
+    this.shouldReconnect = true
+    this.ensureOpen()
+    this.sendSubscribeSystemMonitor()
+  }
+
+  unsubscribeSystemMonitor() {
+    this.systemMonitor = null
+    this.send({ type: 'unsubscribe', channel: 'system_monitor' })
+    this.maybeClose()
+  }
+
   isOpen(): boolean {
     return this.socket?.readyState === WebSocket.OPEN
   }
@@ -181,7 +206,7 @@ export class WsGatewaySocketClient {
   }
 
   private hasSubscriptions(): boolean {
-    return this.realtimeSubs.size > 0 || this.appEvents !== null
+    return this.realtimeSubs.size > 0 || this.appEvents !== null || this.systemMonitor !== null
   }
 
   private hasActivity(): boolean {
@@ -231,6 +256,7 @@ export class WsGatewaySocketClient {
         handlers.onOpen?.()
       }
       this.appEvents?.handlers.onOpen?.()
+      this.systemMonitor?.handlers.onOpen?.()
       this.resubscribe()
     }
 
@@ -255,6 +281,7 @@ export class WsGatewaySocketClient {
         handlers.onClose?.()
       }
       this.appEvents?.handlers.onClose?.()
+      this.systemMonitor?.handlers.onClose?.()
 
       if (this.aiRequests.size > 0) {
         this.failAllAiRequests('Connection lost')
@@ -279,6 +306,9 @@ export class WsGatewaySocketClient {
     if (this.appEvents) {
       this.sendSubscribeAppEvents()
     }
+    if (this.systemMonitor) {
+      this.sendSubscribeSystemMonitor()
+    }
     for (const sessionId of this.realtimeSubs.keys()) {
       this.sendSubscribeRealtime(sessionId)
     }
@@ -296,6 +326,12 @@ export class WsGatewaySocketClient {
     const token = this.appEvents?.tokenProvider()
     if (!token) return
     this.send({ type: 'subscribe', channel: 'app_events', token })
+  }
+
+  private sendSubscribeSystemMonitor() {
+    const token = this.systemMonitor?.tokenProvider()
+    if (!token) return
+    this.send({ type: 'subscribe', channel: 'system_monitor', token })
   }
 
   private send(request: GatewayRequest): boolean {
@@ -385,6 +421,10 @@ export class WsGatewaySocketClient {
         this.appEvents?.handlers.onError?.(message)
         return
       }
+      if (channel === 'system_monitor') {
+        this.systemMonitor?.handlers.onError?.(message)
+        return
+      }
       if (sessionId && this.realtimeSubs.get(sessionId)) {
         this.realtimeSubs.get(sessionId)?.onError(message)
         return
@@ -455,6 +495,16 @@ export class WsGatewaySocketClient {
         ...meta,
       }
       this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (envelope.type === 'system_monitor_snapshot' && payloadObj && payloadObj.snapshot) {
+      this.systemMonitor?.handlers.onSnapshot(payloadObj.snapshot as SystemMonitorSnapshot)
+      return
+    }
+
+    if (envelope.type === 'system_monitor_update' && payloadObj && payloadObj.sample) {
+      this.systemMonitor?.handlers.onUpdate(payloadObj.sample as SystemMonitorSample)
     }
   }
 
@@ -470,6 +520,7 @@ export class WsGatewaySocketClient {
       handlers.onError(message)
     }
     this.appEvents?.handlers.onError?.(message)
+    this.systemMonitor?.handlers.onError?.(message)
   }
 }
 

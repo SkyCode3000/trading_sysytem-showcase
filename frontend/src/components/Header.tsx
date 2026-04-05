@@ -1,4 +1,4 @@
-import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare } from 'lucide-react'
+import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare, Activity } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { runBacktest } from '../lib/backtestRunner'
@@ -14,8 +14,9 @@ import IconButton from './ui/IconButton'
 type HeaderProps = {
   activeTab: 'editor' | 'optimizer' | 'bots'
   onTabChange: (tab: 'editor' | 'optimizer' | 'bots') => void
-  aiPanelOpen?: boolean
+  auxPanel?: 'ai' | 'monitor' | null
   onToggleAiPanel?: () => void
+  onToggleMonitorPanel?: () => void
   onOpenSettings?: () => void
 }
 
@@ -25,7 +26,14 @@ const WORKSPACE_TABS = [
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
 
-export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAiPanel, onOpenSettings }: HeaderProps) {
+export default function Header({
+  activeTab,
+  onTabChange,
+  auxPanel,
+  onToggleAiPanel,
+  onToggleMonitorPanel,
+  onOpenSettings,
+}: HeaderProps) {
   const {
     symbol,
     timeframe,
@@ -184,13 +192,26 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
             onClick={onToggleAiPanel}
             title="AI Assistant"
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
-              aiPanelOpen
+              auxPanel === 'ai'
                 ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
                 : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
             }`}
           >
             <MessageSquare size={14} />
             <span>AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMonitorPanel}
+            title="System Monitor"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+              auxPanel === 'monitor'
+                ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
+                : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
+            }`}
+          >
+            <Activity size={14} />
+            <span>Monitor</span>
           </button>
           <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
             <span>Theme</span>
