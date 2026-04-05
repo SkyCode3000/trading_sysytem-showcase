@@ -8,6 +8,7 @@ type NumericInputProps = {
   step?: number
   fallbackValue?: number
   showStepper?: boolean
+  stepperVisibility?: 'hover' | 'always'
   disabled?: boolean
   className?: string
   inputClassName?: string
@@ -45,6 +46,7 @@ export function NumericInput({
   step = 1,
   fallbackValue,
   showStepper = true,
+  stepperVisibility = 'hover',
   disabled = false,
   className = '',
   inputClassName = '',
@@ -70,9 +72,11 @@ export function NumericInput({
     onChange(clampNumber(parsed, min, max))
   }
 
-  const stepperClasses = showStepper
-    ? 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto'
-    : 'hidden'
+  const stepperClasses = !showStepper
+    ? 'hidden'
+    : stepperVisibility === 'always'
+      ? 'opacity-100'
+      : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto'
 
   return (
     <div
@@ -97,14 +101,14 @@ export function NumericInput({
         } ${alignClass} focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ${inputClassName}`}
       />
       <div
-        className={`flex w-6 flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--muted))] ${stepperClasses}`}
+        className={`flex w-7 flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-soft)/0.92)] ${stepperClasses}`}
       >
         <button
           type="button"
           onClick={() => applyStep(1)}
           disabled={disabled}
           aria-label="Increase value"
-          className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed"
+          className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
             <path d="M1 5L5 1L9 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -115,7 +119,7 @@ export function NumericInput({
           onClick={() => applyStep(-1)}
           disabled={disabled}
           aria-label="Decrease value"
-          className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed"
+          className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
             <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />

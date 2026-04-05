@@ -4,17 +4,16 @@ import { useAppStore } from '../store/appStore'
 import InputsTab from './settings/InputsTab'
 import PerformanceTab from './settings/PerformanceTab'
 import PropertiesTab from './settings/PropertiesTab'
+import { SettingsCheckbox } from './settings/SettingsControls'
 import StyleTab from './settings/StyleTab'
-import VisibilityTab from './settings/VisibilityTab'
 import Button from './ui/Button'
 
-type SettingsTab = 'inputs' | 'properties' | 'style' | 'visibility' | 'performance'
+type SettingsTab = 'inputs' | 'properties' | 'style' | 'performance'
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'inputs', label: 'Inputs' },
   { id: 'properties', label: 'Properties' },
   { id: 'style', label: 'Style' },
-  { id: 'visibility', label: 'Visibility' },
   { id: 'performance', label: 'Performance' },
 ]
 
@@ -25,11 +24,15 @@ export default function StrategySettingsPanel() {
     snapshotStrategySettings,
     applyStrategySettings,
     resetStrategySettings,
+    autoRecalculateInputs,
+    setAutoRecalculateInputs,
   } = useAppStore((state) => ({
     inputsSchema: state.inputsSchema,
     snapshotStrategySettings: state.snapshotStrategySettings,
     applyStrategySettings: state.applyStrategySettings,
     resetStrategySettings: state.resetStrategySettings,
+    autoRecalculateInputs: state.autoRecalculateInputs,
+    setAutoRecalculateInputs: state.setAutoRecalculateInputs,
   }))
 
   useEffect(() => {
@@ -60,7 +63,6 @@ export default function StrategySettingsPanel() {
         {activeTab === 'inputs' && <InputsTab />}
         {activeTab === 'properties' && <PropertiesTab />}
         {activeTab === 'style' && <StyleTab />}
-        {activeTab === 'visibility' && <VisibilityTab />}
         {activeTab === 'performance' && <PerformanceTab />}
       </div>
 
@@ -71,7 +73,15 @@ export default function StrategySettingsPanel() {
             <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <SettingsCheckbox
+            checked={autoRecalculateInputs}
+            onChange={setAutoRecalculateInputs}
+            className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2"
+            labelClassName="text-[12px] font-medium"
+          >
+            Auto recalculate
+          </SettingsCheckbox>
           <Button
             type="button"
             onClick={() => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { DEFAULT_STYLE_SETTINGS, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
-import { SettingsCheckbox } from './SettingsControls'
+import { NumericInput, SettingsCheckbox } from './SettingsControls'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
 import { DEFAULT_PLOT_COLOR, STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 
@@ -310,23 +310,22 @@ export default function StyleTab() {
                                 className="absolute inset-0 cursor-pointer opacity-0"
                               />
                             </div>
-                            <div className="relative">
-                              <input
-                                type="number"
+                            <div className="flex items-center gap-1.5">
+                              <NumericInput
+                                value={lineOpacity}
                                 min={0}
                                 max={100}
-                                value={lineOpacity}
-                                onChange={(event) =>
+                                fallbackValue={100}
+                                stepperVisibility="always"
+                                align="right"
+                                onChange={(value) =>
                                   updatePlotStyle({
-                                    opacity: Math.max(
-                                      0,
-                                      Math.min(100, Number(event.target.value) || 0)
-                                    ),
+                                    opacity: Math.max(0, Math.min(100, Math.trunc(value))),
                                   })
                                 }
-                                className={`${baseInputClass} w-[64px] pr-6`}
+                                className="w-[72px]"
                               />
-                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-[hsl(var(--muted-foreground))]">
+                              <span className="text-[12px] text-[hsl(var(--muted-foreground))]">
                                 %
                               </span>
                             </div>

@@ -53,7 +53,7 @@ export default function EditorWorkspace() {
     if (typeof window === 'undefined') return 640
     return Math.max(600, Math.min(980, Math.round(window.innerWidth * 0.48)))
   })
-  const [settingsWidth, setSettingsWidth] = useState(360)
+  const [settingsWidth, setSettingsWidth] = useState(420)
   const [bottomHeight, setBottomHeight] = useState(() => {
     if (typeof window === 'undefined') return 300
     const base = Math.round((window.innerHeight - 44) / 3.2)

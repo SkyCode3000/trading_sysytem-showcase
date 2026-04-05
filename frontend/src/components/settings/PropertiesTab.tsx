@@ -20,27 +20,16 @@ export default function PropertiesTab() {
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
   const mutedTextClass = "text-[13px] text-[hsl(var(--muted-foreground))]"
 
-  const InfoIcon = () => (
-    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[hsl(var(--border))] text-[9px] text-[hsl(var(--muted-foreground))]">
-      i
-    </span>
-  )
-
   const Row = ({
     label,
     children,
-    showInfo = true,
   }: {
     label: string
     children: ReactNode
-    showInfo?: boolean
   }) => (
     <div className="flex items-center h-9">
       <span className={`flex-shrink-0 w-[170px] ${labelClass}`}>{label}</span>
-      <div className="flex items-center gap-2">
-        {children}
-        {showInfo && <InfoIcon />}
-      </div>
+      <div className="flex items-center gap-2">{children}</div>
     </div>
   )
 
@@ -52,7 +41,7 @@ export default function PropertiesTab() {
           <NumericInput
             value={props.initialCapital}
             onChange={(value) => setStrategyProperty('initialCapital', Math.trunc(value))}
-            showStepper={false}
+            stepperVisibility="always"
             className="w-[96px]"
           />
         </Row>
@@ -78,7 +67,7 @@ export default function PropertiesTab() {
           <NumericInput
             value={props.orderSize}
             onChange={(value) => setStrategyProperty('orderSize', value)}
-            showStepper={false}
+            stepperVisibility="always"
             className="w-[96px]"
           />
           <div className="relative w-[100px]">
@@ -100,7 +89,7 @@ export default function PropertiesTab() {
             value={props.pyramiding}
             min={0}
             onChange={(value) => setStrategyProperty('pyramiding', Math.trunc(value))}
-            showStepper={false}
+            stepperVisibility="always"
             className="w-[96px]"
           />
           <span className={mutedTextClass}>orders</span>
@@ -118,7 +107,7 @@ export default function PropertiesTab() {
               value={props.commission}
               step={0.01}
               onChange={(value) => setStrategyProperty('commission', value)}
-              showStepper={false}
+              stepperVisibility="always"
               className="w-[96px]"
             />
             <div className="relative w-[64px]">
@@ -139,7 +128,7 @@ export default function PropertiesTab() {
               value={props.verifyPriceTicks}
               min={0}
               onChange={(value) => setStrategyProperty('verifyPriceTicks', Math.trunc(value))}
-              showStepper={false}
+              stepperVisibility="always"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>ticks</span>
@@ -150,7 +139,7 @@ export default function PropertiesTab() {
               value={props.slippage}
               min={0}
               onChange={(value) => setStrategyProperty('slippage', Math.trunc(value))}
-              showStepper={false}
+              stepperVisibility="always"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>ticks</span>
@@ -169,7 +158,7 @@ export default function PropertiesTab() {
               value={props.marginLong}
               min={0}
               onChange={(value) => setStrategyProperty('marginLong', value)}
-              showStepper={false}
+              stepperVisibility="always"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>%</span>
@@ -180,7 +169,7 @@ export default function PropertiesTab() {
               value={props.marginShort}
               min={0}
               onChange={(value) => setStrategyProperty('marginShort', value)}
-              showStepper={false}
+              stepperVisibility="always"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>%</span>
@@ -200,10 +189,7 @@ export default function PropertiesTab() {
             className="h-8"
             labelClassName={labelClass}
           >
-            <span className="flex items-center gap-2">
-              <span>After order is filled</span>
-              <InfoIcon />
-            </span>
+            After order is filled
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -212,10 +198,7 @@ export default function PropertiesTab() {
             className="h-8"
             labelClassName={labelClass}
           >
-            <span className="flex items-center gap-2">
-              <span>On every tick</span>
-              <InfoIcon />
-            </span>
+            On every tick
           </SettingsCheckbox>
         </div>
       </div>
@@ -232,10 +215,7 @@ export default function PropertiesTab() {
             className="h-8"
             labelClassName={labelClass}
           >
-            <span className="flex items-center gap-2">
-              <span>Using bar magnifier</span>
-              <InfoIcon />
-            </span>
+            Using bar magnifier
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -244,10 +224,7 @@ export default function PropertiesTab() {
             className="h-8"
             labelClassName={labelClass}
           >
-            <span className="flex items-center gap-2">
-              <span>On bar close</span>
-              <InfoIcon />
-            </span>
+            On bar close
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -256,10 +233,7 @@ export default function PropertiesTab() {
             className="h-8"
             labelClassName={labelClass}
           >
-            <span className="flex items-center gap-2">
-              <span>Using standard OHLC</span>
-              <InfoIcon />
-            </span>
+            Using standard OHLC
           </SettingsCheckbox>
         </div>
       </div>

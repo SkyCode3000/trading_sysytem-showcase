@@ -35,6 +35,7 @@ const STRATEGY_SETTINGS_STORAGE_KEY = 'pine_terminal_strategy_settings_v1'
 type UserSettings = {
   symbol?: string
   timeframe?: string
+  autoRecalculateInputs?: boolean
 }
 
 const readUserSettings = (): UserSettings => {
@@ -47,13 +48,17 @@ const readUserSettings = (): UserSettings => {
     return {
       symbol: typeof parsed.symbol === 'string' ? parsed.symbol : undefined,
       timeframe: typeof parsed.timeframe === 'string' ? parsed.timeframe : undefined,
+      autoRecalculateInputs:
+        typeof parsed.autoRecalculateInputs === 'boolean'
+          ? parsed.autoRecalculateInputs
+          : undefined,
     }
   } catch {
     return {}
   }
 }
 
-const writeUserSettings = (settings: { symbol: string; timeframe: string }) => {
+const writeUserSettings = (settings: UserSettings) => {
   if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
@@ -570,6 +575,8 @@ interface AppState {
       | Record<string, unknown>
       | ((prev: Record<string, unknown>) => Record<string, unknown>)
   ) => void
+  autoRecalculateInputs: boolean
+  setAutoRecalculateInputs: (enabled: boolean) => void
   
   // Loading state
   isLoading: boolean
@@ -675,6 +682,10 @@ const DEFAULT_TIMEFRAME =
   typeof savedSettings.timeframe === 'string' && savedSettings.timeframe.trim().length > 0
     ? normalizeTimeframe(savedSettings.timeframe)
     : '5m'
+const DEFAULT_AUTO_RECALCULATE_INPUTS =
+  typeof savedSettings.autoRecalculateInputs === 'boolean'
+    ? savedSettings.autoRecalculateInputs
+    : true
 
 const mergeBars = (existing: OhlcvBar[], incoming: OhlcvBar[]): OhlcvBar[] => {
   if (incoming.length === 0) return existing.slice()
@@ -896,7 +907,11 @@ export const useAppStore = create<AppState>((set) => ({
   setSymbol: (symbol) =>
     set((state) => {
       const nextSymbol = symbol.trim()
-      writeUserSettings({ symbol: nextSymbol, timeframe: state.timeframe })
+      writeUserSettings({
+        symbol: nextSymbol,
+        timeframe: state.timeframe,
+        autoRecalculateInputs: state.autoRecalculateInputs,
+      })
       if (state.symbol === nextSymbol) {
         return { symbol: nextSymbol }
       }
@@ -915,7 +930,11 @@ export const useAppStore = create<AppState>((set) => ({
   setTimeframe: (timeframe) =>
     set((state) => {
       const nextTimeframe = normalizeTimeframe(timeframe)
-      writeUserSettings({ symbol: state.symbol, timeframe: nextTimeframe })
+      writeUserSettings({
+        symbol: state.symbol,
+        timeframe: nextTimeframe,
+        autoRecalculateInputs: state.autoRecalculateInputs,
+      })
       if (state.timeframe === nextTimeframe) {
         return { timeframe: nextTimeframe }
       }
@@ -1226,6 +1245,16 @@ export const useAppStore = create<AppState>((set) => ({
         buildStrategySettingsSnapshot({ ...state, inputValues: nextValues })
       )
       return { inputValues: nextValues }
+    }),
+  autoRecalculateInputs: DEFAULT_AUTO_RECALCULATE_INPUTS,
+  setAutoRecalculateInputs: (autoRecalculateInputs) =>
+    set((state) => {
+      writeUserSettings({
+        symbol: state.symbol,
+        timeframe: state.timeframe,
+        autoRecalculateInputs,
+      })
+      return { autoRecalculateInputs }
     }),
   
   isLoading: false,

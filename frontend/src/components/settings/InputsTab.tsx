@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
@@ -44,12 +45,19 @@ const buildInputSections = (inputs: InputSchema[]): InputSection[] => {
 }
 
 export default function InputsTab() {
-  const { inputsSchema, inputValues, setInputValue, lastCompileKey } = useAppStore(
+  const {
+    inputsSchema,
+    inputValues,
+    setInputValue,
+    lastCompileKey,
+    autoRecalculateInputs,
+  } = useAppStore(
     (state) => ({
       inputsSchema: state.inputsSchema,
       inputValues: state.inputValues,
       setInputValue: state.setInputValue,
       lastCompileKey: state.lastCompileKey,
+      autoRecalculateInputs: state.autoRecalculateInputs,
     }),
     shallow
   )
@@ -57,6 +65,7 @@ export default function InputsTab() {
   const inputs: InputSchema[] = useMemo(() => inputsSchema || [], [inputsSchema])
   const fallbackSchemaRef = useRef<InputSchema[]>(inputs)
   const lastCompileKeyRef = useRef<string | null>(lastCompileKey)
+  const [autoRunRevision, setAutoRunRevision] = useState(0)
 
   useEffect(() => {
     if (inputs.length > 0) {
@@ -70,6 +79,27 @@ export default function InputsTab() {
   const formatBooleanValue = (raw: unknown) =>
     raw === true || raw === 'true' || raw === 1 || raw === '1'
 
+  const updateInputValue = (inputId: string, value: unknown) => {
+    setInputValue(inputId, value)
+    setAutoRunRevision((current) => current + 1)
+  }
+
+  useEffect(() => {
+    if (!autoRecalculateInputs || autoRunRevision === 0) return
+    const timer = window.setTimeout(() => {
+      void runBacktest({ historyScope: 'loaded' })
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [autoRecalculateInputs, autoRunRevision])
+
+  const resolveOptionValue = (input: InputSchema, rawValue: string) => {
+    if (!input.options || input.options.length === 0) {
+      return rawValue
+    }
+    const matched = input.options.find((option) => String(option) === rawValue)
+    return matched ?? rawValue
+  }
+
   const renderBooleanControl = (input: InputSchema, value: unknown, disabled: boolean) => {
     const isTrue = formatBooleanValue(value)
     const isFalse = !isTrue
@@ -81,7 +111,7 @@ export default function InputsTab() {
         >
           <button
             type="button"
-            onClick={() => setInputValue(input.id, true)}
+            onClick={() => updateInputValue(input.id, true)}
             className={`${toggleButtonBase} ${
               isTrue
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
@@ -93,7 +123,7 @@ export default function InputsTab() {
           </button>
           <button
             type="button"
-            onClick={() => setInputValue(input.id, false)}
+            onClick={() => updateInputValue(input.id, false)}
             className={`${toggleButtonBase} ${
               isFalse
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
@@ -148,10 +178,11 @@ export default function InputsTab() {
             max={input.max}
             step={input.step || (inputType === 'float' ? 0.1 : 1)}
             fallbackValue={input.default as number}
-            showStepper={false}
+            showStepper
+            stepperVisibility="always"
             disabled={disabled}
             onChange={(num) =>
-              setInputValue(input.id, inputType === 'int' ? Math.trunc(num) : num)
+              updateInputValue(input.id, inputType === 'int' ? Math.trunc(num) : num)
             }
             className="w-full"
           />
@@ -164,7 +195,7 @@ export default function InputsTab() {
             <div className="relative min-w-[120px]">
               <select
                 value={String(value)}
-                onChange={(e) => setInputValue(input.id, e.target.value)}
+                onChange={(e) => updateInputValue(input.id, resolveOptionValue(input, e.target.value))}
                 className={selectClass}
                 disabled={disabled}
               >
@@ -180,7 +211,7 @@ export default function InputsTab() {
           <input
             type="text"
             value={String(value ?? '')}
-            onChange={(e) => setInputValue(input.id, e.target.value)}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
             className={`${baseInputClass} w-full`}
             disabled={disabled}
           />
@@ -191,7 +222,7 @@ export default function InputsTab() {
           <input
             type="color"
             value={String(value ?? '#000000')}
-            onChange={(e) => setInputValue(input.id, e.target.value)}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
             className="h-8 w-14 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] cursor-pointer"
             disabled={disabled}
           />

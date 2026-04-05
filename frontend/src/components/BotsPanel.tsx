@@ -20,6 +20,7 @@ import Button from './ui/Button'
 import Input from './ui/Input'
 import Select from './ui/Select'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
+import { NumericInput } from './settings/SettingsControls'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
@@ -440,30 +441,28 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
           <div className="flex gap-2">
             <div className="flex-1">
               <label className="text-xs text-muted-foreground">Poll (ms)</label>
-              <Input
-                type="number"
+              <NumericInput
                 value={pollInterval}
-                onChange={(e) =>
-                  setPollInterval(parseInt(e.target.value) || DEFAULT_POLL_INTERVAL)
-                }
+                onChange={(value) => setPollInterval(Math.trunc(value))}
                 min={1000}
                 step={500}
-                className="mt-1"
-                size="sm"
+                fallbackValue={DEFAULT_POLL_INTERVAL}
+                stepperVisibility="always"
+                align="right"
+                className="mt-1 w-full"
               />
             </div>
             <div className="flex-1">
               <label className="text-xs text-muted-foreground">History</label>
-              <Input
-                type="number"
+              <NumericInput
                 value={historyLimit}
-                onChange={(e) =>
-                  setHistoryLimit(parseInt(e.target.value) || DEFAULT_HISTORY_LIMIT)
-                }
+                onChange={(value) => setHistoryLimit(Math.trunc(value))}
                 min={100}
                 step={50}
-                className="mt-1"
-                size="sm"
+                fallbackValue={DEFAULT_HISTORY_LIMIT}
+                stepperVisibility="always"
+                align="right"
+                className="mt-1 w-full"
               />
             </div>
           </div>
@@ -528,17 +527,26 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                       <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
                         {label}
                       </div>
-                      <Input
-                        type={isNumeric ? 'number' : 'text'}
-                        value={isNumeric ? numericValue : String(value ?? '')}
-                        min={input.min}
-                        max={input.max}
-                        step={input.step ?? 1}
-                        onChange={(e) =>
-                          updateInputValue(input.id, isNumeric ? Number(e.target.value) : e.target.value)
-                        }
-                        size="sm"
-                      />
+                      {isNumeric ? (
+                        <NumericInput
+                          value={numericValue}
+                          min={input.min}
+                          max={input.max}
+                          step={input.step ?? 1}
+                          fallbackValue={typeof input.default_value === 'number' ? input.default_value : 0}
+                          stepperVisibility="always"
+                          align="right"
+                          onChange={(nextValue) => updateInputValue(input.id, nextValue)}
+                          className="w-full"
+                        />
+                      ) : (
+                        <Input
+                          type="text"
+                          value={String(value ?? '')}
+                          onChange={(e) => updateInputValue(input.id, e.target.value)}
+                          size="sm"
+                        />
+                      )}
                     </div>
                   )
                 })}
