@@ -371,8 +371,10 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       historyBars.length > 0
         ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
         : undefined
-    const backtestBars =
-      historyScope === 'loaded' && hasBarsForSymbol && historyBars.length > 0 ? historyBars : undefined
+    // For standard market history, the backend can reuse symbol/timeframe/range
+    // and fetch the same bars from its cache/storage without uploading the
+    // entire array back from the browser.
+    const backtestBars = undefined
 
     const previousResult = state.result
     const backtestRes = await api.backtest(

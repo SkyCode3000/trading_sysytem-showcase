@@ -29,7 +29,6 @@ import {
 } from './chartCanvas/types'
 import { useChartRangeTracking } from './chartCanvas/useRangeTracking'
 import { useHistoryLoader } from './chartCanvas/useHistoryLoader'
-import { usePendingRangeRestore } from './chartCanvas/usePendingRange'
 import { renderChartCycle, type ChartRenderRefs } from './chartCanvas/renderCycle'
 import type { AnySeriesApi } from './chartCanvas/seriesTypes'
 
@@ -568,15 +567,6 @@ export default function ChartCanvas({
     historyLoadingRef,
     pendingRangeRef,
     lastHistoryTimeRef,
-  })
-
-  usePendingRangeRestore({
-    chartRef,
-    barsLength: bars.length,
-    pendingRangeRef,
-    persistedRangeRef,
-    shouldFitRef,
-    applyRangeUpdate,
   })
 
   return (

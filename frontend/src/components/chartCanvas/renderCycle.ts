@@ -78,6 +78,7 @@ type RenderCycleInput = {
 
 type PriceScaleRange = { min: number; max: number }
 const DEFAULT_INITIAL_VISIBLE_BARS = 240
+const PENDING_RANGE_HOLD_MS = 400
 
 const ensureMinRightLogicalRange = (
   range: LogicalRange,
@@ -98,6 +99,79 @@ const buildRightAnchoredLogicalRange = (
   const to = Math.max(barsLength - 1, minRightIndex) + 2
   const from = Math.max(0, to - DEFAULT_INITIAL_VISIBLE_BARS)
   return { from, to }
+}
+
+const restorePendingLogicalRange = ({
+  chart,
+  pendingRangeRef,
+  persistedRangeRef,
+  shouldFitRef,
+  autoScrollRef,
+  rangeHoldUntilRef,
+  minRightIndex,
+  applyRangeUpdate,
+}: {
+  chart: IChartApi
+  pendingRangeRef: MutableRefObject<{ from?: number; to?: number; shift: number } | null>
+  persistedRangeRef: MutableRefObject<LogicalRange | null>
+  shouldFitRef: MutableRefObject<boolean>
+  autoScrollRef: MutableRefObject<boolean>
+  rangeHoldUntilRef: MutableRefObject<number>
+  minRightIndex: number
+  applyRangeUpdate: (action: () => void) => void
+}): boolean => {
+  if (!pendingRangeRef.current) return false
+
+  const pending = pendingRangeRef.current
+  pendingRangeRef.current = null
+
+  const currentRange = chart.timeScale().getVisibleLogicalRange()
+  const hasPendingRange = Number.isFinite(pending.from) && Number.isFinite(pending.to)
+  const hasCurrentRange = isValidLogicalRange(currentRange)
+  const shift = Number.isFinite(pending.shift) ? pending.shift : 0
+  const epsilon = 0.01
+  const pendingRange = hasPendingRange
+    ? { from: pending.from as number, to: pending.to as number }
+    : null
+  const currentSafeRange = hasCurrentRange
+    ? { from: currentRange!.from, to: currentRange!.to }
+    : null
+
+  if (pendingRange && currentSafeRange) {
+    const alreadyShifted =
+      Math.abs(currentSafeRange.from - (pendingRange.from + shift)) <= epsilon &&
+      Math.abs(currentSafeRange.to - (pendingRange.to + shift)) <= epsilon
+    if (alreadyShifted) {
+      persistedRangeRef.current = currentSafeRange
+      shouldFitRef.current = false
+      autoScrollRef.current = false
+      rangeHoldUntilRef.current = Date.now() + PENDING_RANGE_HOLD_MS
+      return true
+    }
+  }
+
+  const baseRange = currentSafeRange ?? pendingRange
+  if (!baseRange) {
+    return false
+  }
+
+  const nextRange = ensureMinRightLogicalRange(
+    shift
+      ? {
+          from: baseRange.from + shift,
+          to: baseRange.to + shift,
+        }
+      : baseRange,
+    minRightIndex
+  )
+  persistedRangeRef.current = nextRange
+  shouldFitRef.current = false
+  autoScrollRef.current = false
+  rangeHoldUntilRef.current = Date.now() + PENDING_RANGE_HOLD_MS
+  applyRangeUpdate(() => {
+    chart.timeScale().setVisibleLogicalRange(nextRange)
+  })
+  return true
 }
 
 const getVisiblePriceRange = (scale: unknown): PriceScaleRange | null => {
@@ -417,6 +491,19 @@ export const renderChartCycle = ({
     needsPriceRangeRestoreRef.current = false
   }
 
+  const pendingRangeApplied = !hasViewRange
+    ? restorePendingLogicalRange({
+        chart,
+        pendingRangeRef,
+        persistedRangeRef,
+        shouldFitRef,
+        autoScrollRef,
+        rangeHoldUntilRef,
+        minRightIndex,
+        applyRangeUpdate,
+      })
+    : false
+
   if (hasViewRange) {
     if (viewRange?.priceRange) {
       const mainScale = chart.priceScale('right', 0)
@@ -481,6 +568,8 @@ export const renderChartCycle = ({
       autoScrollRef.current = false
       rangeHoldUntilRef.current = Date.now() + 1500
     }
+  } else if (pendingRangeApplied) {
+    needsRangeRestoreRef.current = false
   } else if (needsRangeRestoreRef.current && persistedRangeRef.current && !pendingRangeRef.current) {
     applyRangeUpdate(() => {
       chart.timeScale().setVisibleLogicalRange(
