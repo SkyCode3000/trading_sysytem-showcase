@@ -271,6 +271,8 @@ export interface StyleSettings {
   showLines: boolean
   showTrades: boolean
   showSignalLabels: boolean
+  showBoxes: boolean
+  showTables: boolean
   showQuantity: boolean
   precision: string
   labelsOnPriceScale: boolean
@@ -362,6 +364,8 @@ export const DEFAULT_STYLE_SETTINGS: StyleSettings = {
   showLines: true,
   showTrades: true,
   showSignalLabels: true,
+  showBoxes: true,
+  showTables: true,
   showQuantity: true,
   precision: 'Default',
   labelsOnPriceScale: true,

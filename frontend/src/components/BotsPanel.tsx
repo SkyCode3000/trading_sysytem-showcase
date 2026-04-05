@@ -21,6 +21,15 @@ import Input from './ui/Input'
 import Select from './ui/Select'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 import { NumericInput } from './settings/SettingsControls'
+import {
+  colorValueToHex,
+  getInputSelectOptions,
+  hexToColorValue,
+  localInputValueToTimestamp,
+  resolveInputParamType,
+  resolveTypedInputOptionValue,
+  timestampToLocalInputValue,
+} from '../lib/pineInputs'
 
 const DEFAULT_POLL_INTERVAL = 5000
 const DEFAULT_HISTORY_LIMIT = 500
@@ -480,8 +489,10 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                 {inputSchema.map((input) => {
                   const value = inputValues[input.id] ?? input.default_value
                   const label = input.title || input.id
+                  const inputType = resolveInputParamType(input)
+                  const selectOptions = getInputSelectOptions(inputType, input.options)
 
-                  if (input.param_type === 'bool' || input.param_type === 'boolean') {
+                  if (inputType === 'bool' || inputType === 'boolean') {
                     return (
                       <div key={input.id} className="contents">
                         <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
@@ -498,7 +509,7 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                     )
                   }
 
-                  if (input.options && input.options.length > 0) {
+                  if (selectOptions.length > 0) {
                     return (
                       <div key={input.id} className="contents">
                         <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
@@ -506,15 +517,75 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
                         </div>
                         <Select
                           value={String(value)}
-                          onChange={(e) => updateInputValue(input.id, e.target.value)}
+                          onChange={(e) =>
+                            updateInputValue(
+                              input.id,
+                              resolveTypedInputOptionValue(selectOptions, e.target.value)
+                            )
+                          }
                           className="w-full px-2 py-1 text-sm"
                         >
-                          {input.options.map((opt) => (
+                          {selectOptions.map((opt) => (
                             <option key={String(opt)} value={String(opt)}>
                               {String(opt)}
                             </option>
                           ))}
                         </Select>
+                      </div>
+                    )
+                  }
+
+                  if (inputType === 'color') {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <input
+                          type="color"
+                          value={colorValueToHex(value)}
+                          onChange={(e) => updateInputValue(input.id, hexToColorValue(e.target.value))}
+                          className="h-9 w-full rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-2"
+                        />
+                      </div>
+                    )
+                  }
+
+                  if (inputType === 'time') {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <Input
+                          type="datetime-local"
+                          value={timestampToLocalInputValue(value)}
+                          onChange={(e) =>
+                            updateInputValue(
+                              input.id,
+                              localInputValueToTimestamp(e.target.value, value)
+                            )
+                          }
+                          size="sm"
+                        />
+                      </div>
+                    )
+                  }
+
+                  if (inputType === 'session') {
+                    return (
+                      <div key={input.id} className="contents">
+                        <div className="text-xs text-muted-foreground leading-5 truncate" title={label}>
+                          {label}
+                        </div>
+                        <Input
+                          type="text"
+                          value={String(value ?? '')}
+                          onChange={(e) => updateInputValue(input.id, e.target.value)}
+                          placeholder="0930-1600"
+                          size="sm"
+                          className="font-mono"
+                        />
                       </div>
                     )
                   }

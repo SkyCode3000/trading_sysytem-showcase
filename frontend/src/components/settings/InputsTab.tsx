@@ -5,6 +5,15 @@ import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
 import { ChevronDown } from 'lucide-react'
 import { NumericInput } from './SettingsControls'
+import {
+  colorValueToHex,
+  getInputSelectOptions,
+  hexToColorValue,
+  localInputValueToTimestamp,
+  resolveInputParamType,
+  resolveTypedInputOptionValue,
+  timestampToLocalInputValue,
+} from '../../lib/pineInputs'
 
 type InputRow = {
   inlineId: string | null
@@ -16,8 +25,6 @@ type InputSection = {
   label: string | null
   rows: InputRow[]
 }
-
-const resolveInputType = (input: InputSchema) => input.param_type || input.type
 
 const buildInputSections = (inputs: InputSchema[]): InputSection[] => {
   const sections: InputSection[] = []
@@ -92,14 +99,6 @@ export default function InputsTab() {
     return () => window.clearTimeout(timer)
   }, [autoRecalculateInputs, autoRunRevision])
 
-  const resolveOptionValue = (input: InputSchema, rawValue: string) => {
-    if (!input.options || input.options.length === 0) {
-      return rawValue
-    }
-    const matched = input.options.find((option) => String(option) === rawValue)
-    return matched ?? rawValue
-  }
-
   const renderBooleanControl = (input: InputSchema, value: unknown, disabled: boolean) => {
     const isTrue = formatBooleanValue(value)
     const isFalse = !isTrue
@@ -155,6 +154,7 @@ export default function InputsTab() {
   }
 
   const baseInputClass = "h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+  const baseTextareaClass = "rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 py-2 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
   const selectClass = "h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 pr-7 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 cursor-pointer appearance-none"
   const selectIconClass = "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]"
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
@@ -162,8 +162,9 @@ export default function InputsTab() {
 
   const renderInputControl = (input: InputSchema) => {
     const value = getValue(input)
-    const inputType = resolveInputType(input)
+    const inputType = resolveInputParamType(input)
     const disabled = input.active === false
+    const selectOptions = getInputSelectOptions(inputType, input.options)
 
     switch (inputType) {
       case 'bool':
@@ -188,23 +189,39 @@ export default function InputsTab() {
           />
         )
 
+      case 'source':
       case 'string':
       case 'enum':
-        if (input.options && input.options.length > 0) {
+        if (selectOptions.length > 0) {
           return (
             <div className="relative min-w-[120px]">
               <select
                 value={String(value)}
-                onChange={(e) => updateInputValue(input.id, resolveOptionValue(input, e.target.value))}
+                onChange={(e) =>
+                  updateInputValue(
+                    input.id,
+                    resolveTypedInputOptionValue(selectOptions, e.target.value)
+                  )
+                }
                 className={selectClass}
                 disabled={disabled}
               >
-                {input.options.map((opt) => (
+                {selectOptions.map((opt) => (
                   <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
                 ))}
               </select>
               <ChevronDown className={selectIconClass} />
             </div>
+          )
+        }
+        if (inputType === 'string' && typeof value === 'string' && value.includes('\n')) {
+          return (
+            <textarea
+              value={String(value ?? '')}
+              onChange={(e) => updateInputValue(input.id, e.target.value)}
+              className={`${baseTextareaClass} min-h-[88px] w-full resize-y`}
+              disabled={disabled}
+            />
           )
         }
         return (
@@ -217,12 +234,37 @@ export default function InputsTab() {
           />
         )
 
+      case 'session':
+        return (
+          <input
+            type="text"
+            value={String(value ?? '')}
+            onChange={(e) => updateInputValue(input.id, e.target.value)}
+            className={`${baseInputClass} w-full font-mono`}
+            placeholder="0930-1600"
+            disabled={disabled}
+          />
+        )
+
+      case 'time':
+        return (
+          <input
+            type="datetime-local"
+            value={timestampToLocalInputValue(value)}
+            onChange={(e) =>
+              updateInputValue(input.id, localInputValueToTimestamp(e.target.value, value))
+            }
+            className={`${baseInputClass} w-full`}
+            disabled={disabled}
+          />
+        )
+
       case 'color':
         return (
           <input
             type="color"
-            value={String(value ?? '#000000')}
-            onChange={(e) => updateInputValue(input.id, e.target.value)}
+            value={colorValueToHex(value)}
+            onChange={(e) => updateInputValue(input.id, hexToColorValue(e.target.value))}
             className="h-8 w-14 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] cursor-pointer"
             disabled={disabled}
           />

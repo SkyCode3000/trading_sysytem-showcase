@@ -209,6 +209,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
 
   const showSeriesLabels = !hideLabels
   const showPriceScaleLabels = showSeriesLabels && settings.labelsOnPriceScale
+  const lineObjectsVisible = settings.showLines && showIndicator
   const candleOptions = {
     upColor: TV_THEME.up,
     downColor: TV_THEME.down,
@@ -812,7 +813,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
       : structure.candleSeries
   if (
     structure.hlineSource !== safeResult.hlines ||
-    structure.hlineVisible !== showIndicator ||
+    structure.hlineVisible !== lineObjectsVisible ||
     structure.hlineShowLabels !== showPriceScaleLabels
   ) {
     const t0 =
@@ -824,7 +825,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     })
     structure.hlinePriceLines = []
 
-    if (showIndicator) {
+    if (lineObjectsVisible) {
       safeResult.hlines.forEach((hline) => {
         const line = hlineSeries.createPriceLine({
           price: hline.price,
@@ -839,7 +840,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     }
 
     structure.hlineSource = safeResult.hlines
-    structure.hlineVisible = showIndicator
+    structure.hlineVisible = lineObjectsVisible
     structure.hlineShowLabels = showPriceScaleLabels
     if (t0 > 0) recordChartPerf('render_hlines_ms', performance.now() - t0)
   }
@@ -881,12 +882,12 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     if (t0 > 0) recordChartPerf('render_trade_markers_ms', performance.now() - t0)
   }
 
-  const allLines = settings.showLines && showIndicator ? safeResult.lines ?? [] : []
+  const allLines = lineObjectsVisible ? safeResult.lines ?? [] : []
   const allLabels = settings.showSignalLabels && showIndicator ? safeResult.labels ?? [] : []
-  const allBoxes = showIndicator ? safeResult.boxes ?? [] : []
-  const allPolylines = settings.showLines && showIndicator ? safeResult.polylines ?? [] : []
-  const allLinefills = settings.showLines && showIndicator ? safeResult.linefills ?? [] : []
-  const allTables = showIndicator ? safeResult.tables ?? [] : []
+  const allBoxes = settings.showBoxes && showIndicator ? safeResult.boxes ?? [] : []
+  const allPolylines = lineObjectsVisible ? safeResult.polylines ?? [] : []
+  const allLinefills = lineObjectsVisible ? safeResult.linefills ?? [] : []
+  const allTables = settings.showTables && showIndicator ? safeResult.tables ?? [] : []
   const splitCache = structure.objectPaneSplitCache
   const objectPaneSplit =
     splitCache &&

@@ -13,6 +13,7 @@ import type {
   OptimizerSpaceEstimate,
   ParamOverride,
 } from './types'
+import { getInputSelectOptions } from '../../lib/pineInputs'
 
 export const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT']
 export const DEFAULT_TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1d']
@@ -237,10 +238,14 @@ export const toNumberValue = (value: unknown, fallback = 0) => {
 }
 
 export const buildSelectOptions = (input: InputSchemaItem): OptimizerSelectOption[] => {
-  if (input.options && input.options.length > 0) {
+  const rawOptions = getInputSelectOptions(
+    (input.param_type || '').toLowerCase(),
+    input.options as Array<string | number | boolean> | undefined
+  )
+  if (rawOptions.length > 0) {
     const deduped: OptimizerSelectOption[] = []
     const seen = new Set<string>()
-    for (const raw of input.options) {
+    for (const raw of rawOptions) {
       const option = normalizeSelectOption(raw)
       const key = optionValueKey(option)
       if (seen.has(key)) continue

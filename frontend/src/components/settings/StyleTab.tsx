@@ -151,11 +151,21 @@ export default function StyleTab() {
 
   const plots = result?.plotDefinitions || []
   const settings = styleSettings || DEFAULT_STYLE_SETTINGS
+  const hasLineObjects =
+    (result?.lines?.length ?? 0) > 0 ||
+    (result?.polylines?.length ?? 0) > 0 ||
+    (result?.linefills?.length ?? 0) > 0 ||
+    (result?.hlines?.length ?? 0) > 0
+  const hasTradeObjects = (result?.trades?.length ?? 0) > 0
+  const hasLabelObjects = (result?.labels?.length ?? 0) > 0
+  const hasBoxObjects = (result?.boxes?.length ?? 0) > 0
+  const hasTableObjects = (result?.tables?.length ?? 0) > 0
 
   const [activeColorId, setActiveColorId] = useState<string | null>(null)
   const [activeSeriesId, setActiveSeriesId] = useState<string | null>(null)
   const colorPopoverRef = useRef<HTMLDivElement | null>(null)
   const seriesPopoverRef = useRef<HTMLDivElement | null>(null)
+  const customColorInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
 
   useEffect(() => {
     const handleMouseDown = (event: MouseEvent) => {
@@ -254,11 +264,23 @@ export default function StyleTab() {
                     >
                       <button
                         type="button"
+                        onClick={() => customColorInputRefs.current[plot.id]?.click()}
                         className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
                         aria-label="Add custom color"
                       >
                         +
                       </button>
+                      <input
+                        ref={(node) => {
+                          customColorInputRefs.current[plot.id] = node
+                        }}
+                        type="color"
+                        value={lineColor}
+                        onChange={(event) => updatePlotStyle({ color: event.target.value })}
+                        className="sr-only"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      />
                       <div className="mt-3 grid grid-cols-12 gap-1">
                         {STYLE_TAB_PALETTE.map((color) => {
                           const isActive = color.toLowerCase() === lineColor.toLowerCase()
@@ -470,24 +492,42 @@ export default function StyleTab() {
           <SettingsCheckbox
             checked={settings.showLines}
             onChange={(checked) => setStyleSetting('showLines', checked)}
+            disabled={!hasLineObjects}
           >
             Lines
           </SettingsCheckbox>
           <SettingsCheckbox
             checked={settings.showTrades}
             onChange={(checked) => setStyleSetting('showTrades', checked)}
+            disabled={!hasTradeObjects}
           >
             Trades on chart
           </SettingsCheckbox>
           <SettingsCheckbox
             checked={settings.showSignalLabels}
             onChange={(checked) => setStyleSetting('showSignalLabels', checked)}
+            disabled={!hasLabelObjects}
           >
             Signal labels
           </SettingsCheckbox>
           <SettingsCheckbox
+            checked={settings.showBoxes}
+            onChange={(checked) => setStyleSetting('showBoxes', checked)}
+            disabled={!hasBoxObjects}
+          >
+            Boxes
+          </SettingsCheckbox>
+          <SettingsCheckbox
+            checked={settings.showTables}
+            onChange={(checked) => setStyleSetting('showTables', checked)}
+            disabled={!hasTableObjects}
+          >
+            Tables
+          </SettingsCheckbox>
+          <SettingsCheckbox
             checked={settings.showQuantity}
             onChange={(checked) => setStyleSetting('showQuantity', checked)}
+            disabled={!hasTradeObjects || !settings.showTrades}
           >
             Quantity
           </SettingsCheckbox>
