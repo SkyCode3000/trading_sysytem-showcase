@@ -32,10 +32,9 @@ const WorkspaceFallback = () => (
 )
 
 function App() {
-  const { isLoading, runMode, runStartedAt, runBarsCount, error, setError } = useAppStore(
+  const { isLoading, runStartedAt, runBarsCount, error, setError } = useAppStore(
     (state) => ({
       isLoading: state.isLoading,
-      runMode: state.runMode,
       runStartedAt: state.runStartedAt,
       runBarsCount: state.runBarsCount,
       error: state.error,
@@ -98,20 +97,17 @@ function App() {
     const startedAt = runStartedAt ?? now
     const elapsedMs = Math.max(0, now - startedAt)
     const elapsedSec = elapsedMs / 1000
-    const isFull = runMode === 'loaded'
-    const expectedMs = isFull ? 45000 : 8000
-    const softCap = isFull ? 96 : 92
+    const expectedMs = 45000
+    const softCap = 96
     const rawProgress = expectedMs > 0 ? (elapsedMs / expectedMs) * softCap : 0
     return {
-      label: isFull ? 'Full recalculate' : 'Quick backtest',
-      detail: isFull
-        ? 'Running full recalculate on loaded history...'
-        : 'Running quick compile/backtest...',
+      label: 'Full recalculate',
+      detail: 'Running full recalculate on loaded history...',
       progress: Math.max(6, Math.min(softCap, rawProgress)),
       elapsedSec,
       barsLabel: typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : '',
     }
-  }, [isLoading, now, runBarsCount, runMode, runStartedAt])
+  }, [isLoading, now, runBarsCount, runStartedAt])
 
   if (isVisualTestMode) {
     return (

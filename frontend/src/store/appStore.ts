@@ -574,8 +574,8 @@ interface AppState {
   // Loading state
   isLoading: boolean
   setIsLoading: (loading: boolean) => void
-  runMode: 'quick' | 'loaded' | null
-  setRunMode: (mode: 'quick' | 'loaded' | null) => void
+  runMode: 'loaded' | null
+  setRunMode: (mode: 'loaded' | null) => void
   runStartedAt: number | null
   setRunStartedAt: (startedAt: number | null) => void
   runBarsCount: number | null

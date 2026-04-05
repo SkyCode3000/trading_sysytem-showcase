@@ -4,6 +4,8 @@ import { DEFAULT_STRATEGY_PROPERTIES, type StrategyProperties, useAppStore } fro
 
 let activeRunId = 0
 let activeRunController: AbortController | null = null
+let queuedBackgroundRun: RunBacktestParams | null = null
+let backgroundReplayScheduled = false
 const HISTORY_LIMIT = 1000
 
 const getTimeframeMs = (tf: string): number => {
@@ -27,10 +29,27 @@ interface RunBacktestParams {
   code?: string
   startRealtime?: boolean
   forceCompile?: boolean
-  historyScope?: 'quick' | 'loaded'
+  historyScope?: 'loaded'
   historyLimit?: number
   /** If true, API_UNREACHABLE errors are not shown in the global error banner. Used for background history recomputes triggered by scroll. */
   silent?: boolean
+  /** Background runs must not interrupt an active user-triggered run. */
+  background?: boolean
+}
+
+const scheduleQueuedBackgroundRun = () => {
+  if (backgroundReplayScheduled) return
+  backgroundReplayScheduled = true
+  queueMicrotask(() => {
+    backgroundReplayScheduled = false
+    if (activeRunController || useAppStore.getState().isLoading) {
+      return
+    }
+    const queuedRun = queuedBackgroundRun
+    queuedBackgroundRun = null
+    if (!queuedRun) return
+    void runBacktest({ ...queuedRun, background: true })
+  })
 }
 
 const EMPTY_LIST: never[] = []
@@ -247,9 +266,17 @@ const isCanceledRun = (error: unknown) =>
 
 export const runBacktest = async (params: RunBacktestParams = {}) => {
   const state = useAppStore.getState()
+  const background = params.background ?? false
+  if (background && (activeRunController || state.isLoading)) {
+    queuedBackgroundRun = { ...params, background: true }
+    return false
+  }
   const runId = ++activeRunId
   const isCurrentRun = () => runId === activeRunId
-  activeRunController?.abort()
+  if (!background) {
+    queuedBackgroundRun = null
+    activeRunController?.abort()
+  }
   const runController = new AbortController()
   activeRunController = runController
   const symbol = params.symbol ?? state.symbol
@@ -258,11 +285,11 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const backtestEngine = params.engine ?? state.backtestEngine
   const startRealtime = params.startRealtime ?? false
   const forceCompile = params.forceCompile ?? false
-  const historyScope = params.historyScope ?? 'quick'
+  const historyScope = params.historyScope ?? 'loaded'
   const historyLimit = Math.max(100, params.historyLimit ?? HISTORY_LIMIT)
   const silent = params.silent ?? false
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
-  let sourceBarIndexOffset = 0
+  const sourceBarIndexOffset = 0
   let barsContextLength = state.bars.length
 
   state.setIsLoading(true)
@@ -301,7 +328,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       const compileRes = await api.compile(code, pineVersion, {
         signal: runController.signal,
       })
-      if (!isCurrentRun()) return
+      if (!isCurrentRun()) return false
       schema = compileRes.inputs_schema || []
       defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
       state.setInputsSchema(schema)
@@ -331,12 +358,12 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     if (backtestEngine !== 'cpu' && effectiveIrId) {
       try {
         const compat = await api.engineCompat(effectiveIrId, backtestEngine)
-        if (!isCurrentRun()) return
+        if (!isCurrentRun()) return false
         if (!compat.supported && compat.reason) {
           state.setEngineNotice(`GPU not available: ${compat.reason}`)
         }
       } catch (err) {
-        if (!isCurrentRun()) return
+        if (!isCurrentRun()) return false
         state.setEngineNotice(err instanceof Error ? err.message : 'GPU compatibility check failed')
       }
     }
@@ -350,15 +377,11 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       const dataRes = await api.getData(symbol, timeframe, undefined, undefined, historyLimit, {
         signal: runController.signal,
       })
-      if (!isCurrentRun()) return
+      if (!isCurrentRun()) return false
       historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
       barsContextLength = historyBars.length
       state.setBars(historyBars)
       state.setBarsMeta(symbol, timeframe)
-    } else if (historyScope === 'quick' && historyBars.length > historyLimit) {
-      barsContextLength = historyBars.length
-      sourceBarIndexOffset = historyBars.length - historyLimit
-      historyBars = historyBars.slice(-historyLimit)
     }
 
     if (!effectiveIrId) {
@@ -389,7 +412,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       { include_alerts: false, include_logs: false },
       { signal: runController.signal }
     )
-    if (!isCurrentRun()) return
+    if (!isCurrentRun()) return false
 
     const nextPlotDefinitions = normalizeArray(
       backtestRes.plot_definitions,
@@ -535,7 +558,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       if (expectedBars > 1) {
         try {
           const gapRes = await api.getData(symbol, timeframe, lastBarTime + tfMs, now, expectedBars + 1)
-          if (!isCurrentRun()) return
+          if (!isCurrentRun()) return false
           const gapBars = (gapRes.bars || []).filter(b => b.time > lastBarTime)
           if (gapBars.length > 0) {
             historyBars = [...historyBars, ...gapBars].sort((a, b) => a.time - b.time)
@@ -546,7 +569,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         }
       }
       
-      if (!isCurrentRun()) return
+      if (!isCurrentRun()) return false
       const realtimeRes = await api.realtimeStart({
         ir_id: effectiveIrId,
         symbol,
@@ -558,7 +581,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       })
       if (!isCurrentRun()) {
         api.realtimeStop(realtimeRes.session_id).catch(() => {})
-        return
+        return false
       }
       state.setRealtimeSessionId(realtimeRes.session_id)
       state.applyRealtimeSnapshot(realtimeRes.snapshot)
@@ -574,7 +597,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
   } catch (err) {
     if (isCanceledRun(err)) {
-      return
+      return false
     }
     if (isCurrentRun()) {
       const isApiUnreachable =
@@ -586,6 +609,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         state.setError(err instanceof Error ? err.message : 'Unknown error')
       }
     }
+    return false
   } finally {
     if (activeRunController === runController) {
       activeRunController = null
@@ -596,5 +620,10 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.setRunStartedAt(null)
       state.setRunBarsCount(null)
     }
+    if (queuedBackgroundRun) {
+      scheduleQueuedBackgroundRun()
+    }
   }
+
+  return true
 }

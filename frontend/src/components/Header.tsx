@@ -82,12 +82,11 @@ export default function Header({ activeTab, onTabChange, aiPanelOpen, onToggleAi
       hasAutoRun.current = true
       prevSymbol.current = symbol
       prevTimeframe.current = timeframe
-      void runBacktest({ symbol, timeframe, historyScope: 'quick', historyLimit: 100 }).then(() => {
-        const latest = useAppStore.getState()
-        if (latest.symbol !== symbol || latest.timeframe !== timeframe) return
-        if ((latest.result?.metrics?.totalTrades ?? 0) !== 0) return
-        if (timeframe === '1m') return
-        void runBacktest({ symbol, timeframe, historyScope: 'quick', historyLimit: 500 })
+      void runBacktest({
+        symbol,
+        timeframe,
+        historyScope: 'loaded',
+        background: true,
       })
     }, 180)
 

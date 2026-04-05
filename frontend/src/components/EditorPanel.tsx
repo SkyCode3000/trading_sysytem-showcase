@@ -271,7 +271,6 @@ export default function EditorPanel() {
     activeEditorDialog,
     closeEditorDialog,
     isLoading,
-    runMode,
     lastCompileKey,
   } = useAppStore(
     (state) => ({
@@ -288,7 +287,6 @@ export default function EditorPanel() {
       activeEditorDialog: state.activeEditorDialog,
       closeEditorDialog: state.closeEditorDialog,
       isLoading: state.isLoading,
-      runMode: state.runMode,
       lastCompileKey: state.lastCompileKey,
     }),
     shallow
@@ -398,17 +396,17 @@ export default function EditorPanel() {
     closeEditorDialog()
   }
 
-  const handleRunQuick = useCallback(async () => {
-    await runBacktest({ forceCompile: true, historyScope: 'quick' })
-  }, [])
-
-  const handleRunFull = useCallback(async () => {
+  const handleCompileAndRun = useCallback(async () => {
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
   }, [])
 
+  const handleRunLoadedHistory = useCallback(async () => {
+    await runBacktest({ historyScope: 'loaded' })
+  }, [])
+
   useEffect(() => {
-    runRef.current = handleRunQuick
-  }, [handleRunQuick])
+    runRef.current = handleCompileAndRun
+  }, [handleCompileAndRun])
 
   const formatCompileAge = (timestamp: number | null) => {
     if (!timestamp) return 'Idle'
@@ -425,12 +423,9 @@ export default function EditorPanel() {
   const statusInfo = useMemo(() => {
     if (isLoading) {
       return {
-        label: runMode === 'loaded' ? 'Full recalculate' : 'Quick backtest',
+        label: 'Full backtest',
         tone: 'running',
-        title:
-          runMode === 'loaded'
-            ? 'Full recalculate on loaded history in progress'
-            : 'Quick compile/backtest in progress',
+        title: 'Full backtest on loaded history in progress',
       }
     }
     if (error) {
@@ -454,7 +449,7 @@ export default function EditorPanel() {
       tone: 'ok',
       title: lastCompileAt ? 'Last compile' : 'Idle',
     }
-  }, [compileDiagnostics, error, isLoading, lastCompileAt, runMode])
+  }, [compileDiagnostics, error, isLoading, lastCompileAt])
 
   
   return (
@@ -476,29 +471,29 @@ export default function EditorPanel() {
             {statusInfo.label}
           </div>
           <Button
-            onClick={handleRunQuick}
+            onClick={handleCompileAndRun}
             disabled={isLoading}
             variant="primary"
             size="sm"
             className="min-h-[38px] min-w-[102px] rounded-2xl px-4"
-            title="Quick compile/backtest (Ctrl/Cmd+Enter)"
+            title="Compile and run full backtest (Ctrl/Cmd+Enter)"
           >
             {isLoading ? (
               <span className="h-3.5 w-3.5 border-2 border-foreground/40 border-t-foreground rounded-full animate-spin" />
             ) : (
               <Play size={14} fill="currentColor" />
             )}
-            {isLoading && runMode === 'quick' ? 'Quick...' : 'Compile'}
+            {isLoading ? 'Running...' : 'Compile & Run'}
           </Button>
           <Button
-            onClick={handleRunFull}
+            onClick={handleRunLoadedHistory}
             disabled={isLoading}
             variant="secondary"
             size="sm"
             className="min-h-[38px] rounded-2xl px-4"
-            title="Full backtest on loaded history"
+            title="Run full backtest on loaded history"
           >
-            {isLoading && runMode === 'loaded' ? 'Running...' : 'Full'}
+            {isLoading ? 'Running...' : 'Run'}
           </Button>
         </div>
       </div>

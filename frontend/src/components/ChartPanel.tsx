@@ -432,8 +432,13 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
           timeframe: expectedTimeframe,
           historyScope: 'loaded',
           silent: true,
+          background: true,
         })
-          .then(() => {
+          .then((didRun) => {
+            if (!didRun) {
+              showHistoryStatus('idle', '')
+              return
+            }
             const afterState = useAppStore.getState()
             if (
               historyContextVersionRef.current !== contextVersion ||
