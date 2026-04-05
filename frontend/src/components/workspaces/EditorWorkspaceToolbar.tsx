@@ -4,6 +4,7 @@ import {
   FolderOpen,
   History,
   Play,
+  RefreshCw,
   Save,
   Settings2,
   TerminalSquare,
@@ -95,6 +96,9 @@ export default function EditorWorkspaceToolbar({
     isLoading,
     lastCompileKey,
     logCount,
+    runBarsCount,
+    runMode,
+    runStartedAt,
   } = useAppStore(
     (state) => ({
       compileDiagnostics: state.compileDiagnostics,
@@ -104,12 +108,16 @@ export default function EditorWorkspaceToolbar({
       isLoading: state.isLoading,
       lastCompileKey: state.lastCompileKey,
       logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
+      runBarsCount: state.runBarsCount,
+      runMode: state.runMode,
+      runStartedAt: state.runStartedAt,
     }),
     shallow
   )
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
   const [selectedArtifact, setSelectedArtifact] = useState<StrategyCompileArtifactItem | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   const compileStatus = useStrategyCompileStatus(
     currentStrategy ? { id: currentStrategy.id, name: currentStrategy.name } : null
   )
@@ -130,6 +138,14 @@ export default function EditorWorkspaceToolbar({
       setSelectedArtifact(null)
     }
   }, [compileStatus.artifacts, selectedArtifact])
+
+  useEffect(() => {
+    if (!isLoading) return
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [isLoading])
 
   const handleCompileAndRun = useCallback(async () => {
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
@@ -153,34 +169,50 @@ export default function EditorWorkspaceToolbar({
 
   const statusInfo = useMemo(() => {
     if (isLoading) {
+      const elapsedSec =
+        typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
+      const barsLabel =
+        typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
       return {
-        label: 'Full backtest',
+        label: `Backtest ${elapsedSec.toFixed(1)}s`,
+        meta: barsLabel ?? null,
         tone: 'running' as const,
-        title: 'Full backtest on loaded history in progress',
+        title: `Running full backtest on ${runMode === 'loaded' ? 'loaded history' : 'history'}${barsLabel ? ` (${barsLabel})` : ''}`,
       }
     }
     if (error) {
-      return { label: 'Error', tone: 'error' as const, title: error }
+      return { label: 'Error', meta: null, tone: 'error' as const, title: error }
     }
     const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
     const warnCount = compileDiagnostics.filter(
       (diag) => diag.severity === 'warn' || diag.severity === 'warning'
     ).length
     if (errorCount > 0) {
-      return { label: `${errorCount} errors`, tone: 'error' as const, title: 'Compilation errors' }
+      return {
+        label: `${errorCount} errors`,
+        meta: null,
+        tone: 'error' as const,
+        title: 'Compilation errors',
+      }
     }
     if (warnCount > 0) {
-      return { label: `${warnCount} warnings`, tone: 'warn' as const, title: 'Compilation warnings' }
+      return {
+        label: `${warnCount} warnings`,
+        meta: null,
+        tone: 'warn' as const,
+        title: 'Compilation warnings',
+      }
     }
     if (!lastCompileAt) {
-      return { label: 'Idle', tone: 'ok' as const, title: 'Idle' }
+      return { label: 'Idle', meta: null, tone: 'ok' as const, title: 'Idle' }
     }
     return {
       label: `Compiled ${formatCompileAge(lastCompileAt)}`,
+      meta: null,
       tone: 'ok' as const,
       title: lastCompileAt ? 'Last compile' : 'Idle',
     }
-  }, [compileDiagnostics, error, isLoading, lastCompileAt])
+  }, [compileDiagnostics, error, isLoading, lastCompileAt, now, runBarsCount, runMode, runStartedAt])
 
   const pipelineInfo = useMemo(() => {
     if (!currentStrategy) {
@@ -334,10 +366,18 @@ export default function EditorWorkspaceToolbar({
             </Button>
 
             <div
-              className={`ml-1 rounded-2xl border px-3 py-2 text-[11px] font-medium ${toneChipClassName(statusInfo.tone)}`}
+              className={`ml-1 inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] font-medium ${toneChipClassName(statusInfo.tone)}`}
               title={statusInfo.title}
             >
-              {statusInfo.label}
+              {statusInfo.tone === 'running' ? (
+                <RefreshCw size={13} className="animate-spin" />
+              ) : null}
+              <span>{statusInfo.label}</span>
+              {statusInfo.meta ? (
+                <span className="rounded-full border border-current/15 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/80">
+                  {statusInfo.meta}
+                </span>
+              ) : null}
             </div>
 
             <div className="mx-1 h-6 w-px shrink-0 bg-border/80" />

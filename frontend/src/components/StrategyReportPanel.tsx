@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import { BarChart3, Calendar, ChevronDown, ListOrdered } from 'lucide-react'
+import { BarChart3, Calendar, ChevronDown, ListOrdered, RefreshCw } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { runStrategyReportBacktest } from '../lib/reportBacktest'
 import { buildStrategyReportModel, formatRangeLabel, type ReportRangeKey } from '../lib/strategyReport'
 import { mergeSyminfo } from '../lib/syminfo'
-import { useAppStore } from '../store/appStore'
+import { useAppStore, type BacktestResult, type OhlcvBar } from '../store/appStore'
 import {
   LayerChip,
   PanelCard,
@@ -38,45 +39,113 @@ import {
 
 type SubTab = 'metrics' | 'trades'
 type MetricsTab = 'overview' | 'performance' | 'tradesAnalysis' | 'capital' | 'runups'
+type ReportRunState = {
+  status: 'idle' | 'running' | 'error'
+  bars: OhlcvBar[] | null
+  result: BacktestResult | null
+  label: string | null
+  error: string | null
+  startedAt: number | null
+}
+
+const EMPTY_REPORT_RUN_STATE: ReportRunState = {
+  status: 'idle',
+  bars: null,
+  result: null,
+  label: null,
+  error: null,
+  startedAt: null,
+}
 
 const RANGE_OPTIONS: Array<{ key: ReportRangeKey; label: string }> = [
   { key: 'chart', label: 'Range from chart' },
+  { key: '7d', label: 'Last 7 days' },
   { key: '30d', label: 'Last 30 days' },
   { key: '90d', label: 'Last 90 days' },
   { key: '365d', label: 'Last 365 days' },
   { key: 'all', label: 'Entire history' },
 ]
 
+const normalizeTimeMs = (value?: number | null) => {
+  if (!Number.isFinite(value) || (value ?? 0) <= 0) return null
+  const next = Number(value)
+  return next < 1_000_000_000_000 ? next * 1000 : next
+}
+
+const formatDateInputValue = (value?: number | null) => {
+  const normalized = normalizeTimeMs(value)
+  if (!normalized) return ''
+  const date = new Date(normalized)
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const parseDateInputRange = (draft: { from: string; to: string }) => {
+  if (!draft.from || !draft.to) return null
+  const from = new Date(`${draft.from}T00:00:00`).getTime()
+  const to = new Date(`${draft.to}T23:59:59.999`).getTime()
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null
+  return from <= to ? { from, to } : { from: to, to: from }
+}
+
 export default function StrategyReportPanel() {
   const [subTab, setSubTab] = useState<SubTab>('metrics')
   const [metricsTab, setMetricsTab] = useState<MetricsTab>('overview')
   const [rangeKey, setRangeKey] = useState<ReportRangeKey>('chart')
   const [isRangeMenuOpen, setIsRangeMenuOpen] = useState(false)
+  const [isCustomRangeOpen, setIsCustomRangeOpen] = useState(false)
+  const [customRange, setCustomRange] = useState<{ from: number; to: number } | null>(null)
+  const [customRangeDraft, setCustomRangeDraft] = useState({ from: '', to: '' })
   const [chartLayers, setChartLayers] = useState<OverviewLayers>({
     equity: true,
     buyHold: false,
     pnlBars: true,
     drawdown: true,
   })
+  const [reportRunState, setReportRunState] = useState<ReportRunState>(EMPTY_REPORT_RUN_STATE)
+  const [now, setNow] = useState(() => Date.now())
   const rangeMenuRef = useRef<HTMLDivElement | null>(null)
+  const reportRunControllerRef = useRef<AbortController | null>(null)
 
   const {
+    backtestEngine,
     bars,
     chartViewRange,
+    code,
     currentStrategy,
+    inputValues,
+    irId,
+    isLoading,
     marketSyminfo,
     result,
+    runBarsCount,
+    runMode,
+    runStartedAt,
     setChartViewRange,
+    symbol,
     strategyProperties,
+    timeframe,
   } = useAppStore(
     (state) => ({
+      backtestEngine: state.backtestEngine,
       bars: state.bars,
       chartViewRange: state.chartViewRange,
+      code: state.code,
       currentStrategy: state.currentStrategy,
+      inputValues: state.inputValues,
+      irId: state.irId,
+      isLoading: state.isLoading,
       marketSyminfo: state.marketSyminfo,
       result: state.result,
+      runBarsCount: state.runBarsCount,
+      runMode: state.runMode,
+      runStartedAt: state.runStartedAt,
       setChartViewRange: state.setChartViewRange,
+      symbol: state.symbol,
       strategyProperties: state.strategyProperties,
+      timeframe: state.timeframe,
     }),
     shallow
   )
@@ -93,35 +162,263 @@ export default function StrategyReportPanel() {
   }, [isRangeMenuOpen])
 
   useEffect(() => {
-    if (rangeKey === 'chart' && !chartViewRange && bars.length > 0) {
+    if (rangeKey === 'chart' && !chartViewRange && bars.length > 0 && !reportRunState.result) {
       setRangeKey('all')
     }
-  }, [bars.length, chartViewRange, rangeKey])
+  }, [bars.length, chartViewRange, rangeKey, reportRunState.result])
+
+  useEffect(() => {
+    if (!isLoading && reportRunState.status !== 'running') return
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [isLoading, reportRunState.status])
+
+  useEffect(() => {
+    return () => {
+      reportRunControllerRef.current?.abort()
+    }
+  }, [])
+
+  useEffect(() => {
+    reportRunControllerRef.current?.abort()
+    reportRunControllerRef.current = null
+    setReportRunState(EMPTY_REPORT_RUN_STATE)
+  }, [result?.runId, result?.runHash, symbol, timeframe])
 
   const syminfo = useMemo(
     () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
     [marketSyminfo, result?.syminfo]
   )
   const currency = syminfo?.currency || strategyProperties?.baseCurrency || 'USD'
+  const effectiveReportBars = reportRunState.bars ?? bars
+  const effectiveReportResult = reportRunState.result ?? result
+  const availableRange = useMemo(() => {
+    const first = bars[0] ? normalizeTimeMs(bars[0].time) : null
+    const last = bars.length > 0 ? normalizeTimeMs(bars[bars.length - 1].time) : null
+    return { first, last }
+  }, [bars])
   const report = useMemo(
     () =>
       buildStrategyReportModel({
-        bars,
-        chartViewRange,
+        bars: effectiveReportBars,
+        chartViewRange: reportRunState.result ? null : chartViewRange,
+        customRange,
         currency,
         rangeKey,
-        result,
+        result: effectiveReportResult,
         strategyProperties,
       }),
-    [bars, chartViewRange, currency, rangeKey, result, strategyProperties]
+    [
+      chartViewRange,
+      customRange,
+      currency,
+      effectiveReportBars,
+      effectiveReportResult,
+      rangeKey,
+      reportRunState.result,
+      strategyProperties,
+    ]
   )
 
   const rangeLabel = useMemo(() => formatRangeLabel(report.range), [report.range])
   const strategyName = currentStrategy?.name || 'Strategy Report'
+  const runStatusText = useMemo(() => {
+    if (!isLoading) return null
+    const elapsedSec =
+      typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
+    const scopeLabel = runMode === 'loaded' ? 'loaded history' : 'history'
+    const barsLabel =
+      typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
+    return {
+      label: `Backtest is running on ${scopeLabel}`,
+      meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` | ${barsLabel}` : ''}`,
+    }
+  }, [isLoading, now, runBarsCount, runMode, runStartedAt])
+  const reportRunStatusText = useMemo(() => {
+    if (reportRunState.status === 'running') {
+      const elapsedSec =
+        typeof reportRunState.startedAt === 'number'
+          ? Math.max(0, (now - reportRunState.startedAt) / 1000)
+          : 0
+      return {
+        tone: 'running' as const,
+        label: 'Recalculating report backtest',
+        meta: `${reportRunState.label ?? 'Selected range'} | ${elapsedSec.toFixed(1)}s`,
+      }
+    }
+    if (reportRunState.status === 'error' && reportRunState.error) {
+      return {
+        tone: 'error' as const,
+        label: 'Report recalculation failed',
+        meta: reportRunState.error,
+      }
+    }
+    if (reportRunState.result && reportRunState.label) {
+      return {
+        tone: 'ok' as const,
+        label: 'Report backtest updated',
+        meta: reportRunState.label,
+      }
+    }
+    return null
+  }, [now, reportRunState.error, reportRunState.label, reportRunState.result, reportRunState.startedAt, reportRunState.status])
   const profitableTradesSecondary =
     report.summary.winRate === null
       ? null
       : `${report.summary.winningTrades}/${report.summary.totalTrades}`
+
+  const runReportBacktestForSelection = useCallback(
+    async (nextRangeKey: ReportRangeKey, nextCustomRange?: { from: number; to: number } | null) => {
+      if (!bars.length || !result) {
+        setReportRunState(EMPTY_REPORT_RUN_STATE)
+        return
+      }
+      if (nextRangeKey === 'all') {
+        reportRunControllerRef.current?.abort()
+        reportRunControllerRef.current = null
+        setReportRunState(EMPTY_REPORT_RUN_STATE)
+        return
+      }
+      if (nextRangeKey === 'chart' && !chartViewRange) {
+        setRangeKey('all')
+        reportRunControllerRef.current?.abort()
+        reportRunControllerRef.current = null
+        setReportRunState(EMPTY_REPORT_RUN_STATE)
+        return
+      }
+
+      const preview = buildStrategyReportModel({
+        bars,
+        chartViewRange,
+        customRange: nextCustomRange ?? customRange,
+        currency,
+        rangeKey: nextRangeKey,
+        result,
+        strategyProperties,
+      })
+      if (!preview.range) {
+        setReportRunState((prev) => ({
+          ...prev,
+          status: 'error',
+          error: 'Selected range has no bars to backtest.',
+          label: null,
+          startedAt: null,
+        }))
+        return
+      }
+      const previewRange = preview.range
+
+      const selectedBars = bars.slice(previewRange.fromIndex, previewRange.toIndex + 1)
+      if (selectedBars.length === 0) {
+        setReportRunState((prev) => ({
+          ...prev,
+          status: 'error',
+          error: 'Selected range has no bars to backtest.',
+          label: previewRange.label,
+          startedAt: null,
+        }))
+        return
+      }
+
+      reportRunControllerRef.current?.abort()
+      const controller = new AbortController()
+      reportRunControllerRef.current = controller
+      setReportRunState((prev) => ({
+        ...prev,
+        status: 'running',
+        error: null,
+        label: preview.range?.label ?? null,
+        startedAt: Date.now(),
+      }))
+
+      try {
+        const nextResult = await runStrategyReportBacktest({
+          irId,
+          code,
+          symbol,
+          timeframe,
+          range: { from: previewRange.from, to: previewRange.to },
+          bars: selectedBars,
+          inputs: inputValues,
+          engine: backtestEngine,
+          strategyProperties,
+          signal: controller.signal,
+        })
+        if (reportRunControllerRef.current !== controller) return
+        setReportRunState({
+          status: 'idle',
+          bars: selectedBars,
+          result: nextResult,
+          label: previewRange.label,
+          error: null,
+          startedAt: null,
+        })
+      } catch (error) {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          (error as { code?: string }).code === 'REQUEST_CANCELED'
+        ) {
+          return
+        }
+        if (reportRunControllerRef.current !== controller) return
+        setReportRunState((prev) => ({
+          ...prev,
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Report recalculation failed.',
+          startedAt: null,
+        }))
+      } finally {
+        if (reportRunControllerRef.current === controller) {
+          reportRunControllerRef.current = null
+        }
+      }
+    },
+    [
+      backtestEngine,
+      bars,
+      chartViewRange,
+      code,
+      currency,
+      customRange,
+      inputValues,
+      irId,
+      result,
+      strategyProperties,
+      symbol,
+      timeframe,
+    ]
+  )
+
+  const applyRangeSelection = useCallback(
+    (nextRangeKey: ReportRangeKey, nextCustomRange?: { from: number; to: number } | null) => {
+      setRangeKey(nextRangeKey)
+      setIsCustomRangeOpen(false)
+      setIsRangeMenuOpen(false)
+      void runReportBacktestForSelection(nextRangeKey, nextCustomRange)
+    },
+    [runReportBacktestForSelection]
+  )
+
+  const openCustomRangeEditor = useCallback(() => {
+    const fallbackFrom = customRange?.from ?? report.range?.from ?? availableRange.first ?? Date.now()
+    const fallbackTo = customRange?.to ?? report.range?.to ?? availableRange.last ?? fallbackFrom
+    setCustomRangeDraft({
+      from: formatDateInputValue(fallbackFrom),
+      to: formatDateInputValue(fallbackTo),
+    })
+    setIsCustomRangeOpen(true)
+  }, [availableRange.first, availableRange.last, customRange?.from, customRange?.to, report.range?.from, report.range?.to])
+
+  const applyCustomRange = useCallback(() => {
+    const nextRange = parseDateInputRange(customRangeDraft)
+    if (!nextRange) return
+    setCustomRange(nextRange)
+    applyRangeSelection('custom', nextRange)
+  }, [applyRangeSelection, customRangeDraft])
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
@@ -230,6 +527,41 @@ export default function StrategyReportPanel() {
                 ? 'Metrics are derived from the loaded backtest result. Intrabar-only report fields use close-to-close equity until the engine exposes deeper intrabar equity.'
                 : 'Run a backtest to populate the strategy report.'}
             </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {runStatusText ? (
+                <div className="inline-flex items-center gap-2 rounded-full border border-[hsl(var(--primary)/0.38)] bg-[hsl(var(--primary)/0.12)] px-3 py-1.5 text-[11px] font-medium text-[hsl(var(--primary))]">
+                  <RefreshCw size={12} className="animate-spin" />
+                  <span>{runStatusText.label}</span>
+                  <span className="rounded-full border border-current/15 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/80">
+                    {runStatusText.meta}
+                  </span>
+                </div>
+              ) : null}
+              {reportRunStatusText ? (
+                <div
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium',
+                    reportRunStatusText.tone === 'running'
+                      ? 'border-[hsl(var(--tv-blue)/0.35)] bg-[hsl(var(--tv-blue)/0.12)] text-[hsl(var(--tv-blue))]'
+                      : reportRunStatusText.tone === 'error'
+                        ? 'border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] text-[hsl(var(--tv-red))]'
+                        : 'border-border/70 bg-background/45 text-foreground'
+                  )}
+                >
+                  {reportRunStatusText.tone === 'running' ? (
+                    <RefreshCw size={12} className="animate-spin" />
+                  ) : null}
+                  <span>{reportRunStatusText.label}</span>
+                  <span className="rounded-full border border-current/15 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/80">
+                    {reportRunStatusText.meta}
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-full border border-border/70 bg-background/45 px-3 py-1.5 text-[11px] text-muted-foreground">
+                  Selecting a report range recalculates Strategy Report for that window. Toolbar Run still updates chart overlays.
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="relative" ref={rangeMenuRef}>
@@ -259,10 +591,7 @@ export default function StrategyReportPanel() {
                   <button
                     key={option.key}
                     type="button"
-                    onClick={() => {
-                      setRangeKey(option.key)
-                      setIsRangeMenuOpen(false)
-                    }}
+                    onClick={() => applyRangeSelection(option.key)}
                     className={cn(
                       'flex w-full items-center justify-between rounded-[18px] px-3 py-3 text-left text-sm transition',
                       option.key === rangeKey
@@ -278,6 +607,77 @@ export default function StrategyReportPanel() {
                     ) : null}
                   </button>
                 ))}
+
+                <div className="my-2 border-t border-border/70" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isCustomRangeOpen) {
+                      setIsCustomRangeOpen(false)
+                      return
+                    }
+                    openCustomRangeEditor()
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between rounded-[18px] px-3 py-3 text-left text-sm transition',
+                    rangeKey === 'custom'
+                      ? 'bg-background text-foreground'
+                      : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
+                  )}
+                >
+                  <span>Custom date range...</span>
+                  {rangeKey === 'custom' ? (
+                    <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.62)] px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                      Active
+                    </span>
+                  ) : null}
+                </button>
+
+                {isCustomRangeOpen ? (
+                  <div className="mt-2 rounded-[18px] border border-border/70 bg-background/55 p-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                        From
+                        <input
+                          type="date"
+                          value={customRangeDraft.from}
+                          onChange={(event) =>
+                            setCustomRangeDraft((prev) => ({ ...prev, from: event.target.value }))
+                          }
+                          className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary/35"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                        To
+                        <input
+                          type="date"
+                          value={customRangeDraft.to}
+                          onChange={(event) =>
+                            setCustomRangeDraft((prev) => ({ ...prev, to: event.target.value }))
+                          }
+                          className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary/35"
+                        />
+                      </label>
+                    </div>
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={applyCustomRange}
+                        disabled={!customRangeDraft.from || !customRangeDraft.to}
+                        className="rounded-xl border border-primary/30 bg-primary/12 px-3 py-2 text-xs font-medium text-primary transition disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Apply custom range
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomRangeOpen(false)}
+                        className="rounded-xl border border-border/80 bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

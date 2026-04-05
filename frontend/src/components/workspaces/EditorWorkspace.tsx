@@ -1,5 +1,8 @@
 import { Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react'
+import { TerminalSquare } from 'lucide-react'
+import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
+import { useAppStore } from '../../store/appStore'
 import EditorWorkspaceToolbar from './EditorWorkspaceToolbar'
 
 const ChartPanel = lazy(() => import('../ChartPanel'))
@@ -78,6 +81,12 @@ export default function EditorWorkspace() {
     bottomHeight?: number
     consoleHeight?: number
   }>({})
+  const { logCount } = useAppStore(
+    (state) => ({
+      logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
+    }),
+    shallow
+  )
 
   const scheduleSizeUpdate = useCallback((updates: Partial<typeof pendingSizesRef.current>) => {
     pendingSizesRef.current = { ...pendingSizesRef.current, ...updates }
@@ -238,7 +247,24 @@ export default function EditorWorkspace() {
                   </Suspense>
                 </div>
               </>
-            ) : null}
+            ) : (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsConsoleVisible(true)}
+                  className="shell-panel-soft flex w-full items-center justify-between rounded-[20px] px-3 py-2 text-left transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+                  title="Show Pine console below editor"
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <TerminalSquare size={14} />
+                    Show Pine Console
+                  </span>
+                  <span className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground">
+                    {logCount} entries
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />

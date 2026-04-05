@@ -15,11 +15,11 @@ type ConsolePanelProps = {
   onHide?: () => void
 }
 
-const sourceChipClassName = {
+const sourceLineClassName = {
   compile:
-    'border-[hsl(var(--tv-blue)/0.3)] bg-[hsl(var(--tv-blue)/0.12)] text-[hsl(var(--tv-blue))]',
+    'border-l-[hsl(var(--tv-blue)/0.45)] bg-[hsl(var(--tv-blue)/0.04)]',
   runtime:
-    'border-[hsl(var(--tv-green)/0.3)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]',
+    'border-l-[hsl(var(--tv-green)/0.45)] bg-[hsl(var(--tv-green)/0.04)]',
 } as const
 
 const toneClassName = {
@@ -89,8 +89,8 @@ export default function ConsolePanel({
     : 'border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.68),transparent)] px-4 py-3'
 
   const bodyClassName = embedded
-    ? 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.42)] px-2 py-2 font-mono text-[11px]'
-    : 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.32)] px-2 py-2 font-mono text-[11px]'
+    ? 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.42)] px-2 py-2 font-mono text-[11px] select-text'
+    : 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.32)] px-2 py-2 font-mono text-[11px] select-text'
 
   return (
     <div className="flex h-full flex-col bg-transparent">
@@ -152,19 +152,15 @@ export default function ConsolePanel({
             No Pine output yet.
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)]">
             {visibleEntries.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2"
+                title={entry.source === 'compile' ? 'Compile output' : 'Runtime output'}
+                className={`border-l-2 px-3 py-1.5 ${
+                  sourceLineClassName[entry.source]
+                } ${entry.id === visibleEntries[0]?.id ? '' : 'border-t border-t-border/40'}`}
               >
-                <div className="mb-1.5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em]">
-                  <span
-                    className={`rounded-full border px-2 py-1 leading-none ${sourceChipClassName[entry.source]}`}
-                  >
-                    {entry.source}
-                  </span>
-                </div>
                 <div className={`whitespace-pre-wrap break-words leading-5 ${toneClassName[entry.tone]}`}>
                   {entry.message}
                 </div>

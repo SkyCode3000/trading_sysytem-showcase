@@ -5,7 +5,7 @@ import type {
   StrategyProperties,
 } from '../store/appStore'
 
-export type ReportRangeKey = 'chart' | '30d' | '90d' | '365d' | 'all'
+export type ReportRangeKey = 'chart' | '7d' | '30d' | '90d' | '365d' | 'all' | 'custom'
 
 type Trade = BacktestResult['trades'][number]
 type Direction = 'long' | 'short'
@@ -169,13 +169,13 @@ const safeRatio = (numerator: number, denominator: number) =>
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-const findFirstIndexAtOrAfter = (bars: OhlcvBar[], target: number) => {
+const findFirstIndexAtOrAfter = (times: number[], target: number) => {
   let lo = 0
-  let hi = bars.length - 1
-  let answer = bars.length - 1
+  let hi = times.length - 1
+  let answer = times.length - 1
   while (lo <= hi) {
     const mid = Math.floor((lo + hi) / 2)
-    if (bars[mid].time >= target) {
+    if (times[mid] >= target) {
       answer = mid
       hi = mid - 1
     } else {
@@ -185,13 +185,13 @@ const findFirstIndexAtOrAfter = (bars: OhlcvBar[], target: number) => {
   return answer
 }
 
-const findLastIndexAtOrBefore = (bars: OhlcvBar[], target: number) => {
+const findLastIndexAtOrBefore = (times: number[], target: number) => {
   let lo = 0
-  let hi = bars.length - 1
+  let hi = times.length - 1
   let answer = 0
   while (lo <= hi) {
     const mid = Math.floor((lo + hi) / 2)
-    if (bars[mid].time <= target) {
+    if (times[mid] <= target) {
       answer = mid
       lo = mid + 1
     } else {
@@ -204,23 +204,30 @@ const findLastIndexAtOrBefore = (bars: OhlcvBar[], target: number) => {
 const buildRange = (
   key: ReportRangeKey,
   bars: OhlcvBar[],
-  chartViewRange: ChartViewRange | null
+  chartViewRange: ChartViewRange | null,
+  customRange?: { from: number; to: number } | null
 ): ReportRange | null => {
   if (bars.length === 0) return null
-  const first = bars[0].time
-  const last = bars[bars.length - 1].time
+  const normalizedBarTimes = bars.map((bar) => normalizeTimeMs(bar.time) ?? bar.time)
+  const first = normalizedBarTimes[0]
+  const last = normalizedBarTimes[normalizedBarTimes.length - 1]
   let from = first
   let to = last
 
   if (key === 'chart' && chartViewRange) {
-    from = clamp(chartViewRange.from, first, last)
-    to = clamp(chartViewRange.to, first, last)
+    from = clamp(normalizeTimeMs(chartViewRange.from) ?? first, first, last)
+    to = clamp(normalizeTimeMs(chartViewRange.to) ?? last, first, last)
+  } else if (key === '7d') {
+    from = Math.max(first, last - 7 * DAY_MS)
   } else if (key === '30d') {
     from = Math.max(first, last - 30 * DAY_MS)
   } else if (key === '90d') {
     from = Math.max(first, last - 90 * DAY_MS)
   } else if (key === '365d') {
     from = Math.max(first, last - 365 * DAY_MS)
+  } else if (key === 'custom' && customRange) {
+    from = clamp(customRange.from, first, last)
+    to = clamp(customRange.to, first, last)
   }
 
   if (from > to) {
@@ -229,22 +236,26 @@ const buildRange = (
     to = swap
   }
 
-  const fromIndex = findFirstIndexAtOrAfter(bars, from)
-  const toIndex = findLastIndexAtOrBefore(bars, to)
+  const fromIndex = findFirstIndexAtOrAfter(normalizedBarTimes, from)
+  const toIndex = findLastIndexAtOrBefore(normalizedBarTimes, to)
   return {
     key,
     label:
       key === 'chart'
         ? 'Range from chart'
+        : key === '7d'
+          ? 'Last 7 days'
         : key === '30d'
           ? 'Last 30 days'
-          : key === '90d'
-            ? 'Last 90 days'
-            : key === '365d'
+        : key === '90d'
+          ? 'Last 90 days'
+          : key === '365d'
               ? 'Last 365 days'
+              : key === 'custom'
+                ? 'Custom date range'
               : 'Entire history',
-    from: bars[fromIndex]?.time ?? first,
-    to: bars[toIndex]?.time ?? last,
+    from: normalizedBarTimes[fromIndex] ?? first,
+    to: normalizedBarTimes[toIndex] ?? last,
     fromIndex,
     toIndex,
   }
@@ -451,6 +462,7 @@ export const formatRangeLabel = (range: ReportRange | null, locale = 'en-US') =>
 export const buildStrategyReportModel = ({
   bars,
   chartViewRange,
+  customRange,
   currency,
   rangeKey,
   result,
@@ -458,15 +470,17 @@ export const buildStrategyReportModel = ({
 }: {
   bars: OhlcvBar[]
   chartViewRange: ChartViewRange | null
+  customRange?: { from: number; to: number } | null
   currency: string
   rangeKey: ReportRangeKey
   result: BacktestResult | null
   strategyProperties: StrategyProperties | null
 }): StrategyReportModel => {
   const baseCapitalDefault = strategyProperties?.initialCapital ?? 0
-  const range = buildRange(rangeKey, bars, chartViewRange)
+  const range = buildRange(rangeKey, bars, chartViewRange, customRange)
   const filteredBars =
     range && bars.length > 0 ? bars.slice(range.fromIndex, range.toIndex + 1) : bars
+  const filteredBarTimes = filteredBars.map((bar) => normalizeTimeMs(bar.time) ?? bar.time)
   const alignedEquityCurve = result?.equityCurve?.length
     ? result.equityCurve.slice(0, Math.min(result.equityCurve.length, bars.length))
     : []
@@ -577,8 +591,7 @@ export const buildStrategyReportModel = ({
     filteredTrades.filter((trade) => normalizeDirection(trade.direction) === 'short')
   )
 
-  const priceTimes = filteredBars.map((bar) => bar.time)
-  const { runUps, drawdowns } = buildEpisodes(filteredEquityCurve, priceTimes)
+  const { runUps, drawdowns } = buildEpisodes(filteredEquityCurve, filteredBarTimes)
   const averageRunUpValue = mean(runUps.map((episode) => episode.value))
   const averageRunUpDuration = mean(runUps.map((episode) => episode.durationMs))
   const maxRunUpValue = runUps.length ? Math.max(...runUps.map((episode) => episode.value)) : null
@@ -587,7 +600,7 @@ export const buildStrategyReportModel = ({
 
   const intervals = filteredBars
     .slice(1)
-    .map((bar, index) => bar.time - filteredBars[index].time)
+    .map((bar, index) => (normalizeTimeMs(bar.time) ?? bar.time) - (normalizeTimeMs(filteredBars[index].time) ?? filteredBars[index].time))
     .filter((value) => value > 0)
   const typicalIntervalMs = intervals.length ? mean(intervals) ?? DAY_MS : DAY_MS
   const periodsPerYear = typicalIntervalMs > EPSILON ? (365.25 * DAY_MS) / typicalIntervalMs : 0
@@ -611,8 +624,8 @@ export const buildStrategyReportModel = ({
       ? (avgReturn / downsideStdDev) * Math.sqrt(periodsPerYear)
       : null
 
-  const firstTime = filteredBars[0]?.time ?? range?.from ?? 0
-  const lastTime = filteredBars[filteredBars.length - 1]?.time ?? range?.to ?? firstTime
+  const firstTime = filteredBarTimes[0] ?? range?.from ?? 0
+  const lastTime = filteredBarTimes[filteredBarTimes.length - 1] ?? range?.to ?? firstTime
   const durationDays = Math.max(1 / 24, (lastTime - firstTime) / DAY_MS)
   const cagrPercent =
     baseCapital > EPSILON && currentEquity !== null && currentEquity > EPSILON
@@ -657,7 +670,7 @@ export const buildStrategyReportModel = ({
       openTradeDirection,
     },
     chart: {
-      times: filteredBars.map((bar) => bar.time),
+      times: filteredBarTimes,
       equityPercent,
       buyHoldPercent: buyHoldSeries,
       drawdownPercent,
