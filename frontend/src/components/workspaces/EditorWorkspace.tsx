@@ -1,18 +1,10 @@
 import {
   FileText,
-  FolderOpen,
-  History,
-  Save,
-  Settings2,
   TerminalSquare,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react'
 import { Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react'
-import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
-import Button from '../ui/Button'
-import { useAppStore } from '../../store/appStore'
+import EditorWorkspaceToolbar from './EditorWorkspaceToolbar'
 
 const ChartPanel = lazy(() => import('../ChartPanel'))
 const ConsolePanel = lazy(() => import('../ConsolePanel'))
@@ -69,12 +61,6 @@ export default function EditorWorkspace() {
   })
   const [dockTab, setDockTab] = useState<'report' | 'console'>('report')
   const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(false)
-  const { openEditorDialog } = useAppStore(
-    (state) => ({
-      openEditorDialog: state.openEditorDialog,
-    }),
-    shallow
-  )
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
@@ -194,55 +180,13 @@ export default function EditorWorkspace() {
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="mb-3 px-1">
-          <div className="shell-panel-soft flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => openEditorDialog('load')}
-                className="min-w-[96px] justify-start"
-              >
-                <FolderOpen size={15} />
-                Open
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => openEditorDialog('save')}
-                className="min-w-[96px] justify-start"
-              >
-                <Save size={15} />
-                Save
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => openEditorDialog('history')}
-                className="min-w-[96px] justify-start"
-              >
-                <History size={15} />
-                History
-              </Button>
-              <div className="ml-1 hidden h-6 w-px bg-border/80 md:block" />
-             
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                autoCollapsedInspectorRef.current = false
-                setIsInspectorCollapsed((prev) => !prev)
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
-              title="Toggle strategy inspector (Alt+S)"
-            >
-              <Settings2 size={14} />
-              <span>{isInspectorCollapsed ? 'Show inspector' : 'Hide inspector'}</span>
-              {isInspectorCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
-            </button>
-          </div>
-        </div>
+        <EditorWorkspaceToolbar
+          isInspectorCollapsed={isInspectorCollapsed}
+          onToggleInspector={() => {
+            autoCollapsedInspectorRef.current = false
+            setIsInspectorCollapsed((prev) => !prev)
+          }}
+        />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div style={{ width: editorWidth }} className="shell-panel flex flex-col flex-shrink-0 overflow-hidden rounded-[28px]">

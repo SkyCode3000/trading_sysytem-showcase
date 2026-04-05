@@ -1,6 +1,5 @@
 import Editor, { loader } from '@monaco-editor/react'
-import { Play } from 'lucide-react'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { addHistoryEntry } from '../lib/editorHistory'
@@ -17,8 +16,6 @@ import {
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
-import StrategyCompileStatusPanel from './strategyCompile/StrategyCompileStatusPanel'
-import useStrategyCompileStatus from './strategyCompile/useStrategyCompileStatus'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
@@ -263,15 +260,12 @@ export default function EditorPanel() {
     compileDiagnostics,
     scriptMetadata,
     setError,
-    error,
     currentStrategy,
     setCurrentStrategy,
     strategies,
     setStrategies,
     activeEditorDialog,
     closeEditorDialog,
-    isLoading,
-    lastCompileKey,
   } = useAppStore(
     (state) => ({
       code: state.code,
@@ -279,15 +273,12 @@ export default function EditorPanel() {
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
       setError: state.setError,
-      error: state.error,
       currentStrategy: state.currentStrategy,
       setCurrentStrategy: state.setCurrentStrategy,
       strategies: state.strategies,
       setStrategies: state.setStrategies,
       activeEditorDialog: state.activeEditorDialog,
       closeEditorDialog: state.closeEditorDialog,
-      isLoading: state.isLoading,
-      lastCompileKey: state.lastCompileKey,
     }),
     shallow
   )
@@ -298,10 +289,6 @@ export default function EditorPanel() {
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const languageFeaturesCleanupRef = useRef<(() => void) | null>(null)
   const [strategyName, setStrategyName] = useState('')
-  const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
-  const compileStatus = useStrategyCompileStatus(
-    currentStrategy ? { id: currentStrategy.id, name: currentStrategy.name } : null
-  )
   
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -330,13 +317,6 @@ export default function EditorPanel() {
     monaco.editor.setModelMarkers(model, 'pine', markers)
   }, [compileDiagnostics])
 
-  useEffect(() => {
-    if (!isLoading && lastCompileKey) {
-      setLastCompileAt(Date.now())
-    }
-  }, [isLoading, lastCompileKey])
-
-  
   useEffect(() => {
     const element = editorContainerRef.current
     if (!element) return
@@ -400,116 +380,13 @@ export default function EditorPanel() {
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
   }, [])
 
-  const handleRunLoadedHistory = useCallback(async () => {
-    await runBacktest({ historyScope: 'loaded' })
-  }, [])
-
   useEffect(() => {
     runRef.current = handleCompileAndRun
   }, [handleCompileAndRun])
 
-  const formatCompileAge = (timestamp: number | null) => {
-    if (!timestamp) return 'Idle'
-    const diffMs = Date.now() - timestamp
-    const seconds = Math.floor(diffMs / 1000)
-    if (seconds < 30) return 'just now'
-    if (seconds < 60) return `${seconds}s ago`
-    const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m ago`
-    const hours = Math.floor(minutes / 60)
-    return `${hours}h ago`
-  }
-
-  const statusInfo = useMemo(() => {
-    if (isLoading) {
-      return {
-        label: 'Full backtest',
-        tone: 'running',
-        title: 'Full backtest on loaded history in progress',
-      }
-    }
-    if (error) {
-      return { label: 'Error', tone: 'error', title: error }
-    }
-    const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
-    const warnCount = compileDiagnostics.filter(
-      (diag) => diag.severity === 'warn' || diag.severity === 'warning'
-    ).length
-    if (errorCount > 0) {
-      return { label: `${errorCount} errors`, tone: 'error', title: 'Compilation errors' }
-    }
-    if (warnCount > 0) {
-      return { label: `${warnCount} warnings`, tone: 'warn', title: 'Compilation warnings' }
-    }
-    if (!lastCompileAt) {
-      return { label: 'Idle', tone: 'ok', title: 'Idle' }
-    }
-    return {
-      label: `Compiled ${formatCompileAge(lastCompileAt)}`,
-      tone: 'ok',
-      title: lastCompileAt ? 'Last compile' : 'Idle',
-    }
-  }, [compileDiagnostics, error, isLoading, lastCompileAt])
-
   
   return (
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-4">
-        <div className="flex flex-wrap items-center gap-2 rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] p-1.5">
-          <div
-            className={`rounded-2xl border px-3 py-2 text-[11px] font-medium ${
-              statusInfo.tone === 'running'
-                ? 'border-[hsl(var(--primary)/0.4)] text-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)]'
-                : statusInfo.tone === 'error'
-                  ? 'border-[hsl(var(--tv-red)/0.4)] text-[hsl(var(--tv-red))] bg-[hsl(var(--tv-red)/0.12)]'
-                  : statusInfo.tone === 'warn'
-                    ? 'border-[hsl(var(--tv-amber)/0.4)] text-[hsl(var(--tv-amber))] bg-[hsl(var(--tv-amber)/0.12)]'
-                    : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] bg-[hsl(var(--muted))]'
-            }`}
-            title={statusInfo.title}
-          >
-            {statusInfo.label}
-          </div>
-          <Button
-            onClick={handleCompileAndRun}
-            disabled={isLoading}
-            variant="primary"
-            size="sm"
-            className="min-h-[38px] min-w-[102px] rounded-2xl px-4"
-            title="Compile and run full backtest (Ctrl/Cmd+Enter)"
-          >
-            {isLoading ? (
-              <span className="h-3.5 w-3.5 border-2 border-foreground/40 border-t-foreground rounded-full animate-spin" />
-            ) : (
-              <Play size={14} fill="currentColor" />
-            )}
-            {isLoading ? 'Running...' : 'Compile & Run'}
-          </Button>
-          <Button
-            onClick={handleRunLoadedHistory}
-            disabled={isLoading}
-            variant="secondary"
-            size="sm"
-            className="min-h-[38px] rounded-2xl px-4"
-            title="Run full backtest on loaded history"
-          >
-            {isLoading ? 'Running...' : 'Run'}
-          </Button>
-        </div>
-      </div>
-
-      {(compileStatus.isLoading || compileStatus.error || compileStatus.status) ? (
-        <div className="border-b border-border/50 px-4 py-3">
-          <StrategyCompileStatusPanel
-            title="Saved Strategy Compile Pipeline"
-            status={compileStatus.status}
-            artifacts={compileStatus.artifacts}
-            isLoading={compileStatus.isLoading}
-            error={compileStatus.error}
-          />
-        </div>
-      ) : null}
-
       <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
         <Editor
           height="100%"
