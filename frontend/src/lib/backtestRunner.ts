@@ -409,7 +409,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       backtestEngine,
       strategySettings,
       backtestBars,
-      { include_alerts: false, include_logs: false },
+      { include_alerts: false, include_logs: true },
       { signal: runController.signal }
     )
     if (!isCurrentRun()) return false
@@ -447,6 +447,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         ? {
             netProfit: backtestRes.metrics.net_profit || 0,
             netProfitPercent: backtestRes.metrics.net_profit_percent || 0,
+            grossProfit: backtestRes.metrics.gross_profit || 0,
+            grossLoss: backtestRes.metrics.gross_loss || 0,
             totalTrades: backtestRes.metrics.total_trades || 0,
             winningTrades: backtestRes.metrics.winning_trades || 0,
             losingTrades: backtestRes.metrics.losing_trades || 0,

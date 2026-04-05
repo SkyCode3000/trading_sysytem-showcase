@@ -332,6 +332,8 @@ const mapMetrics = (metrics: MetricsResponse | null | undefined): BacktestResult
   return {
     netProfit: metrics.net_profit || 0,
     netProfitPercent: metrics.net_profit_percent || 0,
+    grossProfit: metrics.gross_profit || 0,
+    grossLoss: metrics.gross_loss || 0,
     totalTrades: metrics.total_trades || 0,
     winningTrades: metrics.winning_trades || 0,
     losingTrades: metrics.losing_trades || 0,

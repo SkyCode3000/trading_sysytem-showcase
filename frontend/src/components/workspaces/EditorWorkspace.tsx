@@ -1,7 +1,3 @@
-import {
-  FileText,
-  TerminalSquare,
-} from 'lucide-react'
 import { Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react'
 import { cn } from '../../lib/cn'
 import EditorWorkspaceToolbar from './EditorWorkspaceToolbar'
@@ -46,6 +42,11 @@ const PanelFallback = ({ label }: { label: string }) => (
   </div>
 )
 
+const getMaxBottomHeight = () => {
+  if (typeof window === 'undefined') return 520
+  return Math.max(360, window.innerHeight - 170)
+}
+
 export default function EditorWorkspace() {
   const MOBILE_INSPECTOR_BREAKPOINT = 1360
   const MOBILE_INSPECTOR_RESTORE_BREAKPOINT = 1480
@@ -56,20 +57,26 @@ export default function EditorWorkspace() {
   const [settingsWidth, setSettingsWidth] = useState(420)
   const [bottomHeight, setBottomHeight] = useState(() => {
     if (typeof window === 'undefined') return 300
-    const base = Math.round((window.innerHeight - 44) / 3.2)
-    return Math.max(220, Math.min(420, base))
+    const base = Math.round((window.innerHeight - 44) / 2.45)
+    return Math.max(240, Math.min(getMaxBottomHeight(), base))
   })
-  const [dockTab, setDockTab] = useState<'report' | 'console'>('report')
+  const [consoleHeight, setConsoleHeight] = useState(() => {
+    if (typeof window === 'undefined') return 188
+    return Math.max(140, Math.min(260, Math.round(window.innerHeight * 0.18)))
+  })
+  const [isConsoleVisible, setIsConsoleVisible] = useState(true)
   const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(false)
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
+  const isDraggingConsole = useRef(false)
   const autoCollapsedInspectorRef = useRef(false)
   const rafRef = useRef<number | null>(null)
   const pendingSizesRef = useRef<{
     editorWidth?: number
     settingsWidth?: number
     bottomHeight?: number
+    consoleHeight?: number
   }>({})
 
   const scheduleSizeUpdate = useCallback((updates: Partial<typeof pendingSizesRef.current>) => {
@@ -81,6 +88,7 @@ export default function EditorWorkspace() {
       if (pending.editorWidth !== undefined) setEditorWidth(pending.editorWidth)
       if (pending.settingsWidth !== undefined) setSettingsWidth(pending.settingsWidth)
       if (pending.bottomHeight !== undefined) setBottomHeight(pending.bottomHeight)
+      if (pending.consoleHeight !== undefined) setConsoleHeight(pending.consoleHeight)
       rafRef.current = null
     })
   }, [])
@@ -148,16 +156,27 @@ export default function EditorWorkspace() {
       }
       if (isDraggingBottom.current) {
         const newHeight = window.innerHeight - e.clientY - 28
-        scheduleSizeUpdate({ bottomHeight: Math.max(220, Math.min(460, newHeight)) })
+        scheduleSizeUpdate({
+          bottomHeight: Math.max(240, Math.min(getMaxBottomHeight(), newHeight)),
+        })
+      }
+      if (isDraggingConsole.current) {
+        const columnTop = 44 + 16 + 64
+        const availableHeight = window.innerHeight - bottomHeight - columnTop
+        const desired = availableHeight - e.clientY + columnTop - 20
+        scheduleSizeUpdate({
+          consoleHeight: Math.max(132, Math.min(280, desired)),
+        })
       }
     },
-    [scheduleSizeUpdate]
+    [bottomHeight, scheduleSizeUpdate]
   )
 
   const handleMouseUp = useCallback(() => {
     isDraggingEditor.current = false
     isDraggingSettings.current = false
     isDraggingBottom.current = false
+    isDraggingConsole.current = false
     document.removeEventListener('mousemove', handleMouseMove)
     document.removeEventListener('mouseup', handleMouseUp)
     document.body.style.cursor = ''
@@ -169,6 +188,7 @@ export default function EditorWorkspace() {
       if (type === 'editor') isDraggingEditor.current = true
       if (type === 'settings') isDraggingSettings.current = true
       if (type === 'bottom') isDraggingBottom.current = true
+      if (type === 'bottom') isDraggingConsole.current = false
       document.addEventListener('mousemove', handleMouseMove)
       document.addEventListener('mouseup', handleMouseUp)
       document.body.style.cursor = type === 'bottom' ? 'row-resize' : 'col-resize'
@@ -176,6 +196,14 @@ export default function EditorWorkspace() {
     },
     [handleMouseMove, handleMouseUp]
   )
+
+  const startConsoleDrag = useCallback(() => {
+    isDraggingConsole.current = true
+    document.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('mouseup', handleMouseUp)
+    document.body.style.cursor = 'row-resize'
+    document.body.style.userSelect = 'none'
+  }, [handleMouseMove, handleMouseUp])
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
@@ -186,13 +214,31 @@ export default function EditorWorkspace() {
             autoCollapsedInspectorRef.current = false
             setIsInspectorCollapsed((prev) => !prev)
           }}
+          isConsoleVisible={isConsoleVisible}
+          onToggleConsole={() => setIsConsoleVisible((prev) => !prev)}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div style={{ width: editorWidth }} className="shell-panel flex flex-col flex-shrink-0 overflow-hidden rounded-[28px]">
-            <Suspense fallback={<PanelFallback label="Editor" />}>
-              <EditorPanel />
-            </Suspense>
+          <div style={{ width: editorWidth }} className="flex min-w-0 flex-shrink-0 flex-col overflow-hidden">
+            <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-[28px]">
+              <Suspense fallback={<PanelFallback label="Editor" />}>
+                <EditorPanel />
+              </Suspense>
+            </div>
+
+            {isConsoleVisible ? (
+              <>
+                <ResizeHandle direction="row" onMouseDown={startConsoleDrag} />
+                <div
+                  style={{ height: consoleHeight }}
+                  className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]"
+                >
+                  <Suspense fallback={<PanelFallback label="Pine Console" />}>
+                    <ConsolePanel embedded onHide={() => setIsConsoleVisible(false)} />
+                  </Suspense>
+                </div>
+              </>
+            ) : null}
           </div>
 
           <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
@@ -224,46 +270,9 @@ export default function EditorWorkspace() {
         <ResizeHandle direction="row" onMouseDown={() => startDrag('bottom')} />
 
         <div style={{ height: bottomHeight }} className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
-          <div className="flex items-center justify-between border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-4 py-3">
-            <div className="text-sm font-medium text-foreground">Dock</div>
-            <div className="flex items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] p-1">
-              <button
-                type="button"
-                onClick={() => setDockTab('report')}
-                className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
-                  dockTab === 'report'
-                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <FileText size={14} />
-                <span>Report</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDockTab('console')}
-                className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
-                  dockTab === 'console'
-                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <TerminalSquare size={14} />
-                <span>Console</span>
-              </button>
-            </div>
-          </div>
-          <div className="h-[calc(100%-82px)] min-h-0">
-            <Suspense
-              fallback={
-                <PanelFallback
-                  label={dockTab === 'report' ? 'Report' : 'Console'}
-                />
-              }
-            >
-              {dockTab === 'report' ? <StrategyReportPanel /> : <ConsolePanel />}
-            </Suspense>
-          </div>
+          <Suspense fallback={<PanelFallback label="Strategy Report" />}>
+            <StrategyReportPanel />
+          </Suspense>
         </div>
       </div>
     </main>

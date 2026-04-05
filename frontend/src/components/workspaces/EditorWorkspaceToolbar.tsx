@@ -6,6 +6,7 @@ import {
   Play,
   Save,
   Settings2,
+  TerminalSquare,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
@@ -78,9 +79,13 @@ const toneChipClassName = (tone: 'running' | 'error' | 'warn' | 'ok' | 'muted') 
 export default function EditorWorkspaceToolbar({
   isInspectorCollapsed,
   onToggleInspector,
+  isConsoleVisible,
+  onToggleConsole,
 }: {
   isInspectorCollapsed: boolean
   onToggleInspector: () => void
+  isConsoleVisible: boolean
+  onToggleConsole: () => void
 }) {
   const {
     compileDiagnostics,
@@ -89,6 +94,7 @@ export default function EditorWorkspaceToolbar({
     openEditorDialog,
     isLoading,
     lastCompileKey,
+    logCount,
   } = useAppStore(
     (state) => ({
       compileDiagnostics: state.compileDiagnostics,
@@ -97,6 +103,7 @@ export default function EditorWorkspaceToolbar({
       openEditorDialog: state.openEditorDialog,
       isLoading: state.isLoading,
       lastCompileKey: state.lastCompileKey,
+      logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
     }),
     shallow
   )
@@ -400,6 +407,19 @@ export default function EditorWorkspaceToolbar({
             ))}
 
             <div className="mx-1 h-6 w-px shrink-0 bg-border/80" />
+
+            <button
+              type="button"
+              onClick={onToggleConsole}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+              title="Toggle Pine console"
+            >
+              <TerminalSquare size={14} />
+              <span>{isConsoleVisible ? 'Hide logs' : 'Show logs'}</span>
+              <span className="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[10px] leading-none text-muted-foreground">
+                {logCount}
+              </span>
+            </button>
 
             <button
               type="button"
