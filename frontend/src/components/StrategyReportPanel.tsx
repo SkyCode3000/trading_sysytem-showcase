@@ -587,18 +587,20 @@ export default function StrategyReportPanel() {
             <button
               type="button"
               onClick={() => setIsRangeMenuOpen((prev) => !prev)}
-              className="flex min-w-[228px] items-center justify-between gap-3 rounded-[20px] border border-border/80 bg-background/60 px-3 py-2.5 text-left transition hover:border-primary/30"
+              className="flex h-11 min-w-[228px] items-center justify-between gap-3 rounded-[20px] border border-border/80 bg-background/60 px-3 py-2.5 text-left transition hover:border-primary/30"
             >
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
                   <Calendar size={15} />
                 </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Report range</div>
-                  <div className="text-xs font-medium text-foreground">{rangeLabel}</div>
+                <div className="min-w-0 truncate whitespace-nowrap text-sm font-medium text-foreground">
+                  {rangeLabel}
                 </div>
               </div>
-              <ChevronDown size={16} className={cn('text-muted-foreground transition', isRangeMenuOpen && 'rotate-180')} />
+              <ChevronDown
+                size={16}
+                className={cn('shrink-0 text-muted-foreground transition', isRangeMenuOpen && 'rotate-180')}
+              />
             </button>
 
             {isRangeMenuOpen ? (

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
 import Select from '../ui/Select'
@@ -18,9 +18,15 @@ type DateTimePickerProps = {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  prefixLabel?: string
 }
 
-export default function DateTimePicker({ value, onChange, placeholder }: DateTimePickerProps) {
+export default function DateTimePicker({
+  value,
+  onChange,
+  placeholder,
+  prefixLabel,
+}: DateTimePickerProps) {
   const [open, setOpen] = useState(false)
   const [draftDate, setDraftDate] = useState<Date>(parseLocalDateTimeValue(value) ?? new Date())
   const [viewMonth, setViewMonth] = useState<Date>(new Date(draftDate.getFullYear(), draftDate.getMonth(), 1))
@@ -121,9 +127,35 @@ export default function DateTimePicker({ value, onChange, placeholder }: DateTim
 
   return (
     <div ref={containerRef} className="relative">
-      <button ref={triggerRef} type="button" onClick={() => setOpen((prev) => !prev)} className="flex h-9 w-full items-center justify-between gap-2 rounded border border-border bg-secondary px-3 text-sm text-left" aria-haspopup="dialog" aria-expanded={open}>
-        <span className={displayValue ? 'text-foreground' : 'text-muted-foreground'}>{displayValue || placeholder || 'Select date & time'}</span>
-        <Calendar size={16} className="text-muted-foreground" />
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex h-11 w-full items-center justify-between gap-3 rounded-[18px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-left transition hover:border-primary/30"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
+            <Calendar size={15} />
+          </span>
+          {prefixLabel ? (
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              {prefixLabel}
+            </span>
+          ) : null}
+          <span
+            className={`min-w-0 truncate whitespace-nowrap text-sm ${
+              displayValue ? 'text-foreground' : 'text-muted-foreground'
+            }`}
+          >
+            {displayValue || placeholder || 'Select date & time'}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          className={`shrink-0 text-muted-foreground transition ${open ? 'rotate-180' : ''}`}
+        />
       </button>
       {open && createPortal(
         <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl">

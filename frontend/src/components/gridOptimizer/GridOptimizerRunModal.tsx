@@ -24,6 +24,7 @@ type DateTimePickerComponent = ComponentType<{
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  prefixLabel?: string
 }>
 
 type ParamOverride = {
@@ -226,7 +227,25 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
 
               <Panel><PanelContent className="grid grid-cols-1 gap-4 lg:grid-cols-2"><div className="space-y-2"><label className="block text-sm font-semibold">Symbols</label><div className="flex items-center justify-between gap-3"><div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">{selectedSymbols.length === 0 ? <span className="text-muted-foreground">No symbols selected</span> : selectedSymbols.map((symbol) => <span key={symbol} className="rounded-full border border-border bg-secondary/60 px-2 py-1">{symbol}</span>)}</div><Button type="button" variant="secondary" size="md" className="h-9 px-3 text-sm" onClick={() => setShowSymbolModal(true)}>Select</Button></div></div><div className="space-y-2"><label className="block text-sm font-semibold">Timeframes</label><div ref={timeframeMenu.containerRef} className="relative"><button type="button" ref={timeframeMenu.triggerRef} onClick={() => timeframeMenu.setOpen((prev) => !prev)} className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"><span className="truncate">{timeframeSummary}</span><ChevronDown size={16} className="text-muted-foreground" /></button><Popover menu={timeframeMenu}><div className="flex items-center justify-between border-b border-border/70 px-3 py-2 text-[11px] text-muted-foreground"><span>{selectedTimeframes.length} selected</span><div className="flex items-center gap-2"><button type="button" onClick={() => setSelectedTimeframes(availableTimeframes)} className="text-[11px] text-foreground hover:text-primary">All</button><button type="button" onClick={() => setSelectedTimeframes([])} className="text-[11px] text-muted-foreground hover:text-foreground">Clear</button></div></div><div className="max-h-52 overflow-auto py-1">{availableTimeframes.map((timeframe) => <label key={timeframe} className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition ${selectedTimeframes.includes(timeframe) ? 'bg-[hsl(var(--surface-soft)/0.45)] text-foreground' : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'}`}><input type="checkbox" checked={selectedTimeframes.includes(timeframe)} onChange={() => toggleTimeframe(timeframe)} className="rounded border-border/70" /><div className="flex w-full items-center justify-between gap-3"><span>{formatTimeframeLabel(timeframe)}</span><span className="text-xs text-muted-foreground">{timeframe}</span></div></label>)}</div></Popover></div></div></PanelContent></Panel>
 
-              <Panel><PanelContent className="grid grid-cols-2 gap-4"><div><label className="mb-2 block text-sm font-semibold">From</label><DateTimePicker value={rangeFrom} onChange={setRangeFrom} placeholder="Select date & time" /></div><div><label className="mb-2 block text-sm font-semibold">To</label><DateTimePicker value={rangeTo} onChange={setRangeTo} placeholder="Select date & time" /></div></PanelContent></Panel>
+              <Panel>
+                <PanelContent className="space-y-3">
+                  <div className="text-sm font-semibold">Date range</div>
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <DateTimePicker
+                      value={rangeFrom}
+                      onChange={setRangeFrom}
+                      prefixLabel="From"
+                      placeholder="Start date & time"
+                    />
+                    <DateTimePicker
+                      value={rangeTo}
+                      onChange={setRangeTo}
+                      prefixLabel="To"
+                      placeholder="End date & time"
+                    />
+                  </div>
+                </PanelContent>
+              </Panel>
 
               <Panel>
                 <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3"><div><PanelTitle>Parameter grid</PanelTitle></div><button type="button" onClick={() => setShowParams((prev) => !prev)} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">{isLoadingInputs ? <Loader2 size={16} className="animate-spin" /> : showParams ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{showParams ? 'Hide' : 'Show'}</button></PanelHeader>
