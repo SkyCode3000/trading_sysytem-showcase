@@ -31,6 +31,11 @@ export const formatFrequency = (mhz: number | null | undefined) => {
   return `${mhz.toFixed(0)} MHz`
 }
 
+export const formatWatts = (watts: number | null | undefined) => {
+  if (typeof watts !== 'number' || !Number.isFinite(watts) || watts <= 0) return '—'
+  return `${watts.toFixed(watts >= 100 ? 0 : 1)} W`
+}
+
 export const formatUpdatedAgo = (timestamp: number | null | undefined, now: number) => {
   if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return 'Waiting for data'
   const deltaMs = Math.max(0, now - timestamp)

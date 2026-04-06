@@ -1,11 +1,10 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import { GridResult } from '../lib/api'
 import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
 import DeleteRunModal from './DeleteRunModal'
-import GridOptimizerDetailPanel from './gridOptimizer/GridOptimizerDetailPanel'
 import GridOptimizerEmbeddedSummary from './gridOptimizer/GridOptimizerEmbeddedSummary'
 import GridOptimizerHistoryPanel from './gridOptimizer/GridOptimizerHistoryPanel'
 import GridOptimizerResultsPanel from './gridOptimizer/GridOptimizerResultsPanel'
@@ -13,7 +12,6 @@ import GridOptimizerRunModal from './gridOptimizer/GridOptimizerRunModal'
 import DateTimePicker from './gridOptimizer/DateTimePicker'
 import useGridOptimizerController from './gridOptimizer/useGridOptimizerController'
 import useGridOptimizerSelectionMenus from './gridOptimizer/useGridOptimizerSelectionMenus'
-import StrategyCompileStatusPanel from './strategyCompile/StrategyCompileStatusPanel'
 import useStrategyCompileStatus from './strategyCompile/useStrategyCompileStatus'
 import {
   SORT_OPTIONS,
@@ -42,7 +40,6 @@ interface GridOptimizerProps {
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
-  detailPortal?: HTMLElement | null
 }
 
 export default function GridOptimizer({
@@ -53,7 +50,6 @@ export default function GridOptimizer({
   onCreateBot,
   resultsPortal,
   historyPortal,
-  detailPortal,
 }: GridOptimizerProps) {
   const {
     strategies,
@@ -158,6 +154,50 @@ export default function GridOptimizer({
   const isRunBlockedByPreflight =
     controller.preparedOptimizerOverrides.invalidReasons.length > 0 ||
     controller.optimizerSpaceEstimate.exceedsBackendLimit
+
+  const handleBacktestResult = useCallback(
+    (result: GridResult) => {
+      onSelectResult?.(result)
+    },
+    [onSelectResult]
+  )
+
+  const handleOpenResultInStudio = useCallback(
+    (result: GridResult) => {
+      const strategy = selection.selectedStrategy
+      if (!strategy) return
+      setCurrentStrategy(strategy as typeof currentStrategy)
+      setCode(strategy.code)
+      setSymbol(result.symbol)
+      setTimeframe(result.timeframe)
+      setInputValues(result.inputs)
+      onOpenStudio?.()
+    },
+    [
+      onOpenStudio,
+      selection.selectedStrategy,
+      setCode,
+      setCurrentStrategy,
+      setInputValues,
+      setSymbol,
+      setTimeframe,
+    ]
+  )
+
+  const handleCreateBotFromResult = useCallback(
+    (result: GridResult) => {
+      const strategy = selection.selectedStrategy
+      if (!strategy) return
+      setBotDraft({
+        strategyId: strategy.id,
+        symbol: result.symbol,
+        timeframe: result.timeframe,
+        inputs: result.inputs,
+      })
+      onCreateBot?.()
+    },
+    [onCreateBot, selection.selectedStrategy, setBotDraft]
+  )
 
   const runModalNode = (
     <GridOptimizerRunModal
@@ -271,28 +311,11 @@ export default function GridOptimizer({
       totalConfigs={controller.totalConfigs}
       executionTime={controller.executionTime}
       activeRunId={controller.activeRunId}
-      selectedIndex={controller.selectedIndex}
-      setSelectedIndex={controller.setSelectedIndex}
-      onSelectResult={onSelectResult}
-    />
-  )
-
-  const detailNode = (
-    <GridOptimizerDetailPanel
-      detailPortal={detailPortal}
-      selectedResult={controller.selectedResult}
-      selectedResultView={controller.selectedResultView}
-      selectedStrategy={selection.selectedStrategy}
-      onSelectResult={onSelectResult}
-      onOpenStudio={onOpenStudio}
-      onCreateBot={onCreateBot}
-      setCurrentStrategy={(strategy) => setCurrentStrategy(strategy as typeof currentStrategy)}
-      setCode={setCode}
-      setSymbol={setSymbol}
-      setTimeframe={setTimeframe}
-      setInputValues={(values) => setInputValues(values)}
-      setBotDraft={setBotDraft}
-      formatWinRate={formatWinRate}
+      activeRunRequest={controller.activeRunRequest}
+      activeRunInputSchema={controller.activeRunInputSchema}
+      onBacktestResult={handleBacktestResult}
+      onOpenResultInStudio={handleOpenResultInStudio}
+      onCreateBotFromResult={handleCreateBotFromResult}
     />
   )
 
@@ -327,7 +350,6 @@ export default function GridOptimizer({
       <>
         {runModalNode}
         {resultsNode}
-        {detailNode}
         {historyNode}
       </>
     )
@@ -335,13 +357,6 @@ export default function GridOptimizer({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <StrategyCompileStatusPanel
-        title="Strategy Compile Pipeline"
-        status={compileStatus.status}
-        artifacts={compileStatus.artifacts}
-        isLoading={compileStatus.isLoading}
-        error={compileStatus.error}
-      />
       <GridOptimizerEmbeddedSummary
         activeRunSummary={controller.activeRunSummary}
         activeRunSpeed={controller.activeRunSpeed}
@@ -363,7 +378,6 @@ export default function GridOptimizer({
         runError={controller.runError}
       />
       {resultsNode}
-      {detailNode}
       {historyNode}
       {runModalNode}
       <DeleteRunModal

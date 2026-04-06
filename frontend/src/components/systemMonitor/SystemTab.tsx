@@ -1,5 +1,5 @@
 import type { SystemMonitorInfo, SystemMonitorSample } from '../../lib/systemMonitor'
-import { formatBytes, formatFrequency, formatPercent, formatUptime } from './monitorFormatting'
+import { formatBytes, formatFrequency, formatPercent, formatUptime, formatWatts } from './monitorFormatting'
 
 type SystemTabProps = {
   info: SystemMonitorInfo | null
@@ -70,6 +70,42 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
           <InfoRow label="Channel" value="gateway websocket" />
           <InfoRow label="Collector" value="Rust + sysinfo" />
         </div>
+      </section>
+
+      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
+        <div className="section-kicker">Graphics</div>
+        {info?.gpu_status === 'unavailable' ? (
+          <div className="mt-3 rounded-2xl border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
+            {info.gpu_error || 'NVML is unavailable on this machine.'}
+          </div>
+        ) : info?.gpus.length ? (
+          <div className="mt-3 space-y-3">
+            {info.gpus.map((gpu) => {
+              const latestGpu = latest?.gpus.find((item) => item.id === gpu.id)
+              const gpuLoadLabel = latestGpu?.utilization_percent != null
+                ? formatPercent(latestGpu.utilization_percent)
+                : '—'
+              return (
+                <div key={gpu.id} className="rounded-2xl border border-border/40 bg-background/25 px-3 py-3">
+                  <div className="text-sm font-semibold text-foreground">{gpu.name}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">{gpu.uuid || `GPU ${gpu.id}`}</div>
+                  <div className="mt-3 rounded-2xl border border-border/30 bg-background/20 px-3 py-1">
+                    <InfoRow label="Current load" value={gpuLoadLabel} />
+                    <InfoRow label="Temperature" value={latestGpu?.temperature_c != null ? `${latestGpu.temperature_c}°C` : '—'} />
+                    <InfoRow label="Power" value={formatWatts(latestGpu?.power_watts)} />
+                    <InfoRow label="Power limit" value={formatWatts(latestGpu?.power_limit_watts ?? gpu.power_limit_watts)} />
+                    <InfoRow label="VRAM total" value={formatBytes(gpu.memory_total_bytes)} />
+                    <InfoRow label="VRAM used" value={formatBytes(latestGpu?.memory_used_bytes)} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="mt-3 rounded-2xl border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-4 py-4 text-sm text-muted-foreground">
+            No NVIDIA GPUs were detected by the backend monitor.
+          </div>
+        )}
       </section>
     </div>
   )

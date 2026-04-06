@@ -3,6 +3,26 @@ export type SystemMonitorCpuCore = {
   usage_percent: number
 }
 
+export type SystemMonitorGpuInfo = {
+  id: number
+  name: string
+  uuid?: string | null
+  memory_total_bytes?: number | null
+  power_limit_watts?: number | null
+}
+
+export type SystemMonitorGpuSample = {
+  id: number
+  utilization_percent?: number | null
+  memory_utilization_percent?: number | null
+  memory_used_bytes?: number | null
+  memory_total_bytes?: number | null
+  temperature_c?: number | null
+  power_watts?: number | null
+  power_limit_watts?: number | null
+  fan_speed_percent?: number | null
+}
+
 export type SystemMonitorSample = {
   timestamp: number
   uptime_secs: number
@@ -12,6 +32,7 @@ export type SystemMonitorSample = {
   memory_available_bytes: number
   memory_usage_percent: number
   per_core: SystemMonitorCpuCore[]
+  gpus: SystemMonitorGpuSample[]
 }
 
 export type SystemMonitorInfo = {
@@ -25,6 +46,10 @@ export type SystemMonitorInfo = {
   logical_core_count: number
   physical_core_count?: number | null
   total_memory_bytes: number
+  gpu_backend?: string | null
+  gpu_status: string
+  gpu_error?: string | null
+  gpus: SystemMonitorGpuInfo[]
 }
 
 export type SystemMonitorSnapshot = {

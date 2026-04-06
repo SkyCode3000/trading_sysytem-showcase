@@ -488,6 +488,14 @@ export const buildStrategyReportModel = ({
     range && alignedEquityCurve.length > 0
       ? alignedEquityCurve.slice(range.fromIndex, Math.min(range.toIndex + 1, alignedEquityCurve.length))
       : alignedEquityCurve
+  const chartPointCount =
+    filteredEquityCurve.length > 0
+      ? Math.min(filteredBarTimes.length, filteredEquityCurve.length)
+      : filteredBarTimes.length
+  const chartBars =
+    chartPointCount > 0 ? filteredBars.slice(0, chartPointCount) : filteredBars
+  const chartTimes =
+    chartPointCount > 0 ? filteredBarTimes.slice(0, chartPointCount) : filteredBarTimes
 
   const trades = result?.trades ?? []
   const filteredTrades = trades.filter((trade) => {
@@ -557,18 +565,18 @@ export const buildStrategyReportModel = ({
     : null
   const openTradesCount = Math.abs(openPnl) > EPSILON ? 1 : 0
 
-  const buyHoldSeries = filteredBars.map((bar) => {
-    if (filteredBars.length < 2 || filteredBars[0].close <= EPSILON) return 0
-    return ((bar.close - filteredBars[0].close) / filteredBars[0].close) * 100
+  const buyHoldSeries = chartBars.map((bar) => {
+    if (chartBars.length < 2 || chartBars[0].close <= EPSILON) return 0
+    return ((bar.close - chartBars[0].close) / chartBars[0].close) * 100
   })
 
   const buyHoldMax =
-    filteredBars.length > 0 && filteredBars[0].close > EPSILON
-      ? Math.max(...filteredBars.map((bar) => ((bar.high - filteredBars[0].close) / filteredBars[0].close) * 100))
+    chartBars.length > 0 && chartBars[0].close > EPSILON
+      ? Math.max(...chartBars.map((bar) => ((bar.high - chartBars[0].close) / chartBars[0].close) * 100))
       : null
   const buyHoldMin =
-    filteredBars.length > 0 && filteredBars[0].close > EPSILON
-      ? Math.min(...filteredBars.map((bar) => ((bar.low - filteredBars[0].close) / filteredBars[0].close) * 100))
+    chartBars.length > 0 && chartBars[0].close > EPSILON
+      ? Math.min(...chartBars.map((bar) => ((bar.low - chartBars[0].close) / chartBars[0].close) * 100))
       : null
   const strategyMax = equityPercent.length ? Math.max(...equityPercent) : null
   const strategyMin = equityPercent.length ? Math.min(...equityPercent) : null
@@ -591,7 +599,7 @@ export const buildStrategyReportModel = ({
     filteredTrades.filter((trade) => normalizeDirection(trade.direction) === 'short')
   )
 
-  const { runUps, drawdowns } = buildEpisodes(filteredEquityCurve, filteredBarTimes)
+  const { runUps, drawdowns } = buildEpisodes(filteredEquityCurve, chartTimes)
   const averageRunUpValue = mean(runUps.map((episode) => episode.value))
   const averageRunUpDuration = mean(runUps.map((episode) => episode.durationMs))
   const maxRunUpValue = runUps.length ? Math.max(...runUps.map((episode) => episode.value)) : null
@@ -624,8 +632,8 @@ export const buildStrategyReportModel = ({
       ? (avgReturn / downsideStdDev) * Math.sqrt(periodsPerYear)
       : null
 
-  const firstTime = filteredBarTimes[0] ?? range?.from ?? 0
-  const lastTime = filteredBarTimes[filteredBarTimes.length - 1] ?? range?.to ?? firstTime
+  const firstTime = chartTimes[0] ?? range?.from ?? 0
+  const lastTime = chartTimes[chartTimes.length - 1] ?? range?.to ?? firstTime
   const durationDays = Math.max(1 / 24, (lastTime - firstTime) / DAY_MS)
   const cagrPercent =
     baseCapital > EPSILON && currentEquity !== null && currentEquity > EPSILON
@@ -670,7 +678,7 @@ export const buildStrategyReportModel = ({
       openTradeDirection,
     },
     chart: {
-      times: filteredBarTimes,
+      times: chartTimes,
       equityPercent,
       buyHoldPercent: buyHoldSeries,
       drawdownPercent,
