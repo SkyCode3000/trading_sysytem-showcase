@@ -285,6 +285,14 @@ export const createDefaultOverride = (input: InputSchemaItem): ParamOverride => 
   return { kind: 'readonly', enabled: false }
 }
 
+export const buildDefaultParamOverrides = (inputSchema: InputSchemaItem[]) => {
+  const overrides: Record<string, ParamOverride> = {}
+  for (const input of inputSchema) {
+    overrides[input.id] = createDefaultOverride(input)
+  }
+  return overrides
+}
+
 export const estimateNumericCount = (input: NumericParamOverride) => {
   if (!Number.isFinite(input.min) || !Number.isFinite(input.max) || !Number.isFinite(input.step)) return 0
   if (input.step <= 0 || input.max < input.min) return 0

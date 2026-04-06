@@ -2,9 +2,16 @@
 
 use std::time::Duration;
 
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx::{
+    migrate::{AppliedMigration, Migrate, Migrator},
+    postgres::PgPoolOptions,
+    PgPool,
+};
+use tracing::info;
 
 use crate::config::{DatabaseConfig, PartitionConfig};
+
+static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 #[derive(Clone)]
 pub struct Database {
@@ -20,7 +27,14 @@ impl Database {
             .connect(&config.url)
             .await?;
 
-        sqlx::migrate!("./migrations").run(&pool).await?;
+        let mut conn = pool.acquire().await?;
+        (&mut *conn).ensure_migrations_table().await?;
+        let before = (&mut *conn).list_applied_migrations().await?;
+
+        MIGRATOR.run_direct(&mut *conn).await?;
+
+        let after = (&mut *conn).list_applied_migrations().await?;
+        log_migration_report(&before, &after);
 
         Ok(Self { pool })
     }
@@ -43,5 +57,39 @@ impl Database {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+}
+
+fn log_migration_report(before: &[AppliedMigration], after: &[AppliedMigration]) {
+    let after_versions = after
+        .iter()
+        .map(|migration| migration.version)
+        .collect::<std::collections::HashSet<_>>();
+    let before_versions = before
+        .iter()
+        .map(|migration| migration.version)
+        .collect::<std::collections::HashSet<_>>();
+
+    let applied_now = MIGRATOR
+        .iter()
+        .filter(|migration| after_versions.contains(&migration.version))
+        .filter(|migration| !before_versions.contains(&migration.version))
+        .map(|migration| format!("{} {}", migration.version, migration.description))
+        .collect::<Vec<_>>();
+
+    if applied_now.is_empty() {
+        info!(
+            applied_total = after.len(),
+            available_total = MIGRATOR.iter().count(),
+            "Database schema is up to date; no new migrations were applied"
+        );
+    } else {
+        info!(
+            applied_total = after.len(),
+            available_total = MIGRATOR.iter().count(),
+            newly_applied = applied_now.len(),
+            migrations = %applied_now.join(", "),
+            "Applied database migrations"
+        );
     }
 }

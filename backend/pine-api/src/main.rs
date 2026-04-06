@@ -207,6 +207,15 @@ async fn main() -> anyhow::Result<()> {
             get(handlers::download_strategy_artifact),
         )
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
+        .route(
+            "/v1/optimizer/presets",
+            get(handlers::optimizer_list_presets).post(handlers::optimizer_create_preset),
+        )
+        .route(
+            "/v1/optimizer/presets/:id",
+            axum::routing::patch(handlers::optimizer_update_preset)
+                .delete(handlers::optimizer_delete_preset),
+        )
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(
             "/v1/optimizer/runs/:id",

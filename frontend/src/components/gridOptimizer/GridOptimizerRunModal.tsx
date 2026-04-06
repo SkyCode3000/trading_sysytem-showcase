@@ -1,17 +1,19 @@
 import { createPortal } from 'react-dom'
 import type { ComponentType, Dispatch, SetStateAction } from 'react'
-import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
+import type { InputSchemaItem, OptimizerExecutionMode, OptimizerGridPreset } from '../../lib/api'
 import { ChevronDown, ChevronUp, Loader2, X, Zap } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
+import Input from '../ui/Input'
+import Select from '../ui/Select'
 import { NumericInput } from '../settings/SettingsControls'
 import { resolveInputParamType } from '../../lib/pineInputs'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
 import SymbolSearchModal from '../SymbolSearchModal'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import type { OptimizerSelectOption, ParamOverride } from './types'
 
-type OptimizerSelectOption = string | number | boolean
 type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
 
 type FloatingMenuState = {
@@ -29,15 +31,6 @@ type DateTimePickerComponent = ComponentType<{
   placeholder?: string
   prefixLabel?: string
 }>
-
-type ParamOverride = {
-  enabled: boolean
-  kind: 'numeric' | 'select' | 'readonly'
-  min?: number
-  max?: number
-  step?: number
-  options?: OptimizerSelectOption[]
-}
 
 interface GridOptimizerRunModalProps {
   open: boolean
@@ -81,6 +74,18 @@ interface GridOptimizerRunModalProps {
   isLoadingInputs: boolean
   inputSchema: InputSchemaItem[]
   paramOverrides: Record<string, ParamOverride>
+  presets: OptimizerGridPreset[]
+  selectedPresetId: string | null
+  presetName: string
+  setPresetName: Dispatch<SetStateAction<string>>
+  isLoadingPresets: boolean
+  isSavingPreset: boolean
+  isDeletingPreset: boolean
+  presetError: string | null
+  handleSelectPreset: (presetId: string | null) => void
+  handleStartNewGrid: () => void
+  handleSavePreset: (mode: 'update' | 'create') => Promise<void>
+  handleDeletePreset: () => Promise<void>
   setParamEnabled: (inputId: string, enabled: boolean) => void
   updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
@@ -195,7 +200,9 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     symbolDraft, handleSelectAllSymbols, handleClearSymbols, toggleDraftSymbol, handleConfirmSymbols,
     selectedTimeframes, availableTimeframes, setSelectedTimeframes, toggleTimeframe,
     rangeFrom, setRangeFrom, rangeTo, setRangeTo, showParams, setShowParams, isLoadingInputs, inputSchema,
-    paramOverrides, setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
+    paramOverrides, presets, selectedPresetId, presetName, setPresetName, isLoadingPresets, isSavingPreset,
+    isDeletingPreset, presetError, handleSelectPreset, handleStartNewGrid, handleSavePreset, handleDeletePreset,
+    setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
     gpuModeStatus, topK, setTopK, sortBy, setSortBy, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
     handleCancel, error, runError, strategyMenu,
     modeMenu, sortMenu, DateTimePicker, formatPresetCount, buildSelectOptions,
@@ -461,6 +468,86 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     </div>
   )
 
+  const presetToolbar = (
+    <div className="space-y-3 border-t border-border/70 px-4 py-3">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] xl:items-end">
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Saved grid
+          </label>
+          <Select
+            value={selectedPresetId ?? ''}
+            onChange={(event) => handleSelectPreset(event.target.value || null)}
+            disabled={isLoadingInputs || isLoadingPresets || inputSchema.length === 0}
+            className="h-10"
+            aria-label="Saved parameter grid"
+          >
+            <option value="">Current grid</option>
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Preset name
+          </label>
+          <Input
+            value={presetName}
+            onChange={(event) => setPresetName(event.target.value)}
+            placeholder="Grid name"
+            disabled={isLoadingInputs || inputSchema.length === 0}
+            className="h-10"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleStartNewGrid}
+            disabled={isLoadingInputs || inputSchema.length === 0}
+          >
+            New
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleSavePreset(selectedPresetId ? 'update' : 'create')}
+            disabled={isLoadingInputs || inputSchema.length === 0 || isSavingPreset}
+          >
+            {isSavingPreset ? 'Saving...' : selectedPresetId ? 'Save' : 'Save as new'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleSavePreset('create')}
+            disabled={isLoadingInputs || inputSchema.length === 0 || isSavingPreset}
+          >
+            Save copy
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => void handleDeletePreset()}
+            disabled={!selectedPresetId || isDeletingPreset}
+          >
+            {isDeletingPreset ? 'Deleting...' : 'Delete'}
+          </Button>
+        </div>
+      </div>
+
+      {presetError ? (
+        <div className="rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+          {presetError}
+        </div>
+      ) : null}
+    </div>
+  )
+
   const body = (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6" onClick={onClose}>
@@ -625,7 +712,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 </Panel>
               </div>
 
-              <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
+                <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
                 <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3">
                   <div>
                     <PanelTitle>Parameter grid</PanelTitle>
@@ -645,6 +732,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                     {showParams ? 'Hide' : 'Show'}
                   </button>
                 </PanelHeader>
+                {presetToolbar}
                 {showParams ? (
                   <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3">
                     <div className="space-y-2">

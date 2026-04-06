@@ -36,6 +36,7 @@ use crate::paths::server_data_dir;
 use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
+use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
 use crate::repositories::user_repo::UserRepository;
@@ -174,6 +175,8 @@ struct AppStateInner {
     db: Database,
     /// Strategy repository
     strategy_repo: StrategyRepository,
+    /// Optimizer parameter-grid preset repository
+    optimizer_grid_preset_repo: OptimizerGridPresetRepository,
     /// Compiled IR repository
     compiled_ir_repo: CompiledIrRepository,
     /// Bot manager
@@ -207,6 +210,7 @@ impl AppState {
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();
         let strategy_repo = StrategyRepository::new(pool.clone());
+        let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
         let user_repo = UserRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
@@ -255,6 +259,7 @@ impl AppState {
                 session_repo,
                 db,
                 strategy_repo,
+                optimizer_grid_preset_repo,
                 compiled_ir_repo,
                 bot_manager: BotManager::default(),
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
@@ -582,6 +587,11 @@ impl AppState {
     /// Get strategy repository
     pub fn strategy_repo(&self) -> &StrategyRepository {
         &self.inner.strategy_repo
+    }
+
+    /// Optimizer preset repository
+    pub fn optimizer_grid_preset_repo(&self) -> &OptimizerGridPresetRepository {
+        &self.inner.optimizer_grid_preset_repo
     }
 
     /// Compiled IR repository

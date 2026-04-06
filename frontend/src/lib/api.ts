@@ -1196,6 +1196,37 @@ export const api = {
     return res.data
   },
 
+  async optimizerListPresets(strategyId: string): Promise<OptimizerGridPresetListResponse> {
+    const res = await client.get<OptimizerGridPresetListResponse>(
+      `/v1/optimizer/presets?strategy_id=${encodeURIComponent(strategyId)}`
+    )
+    return res.data
+  },
+
+  async optimizerCreatePreset(request: {
+    strategy_id: string
+    name: string
+    param_overrides: Record<string, OptimizerGridPresetParamOverride>
+  }): Promise<OptimizerGridPreset> {
+    const res = await client.post<OptimizerGridPreset>('/v1/optimizer/presets', request)
+    return res.data
+  },
+
+  async optimizerUpdatePreset(
+    id: string,
+    request: {
+      name: string
+      param_overrides: Record<string, OptimizerGridPresetParamOverride>
+    }
+  ): Promise<OptimizerGridPreset> {
+    const res = await client.patch<OptimizerGridPreset>(`/v1/optimizer/presets/${id}`, request)
+    return res.data
+  },
+
+  async optimizerDeletePreset(id: string): Promise<void> {
+    await client.delete(`/v1/optimizer/presets/${id}`)
+  },
+
   async optimizerList(limit = 50): Promise<OptimizerRunsResponse> {
     const res = await client.get<OptimizerRunsResponse>(`/v1/optimizer/runs?limit=${limit}`)
     return res.data
@@ -1389,6 +1420,11 @@ export type ParamRangeOverride =
   | { min: number; max: number; step: number }
   | { options: unknown[] }
 
+export type OptimizerGridPresetParamOverride =
+  | { enabled: boolean; kind: 'numeric'; min: number; max: number; step: number }
+  | { enabled: boolean; kind: 'select'; options: Array<string | number | boolean> }
+  | { enabled: boolean; kind: 'readonly' }
+
 export interface GridOptimizeResponse {
   total_configs: number
   execution_time_ms: number
@@ -1468,6 +1504,19 @@ export interface OptimizerRunDetailResponse {
   started_at?: number | null
   finished_at?: number | null
   error?: string | null
+}
+
+export interface OptimizerGridPreset {
+  id: string
+  strategy_id: string
+  name: string
+  param_overrides: Record<string, OptimizerGridPresetParamOverride>
+  created_at: number
+  updated_at: number
+}
+
+export interface OptimizerGridPresetListResponse {
+  presets: OptimizerGridPreset[]
 }
 
 export interface InputSchemaItem {

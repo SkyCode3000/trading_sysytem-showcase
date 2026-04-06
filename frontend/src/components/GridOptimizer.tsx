@@ -11,6 +11,7 @@ import GridOptimizerResultsPanel from './gridOptimizer/GridOptimizerResultsPanel
 import GridOptimizerRunModal from './gridOptimizer/GridOptimizerRunModal'
 import DateTimePicker from './gridOptimizer/DateTimePicker'
 import useGridOptimizerController from './gridOptimizer/useGridOptimizerController'
+import useGridOptimizerPresets from './gridOptimizer/useGridOptimizerPresets'
 import useGridOptimizerSelectionMenus from './gridOptimizer/useGridOptimizerSelectionMenus'
 import useStrategyCompileStatus from './strategyCompile/useStrategyCompileStatus'
 import {
@@ -108,6 +109,13 @@ export default function GridOptimizer({
     strategyCompileStatus: compileStatus.status,
     isStrategyCompileLoading: compileStatus.isLoading,
     strategyCompileError: compileStatus.error,
+  })
+  const presets = useGridOptimizerPresets({
+    selectedStrategy: selection.selectedStrategy,
+    inputSchema: controller.inputSchema,
+    paramOverrides: controller.paramOverrides,
+    replaceParamOverrides: controller.replaceParamOverrides,
+    resetParamOverrides: controller.resetParamOverrides,
   })
 
   useEffect(() => {
@@ -257,6 +265,18 @@ export default function GridOptimizer({
       isLoadingInputs={controller.isLoadingInputs}
       inputSchema={controller.inputSchema}
       paramOverrides={controller.paramOverrides}
+      presets={presets.presets}
+      selectedPresetId={presets.selectedPresetId}
+      presetName={presets.presetName}
+      setPresetName={presets.setPresetName}
+      isLoadingPresets={presets.isLoadingPresets}
+      isSavingPreset={presets.isSavingPreset}
+      isDeletingPreset={presets.isDeletingPreset}
+      presetError={presets.presetError}
+      handleSelectPreset={presets.handleSelectPreset}
+      handleStartNewGrid={presets.handleStartNewGrid}
+      handleSavePreset={presets.handleSavePreset}
+      handleDeletePreset={presets.handleDeletePreset}
       setParamEnabled={controller.setParamEnabled}
       updateNumericOverride={controller.updateNumericOverride}
       toggleSelectOption={controller.toggleSelectOption}

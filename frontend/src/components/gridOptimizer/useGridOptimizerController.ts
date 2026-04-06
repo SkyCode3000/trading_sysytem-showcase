@@ -17,7 +17,7 @@ import {
   buildGpuModeStatus,
   buildOptimizerOverrides,
   buildOptimizerSpaceEstimate,
-  createDefaultOverride,
+  buildDefaultParamOverrides,
   formatPresetCount,
   parseDateInput,
   toLocalDateInput,
@@ -294,9 +294,7 @@ export default function useGridOptimizerController({
     try {
       const response = await api.extractInputs(selectedStrategy.code)
       setInputSchema(response.inputs)
-      const newOverrides: Record<string, ParamOverride> = {}
-      for (const input of response.inputs) newOverrides[input.id] = createDefaultOverride(input)
-      setParamOverrides(newOverrides)
+      setParamOverrides(buildDefaultParamOverrides(response.inputs))
       if (!response.is_strategy) {
         setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
       }
@@ -450,6 +448,14 @@ export default function useGridOptimizerController({
     })
   }, [])
 
+  const replaceParamOverrides = useCallback((next: Record<string, ParamOverride>) => {
+    setParamOverrides(next)
+  }, [])
+
+  const resetParamOverrides = useCallback(() => {
+    setParamOverrides(buildDefaultParamOverrides(inputSchema))
+  }, [inputSchema])
+
   const handleRun = useCallback(async () => {
     if (!selectedStrategy) return setError('Select a saved strategy to run optimization')
     if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) return setError('Select at least one symbol and timeframe')
@@ -598,6 +604,8 @@ export default function useGridOptimizerController({
     updateNumericOverride,
     setParamEnabled,
     toggleSelectOption,
+    replaceParamOverrides,
+    resetParamOverrides,
     prepareNewRun,
     handleRun,
     handleCancel,
