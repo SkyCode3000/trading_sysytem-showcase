@@ -1,4 +1,5 @@
-import { Loader2, X } from 'lucide-react'
+import { Loader2, Search, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import type { InputSchemaItem, StrategyResponse } from '../lib/api'
 import {
   colorValueToHex,
@@ -16,7 +17,7 @@ import Modal from './ui/Modal'
 import Select from './ui/Select'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 import { NumericInput } from './settings/SettingsControls'
-import TimeframeSelector from './TimeframeSelector'
+import SymbolSearchModal from './SymbolSearchModal'
 
 type CreateBotModalProps = {
   open: boolean
@@ -67,17 +68,27 @@ export default function CreateBotModal({
   updateInputValue,
   availableInputTimeframes,
 }: CreateBotModalProps) {
+  const [showSymbolModal, setShowSymbolModal] = useState(false)
+  const timeframeOptions = useMemo(
+    () =>
+      availableInputTimeframes.length > 0
+        ? availableInputTimeframes
+        : ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M'],
+    [availableInputTimeframes]
+  )
+
   return (
-    <Modal
-      open={open}
-      onClose={() => {
-        if (isCreating) return
-        onClose()
-      }}
-      ariaLabel="Create bot"
-      panelClassName="w-[920px] max-w-[95vw] overflow-hidden p-0"
-    >
-      <div className="flex max-h-[90vh] flex-col">
+    <>
+      <Modal
+        open={open}
+        onClose={() => {
+          if (isCreating) return
+          onClose()
+        }}
+        ariaLabel="Create bot"
+        panelClassName="w-[920px] max-w-[95vw] overflow-hidden p-0"
+      >
+        <div className="flex max-h-[90vh] flex-col">
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-4">
           <div className="text-base font-semibold text-foreground">Create Bot</div>
           <IconButton
@@ -124,28 +135,35 @@ export default function CreateBotModal({
                 <PanelContent className="space-y-3">
                   <div>
                     <label className="text-xs text-muted-foreground">Symbol</label>
-                    <Select
-                      value={symbol}
-                      onChange={(event) => setSymbol(event.target.value)}
-                      className="mt-1 w-full px-2 py-1 text-sm"
+                    <button
+                      type="button"
+                      onClick={() => setShowSymbolModal(true)}
+                      className="mt-1 flex h-11 w-full items-center justify-between rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
                     >
-                      {symbols.length === 0 ? (
-                        <option value="" disabled>
-                          No symbols available
-                        </option>
-                      ) : (
-                        symbols.map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))
-                      )}
-                    </Select>
+                      <span>{symbol}</span>
+                      <Search size={14} className="text-muted-foreground" />
+                    </button>
                   </div>
                   <div>
                     <label className="text-xs text-muted-foreground">Timeframe</label>
-                    <div className="mt-1">
-                      <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {timeframeOptions.map((option) => {
+                        const selected = timeframe === option
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => setTimeframe(option)}
+                            className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                              selected
+                                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                 </PanelContent>
@@ -452,7 +470,18 @@ export default function CreateBotModal({
             </Button>
           </div>
         </div>
-      </div>
-    </Modal>
+        </div>
+      </Modal>
+      <SymbolSearchModal
+        open={open && showSymbolModal}
+        symbols={symbols}
+        activeSymbol={symbol}
+        onSelect={(nextSymbol) => {
+          setSymbol(nextSymbol)
+          setShowSymbolModal(false)
+        }}
+        onClose={() => setShowSymbolModal(false)}
+      />
+    </>
   )
 }

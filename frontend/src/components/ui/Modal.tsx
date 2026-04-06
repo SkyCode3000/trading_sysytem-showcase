@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
 
 type ModalProps = {
@@ -36,7 +37,7 @@ export default function Modal({
 
   if (!open) return null
 
-  return (
+  const modalNode = (
     <div
       className={cn(
         'fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.6)]',
@@ -59,4 +60,10 @@ export default function Modal({
       </div>
     </div>
   )
+
+  if (typeof document === 'undefined') {
+    return modalNode
+  }
+
+  return createPortal(modalNode, document.body)
 }

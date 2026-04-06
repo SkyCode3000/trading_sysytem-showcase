@@ -1,13 +1,12 @@
 import { createPortal } from 'react-dom'
 import type { ComponentType, Dispatch, SetStateAction } from 'react'
 import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
-import { ChevronDown, ChevronUp, Loader2, Search, X, Zap } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2, X, Zap } from 'lucide-react'
 import Button from '../ui/Button'
-import IconButton from '../ui/IconButton'
 import { NumericInput } from '../settings/SettingsControls'
 import { resolveInputParamType } from '../../lib/pineInputs'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
-import Modal from '../ui/Modal'
+import SymbolSearchModal from '../SymbolSearchModal'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
 type OptimizerSelectOption = string | number | boolean
@@ -62,10 +61,7 @@ interface GridOptimizerRunModalProps {
   availableSymbols: string[]
   showSymbolModal: boolean
   setShowSymbolModal: Dispatch<SetStateAction<boolean>>
-  symbolQuery: string
-  setSymbolQuery: Dispatch<SetStateAction<string>>
   symbolDraft: string[]
-  filteredSymbols: string[]
   handleSelectAllSymbols: () => void
   handleClearSymbols: () => void
   toggleDraftSymbol: (symbol: string) => void
@@ -142,8 +138,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
   const {
     open, onClose, strategies, selectedStrategyId, selectedStrategy, setSelectedStrategyId,
     scopeSummaryRows, optimizerSpaceEstimate, optimizerSpaceTopContributors, preparedOptimizerOverrides,
-    selectedSymbols, availableSymbols, showSymbolModal, setShowSymbolModal, symbolQuery, setSymbolQuery,
-    symbolDraft, filteredSymbols, handleSelectAllSymbols, handleClearSymbols, toggleDraftSymbol, handleConfirmSymbols,
+    selectedSymbols, availableSymbols, showSymbolModal, setShowSymbolModal,
+    symbolDraft, handleSelectAllSymbols, handleClearSymbols, toggleDraftSymbol, handleConfirmSymbols,
     selectedTimeframes, availableTimeframes, setSelectedTimeframes, toggleTimeframe,
     rangeFrom, setRangeFrom, rangeTo, setRangeTo, showParams, setShowParams, isLoadingInputs, inputSchema,
     paramOverrides, setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
@@ -567,10 +563,18 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
           </Panel>
         </div>
       </div>
-
-      <Modal open={showSymbolModal} onClose={() => setShowSymbolModal(false)} ariaLabel="Select pairs" panelClassName="h-[620px] w-[760px] max-w-[95vw] overflow-hidden p-0">
-        <div className="flex h-full flex-col"><div className="flex items-center justify-between border-b border-[hsl(var(--panel-border))] px-5 py-4"><div className="text-sm font-semibold text-foreground">Select Pairs ({symbolDraft.length} selected)</div><IconButton icon={<X size={18} />} onClick={() => setShowSymbolModal(false)} title="Close" /></div><div className="px-5 py-3"><div className="flex items-center gap-2 rounded-md border border-border bg-background/70 px-3 py-2"><Search size={16} className="text-muted-foreground" /><input type="text" value={symbolQuery} onChange={(event) => setSymbolQuery(event.target.value)} placeholder="Search symbol" className="w-full bg-transparent text-sm text-foreground outline-none" /></div></div><div className="flex items-center justify-between px-5 pb-2 text-xs text-muted-foreground"><span>{filteredSymbols.length} shown of {availableSymbols.length}</span><div className="flex items-center gap-3"><button type="button" onClick={handleSelectAllSymbols} className="text-foreground hover:text-primary">Select all</button><button type="button" onClick={handleClearSymbols} className="text-muted-foreground hover:text-foreground">Clear</button></div></div><div className="min-h-0 flex-1 px-5 pb-4"><div className="h-full overflow-hidden rounded-md border border-border bg-background/40"><div className="sticky top-0 z-10 grid grid-cols-[36px_1fr] items-center gap-2 border-b border-border bg-[hsl(var(--panel-bg))] px-3 py-2 text-[11px] uppercase tracking-wide text-muted-foreground"><span /><span>Symbol</span></div><div className="max-h-full overflow-auto">{filteredSymbols.length === 0 ? <div className="px-3 py-4 text-sm text-muted-foreground">No matches.</div> : filteredSymbols.map((symbol) => <label key={symbol} className={`grid cursor-pointer grid-cols-[36px_1fr] items-center gap-2 border-b border-border/50 px-3 py-2 text-sm last:border-b-0 ${symbolDraft.includes(symbol) ? 'bg-secondary/60' : 'hover:bg-secondary/40'}`}><input type="checkbox" checked={symbolDraft.includes(symbol)} onChange={() => toggleDraftSymbol(symbol)} className="rounded" /><span>{symbol}</span></label>)}</div></div></div><div className="flex items-center justify-between border-t border-border px-5 py-4"><div className="text-xs text-muted-foreground">{symbolDraft.length} selected</div><div className="flex items-center gap-2"><Button variant="secondary" size="sm" onClick={() => setShowSymbolModal(false)}>Cancel</Button><Button variant="primary" size="sm" onClick={handleConfirmSymbols}>Confirm</Button></div></div></div>
-      </Modal>
+      <SymbolSearchModal
+        mode="multiple"
+        open={showSymbolModal}
+        symbols={availableSymbols}
+        selectedSymbols={symbolDraft}
+        onToggle={toggleDraftSymbol}
+        onConfirm={handleConfirmSymbols}
+        onClose={() => setShowSymbolModal(false)}
+        onSelectAll={handleSelectAllSymbols}
+        onClear={handleClearSymbols}
+        title={`Select Pairs (${symbolDraft.length} selected)`}
+      />
     </>
   )
 

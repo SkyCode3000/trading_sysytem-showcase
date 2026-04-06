@@ -1,5 +1,5 @@
 import type { MutableRefObject, SetStateAction } from 'react'
-import { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import type { OptimizerExecutionMode } from '../../lib/api'
 import {
   loadSymbols,
@@ -55,7 +55,6 @@ export default function useGridOptimizerSelectionMenus({
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([DEFAULT_SYMBOLS[0] ?? 'BTCUSDT'])
   const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>([DEFAULT_TIMEFRAMES[3] ?? DEFAULT_TIMEFRAMES[0] ?? '1h'])
   const [showSymbolModal, setShowSymbolModal] = useState(false)
-  const [symbolQuery, setSymbolQuery] = useState('')
   const [symbolDraft, setSymbolDraft] = useState<string[]>([])
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
@@ -82,17 +81,11 @@ export default function useGridOptimizerSelectionMenus({
   const [strategyMenuStyle, setStrategyMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [modeMenuStyle, setModeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [sortMenuStyle, setSortMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
-  const deferredSymbolQuery = useDeferredValue(symbolQuery)
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
     [strategies, selectedStrategyId]
   )
-  const normalizedSymbolQuery = deferredSymbolQuery.trim().toLowerCase()
-  const filteredSymbols = useMemo(() => {
-    if (!normalizedSymbolQuery) return availableSymbols
-    return availableSymbols.filter((item) => item.toLowerCase().includes(normalizedSymbolQuery))
-  }, [availableSymbols, normalizedSymbolQuery])
   const updateStrategyMenuPosition = useCallback(() => {
     setStrategyMenuStyle(createMenuPosition(strategyMenuTriggerRef.current, 320))
   }, [])
@@ -154,7 +147,6 @@ export default function useGridOptimizerSelectionMenus({
   useEffect(() => {
     if (!showSymbolModal) return
     setSymbolDraft(selectedSymbols)
-    setSymbolQuery('')
   }, [showSymbolModal, selectedSymbols])
 
   const bindMenuLifecycle = useCallback((
@@ -206,7 +198,10 @@ export default function useGridOptimizerSelectionMenus({
     setSelectedSymbols(symbolDraft)
     setShowSymbolModal(false)
   }, [symbolDraft])
-  const handleSelectAllSymbols = useCallback(() => setSymbolDraft(filteredSymbols), [filteredSymbols])
+  const handleSelectAllSymbols = useCallback(
+    () => setSymbolDraft(availableSymbols),
+    [availableSymbols]
+  )
   const handleClearSymbols = useCallback(() => setSymbolDraft([]), [])
   const toggleTimeframe = useCallback((tf: string) => {
     setSelectedTimeframes((prev) => prev.includes(tf) ? prev.filter((t) => t !== tf) : [...prev, tf])
@@ -221,8 +216,6 @@ export default function useGridOptimizerSelectionMenus({
     setSelectedTimeframes,
     showSymbolModal,
     setShowSymbolModal,
-    symbolQuery,
-    setSymbolQuery,
     symbolDraft,
     setSymbolDraft,
     topK,
@@ -244,7 +237,6 @@ export default function useGridOptimizerSelectionMenus({
     isRunModalOpen,
     setIsRunModalOpen,
     selectedStrategy,
-    filteredSymbols,
     toggleDraftSymbol,
     handleConfirmSymbols,
     handleSelectAllSymbols,

@@ -239,10 +239,7 @@ export default function GridOptimizer({
       availableSymbols={selection.availableSymbols}
       showSymbolModal={selection.showSymbolModal}
       setShowSymbolModal={selection.setShowSymbolModal}
-      symbolQuery={selection.symbolQuery}
-      setSymbolQuery={selection.setSymbolQuery}
       symbolDraft={selection.symbolDraft}
-      filteredSymbols={selection.filteredSymbols}
       handleSelectAllSymbols={selection.handleSelectAllSymbols}
       handleClearSymbols={selection.handleClearSymbols}
       toggleDraftSymbol={selection.toggleDraftSymbol}
