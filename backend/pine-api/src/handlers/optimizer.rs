@@ -393,6 +393,11 @@ pub async fn optimizer_run(
         AppEventPayload::OptimizerUpdate {
             run_id: record.id.to_string(),
             status: record.status.clone(),
+            stage: None,
+            stage_progress: None,
+            stage_current: None,
+            stage_total: None,
+            message: None,
             processed_configs: record.processed_configs,
             total_configs: record.total_configs,
             progress: record.progress,
@@ -629,6 +634,11 @@ pub async fn optimizer_repeat(
         AppEventPayload::OptimizerUpdate {
             run_id: record.id.to_string(),
             status: record.status.clone(),
+            stage: None,
+            stage_progress: None,
+            stage_current: None,
+            stage_total: None,
+            message: None,
             processed_configs: resume_checkpoint
                 .as_ref()
                 .map(|checkpoint| checkpoint.processed_configs as i64)
@@ -816,6 +826,11 @@ pub async fn optimizer_cancel(
         AppEventPayload::OptimizerUpdate {
             run_id: run_id.to_string(),
             status: new_status.to_string(),
+            stage: None,
+            stage_progress: None,
+            stage_current: None,
+            stage_total: None,
+            message: None,
             processed_configs: run.processed_configs,
             total_configs: run.total_configs,
             progress: run.progress,

@@ -41,6 +41,11 @@ pub enum AppEventPayload {
     OptimizerUpdate {
         run_id: String,
         status: String,
+        stage: Option<String>,
+        stage_progress: Option<f64>,
+        stage_current: Option<i64>,
+        stage_total: Option<i64>,
+        message: Option<String>,
         processed_configs: Option<i64>,
         total_configs: Option<i64>,
         progress: Option<f64>,

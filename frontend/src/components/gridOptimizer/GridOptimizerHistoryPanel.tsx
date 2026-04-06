@@ -90,6 +90,31 @@ const formatStatusLabel = (status: string) => {
   }
 }
 
+const formatStageLabel = (stage?: string | null) => {
+  switch (stage) {
+    case 'resuming':
+      return 'Restoring checkpoint'
+    case 'compiling_strategy':
+      return 'Preparing strategy'
+    case 'building_parameter_grid':
+      return 'Building parameter grid'
+    case 'loading_market_data':
+      return 'Loading market data'
+    case 'warming_up_gpu':
+      return 'Warming up GPU'
+    case 'gpu_scanning':
+      return 'Scanning on GPU'
+    case 'cpu_scanning':
+      return 'Scanning on CPU'
+    case 'reranking_shortlist':
+      return 'Re-ranking shortlist'
+    case 'finalizing_results':
+      return 'Finalizing results'
+    default:
+      return 'Working'
+  }
+}
+
 const formatTimestamp = (value: number | null | undefined) => {
   if (!value) return '--'
   return new Intl.DateTimeFormat(undefined, {
@@ -215,16 +240,21 @@ export default function GridOptimizerHistoryPanel({
             const queueTiming = queueTimingByRunId.get(run.id)
             const isRunning = run.status === 'running'
             const isCanceling = run.status === 'canceling'
-            const isCalibrating = isRunning && (run.processed_configs ?? 0) < 64
+            const stageLabel = formatStageLabel(run.stage)
+            const isScanStage =
+              run.stage === 'gpu_scanning' ||
+              run.stage === 'cpu_scanning' ||
+              (isRunning && !run.stage)
+            const isCalibrating = isRunning && isScanStage && (run.processed_configs ?? 0) < 64
             const runtimeMs =
               run.execution_time_ms ??
               (isRunning && run.started_at ? Math.max(0, statusClock - run.started_at) : null)
             const runSpeed =
-              isRunning && !isCalibrating ? estimateRunSpeed(run, statusClock) : null
+              isRunning && isScanStage && !isCalibrating ? estimateRunSpeed(run, statusClock) : null
             const runEtaMs =
               run.status === 'queued'
                 ? run.eta_ms ?? queueTiming?.etaMs ?? null
-                : isRunning && !isCalibrating
+                : isRunning && isScanStage && !isCalibrating
                   ? run.eta_ms ?? estimateRunningEtaMs(run, statusClock)
                   : null
             const canCancel = run.status === 'queued' || run.status === 'running'
@@ -407,10 +437,37 @@ export default function GridOptimizerHistoryPanel({
                   run.status === 'running' ||
                   run.status === 'canceling') && (
                   <div className="mt-2 rounded-[14px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2">
+                    {(run.stage || run.message) && (
+                      <div className="mb-2 space-y-1.5 rounded-[12px] border border-border/55 bg-background/16 px-3 py-2">
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <span className="text-muted-foreground">Current phase</span>
+                          <span className="font-medium text-foreground">
+                            {stageLabel}
+                            {typeof run.stage_current === 'number' && typeof run.stage_total === 'number'
+                              ? ` · ${run.stage_current}/${run.stage_total}`
+                              : ''}
+                          </span>
+                        </div>
+                        {run.message ? (
+                          <div className="text-[11px] text-muted-foreground">{run.message}</div>
+                        ) : null}
+                        {run.stage_progress != null && Number.isFinite(run.stage_progress) ? (
+                          <div className="h-1.5 overflow-hidden rounded-full bg-background/45">
+                            <div
+                              className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))]"
+                              style={{
+                                width: `${Math.max(0, Math.min(100, run.stage_progress * 100))}%`,
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
                     {progressValue != null && (isRunning || isCanceling) && (
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground">Progress</span>
+                          <span className="text-muted-foreground">Overall progress</span>
                           <span className="font-medium text-foreground">
                             {formatProgressPercent(progressValue)}
                           </span>
@@ -460,25 +517,20 @@ export default function GridOptimizerHistoryPanel({
 
                       {isRunning && (
                         <>
-                          {isCalibrating && (
-                            <div className="rounded-[12px] border border-border/55 bg-background/16 px-3 py-1.5 text-[11px]">
-                              Calibrating speed and ETA. Early GPU batches include setup overhead.
-                            </div>
-                          )}
                           <div className="flex items-center justify-between gap-3">
                             <span>Speed</span>
                             <span className="font-medium text-foreground">
                               {runSpeed
                                 ? `${formatSignedMetric(runSpeed, 1)} configs/s`
                                 : isCalibrating
-                                  ? 'Calibrating...'
+                                  ? 'Learning...'
                                   : '--'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span>Approx. finish</span>
                             <span className="font-medium text-foreground">
-                              {isCalibrating ? 'Calibrating...' : formatDurationMs(runEtaMs)}
+                              {isCalibrating ? 'Learning...' : formatDurationMs(runEtaMs)}
                             </span>
                           </div>
                         </>

@@ -1465,6 +1465,11 @@ export interface OptimizerRunSummary {
   id: string
   name?: string | null
   status: string
+  stage?: string | null
+  stage_progress?: number | null
+  stage_current?: number | null
+  stage_total?: number | null
+  message?: string | null
   request_summary?: OptimizerRunRequestSummary | null
   result_summary?: OptimizerRunResultSummary | null
   error?: string | null
@@ -1488,6 +1493,11 @@ export interface OptimizerRunDetailResponse {
   id: string
   name?: string | null
   status: string
+  stage?: string | null
+  stage_progress?: number | null
+  stage_current?: number | null
+  stage_total?: number | null
+  message?: string | null
   request: GridOptimizeRequest
   request_summary?: OptimizerRunRequestSummary | null
   result?: GridOptimizeResponse | null

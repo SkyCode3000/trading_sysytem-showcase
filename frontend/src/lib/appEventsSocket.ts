@@ -5,6 +5,11 @@ export type OptimizerUpdateEvent = {
   type: 'optimizer_update'
   run_id: string
   status: string
+  stage?: string | null
+  stage_progress?: number | null
+  stage_current?: number | null
+  stage_total?: number | null
+  message?: string | null
   processed_configs?: number | null
   total_configs?: number | null
   progress?: number | null

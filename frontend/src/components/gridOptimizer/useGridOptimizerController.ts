@@ -45,6 +45,11 @@ const normalizeRunSummaryForDisplay = (run: OptimizerRunSummary): OptimizerRunSu
   }
   return {
     ...run,
+    stage: null,
+    stage_progress: null,
+    stage_current: null,
+    stage_total: null,
+    message: null,
     queue_position: null,
     eta_ms: null,
   }
@@ -248,6 +253,11 @@ export default function useGridOptimizerController({
           normalizeRunSummaryForDisplay({
             id: lastOptimizerUpdate.run_id,
             status: lastOptimizerUpdate.status,
+            stage: lastOptimizerUpdate.stage ?? null,
+            stage_progress: lastOptimizerUpdate.stage_progress ?? null,
+            stage_current: lastOptimizerUpdate.stage_current ?? null,
+            stage_total: lastOptimizerUpdate.stage_total ?? null,
+            message: lastOptimizerUpdate.message ?? null,
             error: lastOptimizerUpdate.error ?? null,
             queue_position: lastOptimizerUpdate.queue_position ?? null,
             eta_ms: lastOptimizerUpdate.eta_ms ?? null,
@@ -268,6 +278,11 @@ export default function useGridOptimizerController({
       next[index] = normalizeRunSummaryForDisplay({
         ...existing,
         status: lastOptimizerUpdate.status,
+        stage: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage', existing.stage ?? null),
+        stage_progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_progress', existing.stage_progress ?? null),
+        stage_current: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_current', existing.stage_current ?? null),
+        stage_total: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_total', existing.stage_total ?? null),
+        message: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'message', existing.message ?? null),
         error: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'error', existing.error ?? null),
         queue_position: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'queue_position', existing.queue_position ?? null),
         eta_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'eta_ms', existing.eta_ms ?? null),

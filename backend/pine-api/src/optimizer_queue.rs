@@ -36,6 +36,9 @@ async fn persist_progress(
     run_id: Uuid,
     update: &ProgressUpdate,
 ) {
+    if update.total == 0 {
+        return;
+    }
     let processed = update.processed as i64;
     let total = update.total as i64;
     let _ = repo.update_progress(run_id, processed, Some(total)).await;
@@ -74,6 +77,11 @@ fn emit_progress(
         AppEventPayload::OptimizerUpdate {
             run_id: run_id.to_string(),
             status: "running".to_string(),
+            stage: update.stage.clone(),
+            stage_progress: update.stage_progress,
+            stage_current: update.stage_current.map(|value| value as i64),
+            stage_total: update.stage_total.map(|value| value as i64),
+            message: update.message.clone(),
             processed_configs: Some(processed),
             total_configs: Some(total),
             progress,
@@ -219,6 +227,11 @@ impl OptimizerQueue {
                         AppEventPayload::OptimizerUpdate {
                             run_id: job.run_id.to_string(),
                             status: "canceled".to_string(),
+                            stage: None,
+                            stage_progress: None,
+                            stage_current: None,
+                            stage_total: None,
+                            message: None,
                             processed_configs: None,
                             total_configs: None,
                             progress: None,
@@ -250,6 +263,23 @@ impl OptimizerQueue {
                     AppEventPayload::OptimizerUpdate {
                         run_id: job.run_id.to_string(),
                         status: "running".to_string(),
+                        stage: Some(
+                            if resume.is_some() {
+                                "resuming".to_string()
+                            } else {
+                                "compiling_strategy".to_string()
+                            }
+                        ),
+                        stage_progress: None,
+                        stage_current: None,
+                        stage_total: None,
+                        message: Some(
+                            if resume.is_some() {
+                                "Restoring checkpointed optimizer run".to_string()
+                            } else {
+                                "Preparing strategy and optimizer pipeline".to_string()
+                            }
+                        ),
                         processed_configs: Some(
                             resume
                                 .as_ref()
@@ -290,7 +320,7 @@ impl OptimizerQueue {
                     let mut last_event_emit_at = Instant::now() - PROGRESS_EVENT_EMIT_INTERVAL;
                     let mut last_persist_at = Instant::now() - PROGRESS_PERSIST_INTERVAL;
                     while let Some(update) = progress_rx.recv().await {
-                        let is_terminal = update.processed >= update.total;
+                        let is_terminal = update.total > 0 && update.processed >= update.total;
                         pending = Some(update);
                         let should_emit_event =
                             is_terminal || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
@@ -344,6 +374,11 @@ impl OptimizerQueue {
                         AppEventPayload::OptimizerUpdate {
                             run_id: job.run_id.to_string(),
                             status: "canceled".to_string(),
+                            stage: None,
+                            stage_progress: None,
+                            stage_current: None,
+                            stage_total: None,
+                            message: None,
                             processed_configs: None,
                             total_configs: None,
                             progress: None,
@@ -375,6 +410,11 @@ impl OptimizerQueue {
                                 AppEventPayload::OptimizerUpdate {
                                     run_id: job.run_id.to_string(),
                                     status: "completed".to_string(),
+                                    stage: None,
+                                    stage_progress: None,
+                                    stage_current: None,
+                                    stage_total: None,
+                                    message: None,
                                     processed_configs: Some(response.total_configs as i64),
                                     total_configs: Some(response.total_configs as i64),
                                     progress: Some(1.0),
@@ -409,6 +449,11 @@ impl OptimizerQueue {
                                 AppEventPayload::OptimizerUpdate {
                                     run_id: job.run_id.to_string(),
                                     status: "failed".to_string(),
+                                    stage: None,
+                                    stage_progress: None,
+                                    stage_current: None,
+                                    stage_total: None,
+                                    message: None,
                                     processed_configs: None,
                                     total_configs: None,
                                     progress: None,
