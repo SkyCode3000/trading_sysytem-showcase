@@ -27,68 +27,9 @@ import type {
 } from '../lib/api'
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
+import { readUserSettings, updateUserSettings } from '../lib/userSettings'
 
-const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
-const LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strategy_v1'
 const STRATEGY_SETTINGS_STORAGE_KEY = 'pine_terminal_strategy_settings_v1'
-
-type UserSettings = {
-  symbol?: string
-  timeframe?: string
-  autoRecalculateInputs?: boolean
-}
-
-const readUserSettings = (): UserSettings => {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return {}
-    return {
-      symbol: typeof parsed.symbol === 'string' ? parsed.symbol : undefined,
-      timeframe: typeof parsed.timeframe === 'string' ? parsed.timeframe : undefined,
-      autoRecalculateInputs:
-        typeof parsed.autoRecalculateInputs === 'boolean'
-          ? parsed.autoRecalculateInputs
-          : undefined,
-    }
-  } catch {
-    return {}
-  }
-}
-
-const writeUserSettings = (settings: UserSettings) => {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
-  } catch {
-    // Ignore storage failures (private mode, quota, etc.).
-  }
-}
-
-const readLastOpenedStrategyId = (): string | null => {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(LAST_OPENED_STRATEGY_STORAGE_KEY)
-    return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null
-  } catch {
-    return null
-  }
-}
-
-const writeLastOpenedStrategyId = (strategyId: string | null) => {
-  if (typeof window === 'undefined') return
-  try {
-    if (strategyId) {
-      window.localStorage.setItem(LAST_OPENED_STRATEGY_STORAGE_KEY, strategyId)
-    } else {
-      window.localStorage.removeItem(LAST_OPENED_STRATEGY_STORAGE_KEY)
-    }
-  } catch {
-    // Ignore storage failures.
-  }
-}
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -681,7 +622,7 @@ if ta.crossunder(fast_sma, slow_sma)
 `
 
 const savedSettings = readUserSettings()
-const DEFAULT_LAST_OPENED_STRATEGY_ID = readLastOpenedStrategyId()
+const DEFAULT_LAST_OPENED_STRATEGY_ID = savedSettings.lastOpenedStrategyId ?? null
 const DEFAULT_SYMBOL =
   typeof savedSettings.symbol === 'string' && savedSettings.symbol.trim().length > 0
     ? savedSettings.symbol.trim()
@@ -915,11 +856,7 @@ export const useAppStore = create<AppState>((set) => ({
   setSymbol: (symbol) =>
     set((state) => {
       const nextSymbol = symbol.trim()
-      writeUserSettings({
-        symbol: nextSymbol,
-        timeframe: state.timeframe,
-        autoRecalculateInputs: state.autoRecalculateInputs,
-      })
+      updateUserSettings({ symbol: nextSymbol })
       if (state.symbol === nextSymbol) {
         return { symbol: nextSymbol }
       }
@@ -938,11 +875,7 @@ export const useAppStore = create<AppState>((set) => ({
   setTimeframe: (timeframe) =>
     set((state) => {
       const nextTimeframe = normalizeTimeframe(timeframe)
-      writeUserSettings({
-        symbol: state.symbol,
-        timeframe: nextTimeframe,
-        autoRecalculateInputs: state.autoRecalculateInputs,
-      })
+      updateUserSettings({ timeframe: nextTimeframe })
       if (state.timeframe === nextTimeframe) {
         return { timeframe: nextTimeframe }
       }
@@ -1256,12 +1189,8 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   autoRecalculateInputs: DEFAULT_AUTO_RECALCULATE_INPUTS,
   setAutoRecalculateInputs: (autoRecalculateInputs) =>
-    set((state) => {
-      writeUserSettings({
-        symbol: state.symbol,
-        timeframe: state.timeframe,
-        autoRecalculateInputs,
-      })
+    set(() => {
+      updateUserSettings({ autoRecalculateInputs })
       return { autoRecalculateInputs }
     }),
   
@@ -1296,7 +1225,7 @@ export const useAppStore = create<AppState>((set) => ({
   currentStrategy: null,
   setCurrentStrategy: (currentStrategy) => {
     const persisted = readPersistedStrategySettings(currentStrategy?.id ?? null)
-    writeLastOpenedStrategyId(currentStrategy?.id ?? null)
+    updateUserSettings({ lastOpenedStrategyId: currentStrategy?.id ?? null })
     set({
       currentStrategy,
       lastOpenedStrategyId: currentStrategy?.id ?? null,

@@ -1,0 +1,197 @@
+const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
+const LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strategy_v1'
+
+export type WorkspaceTab = 'editor' | 'optimizer' | 'bots'
+export type AuxPanel = 'ai' | 'monitor' | null
+export type StrategyReportSubTab = 'metrics' | 'trades'
+export type StrategyReportMetricsTab =
+  | 'overview'
+  | 'performance'
+  | 'tradesAnalysis'
+  | 'capital'
+  | 'runups'
+export type SystemMonitorTab = 'performance' | 'system'
+
+export type UserSettings = {
+  symbol?: string
+  timeframe?: string
+  autoRecalculateInputs?: boolean
+  lastOpenedStrategyId?: string | null
+  appUi?: {
+    activeWorkspace?: WorkspaceTab
+    auxPanel?: AuxPanel
+    aiPanelWidth?: number
+    monitorPanelWidth?: number
+  }
+  editorWorkspace?: {
+    editorWidth?: number
+    settingsWidth?: number
+    bottomHeight?: number
+    consoleHeight?: number
+    isConsoleVisible?: boolean
+    isInspectorCollapsed?: boolean
+  }
+  strategyReport?: {
+    subTab?: StrategyReportSubTab
+    metricsTab?: StrategyReportMetricsTab
+  }
+  systemMonitor?: {
+    activeTab?: SystemMonitorTab
+  }
+  botsWorkspace?: {
+    selectedBotId?: string | null
+  }
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const asTrimmedString = (value: unknown) =>
+  typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
+
+const asNullableString = (value: unknown) =>
+  value === null ? null : asTrimmedString(value)
+
+const asBoolean = (value: unknown) =>
+  typeof value === 'boolean' ? value : undefined
+
+const asFiniteNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined
+
+const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined =>
+  value === 'editor' || value === 'optimizer' || value === 'bots' ? value : undefined
+
+const asAuxPanel = (value: unknown): AuxPanel | undefined =>
+  value === 'ai' || value === 'monitor' || value === null ? value : undefined
+
+const asStrategyReportSubTab = (value: unknown): StrategyReportSubTab | undefined =>
+  value === 'metrics' || value === 'trades' ? value : undefined
+
+const asStrategyReportMetricsTab = (
+  value: unknown
+): StrategyReportMetricsTab | undefined =>
+  value === 'overview' ||
+  value === 'performance' ||
+  value === 'tradesAnalysis' ||
+  value === 'capital' ||
+  value === 'runups'
+    ? value
+    : undefined
+
+const asSystemMonitorTab = (value: unknown): SystemMonitorTab | undefined =>
+  value === 'performance' || value === 'system' ? value : undefined
+
+const sanitizeUserSettings = (value: unknown): UserSettings => {
+  if (!isPlainObject(value)) {
+    return {}
+  }
+
+  const appUi = isPlainObject(value.appUi)
+    ? {
+        activeWorkspace: asWorkspaceTab(value.appUi.activeWorkspace),
+        auxPanel: asAuxPanel(value.appUi.auxPanel),
+        aiPanelWidth: asFiniteNumber(value.appUi.aiPanelWidth),
+        monitorPanelWidth: asFiniteNumber(value.appUi.monitorPanelWidth),
+      }
+    : undefined
+
+  const editorWorkspace = isPlainObject(value.editorWorkspace)
+    ? {
+        editorWidth: asFiniteNumber(value.editorWorkspace.editorWidth),
+        settingsWidth: asFiniteNumber(value.editorWorkspace.settingsWidth),
+        bottomHeight: asFiniteNumber(value.editorWorkspace.bottomHeight),
+        consoleHeight: asFiniteNumber(value.editorWorkspace.consoleHeight),
+        isConsoleVisible: asBoolean(value.editorWorkspace.isConsoleVisible),
+        isInspectorCollapsed: asBoolean(value.editorWorkspace.isInspectorCollapsed),
+      }
+    : undefined
+
+  const strategyReport = isPlainObject(value.strategyReport)
+    ? {
+        subTab: asStrategyReportSubTab(value.strategyReport.subTab),
+        metricsTab: asStrategyReportMetricsTab(value.strategyReport.metricsTab),
+      }
+    : undefined
+
+  const systemMonitor = isPlainObject(value.systemMonitor)
+    ? {
+        activeTab: asSystemMonitorTab(value.systemMonitor.activeTab),
+      }
+    : undefined
+
+  const botsWorkspace = isPlainObject(value.botsWorkspace)
+    ? {
+        selectedBotId:
+          value.botsWorkspace.selectedBotId === null
+            ? null
+            : asTrimmedString(value.botsWorkspace.selectedBotId),
+      }
+    : undefined
+
+  return {
+    symbol: asTrimmedString(value.symbol),
+    timeframe: asTrimmedString(value.timeframe),
+    autoRecalculateInputs: asBoolean(value.autoRecalculateInputs),
+    lastOpenedStrategyId: asNullableString(value.lastOpenedStrategyId),
+    appUi,
+    editorWorkspace,
+    strategyReport,
+    systemMonitor,
+    botsWorkspace,
+  }
+}
+
+const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>): UserSettings => ({
+  ...previous,
+  ...next,
+  appUi: next.appUi ? { ...previous.appUi, ...next.appUi } : previous.appUi,
+  editorWorkspace: next.editorWorkspace
+    ? { ...previous.editorWorkspace, ...next.editorWorkspace }
+    : previous.editorWorkspace,
+  strategyReport: next.strategyReport
+    ? { ...previous.strategyReport, ...next.strategyReport }
+    : previous.strategyReport,
+  systemMonitor: next.systemMonitor
+    ? { ...previous.systemMonitor, ...next.systemMonitor }
+    : previous.systemMonitor,
+  botsWorkspace: next.botsWorkspace
+    ? { ...previous.botsWorkspace, ...next.botsWorkspace }
+    : previous.botsWorkspace,
+})
+
+export const readUserSettings = (): UserSettings => {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    const parsed = raw ? sanitizeUserSettings(JSON.parse(raw)) : {}
+    if (parsed.lastOpenedStrategyId !== undefined) {
+      return parsed
+    }
+    const legacyLastOpenedStrategyId = asNullableString(
+      window.localStorage.getItem(LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY)
+    )
+    return {
+      ...parsed,
+      lastOpenedStrategyId: legacyLastOpenedStrategyId,
+    }
+  } catch {
+    return {}
+  }
+}
+
+export const writeUserSettings = (settings: UserSettings) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify(sanitizeUserSettings(settings))
+    )
+  } catch {
+    // Ignore storage failures (private mode, quota, etc.).
+  }
+}
+
+export const updateUserSettings = (patch: Partial<UserSettings>) => {
+  const previous = readUserSettings()
+  writeUserSettings(mergeUserSettings(previous, patch))
+}

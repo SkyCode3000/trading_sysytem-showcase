@@ -4,6 +4,12 @@ import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
 // import GlobalStatusBar from './components/GlobalStatusBar'
 import MarketDataController from './components/MarketDataController'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type AuxPanel,
+  type WorkspaceTab,
+} from './lib/userSettings'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
@@ -17,6 +23,14 @@ const ChartPanel = lazy(() => import('./components/ChartPanel'))
 const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
 const OptimizerWorkspace = lazy(() => import('./components/workspaces/OptimizerWorkspace'))
 const BotsWorkspace = lazy(() => import('./components/workspaces/BotsWorkspace'))
+
+const initialUserSettings = readUserSettings()
+const initialAppUi = initialUserSettings.appUi
+
+const clampAuxPanelWidth = (value: number | undefined, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(300, Math.min(700, value))
+    : fallback
 
 const WorkspaceFallback = () => (
   <div className="flex-1 min-h-0 px-4 pb-4">
@@ -55,10 +69,16 @@ function App() {
     (state) => ({ initialize: state.initialize }),
     shallow
   )
-  const [activeTab, setActiveTab] = useState<'editor' | 'optimizer' | 'bots'>('editor')
-  const [auxPanel, setAuxPanel] = useState<'ai' | 'monitor' | null>(null)
-  const [aiPanelWidth, setAiPanelWidth] = useState(420)
-  const [monitorPanelWidth, setMonitorPanelWidth] = useState(420)
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    () => initialAppUi?.activeWorkspace ?? 'editor'
+  )
+  const [auxPanel, setAuxPanel] = useState<AuxPanel>(() => initialAppUi?.auxPanel ?? null)
+  const [aiPanelWidth, setAiPanelWidth] = useState(() =>
+    clampAuxPanelWidth(initialAppUi?.aiPanelWidth, 420)
+  )
+  const [monitorPanelWidth, setMonitorPanelWidth] = useState(() =>
+    clampAuxPanelWidth(initialAppUi?.monitorPanelWidth, 420)
+  )
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsKey, setSettingsKey] = useState(0)
   const isDraggingAi = useRef(false)
@@ -86,6 +106,20 @@ function App() {
     }, 200)
     return () => window.clearInterval(timer)
   }, [isLoading])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      updateUserSettings({
+        appUi: {
+          activeWorkspace: activeTab,
+          auxPanel,
+          aiPanelWidth,
+          monitorPanelWidth,
+        },
+      })
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth])
 
   const loadingUi = useMemo(() => {
     if (!isLoading) {

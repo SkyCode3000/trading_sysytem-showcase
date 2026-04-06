@@ -5,6 +5,12 @@ import { cn } from '../lib/cn'
 import { runStrategyReportBacktest } from '../lib/reportBacktest'
 import { buildStrategyReportModel, formatRangeLabel, type ReportRangeKey } from '../lib/strategyReport'
 import { mergeSyminfo } from '../lib/syminfo'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type StrategyReportMetricsTab,
+  type StrategyReportSubTab,
+} from '../lib/userSettings'
 import { useAppStore, type BacktestResult, type OhlcvBar } from '../store/appStore'
 import {
   LayerChip,
@@ -37,8 +43,6 @@ import {
   buildTradeDetailRows,
 } from './strategyReport/buildReportRows'
 
-type SubTab = 'metrics' | 'trades'
-type MetricsTab = 'overview' | 'performance' | 'tradesAnalysis' | 'capital' | 'runups'
 type ReportRunState = {
   status: 'idle' | 'running' | 'error'
   bars: OhlcvBar[] | null
@@ -47,6 +51,8 @@ type ReportRunState = {
   error: string | null
   startedAt: number | null
 }
+
+const initialStrategyReportSettings = readUserSettings().strategyReport
 
 const EMPTY_REPORT_RUN_STATE: ReportRunState = {
   status: 'idle',
@@ -91,8 +97,12 @@ const parseDateInputRange = (draft: { from: string; to: string }) => {
 }
 
 export default function StrategyReportPanel() {
-  const [subTab, setSubTab] = useState<SubTab>('metrics')
-  const [metricsTab, setMetricsTab] = useState<MetricsTab>('overview')
+  const [subTab, setSubTab] = useState<StrategyReportSubTab>(
+    () => initialStrategyReportSettings?.subTab ?? 'metrics'
+  )
+  const [metricsTab, setMetricsTab] = useState<StrategyReportMetricsTab>(
+    () => initialStrategyReportSettings?.metricsTab ?? 'overview'
+  )
   const [rangeKey, setRangeKey] = useState<ReportRangeKey>('chart')
   const [isRangeMenuOpen, setIsRangeMenuOpen] = useState(false)
   const [isCustomRangeOpen, setIsCustomRangeOpen] = useState(false)
@@ -180,6 +190,15 @@ export default function StrategyReportPanel() {
       reportRunControllerRef.current?.abort()
     }
   }, [])
+
+  useEffect(() => {
+    updateUserSettings({
+      strategyReport: {
+        subTab,
+        metricsTab,
+      },
+    })
+  }, [metricsTab, subTab])
 
   useEffect(() => {
     reportRunControllerRef.current?.abort()
@@ -503,7 +522,7 @@ export default function StrategyReportPanel() {
 
   const activeTabButtonClass = 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.08)]'
   const inactiveTabButtonClass = 'text-muted-foreground hover:text-foreground hover:bg-background/55'
-  const metricsTabs: Array<{ key: MetricsTab; label: string }> = [
+  const metricsTabs: Array<{ key: StrategyReportMetricsTab; label: string }> = [
     { key: 'overview', label: 'Overview' },
     { key: 'performance', label: 'Performance' },
     { key: 'tradesAnalysis', label: 'Trades analysis' },

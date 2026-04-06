@@ -2,6 +2,7 @@ import { Suspense, lazy, useState, useRef, useCallback, useEffect } from 'react'
 import { TerminalSquare } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
+import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
 import { useAppStore } from '../../store/appStore'
 import EditorWorkspaceToolbar from './EditorWorkspaceToolbar'
 
@@ -50,30 +51,53 @@ const getMaxBottomHeight = () => {
   return Math.max(360, window.innerHeight - 170)
 }
 
+const initialEditorWorkspaceSettings = readUserSettings().editorWorkspace
+
+const clampEditorWidth = (value: number) => Math.max(520, Math.min(1200, value))
+const clampSettingsWidth = (value: number) => Math.max(300, Math.min(420, value))
+const clampBottomHeight = (value: number) => Math.max(240, Math.min(getMaxBottomHeight(), value))
+const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value))
+
 export default function EditorWorkspace() {
   const MOBILE_INSPECTOR_BREAKPOINT = 1360
-  const MOBILE_INSPECTOR_RESTORE_BREAKPOINT = 1480
   const [editorWidth, setEditorWidth] = useState(() => {
+    if (typeof initialEditorWorkspaceSettings?.editorWidth === 'number') {
+      return clampEditorWidth(initialEditorWorkspaceSettings.editorWidth)
+    }
     if (typeof window === 'undefined') return 640
-    return Math.max(600, Math.min(980, Math.round(window.innerWidth * 0.48)))
+    return clampEditorWidth(Math.max(600, Math.min(980, Math.round(window.innerWidth * 0.48))))
   })
-  const [settingsWidth, setSettingsWidth] = useState(420)
+  const [settingsWidth, setSettingsWidth] = useState(() =>
+    typeof initialEditorWorkspaceSettings?.settingsWidth === 'number'
+      ? clampSettingsWidth(initialEditorWorkspaceSettings.settingsWidth)
+      : 420
+  )
   const [bottomHeight, setBottomHeight] = useState(() => {
+    if (typeof initialEditorWorkspaceSettings?.bottomHeight === 'number') {
+      return clampBottomHeight(initialEditorWorkspaceSettings.bottomHeight)
+    }
     if (typeof window === 'undefined') return 300
     const base = Math.round((window.innerHeight - 44) / 2.45)
-    return Math.max(240, Math.min(getMaxBottomHeight(), base))
+    return clampBottomHeight(base)
   })
   const [consoleHeight, setConsoleHeight] = useState(() => {
+    if (typeof initialEditorWorkspaceSettings?.consoleHeight === 'number') {
+      return clampConsoleHeight(initialEditorWorkspaceSettings.consoleHeight)
+    }
     if (typeof window === 'undefined') return 188
-    return Math.max(140, Math.min(260, Math.round(window.innerHeight * 0.18)))
+    return clampConsoleHeight(Math.round(window.innerHeight * 0.18))
   })
-  const [isConsoleVisible, setIsConsoleVisible] = useState(true)
-  const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(false)
+  const [isConsoleVisible, setIsConsoleVisible] = useState(
+    () => initialEditorWorkspaceSettings?.isConsoleVisible ?? true
+  )
+  const [isInspectorCollapsedPreference, setIsInspectorCollapsedPreference] = useState(
+    () => initialEditorWorkspaceSettings?.isInspectorCollapsed ?? false
+  )
+  const [isInspectorForcedCollapsed, setIsInspectorForcedCollapsed] = useState(false)
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
   const isDraggingConsole = useRef(false)
-  const autoCollapsedInspectorRef = useRef(false)
   const rafRef = useRef<number | null>(null)
   const pendingSizesRef = useRef<{
     editorWidth?: number
@@ -87,6 +111,7 @@ export default function EditorWorkspace() {
     }),
     shallow
   )
+  const isInspectorCollapsed = isInspectorCollapsedPreference || isInspectorForcedCollapsed
 
   const scheduleSizeUpdate = useCallback((updates: Partial<typeof pendingSizesRef.current>) => {
     pendingSizesRef.current = { ...pendingSizesRef.current, ...updates }
@@ -114,23 +139,17 @@ export default function EditorWorkspace() {
     if (typeof window === 'undefined') return
 
     const syncInspectorLayout = () => {
-      const width = window.innerWidth
-      if (width <= MOBILE_INSPECTOR_BREAKPOINT && !isInspectorCollapsed) {
-        autoCollapsedInspectorRef.current = true
-        setIsInspectorCollapsed(true)
-      } else if (
-        width >= MOBILE_INSPECTOR_RESTORE_BREAKPOINT &&
-        autoCollapsedInspectorRef.current
-      ) {
-        autoCollapsedInspectorRef.current = false
-        setIsInspectorCollapsed(false)
-      }
+      setIsInspectorForcedCollapsed(window.innerWidth <= MOBILE_INSPECTOR_BREAKPOINT)
+      setEditorWidth((prev) => clampEditorWidth(prev))
+      setSettingsWidth((prev) => clampSettingsWidth(prev))
+      setBottomHeight((prev) => clampBottomHeight(prev))
+      setConsoleHeight((prev) => clampConsoleHeight(prev))
     }
 
     syncInspectorLayout()
     window.addEventListener('resize', syncInspectorLayout)
     return () => window.removeEventListener('resize', syncInspectorLayout)
-  }, [isInspectorCollapsed])
+  }, [MOBILE_INSPECTOR_BREAKPOINT])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -145,28 +164,50 @@ export default function EditorWorkspace() {
         return
       }
       event.preventDefault()
-      autoCollapsedInspectorRef.current = false
-      setIsInspectorCollapsed((prev) => !prev)
+      setIsInspectorCollapsedPreference((prev) => !prev)
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      updateUserSettings({
+        editorWorkspace: {
+          editorWidth,
+          settingsWidth,
+          bottomHeight,
+          consoleHeight,
+          isConsoleVisible,
+          isInspectorCollapsed: isInspectorCollapsedPreference,
+        },
+      })
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [
+    bottomHeight,
+    consoleHeight,
+    editorWidth,
+    isConsoleVisible,
+    isInspectorCollapsedPreference,
+    settingsWidth,
+  ])
+
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
       if (isDraggingEditor.current) {
-        scheduleSizeUpdate({ editorWidth: Math.max(520, Math.min(1200, e.clientX - 16)) })
+        scheduleSizeUpdate({ editorWidth: clampEditorWidth(e.clientX - 16) })
       }
       if (isDraggingSettings.current) {
         scheduleSizeUpdate({
-          settingsWidth: Math.max(300, Math.min(420, window.innerWidth - e.clientX - 16)),
+          settingsWidth: clampSettingsWidth(window.innerWidth - e.clientX - 16),
         })
       }
       if (isDraggingBottom.current) {
         const newHeight = window.innerHeight - e.clientY - 28
         scheduleSizeUpdate({
-          bottomHeight: Math.max(240, Math.min(getMaxBottomHeight(), newHeight)),
+          bottomHeight: clampBottomHeight(newHeight),
         })
       }
       if (isDraggingConsole.current) {
@@ -174,7 +215,7 @@ export default function EditorWorkspace() {
         const availableHeight = window.innerHeight - bottomHeight - columnTop
         const desired = availableHeight - e.clientY + columnTop - 20
         scheduleSizeUpdate({
-          consoleHeight: Math.max(132, Math.min(280, desired)),
+          consoleHeight: clampConsoleHeight(desired),
         })
       }
     },
@@ -219,10 +260,7 @@ export default function EditorWorkspace() {
       <div className="flex h-full flex-col overflow-hidden">
         <EditorWorkspaceToolbar
           isInspectorCollapsed={isInspectorCollapsed}
-          onToggleInspector={() => {
-            autoCollapsedInspectorRef.current = false
-            setIsInspectorCollapsed((prev) => !prev)
-          }}
+          onToggleInspector={() => setIsInspectorCollapsedPreference((prev) => !prev)}
           isConsoleVisible={isConsoleVisible}
           onToggleConsole={() => setIsConsoleVisible((prev) => !prev)}
         />

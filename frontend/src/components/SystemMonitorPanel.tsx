@@ -1,5 +1,10 @@
 import { Activity, ChevronRight, Cpu, Gauge, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type SystemMonitorTab,
+} from '../lib/userSettings'
 import PerformanceTab from './systemMonitor/PerformanceTab'
 import SystemTab from './systemMonitor/SystemTab'
 import { formatUpdatedAgo } from './systemMonitor/monitorFormatting'
@@ -9,15 +14,17 @@ type SystemMonitorPanelProps = {
   onClose?: () => void
 }
 
-type MonitorTab = 'performance' | 'system'
+const initialSystemMonitorSettings = readUserSettings().systemMonitor
 
-const TABS: { id: MonitorTab; label: string; icon: LucideIcon }[] = [
+const TABS: { id: SystemMonitorTab; label: string; icon: LucideIcon }[] = [
   { id: 'performance', label: 'Performance', icon: Gauge },
   { id: 'system', label: 'System', icon: Cpu },
 ]
 
 export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps) {
-  const [activeTab, setActiveTab] = useState<MonitorTab>('performance')
+  const [activeTab, setActiveTab] = useState<SystemMonitorTab>(
+    () => initialSystemMonitorSettings?.activeTab ?? 'performance'
+  )
   const [now, setNow] = useState(() => Date.now())
   const { connected, error, snapshot, latest, history } = useSystemMonitorFeed()
 
@@ -25,6 +32,14 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    updateUserSettings({
+      systemMonitor: {
+        activeTab,
+      },
+    })
+  }, [activeTab])
 
   const liveLabel = useMemo(() => {
     if (!latest?.timestamp) return connected ? 'Collecting...' : 'Waiting'
