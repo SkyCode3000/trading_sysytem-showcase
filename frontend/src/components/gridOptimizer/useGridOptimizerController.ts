@@ -291,6 +291,8 @@ export default function useGridOptimizerController({
     }
     setIsLoadingInputs(true)
     setError(null)
+    setInputSchema([])
+    setParamOverrides({})
     try {
       const response = await api.extractInputs(selectedStrategy.code)
       setInputSchema(response.inputs)

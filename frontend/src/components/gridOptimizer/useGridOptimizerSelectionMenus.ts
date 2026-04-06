@@ -1,6 +1,6 @@
 import type { MutableRefObject, SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
-import type { OptimizerExecutionMode } from '../../lib/api'
+import type { GridOptimizeRequest, OptimizerExecutionMode } from '../../lib/api'
 import {
   loadSymbols,
   loadTimeframes,
@@ -10,6 +10,7 @@ import {
 import {
   DEFAULT_SYMBOLS,
   DEFAULT_TIMEFRAMES,
+  toLocalDateInput,
 } from './utils'
 
 type StrategyOption = {
@@ -81,6 +82,7 @@ export default function useGridOptimizerSelectionMenus({
   const [strategyMenuStyle, setStrategyMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [modeMenuStyle, setModeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [sortMenuStyle, setSortMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
+  const pendingStrategyExecModeRef = useRef<OptimizerExecutionMode | null>(null)
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
@@ -104,6 +106,13 @@ export default function useGridOptimizerSelectionMenus({
 
   useEffect(() => {
     if (!selectedStrategyId) return
+    const pendingExecMode = pendingStrategyExecModeRef.current
+    if (pendingExecMode) {
+      setExecModeTouched(true)
+      setExecModeState(pendingExecMode)
+      pendingStrategyExecModeRef.current = null
+      return
+    }
     setExecModeTouched(false)
     setExecModeState('gpu_fast')
   }, [selectedStrategyId])
@@ -187,6 +196,10 @@ export default function useGridOptimizerSelectionMenus({
   const toggleDraftSymbol = useCallback((symbol: string) => {
     setSymbolDraft((prev) => prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol])
   }, [])
+  const normalizeExecMode = useCallback((value: string | undefined | null): OptimizerExecutionMode => {
+    if (value === 'cpu' || value === 'gpu_fast' || value === 'gpu_full_parity') return value
+    return 'gpu_fast'
+  }, [])
   const setExecMode = useCallback((value: SetStateAction<OptimizerExecutionMode>) => {
     setExecModeTouched(true)
     setExecModeState(value)
@@ -206,6 +219,33 @@ export default function useGridOptimizerSelectionMenus({
   const toggleTimeframe = useCallback((tf: string) => {
     setSelectedTimeframes((prev) => prev.includes(tf) ? prev.filter((t) => t !== tf) : [...prev, tf])
   }, [])
+  const applyRunDraft = useCallback(({
+    strategyId,
+    request,
+  }: {
+    strategyId: string
+    request: GridOptimizeRequest
+  }) => {
+    const nextExecMode = normalizeExecMode(request.execution_mode)
+    pendingStrategyExecModeRef.current =
+      strategyId !== selectedStrategyId ? nextExecMode : null
+    setSelectedStrategyId(strategyId)
+    setSelectedSymbols(request.symbols.length > 0 ? request.symbols : [DEFAULT_SYMBOLS[0] ?? 'BTCUSDT'])
+    setSelectedTimeframes(
+      request.timeframes.length > 0
+        ? request.timeframes
+        : [DEFAULT_TIMEFRAMES[3] ?? DEFAULT_TIMEFRAMES[0] ?? '1h']
+    )
+    setSymbolDraft(request.symbols)
+    setTopK(request.top_k ?? 20)
+    setSortBy(request.sort_by ?? 'total_return')
+    setExecModeTouched(true)
+    setExecModeState(nextExecMode)
+    setRangeFrom(request.range?.from ? toLocalDateInput(request.range.from) : '')
+    setRangeTo(request.range?.to ? toLocalDateInput(request.range.to) : '')
+    setShowParams(true)
+    setShowSymbolModal(false)
+  }, [normalizeExecMode, selectedStrategyId])
 
   return {
     availableSymbols,
@@ -242,6 +282,7 @@ export default function useGridOptimizerSelectionMenus({
     handleSelectAllSymbols,
     handleClearSymbols,
     toggleTimeframe,
+    applyRunDraft,
     strategyMenuOpen,
     setStrategyMenuOpen,
     strategyMenuStyle,

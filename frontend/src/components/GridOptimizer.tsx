@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import { GridResult } from '../lib/api'
+import {
+  api,
+  GridResult,
+  type OptimizerRunDetailResponse,
+  type OptimizerRunSummary,
+} from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
@@ -26,10 +31,10 @@ import {
   formatListLabel,
   formatPresetCount,
   formatSignedMetric,
-  formatWinRate,
   isBooleanInputType,
   optionLabel,
   optionValueKey,
+  buildParamOverridesFromRequest,
 } from './gridOptimizer/utils'
 
 interface GridOptimizerProps {
@@ -79,6 +84,11 @@ export default function GridOptimizer({
     }),
     shallow
   )
+  const [repeatDraft, setRepeatDraft] = useState<{
+    strategyId: string
+    detail: OptimizerRunDetailResponse
+  } | null>(null)
+  const [repeatingRunId, setRepeatingRunId] = useState<string | null>(null)
 
   const selection = useGridOptimizerSelectionMenus({
     strategies,
@@ -117,6 +127,34 @@ export default function GridOptimizer({
     replaceParamOverrides: controller.replaceParamOverrides,
     resetParamOverrides: controller.resetParamOverrides,
   })
+  const clearPresetSelection = presets.clearPresetSelection
+  const applyRunDraft = selection.applyRunDraft
+  const setRunModalOpen = selection.setIsRunModalOpen
+  const prepareNewRun = controller.prepareNewRun
+  const setOptimizerError = controller.setError
+  const replaceParamOverrides = controller.replaceParamOverrides
+
+  useEffect(() => {
+    if (!repeatDraft) return
+    if (selection.selectedStrategyId !== repeatDraft.strategyId) return
+    if (controller.isLoadingInputs) return
+
+    clearPresetSelection()
+    replaceParamOverrides(
+      buildParamOverridesFromRequest(
+        controller.inputSchema,
+        repeatDraft.detail.request.param_overrides
+      )
+    )
+    setRepeatDraft(null)
+  }, [
+    controller.inputSchema,
+    controller.isLoadingInputs,
+    clearPresetSelection,
+    replaceParamOverrides,
+    repeatDraft,
+    selection.selectedStrategyId,
+  ])
 
   useEffect(() => {
     if (execModeTouched) return
@@ -228,10 +266,46 @@ export default function GridOptimizer({
     [onCreateBot, selection.selectedStrategy, setBotDraft]
   )
 
+  const handleRepeatRun = useCallback(
+    async (run: OptimizerRunSummary) => {
+      setRepeatingRunId(run.id)
+      prepareNewRun()
+      try {
+        const detail = await api.optimizerGet(run.id)
+        const matchingStrategy =
+          strategies.find((strategy) => strategy.code === detail.request.code) ??
+          (detail.name ? strategies.find((strategy) => strategy.name === detail.name) : undefined)
+
+        if (!matchingStrategy) {
+          throw new Error(
+            'Could not match this run to a saved strategy. Keep the original strategy saved before repeating it.'
+          )
+        }
+
+        applyRunDraft({
+          strategyId: matchingStrategy.id,
+          request: detail.request,
+        })
+        clearPresetSelection()
+        setRepeatDraft({
+          strategyId: matchingStrategy.id,
+          detail,
+        })
+        setRunModalOpen(true)
+      } catch (err) {
+        setOptimizerError(err instanceof Error ? err.message : 'Failed to prepare repeated optimizer run')
+      } finally {
+        setRepeatingRunId(null)
+      }
+    },
+    [applyRunDraft, clearPresetSelection, prepareNewRun, setOptimizerError, setRunModalOpen, strategies]
+  )
+
   const runModalNode = (
     <GridOptimizerRunModal
       open={!embedded || selection.isRunModalOpen}
       onClose={() => {
+        setRepeatDraft(null)
         if (embedded) selection.setIsRunModalOpen(false)
         else onCloseProp?.()
       }}
@@ -359,6 +433,8 @@ export default function GridOptimizer({
         void controller.handleCancel(runId)
       }}
       onDeleteRun={controller.setDeleteCandidate}
+      onRepeatRun={handleRepeatRun}
+      repeatingRunId={repeatingRunId}
       computeRunProgressValue={computeRunProgressValue}
       estimateRunSpeed={estimateRunSpeed}
       estimateRunningEtaMs={estimateRunningEtaMs}
@@ -367,10 +443,11 @@ export default function GridOptimizer({
       formatPresetCount={formatPresetCount}
       formatDurationMs={formatDurationMs}
       formatSignedMetric={formatSignedMetric}
-      formatWinRate={formatWinRate}
       onOpenNewRun={() => {
-        controller.prepareNewRun()
-        selection.setIsRunModalOpen(true)
+        setRepeatDraft(null)
+        prepareNewRun()
+        clearPresetSelection()
+        setRunModalOpen(true)
       }}
       error={controller.error}
       runError={controller.runError}

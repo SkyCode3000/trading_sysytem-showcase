@@ -147,6 +147,12 @@ export default function useGridOptimizerPresets({
     resetParamOverrides()
   }, [nextPresetName, resetParamOverrides])
 
+  const clearPresetSelection = useCallback(() => {
+    setSelectedPresetId(null)
+    setPresetName(nextPresetName)
+    setPresetError(null)
+  }, [nextPresetName])
+
   return {
     presets,
     selectedPreset,
@@ -158,6 +164,7 @@ export default function useGridOptimizerPresets({
     isDeletingPreset,
     presetError,
     setPresetError,
+    clearPresetSelection,
     handleSelectPreset,
     handleStartNewGrid,
     handleSavePreset,

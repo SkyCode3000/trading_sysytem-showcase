@@ -293,6 +293,61 @@ export const buildDefaultParamOverrides = (inputSchema: InputSchemaItem[]) => {
   return overrides
 }
 
+export const buildParamOverridesFromRequest = (
+  inputSchema: InputSchemaItem[],
+  requestOverrides?: Record<string, ParamRangeOverride> | null
+) => {
+  const defaults = buildDefaultParamOverrides(inputSchema)
+  if (!requestOverrides || Object.keys(requestOverrides).length === 0) {
+    return defaults
+  }
+
+  const next: Record<string, ParamOverride> = {}
+
+  for (const input of inputSchema) {
+    const base = defaults[input.id]
+    const requestOverride = requestOverrides[input.id]
+
+    if (!requestOverride) {
+      next[input.id] =
+        base.kind === 'readonly'
+          ? base
+          : {
+              ...base,
+              enabled: false,
+            }
+      continue
+    }
+
+    if ('min' in requestOverride && base.kind === 'numeric') {
+      next[input.id] = {
+        kind: 'numeric',
+        enabled: true,
+        min: requestOverride.min,
+        max: requestOverride.max,
+        step: requestOverride.step,
+      }
+      continue
+    }
+
+    if ('options' in requestOverride && base.kind === 'select') {
+      next[input.id] = {
+        kind: 'select',
+        enabled: true,
+        options:
+          requestOverride.options.length > 0
+            ? requestOverride.options.map(normalizeSelectOption)
+            : base.options,
+      }
+      continue
+    }
+
+    next[input.id] = base
+  }
+
+  return next
+}
+
 export const estimateNumericCount = (input: NumericParamOverride) => {
   if (!Number.isFinite(input.min) || !Number.isFinite(input.max) || !Number.isFinite(input.step)) return 0
   if (input.step <= 0 || input.max < input.min) return 0

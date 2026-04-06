@@ -1,6 +1,8 @@
-import { History, Plus, Trash2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
+import { History, Loader2, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
+import { cn } from '../../lib/cn'
 import Button from '../ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
@@ -19,6 +21,8 @@ interface GridOptimizerHistoryPanelProps {
   onSelectRun: (runId: string) => void
   onCancelRun: (runId: string) => void
   onDeleteRun: (run: OptimizerRunSummary) => void
+  onRepeatRun: (run: OptimizerRunSummary) => void
+  repeatingRunId: string | null
   computeRunProgressValue: (run: Pick<OptimizerRunSummary, 'progress' | 'processed_configs' | 'total_configs'>) => number | null
   estimateRunSpeed: (
     run: Pick<OptimizerRunSummary, 'started_at' | 'processed_configs' | 'total_configs' | 'eta_ms'>,
@@ -30,10 +34,91 @@ interface GridOptimizerHistoryPanelProps {
   formatPresetCount: (value: number | bigint) => string
   formatDurationMs: (value: number | null | undefined) => string
   formatSignedMetric: (value: number | null | undefined, digits?: number, suffix?: string) => string
-  formatWinRate: (value: number | null | undefined) => string
   onOpenNewRun: () => void
   error: string | null
   runError: string | null
+}
+
+type StatusTone = {
+  badge: string
+  accent: string
+}
+
+const STATUS_TONES: Record<string, StatusTone> = {
+  queued: {
+    badge: 'border-[hsl(var(--tv-amber)/0.36)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]',
+    accent: 'from-[hsl(var(--tv-amber))] to-transparent',
+  },
+  running: {
+    badge: 'border-primary/30 bg-primary/12 text-primary',
+    accent: 'from-primary to-transparent',
+  },
+  canceling: {
+    badge: 'border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.08)] text-[hsl(var(--tv-amber))]',
+    accent: 'from-[hsl(var(--tv-amber)/0.9)] to-transparent',
+  },
+  completed: {
+    badge: 'border-[hsl(var(--tv-green)/0.34)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]',
+    accent: 'from-[hsl(var(--tv-green))] to-transparent',
+  },
+  failed: {
+    badge: 'border-[hsl(var(--tv-red)/0.36)] bg-[hsl(var(--tv-red)/0.12)] text-[hsl(var(--tv-red))]',
+    accent: 'from-[hsl(var(--tv-red))] to-transparent',
+  },
+  canceled: {
+    badge: 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] text-[hsl(var(--tv-red))]',
+    accent: 'from-[hsl(var(--tv-red)/0.82)] to-transparent',
+  },
+}
+
+const formatStatusLabel = (status: string) => {
+  switch (status) {
+    case 'queued':
+      return 'Queued'
+    case 'running':
+      return 'Running'
+    case 'canceling':
+      return 'Canceling'
+    case 'completed':
+      return 'Completed'
+    case 'failed':
+      return 'Failed'
+    case 'canceled':
+      return 'Canceled'
+    default:
+      return status
+  }
+}
+
+const formatTimestamp = (value: number | null | undefined) => {
+  if (!value) return '--'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
+
+function MetaRow({
+  label,
+  value,
+  valueClassName,
+  className,
+}: {
+  label: string
+  value: string
+  valueClassName?: string
+  className?: string
+}) {
+  return (
+    <div className={cn('grid grid-cols-[72px_minmax(0,1fr)] items-start gap-2.5 text-[12px]', className)}>
+      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </span>
+      <span className={cn('min-w-0 text-right font-medium text-foreground', valueClassName)}>{value}</span>
+    </div>
+  )
 }
 
 export default function GridOptimizerHistoryPanel({
@@ -46,6 +131,8 @@ export default function GridOptimizerHistoryPanel({
   onSelectRun,
   onCancelRun,
   onDeleteRun,
+  onRepeatRun,
+  repeatingRunId,
   computeRunProgressValue,
   estimateRunSpeed,
   estimateRunningEtaMs,
@@ -54,11 +141,33 @@ export default function GridOptimizerHistoryPanel({
   formatPresetCount,
   formatDurationMs,
   formatSignedMetric,
-  formatWinRate,
   onOpenNewRun,
   error,
   runError,
 }: GridOptimizerHistoryPanelProps) {
+  const [menuRunId, setMenuRunId] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!menuRunId) return undefined
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      setMenuRunId(null)
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuRunId(null)
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [menuRunId])
+
   const formatProgressPercent = (value: number | null) => {
     if (value == null || !Number.isFinite(value)) return '--'
     const percent = value * 100
@@ -69,7 +178,7 @@ export default function GridOptimizerHistoryPanel({
   }
 
   const panel = (
-    <Panel className={`flex flex-col ${historyPortal ? 'h-full min-h-0' : ''}`}>
+    <Panel className={cn('flex flex-col', historyPortal ? 'h-full min-h-0' : '')}>
       <PanelHeader className="px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -90,15 +199,17 @@ export default function GridOptimizerHistoryPanel({
           </div>
         </div>
       </PanelHeader>
+
       {(error || runError) && (
         <div className="border-b border-[hsl(var(--tv-red)/0.25)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-[hsl(var(--tv-red))]">
           {error ?? runError}
         </div>
       )}
+
       {runHistory.length === 0 ? (
         <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
       ) : (
-        <div className="flex-1 min-h-0 space-y-3 overflow-auto px-4 pb-4">
+        <div className="flex-1 min-h-0 space-y-2 overflow-auto px-4 pb-4">
           {runHistory.map((run) => {
             const progressValue = computeRunProgressValue(run)
             const queueTiming = queueTimingByRunId.get(run.id)
@@ -107,13 +218,9 @@ export default function GridOptimizerHistoryPanel({
             const isCalibrating = isRunning && (run.processed_configs ?? 0) < 64
             const runtimeMs =
               run.execution_time_ms ??
-              (isRunning && run.started_at
-                ? Math.max(0, statusClock - run.started_at)
-                : null)
+              (isRunning && run.started_at ? Math.max(0, statusClock - run.started_at) : null)
             const runSpeed =
-              isRunning && !isCalibrating
-                ? estimateRunSpeed(run, statusClock)
-                : null
+              isRunning && !isCalibrating ? estimateRunSpeed(run, statusClock) : null
             const runEtaMs =
               run.status === 'queued'
                 ? run.eta_ms ?? queueTiming?.etaMs ?? null
@@ -122,7 +229,18 @@ export default function GridOptimizerHistoryPanel({
                   : null
             const canCancel = run.status === 'queued' || run.status === 'running'
             const canDelete =
-              run.status !== 'queued' && run.status !== 'running' && run.status !== 'canceling'
+              run.status !== 'queued' &&
+              run.status !== 'running' &&
+              run.status !== 'canceling'
+            const tone = STATUS_TONES[run.status] ?? STATUS_TONES.completed
+            const returnValue =
+              run.result_summary?.total_return_pct != null
+                ? formatSignedMetric(run.result_summary.total_return_pct, 2, '%')
+                : '--'
+            const bestResultLabel =
+              run.result_summary?.symbol && run.result_summary?.timeframe
+                ? `${run.result_summary.symbol} · ${run.result_summary.timeframe}`
+                : run.result_summary?.symbol ?? run.result_summary?.timeframe ?? '--'
 
             return (
               <div
@@ -136,26 +254,52 @@ export default function GridOptimizerHistoryPanel({
                     onSelectRun(run.id)
                   }
                 }}
-                className={`w-full rounded-[18px] border px-4 py-4 text-left transition ${
+                className={cn(
+                  'relative w-full rounded-[20px] border px-3.5 py-3 text-left transition',
                   run.id === activeRunId
-                    ? 'border-primary/40 bg-[hsl(var(--surface-soft)/0.72)] shadow-[0_10px_24px_hsl(var(--shadow)/0.12)]'
-                    : 'border-border/70 bg-[hsl(var(--surface-soft)/0.38)] hover:border-primary/20 hover:bg-[hsl(var(--surface-soft)/0.55)]'
-                }`}
+                    ? 'border-primary/35 bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface-soft)/0.76))] shadow-[0_18px_32px_hsl(var(--shadow)/0.18)]'
+                    : 'border-border/75 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.7))] hover:border-primary/18 hover:bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.52),hsl(var(--surface)/0.82))]'
+                )}
               >
+                <div
+                  className={cn(
+                    'pointer-events-none absolute left-4 right-4 top-0 h-px bg-gradient-to-r opacity-90',
+                    tone.accent
+                  )}
+                />
+
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]',
+                          tone.badge
+                        )}
+                      >
+                        {formatStatusLabel(run.status)}
+                      </span>
+                      {run.id === activeRunId && (
+                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-primary">
+                          Selected
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1.5 truncate text-[15px] font-semibold text-foreground">
                       {run.name ?? `Run ${run.id.slice(0, 8)}`}
                     </div>
-                    <div className="mt-1 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                      {run.status}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      Queued {formatTimestamp(run.queued_at || run.created_at)}
                     </div>
                   </div>
+
                   <div className="flex items-center gap-2">
                     {canCancel && (
                       <Button
                         variant="outline"
                         size="xs"
+                        className="rounded-full px-3"
                         onClick={(event) => {
                           event.stopPropagation()
                           onCancelRun(run.id)
@@ -164,69 +308,119 @@ export default function GridOptimizerHistoryPanel({
                         Cancel
                       </Button>
                     )}
-                    {canDelete && (
-                      <Button
-                        variant="danger"
-                        size="xs"
+
+                    <div
+                      className="relative"
+                      ref={menuRunId === run.id ? menuRef : null}
+                    >
+                      <button
+                        type="button"
+                        aria-label="Run actions"
                         onClick={(event) => {
                           event.stopPropagation()
-                          onDeleteRun(run)
+                          setMenuRunId((prev) => (prev === run.id ? null : run.id))
                         }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
                       >
-                        <Trash2 size={12} />
-                        Delete
-                      </Button>
-                    )}
+                        {repeatingRunId === run.id ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <MoreHorizontal size={15} />
+                        )}
+                      </button>
+
+                      {menuRunId === run.id && (
+                        <div className="absolute right-0 top-full z-20 mt-2 w-44 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setMenuRunId(null)
+                              onRepeatRun(run)
+                            }}
+                            className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
+                          >
+                            <RotateCcw size={14} className="text-muted-foreground" />
+                            Repeat run
+                          </button>
+
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setMenuRunId(null)
+                                onDeleteRun(run)
+                              }}
+                              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
+                            >
+                              <Trash2 size={14} />
+                              Delete run
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-muted-foreground">
-                  <div className="flex items-start justify-between gap-3">
-                    <span>Pairs</span>
-                    <span className="text-right text-foreground">
-                      {formatListLabel(run.request_summary?.symbols, 'Not available')}
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span>Timeframes</span>
-                    <span className="text-right text-foreground">
-                      {formatListLabel(run.request_summary?.timeframes, 'Not available')}
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span>Date range</span>
-                    <span className="text-right text-foreground">
-                      {formatDateRangeLabel(run.request_summary?.range)}
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span>Combinations</span>
-                    <span className="text-right text-foreground">
-                      {run.total_configs != null ? formatPresetCount(run.total_configs) : 'Estimating...'}
-                    </span>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span>Runtime</span>
-                    <span className="text-right text-foreground">
-                      {formatDurationMs(runtimeMs)}
-                    </span>
+                <div className="mt-3.5 rounded-[16px] border border-border/65 bg-[hsl(var(--surface-soft)/0.22)] px-3 py-3">
+                  <div className="space-y-1.5">
+                    <MetaRow
+                      label="Pairs"
+                      value={formatListLabel(run.request_summary?.symbols, 'Not available')}
+                    />
+                    <MetaRow
+                      label="Frames"
+                      value={formatListLabel(run.request_summary?.timeframes, 'Not available')}
+                    />
+                    <MetaRow
+                      label="Configs"
+                      value={
+                        run.total_configs != null
+                          ? formatPresetCount(run.total_configs)
+                          : 'Estimating...'
+                      }
+                    />
+                    <MetaRow label="Runtime" value={formatDurationMs(runtimeMs)} />
+                    {run.status === 'completed' && run.result_summary ? (
+                      <MetaRow
+                        label="Best result"
+                        value={`${returnValue} · ${bestResultLabel}`}
+                        valueClassName={
+                          run.result_summary.total_return_pct != null &&
+                          run.result_summary.total_return_pct >= 0
+                            ? 'text-[hsl(var(--tv-green))]'
+                            : 'text-[hsl(var(--tv-red))]'
+                        }
+                      />
+                    ) : null}
+                    <MetaRow
+                      label="Range"
+                      value={formatDateRangeLabel(run.request_summary?.range)}
+                      valueClassName="text-[12px]"
+                    />
                   </div>
                 </div>
 
-                {(run.status === 'queued' || run.status === 'running' || run.status === 'canceling') && (
-                  <div className="mt-3 space-y-2">
+                {(run.status === 'queued' ||
+                  run.status === 'running' ||
+                  run.status === 'canceling') && (
+                  <div className="mt-2 rounded-[14px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2">
                     {progressValue != null && (isRunning || isCanceling) && (
-                      <>
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">Progress</span>
                           <span className="font-medium text-foreground">
                             {formatProgressPercent(progressValue)}
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.9)]">
+                        <div className="h-2 overflow-hidden rounded-full bg-background/45">
                           <div
                             className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))]"
-                            style={{ width: `${Math.max(0, Math.min(100, progressValue * 100))}%` }}
+                            style={{
+                              width: `${Math.max(0, Math.min(100, progressValue * 100))}%`,
+                            }}
                           />
                         </div>
                         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -237,10 +431,10 @@ export default function GridOptimizerHistoryPanel({
                               : '--'}
                           </span>
                         </div>
-                      </>
+                      </div>
                     )}
 
-                    <div className="grid grid-cols-1 gap-2 text-xs text-muted-foreground">
+                    <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-muted-foreground">
                       {run.status === 'queued' && (
                         <>
                           <div className="flex items-center justify-between gap-3">
@@ -251,31 +445,41 @@ export default function GridOptimizerHistoryPanel({
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span>Approx. start</span>
-                            <span className="font-medium text-foreground">{formatDurationMs(runEtaMs)}</span>
+                            <span className="font-medium text-foreground">
+                              {formatDurationMs(runEtaMs)}
+                            </span>
                           </div>
                         </>
                       )}
+
                       {isCanceling && (
-                        <div className="rounded-lg border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">
-                          Cancellation requested. Speed and ETA are hidden until the backend finalizes the run state.
-                        </div>
+                          <div className="rounded-[12px] border border-border/55 bg-background/16 px-3 py-1.5 text-[11px]">
+                            Cancellation requested. Speed and ETA are hidden until the backend finalizes the run.
+                          </div>
                       )}
+
                       {isRunning && (
                         <>
                           {isCalibrating && (
-                            <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">
-                              Calibrating speed and ETA. Early GPU batches include setup overhead, so the first estimate is intentionally hidden until more presets are processed.
+                            <div className="rounded-[12px] border border-border/55 bg-background/16 px-3 py-1.5 text-[11px]">
+                              Calibrating speed and ETA. Early GPU batches include setup overhead.
                             </div>
                           )}
                           <div className="flex items-center justify-between gap-3">
                             <span>Speed</span>
                             <span className="font-medium text-foreground">
-                              {runSpeed ? `${formatSignedMetric(runSpeed, 1)} configs/s` : isCalibrating ? 'Calibrating...' : '--'}
+                              {runSpeed
+                                ? `${formatSignedMetric(runSpeed, 1)} configs/s`
+                                : isCalibrating
+                                  ? 'Calibrating...'
+                                  : '--'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span>Approx. finish</span>
-                            <span className="font-medium text-foreground">{isCalibrating ? 'Calibrating...' : formatDurationMs(runEtaMs)}</span>
+                            <span className="font-medium text-foreground">
+                              {isCalibrating ? 'Calibrating...' : formatDurationMs(runEtaMs)}
+                            </span>
                           </div>
                         </>
                       )}
@@ -283,37 +487,8 @@ export default function GridOptimizerHistoryPanel({
                   </div>
                 )}
 
-                {run.status === 'completed' && run.result_summary && (
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        Max Profit
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-foreground">
-                        {formatSignedMetric(run.result_summary.net_profit, 2)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        Win Rate
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-foreground">
-                        {formatWinRate(run.result_summary.win_rate)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                        Drawdown
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-foreground">
-                        {formatSignedMetric(run.result_summary.max_drawdown_pct, 2, '%')}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {run.error && (
-                  <div className="mt-3 rounded-xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+                  <div className="mt-2.5 rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
                     {run.error}
                   </div>
                 )}
