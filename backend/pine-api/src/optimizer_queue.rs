@@ -18,8 +18,9 @@ use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
 
 const QUEUE_CHANNEL_CAPACITY: usize = 64;
-const PROGRESS_CHANNEL_CAPACITY: usize = 16;
-const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
+const PROGRESS_CHANNEL_CAPACITY: usize = 64;
+const PROGRESS_EVENT_EMIT_INTERVAL: Duration = Duration::from_millis(125);
+const PROGRESS_PERSIST_INTERVAL: Duration = Duration::from_millis(750);
 
 fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc>) -> Option<i64> {
     if processed <= 0 || total <= processed {
@@ -30,13 +31,10 @@ fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc
     Some(((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64)
 }
 
-async fn persist_and_emit_progress(
+async fn persist_progress(
     repo: &OptimizerRepository,
-    state: &AppState,
     run_id: Uuid,
-    user_id: Uuid,
-    started_at: &chrono::DateTime<Utc>,
-    update: ProgressUpdate,
+    update: &ProgressUpdate,
 ) {
     let processed = update.processed as i64;
     let total = update.total as i64;
@@ -50,6 +48,17 @@ async fn persist_and_emit_progress(
                 .await;
         }
     }
+}
+
+fn emit_progress(
+    state: &AppState,
+    run_id: Uuid,
+    user_id: Uuid,
+    started_at: &chrono::DateTime<Utc>,
+    update: &ProgressUpdate,
+) {
+    let processed = update.processed as i64;
+    let total = update.total as i64;
     let progress = if total > 0 {
         Some(processed as f64 / total as f64)
     } else {
@@ -57,6 +66,7 @@ async fn persist_and_emit_progress(
     };
     let partial_results = update
         .partial_results
+        .clone()
         .map(|r| serde_json::to_value(r).unwrap_or(serde_json::Value::Null));
     let eta_ms = estimate_eta_ms(processed, total, started_at);
     state.emit_event(AppEvent::new(
@@ -277,35 +287,40 @@ impl OptimizerQueue {
 
                 let progress_task = tokio::spawn(async move {
                     let mut pending: Option<ProgressUpdate> = None;
-                    let mut last_flush_at = Instant::now() - PROGRESS_EMIT_INTERVAL;
+                    let mut last_event_emit_at = Instant::now() - PROGRESS_EVENT_EMIT_INTERVAL;
+                    let mut last_persist_at = Instant::now() - PROGRESS_PERSIST_INTERVAL;
                     while let Some(update) = progress_rx.recv().await {
                         let is_terminal = update.processed >= update.total;
                         pending = Some(update);
-                        if is_terminal || last_flush_at.elapsed() >= PROGRESS_EMIT_INTERVAL {
-                            if let Some(latest) = pending.take() {
-                                persist_and_emit_progress(
-                                    &repo_clone,
-                                    &state_clone,
-                                    run_id,
-                                    user_id,
-                                    &started_at,
-                                    latest,
-                                )
-                                .await;
-                                last_flush_at = Instant::now();
+                        let should_emit_event =
+                            is_terminal || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
+                        let should_persist =
+                            is_terminal || last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL;
+                        if should_emit_event || should_persist {
+                            if let Some(latest) = pending.as_ref() {
+                                if should_emit_event {
+                                    emit_progress(
+                                        &state_clone,
+                                        run_id,
+                                        user_id,
+                                        &started_at,
+                                        latest,
+                                    );
+                                    last_event_emit_at = Instant::now();
+                                }
+                                if should_persist {
+                                    persist_progress(&repo_clone, run_id, latest).await;
+                                    last_persist_at = Instant::now();
+                                }
+                                if is_terminal {
+                                    pending = None;
+                                }
                             }
                         }
                     }
                     if let Some(latest) = pending.take() {
-                        persist_and_emit_progress(
-                            &repo_clone,
-                            &state_clone,
-                            run_id,
-                            user_id,
-                            &started_at,
-                            latest,
-                        )
-                        .await;
+                        emit_progress(&state_clone, run_id, user_id, &started_at, &latest);
+                        persist_progress(&repo_clone, run_id, &latest).await;
                     }
                 });
 

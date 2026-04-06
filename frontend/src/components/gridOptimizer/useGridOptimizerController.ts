@@ -235,7 +235,7 @@ export default function useGridOptimizerController({
       : null
 
   useEffect(() => {
-    const timer = window.setInterval(() => setStatusClock(Date.now()), 1000)
+    const timer = window.setInterval(() => setStatusClock(Date.now()), 500)
     return () => window.clearInterval(timer)
   }, [])
 
