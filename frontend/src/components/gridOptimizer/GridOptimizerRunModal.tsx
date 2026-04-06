@@ -373,7 +373,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
   )
 
   const launchReviewPanel = (
-    <div className="sticky bottom-0 z-20 -mx-4 mt-2 px-4 pb-1 pt-4 bg-[linear-gradient(180deg,transparent_0%,hsl(var(--panel-bg)/0.88)_24%,hsl(var(--panel-bg))_100%)] backdrop-blur-sm">
+    <div className="shrink-0 border-t border-border/70 bg-[hsl(var(--panel-bg))] px-4 pb-4 pt-3">
       <div className="rounded-[22px] border border-border/80 bg-[hsl(var(--panel-bg)/0.97)] shadow-[0_-14px_32px_hsl(var(--shadow)/0.18)]">
         <div className="border-b border-border/70 px-4 py-3">
           <div className="text-sm font-semibold text-foreground">Review & Launch</div>
@@ -559,8 +559,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
               </Panel>
 
               {(resultsCount > 0 || totalConfigs > 0 || executionTime > 0) && <Panel><PanelContent className="grid grid-cols-1 gap-3 md:grid-cols-3"><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Returned results</div><div className="mt-2 text-lg font-semibold text-foreground">{formatInteger(resultsCount)}</div></div><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Total configs</div><div className="mt-2 text-lg font-semibold text-foreground">{totalConfigs > 0 ? formatInteger(totalConfigs) : '--'}</div></div><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Execution time</div><div className="mt-2 text-lg font-semibold text-foreground">{executionTime > 0 ? `${formatInteger(executionTime)} ms` : '--'}</div></div></PanelContent></Panel>}
-              {launchReviewPanel}
             </PanelContent>
+            {launchReviewPanel}
           </Panel>
         </div>
       </div>
