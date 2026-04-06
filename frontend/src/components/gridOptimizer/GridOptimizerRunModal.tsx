@@ -98,9 +98,6 @@ interface GridOptimizerRunModalProps {
   handleCancel: () => void
   error: string | null
   runError: string | null
-  resultsCount: number
-  totalConfigs: number
-  executionTime: number
   strategyMenu: FloatingMenuState
   modeMenu: FloatingMenuState
   sortMenu: FloatingMenuState
@@ -145,14 +142,13 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     rangeFrom, setRangeFrom, rangeTo, setRangeTo, showParams, setShowParams, isLoadingInputs, inputSchema,
     paramOverrides, setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
     gpuModeStatus, topK, setTopK, sortBy, setSortBy, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
-    handleCancel, error, runError, resultsCount, totalConfigs, executionTime, strategyMenu,
+    handleCancel, error, runError, strategyMenu,
     modeMenu, sortMenu, DateTimePicker, formatPresetCount, buildSelectOptions,
     isBooleanInputType, optionValueKey, optionLabel, sortOptions,
   } = props
 
   if (!open) return null
 
-  const formatInteger = (value: number) => new Intl.NumberFormat('en-US').format(Math.floor(value))
   const applyRangePreset = (presetId: RangePresetId) => {
     if (presetId === 'all') {
       setRangeFrom('')
@@ -369,6 +365,11 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     </div>
   )
 
+  const estimatedScopeSummary =
+    optimizerSpaceEstimate.marketSlots === 1n
+      ? '1 symbol x 1 timeframe'
+      : `${selectedSymbols.length} symbols x ${selectedTimeframes.length} timeframes`
+
   const launchReviewPanel = (
     <div className="shrink-0 border-t border-border/70 bg-[hsl(var(--panel-bg))] px-4 pb-4 pt-3">
       <div className="rounded-[22px] border border-border/80 bg-[hsl(var(--panel-bg)/0.97)] shadow-[0_-14px_32px_hsl(var(--shadow)/0.18)]">
@@ -376,20 +377,24 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
           <div className="text-sm font-semibold text-foreground">Review & Launch</div>
         </div>
         <div className="space-y-3 px-4 py-3">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="shell-panel-soft rounded-[18px] p-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Input combinations</div>
-              <div className="mt-2 text-base font-semibold text-foreground">{formatPresetCount(optimizerSpaceEstimate.inputCombinations)}</div>
+          <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3.5 py-3">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+              <span className="font-semibold text-foreground">
+                {formatPresetCount(optimizerSpaceEstimate.inputCombinations)}
+              </span>
+              <span className="text-muted-foreground">input combinations</span>
+              <span className="text-muted-foreground">x</span>
+              <span className="font-semibold text-foreground">
+                {formatPresetCount(optimizerSpaceEstimate.marketSlots)}
+              </span>
+              <span className="text-muted-foreground">slot{optimizerSpaceEstimate.marketSlots === 1n ? '' : 's'}</span>
+              <span className="text-muted-foreground">=</span>
+              <span className="font-semibold text-foreground">
+                {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
+              </span>
+              <span className="text-muted-foreground">estimated configs</span>
             </div>
-            <div className="shell-panel-soft rounded-[18px] p-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Symbol/timeframe slots</div>
-              <div className="mt-2 text-base font-semibold text-foreground">{formatPresetCount(optimizerSpaceEstimate.marketSlots)}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{selectedSymbols.length} symbols x {selectedTimeframes.length} timeframes</div>
-            </div>
-            <div className="shell-panel-soft rounded-[18px] p-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Estimated total configs</div>
-              <div className="mt-2 text-base font-semibold text-foreground">{formatPresetCount(optimizerSpaceEstimate.totalConfigs)}</div>
-            </div>
+            <div className="mt-1 text-xs text-muted-foreground">{estimatedScopeSummary}</div>
           </div>
           {preflightNotice}
           {(error || runError) && (
@@ -422,143 +427,259 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 <X size={16} />
               </button>
             </PanelHeader>
-            <PanelContent className="flex-1 space-y-4 overflow-auto px-4 pt-4 pb-4">
-              <Panel>
-                <PanelContent className="space-y-2">
-                  <div className="text-sm font-semibold">Strategy source</div>
-                  <div ref={strategyMenu.containerRef} className="relative">
-                    <button type="button" ref={strategyMenu.triggerRef} onClick={() => strategyMenu.setOpen((prev) => !prev)} className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm" aria-expanded={strategyMenu.open}>
-                      <span className="truncate">{selectedStrategy?.name ?? 'Select a strategy'}</span>
-                      <ChevronDown size={16} className="text-muted-foreground" />
-                    </button>
-                    <Popover menu={strategyMenu}>
-                      <div className="max-h-60 overflow-auto py-1">
-                        {strategies.map((strategy) => (
-                          <button key={strategy.id} type="button" onClick={() => { setSelectedStrategyId(strategy.id); strategyMenu.setOpen(false) }} className={`w-full px-3 py-2 text-left text-sm transition ${strategy.id === selectedStrategyId ? 'bg-[hsl(var(--surface-soft)/0.45)]' : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'}`}>
-                            {strategy.name}
-                          </button>
-                        ))}
-                      </div>
-                    </Popover>
-                  </div>
+            <PanelContent className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 pb-4">
+              <div className="shrink-0 space-y-4">
+                <Panel>
+                  <PanelContent className="space-y-2">
+                    <div className="text-sm font-semibold">Strategy source</div>
+                    <div ref={strategyMenu.containerRef} className="relative">
+                      <button
+                        type="button"
+                        ref={strategyMenu.triggerRef}
+                        onClick={() => strategyMenu.setOpen((prev) => !prev)}
+                        className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                        aria-expanded={strategyMenu.open}
+                      >
+                        <span className="truncate">{selectedStrategy?.name ?? 'Select a strategy'}</span>
+                        <ChevronDown size={16} className="text-muted-foreground" />
+                      </button>
+                      <Popover menu={strategyMenu}>
+                        <div className="max-h-60 overflow-auto py-1">
+                          {strategies.map((strategy) => (
+                            <button
+                              key={strategy.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedStrategyId(strategy.id)
+                                strategyMenu.setOpen(false)
+                              }}
+                              className={`w-full px-3 py-2 text-left text-sm transition ${
+                                strategy.id === selectedStrategyId
+                                  ? 'bg-[hsl(var(--surface-soft)/0.45)]'
+                                  : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'
+                              }`}
+                            >
+                              {strategy.name}
+                            </button>
+                          ))}
+                        </div>
+                      </Popover>
+                    </div>
                   </PanelContent>
                 </Panel>
 
                 {executionControlsPanel}
 
-              <Panel>
-                <PanelContent className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold">Symbols</label>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">
-                        {selectedSymbols.length === 0 ? (
-                          <span className="text-muted-foreground">No symbols selected</span>
-                        ) : (
-                          selectedSymbols.map((symbol) => (
-                            <span
-                              key={symbol}
-                              className="rounded-full border border-border bg-secondary/60 px-2 py-1"
-                            >
-                              {symbol}
-                            </span>
-                          ))
-                        )}
-                      </div>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        className="h-9 px-3 text-sm"
-                        onClick={() => setShowSymbolModal(true)}
-                      >
-                        Select
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <label className="block text-sm font-semibold">Timeframes</label>
-                      <div className="flex items-center gap-3">
-                        <button
+                <Panel>
+                  <PanelContent className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold">Symbols</label>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">
+                          {selectedSymbols.length === 0 ? (
+                            <span className="text-muted-foreground">No symbols selected</span>
+                          ) : (
+                            selectedSymbols.map((symbol) => (
+                              <span
+                                key={symbol}
+                                className="rounded-full border border-border bg-secondary/60 px-2 py-1"
+                              >
+                                {symbol}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                        <Button
                           type="button"
-                          onClick={() => setSelectedTimeframes(availableTimeframes)}
-                          className="text-[11px] font-medium text-foreground transition hover:text-primary"
+                          variant="secondary"
+                          size="md"
+                          className="h-9 px-3 text-sm"
+                          onClick={() => setShowSymbolModal(true)}
                         >
-                          All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTimeframes([])}
-                          className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-                        >
-                          Clear
-                        </button>
+                          Select
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {availableTimeframes.map((timeframe) => {
-                        const selected = selectedTimeframes.includes(timeframe)
-                        return (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="block text-sm font-semibold">Timeframes</label>
+                        <div className="flex items-center gap-3">
                           <button
-                            key={timeframe}
                             type="button"
-                            onClick={() => toggleTimeframe(timeframe)}
-                            className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                              selected
-                                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
-                            }`}
+                            onClick={() => setSelectedTimeframes(availableTimeframes)}
+                            className="text-[11px] font-medium text-foreground transition hover:text-primary"
                           >
-                            <span>{timeframe}</span>
+                            All
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTimeframes([])}
+                            className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {availableTimeframes.map((timeframe) => {
+                          const selected = selectedTimeframes.includes(timeframe)
+                          return (
+                            <button
+                              key={timeframe}
+                              type="button"
+                              onClick={() => toggleTimeframe(timeframe)}
+                              className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                                selected
+                                  ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                                  : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
+                              }`}
+                            >
+                              <span>{timeframe}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </PanelContent>
+                </Panel>
+
+                <Panel>
+                  <PanelContent className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-sm font-semibold">Date range</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {RANGE_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applyRangePreset(preset.id)}
+                            className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                      <DateTimePicker
+                        value={rangeFrom}
+                        onChange={setRangeFrom}
+                        prefixLabel="From"
+                        placeholder="Start date & time"
+                      />
+                      <DateTimePicker
+                        value={rangeTo}
+                        onChange={setRangeTo}
+                        prefixLabel="To"
+                        placeholder="End date & time"
+                      />
+                    </div>
+                  </PanelContent>
+                </Panel>
+              </div>
+
+              <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden">
+                <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3">
+                  <div>
+                    <PanelTitle>Parameter grid</PanelTitle>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowParams((prev) => !prev)}
+                    className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    {isLoadingInputs ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : showParams ? (
+                      <ChevronUp size={16} />
+                    ) : (
+                      <ChevronDown size={16} />
+                    )}
+                    {showParams ? 'Hide' : 'Show'}
+                  </button>
+                </PanelHeader>
+                {showParams ? (
+                  <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3">
+                    <div className="space-y-3">
+                      {inputSchema.map((input) => {
+                        const override = paramOverrides[input.id]
+                        const options = buildSelectOptions(input)
+                        const inputType = resolveInputParamType(input)
+                        const isBoolean = isBooleanInputType(inputType)
+                        const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
+
+                        return (
+                          <div key={input.id} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+                            <Checkbox
+                              checked={override?.enabled ?? false}
+                              disabled={!override || override.kind === 'readonly'}
+                              onChange={(checked) => setParamEnabled(input.id, checked)}
+                              label={input.title || input.id}
+                              className="items-start"
+                              labelClassName="text-sm leading-snug"
+                            />
+
+                            {override?.enabled && override.kind === 'numeric' ? (
+                              <div className="grid grid-cols-[110px_20px_110px_36px_86px] items-center gap-2 text-sm">
+                                {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
+                                  min: input.min,
+                                  max: input.max,
+                                  step: numericStep,
+                                  fallbackValue: override.min ?? 0,
+                                  className: 'w-full',
+                                })}
+                                <span className="text-xs text-muted-foreground">to</span>
+                                {renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), {
+                                  min: input.min,
+                                  max: input.max,
+                                  step: numericStep,
+                                  fallbackValue: override.max ?? 100,
+                                  className: 'w-full',
+                                })}
+                                <span className="text-xs text-muted-foreground">step</span>
+                                {renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), {
+                                  min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined,
+                                  step: numericStep,
+                                  fallbackValue: override.step ?? 1,
+                                  className: 'w-full',
+                                })}
+                              </div>
+                            ) : null}
+
+                            {override?.enabled && override.kind === 'select' ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {options.map((option) => {
+                                  const selected = (override.options ?? []).some(
+                                    (item) => optionValueKey(item) === optionValueKey(option)
+                                  )
+                                  return (
+                                    <button
+                                      key={optionValueKey(option)}
+                                      type="button"
+                                      onClick={() => toggleSelectOption(input.id, option, isBoolean)}
+                                      className={`rounded-full border px-3 py-1.5 text-xs transition ${
+                                        selected
+                                          ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                                          : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
+                                      }`}
+                                    >
+                                      {optionLabel(option)}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            ) : null}
+
+                            {!override || override.kind === 'readonly' ? (
+                              <div className="text-xs text-muted-foreground">Fixed in strategy inputs</div>
+                            ) : null}
+                          </div>
                         )
                       })}
                     </div>
-                  </div>
-                </PanelContent>
+                  </PanelContent>
+                ) : null}
               </Panel>
-
-              <Panel>
-                <PanelContent className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-sm font-semibold">Date range</div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {RANGE_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => applyRangePreset(preset.id)}
-                          className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    <DateTimePicker
-                      value={rangeFrom}
-                      onChange={setRangeFrom}
-                      prefixLabel="From"
-                      placeholder="Start date & time"
-                    />
-                    <DateTimePicker
-                      value={rangeTo}
-                      onChange={setRangeTo}
-                      prefixLabel="To"
-                      placeholder="End date & time"
-                    />
-                  </div>
-                </PanelContent>
-              </Panel>
-
-              <Panel>
-                <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3"><div><PanelTitle>Parameter grid</PanelTitle></div><button type="button" onClick={() => setShowParams((prev) => !prev)} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">{isLoadingInputs ? <Loader2 size={16} className="animate-spin" /> : showParams ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{showParams ? 'Hide' : 'Show'}</button></PanelHeader>
-                {showParams && <PanelContent className="space-y-3 border-t border-border">{inputSchema.map((input) => { const override = paramOverrides[input.id]; const options = buildSelectOptions(input); const inputType = resolveInputParamType(input); const isBoolean = isBooleanInputType(inputType); const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1); return <div key={input.id} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"><Checkbox checked={override?.enabled ?? false} disabled={!override || override.kind === 'readonly'} onChange={(checked) => setParamEnabled(input.id, checked)} label={input.title || input.id} className="items-start" labelClassName="text-sm leading-snug" />{override?.enabled && override.kind === 'numeric' && <div className="grid grid-cols-[110px_20px_110px_36px_86px] items-center gap-2 text-sm">{renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), { min: input.min, max: input.max, step: numericStep, fallbackValue: override.min ?? 0, className: 'w-full' })}<span className="text-xs text-muted-foreground">to</span>{renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), { min: input.min, max: input.max, step: numericStep, fallbackValue: override.max ?? 100, className: 'w-full' })}<span className="text-xs text-muted-foreground">step</span>{renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), { min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined, step: numericStep, fallbackValue: override.step ?? 1, className: 'w-full' })}</div>}{override?.enabled && override.kind === 'select' && <div className="flex flex-wrap items-center gap-1.5">{options.map((option) => { const selected = (override.options ?? []).some((item) => optionValueKey(item) === optionValueKey(option)); return <button key={optionValueKey(option)} type="button" onClick={() => toggleSelectOption(input.id, option, isBoolean)} className={`rounded-full border px-3 py-1.5 text-xs transition ${selected ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'}`}>{optionLabel(option)}</button> })}</div>}{(!override || override.kind === 'readonly') && <div className="text-xs text-muted-foreground">Fixed in strategy inputs</div>}</div> })}</PanelContent>}
-              </Panel>
-
-              {(resultsCount > 0 || totalConfigs > 0 || executionTime > 0) && <Panel><PanelContent className="grid grid-cols-1 gap-3 md:grid-cols-3"><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Returned results</div><div className="mt-2 text-lg font-semibold text-foreground">{formatInteger(resultsCount)}</div></div><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Total configs</div><div className="mt-2 text-lg font-semibold text-foreground">{totalConfigs > 0 ? formatInteger(totalConfigs) : '--'}</div></div><div className="shell-panel-soft rounded-[20px] p-4"><div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Execution time</div><div className="mt-2 text-lg font-semibold text-foreground">{executionTime > 0 ? `${formatInteger(executionTime)} ms` : '--'}</div></div></PanelContent></Panel>}
             </PanelContent>
             {launchReviewPanel}
           </Panel>

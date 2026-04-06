@@ -22,7 +22,6 @@ type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> & {
   placeholder?: string
   searchable?: boolean
   searchPlaceholder?: string
-  stickySelected?: boolean
 }
 
 type SelectOption = {
@@ -89,7 +88,6 @@ export default function Select({
   title,
   searchable,
   searchPlaceholder = 'Search...',
-  stickySelected = true,
   'aria-label': ariaLabel,
 }: SelectProps) {
   const [open, setOpen] = useState(false)
@@ -114,10 +112,6 @@ export default function Select({
     if (!normalizedQuery) return options
     return options.filter((option) => option.label.toLowerCase().includes(normalizedQuery))
   }, [normalizedQuery, options])
-  const pinnedSelectedOption = stickySelected && showSearch ? selectedOption : null
-  const visibleOptions = pinnedSelectedOption
-    ? filteredOptions.filter((option) => option.value !== pinnedSelectedOption.value)
-    : filteredOptions
 
   const updateMenuPosition = useCallback(() => {
     const trigger = triggerRef.current
@@ -244,65 +238,54 @@ export default function Select({
               aria-label={ariaLabel ?? title}
             >
               <div className="max-h-80 overflow-y-auto">
-                {(showSearch || pinnedSelectedOption) ? (
-                  <div className="sticky top-0 z-10 space-y-2 border-b border-border/70 bg-[hsl(var(--panel-bg)/0.98)] px-2.5 py-2 backdrop-blur-xl">
-                    {showSearch ? (
-                      <div className="relative">
-                        <Search
-                          size={14}
-                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                        />
-                        <Input
-                          ref={searchInputRef}
-                          value={query}
-                          onChange={(event) => setQuery(event.target.value)}
-                          placeholder={searchPlaceholder}
-                          size="sm"
-                          className="h-9 pl-9 pr-3"
-                          aria-label={`${ariaLabel ?? title ?? 'Select'} search`}
-                        />
-                      </div>
-                    ) : null}
-                    {pinnedSelectedOption ? (
-                      <div className="rounded-xl border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--tv-blue)/0.1))] p-1.5">
-                        <div className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                          Selected
-                        </div>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected="true"
-                          onClick={() => handleSelect(pinnedSelectedOption.value)}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-foreground transition hover:bg-background/40"
-                        >
-                          <Check size={14} className="shrink-0 text-primary" />
-                          <span className="truncate">{pinnedSelectedOption.label}</span>
-                        </button>
-                      </div>
-                    ) : null}
+                {showSearch ? (
+                  <div className="sticky top-0 z-10 border-b border-border/70 bg-[hsl(var(--panel-bg)/0.98)] px-2.5 py-2 backdrop-blur-xl">
+                    <div className="relative">
+                      <Search
+                        size={14}
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        ref={searchInputRef}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder={searchPlaceholder}
+                        size="sm"
+                        className="h-9 pl-9 pr-3"
+                        aria-label={`${ariaLabel ?? title ?? 'Select'} search`}
+                      />
+                    </div>
                   </div>
                 ) : null}
                 <div className="p-1.5">
-                  {visibleOptions.length === 0 ? (
+                  {filteredOptions.length === 0 ? (
                     <div className="px-3 py-3 text-[13px] text-muted-foreground">No matches.</div>
                   ) : (
-                    visibleOptions.map((option) => (
+                    filteredOptions.map((option) => {
+                      const isSelected = option.value === selectedValue
+                      return (
                       <button
                         key={option.value}
                         type="button"
                         role="option"
-                        aria-selected={false}
+                        aria-selected={isSelected}
                         disabled={option.disabled}
                         onClick={() => handleSelect(option.value)}
                         className={cn(
                           'flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-[13px] transition',
-                          'text-foreground hover:bg-[hsl(var(--surface-soft)/0.62)]',
+                          isSelected
+                            ? 'bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--tv-blue)/0.1))] text-foreground'
+                            : 'text-foreground hover:bg-[hsl(var(--surface-soft)/0.62)]',
                           option.disabled && 'cursor-not-allowed opacity-50',
                         )}
                       >
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                          {isSelected ? <Check size={14} className="text-primary" /> : null}
+                        </span>
                         <span className="truncate">{option.label}</span>
                       </button>
-                    ))
+                      )
+                    })
                   )}
                 </div>
               </div>

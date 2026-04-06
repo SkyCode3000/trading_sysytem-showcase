@@ -275,9 +275,6 @@ export default function GridOptimizer({
       handleCancel={() => void controller.handleCancel()}
       error={controller.error}
       runError={controller.isRunning ? controller.runError : null}
-      resultsCount={controller.results.length}
-      totalConfigs={controller.totalConfigs}
-      executionTime={controller.executionTime}
       strategyMenu={{
         open: selection.strategyMenuOpen,
         setOpen: selection.setStrategyMenuOpen,

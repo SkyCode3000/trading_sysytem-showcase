@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_STYLE_SETTINGS, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
+import Slider from '../ui/Slider'
 import Switch from '../ui/Switch'
 import Select from '../ui/Select'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
@@ -307,32 +308,17 @@ export default function StyleTab() {
                             Opacity
                           </div>
                           <div className="flex items-center gap-2">
-                            <div className="relative flex-1 h-2 rounded-full bg-[hsl(var(--muted))]">
-                              <div
-                                className="absolute inset-y-0 rounded-full"
-                                style={{
-                                  width: `${lineOpacity}%`,
-                                  backgroundColor: lineColor,
-                                }}
-                              />
-                              <div
-                                className="absolute top-1/2 h-3 w-3 rounded-full border border-[hsl(var(--primary))] bg-[hsl(var(--panel-bg))]"
-                                style={{
-                                  left: `${lineOpacity}%`,
-                                  transform: 'translate(-50%, -50%)',
-                                }}
-                              />
-                              <input
-                                type="range"
-                                min={0}
-                                max={100}
-                                value={lineOpacity}
-                                onChange={(event) =>
-                                  updatePlotStyle({ opacity: Number(event.target.value) })
-                                }
-                                className="absolute inset-0 cursor-pointer opacity-0"
-                              />
-                            </div>
+                            <Slider
+                              value={lineOpacity}
+                              min={0}
+                              max={100}
+                              onChange={(value) => updatePlotStyle({ opacity: Math.trunc(value) })}
+                              className="flex-1"
+                              trackClassName="bg-[hsl(var(--muted))]"
+                              fillStyle={{ backgroundColor: lineColor }}
+                              thumbStyle={{ borderColor: lineColor }}
+                              ariaLabel="Opacity"
+                            />
                             <div className="flex items-center gap-1.5">
                               <NumericInput
                                 value={lineOpacity}
