@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { DEFAULT_STRATEGY_PROPERTIES, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
+import Select from '../ui/Select'
 
 export default function PropertiesTab() {
   const { strategyProperties, setStrategyProperty } = useAppStore(
@@ -15,8 +15,6 @@ export default function PropertiesTab() {
 
   const props = strategyProperties || DEFAULT_STRATEGY_PROPERTIES
 
-  const selectClass = "h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 pr-7 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 cursor-pointer appearance-none"
-  const selectIconClass = "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]"
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
   const mutedTextClass = "text-[13px] text-[hsl(var(--muted-foreground))]"
 
@@ -47,20 +45,17 @@ export default function PropertiesTab() {
         </Row>
 
         <Row label="Base currency">
-          <div className="relative w-[90px]">
-            <select
-              value={props.baseCurrency}
-              onChange={(e) => setStrategyProperty('baseCurrency', e.target.value)}
-              className={selectClass}
-            >
-              <option value="Default">Default</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-              <option value="GBP">GBP</option>
-              <option value="JPY">JPY</option>
-            </select>
-            <ChevronDown className={selectIconClass} />
-          </div>
+          <Select
+            value={props.baseCurrency}
+            onChange={(e) => setStrategyProperty('baseCurrency', e.target.value)}
+            className="h-8 w-[90px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
+          >
+            <option value="Default">Default</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="JPY">JPY</option>
+          </Select>
         </Row>
 
         <Row label="Default order size">
@@ -70,18 +65,15 @@ export default function PropertiesTab() {
             stepperVisibility="always"
             className="w-[96px]"
           />
-          <div className="relative w-[100px]">
-            <select
-              value={props.orderSizeType}
-              onChange={(e) => setStrategyProperty('orderSizeType', e.target.value)}
-              className={selectClass}
-            >
-              <option value="contracts">Quantity</option>
-              <option value="percent">% equity</option>
-              <option value="cash">Cash</option>
-            </select>
-            <ChevronDown className={selectIconClass} />
-          </div>
+          <Select
+            value={props.orderSizeType}
+            onChange={(e) => setStrategyProperty('orderSizeType', e.target.value)}
+            className="h-8 w-[100px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
+          >
+            <option value="contracts">Quantity</option>
+            <option value="percent">% equity</option>
+            <option value="cash">Cash</option>
+          </Select>
         </Row>
 
         <Row label="Pyramiding">
@@ -110,17 +102,14 @@ export default function PropertiesTab() {
               stepperVisibility="always"
               className="w-[96px]"
             />
-            <div className="relative w-[64px]">
-              <select
-                value={props.commissionType}
-                onChange={(e) => setStrategyProperty('commissionType', e.target.value)}
-                className={selectClass}
-              >
-                <option value="%">%</option>
-                <option value="fixed">$</option>
-              </select>
-              <ChevronDown className={selectIconClass} />
-            </div>
+            <Select
+              value={props.commissionType}
+              onChange={(e) => setStrategyProperty('commissionType', e.target.value)}
+              className="h-8 w-[64px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
+            >
+              <option value="%">%</option>
+              <option value="fixed">$</option>
+            </Select>
           </Row>
 
           <Row label="Verify price for limit orders">

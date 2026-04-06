@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'react'
+import { forwardRef, type InputHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 type InputVariant = 'default' | 'surface'
@@ -19,14 +19,18 @@ const sizeStyles: Record<InputSize, string> = {
   md: 'px-3.5 py-2.5 text-sm',
 }
 
-export default function Input({
-  className,
-  variant = 'default',
-  size = 'md',
-  ...props
-}: InputProps) {
+const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+  {
+    className,
+    variant = 'default',
+    size = 'md',
+    ...props
+  },
+  ref
+) {
   return (
     <input
+      ref={ref}
       className={cn(
         'w-full rounded-xl border border-border/85 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         variantStyles[variant],
@@ -36,4 +40,6 @@ export default function Input({
       {...props}
     />
   )
-}
+})
+
+export default Input

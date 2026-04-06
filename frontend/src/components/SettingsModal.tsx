@@ -1,9 +1,12 @@
-import { Key, User, Palette, X, ChevronRight, Search, Loader, Check } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronRight, Key, Loader2, Palette, User, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { THEMES } from '../lib/themes'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/authStore'
 import { useThemeStore } from '../store/themeStore'
-import { THEMES } from '../lib/themes'
+import Button from './ui/Button'
+import Input from './ui/Input'
+import Select from './ui/Select'
 
 const DEFAULT_MODEL_ID = 'google/gemini-2.5-pro-exp-03-25'
 
@@ -33,18 +36,18 @@ const TABS: { id: Tab; label: string; icon: typeof Key }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ]
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div className="mb-4 flex items-center gap-2">
       <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
         {children}
       </span>
-      <div className="flex-1 h-px bg-border/50" />
+      <div className="h-px flex-1 bg-border/50" />
     </div>
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="mb-5">
       <label className="mb-1.5 block text-xs font-medium text-foreground">{label}</label>
@@ -53,44 +56,33 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-// ─── Tab: Account ─────────────────────────────────────────────────────────────
-
 function AccountTab() {
-  const user = useAuthStore((s) => s.user)
-  const logout = useAuthStore((s) => s.logout)
+  const user = useAuthStore((state) => state.user)
+  const logout = useAuthStore((state) => state.logout)
 
   return (
     <div>
       <SectionTitle>Profile</SectionTitle>
       <Field label="Email">
-        <input
-          disabled
-          value={user?.email ?? '—'}
-          className="w-full rounded-xl border border-border/50 bg-[hsl(var(--surface-soft)/0.3)] px-3 py-2.5 text-sm text-muted-foreground"
-        />
+        <Input disabled value={user?.email ?? '-'} variant="surface" className="text-muted-foreground" />
       </Field>
       <Field label="Display name">
-        <input
+        <Input
           disabled
-          value={user?.displayName ?? '—'}
-          className="w-full rounded-xl border border-border/50 bg-[hsl(var(--surface-soft)/0.3)] px-3 py-2.5 text-sm text-muted-foreground"
+          value={user?.displayName ?? '-'}
+          variant="surface"
+          className="text-muted-foreground"
         />
       </Field>
       <div className="mt-2">
         <SectionTitle>Session</SectionTitle>
-        <button
-          type="button"
-          onClick={logout}
-          className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-2 text-sm font-medium text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.15)]"
-        >
+        <Button type="button" variant="danger" size="md" onClick={logout}>
           Sign out
-        </button>
+        </Button>
       </div>
     </div>
   )
 }
-
-// ─── Tab: LLM ────────────────────────────────────────────────────────────────
 
 function LlmTab() {
   const [token, setToken] = useState('')
@@ -102,48 +94,45 @@ function LlmTab() {
   const [models, setModels] = useState<OrModel[]>([])
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [dropdownOpen, setDropdownOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    api.getAiSettings()
-      .then((s) => {
-        setToken(s.openrouter_token ?? '')
-        const raw = s.selected_model
+    api
+      .getAiSettings()
+      .then((settings) => {
+        setToken(settings.openrouter_token ?? '')
+        const raw = settings.selected_model
         const isValid = raw ? /^[\w.-]+\/[\w.\-:]+$/.test(raw) : false
         setModel(isValid ? raw! : DEFAULT_MODEL_ID)
       })
       .catch(() => {})
   }, [])
 
-  const loadModels = async () => {
-    if (models.length > 0) return
-    setModelsLoading(true)
-    setModelsError(null)
-    try {
-      const res = await api.listAiModels()
-      const sorted = (res.data ?? []).sort((a: OrModel, b: OrModel) =>
-        (a.name ?? a.id).localeCompare(b.name ?? b.id)
-      )
-      setModels(sorted)
-    } catch {
-      setModelsError('Failed to load models')
-    } finally {
-      setModelsLoading(false)
-    }
-  }
-
-  // Close dropdown on outside click
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false)
+    let cancelled = false
+
+    const loadModels = async () => {
+      setModelsLoading(true)
+      setModelsError(null)
+      try {
+        const response = await api.listAiModels()
+        if (cancelled) return
+        const sorted = (response.data ?? []).sort((a: OrModel, b: OrModel) =>
+          (a.name ?? a.id).localeCompare(b.name ?? b.id)
+        )
+        setModels(sorted)
+      } catch {
+        if (!cancelled) setModelsError('Failed to load models')
+      } finally {
+        if (!cancelled) setModelsLoading(false)
       }
     }
-    if (dropdownOpen) document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [dropdownOpen])
+
+    void loadModels()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleSave = async () => {
     setSaving(true)
@@ -160,11 +149,7 @@ function LlmTab() {
     }
   }
 
-  const selectedModel = models.find((m) => m.id === model)
-  const filteredModels = models.filter((m) =>
-    (m.name ?? m.id).toLowerCase().includes(search.toLowerCase()) ||
-    m.id.toLowerCase().includes(search.toLowerCase())
-  )
+  const selectedModel = models.find((item) => item.id === model)
 
   return (
     <div>
@@ -172,130 +157,94 @@ function LlmTab() {
 
       <Field label="API Key">
         <div className="relative">
-          <Key size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-          <input
+          <Key size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+          <Input
             type={showToken ? 'text' : 'password'}
             value={token}
-            onChange={(e) => setToken(e.target.value)}
+            onChange={(event) => setToken(event.target.value)}
             placeholder="sk-or-v1-..."
-            className="w-full rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.5)] py-2.5 pl-9 pr-20 text-sm font-mono text-foreground placeholder:text-muted-foreground/60 placeholder:font-sans focus:border-primary/50 focus:outline-none"
+            className="py-2.5 pl-9 pr-20 font-mono placeholder:font-sans"
           />
-          <button
+          <Button
             type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground hover:text-foreground"
+            variant="ghost"
+            size="xs"
+            onClick={() => setShowToken((current) => !current)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px]"
           >
             {showToken ? 'Hide' : 'Show'}
-          </button>
+          </Button>
         </div>
       </Field>
 
       <Field label="Default model">
-        <div ref={dropdownRef} className="relative">
-          {/* Trigger */}
-          <button
-            type="button"
-            onClick={() => { setDropdownOpen((v) => !v); void loadModels() }}
-            className="flex w-full items-center justify-between gap-2 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-2.5 text-left text-sm focus:border-primary/50 focus:outline-none"
+        <div className="space-y-2">
+          <Select
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            searchable
+            searchPlaceholder="Search models..."
+            disabled={modelsLoading && models.length === 0}
           >
-            <span className="min-w-0 flex-1 truncate text-foreground">
-              {selectedModel?.name ?? model}
-            </span>
-            {selectedModel?.pricing && (
-              <span className="flex-shrink-0 font-mono text-[11px] text-muted-foreground">
-                in {formatPrice(selectedModel.pricing.prompt)} / out {formatPrice(selectedModel.pricing.completion)}
-              </span>
+            {models.length === 0 ? (
+              <option value={model}>{model}</option>
+            ) : (
+              models.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name ? `${item.name} · ${item.id}` : item.id}
+                </option>
+              ))
             )}
-            <ChevronRight size={13} className={`flex-shrink-0 text-muted-foreground transition-transform ${dropdownOpen ? 'rotate-90' : ''}`} />
-          </button>
-
-          {/* Dropdown */}
-          {dropdownOpen && (
-            <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-[0_16px_40px_hsl(var(--shadow)/0.3)] backdrop-blur-xl">
-              {/* Search */}
-              <div className="relative border-b border-border/40 px-3 py-2">
-                <Search size={13} className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                <input
-                  autoFocus
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search models…"
-                  className="w-full rounded-lg bg-transparent py-1 pl-6 pr-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
-                />
-              </div>
-
-              {/* List */}
-              <div className="max-h-64 overflow-y-auto">
-                {modelsLoading && (
-                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                    <Loader size={13} className="animate-spin" />
-                    Loading models…
-                  </div>
-                )}
-                {modelsError && (
-                  <p className="px-4 py-3 text-xs text-[hsl(var(--tv-red))]">{modelsError}</p>
-                )}
-                {!modelsLoading && filteredModels.length === 0 && !modelsError && (
-                  <p className="px-4 py-3 text-xs text-muted-foreground">No models found</p>
-                )}
-                {filteredModels.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => { setModel(m.id); setDropdownOpen(false); setSearch('') }}
-                    className={`flex w-full items-start gap-3 px-4 py-2.5 text-left transition hover:bg-[hsl(var(--surface-soft)/0.6)] ${
-                      m.id === model ? 'bg-primary/8 text-primary' : 'text-foreground'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate text-xs font-medium">{m.name ?? m.id}</span>
-                        {m.context_length && (
-                          <span className="flex-shrink-0 text-[10px] text-muted-foreground">
-                            {(m.context_length / 1000).toFixed(0)}k ctx
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">
-                        {m.id}
-                      </div>
-                    </div>
-                    {m.pricing && (
-                      <div className="flex-shrink-0 text-right font-mono text-[10px] text-muted-foreground">
-                        <div>in {formatPrice(m.pricing.prompt)}</div>
-                        <div>out {formatPrice(m.pricing.completion)}</div>
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
+          </Select>
+          {modelsLoading ? (
+            <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 size={13} className="animate-spin" />
+              Loading models...
             </div>
-          )}
+          ) : null}
+          {modelsError ? <p className="text-xs text-[hsl(var(--tv-red))]">{modelsError}</p> : null}
+          {selectedModel ? (
+            <div className="rounded-xl border border-border/60 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2 text-xs text-muted-foreground">
+              <div className="font-medium text-foreground">{selectedModel.name ?? selectedModel.id}</div>
+              <div className="mt-1 font-mono text-[11px]">{selectedModel.id}</div>
+              {selectedModel.context_length ? (
+                <div className="mt-1">{(selectedModel.context_length / 1000).toFixed(0)}k context</div>
+              ) : null}
+              {selectedModel.pricing ? (
+                <div className="mt-1">
+                  in {formatPrice(selectedModel.pricing.prompt)} / out{' '}
+                  {formatPrice(selectedModel.pricing.completion)}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </Field>
 
-      {error && (
+      {error ? (
         <p className="mb-3 rounded-xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
           {error}
         </p>
-      )}
+      ) : null}
 
-      <button
+      <Button
         type="button"
         onClick={() => void handleSave()}
         disabled={saving}
-        className="inline-flex items-center gap-2 rounded-xl bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-[0_8px_20px_hsl(var(--shadow)/0.2)] transition hover:opacity-90 disabled:opacity-60"
+        variant="primary"
+        size="md"
       >
-        {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save changes'}
-      </button>
+        {saving ? 'Saving...' : saved ? 'Saved' : 'Save changes'}
+      </Button>
     </div>
   )
 }
 
-// ─── Tab: Appearance ─────────────────────────────────────────────────────────
-
 function AppearanceTab() {
-  const { themeId, setTheme } = useThemeStore((s) => ({ themeId: s.themeId, setTheme: s.setTheme }))
+  const { themeId, setTheme } = useThemeStore((state) => ({
+    themeId: state.themeId,
+    setTheme: state.setTheme,
+  }))
 
   return (
     <div>
@@ -315,7 +264,7 @@ function AppearanceTab() {
               }`}
             >
               <span>{theme.label}</span>
-              {isActive && <Check size={14} className="text-primary" />}
+              {isActive ? <Check size={14} className="text-primary" /> : null}
             </button>
           )
         })}
@@ -324,14 +273,13 @@ function AppearanceTab() {
   )
 }
 
-// ─── Main modal ───────────────────────────────────────────────────────────────
-
 export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<Tab>('llm')
 
-  // Close on Escape
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [onClose])
@@ -339,10 +287,13 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
     >
-      <div className="shell-panel flex w-full max-w-2xl overflow-hidden rounded-[28px] shadow-[0_32px_80px_hsl(var(--shadow)/0.35)]" style={{ height: '540px' }}>
-        {/* Sidebar */}
+      <div
+        className="shell-panel flex h-[540px] w-full max-w-2xl overflow-hidden rounded-[28px] shadow-[0_32px_80px_hsl(var(--shadow)/0.35)]"
+      >
         <div className="flex w-52 flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.4)] p-4">
           <div className="mb-6">
             <h2 className="text-base font-semibold text-foreground">Settings</h2>
@@ -358,24 +309,23 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
                     isActive
-                      ? 'bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--tv-blue)/0.1))] text-foreground border border-primary/20'
+                      ? 'border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--tv-blue)/0.1))] text-foreground'
                       : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.6)] hover:text-foreground'
                   }`}
                 >
                   <Icon size={15} />
                   <span>{tab.label}</span>
-                  {isActive && <ChevronRight size={13} className="ml-auto text-primary/60" />}
+                  {isActive ? <ChevronRight size={13} className="ml-auto text-primary/60" /> : null}
                 </button>
               )
             })}
           </nav>
         </div>
 
-        {/* Content */}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-border/40 px-6 py-4">
             <h3 className="text-sm font-semibold text-foreground">
-              {TABS.find((t) => t.id === activeTab)?.label}
+              {TABS.find((tab) => tab.id === activeTab)?.label}
             </h3>
             <button
               type="button"
@@ -387,9 +337,9 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6">
-            {activeTab === 'account' && <AccountTab />}
-            {activeTab === 'llm' && <LlmTab />}
-            {activeTab === 'appearance' && <AppearanceTab />}
+            {activeTab === 'account' ? <AccountTab /> : null}
+            {activeTab === 'llm' ? <LlmTab /> : null}
+            {activeTab === 'appearance' ? <AppearanceTab /> : null}
           </div>
         </div>
       </div>

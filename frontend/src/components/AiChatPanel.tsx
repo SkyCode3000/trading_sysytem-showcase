@@ -26,6 +26,8 @@ import { authTokens } from '../lib/authTokens'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import { useAppStore } from '../store/appStore'
 import { runBacktest } from '../lib/backtestRunner'
+import Input from './ui/Input'
+import Textarea from './ui/Textarea'
 
 loader.config({ paths: { vs: '/monaco/vs' } })
 
@@ -1495,12 +1497,13 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
                 <div className="absolute bottom-full left-0 z-20 mb-1 w-72 overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-xl backdrop-blur-xl">
                   {/* search */}
                   <div className="relative border-b border-border/40 px-3 py-2">
-                    <input
+                    <Input
                       autoFocus
                       value={modelSearch}
                       onChange={(e) => setModelSearch(e.target.value)}
                       placeholder="Search models…"
-                      className="w-full rounded-lg bg-[hsl(var(--surface-soft)/0.5)] px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
+                      size="sm"
+                      className="rounded-lg border-border/60 bg-[hsl(var(--surface-soft)/0.5)] text-xs"
                     />
                   </div>
                   <div className="max-h-52 overflow-y-auto">
@@ -1542,7 +1545,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
             </div>
 
             <div className="flex items-end gap-2">
-              <textarea
+              <Textarea
                 ref={textareaRef}
                 value={input}
                 onChange={(e) => { setInput(e.target.value); autoResizeTextarea() }}
@@ -1550,7 +1553,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
                 placeholder={hasToken ? 'Ask anything… (Enter to send, Shift+Enter for newline)' : 'Configure API key first'}
                 disabled={!hasToken || loading}
                 rows={1}
-                className="min-h-[38px] flex-1 resize-none rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:outline-none disabled:opacity-50"
+                className="min-h-[38px] flex-1 resize-none border-border/70 bg-[hsl(var(--surface-soft)/0.5)] disabled:opacity-50"
               />
               {loading ? (
                 <button

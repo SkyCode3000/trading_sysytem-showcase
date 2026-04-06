@@ -9,8 +9,11 @@ import {
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
-import { ChevronDown } from 'lucide-react'
 import { NumericInput } from './SettingsControls'
+import ColorInput from '../ui/ColorInput'
+import Input from '../ui/Input'
+import Select from '../ui/Select'
+import Textarea from '../ui/Textarea'
 import {
   colorValueToHex,
   getInputSelectOptions,
@@ -196,10 +199,6 @@ export default function InputsTab() {
     return input.default
   }
 
-  const baseInputClass = "h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-  const baseTextareaClass = "rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 py-2 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-  const selectClass = "h-8 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] px-2.5 pr-7 text-[13px] text-[hsl(var(--foreground))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:border-[hsl(var(--primary))] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 cursor-pointer appearance-none"
-  const selectIconClass = "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]"
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
   const mutedClass = "text-[13px] text-[hsl(var(--muted-foreground))]"
 
@@ -245,32 +244,31 @@ export default function InputsTab() {
       case 'enum':
         if (selectOptions.length > 0) {
           return (
-            <div className="relative min-w-[120px]">
-              <select
-                value={String(value)}
-                onChange={(e) =>
-                  updateInputValue(
-                    input.id,
-                    resolveTypedInputOptionValue(selectOptions, e.target.value)
-                  )
-                }
-                className={selectClass}
-                disabled={disabled}
-              >
-                {selectOptions.map((opt) => (
-                  <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
-                ))}
-              </select>
-              <ChevronDown className={selectIconClass} />
-            </div>
+            <Select
+              aria-label={input.title || input.id}
+              value={String(value)}
+              onChange={(e) =>
+                updateInputValue(
+                  input.id,
+                  resolveTypedInputOptionValue(selectOptions, e.target.value)
+                )
+              }
+              className="min-w-[120px] h-8 rounded-[6px] px-2.5 py-0 text-[13px] focus-visible:ring-0"
+              disabled={disabled}
+            >
+              {selectOptions.map((opt) => (
+                <option key={String(opt)} value={String(opt)}>{String(opt)}</option>
+              ))}
+            </Select>
           )
         }
         return (
-          <input
+          <Input
             type="text"
             value={String(value ?? '')}
             onChange={(e) => updateInputValue(input.id, e.target.value)}
-            className={`${baseInputClass} w-full`}
+            size="sm"
+            className="w-full"
             disabled={disabled}
           />
         )
@@ -278,34 +276,33 @@ export default function InputsTab() {
       case 'timeframe':
         if (timeframeOptions.length > 0) {
           return (
-            <div className="relative min-w-[120px]">
-              <select
-                value={String(value)}
-                onChange={(e) =>
-                  updateInputValue(
-                    input.id,
-                    resolveTypedInputOptionValue(timeframeOptions, e.target.value)
-                  )
-                }
-                className={selectClass}
-                disabled={disabled}
-              >
-                {timeframeOptions.map((opt) => (
-                  <option key={String(opt)} value={String(opt)}>
-                    {String(opt)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={selectIconClass} />
-            </div>
+            <Select
+              aria-label={input.title || input.id}
+              value={String(value)}
+              onChange={(e) =>
+                updateInputValue(
+                  input.id,
+                  resolveTypedInputOptionValue(timeframeOptions, e.target.value)
+                )
+              }
+              className="min-w-[120px] h-8 rounded-[6px] px-2.5 py-0 text-[13px] focus-visible:ring-0"
+              disabled={disabled}
+            >
+              {timeframeOptions.map((opt) => (
+                <option key={String(opt)} value={String(opt)}>
+                  {String(opt)}
+                </option>
+              ))}
+            </Select>
           )
         }
         return (
-          <input
+          <Input
             type="text"
             value={String(value ?? '')}
             onChange={(e) => updateInputValue(input.id, e.target.value)}
-            className={`${baseInputClass} w-full font-mono`}
+            size="sm"
+            className="w-full font-mono"
             disabled={disabled}
           />
         )
@@ -313,36 +310,35 @@ export default function InputsTab() {
       case 'symbol':
         if (symbolOptions.length > 0) {
           return (
-            <div className="relative min-w-[120px]">
-              <select
-                value={String(value)}
-                onChange={(e) =>
-                  updateInputValue(
-                    input.id,
-                    resolveTypedInputOptionValue(symbolOptions, e.target.value)
-                  )
-                }
-                className={selectClass}
-                disabled={disabled}
-              >
-                {symbolOptions.map((opt) => (
-                  <option key={String(opt)} value={String(opt)}>
-                    {String(opt)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={selectIconClass} />
-            </div>
+            <Select
+              aria-label={input.title || input.id}
+              value={String(value)}
+              onChange={(e) =>
+                updateInputValue(
+                  input.id,
+                  resolveTypedInputOptionValue(symbolOptions, e.target.value)
+                )
+              }
+              className="min-w-[120px] h-8 rounded-[6px] px-2.5 py-0 text-[13px] focus-visible:ring-0"
+              disabled={disabled}
+            >
+              {symbolOptions.map((opt) => (
+                <option key={String(opt)} value={String(opt)}>
+                  {String(opt)}
+                </option>
+              ))}
+            </Select>
           )
         }
         return (
           <>
-            <input
+            <Input
               type="text"
               list={availableSymbols.length > 0 ? symbolListId : undefined}
               value={String(value ?? '')}
               onChange={(e) => updateInputValue(input.id, e.target.value)}
-              className={`${baseInputClass} w-full font-mono`}
+              size="sm"
+              className="w-full font-mono"
               disabled={disabled}
             />
             {availableSymbols.length > 0 ? (
@@ -357,10 +353,10 @@ export default function InputsTab() {
 
       case 'text_area':
         return (
-          <textarea
+          <Textarea
             value={String(value ?? '')}
             onChange={(e) => updateInputValue(input.id, e.target.value)}
-            className={`${baseTextareaClass} min-h-[88px] w-full resize-y`}
+            className="min-h-[88px] resize-y"
             disabled={disabled}
           />
         )
@@ -368,55 +364,55 @@ export default function InputsTab() {
       case 'string':
         if (selectOptions.length > 0) {
           return (
-            <div className="relative min-w-[120px]">
-              <select
-                value={String(value)}
-                onChange={(e) =>
-                  updateInputValue(
-                    input.id,
-                    resolveTypedInputOptionValue(selectOptions, e.target.value)
-                  )
-                }
-                className={selectClass}
-                disabled={disabled}
-              >
-                {selectOptions.map((opt) => (
-                  <option key={String(opt)} value={String(opt)}>
-                    {String(opt)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={selectIconClass} />
-            </div>
+            <Select
+              aria-label={input.title || input.id}
+              value={String(value)}
+              onChange={(e) =>
+                updateInputValue(
+                  input.id,
+                  resolveTypedInputOptionValue(selectOptions, e.target.value)
+                )
+              }
+              className="min-w-[120px] h-8 rounded-[6px] px-2.5 py-0 text-[13px] focus-visible:ring-0"
+              disabled={disabled}
+            >
+              {selectOptions.map((opt) => (
+                <option key={String(opt)} value={String(opt)}>
+                  {String(opt)}
+                </option>
+              ))}
+            </Select>
           )
         }
         if (inputType === 'string' && typeof value === 'string' && value.includes('\n')) {
           return (
-            <textarea
+            <Textarea
               value={String(value ?? '')}
               onChange={(e) => updateInputValue(input.id, e.target.value)}
-              className={`${baseTextareaClass} min-h-[88px] w-full resize-y`}
+              className="min-h-[88px] resize-y"
               disabled={disabled}
             />
           )
         }
         return (
-          <input
+          <Input
             type="text"
             value={String(value ?? '')}
             onChange={(e) => updateInputValue(input.id, e.target.value)}
-            className={`${baseInputClass} w-full`}
+            size="sm"
+            className="w-full"
             disabled={disabled}
           />
         )
 
       case 'session':
         return (
-          <input
+          <Input
             type="text"
             value={String(value ?? '')}
             onChange={(e) => updateInputValue(input.id, e.target.value)}
-            className={`${baseInputClass} w-full font-mono`}
+            size="sm"
+            className="w-full font-mono"
             placeholder="0930-1600"
             disabled={disabled}
           />
@@ -424,24 +420,26 @@ export default function InputsTab() {
 
       case 'time':
         return (
-          <input
+          <Input
             type="datetime-local"
             value={timestampToLocalInputValue(value)}
             onChange={(e) =>
               updateInputValue(input.id, localInputValueToTimestamp(e.target.value, value))
             }
-            className={`${baseInputClass} w-full`}
+            size="sm"
+            className="w-full"
             disabled={disabled}
           />
         )
 
       case 'color':
         return (
-          <input
-            type="color"
+          <ColorInput
             value={colorValueToHex(value)}
-            onChange={(e) => updateInputValue(input.id, hexToColorValue(e.target.value))}
-            className="h-8 w-14 rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] cursor-pointer"
+            onChange={(nextColor) => updateInputValue(input.id, hexToColorValue(nextColor))}
+            className="h-8 w-full rounded-[6px] px-2.5"
+            swatchClassName="h-4 w-4 rounded-[4px]"
+            ariaLabel={input.title || input.id}
             disabled={disabled}
           />
         )

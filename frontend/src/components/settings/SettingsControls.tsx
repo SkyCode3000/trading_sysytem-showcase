@@ -1,4 +1,5 @@
 import type { ChangeEvent, ReactNode } from 'react'
+import Checkbox from '../ui/Checkbox'
 
 type NumericInputProps = {
   value: number
@@ -147,43 +148,14 @@ export function SettingsCheckbox({
   labelClassName = '',
   children,
 }: SettingsCheckboxProps) {
-  const labelTone = disabled
-    ? 'text-[hsl(var(--muted-foreground))]'
-    : 'text-[hsl(var(--foreground))]'
-  const boxTone = disabled
-    ? 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'
-    : checked
-      ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))]'
-      : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))]'
-  const checkTone = checked
-    ? 'text-[hsl(var(--primary-foreground))] opacity-100'
-    : 'text-transparent opacity-0'
-
   return (
-    <label className={`flex items-center gap-2 cursor-pointer select-none ${className}`}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        disabled={disabled}
-        className="sr-only"
-      />
-      <span className={`flex h-[16px] w-[16px] items-center justify-center rounded-[3px] border ${boxTone}`}>
-        <svg
-          viewBox="0 0 12 10"
-          className={`h-[10px] w-[10px] ${checkTone}`}
-        >
-          <path
-            d="M1 5l3 3 7-7"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
-      </span>
-      <span className={`text-[13px] ${labelTone} ${labelClassName}`}>{children}</span>
-    </label>
+    <Checkbox
+      checked={checked}
+      onChange={onChange}
+      disabled={disabled}
+      label={children}
+      className={className}
+      labelClassName={labelClassName}
+    />
   )
 }

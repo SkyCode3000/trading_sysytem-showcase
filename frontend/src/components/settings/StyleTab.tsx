@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { DEFAULT_STYLE_SETTINGS, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
+import Switch from '../ui/Switch'
+import Select from '../ui/Select'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
 import { DEFAULT_PLOT_COLOR, STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 
@@ -437,18 +438,10 @@ export default function StyleTab() {
                     >
                       <div className="flex items-center justify-between px-2 py-2 text-[12px] text-[hsl(var(--muted-foreground))]">
                         <span>Price line</span>
-                        <label className="relative inline-flex items-center">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(plotStyle.priceLine)}
-                            onChange={(event) =>
-                              updatePlotStyle({ priceLine: event.target.checked })
-                            }
-                            className="peer sr-only"
-                          />
-                          <span className="h-5 w-9 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--muted))] peer-checked:bg-[hsl(var(--primary))]" />
-                          <span className="absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-[hsl(var(--muted-foreground))] transition peer-checked:translate-x-4 peer-checked:bg-[hsl(var(--primary-foreground))]" />
-                        </label>
+                        <Switch
+                          checked={Boolean(plotStyle.priceLine)}
+                          onChange={(checked) => updatePlotStyle({ priceLine: checked })}
+                        />
                       </div>
                       <div className="h-px bg-[hsl(var(--border))] my-1" />
                       <div className="max-h-[260px] overflow-y-auto">
@@ -542,25 +535,22 @@ export default function StyleTab() {
         <div className="px-4 py-3 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[13px] text-[hsl(var(--foreground))]">Precision</span>
-            <div className="relative">
-              <select
-                value={settings.precision}
-                onChange={(e) => setStyleSetting('precision', e.target.value)}
-                className={`${baseInputClass} w-28 appearance-none pr-7`}
-              >
-                <option value="Default">Default</option>
-                <option value="0">0</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
-            </div>
+            <Select
+              value={settings.precision}
+              onChange={(e) => setStyleSetting('precision', e.target.value)}
+              className={`${baseInputClass} h-8 w-28 py-0`}
+            >
+              <option value="Default">Default</option>
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="7">7</option>
+              <option value="8">8</option>
+            </Select>
           </div>
           <SettingsCheckbox
             checked={settings.labelsOnPriceScale}

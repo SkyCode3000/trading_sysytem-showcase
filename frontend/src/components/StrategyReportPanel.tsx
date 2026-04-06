@@ -32,6 +32,7 @@ import {
   WinLossDonut,
 } from './strategyReport/StrategyReportCharts'
 import StrategyReportTradesTable from './strategyReport/StrategyReportTradesTable'
+import Input from './ui/Input'
 import {
   buildBenchmarkRows,
   buildCapitalUsageRows,
@@ -650,24 +651,26 @@ export default function StrategyReportPanel() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                         From
-                        <input
+                        <Input
                           type="date"
                           value={customRangeDraft.from}
                           onChange={(event) =>
                             setCustomRangeDraft((prev) => ({ ...prev, from: event.target.value }))
                           }
-                          className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary/35"
+                          size="sm"
+                          className="bg-background"
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                         To
-                        <input
+                        <Input
                           type="date"
                           value={customRangeDraft.to}
                           onChange={(event) =>
                             setCustomRangeDraft((prev) => ({ ...prev, to: event.target.value }))
                           }
-                          className="rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary/35"
+                          size="sm"
+                          className="bg-background"
                         />
                       </label>
                     </div>

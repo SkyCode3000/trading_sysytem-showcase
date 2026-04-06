@@ -11,10 +11,13 @@ import {
   timestampToLocalInputValue,
 } from '../lib/pineInputs'
 import Button from './ui/Button'
+import Checkbox from './ui/Checkbox'
+import ColorInput from './ui/ColorInput'
 import IconButton from './ui/IconButton'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
 import Select from './ui/Select'
+import Textarea from './ui/Textarea'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 import { NumericInput } from './settings/SettingsControls'
 import SymbolSearchModal from './SymbolSearchModal'
@@ -69,6 +72,10 @@ export default function CreateBotModal({
   availableInputTimeframes,
 }: CreateBotModalProps) {
   const [showSymbolModal, setShowSymbolModal] = useState(false)
+  const selectedStrategy = useMemo(
+    () => strategies.find((strategy) => strategy.id === strategyId) ?? null,
+    [strategies, strategyId]
+  )
   const timeframeOptions = useMemo(
     () =>
       availableInputTimeframes.length > 0
@@ -140,7 +147,7 @@ export default function CreateBotModal({
                       onClick={() => setShowSymbolModal(true)}
                       className="mt-1 flex h-11 w-full items-center justify-between rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
                     >
-                      <span>{symbol}</span>
+                      <span className="font-mono">{symbol}</span>
                       <Search size={14} className="text-muted-foreground" />
                     </button>
                   </div>
@@ -218,7 +225,7 @@ export default function CreateBotModal({
                 {inputSchema.length === 0 ? (
                   <div className="text-sm text-muted-foreground">No editable inputs.</div>
                 ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(150px,190px)] items-start gap-x-4 gap-y-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(150px,190px)] items-center gap-x-4 gap-y-2 [grid-auto-rows:minmax(40px,auto)]">
                     {inputSchema.map((input) => {
                       const value = inputValues[input.id] ?? input.default_value
                       const label = input.title || input.id
@@ -236,12 +243,12 @@ export default function CreateBotModal({
                       if (inputType === 'bool' || inputType === 'boolean') {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
-                            <div className="flex justify-end">
-                              <input
-                                type="checkbox"
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center justify-end">
+                              <Checkbox
                                 checked={Boolean(value)}
-                                onChange={(event) => updateInputValue(input.id, event.target.checked)}
+                                onChange={(checked) => updateInputValue(input.id, checked)}
+                                aria-label={label}
                               />
                             </div>
                           </div>
@@ -251,7 +258,7 @@ export default function CreateBotModal({
                       if (inputType === 'timeframe' && timeframeOptions.length > 0) {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                             <Select
                               value={String(value)}
                               onChange={(event) =>
@@ -275,7 +282,7 @@ export default function CreateBotModal({
                       if (selectOptions.length > 0) {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                             <Select
                               value={String(value)}
                               onChange={(event) =>
@@ -300,7 +307,7 @@ export default function CreateBotModal({
                         if (symbolOptions.length > 0) {
                           return (
                             <div key={input.id} className="contents">
-                              <div className="text-sm leading-5 text-foreground">{label}</div>
+                              <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                               <Select
                                 value={String(value)}
                                 onChange={(event) =>
@@ -323,7 +330,7 @@ export default function CreateBotModal({
 
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                             <div>
                               <Input
                                 type="text"
@@ -348,14 +355,14 @@ export default function CreateBotModal({
                       if (inputType === 'color') {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
-                            <input
-                              type="color"
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
+                            <ColorInput
                               value={colorValueToHex(value)}
-                              onChange={(event) =>
-                                updateInputValue(input.id, hexToColorValue(event.target.value))
+                              onChange={(nextColor) =>
+                                updateInputValue(input.id, hexToColorValue(nextColor))
                               }
-                              className="h-9 w-full rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-2"
+                              className="h-9"
+                              ariaLabel={label}
                             />
                           </div>
                         )
@@ -364,7 +371,7 @@ export default function CreateBotModal({
                       if (inputType === 'time') {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                             <Input
                               type="datetime-local"
                               value={timestampToLocalInputValue(value)}
@@ -383,7 +390,7 @@ export default function CreateBotModal({
                       if (inputType === 'session') {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                             <Input
                               type="text"
                               value={String(value ?? '')}
@@ -399,11 +406,11 @@ export default function CreateBotModal({
                       if (inputType === 'text_area') {
                         return (
                           <div key={input.id} className="contents">
-                            <div className="text-sm leading-5 text-foreground">{label}</div>
-                            <textarea
+                            <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
+                            <Textarea
                               value={String(value ?? '')}
                               onChange={(event) => updateInputValue(input.id, event.target.value)}
-                              className="min-h-[96px] w-full rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3 py-2 text-sm text-foreground outline-none transition-colors focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                              className="min-h-[96px]"
                             />
                           </div>
                         )
@@ -414,7 +421,7 @@ export default function CreateBotModal({
 
                       return (
                         <div key={input.id} className="contents">
-                          <div className="text-sm leading-5 text-foreground">{label}</div>
+                          <div className="flex min-h-[40px] items-center text-sm leading-5 text-foreground">{label}</div>
                           {isNumeric || inputType === 'price' ? (
                             <NumericInput
                               value={isNumeric ? numericValue : Number(input.default_value ?? 0)}
@@ -447,7 +454,7 @@ export default function CreateBotModal({
           </div>
         </div>
 
-        <div className="border-t border-border/70 px-5 py-4">
+        <div className="border-t border-border/70 bg-[hsl(var(--panel-bg)/0.98)] px-5 py-4">
           {error ? (
             <div
               className="mb-3 rounded border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]"
@@ -456,8 +463,18 @@ export default function CreateBotModal({
               {error}
             </div>
           ) : null}
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={onClose} disabled={isCreating}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-muted-foreground">
+              {selectedStrategy ? `${selectedStrategy.name} · ${symbol} · ${timeframe}` : 'Select a strategy to continue'}
+            </div>
+            <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={onClose}
+              disabled={isCreating}
+              className="min-w-[104px] whitespace-nowrap"
+            >
               Cancel
             </Button>
             <Button
@@ -465,9 +482,11 @@ export default function CreateBotModal({
               disabled={isCreating || !strategyId}
               variant="primary"
               size="md"
+              className="min-w-[144px] whitespace-nowrap"
             >
               {isCreating ? 'Creating...' : 'Create Bot'}
             </Button>
+            </div>
           </div>
         </div>
         </div>
@@ -476,6 +495,7 @@ export default function CreateBotModal({
         open={open && showSymbolModal}
         symbols={symbols}
         activeSymbol={symbol}
+        title="Select Symbol"
         onSelect={(nextSymbol) => {
           setSymbol(nextSymbol)
           setShowSymbolModal(false)

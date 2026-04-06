@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react'
 import Modal from './ui/Modal'
+import Checkbox from './ui/Checkbox'
+import Input from './ui/Input'
 
 type SymbolSearchModalSingleProps = {
   mode?: 'single'
@@ -144,15 +146,18 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
           <div className="text-sm font-semibold text-foreground">{title}</div>
         </div>
         <div className="px-4 py-3">
-          <div className="flex items-center gap-2 rounded-md border border-[hsl(var(--panel-border))] bg-background/70 px-3 py-2">
-            <Search size={16} className="text-muted-foreground" />
-            <input
+          <div className="relative">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
               ref={inputRef}
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search symbol"
-              className="w-full bg-transparent text-sm text-foreground outline-none"
+              className="pl-9"
               aria-label="Search symbol"
             />
           </div>
@@ -203,22 +208,19 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                         : item === singleProps!.activeSymbol
                       if (multiProps) {
                         return (
-                          <label
+                          <Checkbox
                             key={item}
-                            className={`grid cursor-pointer grid-cols-[36px_1fr] items-center gap-2 px-3 py-2 text-sm ${
+                            checked={isActive}
+                            onChange={() => multiProps.onToggle(item)}
+                            label={item}
+                            className={`w-full rounded-lg px-3 py-2 ${
                               isActive
                                 ? 'bg-secondary/60'
                                 : 'text-foreground hover:bg-secondary/40'
                             }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isActive}
-                              onChange={() => multiProps.onToggle(item)}
-                              className="rounded"
-                            />
-                            <span>{item}</span>
-                          </label>
+                            labelClassName="font-mono text-sm"
+                            aria-label={item}
+                          />
                         )
                       }
                       return (

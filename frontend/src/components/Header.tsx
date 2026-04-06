@@ -10,6 +10,7 @@ import {
 import { useAppStore } from '../store/appStore'
 import { useThemeStore } from '../store/themeStore'
 import IconButton from './ui/IconButton'
+import Select from './ui/Select'
 
 type HeaderProps = {
   activeTab: 'editor' | 'optimizer' | 'bots'
@@ -224,18 +225,18 @@ export default function Header({
           </button>
           <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
             <span>Theme</span>
-            <select
+            <Select
               value={themeId}
               onChange={(e) => void setTheme(e.target.value)}
-              className="bg-transparent text-xs font-medium text-foreground outline-none"
+              className="h-auto min-w-[112px] border-none bg-transparent px-0 py-0 text-xs font-medium text-foreground shadow-none focus-visible:ring-0"
               title="Theme"
             >
               {themes.map((theme) => (
-                <option key={theme.id} value={theme.id} className="bg-background">
+                <option key={theme.id} value={theme.id}>
                   {theme.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       </div>
