@@ -49,14 +49,24 @@ export default function GridOptimizerEmbeddedSummary({
               Create a new run in a modal, track queue/runtime status, and inspect completed results.
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" size="md" onClick={onOpenNewRun}>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">
+            <Button
+              variant="primary"
+              size="sm"
+              className="min-h-9 whitespace-nowrap rounded-full px-4"
+              onClick={onOpenNewRun}
+            >
               <Plus size={16} />
-              New Run
+              New run
             </Button>
             {activeRunSummary && (activeRunSummary.status === 'queued' || activeRunSummary.status === 'running') && (
-              <Button variant="outline" size="md" onClick={onCancelActiveRun}>
-                Cancel Active Run
+              <Button
+                variant="danger"
+                size="sm"
+                className="min-h-9 whitespace-nowrap rounded-full px-4"
+                onClick={onCancelActiveRun}
+              >
+                Cancel run
               </Button>
             )}
           </div>

@@ -313,6 +313,7 @@ export default function GridOptimizer({
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
+      strategyCode={controller.activeRunRequest?.code ?? selection.selectedStrategy?.code ?? null}
       onBacktestResult={handleBacktestResult}
       onOpenResultInStudio={handleOpenResultInStudio}
       onCreateBotFromResult={handleCreateBotFromResult}
