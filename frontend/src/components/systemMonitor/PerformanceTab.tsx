@@ -39,10 +39,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
     <div className="space-y-4">
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="section-kicker">CPU Performance</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">CPU load</h3>
-          </div>
+          <h3 className="text-sm font-semibold text-foreground">CPU load</h3>
           <div className="rounded-2xl border border-[hsl(var(--tv-blue)/0.22)] bg-[hsl(var(--tv-blue)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-blue))]">
               Current
@@ -103,10 +100,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="section-kicker">Memory Usage</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">RAM usage</h3>
-          </div>
+          <h3 className="text-sm font-semibold text-foreground">RAM usage</h3>
           <div className="rounded-2xl border border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-green))]">
               Current
@@ -143,10 +137,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="section-kicker">GPU Performance</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">GPU load</h3>
-          </div>
+          <h3 className="text-sm font-semibold text-foreground">GPU load</h3>
           <div className="rounded-2xl border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-primary">
               Backend

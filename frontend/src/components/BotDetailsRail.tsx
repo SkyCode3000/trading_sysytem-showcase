@@ -137,8 +137,6 @@ export default function BotDetailsRail() {
     return 'bg-border'
   }
 
-  const isBotRunning =
-    selectedBot?.status === 'running' || selectedBot?.status === 'starting'
   const canManagePosition = Boolean(
     selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0
   )
@@ -195,12 +193,8 @@ export default function BotDetailsRail() {
 
   if (!selectedBotId || !selectedBot) {
     return (
-      <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[28px] p-5">
-        <div className="section-kicker">Bot detail</div>
-        <h3 className="mt-1 text-xl font-semibold text-foreground">No bot selected</h3>
-        <div className="mt-3 text-sm text-muted-foreground">
-          Select a bot from the left panel to inspect its state, recent orders, fills and logs.
-        </div>
+      <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-[28px] p-5 text-center">
+        <h3 className="text-xl font-semibold text-foreground">No bot selected</h3>
       </div>
     )
   }
@@ -212,7 +206,6 @@ export default function BotDetailsRail() {
   return (
     <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[28px]">
       <div className="border-b border-border/70 px-5 py-4">
-        <div className="section-kicker">Bot detail</div>
         <div className="mt-1 flex items-start justify-between gap-3">
           <div>
             <h3 className="text-xl font-semibold text-foreground">
@@ -263,15 +256,10 @@ export default function BotDetailsRail() {
         {activeTab === 'overview' && (
           <>
             <Panel>
-              <PanelHeader>
-                <PanelTitle>Controls</PanelTitle>
-              </PanelHeader>
-              <PanelContent className="space-y-3">
-                {isBotRunning && (
-                  <div className="text-xs text-muted-foreground">
-                    Actions apply immediately to the selected live bot.
-                  </div>
-                )}
+            <PanelHeader>
+              <PanelTitle>Controls</PanelTitle>
+            </PanelHeader>
+            <PanelContent className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <Button onClick={handleStart} disabled={!canStart} variant="outline" size="sm" className="border-[hsl(var(--tv-green)/0.4)] text-[hsl(var(--tv-green))] hover:bg-[hsl(var(--tv-green)/0.1)]">
                     Start

@@ -8,23 +8,17 @@ interface WorkspaceTabsProps {
 const tabs = [
   {
     id: 'editor',
-    step: '01',
     label: 'Strategy Studio',
-    description: 'Create, debug and refine Pine logic with live chart context.',
     icon: Code2,
   },
   {
     id: 'optimizer',
-    step: '02',
     label: 'Optimization Lab',
-    description: 'Sweep parameters, compare runs and surface best configurations.',
     icon: Gauge,
   },
   {
     id: 'bots',
-    step: '03',
     label: 'Bot Deployment',
-    description: 'Launch, monitor and control execution from the same terminal.',
     icon: Bot,
   },
 ] as const
@@ -49,8 +43,7 @@ export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProp
                   : 'text-muted-foreground hover:border-primary/25 hover:text-foreground'
               }`}
             >
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <span className="section-kicker">{tab.step}</span>
+              <div className="flex items-center gap-3">
                 <span
                   className={`flex h-10 w-10 items-center justify-center rounded-2xl border ${
                     isActive
@@ -60,10 +53,7 @@ export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProp
                 >
                   <Icon size={18} />
                 </span>
-              </div>
-              <div className="text-lg font-semibold">{tab.label}</div>
-              <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {tab.description}
+                <div className="text-lg font-semibold">{tab.label}</div>
               </div>
             </button>
           )

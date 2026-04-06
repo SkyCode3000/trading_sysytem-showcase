@@ -140,8 +140,6 @@ const SymbolSearchModal = ({
   const visibleGroups = activeQuote === 'ALL'
     ? grouped
     : grouped.filter((group) => group.quote === activeQuote)
-  const visibleCount = visibleGroups.reduce((sum, group) => sum + group.items.length, 0)
-
   if (!open) return null
 
   return (
@@ -154,9 +152,6 @@ const SymbolSearchModal = ({
       <div className="flex h-full flex-col">
         <div className="px-4 py-3 border-b border-[hsl(var(--panel-border))]">
           <div className="text-sm font-semibold text-foreground">Symbol search</div>
-          <div className="text-[11px] text-muted-foreground">
-            Type to filter all spot pairs
-          </div>
         </div>
         <div className="px-4 py-3">
           <div className="flex items-center gap-2 border border-[hsl(var(--panel-border))] rounded-md px-3 py-2 bg-background/70">
@@ -233,9 +228,6 @@ const SymbolSearchModal = ({
               ))
             )}
           </div>
-        </div>
-        <div className="px-4 pb-4 text-[11px] text-muted-foreground">
-          {visibleCount} shown of {symbols.length} symbols
         </div>
       </div>
     </Modal>

@@ -37,11 +37,7 @@ export default function WatchlistPanel() {
   return (
     <div className="shell-panel-soft h-full w-full overflow-hidden rounded-[28px]">
       <div className="border-b border-border/70 px-4 py-4">
-        <div className="section-kicker">Market focus</div>
-        <div className="mt-1 text-lg font-semibold text-foreground">Watchlist</div>
-        <div className="mt-2 text-xs text-muted-foreground">
-          Jump between high-interest markets while reviewing bots.
-        </div>
+        <div className="text-lg font-semibold text-foreground">Watchlist</div>
       </div>
       <div className="flex-1 overflow-auto p-3">
         {WATCHLIST.map((item) => {

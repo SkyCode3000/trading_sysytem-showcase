@@ -103,13 +103,7 @@ export default function BotChartPanel() {
   if (!selectedBotId) {
     return (
       <div className="surface-grid flex h-full w-full items-center justify-center bg-[linear-gradient(180deg,hsl(var(--background)/0.72),hsl(var(--surface))/0.82)] px-6 text-center">
-        <div className="max-w-md">
-          <div className="section-kicker">Awaiting selection</div>
-          <div className="mt-2 text-2xl font-semibold text-foreground">Select a bot to open its live chart</div>
-          <div className="mt-3 text-sm text-muted-foreground">
-            Market data, overlays and position context will appear here once a bot is selected from the left panel.
-          </div>
-        </div>
+        <div className="max-w-md text-2xl font-semibold text-foreground">Select a bot to open the chart</div>
       </div>
     )
   }

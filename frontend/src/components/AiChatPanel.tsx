@@ -1454,7 +1454,6 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
                 </div>
                 <div>
                   <p className="text-sm font-medium text-foreground">What can I help you with?</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Create strategies, run analysis, search the web, execute Python code.</p>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2">
                   {[

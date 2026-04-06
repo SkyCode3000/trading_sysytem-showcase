@@ -100,12 +100,7 @@ export default function ConsolePanel({
             <div className="flex h-8 w-8 items-center justify-center rounded-2xl border border-border/70 bg-background/55 text-muted-foreground">
               <TerminalSquare size={15} />
             </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-foreground">Pine Console</div>
-              <div className="text-[11px] text-muted-foreground">
-                Compile diagnostics and runtime `log.*` output.
-              </div>
-            </div>
+            <div className="min-w-0 truncate text-sm font-semibold text-foreground">Pine Console</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

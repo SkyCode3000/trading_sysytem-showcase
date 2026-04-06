@@ -25,8 +25,8 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
   return (
     <div className="space-y-4">
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
-        <div className="section-kicker">System Overview</div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <h3 className="text-sm font-semibold text-foreground">Overview</h3>
+        <div className="mt-3 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-border/50 bg-background/30 px-3 py-3">
             <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/75">Platform</div>
             <div className="mt-2 text-base font-semibold text-foreground">{info?.platform || 'Unknown'}</div>
@@ -40,7 +40,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
       </section>
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
-        <div className="section-kicker">Processor</div>
+        <h3 className="text-sm font-semibold text-foreground">Processor</h3>
         <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Model" value={info?.cpu_brand || 'Detecting...'} />
           <InfoRow label="Architecture" value={info?.architecture || 'Unknown'} />
@@ -52,7 +52,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
       </section>
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
-        <div className="section-kicker">Memory</div>
+        <h3 className="text-sm font-semibold text-foreground">Memory</h3>
         <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Total memory" value={formatBytes(info?.total_memory_bytes ?? latest?.memory_total_bytes ?? 0)} />
           <InfoRow label="Used now" value={formatBytes(latest?.memory_used_bytes ?? 0)} />
@@ -62,7 +62,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
       </section>
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-        <div className="section-kicker">Host</div>
+        <h3 className="text-sm font-semibold text-foreground">Host</h3>
         <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Host name" value={info?.host_name || 'Unavailable'} />
           <InfoRow label="Kernel version" value={info?.kernel_version || 'Unavailable'} />
@@ -70,7 +70,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
       </section>
 
       <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-        <div className="section-kicker">Graphics</div>
+        <h3 className="text-sm font-semibold text-foreground">Graphics</h3>
         {info?.gpu_status === 'unavailable' ? (
           <div className="mt-3 rounded-2xl border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
             {info.gpu_error || 'NVML is unavailable on this machine.'}

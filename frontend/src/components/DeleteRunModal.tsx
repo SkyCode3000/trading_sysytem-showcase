@@ -29,9 +29,6 @@ export default function DeleteRunModal({
       <div className="flex flex-col">
         <div className="border-b border-border/70 px-5 py-4">
           <div className="text-base font-semibold text-foreground">Delete optimizer run</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            This removes the run from history. Active runs must be canceled first.
-          </div>
         </div>
         <div className="px-5 py-4 text-sm text-foreground">
           Delete <strong>{deleteCandidate?.name ?? deleteCandidate?.id.slice(0, 8)}</strong>?

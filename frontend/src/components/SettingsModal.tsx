@@ -44,12 +44,11 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-5">
       <label className="mb-1.5 block text-xs font-medium text-foreground">{label}</label>
       {children}
-      {hint && <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
     </div>
   )
 }
@@ -171,10 +170,7 @@ function LlmTab() {
     <div>
       <SectionTitle>OpenRouter</SectionTitle>
 
-      <Field
-        label="API Key"
-        hint="Your key is stored securely on the server and never exposed to the browser. Get one at openrouter.ai/keys"
-      >
+      <Field label="API Key">
         <div className="relative">
           <Key size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
           <input
@@ -194,7 +190,7 @@ function LlmTab() {
         </div>
       </Field>
 
-      <Field label="Default model" hint="Used when opening a new AI chat. You can change it per-conversation in the chat input.">
+      <Field label="Default model">
         <div ref={dropdownRef} className="relative">
           {/* Trigger */}
           <button
@@ -350,7 +346,6 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
         <div className="flex w-52 flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.4)] p-4">
           <div className="mb-6">
             <h2 className="text-base font-semibold text-foreground">Settings</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">User preferences</p>
           </div>
           <nav className="space-y-1">
             {TABS.map((tab) => {

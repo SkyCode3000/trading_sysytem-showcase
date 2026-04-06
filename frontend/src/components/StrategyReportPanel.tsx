@@ -748,9 +748,6 @@ export default function StrategyReportPanel() {
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div className="rounded-[28px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.38)] px-8 py-10">
             <div className="text-lg font-semibold text-foreground">Strategy report is empty</div>
-            <div className="mt-2 text-sm text-muted-foreground">
-              Run `Compile & Run` from the toolbar to populate metrics, equity curve, trades, and Pine logs.
-            </div>
           </div>
         </div>
       ) : subTab === 'metrics' ? (

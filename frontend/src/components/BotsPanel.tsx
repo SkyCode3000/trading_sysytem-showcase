@@ -367,8 +367,6 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
     return 'bg-border'
   }
 
-  const isBotRunning =
-    selectedBot?.status === 'running' || selectedBot?.status === 'starting'
   const canManagePosition = Boolean(
     selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0
   )
@@ -380,13 +378,7 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
   return (
     <aside className="h-full flex flex-col gap-4 overflow-y-auto p-5">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <div className="section-kicker">Deployment center</div>
-          <h2 className="mt-1 text-2xl font-semibold text-foreground">Bots</h2>
-          <div className="mt-2 text-sm text-muted-foreground">
-            Create, start and supervise live strategy agents.
-          </div>
-        </div>
+        <h2 className="text-2xl font-semibold text-foreground">Bots</h2>
         <div className="flex items-center gap-2">
           <span className="surface-chip">
             <strong>{bots.length}</strong> active configs
@@ -872,12 +864,6 @@ export default function BotsPanel({ showDetails = true }: BotsPanelProps) {
             </div>
           </PanelHeader>
           <PanelContent className="space-y-3">
-            {isBotRunning && (
-              <div className="text-xs text-muted-foreground">
-                Actions apply live while the bot is running.
-              </div>
-            )}
-
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1">
                 <div className="text-muted-foreground">

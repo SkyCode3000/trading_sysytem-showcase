@@ -76,9 +76,6 @@ export default function EditorHistoryModal({
           <h3 id="history-title" className="font-bold">
             Strategy history
           </h3>
-          <p className="text-xs text-muted-foreground">
-            Compare saved versions with your current draft.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex flex-col gap-1">
@@ -135,10 +132,7 @@ export default function EditorHistoryModal({
         </div>
       )}
 
-      <div className="flex items-center justify-between mt-4">
-        <span className="text-xs text-muted-foreground">
-          History is stored locally in this browser.
-        </span>
+      <div className="flex items-center justify-end mt-4">
         <Button onClick={onClose} variant="secondary" size="sm">
           Close
         </Button>
