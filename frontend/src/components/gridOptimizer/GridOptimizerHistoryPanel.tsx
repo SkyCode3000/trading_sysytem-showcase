@@ -136,9 +136,9 @@ export default function GridOptimizerHistoryPanel({
                     onSelectRun(run.id)
                   }
                 }}
-                className={`w-full rounded-[22px] border px-4 py-4 text-left transition ${
+                className={`w-full rounded-[18px] border px-4 py-4 text-left transition ${
                   run.id === activeRunId
-                    ? 'border-primary/40 bg-[hsl(var(--surface-soft)/0.72)] shadow-[0_12px_30px_hsl(var(--shadow)/0.16)]'
+                    ? 'border-primary/40 bg-[hsl(var(--surface-soft)/0.72)] shadow-[0_10px_24px_hsl(var(--shadow)/0.12)]'
                     : 'border-border/70 bg-[hsl(var(--surface-soft)/0.38)] hover:border-primary/20 hover:bg-[hsl(var(--surface-soft)/0.55)]'
                 }`}
               >
@@ -256,7 +256,7 @@ export default function GridOptimizerHistoryPanel({
                         </>
                       )}
                       {isCanceling && (
-                        <div className="rounded-xl border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">
+                        <div className="rounded-lg border border-border/60 bg-background/20 px-3 py-2 text-[11px] text-muted-foreground">
                           Cancellation requested. Speed and ETA are hidden until the backend finalizes the run state.
                         </div>
                       )}

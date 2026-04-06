@@ -37,15 +37,15 @@ export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProp
               aria-selected={isActive}
               tabIndex={isActive ? 0 : -1}
               onClick={() => onChange(tab.id)}
-              className={`shell-panel-soft group rounded-[24px] border px-5 py-4 text-left transition-all ${
+              className={`shell-panel-soft group rounded-[18px] border px-5 py-4 text-left transition-all ${
                 isActive
-                  ? 'border-primary/45 bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface))/0.98)] text-foreground shadow-[0_20px_50px_hsl(var(--shadow)/0.35)]'
+                  ? 'border-primary/45 bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface))/0.98)] text-foreground shadow-[0_14px_32px_hsl(var(--shadow)/0.18)]'
                   : 'text-muted-foreground hover:border-primary/25 hover:text-foreground'
               }`}
             >
               <div className="flex items-center gap-3">
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-2xl border ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-[14px] border ${
                     isActive
                       ? 'border-primary/30 bg-primary/12 text-primary'
                       : 'border-border/80 bg-[hsl(var(--surface-soft)/0.7)] text-muted-foreground group-hover:text-foreground'

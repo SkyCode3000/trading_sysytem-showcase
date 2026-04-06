@@ -24,24 +24,24 @@ function InfoRow({
 export default function SystemTab({ info, latest }: SystemTabProps) {
   return (
     <div className="space-y-4">
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <h3 className="text-sm font-semibold text-foreground">Overview</h3>
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-border/50 bg-background/30 px-3 py-3">
+          <div className="rounded-[14px] border border-border/50 bg-background/30 px-3 py-3">
             <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/75">Platform</div>
             <div className="mt-2 text-base font-semibold text-foreground">{info?.platform || 'Unknown'}</div>
             <div className="mt-1 text-xs text-muted-foreground">{info?.os_version || 'OS version unavailable'}</div>
           </div>
-          <div className="rounded-2xl border border-border/50 bg-background/30 px-3 py-3">
+          <div className="rounded-[14px] border border-border/50 bg-background/30 px-3 py-3">
             <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/75">Uptime</div>
             <div className="mt-2 text-base font-semibold text-foreground">{formatUptime(latest?.uptime_secs)}</div>
           </div>
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
         <h3 className="text-sm font-semibold text-foreground">Processor</h3>
-        <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
+        <div className="mt-3 rounded-[14px] border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Model" value={info?.cpu_brand || 'Detecting...'} />
           <InfoRow label="Architecture" value={info?.architecture || 'Unknown'} />
           <InfoRow label="Logical cores" value={String(info?.logical_core_count ?? 0)} />
@@ -51,9 +51,9 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] p-4">
         <h3 className="text-sm font-semibold text-foreground">Memory</h3>
-        <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
+        <div className="mt-3 rounded-[14px] border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Total memory" value={formatBytes(info?.total_memory_bytes ?? latest?.memory_total_bytes ?? 0)} />
           <InfoRow label="Used now" value={formatBytes(latest?.memory_used_bytes ?? 0)} />
           <InfoRow label="Available now" value={formatBytes(latest?.memory_available_bytes ?? 0)} />
@@ -61,18 +61,18 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <h3 className="text-sm font-semibold text-foreground">Host</h3>
-        <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
+        <div className="mt-3 rounded-[14px] border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Host name" value={info?.host_name || 'Unavailable'} />
           <InfoRow label="Kernel version" value={info?.kernel_version || 'Unavailable'} />
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <h3 className="text-sm font-semibold text-foreground">Graphics</h3>
         {info?.gpu_status === 'unavailable' ? (
-          <div className="mt-3 rounded-2xl border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
+          <div className="mt-3 rounded-[14px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
             {info.gpu_error || 'NVML is unavailable on this machine.'}
           </div>
         ) : info?.gpus.length ? (
@@ -83,10 +83,10 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
                 ? formatPercent(latestGpu.utilization_percent)
                 : '—'
               return (
-                <div key={gpu.id} className="rounded-2xl border border-border/40 bg-background/25 px-3 py-3">
+                <div key={gpu.id} className="rounded-[14px] border border-border/40 bg-background/25 px-3 py-3">
                   <div className="text-sm font-semibold text-foreground">{gpu.name}</div>
                   <div className="mt-1 text-xs text-muted-foreground">{gpu.uuid || `GPU ${gpu.id}`}</div>
-                  <div className="mt-3 rounded-2xl border border-border/30 bg-background/20 px-3 py-1">
+                  <div className="mt-3 rounded-[14px] border border-border/30 bg-background/20 px-3 py-1">
                     <InfoRow label="Current load" value={gpuLoadLabel} />
                     <InfoRow label="Temperature" value={latestGpu?.temperature_c != null ? `${latestGpu.temperature_c}°C` : '—'} />
                     <InfoRow label="Power" value={formatWatts(latestGpu?.power_watts)} />
@@ -99,7 +99,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
             })}
           </div>
         ) : (
-          <div className="mt-3 rounded-2xl border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-4 py-4 text-sm text-muted-foreground">
+          <div className="mt-3 rounded-[14px] border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-4 py-4 text-sm text-muted-foreground">
             No NVIDIA GPUs were detected by the backend monitor.
           </div>
         )}

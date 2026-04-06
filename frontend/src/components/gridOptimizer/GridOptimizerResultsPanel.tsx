@@ -163,7 +163,7 @@ export default function GridOptimizerResultsPanel({
               return (
                 <section
                   key={symbolGroup.symbol}
-                  className="overflow-hidden rounded-[22px] border border-border/70 bg-[hsl(var(--surface-soft)/0.3)]"
+                  className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.3)]"
                 >
                   <button
                     type="button"
@@ -209,7 +209,7 @@ export default function GridOptimizerResultsPanel({
                         return (
                           <section
                             key={timeframeGroup.key}
-                            className="overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.28)]"
+                          className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.28)]"
                           >
                             <button
                               type="button"

@@ -55,7 +55,7 @@ export function PanelCard({
   title: string
 }) {
   return (
-    <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--background)/0.5)] p-4">
+    <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--background)/0.5)] p-4">
       <div className="mb-4 text-[1rem] font-semibold text-foreground">{title}</div>
       {children}
     </div>
@@ -74,7 +74,7 @@ export function AccordionSection({
   sectionKey: SectionKey
 }) {
   return (
-    <section className="rounded-[30px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]">
+    <section className="rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]">
       <button
         type="button"
         onClick={() => onToggle(sectionKey)}
@@ -104,7 +104,7 @@ export function SectionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-[24px] border border-border/70 bg-[hsl(var(--background)/0.45)]">
+    <div className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--background)/0.45)]">
       <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.48)] px-5 py-3 text-[1rem] font-semibold text-foreground">
         {title}
       </div>

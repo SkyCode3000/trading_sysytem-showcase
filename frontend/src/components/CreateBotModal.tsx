@@ -103,7 +103,7 @@ export default function CreateBotModal({
             onClick={onClose}
             disabled={isCreating}
             title="Close"
-            className="h-9 w-9 rounded-xl"
+            className="h-9 w-9 rounded-lg"
           />
         </div>
 
@@ -145,7 +145,7 @@ export default function CreateBotModal({
                     <button
                       type="button"
                       onClick={() => setShowSymbolModal(true)}
-                      className="mt-1 flex h-11 w-full items-center justify-between rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
+                      className="mt-1 flex h-11 w-full items-center justify-between rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
                     >
                       <span className="font-mono">{symbol}</span>
                       <Search size={14} className="text-muted-foreground" />

@@ -204,7 +204,7 @@ function LlmTab() {
           ) : null}
           {modelsError ? <p className="text-xs text-[hsl(var(--tv-red))]">{modelsError}</p> : null}
           {selectedModel ? (
-            <div className="rounded-xl border border-border/60 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2 text-xs text-muted-foreground">
+            <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2 text-xs text-muted-foreground">
               <div className="font-medium text-foreground">{selectedModel.name ?? selectedModel.id}</div>
               <div className="mt-1 font-mono text-[11px]">{selectedModel.id}</div>
               {selectedModel.context_length ? (
@@ -222,7 +222,7 @@ function LlmTab() {
       </Field>
 
       {error ? (
-        <p className="mb-3 rounded-xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+        <p className="mb-3 rounded-[14px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
           {error}
         </p>
       ) : null}
@@ -257,7 +257,7 @@ function AppearanceTab() {
               key={theme.id}
               type="button"
               onClick={() => setTheme(theme.id)}
-              className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
+              className={`flex items-center justify-between rounded-[14px] border px-4 py-3 text-sm font-medium transition-all ${
                 isActive
                   ? 'border-primary/40 bg-[hsl(var(--primary)/0.1)] text-primary'
                   : 'border-border/50 bg-[hsl(var(--surface-soft)/0.4)] text-foreground hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.7)]'
@@ -292,7 +292,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       }}
     >
       <div
-        className="shell-panel flex h-[540px] w-full max-w-2xl overflow-hidden rounded-[28px] shadow-[0_32px_80px_hsl(var(--shadow)/0.35)]"
+        className="shell-panel flex h-[540px] w-full max-w-2xl overflow-hidden rounded-[22px] shadow-[0_26px_64px_hsl(var(--shadow)/0.3)]"
       >
         <div className="flex w-52 flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.4)] p-4">
           <div className="mb-6">
@@ -307,7 +307,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                  className={`flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-medium transition-all ${
                     isActive
                       ? 'border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--tv-blue)/0.1))] text-foreground'
                       : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.6)] hover:text-foreground'
@@ -330,7 +330,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)] hover:text-foreground"
+              className="rounded-[14px] p-1.5 text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)] hover:text-foreground"
             >
               <X size={16} />
             </button>

@@ -29,7 +29,7 @@ export default function ColorInput({
         aria-label={ariaLabel}
         onClick={() => inputRef.current?.click()}
         className={cn(
-          'flex h-10 w-full items-center gap-3 rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3 text-sm text-foreground transition-colors shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] hover:border-primary/25 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
+          'flex h-10 w-full items-center gap-3 rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3 text-sm text-foreground transition-colors shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] hover:border-primary/25 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
           className,
         )}
       >

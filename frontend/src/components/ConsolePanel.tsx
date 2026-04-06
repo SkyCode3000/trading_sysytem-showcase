@@ -97,17 +97,17 @@ export default function ConsolePanel({
       <div className={headerClassName}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl border border-border/70 bg-background/55 text-muted-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[14px] border border-border/70 bg-background/55 text-muted-foreground">
               <TerminalSquare size={15} />
             </div>
             <div className="min-w-0 truncate text-sm font-semibold text-foreground">Pine Console</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+            <div className="rounded-[14px] border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
               {entries.length} entries
             </div>
-            <div className="flex items-center gap-1 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1">
+            <div className="flex items-center gap-1 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1">
               <div className="flex h-7 w-7 items-center justify-center text-muted-foreground">
                 <Filter size={14} />
               </div>
@@ -118,7 +118,7 @@ export default function ConsolePanel({
                   onClick={() => setFilter(value)}
                   className={`rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
                     filter === value
-                      ? 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.08)]'
+                      ? 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.06)]'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -130,7 +130,7 @@ export default function ConsolePanel({
               <button
                 type="button"
                 onClick={onHide}
-                className="inline-flex h-9 items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+                className="inline-flex h-9 items-center gap-2 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
                 title="Hide Pine console"
               >
                 <X size={14} />
@@ -143,11 +143,11 @@ export default function ConsolePanel({
 
       <div ref={scrollRef} className={bodyClassName}>
         {visibleEntries.length === 0 ? (
-          <div className="flex h-full min-h-[120px] items-center justify-center rounded-[20px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.28)] text-center text-muted-foreground/80">
+          <div className="flex h-full min-h-[120px] items-center justify-center rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.28)] text-center text-muted-foreground/80">
             No Pine output yet.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)]">
+          <div className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)]">
             {visibleEntries.map((entry) => (
               <div
                 key={entry.id}

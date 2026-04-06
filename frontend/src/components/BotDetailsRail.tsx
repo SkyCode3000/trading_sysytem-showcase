@@ -193,7 +193,7 @@ export default function BotDetailsRail() {
 
   if (!selectedBotId || !selectedBot) {
     return (
-      <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-[28px] p-5 text-center">
+      <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-[20px] p-5 text-center">
         <h3 className="text-xl font-semibold text-foreground">No bot selected</h3>
       </div>
     )
@@ -204,7 +204,7 @@ export default function BotDetailsRail() {
   const canStop = ['running', 'starting'].includes(statusNormalized)
 
   return (
-    <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[28px]">
+    <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[20px]">
       <div className="border-b border-border/70 px-5 py-4">
         <div className="mt-1 flex items-start justify-between gap-3">
           <div>
@@ -220,7 +220,7 @@ export default function BotDetailsRail() {
             Refresh
           </Button>
         </div>
-        <div className="mt-4 flex items-center gap-1 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] p-1">
+        <div className="mt-4 flex items-center gap-1 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] p-1">
           {[
             { id: 'overview', label: 'Overview' },
             { id: 'orders', label: 'Orders' },
@@ -233,7 +233,7 @@ export default function BotDetailsRail() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                className={`rounded-lg px-3 py-2 text-xs font-medium transition-all ${
                   isActive
                     ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground'
@@ -248,7 +248,7 @@ export default function BotDetailsRail() {
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {error && (
-          <div className="rounded-2xl border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-3 text-xs text-[hsl(var(--tv-red))]">
+          <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-3 text-xs text-[hsl(var(--tv-red))]">
             {error}
           </div>
         )}
@@ -320,7 +320,7 @@ export default function BotDetailsRail() {
                   return (
                     <div
                       key={order.id}
-                      className="rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3"
+                      className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-foreground">
@@ -360,7 +360,7 @@ export default function BotDetailsRail() {
                 botFills.slice(0, 12).map((fill) => (
                   <div
                     key={fill.id}
-                    className="flex justify-between gap-2 rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3 text-muted-foreground"
+                    className="flex justify-between gap-2 rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3 text-muted-foreground"
                   >
                     <span>{formatNumber(fill.qty)}</span>
                     <span>{formatNumber(fill.price)}</span>
@@ -387,7 +387,7 @@ export default function BotDetailsRail() {
                   return (
                     <div
                       key={log.id}
-                      className="rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3"
+                      className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] p-3"
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] text-muted-foreground">

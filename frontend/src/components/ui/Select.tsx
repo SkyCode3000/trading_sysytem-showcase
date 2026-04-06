@@ -209,7 +209,7 @@ export default function Select({
           setOpen((prev) => !prev)
         }}
         className={cn(
-          'flex h-10 w-full items-center justify-between gap-3 rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3.5 text-sm text-foreground outline-none transition-colors shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
+          'flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3.5 text-sm text-foreground outline-none transition-colors shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
           className,
         )}
       >
@@ -231,7 +231,7 @@ export default function Select({
                 zIndex: 80,
               }}
               className={cn(
-                'overflow-hidden rounded-2xl border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_20px_48px_hsl(var(--shadow)/0.34)]',
+                'overflow-hidden rounded-[16px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_18px_40px_hsl(var(--shadow)/0.28)]',
                 menuClassName,
               )}
               role="listbox"
@@ -272,7 +272,7 @@ export default function Select({
                         disabled={option.disabled}
                         onClick={() => handleSelect(option.value)}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-[13px] transition',
+                          'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] transition',
                           isSelected
                             ? 'bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--tv-blue)/0.1))] text-foreground'
                             : 'text-foreground hover:bg-[hsl(var(--surface-soft)/0.62)]',

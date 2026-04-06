@@ -35,7 +35,7 @@ export default function WatchlistPanel() {
   )
 
   return (
-    <div className="shell-panel-soft h-full w-full overflow-hidden rounded-[28px]">
+    <div className="shell-panel-soft h-full w-full overflow-hidden rounded-[20px]">
       <div className="border-b border-border/70 px-4 py-4">
         <div className="text-lg font-semibold text-foreground">Watchlist</div>
       </div>
@@ -49,7 +49,7 @@ export default function WatchlistPanel() {
               onClick={() => setSymbol(item)}
               variant={active ? 'secondary' : 'ghost'}
               size="md"
-              className={`mb-2 w-full justify-between rounded-2xl px-4 py-3 ${active ? 'border-primary/25 bg-primary/10 text-foreground' : ''}`}
+              className={`mb-2 w-full justify-between rounded-[14px] px-4 py-3 ${active ? 'border-primary/25 bg-primary/10 text-foreground' : ''}`}
             >
               <span className="font-medium">{item}</span>
               <span className="text-xs text-muted-foreground">{price}</span>

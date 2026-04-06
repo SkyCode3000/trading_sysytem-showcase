@@ -81,7 +81,7 @@ export function NumericInput({
 
   return (
     <div
-      className={`group inline-flex h-8 items-stretch overflow-hidden rounded-[6px] border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] ${
+      className={`group inline-flex h-8 items-stretch overflow-hidden rounded-lg border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] ${
         disabled
           ? 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'
           : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))]'

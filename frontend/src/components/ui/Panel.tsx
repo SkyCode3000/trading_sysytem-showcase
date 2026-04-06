@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn'
 
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('shell-panel overflow-hidden rounded-[24px]', className)} {...props} />
+    <div className={cn('shell-panel overflow-hidden rounded-[20px]', className)} {...props} />
   )
 }
 

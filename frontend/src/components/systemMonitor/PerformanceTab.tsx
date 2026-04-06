@@ -18,7 +18,7 @@ function StatCard({
   detail: string
 }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-3 py-3">
+    <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-3 py-3">
       <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
         {label}
       </div>
@@ -37,10 +37,10 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
 
   return (
     <div className="space-y-4">
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
           <h3 className="text-sm font-semibold text-foreground">CPU load</h3>
-          <div className="rounded-2xl border border-[hsl(var(--tv-blue)/0.22)] bg-[hsl(var(--tv-blue)/0.12)] px-3 py-2 text-right">
+          <div className="rounded-[14px] border border-[hsl(var(--tv-blue)/0.22)] bg-[hsl(var(--tv-blue)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-blue))]">
               Current
             </div>
@@ -50,7 +50,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-border/50 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),transparent)] p-3">
+        <div className="mt-4 rounded-[14px] border border-border/50 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),transparent)] p-3">
           <MonitorSparkline
             values={cpuSeries}
             stroke="hsl(var(--tv-blue))"
@@ -74,13 +74,13 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         </div>
 
         {latest?.per_core.length ? (
-          <div className="mt-4 rounded-2xl border border-border/50 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+          <div className="mt-4 rounded-[14px] border border-border/50 bg-[hsl(var(--surface-soft)/0.22)] p-3">
             <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
               Core usage
             </div>
             <div className="grid grid-cols-2 gap-2">
               {latest.per_core.map((core) => (
-                <div key={core.id} className="rounded-xl border border-border/40 bg-background/30 px-2 py-2">
+                <div key={core.id} className="rounded-[12px] border border-border/40 bg-background/30 px-2 py-2">
                   <div className="flex items-center justify-between text-[11px] text-foreground/85">
                     <span>Core {core.id}</span>
                     <span>{formatPercent(core.usage_percent)}</span>
@@ -98,10 +98,10 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         ) : null}
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
           <h3 className="text-sm font-semibold text-foreground">RAM usage</h3>
-          <div className="rounded-2xl border border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.12)] px-3 py-2 text-right">
+          <div className="rounded-[14px] border border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-green))]">
               Current
             </div>
@@ -111,7 +111,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-border/50 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),transparent)] p-3">
+        <div className="mt-4 rounded-[14px] border border-border/50 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),transparent)] p-3">
           <MonitorSparkline
             values={memorySeries}
             stroke="hsl(var(--tv-green))"
@@ -135,10 +135,10 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.26)] p-4">
         <div className="flex items-start justify-between gap-4">
           <h3 className="text-sm font-semibold text-foreground">GPU load</h3>
-          <div className="rounded-2xl border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-3 py-2 text-right">
+          <div className="rounded-[14px] border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-primary">
               Backend
             </div>
@@ -149,11 +149,11 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         </div>
 
         {info?.gpu_status === 'unavailable' ? (
-          <div className="mt-4 rounded-2xl border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
+          <div className="mt-4 rounded-[14px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3 text-sm text-destructive">
             {info.gpu_error || 'NVML is unavailable on this machine.'}
           </div>
         ) : info?.gpu_status === 'no_devices' || gpuInfos.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-4 py-4 text-sm text-muted-foreground">
+          <div className="mt-4 rounded-[14px] border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-4 py-4 text-sm text-muted-foreground">
             No NVIDIA GPUs were detected by the backend monitor.
           </div>
         ) : (
@@ -170,7 +170,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
                 ? formatPercent(latestGpu.memory_utilization_percent)
                 : '—'
               return (
-                <div key={gpu.id} className="rounded-2xl border border-border/50 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+                <div key={gpu.id} className="rounded-[14px] border border-border/50 bg-[hsl(var(--surface-soft)/0.22)] p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-sm font-semibold text-foreground">{gpu.name}</div>
@@ -178,14 +178,14 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
                         {gpu.uuid || `GPU ${gpu.id}`}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-border/50 bg-background/30 px-2.5 py-1.5 text-right">
+                    <div className="rounded-[12px] border border-border/50 bg-background/30 px-2.5 py-1.5 text-right">
                       <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">Load</div>
                       <div className="mt-1 text-lg font-semibold text-foreground">
                         {gpuLoadLabel}
                       </div>
                     </div>
                   </div>
-                  <div className="mt-3 rounded-2xl border border-border/40 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.2),transparent)] p-3">
+                  <div className="mt-3 rounded-[14px] border border-border/40 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.2),transparent)] p-3">
                     <MonitorSparkline
                       values={utilizationSeries}
                       stroke="hsl(var(--primary))"

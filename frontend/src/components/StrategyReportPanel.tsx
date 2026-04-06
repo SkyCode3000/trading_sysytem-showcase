@@ -521,7 +521,7 @@ export default function StrategyReportPanel() {
     [profitableTradesSecondary, report]
   )
 
-  const activeTabButtonClass = 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.08)]'
+  const activeTabButtonClass = 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.06)]'
   const inactiveTabButtonClass = 'text-muted-foreground hover:text-foreground hover:bg-background/55'
   const metricsTabs: Array<{ key: StrategyReportMetricsTab; label: string }> = [
     { key: 'overview', label: 'Overview' },
@@ -537,7 +537,7 @@ export default function StrategyReportPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="mb-1 flex items-center gap-2">
-              <div className="rounded-2xl border border-border/70 bg-background/60 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="rounded-[14px] border border-border/70 bg-background/60 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Strategy Report
               </div>
             </div>
@@ -579,10 +579,10 @@ export default function StrategyReportPanel() {
             <button
               type="button"
               onClick={() => setIsRangeMenuOpen((prev) => !prev)}
-              className="flex h-11 min-w-[228px] items-center justify-between gap-3 rounded-[20px] border border-border/80 bg-background/60 px-3 py-2.5 text-left transition hover:border-primary/30"
+                className="flex h-11 min-w-[228px] items-center justify-between gap-3 rounded-[16px] border border-border/80 bg-background/60 px-3 py-2.5 text-left transition hover:border-primary/30"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
                   <Calendar size={15} />
                 </div>
                 <div className="min-w-0 truncate whitespace-nowrap text-sm font-medium text-foreground">
@@ -596,7 +596,7 @@ export default function StrategyReportPanel() {
             </button>
 
             {isRangeMenuOpen ? (
-              <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] rounded-[24px] border border-border/80 bg-[hsl(var(--panel-bg))] p-2 shadow-[0_20px_40px_hsl(var(--background)/0.42)]">
+                <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] rounded-[18px] border border-border/80 bg-[hsl(var(--panel-bg))] p-2 shadow-[0_16px_34px_hsl(var(--background)/0.34)]">
                 <div className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Other ranges
                 </div>
@@ -606,7 +606,7 @@ export default function StrategyReportPanel() {
                     type="button"
                     onClick={() => applyRangeSelection(option.key)}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-[18px] px-3 py-3 text-left text-sm transition',
+                      'flex w-full items-center justify-between rounded-[14px] px-3 py-3 text-left text-sm transition',
                       option.key === rangeKey
                         ? 'bg-background text-foreground'
                         : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
@@ -632,7 +632,7 @@ export default function StrategyReportPanel() {
                     openCustomRangeEditor()
                   }}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-[18px] px-3 py-3 text-left text-sm transition',
+                      'flex w-full items-center justify-between rounded-[14px] px-3 py-3 text-left text-sm transition',
                     rangeKey === 'custom'
                       ? 'bg-background text-foreground'
                       : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
@@ -647,7 +647,7 @@ export default function StrategyReportPanel() {
                 </button>
 
                 {isCustomRangeOpen ? (
-                  <div className="mt-2 rounded-[18px] border border-border/70 bg-background/55 p-3">
+                  <div className="mt-2 rounded-[14px] border border-border/70 bg-background/55 p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                         From
@@ -749,7 +749,7 @@ export default function StrategyReportPanel() {
 
       {!report.hasData ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
-          <div className="rounded-[28px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.38)] px-8 py-10">
+        <div className="rounded-[20px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.38)] px-8 py-10">
             <div className="text-lg font-semibold text-foreground">Strategy report is empty</div>
           </div>
         </div>
@@ -759,7 +759,7 @@ export default function StrategyReportPanel() {
             <div className="space-y-4">
               <div className="grid gap-3 xl:grid-cols-5">
                 {summaryCards.map((card) => (
-                  <div key={card.label} className="rounded-[22px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] p-4">
+              <div key={card.label} className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] p-4">
                     <div className="text-[12px] text-muted-foreground">{card.label}</div>
                     <div className={cn('mt-2 text-[1.45rem] font-semibold leading-none', toneClassName[card.tone])}>
                       {card.value}
@@ -769,7 +769,7 @@ export default function StrategyReportPanel() {
                 ))}
               </div>
 
-              <div className="rounded-[26px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] p-4">
+            <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <LayerChip active={chartLayers.equity} label="Equity" accent="text-[hsl(var(--tv-green))]" onClick={() => setChartLayers((prev) => ({ ...prev, equity: !prev.equity }))} />
                   <LayerChip active={chartLayers.buyHold} label="Buy & hold" accent="text-foreground/70" onClick={() => setChartLayers((prev) => ({ ...prev, buyHold: !prev.buyHold }))} />

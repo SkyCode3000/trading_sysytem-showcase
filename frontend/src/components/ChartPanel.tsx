@@ -429,13 +429,13 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   )
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[28px] bg-[hsl(var(--chart-bg))]">
+    <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-[hsl(var(--chart-bg))]">
       {showToolbar && (
-        <div className="shell-panel absolute left-4 top-4 z-30 flex items-center gap-2 rounded-2xl px-3 py-2">
+        <div className="shell-panel absolute left-4 top-4 z-30 flex items-center gap-2 rounded-[14px] px-3 py-2">
           <button
             type="button"
             onClick={() => setShowSymbolModal(true)}
-            className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary/80"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary/80"
             aria-label="Select symbol"
           >
             <span>{symbol}</span>

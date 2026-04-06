@@ -1380,7 +1380,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
           </button>
 
           {convDropdownOpen && (
-            <div className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-xl backdrop-blur-xl">
+            <div className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-[0_16px_34px_hsl(var(--background)/0.34)] backdrop-blur-xl">
               <div className="flex items-center justify-between border-b border-border/40 px-3 py-2">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Conversations</span>
                 <button
@@ -1427,7 +1427,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* No token warning */}
           {!hasToken && (
-            <div className="m-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center">
+            <div className="m-3 rounded-[16px] border border-primary/20 bg-primary/5 p-4 text-center">
               <Key size={20} className="mx-auto mb-2 text-primary/60" />
               <p className="text-xs font-medium text-foreground">OpenRouter key not set</p>
               <p className="mt-1 text-[11px] text-muted-foreground">Add your API key to start chatting</p>
@@ -1451,7 +1451,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
             )}
             {messages.length === 0 && hasToken && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,hsl(var(--primary)/0.2),hsl(var(--tv-blue)/0.15))] border border-primary/20">
+                <div className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.2),hsl(var(--tv-blue)/0.15))]">
                   <Bot size={22} className="text-primary/70" />
                 </div>
                 <div>
@@ -1467,7 +1467,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
                       key={prompt}
                       type="button"
                       onClick={() => void sendMessage(prompt)}
-                      className="rounded-xl border border-border/60 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                        className="rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/30 hover:text-foreground"
                     >
                       {prompt}
                     </button>
@@ -1494,7 +1494,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
                 <ChevronDown size={11} />
               </button>
               {modelMenuOpen && (
-                <div className="absolute bottom-full left-0 z-20 mb-1 w-72 overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-xl backdrop-blur-xl">
+                <div className="absolute bottom-full left-0 z-20 mb-1 w-72 overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-[0_16px_34px_hsl(var(--background)/0.34)] backdrop-blur-xl">
                   {/* search */}
                   <div className="relative border-b border-border/40 px-3 py-2">
                     <Input

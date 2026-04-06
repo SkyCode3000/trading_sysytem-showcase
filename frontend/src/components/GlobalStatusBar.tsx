@@ -24,7 +24,7 @@ export default function GlobalStatusBar() {
 
   return (
     <div className="px-4 pb-3">
-      <div className="shell-panel-soft flex flex-wrap items-center gap-2 rounded-[22px] px-4 py-3 text-xs text-muted-foreground">
+      <div className="shell-panel-soft flex flex-wrap items-center gap-2 rounded-[18px] px-4 py-3 text-xs text-muted-foreground">
         <span className="surface-chip">
           <Workflow size={12} />
           <strong>{currentStrategy?.name ?? 'Unsaved strategy'}</strong>

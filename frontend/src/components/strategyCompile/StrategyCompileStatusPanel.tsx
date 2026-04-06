@@ -66,14 +66,14 @@ export default function StrategyCompileStatusPanel({
   const progressLabel = formatPercent(status?.progress)
 
   return (
-    <div className="rounded-3xl border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-4 py-4">
+    <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground/80">
             {title ?? 'Compile Status'}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-[11px] font-medium text-foreground">
+            <div className="rounded-[14px] border border-border/70 bg-background/60 px-2.5 py-1 text-[11px] font-medium text-foreground">
               {status ? status.status : isLoading ? 'loading' : 'idle'}
             </div>
             <div className="text-sm font-medium text-foreground">
@@ -133,7 +133,7 @@ export default function StrategyCompileStatusPanel({
             <a
               key={artifact.id}
               href={artifact.href}
-              className="inline-flex min-h-[34px] items-center rounded-2xl border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
+              className="inline-flex min-h-[34px] items-center rounded-[14px] border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
             >
               {artifact.label}
             </a>

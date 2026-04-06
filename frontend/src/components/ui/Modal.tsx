@@ -51,7 +51,7 @@ export default function Modal({
     >
       <div
         className={cn(
-          'rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl',
+          'shell-panel rounded-[20px]',
           panelClassName
         )}
         onClick={(event) => event.stopPropagation()}

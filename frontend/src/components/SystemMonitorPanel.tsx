@@ -49,7 +49,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-shrink-0 items-center gap-3 border-b border-border/50 px-3 py-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_10px_22px_hsl(var(--shadow)/0.18)]">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_8px_18px_hsl(var(--shadow)/0.16)]">
           <Activity size={16} />
         </div>
         <div className="min-w-0 flex-1">
@@ -68,14 +68,14 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
           type="button"
           onClick={onClose}
           title="Hide monitor"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground transition-all hover:border-primary/25 hover:text-foreground"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground transition-all hover:border-primary/25 hover:text-foreground"
         >
           <X size={15} />
         </button>
       </div>
 
       <div className="flex flex-shrink-0 items-center gap-2 border-b border-border/40 px-3 py-3">
-        <div className="flex flex-1 items-center gap-1 rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] p-1">
+        <div className="flex flex-1 items-center gap-1 rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] p-1">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
@@ -84,9 +84,9 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
                   isActive
-                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_10px_22px_hsl(var(--shadow)/0.16)]'
+                    ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_8px_18px_hsl(var(--shadow)/0.14)]'
                     : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.85)] hover:text-foreground'
                 }`}
               >
@@ -100,15 +100,15 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {error ? (
-          <div className="rounded-[24px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
+          <div className="rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
             {error}
           </div>
         ) : null}
 
         {!snapshot && !latest ? (
           <div className="flex h-full min-h-[220px] items-center justify-center">
-            <div className="rounded-[24px] border border-border/50 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,hsl(var(--primary)/0.22),hsl(var(--tv-blue)/0.12))] text-primary">
+            <div className="rounded-[18px] border border-border/50 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,hsl(var(--primary)/0.22),hsl(var(--tv-blue)/0.12))] text-primary">
                 <ChevronRight size={22} />
               </div>
               <div className="mt-3 text-sm font-semibold text-foreground">Waiting for data</div>

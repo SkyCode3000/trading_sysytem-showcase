@@ -211,7 +211,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 type="button"
                 ref={modeMenu.triggerRef}
                 onClick={() => modeMenu.setOpen((prev) => !prev)}
-                className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                className="flex h-11 w-full items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 aria-expanded={modeMenu.open}
               >
                 <span>{execModes.find((mode) => mode.value === execMode)?.label ?? 'Mode'}</span>
@@ -259,7 +259,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 type="button"
                 ref={sortMenu.triggerRef}
                 onClick={() => sortMenu.setOpen((prev) => !prev)}
-                className="flex h-11 min-w-[210px] items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                className="flex h-11 min-w-[210px] items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 aria-expanded={sortMenu.open}
               >
                 <span>{sortOptions.find((option) => option.value === sortBy)?.label ?? 'Sort by'}</span>
@@ -289,7 +289,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
         </div>
 
         {gpuModeStatus.disabled && (
-          <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2">
+          <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2">
             <div className="text-xs font-semibold text-foreground">Why GPU optimization is disabled</div>
             <div className="mt-1 text-xs text-muted-foreground">{gpuModeStatus.summary}</div>
             <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
@@ -343,7 +343,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
   ) : null
 
   const preflightNotice = preparedOptimizerOverrides.invalidReasons.length > 0 ? (
-    <div className="rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+    <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
       <div className="font-semibold">Fix invalid parameter ranges before launch</div>
       <ul className="mt-2 space-y-1">
         {preparedOptimizerOverrides.invalidReasons.map((reason) => (
@@ -352,15 +352,15 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
       </ul>
     </div>
   ) : preparedOptimizerOverrides.enabled.length === 0 ? (
-    <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
+    <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
       Enable at least one parameter to generate optimization presets.
     </div>
   ) : optimizerSpaceEstimate.exceedsBackendLimit ? (
-    <div className="rounded-xl border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+    <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
       Estimated {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} combinations x {formatPresetCount(optimizerSpaceEstimate.marketSlots)} slots = {formatPresetCount(optimizerSpaceEstimate.totalConfigs)} configs. {optimizerSpaceTopContributors ? `Main contributors: ${optimizerSpaceTopContributors}` : ''}
     </div>
   ) : (
-    <div className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
+    <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
       {optimizerSpaceTopContributors ? `Main contributors: ${optimizerSpaceTopContributors}` : 'Grid size looks valid.'}
     </div>
   )
@@ -372,12 +372,12 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
 
   const launchReviewPanel = (
     <div className="shrink-0 border-t border-border/70 bg-[hsl(var(--panel-bg))] px-4 pb-4 pt-3">
-      <div className="rounded-[22px] border border-border/80 bg-[hsl(var(--panel-bg)/0.97)] shadow-[0_-14px_32px_hsl(var(--shadow)/0.18)]">
+      <div className="rounded-[18px] border border-border/80 bg-[hsl(var(--panel-bg)/0.97)] shadow-[0_-12px_24px_hsl(var(--shadow)/0.14)]">
         <div className="border-b border-border/70 px-4 py-3">
           <div className="text-sm font-semibold text-foreground">Review & Launch</div>
         </div>
         <div className="space-y-3 px-4 py-3">
-          <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3.5 py-3">
+          <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3.5 py-3">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
               <span className="font-semibold text-foreground">
                 {formatPresetCount(optimizerSpaceEstimate.inputCombinations)}
@@ -437,7 +437,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                         type="button"
                         ref={strategyMenu.triggerRef}
                         onClick={() => strategyMenu.setOpen((prev) => !prev)}
-                        className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                        className="flex h-11 w-full items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                         aria-expanded={strategyMenu.open}
                       >
                         <span className="truncate">{selectedStrategy?.name ?? 'Select a strategy'}</span>

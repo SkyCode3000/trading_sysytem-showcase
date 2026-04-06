@@ -152,9 +152,9 @@ export default function Header({
 
   return (
     <header className="border-b border-white/5 px-4 py-2 backdrop-blur-xl">
-      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-[24px] px-4 py-3">
+      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-[20px] px-4 py-3">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[16px] bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.32),transparent_70%),linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_10px_24px_hsl(var(--shadow)/0.26)]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.32),transparent_70%),linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_8px_18px_hsl(var(--shadow)/0.2)]">
             <BarChart2 size={18} />
           </div>
           <div className="min-w-0">
@@ -168,7 +168,7 @@ export default function Header({
 
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <div
-            className="flex items-center gap-1 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1"
+            className="flex items-center gap-1 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1"
             role="tablist"
             aria-label="Workspace"
           >
@@ -182,7 +182,7 @@ export default function Header({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => onTabChange(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                     isActive
                       ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_10px_24px_hsl(var(--shadow)/0.22)]'
                       : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.88)] hover:text-foreground'
@@ -201,7 +201,7 @@ export default function Header({
             type="button"
             onClick={onToggleAiPanel}
             title="AI Assistant"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
               auxPanel === 'ai'
                 ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
                 : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
@@ -214,7 +214,7 @@ export default function Header({
             type="button"
             onClick={onToggleMonitorPanel}
             title="System Monitor"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
               auxPanel === 'monitor'
                 ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
                 : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
@@ -223,7 +223,7 @@ export default function Header({
             <Activity size={14} />
             <span>Monitor</span>
           </button>
-          <label className="flex items-center gap-2 rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
+          <label className="flex items-center gap-2 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
             <span>Theme</span>
             <Select
               value={themeId}

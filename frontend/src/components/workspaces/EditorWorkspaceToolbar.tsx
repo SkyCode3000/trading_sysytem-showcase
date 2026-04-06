@@ -304,13 +304,13 @@ export default function EditorWorkspaceToolbar({
   return (
     <>
       <div className="mb-3 px-1">
-        <div className="shell-panel-soft overflow-x-auto rounded-[24px] px-4 py-3">
+        <div className="shell-panel-soft overflow-x-auto rounded-[18px] px-4 py-3">
           <div className="flex min-w-max items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
               onClick={() => openEditorDialog('load')}
-              className="min-h-[38px] min-w-[96px] justify-start rounded-2xl"
+              className="min-h-[38px] min-w-[96px] justify-start rounded-lg"
               title="Open saved strategy"
             >
               <FolderOpen size={15} />
@@ -320,7 +320,7 @@ export default function EditorWorkspaceToolbar({
               variant="secondary"
               size="sm"
               onClick={() => openEditorDialog('save')}
-              className="min-h-[38px] min-w-[96px] justify-start rounded-2xl"
+              className="min-h-[38px] min-w-[96px] justify-start rounded-lg"
               title="Save current strategy"
             >
               <Save size={15} />
@@ -330,7 +330,7 @@ export default function EditorWorkspaceToolbar({
               variant="secondary"
               size="sm"
               onClick={() => openEditorDialog('history')}
-              className="min-h-[38px] min-w-[96px] justify-start rounded-2xl"
+              className="min-h-[38px] min-w-[96px] justify-start rounded-lg"
               title="Open local history"
             >
               <History size={15} />
@@ -344,7 +344,7 @@ export default function EditorWorkspaceToolbar({
               disabled={isLoading}
               variant="primary"
               size="sm"
-              className="min-h-[38px] min-w-[120px] rounded-2xl px-4"
+              className="min-h-[38px] min-w-[120px] rounded-lg px-4"
               title="Compile and run full backtest (Ctrl/Cmd+Enter)"
             >
               {isLoading ? (
@@ -359,14 +359,14 @@ export default function EditorWorkspaceToolbar({
               disabled={isLoading}
               variant="secondary"
               size="sm"
-              className="min-h-[38px] rounded-2xl px-4"
+              className="min-h-[38px] rounded-lg px-4"
               title="Run full backtest on loaded history"
             >
               {isLoading ? 'Running...' : 'Run'}
             </Button>
 
             <div
-              className={`ml-1 inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] font-medium ${toneChipClassName(statusInfo.tone)}`}
+              className={`ml-1 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-medium ${toneChipClassName(statusInfo.tone)}`}
               title={statusInfo.title}
             >
               {statusInfo.tone === 'running' ? (
@@ -383,37 +383,37 @@ export default function EditorWorkspaceToolbar({
             <div className="mx-1 h-6 w-px shrink-0 bg-border/80" />
 
             <div
-              className={`rounded-2xl border px-3 py-2 text-[11px] font-medium ${toneChipClassName(pipelineInfo.tone)}`}
+              className={`rounded-lg border px-3 py-2 text-[11px] font-medium ${toneChipClassName(pipelineInfo.tone)}`}
               title={pipelineInfo.title}
             >
               {pipelineInfo.badge}
             </div>
             <div
-              className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+              className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
               title={pipelineInfo.title}
             >
               {pipelineInfo.stage}
             </div>
             {pipelineInfo.progress ? (
-              <div className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
                 {pipelineInfo.progress}
               </div>
             ) : null}
             {typeof pipelineInfo.version === 'number' ? (
-              <div className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
                 v{pipelineInfo.version}
               </div>
             ) : null}
             {pipelineInfo.irId ? (
               <div
-                className="max-w-[220px] truncate rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+                className="max-w-[220px] truncate rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
                 title={pipelineInfo.irId}
               >
                 IR {pipelineInfo.irId}
               </div>
             ) : null}
             <div
-              className={`rounded-2xl border px-3 py-2 text-[11px] font-medium ${
+              className={`rounded-lg border px-3 py-2 text-[11px] font-medium ${
                 compileStatus.status?.cuda_ready
                   ? 'border-border/70 bg-background/55 text-foreground'
                   : 'border-[hsl(var(--tv-amber)/0.35)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]'
@@ -423,13 +423,13 @@ export default function EditorWorkspaceToolbar({
               {compileStatus.status?.cuda_ready ? 'CUDA ready' : 'CUDA pending'}
             </div>
             <div
-              className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+              className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
               title={`${compileStatus.artifacts.length} saved artifacts`}
             >
               {compileStatus.artifacts.length} artifacts
             </div>
             {pipelineInfo.updatedAt ? (
-              <div className="rounded-2xl border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
+              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
                 Updated {pipelineInfo.updatedAt}
               </div>
             ) : null}
@@ -439,7 +439,7 @@ export default function EditorWorkspaceToolbar({
                 key={artifact.id}
                 type="button"
                 onClick={() => setSelectedArtifact(artifact)}
-                className="inline-flex min-h-[34px] items-center rounded-2xl border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
+                className="inline-flex min-h-[34px] items-center rounded-lg border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
                 title={`Open ${artifact.file_name}`}
               >
                 {artifact.label}
@@ -451,7 +451,7 @@ export default function EditorWorkspaceToolbar({
             <button
               type="button"
               onClick={onToggleConsole}
-              className="inline-flex min-h-[38px] items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
               title="Toggle Pine console"
             >
               <TerminalSquare size={14} />
@@ -464,7 +464,7 @@ export default function EditorWorkspaceToolbar({
             <button
               type="button"
               onClick={onToggleInspector}
-              className="inline-flex min-h-[38px] items-center gap-2 rounded-2xl border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
               title="Toggle strategy inspector (Alt+S)"
             >
               <Settings2 size={14} />
