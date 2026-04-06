@@ -13,7 +13,7 @@ import DeleteBotModal from './DeleteBotModal'
 import Button from './ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
-const DEFAULT_POLL_INTERVAL = 5000
+const BOT_LIVE_FALLBACK_POLL_INTERVAL_MS = 5000
 const DEFAULT_HISTORY_LIMIT = 500
 
 const isBotStats = (value: unknown): value is BotStats => {
@@ -43,7 +43,6 @@ export default function BotsPanel() {
   const [timeframe, setTimeframe] = useState<string>('1h')
   const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
   const [inputValues, setInputValues] = useState<Record<string, unknown>>({})
-  const [pollInterval, setPollInterval] = useState(DEFAULT_POLL_INTERVAL)
   const [historyLimit, setHistoryLimit] = useState(DEFAULT_HISTORY_LIMIT)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -215,7 +214,7 @@ export default function BotsPanel() {
         mode: 'strategy',
         config: {
           inputs: inputValues,
-          poll_interval_ms: pollInterval,
+          poll_interval_ms: BOT_LIVE_FALLBACK_POLL_INTERVAL_MS,
           history_limit: historyLimit,
         },
       })
@@ -439,8 +438,6 @@ export default function BotsPanel() {
         setSymbol={setSymbol}
         timeframe={timeframe}
         setTimeframe={setTimeframe}
-        pollInterval={pollInterval}
-        setPollInterval={setPollInterval}
         historyLimit={historyLimit}
         setHistoryLimit={setHistoryLimit}
         inputSchema={inputSchema}

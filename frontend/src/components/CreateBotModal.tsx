@@ -37,8 +37,6 @@ type CreateBotModalProps = {
   setSymbol: (value: string) => void
   timeframe: string
   setTimeframe: (value: string) => void
-  pollInterval: number
-  setPollInterval: (value: number) => void
   historyLimit: number
   setHistoryLimit: (value: number) => void
   inputSchema: InputSchemaItem[]
@@ -62,8 +60,6 @@ export default function CreateBotModal({
   setSymbol,
   timeframe,
   setTimeframe,
-  pollInterval,
-  setPollInterval,
   historyLimit,
   setHistoryLimit,
   inputSchema,
@@ -134,84 +130,71 @@ export default function CreateBotModal({
               </PanelContent>
             </Panel>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Panel>
-                <PanelHeader>
-                  <PanelTitle>Market</PanelTitle>
-                </PanelHeader>
-                <PanelContent className="space-y-3">
-                  <div>
-                    <label className="text-xs text-muted-foreground">Symbol</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowSymbolModal(true)}
-                      className="mt-1 flex h-11 w-full items-center justify-between rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
-                    >
-                      <span className="font-mono">{symbol}</span>
-                      <Search size={14} className="text-muted-foreground" />
-                    </button>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Timeframe</label>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {timeframeOptions.map((option) => {
-                        const selected = timeframe === option
-                        return (
-                          <button
-                            key={option}
-                            type="button"
-                            onClick={() => setTimeframe(option)}
-                            className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                              selected
-                                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
-                            }`}
-                          >
-                            {option}
-                          </button>
-                        )
-                      })}
+            <Panel className="rounded-[16px]">
+              <PanelHeader>
+                <PanelTitle>Market</PanelTitle>
+              </PanelHeader>
+              <PanelContent className="px-5 py-4">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Symbol</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowSymbolModal(true)}
+                        className="mt-1 flex h-10 w-full items-center justify-between rounded-[12px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.92)]"
+                      >
+                        <span className="font-mono">{symbol}</span>
+                        <Search size={14} className="text-muted-foreground" />
+                      </button>
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Timeframe</label>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {timeframeOptions.map((option) => {
+                          const selected = timeframe === option
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setTimeframe(option)}
+                              className={`inline-flex items-center rounded-[12px] border px-3 py-1.5 text-xs font-medium transition ${
+                                selected
+                                  ? 'border-primary/35 bg-primary/12 text-primary'
+                                  : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
                   </div>
-                </PanelContent>
-              </Panel>
 
-              <Panel>
-                <PanelHeader>
-                  <PanelTitle>Runtime</PanelTitle>
-                </PanelHeader>
-                <PanelContent className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-muted-foreground">Poll (ms)</label>
-                    <NumericInput
-                      value={pollInterval}
-                      onChange={(value) => setPollInterval(Math.trunc(value))}
-                      min={1000}
-                      step={500}
-                      fallbackValue={5000}
-                      stepperVisibility="always"
-                      align="right"
-                      className="mt-1 w-full"
-                    />
+                  <div className="space-y-2 lg:border-l lg:border-border/70 lg:pl-4">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Warmup bars</label>
+                      <NumericInput
+                        value={historyLimit}
+                        onChange={(value) => setHistoryLimit(Math.trunc(value))}
+                        min={100}
+                        step={50}
+                        fallbackValue={500}
+                        stepperVisibility="always"
+                        align="right"
+                        className="mt-1 w-full"
+                      />
+                    </div>
+                    <div className="rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2 text-xs text-muted-foreground">
+                      Realtime ticks, {historyLimit} warmup bars.
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">History</label>
-                    <NumericInput
-                      value={historyLimit}
-                      onChange={(value) => setHistoryLimit(Math.trunc(value))}
-                      min={100}
-                      step={50}
-                      fallbackValue={500}
-                      stepperVisibility="always"
-                      align="right"
-                      className="mt-1 w-full"
-                    />
-                  </div>
-                </PanelContent>
-              </Panel>
-            </div>
+                </div>
+              </PanelContent>
+            </Panel>
 
-            <Panel>
+            <Panel className="rounded-[16px]">
               <PanelHeader>
                 <PanelTitle>Strategy Inputs</PanelTitle>
                 {isLoadingInputs ? (
@@ -225,7 +208,7 @@ export default function CreateBotModal({
                 {inputSchema.length === 0 ? (
                   <div className="text-sm text-muted-foreground">No editable inputs.</div>
                 ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(150px,190px)] items-center gap-x-4 gap-y-2 [grid-auto-rows:minmax(40px,auto)]">
+                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(180px,230px)] items-center gap-x-4 gap-y-3 [grid-auto-rows:minmax(40px,auto)]">
                     {inputSchema.map((input) => {
                       const value = inputValues[input.id] ?? input.default_value
                       const label = input.title || input.id
@@ -465,7 +448,7 @@ export default function CreateBotModal({
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-muted-foreground">
-              {selectedStrategy ? `${selectedStrategy.name} · ${symbol} · ${timeframe}` : 'Select a strategy to continue'}
+              {selectedStrategy ? `${selectedStrategy.name} | ${symbol} | ${timeframe}` : 'Select a strategy to continue'}
             </div>
             <div className="flex items-center gap-2">
             <Button

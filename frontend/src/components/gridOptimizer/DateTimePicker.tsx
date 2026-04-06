@@ -131,12 +131,12 @@ export default function DateTimePicker({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-11 w-full items-center justify-between gap-3 rounded-[18px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-left transition hover:border-primary/30"
+        className="flex h-10 w-full items-center justify-between gap-3 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-left transition hover:border-primary/30"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
         <span className="flex min-w-0 items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
             <Calendar size={15} />
           </span>
           {prefixLabel ? (
@@ -158,7 +158,7 @@ export default function DateTimePicker({
         />
       </button>
       {open && createPortal(
-        <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-lg border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-xl">
+        <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-[14px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_16px_34px_hsl(var(--background)/0.34)]">
           <div className="flex items-center justify-between border-b border-border px-3 py-2"><div className="text-sm font-medium">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}</div><div className="flex items-center gap-2"><IconButton icon={<ChevronLeft size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} title="Previous month" /><IconButton icon={<ChevronRight size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} title="Next month" /></div></div>
           <div className="px-3 py-2"><div className="grid grid-cols-7 text-xs text-muted-foreground">{WEEKDAY_LABELS.map((label) => <div key={label} className="py-1 text-center">{label}</div>)}</div><div className="grid grid-cols-7 gap-1">{calendarDays.map(({ date, isCurrentMonth }) => { const isSelected = date.getFullYear() === draftDate.getFullYear() && date.getMonth() === draftDate.getMonth() && date.getDate() === draftDate.getDate(); return <button key={date.toISOString()} type="button" onClick={() => handleDaySelect(date)} className={`h-8 rounded text-sm ${isSelected ? 'bg-primary text-primary-foreground' : isCurrentMonth ? 'text-foreground hover:bg-secondary/70' : 'text-muted-foreground/60 hover:bg-secondary/40'}`}>{date.getDate()}</button> })}</div></div>
           <div className="border-t border-border px-3 py-2"><div className="flex items-center gap-2"><Select searchable={false} value={String(draftDate.getHours()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(Number(event.target.value), next.getMinutes(), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</Select><span className="text-sm text-muted-foreground">:</span><Select searchable={false} value={String(draftDate.getMinutes()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(next.getHours(), Number(event.target.value), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{MINUTES.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</Select><Button variant="ghost" size="sm" className="ml-auto" onClick={() => { const now = new Date(); setDraftDate(now); setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1)) }}>Now</Button></div></div>

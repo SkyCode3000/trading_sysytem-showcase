@@ -36,10 +36,10 @@ export function LayerChip({
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-full border px-3 py-2 text-sm font-medium transition',
+        'rounded-[10px] border px-2.5 py-1.5 text-[12px] font-medium transition',
         active
-          ? 'border-border/80 bg-background text-foreground'
-          : 'border-border/60 bg-background/35 text-muted-foreground hover:text-foreground'
+          ? 'border-border/80 bg-background/75 text-foreground'
+          : 'border-border/60 bg-background/25 text-muted-foreground hover:border-border/80 hover:text-foreground'
       )}
     >
       <span className={cn(active ? accent : undefined)}>{label}</span>
@@ -55,8 +55,8 @@ export function PanelCard({
   title: string
 }) {
   return (
-    <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--background)/0.5)] p-4">
-      <div className="mb-4 text-[1rem] font-semibold text-foreground">{title}</div>
+    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--background)/0.42)] p-4">
+      <div className="mb-4 text-[0.95rem] font-semibold text-foreground">{title}</div>
       {children}
     </div>
   )
@@ -104,8 +104,8 @@ export function SectionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--background)/0.45)]">
-      <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.48)] px-5 py-3 text-[1rem] font-semibold text-foreground">
+    <div className="overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--background)/0.42)]">
+      <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.4)] px-4 py-2.5 text-[0.95rem] font-semibold text-foreground">
         {title}
       </div>
       <table className="w-full table-fixed border-collapse">
@@ -116,10 +116,10 @@ export function SectionTable({
           ))}
         </colgroup>
         <thead>
-          <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-            <th className="px-5 py-3 font-medium">Metric</th>
+          <tr className="border-b border-border/60 text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            <th className="px-4 py-2.5 font-medium">Metric</th>
             {columns.map((column) => (
-              <th key={column} className="px-5 py-3 font-medium">
+              <th key={column} className="px-4 py-2.5 font-medium">
                 {labels[column]}
               </th>
             ))}
@@ -128,9 +128,9 @@ export function SectionTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.label} className="border-b border-border/50 last:border-b-0">
-              <td className="px-5 py-4 text-foreground">{row.label}</td>
+              <td className="px-4 py-3.5 text-foreground">{row.label}</td>
               {columns.map((column) => (
-                <td key={column} className="px-5 py-4 align-top">
+                <td key={column} className="px-4 py-3.5 align-top">
                   <MetricStack cell={row.cells[column] ?? emptyCell()} />
                 </td>
               ))}

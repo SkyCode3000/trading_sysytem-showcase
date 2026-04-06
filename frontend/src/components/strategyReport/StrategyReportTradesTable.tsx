@@ -156,7 +156,7 @@ export default function StrategyReportTradesTable({
 
   if (tradeRows.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center rounded-[28px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.28)] text-muted-foreground">
+      <div className="flex h-full items-center justify-center rounded-[18px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.24)] text-muted-foreground">
         No trades recorded for the selected range.
       </div>
     )
@@ -176,12 +176,12 @@ export default function StrategyReportTradesTable({
   const bottomPadding = Math.max(0, totalHeight - topPadding - visibleTradeRows.length * safeRowHeight)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]">
-      <div className="px-4 py-3 text-sm text-muted-foreground">
+    <div className="flex h-full flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.16)]">
+      <div className="border-b border-border/60 px-4 py-2.5 text-[12px] text-muted-foreground">
         Showing {tradeRows.length} trades for {rangeLabel}
       </div>
       <div className="px-3">
-        <table className="w-full table-fixed text-xs">
+        <table className="w-full table-fixed text-[11px]">
           <colgroup>
             <col className="w-[72px]" />
             <col className="w-[42px]" />
@@ -196,18 +196,18 @@ export default function StrategyReportTradesTable({
             <col className="w-[160px]" />
           </colgroup>
           <thead>
-            <tr className="border-y border-border/70 text-left text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-              <th className="py-3 font-medium">Trade #</th>
-              <th className="py-3 font-medium" />
-              <th className="py-3 font-medium">Type</th>
-              <th className="py-3 font-medium">Date and time</th>
-              <th className="py-3 font-medium">Signal</th>
-              <th className="py-3 font-medium">Price</th>
-              <th className="py-3 font-medium">Position size</th>
-              <th className="py-3 font-medium">Net P&L</th>
-              <th className="py-3 font-medium">Favorable excursion</th>
-              <th className="py-3 font-medium">Adverse excursion</th>
-              <th className="py-3 font-medium">Cumulative P&L</th>
+            <tr className="border-y border-border/70 text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+              <th className="py-2.5 font-medium">Trade #</th>
+              <th className="py-2.5 font-medium" />
+              <th className="py-2.5 font-medium">Type</th>
+              <th className="py-2.5 font-medium">Date and time</th>
+              <th className="py-2.5 font-medium">Signal</th>
+              <th className="py-2.5 font-medium">Price</th>
+              <th className="py-2.5 font-medium">Position size</th>
+              <th className="py-2.5 font-medium">Net P&L</th>
+              <th className="py-2.5 font-medium">Favorable excursion</th>
+              <th className="py-2.5 font-medium">Adverse excursion</th>
+              <th className="py-2.5 font-medium">Cumulative P&L</th>
             </tr>
           </thead>
         </table>
@@ -218,7 +218,7 @@ export default function StrategyReportTradesTable({
         ref={listRef}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
-        <table className="w-full table-fixed text-xs">
+        <table className="w-full table-fixed text-[11px]">
           <colgroup>
             <col className="w-[72px]" />
             <col className="w-[42px]" />
@@ -255,7 +255,7 @@ export default function StrategyReportTradesTable({
             return (
               <tbody key={item.key} ref={index === 0 ? measureRowRef : undefined}>
                 <tr className="border-t border-border/60 align-top">
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-sm text-foreground">{tradeNumber}</span>
                       <span className={isLong ? 'text-[hsl(var(--tv-green))]' : 'text-[hsl(var(--tv-red))]'}>
@@ -263,16 +263,16 @@ export default function StrategyReportTradesTable({
                       </span>
                     </div>
                   </td>
-                  <td className="pt-4">
+                  <td className="pt-3">
                     <FocusButton label="Show exit on chart" onClick={() => onFocusTrade(null, item.exitIndex)} />
                   </td>
-                  <td className="pt-4 text-foreground">Exit</td>
-                  <td className="pt-4 text-muted-foreground">{formatDateTime(trade.exitTime)}</td>
-                  <td className="pt-4 text-foreground">Close entry(s) order...</td>
-                  <td className="pt-4 text-foreground">
+                  <td className="pt-3 text-foreground">Exit</td>
+                  <td className="pt-3 text-muted-foreground">{formatDateTime(trade.exitTime)}</td>
+                  <td className="pt-3 text-foreground">Close entry(s) order...</td>
+                  <td className="pt-3 text-foreground">
                     {formatNumber(trade.exitPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
                   </td>
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
                         {Number.isFinite(trade.qty) ? formatNumber(trade.qty, 0) : '--'}
@@ -282,7 +282,7 @@ export default function StrategyReportTradesTable({
                       </span>
                     </div>
                   </td>
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className={trade.pnl >= 0 ? 'text-[hsl(var(--tv-green))]' : 'text-[hsl(var(--tv-red))]'}>
                         {formatSignedNumber(trade.pnl)} {currency}
@@ -290,7 +290,7 @@ export default function StrategyReportTradesTable({
                       <span className="text-[11px] text-muted-foreground">{formatSignedPercent(pnlPercent)}</span>
                     </div>
                   </td>
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
                         {item.mfe === null ? '--' : `${formatNumber(item.mfe)} ${currency}`}
@@ -300,7 +300,7 @@ export default function StrategyReportTradesTable({
                       </span>
                     </div>
                   </td>
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
                         {item.mae === null ? '--' : `-${formatNumber(item.mae)} ${currency}`}
@@ -310,7 +310,7 @@ export default function StrategyReportTradesTable({
                       </span>
                     </div>
                   </td>
-                  <td rowSpan={2} className="py-4">
+                  <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
                         {formatSignedNumber(item.cumulativePnl)} {currency}
@@ -320,13 +320,13 @@ export default function StrategyReportTradesTable({
                   </td>
                 </tr>
                 <tr className="border-b border-border/40">
-                  <td className="pb-4">
+                  <td className="pb-3">
                     <FocusButton label="Show entry on chart" onClick={() => onFocusTrade(item.entryIndex, null)} />
                   </td>
-                  <td className="pb-4 text-foreground">Entry</td>
-                  <td className="pb-4 text-muted-foreground">{formatDateTime(trade.entryTime)}</td>
-                  <td className="pb-4 text-foreground">{trade.direction || 'Long'}</td>
-                  <td className="pb-4 text-foreground">
+                  <td className="pb-3 text-foreground">Entry</td>
+                  <td className="pb-3 text-muted-foreground">{formatDateTime(trade.entryTime)}</td>
+                  <td className="pb-3 text-foreground">{trade.direction || 'Long'}</td>
+                  <td className="pb-3 text-foreground">
                     {formatNumber(trade.entryPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
                   </td>
                 </tr>
@@ -353,9 +353,9 @@ function FocusButton({ label, onClick }: { label: string; onClick: () => void })
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/70 text-muted-foreground transition hover:border-primary/35 hover:text-foreground"
+      className="inline-flex h-6 w-6 items-center justify-center rounded-[9px] border border-border/70 text-muted-foreground transition hover:border-primary/28 hover:text-foreground"
     >
-      <Crosshair size={14} />
+      <Crosshair size={13} />
     </button>
   )
 }

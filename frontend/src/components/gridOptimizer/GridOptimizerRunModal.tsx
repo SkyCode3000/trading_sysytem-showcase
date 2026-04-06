@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import type { ComponentType, Dispatch, SetStateAction } from 'react'
 import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
 import { ChevronDown, ChevronUp, Loader2, X, Zap } from 'lucide-react'
+import { cn } from '../../lib/cn'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
 import { NumericInput } from '../settings/SettingsControls'
@@ -132,6 +133,60 @@ const RANGE_PRESETS: Array<{ id: RangePresetId; label: string }> = [
   { id: 'all', label: 'All' },
 ]
 
+function OptionChipButton({
+  active,
+  onClick,
+  children,
+  className,
+}: {
+  active: boolean
+  onClick: () => void
+  children: string
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center justify-center rounded-[12px] border px-3 py-1.5 text-xs font-medium transition',
+        active
+          ? 'border-primary/35 bg-primary/12 text-primary'
+          : 'border-border/80 bg-background/25 text-foreground/86 hover:border-primary/20 hover:text-foreground',
+        className
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function BooleanOptionGroup({
+  selectedValues,
+  onToggle,
+  trueLabel = 'True',
+  falseLabel = 'False',
+}: {
+  selectedValues: OptimizerSelectOption[]
+  onToggle: (option: boolean) => void
+  trueLabel?: string
+  falseLabel?: string
+}) {
+  const hasTrue = selectedValues.some((value) => value === true)
+  const hasFalse = selectedValues.some((value) => value === false)
+
+  return (
+    <div className="inline-flex items-center rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] p-1">
+      <OptionChipButton active={hasTrue} onClick={() => onToggle(true)} className="min-w-[64px] rounded-[10px]">
+        {trueLabel}
+      </OptionChipButton>
+      <OptionChipButton active={hasFalse} onClick={() => onToggle(false)} className="min-w-[64px] rounded-[10px]">
+        {falseLabel}
+      </OptionChipButton>
+    </div>
+  )
+}
+
 export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps) {
   const {
     open, onClose, strategies, selectedStrategyId, selectedStrategy, setSelectedStrategyId,
@@ -201,8 +256,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
   )
 
   const executionControlsPanel = (
-    <Panel>
-      <PanelContent className="space-y-3">
+    <Panel className="rounded-[16px]">
+      <PanelContent className="space-y-3 px-5 py-4">
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.25fr)_auto_auto] xl:items-end">
           <div className="space-y-2">
             <label className="block text-sm font-semibold">Execution mode</label>
@@ -211,7 +266,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 type="button"
                 ref={modeMenu.triggerRef}
                 onClick={() => modeMenu.setOpen((prev) => !prev)}
-                className="flex h-11 w-full items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                className="flex h-10 w-full items-center justify-between rounded-[12px] border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 aria-expanded={modeMenu.open}
               >
                 <span>{execModes.find((mode) => mode.value === execMode)?.label ?? 'Mode'}</span>
@@ -259,7 +314,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 type="button"
                 ref={sortMenu.triggerRef}
                 onClick={() => sortMenu.setOpen((prev) => !prev)}
-                className="flex h-11 min-w-[210px] items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                className="flex h-10 min-w-[210px] items-center justify-between rounded-[12px] border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                 aria-expanded={sortMenu.open}
               >
                 <span>{sortOptions.find((option) => option.value === sortBy)?.label ?? 'Sort by'}</span>
@@ -306,8 +361,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
   const runActionPanel = (
     <div className="flex flex-wrap items-center gap-3">
       {runStatus && (
-        <div className="text-sm text-muted-foreground">
-          Status: <span className="text-foreground">{runStatus}</span>
+        <div className="rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3 py-2 text-xs text-muted-foreground">
+          Status: <span className="font-medium text-foreground">{runStatus}</span>
         </div>
       )}
       <Button
@@ -315,7 +370,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
         disabled={isRunning || !selectedStrategy || isRunBlockedByPreflight}
         variant="primary"
         size="md"
-        className="min-h-[44px] flex-1"
+        className="min-h-[44px] flex-1 shadow-[0_10px_22px_hsl(var(--shadow)/0.2)] hover:translate-y-0 hover:brightness-100"
       >
         <Zap size={16} />
         {isRunning ? 'Queued...' : 'Run Optimization'}
@@ -333,7 +388,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
       {compactScopeRows.map((row) => (
         <div
           key={row.label}
-          className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-3 py-1.5 text-xs"
+          className="inline-flex max-w-full items-center gap-2 rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3 py-1.5 text-xs"
         >
           <span className="uppercase tracking-[0.14em] text-muted-foreground">{row.label}</span>
           <span className="truncate font-medium text-foreground">{row.value}</span>
@@ -372,33 +427,30 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
 
   const launchReviewPanel = (
     <div className="shrink-0 border-t border-border/70 bg-[hsl(var(--panel-bg))] px-4 pb-4 pt-3">
-      <div className="rounded-[18px] border border-border/80 bg-[hsl(var(--panel-bg)/0.97)] shadow-[0_-12px_24px_hsl(var(--shadow)/0.14)]">
-        <div className="border-b border-border/70 px-4 py-3">
-          <div className="text-sm font-semibold text-foreground">Review & Launch</div>
-        </div>
+      <div className="rounded-[16px] border border-border/80 bg-[hsl(var(--panel-bg)/0.98)] shadow-[0_-10px_20px_hsl(var(--shadow)/0.1)]">
         <div className="space-y-3 px-4 py-3">
-          <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3.5 py-3">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-              <span className="font-semibold text-foreground">
-                {formatPresetCount(optimizerSpaceEstimate.inputCombinations)}
-              </span>
-              <span className="text-muted-foreground">input combinations</span>
-              <span className="text-muted-foreground">x</span>
-              <span className="font-semibold text-foreground">
-                {formatPresetCount(optimizerSpaceEstimate.marketSlots)}
-              </span>
-              <span className="text-muted-foreground">slot{optimizerSpaceEstimate.marketSlots === 1n ? '' : 's'}</span>
-              <span className="text-muted-foreground">=</span>
-              <span className="font-semibold text-foreground">
-                {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
-              </span>
-              <span className="text-muted-foreground">estimated configs</span>
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">{estimatedScopeSummary}</div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="text-muted-foreground">Estimated workload</span>
+            <span className="text-lg font-semibold text-foreground">
+              {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
+            </span>
+            <span className="text-muted-foreground">configs</span>
+            <span className="text-muted-foreground/75">
+              from {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} combinations x {formatPresetCount(optimizerSpaceEstimate.marketSlots)} slot{optimizerSpaceEstimate.marketSlots === 1n ? '' : 's'}
+            </span>
           </div>
+          <div className="text-xs text-muted-foreground">{estimatedScopeSummary}</div>
+          {optimizerSpaceTopContributors ? (
+            <div
+              className="truncate text-[11px] text-muted-foreground/80"
+              title={`Main contributors: ${optimizerSpaceTopContributors}`}
+            >
+              Main contributors: {optimizerSpaceTopContributors}
+            </div>
+          ) : null}
           {preflightNotice}
           {(error || runError) && (
-            <div className="rounded border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.15)] p-3 text-sm text-[hsl(var(--tv-red))]">
+            <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.15)] p-3 text-sm text-[hsl(var(--tv-red))]">
               {error ?? runError}
             </div>
           )}
@@ -429,15 +481,15 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
             </PanelHeader>
             <PanelContent className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 pb-4">
               <div className="shrink-0 space-y-4">
-                <Panel>
-                  <PanelContent className="space-y-2">
+                <Panel className="rounded-[16px]">
+                  <PanelContent className="space-y-2 px-5 py-4">
                     <div className="text-sm font-semibold">Strategy source</div>
                     <div ref={strategyMenu.containerRef} className="relative">
                       <button
                         type="button"
                         ref={strategyMenu.triggerRef}
                         onClick={() => strategyMenu.setOpen((prev) => !prev)}
-                        className="flex h-11 w-full items-center justify-between rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
+                        className="flex h-10 w-full items-center justify-between rounded-[12px] border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"
                         aria-expanded={strategyMenu.open}
                       >
                         <span className="truncate">{selectedStrategy?.name ?? 'Select a strategy'}</span>
@@ -470,8 +522,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
 
                 {executionControlsPanel}
 
-                <Panel>
-                  <PanelContent className="space-y-4">
+                <Panel className="rounded-[16px]">
+                  <PanelContent className="space-y-4 px-5 py-4">
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold">Symbols</label>
                       <div className="flex items-center justify-between gap-3">
@@ -482,7 +534,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                             selectedSymbols.map((symbol) => (
                               <span
                                 key={symbol}
-                                className="rounded-full border border-border bg-secondary/60 px-2 py-1"
+                                className="rounded-[12px] border border-border/75 bg-secondary/50 px-2.5 py-1"
                               >
                                 {symbol}
                               </span>
@@ -524,18 +576,13 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                         {availableTimeframes.map((timeframe) => {
                           const selected = selectedTimeframes.includes(timeframe)
                           return (
-                            <button
+                            <OptionChipButton
                               key={timeframe}
-                              type="button"
                               onClick={() => toggleTimeframe(timeframe)}
-                              className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                                selected
-                                  ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                                  : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
-                              }`}
+                              active={selected}
                             >
-                              <span>{timeframe}</span>
-                            </button>
+                              {timeframe}
+                            </OptionChipButton>
                           )
                         })}
                       </div>
@@ -543,20 +590,20 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                   </PanelContent>
                 </Panel>
 
-                <Panel>
-                  <PanelContent className="space-y-3">
+                <Panel className="rounded-[16px]">
+                  <PanelContent className="space-y-3 px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="text-sm font-semibold">Date range</div>
                       <div className="flex flex-wrap items-center gap-2">
                         {RANGE_PRESETS.map((preset) => (
-                          <button
+                          <OptionChipButton
                             key={preset.id}
-                            type="button"
                             onClick={() => applyRangePreset(preset.id)}
-                            className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                            active={false}
+                            className="rounded-[12px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
                           >
                             {preset.label}
-                          </button>
+                          </OptionChipButton>
                         ))}
                       </div>
                     </div>
@@ -578,7 +625,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 </Panel>
               </div>
 
-              <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden">
+              <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
                 <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3">
                   <div>
                     <PanelTitle>Parameter grid</PanelTitle>
@@ -600,7 +647,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 </PanelHeader>
                 {showParams ? (
                   <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3">
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {inputSchema.map((input) => {
                         const override = paramOverrides[input.id]
                         const options = buildSelectOptions(input)
@@ -609,18 +656,20 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                         const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
 
                         return (
-                          <div key={input.id} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
-                            <Checkbox
-                              checked={override?.enabled ?? false}
-                              disabled={!override || override.kind === 'readonly'}
-                              onChange={(checked) => setParamEnabled(input.id, checked)}
-                              label={input.title || input.id}
-                              className="items-start"
-                              labelClassName="text-sm leading-snug"
-                            />
+                          <div key={input.id} className="grid gap-3 rounded-[12px] px-1 py-2 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
+                            <div className="min-w-0">
+                              <Checkbox
+                                checked={override?.enabled ?? false}
+                                disabled={!override || override.kind === 'readonly'}
+                                onChange={(checked) => setParamEnabled(input.id, checked)}
+                                label={input.title || input.id}
+                                className="items-center"
+                                labelClassName="text-sm font-medium leading-none"
+                              />
+                            </div>
 
                             {override?.enabled && override.kind === 'numeric' ? (
-                              <div className="grid grid-cols-[110px_20px_110px_36px_86px] items-center gap-2 text-sm">
+                              <div className="grid w-full max-w-[520px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_28px_minmax(108px,0.9fr)] items-center gap-2 text-sm">
                                 {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
                                   min: input.min,
                                   max: input.max,
@@ -647,31 +696,41 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                             ) : null}
 
                             {override?.enabled && override.kind === 'select' ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {options.map((option) => {
-                                  const selected = (override.options ?? []).some(
-                                    (item) => optionValueKey(item) === optionValueKey(option)
-                                  )
-                                  return (
-                                    <button
-                                      key={optionValueKey(option)}
-                                      type="button"
-                                      onClick={() => toggleSelectOption(input.id, option, isBoolean)}
-                                      className={`rounded-full border px-3 py-1.5 text-xs transition ${
-                                        selected
-                                          ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                                          : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
-                                      }`}
-                                    >
-                                      {optionLabel(option)}
-                                    </button>
-                                  )
-                                })}
+                              <div className="w-full max-w-[520px]">
+                                {isBoolean ? (
+                                  <BooleanOptionGroup
+                                    selectedValues={override.options ?? []}
+                                    onToggle={(option) => toggleSelectOption(input.id, option, true)}
+                                    trueLabel={optionLabel(true)}
+                                    falseLabel={optionLabel(false)}
+                                  />
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {options.map((option) => {
+                                      const selected = (override.options ?? []).some(
+                                        (item) => optionValueKey(item) === optionValueKey(option)
+                                      )
+                                      return (
+                                        <OptionChipButton
+                                          key={optionValueKey(option)}
+                                          active={selected}
+                                          onClick={() => toggleSelectOption(input.id, option, false)}
+                                        >
+                                          {optionLabel(option)}
+                                        </OptionChipButton>
+                                      )
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             ) : null}
 
                             {!override || override.kind === 'readonly' ? (
-                              <div className="text-xs text-muted-foreground">Fixed in strategy inputs</div>
+                              <div className="w-full max-w-[520px]">
+                                <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                                  Fixed
+                                </span>
+                              </div>
                             ) : null}
                           </div>
                         )
