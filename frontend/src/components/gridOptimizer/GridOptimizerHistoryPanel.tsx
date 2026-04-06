@@ -1,4 +1,4 @@
-import { History, Trash2 } from 'lucide-react'
+import { History, Plus, Trash2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import type { OptimizerRunSummary } from '../../lib/api'
 import Button from '../ui/Button'
@@ -31,6 +31,9 @@ interface GridOptimizerHistoryPanelProps {
   formatDurationMs: (value: number | null | undefined) => string
   formatSignedMetric: (value: number | null | undefined, digits?: number, suffix?: string) => string
   formatWinRate: (value: number | null | undefined) => string
+  onOpenNewRun: () => void
+  error: string | null
+  runError: string | null
 }
 
 export default function GridOptimizerHistoryPanel({
@@ -52,6 +55,9 @@ export default function GridOptimizerHistoryPanel({
   formatDurationMs,
   formatSignedMetric,
   formatWinRate,
+  onOpenNewRun,
+  error,
+  runError,
 }: GridOptimizerHistoryPanelProps) {
   const formatProgressPercent = (value: number | null) => {
     if (value == null || !Number.isFinite(value)) return '--'
@@ -70,9 +76,25 @@ export default function GridOptimizerHistoryPanel({
             <History size={16} className="text-muted-foreground" />
             <PanelTitle>Run History</PanelTitle>
           </div>
-          {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+          <div className="flex items-center gap-2">
+            {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+            <Button
+              variant="primary"
+              size="sm"
+              className="min-h-9 whitespace-nowrap rounded-full px-4"
+              onClick={onOpenNewRun}
+            >
+              <Plus size={15} />
+              New Run
+            </Button>
+          </div>
         </div>
       </PanelHeader>
+      {(error || runError) && (
+        <div className="border-b border-[hsl(var(--tv-red)/0.25)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-[hsl(var(--tv-red))]">
+          {error ?? runError}
+        </div>
+      )}
       {runHistory.length === 0 ? (
         <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
       ) : (

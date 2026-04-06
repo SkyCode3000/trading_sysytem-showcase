@@ -6,7 +6,6 @@ import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
 import DeleteRunModal from './DeleteRunModal'
-import GridOptimizerEmbeddedSummary from './gridOptimizer/GridOptimizerEmbeddedSummary'
 import GridOptimizerHistoryPanel from './gridOptimizer/GridOptimizerHistoryPanel'
 import GridOptimizerResultsPanel from './gridOptimizer/GridOptimizerResultsPanel'
 import GridOptimizerRunModal from './gridOptimizer/GridOptimizerRunModal'
@@ -355,6 +354,12 @@ export default function GridOptimizer({
       formatDurationMs={formatDurationMs}
       formatSignedMetric={formatSignedMetric}
       formatWinRate={formatWinRate}
+      onOpenNewRun={() => {
+        controller.prepareNewRun()
+        selection.setIsRunModalOpen(true)
+      }}
+      error={controller.error}
+      runError={controller.runError}
     />
   )
 
@@ -370,26 +375,6 @@ export default function GridOptimizer({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <GridOptimizerEmbeddedSummary
-        activeRunSummary={controller.activeRunSummary}
-        activeRunSpeed={controller.activeRunSpeed}
-        activeRunQueuePosition={controller.activeRunQueuePosition}
-        activeRunEtaMs={controller.activeRunEtaMs}
-        computeRunProgressValue={computeRunProgressValue}
-        formatPresetCount={formatPresetCount}
-        formatSignedMetric={formatSignedMetric}
-        formatDurationMs={formatDurationMs}
-        onOpenNewRun={() => {
-          controller.prepareNewRun()
-          selection.setIsRunModalOpen(true)
-        }}
-        onCancelActiveRun={() => {
-          if (!controller.activeRunSummary) return
-          void controller.handleCancel(controller.activeRunSummary.id)
-        }}
-        error={controller.error}
-        runError={controller.runError}
-      />
       {resultsNode}
       {historyNode}
       {runModalNode}
