@@ -1,4 +1,4 @@
-import { ArrowDownUp, Clock3, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock3, Search, X } from 'lucide-react'
 import {
   useDeferredValue,
   useEffect,
@@ -10,6 +10,11 @@ import {
 import { type SymbolMarketStat } from '../lib/api'
 import { cn } from '../lib/cn'
 import { loadSymbolMarketStats, peekCachedSymbolMarketStats } from '../lib/marketMetadata'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type SymbolSearchSortMode,
+} from '../lib/userSettings'
 import { NumericInput } from './settings/SettingsControls'
 import Button from './ui/Button'
 import Checkbox from './ui/Checkbox'
@@ -50,14 +55,7 @@ type SymbolMeta = {
   quoteRank: number
 }
 
-type SortMode =
-  | 'volume'
-  | 'volatility'
-  | 'change_desc'
-  | 'change_asc'
-  | 'spread_asc'
-  | 'alphabetical'
-  | 'recent'
+type SortMode = SymbolSearchSortMode
 
 const RECENT_SYMBOLS_STORAGE_KEY = 'pine_terminal_recent_symbols_v1'
 const RECENT_SYMBOLS_LIMIT = 12
@@ -87,20 +85,20 @@ const QUOTE_SUFFIXES = [
 
 const QUOTE_ORDER = new Map<string, number>(QUOTE_SUFFIXES.map((quote, index) => [quote, index]))
 
-const SORT_MODE_LABELS: Record<SortMode, string> = {
-  volume: '24h volume',
-  volatility: '24h volatility',
-  change_desc: '24h change up',
-  change_asc: '24h change down',
-  spread_asc: 'Tight spread',
-  alphabetical: 'A-Z',
-  recent: 'Recent',
-}
-
 const rowGridClassMulti =
-  'grid-cols-[40px_minmax(0,1.8fr)_108px_96px_104px_118px_92px_88px_96px]'
+  'grid-cols-[40px_minmax(0,1.95fr)_110px_98px_106px_114px_88px_84px_92px]'
 const rowGridClassSingle =
-  'grid-cols-[minmax(0,1.9fr)_108px_96px_104px_118px_92px_88px_96px]'
+  'grid-cols-[minmax(0,2fr)_110px_98px_106px_114px_88px_84px_92px]'
+
+type SortHeaderKey =
+  | 'symbol'
+  | 'last'
+  | 'change'
+  | 'volatility'
+  | 'quote_volume'
+  | 'spread'
+  | 'tick'
+  | 'min_notional'
 
 const isMultiSymbolSearchModalProps = (
   props: SymbolSearchModalProps,
@@ -130,9 +128,14 @@ const buildSymbolMeta = (symbol: string): SymbolMeta => {
   }
 }
 
-const isLeveragedBase = (base: string) => /(?:UP|DOWN|BULL|BEAR)$/i.test(base)
-
-const isMultiplierBase = (base: string) => /^\d/.test(base)
+const SYMBOL_ROW_HEIGHT = 86
+const SYMBOL_ROW_OVERSCAN = 6
+const DEFAULT_ACTIVE_QUOTE = 'ALL'
+const DEFAULT_MIN_QUOTE_VOLUME_MILLIONS = 0
+const DEFAULT_MIN_VOLATILITY = 0
+const DEFAULT_MAX_SPREAD_PERCENT = 0.4
+const DEFAULT_SORT_MODE: SortMode = 'volume'
+const initialSymbolSearchSettings = readUserSettings().symbolSearch
 
 const readRecentSymbols = () => {
   if (typeof window === 'undefined') return [] as string[]
@@ -213,7 +216,7 @@ const highlightMatch = (text: string, normalizedQuery: string) => {
 }
 
 const formatCompactNumber = (value: number) => {
-  if (!Number.isFinite(value)) return '—'
+  if (!Number.isFinite(value)) return '--'
   const absolute = Math.abs(value)
   if (absolute >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(absolute >= 10_000_000_000 ? 0 : 1)}B`
   if (absolute >= 1_000_000) return `${(value / 1_000_000).toFixed(absolute >= 10_000_000 ? 0 : 1)}M`
@@ -222,7 +225,7 @@ const formatCompactNumber = (value: number) => {
 }
 
 const formatPrice = (value?: number | null) => {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   if (Math.abs(value) >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
   if (Math.abs(value) >= 1) {
     return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
@@ -231,13 +234,13 @@ const formatPrice = (value?: number | null) => {
 }
 
 const formatPercent = (value?: number | null, withSign = false) => {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   const prefix = withSign && value > 0 ? '+' : ''
   return `${prefix}${value.toFixed(2)}%`
 }
 
 const formatQuoteVolume = (value?: number | null) => {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '--'
   return formatCompactNumber(value)
 }
 
@@ -269,43 +272,114 @@ const compareNullableNumbers = (
   return direction === 'desc' ? rightValue - leftValue : leftValue - rightValue
 }
 
+const getSortHeaderState = (
+  sortMode: SortMode,
+): { key: SortHeaderKey | 'recent'; direction: 'asc' | 'desc' } => {
+  switch (sortMode) {
+    case 'alphabetical':
+      return { key: 'symbol', direction: 'asc' }
+    case 'alphabetical_desc':
+      return { key: 'symbol', direction: 'desc' }
+    case 'last_desc':
+      return { key: 'last', direction: 'desc' }
+    case 'last_asc':
+      return { key: 'last', direction: 'asc' }
+    case 'change_desc':
+      return { key: 'change', direction: 'desc' }
+    case 'change_asc':
+      return { key: 'change', direction: 'asc' }
+    case 'volatility':
+      return { key: 'volatility', direction: 'desc' }
+    case 'volatility_asc':
+      return { key: 'volatility', direction: 'asc' }
+    case 'volume':
+      return { key: 'quote_volume', direction: 'desc' }
+    case 'volume_asc':
+      return { key: 'quote_volume', direction: 'asc' }
+    case 'spread_asc':
+      return { key: 'spread', direction: 'asc' }
+    case 'spread_desc':
+      return { key: 'spread', direction: 'desc' }
+    case 'tick_asc':
+      return { key: 'tick', direction: 'asc' }
+    case 'tick_desc':
+      return { key: 'tick', direction: 'desc' }
+    case 'min_notional_desc':
+      return { key: 'min_notional', direction: 'desc' }
+    case 'min_notional_asc':
+      return { key: 'min_notional', direction: 'asc' }
+    case 'recent':
+      return { key: 'recent', direction: 'desc' }
+  }
+}
+
+const toggleSortMode = (current: SortMode, key: SortHeaderKey): SortMode => {
+  switch (key) {
+    case 'symbol':
+      return current === 'alphabetical' ? 'alphabetical_desc' : 'alphabetical'
+    case 'last':
+      return current === 'last_desc' ? 'last_asc' : 'last_desc'
+    case 'change':
+      return current === 'change_desc' ? 'change_asc' : 'change_desc'
+    case 'volatility':
+      return current === 'volatility' ? 'volatility_asc' : 'volatility'
+    case 'quote_volume':
+      return current === 'volume' ? 'volume_asc' : 'volume'
+    case 'spread':
+      return current === 'spread_asc' ? 'spread_desc' : 'spread_asc'
+    case 'tick':
+      return current === 'tick_desc' ? 'tick_asc' : 'tick_desc'
+    case 'min_notional':
+      return current === 'min_notional_desc' ? 'min_notional_asc' : 'min_notional_desc'
+  }
+}
+
 export default function SymbolSearchModal(props: SymbolSearchModalProps) {
   const { open, symbols, onClose } = props
   const title = props.title ?? 'Symbol search'
   const multiProps = isMultiSymbolSearchModalProps(props) ? props : null
   const singleProps = isSingleSymbolSearchModalProps(props) ? props : null
   const [query, setQuery] = useState('')
-  const [activeQuote, setActiveQuote] = useState('ALL')
+  const [activeQuote, setActiveQuote] = useState(
+    () => initialSymbolSearchSettings?.activeQuote ?? DEFAULT_ACTIVE_QUOTE,
+  )
   const [recentSymbols, setRecentSymbols] = useState<string[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
-  const [recentOnly, setRecentOnly] = useState(false)
-  const [selectedOnly, setSelectedOnly] = useState(false)
-  const [hideLeveraged, setHideLeveraged] = useState(true)
-  const [hideMultiplier, setHideMultiplier] = useState(false)
-  const [minQuoteVolumeMillions, setMinQuoteVolumeMillions] = useState(0)
-  const [minVolatility, setMinVolatility] = useState(0)
-  const [maxSpreadPercent, setMaxSpreadPercent] = useState(0.4)
-  const [sortMode, setSortMode] = useState<SortMode>('volume')
+  const [minQuoteVolumeMillions, setMinQuoteVolumeMillions] = useState(
+    () => initialSymbolSearchSettings?.minQuoteVolumeMillions ?? DEFAULT_MIN_QUOTE_VOLUME_MILLIONS,
+  )
+  const [minVolatility, setMinVolatility] = useState(
+    () => initialSymbolSearchSettings?.minVolatility ?? DEFAULT_MIN_VOLATILITY,
+  )
+  const [maxSpreadPercent, setMaxSpreadPercent] = useState(
+    () => initialSymbolSearchSettings?.maxSpreadPercent ?? DEFAULT_MAX_SPREAD_PERCENT,
+  )
+  const [sortMode, setSortMode] = useState<SortMode>(
+    () => initialSymbolSearchSettings?.sortMode ?? DEFAULT_SORT_MODE,
+  )
   const [marketStats, setMarketStats] = useState<SymbolMarketStat[]>(() => peekCachedSymbolMarketStats() ?? [])
   const [statsLoading, setStatsLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const keyboardNavigationRef = useRef(false)
   const deferredQuery = useDeferredValue(query)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
 
   useEffect(() => {
     if (!open) return
+    const savedSearchSettings = readUserSettings().symbolSearch
     setQuery('')
-    setActiveQuote('ALL')
-    setRecentOnly(false)
-    setSelectedOnly(false)
-    setHideLeveraged(true)
-    setHideMultiplier(false)
-    setMinQuoteVolumeMillions(0)
-    setMinVolatility(0)
-    setMaxSpreadPercent(0.4)
-    setSortMode('volume')
+    setActiveQuote(savedSearchSettings?.activeQuote ?? DEFAULT_ACTIVE_QUOTE)
+    setMinQuoteVolumeMillions(
+      savedSearchSettings?.minQuoteVolumeMillions ?? DEFAULT_MIN_QUOTE_VOLUME_MILLIONS,
+    )
+    setMinVolatility(savedSearchSettings?.minVolatility ?? DEFAULT_MIN_VOLATILITY)
+    setMaxSpreadPercent(savedSearchSettings?.maxSpreadPercent ?? DEFAULT_MAX_SPREAD_PERCENT)
+    setSortMode(savedSearchSettings?.sortMode ?? DEFAULT_SORT_MODE)
     setRecentSymbols(readRecentSymbols())
     setMarketStats(peekCachedSymbolMarketStats() ?? [])
+    setScrollTop(0)
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
   }, [open])
@@ -352,10 +426,6 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
       })
       .filter((item) => {
         if (normalizedQuery && item.score < 0) return false
-        if (recentOnly && !recentSet.has(item.meta.symbol)) return false
-        if (selectedOnly && !selectedSet.has(item.meta.symbol)) return false
-        if (hideLeveraged && isLeveragedBase(item.meta.base)) return false
-        if (hideMultiplier && isMultiplierBase(item.meta.base)) return false
         if (minQuoteVolumeMillions > 0) {
           const quoteVolume = item.stats?.quote_volume ?? null
           if (quoteVolume === null || quoteVolume < minQuoteVolumeMillions * 1_000_000) return false
@@ -371,16 +441,10 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
         return true
       })
   }, [
-    hideLeveraged,
-    hideMultiplier,
     maxSpreadPercent,
     minQuoteVolumeMillions,
     minVolatility,
     normalizedQuery,
-    recentOnly,
-    recentSet,
-    selectedOnly,
-    selectedSet,
     statsBySymbol,
     symbolMetas,
   ])
@@ -392,6 +456,8 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
     })
     return counts
   }, [queryMatched])
+
+  const sortHeaderState = useMemo(() => getSortHeaderState(sortMode), [sortMode])
 
   const quoteOptions = useMemo(() => {
     const items = Array.from(quoteCounts.entries())
@@ -411,9 +477,35 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
   useEffect(() => {
     if (activeQuote === 'ALL') return
     if (!quoteOptions.some((item) => item.quote === activeQuote)) {
-      setActiveQuote('ALL')
+      setActiveQuote(DEFAULT_ACTIVE_QUOTE)
     }
   }, [activeQuote, quoteOptions])
+
+  useEffect(() => {
+    updateUserSettings({
+      symbolSearch: {
+        activeQuote,
+        minQuoteVolumeMillions,
+        minVolatility,
+        maxSpreadPercent,
+        sortMode,
+      },
+    })
+  }, [activeQuote, maxSpreadPercent, minQuoteVolumeMillions, minVolatility, sortMode])
+
+  useEffect(() => {
+    if (!open) return
+    const node = listRef.current
+    if (!node) return
+
+    const syncViewportHeight = () => setViewportHeight(node.clientHeight)
+    syncViewportHeight()
+
+    const observer = new ResizeObserver(() => syncViewportHeight())
+    observer.observe(node)
+
+    return () => observer.disconnect()
+  }, [open])
 
   const visibleItems = useMemo(() => {
     const filtered = queryMatched.filter(({ meta }) =>
@@ -441,15 +533,20 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
           if (leftRecentRank !== rightRecentRank) return leftRecentRank - rightRecentRank
         }
 
-        if (sortMode === 'volume') {
-          const volumeComparison = compareNullableNumbers(left.stats?.quote_volume, right.stats?.quote_volume)
+        if (sortMode === 'volume' || sortMode === 'volume_asc') {
+          const volumeComparison = compareNullableNumbers(
+            left.stats?.quote_volume,
+            right.stats?.quote_volume,
+            sortMode === 'volume' ? 'desc' : 'asc',
+          )
           if (volumeComparison !== 0) return volumeComparison
         }
 
-        if (sortMode === 'volatility') {
+        if (sortMode === 'volatility' || sortMode === 'volatility_asc') {
           const volatilityComparison = compareNullableNumbers(
             left.stats?.volatility_percent,
             right.stats?.volatility_percent,
+            sortMode === 'volatility' ? 'desc' : 'asc',
           )
           if (volatilityComparison !== 0) return volatilityComparison
         }
@@ -471,18 +568,47 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
           if (changeComparison !== 0) return changeComparison
         }
 
-        if (sortMode === 'spread_asc') {
+        if (sortMode === 'spread_asc' || sortMode === 'spread_desc') {
           const spreadComparison = compareNullableNumbers(
             left.stats?.spread_percent,
             right.stats?.spread_percent,
-            'asc',
+            sortMode === 'spread_asc' ? 'asc' : 'desc',
           )
           if (spreadComparison !== 0) return spreadComparison
         }
 
-        if (sortMode === 'alphabetical') {
+        if (sortMode === 'last_desc' || sortMode === 'last_asc') {
+          const lastComparison = compareNullableNumbers(
+            left.stats?.last_price,
+            right.stats?.last_price,
+            sortMode === 'last_desc' ? 'desc' : 'asc',
+          )
+          if (lastComparison !== 0) return lastComparison
+        }
+
+        if (sortMode === 'tick_desc' || sortMode === 'tick_asc') {
+          const tickComparison = compareNullableNumbers(
+            left.stats?.tick_size,
+            right.stats?.tick_size,
+            sortMode === 'tick_desc' ? 'desc' : 'asc',
+          )
+          if (tickComparison !== 0) return tickComparison
+        }
+
+        if (sortMode === 'min_notional_desc' || sortMode === 'min_notional_asc') {
+          const minNotionalComparison = compareNullableNumbers(
+            left.stats?.min_notional,
+            right.stats?.min_notional,
+            sortMode === 'min_notional_desc' ? 'desc' : 'asc',
+          )
+          if (minNotionalComparison !== 0) return minNotionalComparison
+        }
+
+        if (sortMode === 'alphabetical' || sortMode === 'alphabetical_desc') {
           const symbolComparison = left.meta.symbol.localeCompare(right.meta.symbol)
-          if (symbolComparison !== 0) return symbolComparison
+          if (symbolComparison !== 0) {
+            return sortMode === 'alphabetical' ? symbolComparison : -symbolComparison
+          }
         }
 
         if (!normalizedQuery) {
@@ -514,6 +640,23 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
     [recentSymbols, symbolMetas],
   )
 
+  const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / SYMBOL_ROW_HEIGHT) : 8
+  const virtualStartIndex = Math.max(0, Math.floor(scrollTop / SYMBOL_ROW_HEIGHT) - SYMBOL_ROW_OVERSCAN)
+  const virtualEndIndex = Math.min(
+    visibleItems.length,
+    virtualStartIndex + visibleCount + SYMBOL_ROW_OVERSCAN * 2,
+  )
+  const virtualItems = visibleItems.slice(virtualStartIndex, virtualEndIndex)
+  const virtualPaddingTop = virtualStartIndex * SYMBOL_ROW_HEIGHT
+  const virtualPaddingBottom = Math.max(0, (visibleItems.length - virtualEndIndex) * SYMBOL_ROW_HEIGHT)
+
+  useEffect(() => {
+    const node = listRef.current
+    if (!node) return
+    node.scrollTop = 0
+    setScrollTop(0)
+  }, [activeQuote, maxSpreadPercent, minQuoteVolumeMillions, minVolatility, normalizedQuery, sortMode])
+
   useEffect(() => {
     if (!open) return
     if (visibleItems.length === 0) {
@@ -530,10 +673,22 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
   }, [open, visibleItems, multiProps, selectedSet, singleProps?.activeSymbol])
 
   useEffect(() => {
-    if (!open || activeIndex < 0 || activeIndex >= visibleItems.length) return
-    const symbol = visibleItems[activeIndex]?.meta.symbol
-    if (!symbol) return
-    rowRefs.current[symbol]?.scrollIntoView({ block: 'nearest' })
+    if (!open || !keyboardNavigationRef.current || activeIndex < 0 || activeIndex >= visibleItems.length) return
+    const node = listRef.current
+    if (!node) return
+
+    const itemTop = activeIndex * SYMBOL_ROW_HEIGHT
+    const itemBottom = itemTop + SYMBOL_ROW_HEIGHT
+    const viewportTop = node.scrollTop
+    const viewportBottom = viewportTop + node.clientHeight
+
+    if (itemTop < viewportTop) {
+      node.scrollTop = itemTop
+    } else if (itemBottom > viewportBottom) {
+      node.scrollTop = itemBottom - node.clientHeight
+    }
+
+    keyboardNavigationRef.current = false
   }, [activeIndex, open, visibleItems])
 
   const handleChooseSymbol = (symbol: string) => {
@@ -557,21 +712,25 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
     if (visibleItems.length === 0) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
+      keyboardNavigationRef.current = true
       setActiveIndex((previous) => Math.min(visibleItems.length - 1, Math.max(previous + 1, 0)))
       return
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault()
+      keyboardNavigationRef.current = true
       setActiveIndex((previous) => Math.max(previous - 1, 0))
       return
     }
     if (event.key === 'Home') {
       event.preventDefault()
+      keyboardNavigationRef.current = true
       setActiveIndex(0)
       return
     }
     if (event.key === 'End') {
       event.preventDefault()
+      keyboardNavigationRef.current = true
       setActiveIndex(visibleItems.length - 1)
       return
     }
@@ -580,6 +739,26 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
       const activeItem = visibleItems[activeIndex]
       if (activeItem) handleChooseSymbol(activeItem.meta.symbol)
     }
+  }
+
+  const renderSortHeader = (key: SortHeaderKey, label: string, align: 'left' | 'right' = 'right') => {
+    const active = sortHeaderState.key === key
+    const direction = active ? sortHeaderState.direction : null
+    const SortIcon = active ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+    return (
+      <button
+        type="button"
+        onClick={() => setSortMode((current) => toggleSortMode(current, key))}
+        className={cn(
+          'inline-flex w-full items-center gap-1.5 transition hover:text-foreground',
+          align === 'right' ? 'justify-end text-right' : 'justify-start text-left',
+          active ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        <span>{label}</span>
+        <SortIcon size={11} className="shrink-0 opacity-80" />
+      </button>
+    )
   }
 
   return (
@@ -668,50 +847,24 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            {quoteOptions.map((group) => {
-              const selected = activeQuote === group.quote
-              return (
-                <button
-                  key={group.quote}
-                  type="button"
-                  onClick={() => setActiveQuote(group.quote)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-[11px] border px-3 py-1.5 text-xs transition',
-                    selected
-                      ? 'border-primary/30 bg-primary/12 text-primary'
-                      : 'border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/18 hover:text-foreground',
-                  )}
-                >
-                  <span>{group.quote === 'ALL' ? 'All' : group.quote}</span>
-                  <span className="text-[10px] opacity-80">{group.count}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-[190px_150px_150px_150px_minmax(0,1fr)]">
-            <div>
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                <ArrowDownUp size={12} />
-                Sort
-              </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[260px] flex-[1.15]">
               <Select
-                value={sortMode}
-                onChange={(event) => setSortMode(event.target.value as SortMode)}
-                searchable={false}
-                aria-label="Sort symbols"
+                value={activeQuote}
+                onChange={(event) => setActiveQuote(event.target.value)}
+                aria-label="Quote filter"
+                className="h-10"
               >
-                {Object.entries(SORT_MODE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+                {quoteOptions.map((group) => (
+                  <option key={group.quote} value={group.quote}>
+                    {group.quote === 'ALL' ? `All quotes (${group.count})` : `${group.quote} (${group.count})`}
                   </option>
                 ))}
               </Select>
             </div>
 
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            <div className="flex min-w-[248px] flex-1 items-center gap-3">
+              <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 Min quote vol (M)
               </div>
               <NumericInput
@@ -722,13 +875,13 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 fallbackValue={0}
                 stepperVisibility="always"
                 align="right"
-                className="h-10 w-full"
+                className="h-10 min-w-[132px] flex-1"
                 inputClassName="px-3 text-sm"
               />
             </div>
 
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            <div className="flex min-w-[228px] flex-1 items-center gap-3">
+              <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 Min vol 24h (%)
               </div>
               <NumericInput
@@ -739,13 +892,13 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 fallbackValue={0}
                 stepperVisibility="always"
                 align="right"
-                className="h-10 w-full"
+                className="h-10 min-w-[124px] flex-1"
                 inputClassName="px-3 text-sm"
               />
             </div>
 
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            <div className="flex min-w-[220px] flex-1 items-center gap-3">
+              <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 Max spread (%)
               </div>
               <NumericInput
@@ -756,79 +909,21 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 fallbackValue={0.4}
                 stepperVisibility="always"
                 align="right"
-                className="h-10 w-full"
+                className="h-10 min-w-[118px] flex-1"
                 inputClassName="px-3 text-sm"
               />
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                Filters
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRecentOnly((previous) => !previous)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-[11px] border px-3 py-2 text-xs transition',
-                    recentOnly
-                      ? 'border-primary/30 bg-primary/12 text-primary'
-                      : 'border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/18 hover:text-foreground',
-                  )}
-                >
-                  Recent only
-                </button>
-                {multiProps ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOnly((previous) => !previous)}
-                    className={cn(
-                      'inline-flex items-center gap-2 rounded-[11px] border px-3 py-2 text-xs transition',
-                      selectedOnly
-                        ? 'border-primary/30 bg-primary/12 text-primary'
-                        : 'border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/18 hover:text-foreground',
-                    )}
-                  >
-                    Selected only
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setHideLeveraged((previous) => !previous)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-[11px] border px-3 py-2 text-xs transition',
-                    hideLeveraged
-                      ? 'border-primary/30 bg-primary/12 text-primary'
-                      : 'border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/18 hover:text-foreground',
-                  )}
-                >
-                  Hide leveraged
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHideMultiplier((previous) => !previous)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-[11px] border px-3 py-2 text-xs transition',
-                    hideMultiplier
-                      ? 'border-primary/30 bg-primary/12 text-primary'
-                      : 'border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/18 hover:text-foreground',
-                  )}
-                >
-                  Hide multiplier
-                </button>
-              </div>
             </div>
           </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
           <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <div>
+            <div className="tabular-nums">
               {visibleItems.length} market{visibleItems.length === 1 ? '' : 's'}
               {activeQuote !== 'ALL' ? ` in ${activeQuote}` : ''}
             </div>
             <div className="flex items-center gap-3">
-              {statsLoading ? <span>Syncing 24h market stats...</span> : null}
+              {statsLoading ? <span className="text-[11px] text-muted-foreground/80">Syncing 24h market stats...</span> : null}
               {multiProps ? (
                 <>
                   <button
@@ -853,22 +948,26 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
           <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.14)]">
             <div
               className={cn(
-                'grid items-center border-b border-border/60 bg-[hsl(var(--surface-soft)/0.34)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+                'grid items-center border-b border-border/55 bg-[hsl(var(--surface-soft)/0.28)] px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground',
                 multiProps ? rowGridClassMulti : rowGridClassSingle,
               )}
             >
               {multiProps ? <span /> : null}
-              <span>Symbol</span>
-              <span className="text-right">Last</span>
-              <span className="text-right">24h</span>
-              <span className="text-right">Vol 24h</span>
-              <span className="text-right">Quote vol</span>
-              <span className="text-right">Spread</span>
-              <span className="text-right">Tick</span>
-              <span className="text-right">Min $</span>
+              {renderSortHeader('symbol', 'Symbol', 'left')}
+              {renderSortHeader('last', 'Last')}
+              {renderSortHeader('change', '24h')}
+              {renderSortHeader('volatility', 'Vol 24h')}
+              {renderSortHeader('quote_volume', 'Quote vol')}
+              {renderSortHeader('spread', 'Spread')}
+              {renderSortHeader('tick', 'Tick')}
+              {renderSortHeader('min_notional', 'Min $')}
             </div>
 
-            <div className="h-full max-h-full overflow-y-auto">
+            <div
+              ref={listRef}
+              className="h-full max-h-full overflow-y-auto"
+              onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            >
               {visibleItems.length === 0 ? (
                 <div className="flex h-full min-h-[280px] items-center justify-center px-6 text-center">
                   <div>
@@ -879,97 +978,96 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                   </div>
                 </div>
               ) : (
-                visibleItems.map(({ meta, stats }, index) => {
-                  const isCurrent = singleProps ? meta.symbol === singleProps.activeSymbol : false
-                  const isSelected = multiProps ? selectedSet.has(meta.symbol) : isCurrent
-                  const isKeyboardActive = index === activeIndex
+                <div style={{ paddingTop: virtualPaddingTop, paddingBottom: virtualPaddingBottom }}>
+                  {virtualItems.map(({ meta, stats }, offset) => {
+                    const index = virtualStartIndex + offset
+                    const isCurrent = singleProps ? meta.symbol === singleProps.activeSymbol : false
+                    const isSelected = multiProps ? selectedSet.has(meta.symbol) : isCurrent
+                    const isKeyboardActive = index === activeIndex
 
-                  return (
-                    <div
-                      key={meta.symbol}
-                      ref={(node) => {
-                        rowRefs.current[meta.symbol] = node
-                      }}
-                      onClick={() => handleChooseSymbol(meta.symbol)}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      role="button"
-                      tabIndex={-1}
-                      className={cn(
-                        'grid w-full items-center border-b border-border/45 px-4 py-2.5 text-left transition last:border-b-0',
-                        multiProps ? rowGridClassMulti : rowGridClassSingle,
-                        isSelected
-                          ? 'bg-[hsl(var(--primary)/0.08)]'
-                          : 'hover:bg-[hsl(var(--surface-soft)/0.3)]',
-                        isKeyboardActive &&
-                          'relative z-[1] bg-[hsl(var(--surface-soft)/0.36)] outline outline-1 outline-primary/25',
-                      )}
-                    >
-                      {multiProps ? (
-                        <div className="flex items-center justify-center">
-                          <Checkbox
-                            checked={isSelected}
-                            onChange={() => handleChooseSymbol(meta.symbol)}
-                            aria-label={meta.symbol}
-                            className="pointer-events-none"
-                            boxClassName="h-[17px] w-[17px]"
-                          />
-                        </div>
-                      ) : null}
+                    return (
+                      <div
+                        key={meta.symbol}
+                        onClick={() => handleChooseSymbol(meta.symbol)}
+                        role="button"
+                        tabIndex={-1}
+                        className={cn(
+                          'grid min-h-[86px] w-full items-center border-b border-border/40 px-5 py-2 text-left transition last:border-b-0',
+                          multiProps ? rowGridClassMulti : rowGridClassSingle,
+                          isSelected
+                            ? 'bg-[hsl(var(--primary)/0.08)]'
+                            : 'hover:bg-[hsl(var(--surface-soft)/0.3)]',
+                          isKeyboardActive &&
+                            'relative z-[1] bg-[hsl(var(--surface-soft)/0.36)] outline outline-1 outline-primary/25',
+                        )}
+                      >
+                        {multiProps ? (
+                          <div className="flex items-center justify-center">
+                            <Checkbox
+                              checked={isSelected}
+                              onChange={() => handleChooseSymbol(meta.symbol)}
+                              aria-label={meta.symbol}
+                              className="pointer-events-none"
+                              boxClassName="h-[17px] w-[17px]"
+                            />
+                          </div>
+                        ) : null}
 
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate font-mono text-sm text-foreground">
-                            {highlightMatch(meta.symbol, normalizedQuery)}
-                          </span>
-                          {isCurrent ? (
-                            <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
-                              Current
+                        <div className="min-w-0">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-sm font-semibold tracking-[0.01em] text-foreground">
+                              {highlightMatch(meta.symbol, normalizedQuery)}
                             </span>
-                          ) : null}
-                          {!isCurrent && recentSet.has(meta.symbol) ? (
-                            <span className="rounded-full border border-border/70 bg-background/20 px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                              Recent
-                            </span>
-                          ) : null}
+                            {isCurrent ? (
+                              <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+                                Current
+                              </span>
+                            ) : null}
+                            {!isCurrent && recentSet.has(meta.symbol) ? (
+                              <span className="rounded-full border border-border/70 bg-background/20 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                                Recent
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                            {highlightMatch(meta.base, normalizedQuery)} / {highlightMatch(meta.quote, normalizedQuery)}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-muted-foreground/75">
+                            H {formatPrice(stats?.high_price)} / L {formatPrice(stats?.low_price)}
+                          </div>
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                          {highlightMatch(meta.base, normalizedQuery)} / {highlightMatch(meta.quote, normalizedQuery)}
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatPrice(stats?.last_price)}
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] text-muted-foreground/80">
-                          H {formatPrice(stats?.high_price)} / L {formatPrice(stats?.low_price)}
+
+                        <div className={cn('text-right text-sm font-medium tabular-nums', getSignedToneClass(stats?.price_change_percent))}>
+                          {formatPercent(stats?.price_change_percent, true)}
+                        </div>
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatPercent(stats?.volatility_percent)}
+                        </div>
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatQuoteVolume(stats?.quote_volume)}
+                        </div>
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatPercent(stats?.spread_percent)}
+                        </div>
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatMetricNumber(stats?.tick_size, 6)}
+                        </div>
+
+                        <div className="text-right text-sm tabular-nums text-foreground/88">
+                          {formatMetricNumber(stats?.min_notional, 2)}
                         </div>
                       </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatPrice(stats?.last_price)}
-                      </div>
-
-                      <div className={cn('text-right text-sm font-medium', getSignedToneClass(stats?.price_change_percent))}>
-                        {formatPercent(stats?.price_change_percent, true)}
-                      </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatPercent(stats?.volatility_percent)}
-                      </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatQuoteVolume(stats?.quote_volume)}
-                      </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatPercent(stats?.spread_percent)}
-                      </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatMetricNumber(stats?.tick_size, 6)}
-                      </div>
-
-                      <div className="text-right text-sm text-foreground/88">
-                        {formatMetricNumber(stats?.min_notional, 2)}
-                      </div>
-                    </div>
-                  )
-                })
+                    )
+                  })}
+                </div>
               )}
             </div>
           </div>
@@ -994,3 +1092,4 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
     </Modal>
   )
 }
+

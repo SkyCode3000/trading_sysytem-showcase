@@ -11,6 +11,24 @@ export type StrategyReportMetricsTab =
   | 'capital'
   | 'runups'
 export type SystemMonitorTab = 'performance' | 'system'
+export type SymbolSearchSortMode =
+  | 'volume'
+  | 'volume_asc'
+  | 'volatility'
+  | 'volatility_asc'
+  | 'change_desc'
+  | 'change_asc'
+  | 'spread_asc'
+  | 'spread_desc'
+  | 'last_desc'
+  | 'last_asc'
+  | 'tick_asc'
+  | 'tick_desc'
+  | 'min_notional_desc'
+  | 'min_notional_asc'
+  | 'alphabetical'
+  | 'alphabetical_desc'
+  | 'recent'
 
 export type UserSettings = {
   symbol?: string
@@ -37,6 +55,13 @@ export type UserSettings = {
   }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
+  }
+  symbolSearch?: {
+    activeQuote?: string
+    minQuoteVolumeMillions?: number
+    minVolatility?: number
+    maxSpreadPercent?: number
+    sortMode?: SymbolSearchSortMode
   }
   botsWorkspace?: {
     selectedBotId?: string | null
@@ -81,6 +106,27 @@ const asStrategyReportMetricsTab = (
 const asSystemMonitorTab = (value: unknown): SystemMonitorTab | undefined =>
   value === 'performance' || value === 'system' ? value : undefined
 
+const asSymbolSearchSortMode = (value: unknown): SymbolSearchSortMode | undefined =>
+  value === 'volume' ||
+  value === 'volume_asc' ||
+  value === 'volatility' ||
+  value === 'volatility_asc' ||
+  value === 'change_desc' ||
+  value === 'change_asc' ||
+  value === 'spread_asc' ||
+  value === 'spread_desc' ||
+  value === 'last_desc' ||
+  value === 'last_asc' ||
+  value === 'tick_asc' ||
+  value === 'tick_desc' ||
+  value === 'min_notional_desc' ||
+  value === 'min_notional_asc' ||
+  value === 'alphabetical' ||
+  value === 'alphabetical_desc' ||
+  value === 'recent'
+    ? value
+    : undefined
+
 const sanitizeUserSettings = (value: unknown): UserSettings => {
   if (!isPlainObject(value)) {
     return {}
@@ -119,6 +165,16 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
       }
     : undefined
 
+  const symbolSearch = isPlainObject(value.symbolSearch)
+    ? {
+        activeQuote: asTrimmedString(value.symbolSearch.activeQuote),
+        minQuoteVolumeMillions: asFiniteNumber(value.symbolSearch.minQuoteVolumeMillions),
+        minVolatility: asFiniteNumber(value.symbolSearch.minVolatility),
+        maxSpreadPercent: asFiniteNumber(value.symbolSearch.maxSpreadPercent),
+        sortMode: asSymbolSearchSortMode(value.symbolSearch.sortMode),
+      }
+    : undefined
+
   const botsWorkspace = isPlainObject(value.botsWorkspace)
     ? {
         selectedBotId:
@@ -137,6 +193,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     editorWorkspace,
     strategyReport,
     systemMonitor,
+    symbolSearch,
     botsWorkspace,
   }
 }
@@ -154,6 +211,9 @@ const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>):
   systemMonitor: next.systemMonitor
     ? { ...previous.systemMonitor, ...next.systemMonitor }
     : previous.systemMonitor,
+  symbolSearch: next.symbolSearch
+    ? { ...previous.symbolSearch, ...next.symbolSearch }
+    : previous.symbolSearch,
   botsWorkspace: next.botsWorkspace
     ? { ...previous.botsWorkspace, ...next.botsWorkspace }
     : previous.botsWorkspace,
