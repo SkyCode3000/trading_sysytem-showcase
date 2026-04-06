@@ -1224,6 +1224,10 @@ export const api = {
     await client.post(`/v1/bots/${id}/stop`)
   },
 
+  async deleteBot(id: string): Promise<void> {
+    await client.delete(`/v1/bots/${id}`)
+  },
+
   async listBotOrders(id: string, limit = 100): Promise<BotOrderRecord[]> {
     const res = await client.get<BotOrderRecord[]>(`/v1/bots/${id}/orders?limit=${limit}`)
     return res.data

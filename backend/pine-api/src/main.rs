@@ -181,6 +181,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/paper/market/bar", post(handlers::paper_process_bar))
         .route("/v1/paper/market/tick", post(handlers::paper_process_tick))
         .route("/v1/bots", post(handlers::create_bot).get(handlers::list_bots))
+        .route("/v1/bots/:id", axum::routing::delete(handlers::delete_bot))
         .route("/v1/bots/:id/start", post(handlers::start_bot))
         .route("/v1/bots/:id/stop", post(handlers::stop_bot))
         .route("/v1/bots/:id/orders", get(handlers::list_bot_orders))

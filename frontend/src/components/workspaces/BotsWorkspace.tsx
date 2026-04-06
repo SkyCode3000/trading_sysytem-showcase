@@ -3,7 +3,6 @@ import BotDetailsRail from '../BotDetailsRail'
 import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
-import WatchlistPanel from '../WatchlistPanel'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
 export default function BotsWorkspace() {
@@ -15,9 +14,9 @@ export default function BotsWorkspace() {
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[400px_minmax(0,1fr)_300px]">
+      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[390px_minmax(0,1fr)_320px]">
         <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">
-          <BotsPanel showDetails={false} />
+          <BotsPanel />
         </div>
 
         <div className="shell-panel-soft flex min-h-0 flex-col overflow-hidden rounded-[28px]">
@@ -33,13 +32,8 @@ export default function BotsWorkspace() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-4">
-          <div className="h-[34%] min-h-0">
-            <WatchlistPanel />
-          </div>
-          <div className="min-h-0 flex-1">
-            <BotDetailsRail />
-          </div>
+        <div className="min-h-0">
+          <BotDetailsRail />
         </div>
       </div>
     </main>

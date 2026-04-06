@@ -315,6 +315,62 @@ pub async fn stop_bot(
     Ok(StatusCode::OK)
 }
 
+pub async fn delete_bot(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    let bot_id = Uuid::parse_str(&id).map_err(|_| {
+        error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Invalid bot id".to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+
+    let repo = BotRepository::new(state.db().pool().clone());
+    let bot = repo
+        .get(bot_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let bot = bot.ok_or_else(|| {
+        error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            "Bot not found".to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+
+    if bot.owner_id != auth.id {
+        return Err(error_response_with_code(
+            StatusCode::FORBIDDEN,
+            ErrorCode::ApiInvalidRequest,
+            "Forbidden".to_string(),
+            ErrorMetadata::default(),
+        ));
+    }
+
+    state.bot_manager().stop_bot(bot_id).await;
+
+    let deleted = repo
+        .delete_owned(bot_id, auth.id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    if deleted {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(error_response_with_code(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            "Bot not found".to_string(),
+            ErrorMetadata::default(),
+        ))
+    }
+}
+
 pub async fn list_bot_orders(
     State(state): State<AppState>,
     auth: AuthUser,

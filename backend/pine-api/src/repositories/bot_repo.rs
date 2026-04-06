@@ -149,6 +149,21 @@ impl BotRepository {
         Ok(row.map(row_to_bot).transpose()?)
     }
 
+    pub async fn delete_owned(&self, id: Uuid, owner_id: Uuid) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            DELETE FROM bots
+            WHERE id = $1 AND owner_id = $2
+            "#,
+        )
+        .bind(id)
+        .bind(owner_id)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn update_status(
         &self,
         id: Uuid,
