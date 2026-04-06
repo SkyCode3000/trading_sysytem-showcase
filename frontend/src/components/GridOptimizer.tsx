@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import { GridResult } from '../lib/api'
+import { runBacktest } from '../lib/backtestRunner'
 import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
@@ -167,12 +168,21 @@ export default function GridOptimizer({
       if (!strategy) return
       setCurrentStrategy(strategy as typeof currentStrategy)
       setCode(strategy.code)
+      setInputValues(result.inputs)
       setSymbol(result.symbol)
       setTimeframe(result.timeframe)
-      setInputValues(result.inputs)
+      void runBacktest({
+        symbol: result.symbol,
+        timeframe: result.timeframe,
+        inputs: result.inputs,
+        code: strategy.code,
+        historyScope: 'loaded',
+        range: controller.activeRunRequest?.range ?? undefined,
+      })
       onOpenStudio?.()
     },
     [
+      controller.activeRunRequest?.range,
       onOpenStudio,
       selection.selectedStrategy,
       setCode,

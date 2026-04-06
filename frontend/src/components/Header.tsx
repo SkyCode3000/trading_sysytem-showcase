@@ -80,6 +80,15 @@ export default function Header({
   }, [currentStrategy])
 
   useEffect(() => {
+    if (activeTab !== 'editor') return
+
+    if (useAppStore.getState().isLoading) {
+      hasAutoRun.current = true
+      prevSymbol.current = symbol
+      prevTimeframe.current = timeframe
+      return
+    }
+
     const symbolChanged = prevSymbol.current !== symbol
     const timeframeChanged = prevTimeframe.current !== timeframe
     const shouldRun = !hasAutoRun.current || symbolChanged || timeframeChanged
@@ -99,7 +108,7 @@ export default function Header({
     }, 180)
 
     return () => window.clearTimeout(timer)
-  }, [strategiesReady, symbol, timeframe, code])
+  }, [activeTab, strategiesReady, symbol, timeframe, code])
 
   useEffect(() => {
     let cancelled = false

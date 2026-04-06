@@ -11,12 +11,19 @@ const HISTORY_LIMIT = 1000
 
 const getTimeframeMs = (tf: string): number => {
   const num = parseInt(tf) || 1
-  const unit = tf.replace(/\d/g, '').toLowerCase()
+  const rawUnit = tf.replace(/\d/g, '')
+  if (rawUnit === 'M') return num * 30 * 24 * 60 * 60 * 1000
+  const unit = rawUnit.toLowerCase()
   switch (unit) {
     case 'm': return num * 60 * 1000
     case 'h': return num * 60 * 60 * 1000
     case 'd': return num * 24 * 60 * 60 * 1000
     case 'w': return num * 7 * 24 * 60 * 60 * 1000
+    case 'mo':
+    case 'mon':
+    case 'month':
+    case 'months':
+      return num * 30 * 24 * 60 * 60 * 1000
     case '': return num * 60 * 1000 // Default to minutes
     default: return 60 * 1000
   }
@@ -26,6 +33,7 @@ interface RunBacktestParams {
   symbol?: string
   timeframe?: string
   inputs?: Record<string, unknown>
+  range?: { from: number; to: number }
   engine?: 'cpu' | 'gpu' | 'auto'
   code?: string
   startRealtime?: boolean
@@ -36,6 +44,27 @@ interface RunBacktestParams {
   silent?: boolean
   /** Background runs must not interrupt an active user-triggered run. */
   background?: boolean
+}
+
+const normalizeRange = (range?: { from: number; to: number } | null) => {
+  if (!range) return null
+  if (!Number.isFinite(range.from) || !Number.isFinite(range.to)) return null
+  const from = Math.min(range.from, range.to)
+  const to = Math.max(range.from, range.to)
+  return to > from ? { from, to } : null
+}
+
+const estimateRangeHistoryLimit = (
+  timeframe: string,
+  range: { from: number; to: number },
+  fallback: number
+) => {
+  const timeframeMs = getTimeframeMs(timeframe)
+  if (!Number.isFinite(timeframeMs) || timeframeMs <= 0) {
+    return fallback
+  }
+  const estimatedBars = Math.ceil((range.to - range.from) / timeframeMs) + 4
+  return Math.max(100, Math.max(fallback, estimatedBars))
 }
 
 const scheduleQueuedBackgroundRun = () => {
@@ -204,6 +233,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const forceCompile = params.forceCompile ?? false
   const historyScope = params.historyScope ?? 'loaded'
   const historyLimit = Math.max(100, params.historyLimit ?? HISTORY_LIMIT)
+  const requestedRange = normalizeRange(params.range)
   const silent = params.silent ?? false
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
   const sourceBarIndexOffset = 0
@@ -290,7 +320,40 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.barsSymbol === symbol &&
       state.barsTimeframe === timeframe &&
       state.bars.length > 0
-    if (!hasBarsForSymbol) {
+    if (requestedRange) {
+      const rangeHistoryLimit = estimateRangeHistoryLimit(
+        timeframe,
+        requestedRange,
+        historyLimit
+      )
+      const dataRes = await api.getData(
+        symbol,
+        timeframe,
+        requestedRange.from,
+        requestedRange.to,
+        rangeHistoryLimit,
+        {
+          signal: runController.signal,
+        }
+      )
+      if (!isCurrentRun()) return false
+      historyBars = (dataRes.bars || [])
+        .filter((bar) => bar.time >= requestedRange.from && bar.time <= requestedRange.to)
+        .slice()
+        .sort((a, b) => a.time - b.time)
+      if (historyBars.length === 0) {
+        throw new Error('No historical bars found for the selected optimizer range.')
+      }
+      barsContextLength = historyBars.length
+      state.setBars(historyBars)
+      state.setBarsMeta(symbol, timeframe)
+      state.setChartViewRange({
+        from: historyBars[0].time,
+        to: historyBars[historyBars.length - 1].time,
+        fromIndex: 0,
+        toIndex: historyBars.length - 1,
+      })
+    } else if (!hasBarsForSymbol) {
       const dataRes = await api.getData(symbol, timeframe, undefined, undefined, historyLimit, {
         signal: runController.signal,
       })
@@ -307,8 +370,9 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
 
     state.setRunBarsCount(historyBars.length)
 
-    const backtestRange =
-      historyBars.length > 0
+    const backtestRange = requestedRange
+      ? requestedRange
+      : historyBars.length > 0
         ? { from: historyBars[0].time, to: historyBars[historyBars.length - 1].time }
         : undefined
     // For standard market history, the backend can reuse symbol/timeframe/range
