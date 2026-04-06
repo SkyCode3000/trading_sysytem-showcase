@@ -46,10 +46,6 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
     return formatUpdatedAgo(latest.timestamp, now)
   }, [connected, latest?.timestamp, now])
 
-  const headerSubtitle = snapshot
-    ? `${snapshot.interval_ms} ms cadence • ${snapshot.max_points} point buffer`
-    : 'High-frequency system telemetry'
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-shrink-0 items-center gap-3 border-b border-border/50 px-3 py-3">
@@ -58,7 +54,6 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-foreground">System Monitor</div>
-          <div className="truncate text-[11px] text-muted-foreground">{headerSubtitle}</div>
         </div>
         <div
           className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${
@@ -116,10 +111,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,hsl(var(--primary)/0.22),hsl(var(--tv-blue)/0.12))] text-primary">
                 <ChevronRight size={22} />
               </div>
-              <div className="mt-3 text-sm font-semibold text-foreground">Starting live monitor</div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                Rust sampler is attaching to the existing websocket gateway.
-              </div>
+              <div className="mt-3 text-sm font-semibold text-foreground">Waiting for data</div>
             </div>
           </div>
         ) : activeTab === 'performance' ? (

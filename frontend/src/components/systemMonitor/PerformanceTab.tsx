@@ -41,10 +41,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="section-kicker">CPU Performance</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">Live processor load</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              One Rust sampler feeds the whole app and only works while this panel is open.
-            </p>
+            <h3 className="mt-2 text-sm font-semibold text-foreground">CPU load</h3>
           </div>
           <div className="rounded-2xl border border-[hsl(var(--tv-blue)/0.22)] bg-[hsl(var(--tv-blue)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-blue))]">
@@ -108,10 +105,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="section-kicker">Memory Usage</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">Live RAM pressure</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Snapshot and rolling history arrive through the same gateway websocket as the rest of the app.
-            </p>
+            <h3 className="mt-2 text-sm font-semibold text-foreground">RAM usage</h3>
           </div>
           <div className="rounded-2xl border border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--tv-green))]">
@@ -151,10 +145,7 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="section-kicker">GPU Performance</div>
-            <h3 className="mt-2 text-sm font-semibold text-foreground">Live graphics telemetry</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              NVIDIA metrics are collected in Rust through NVML and merged into the same live stream.
-            </p>
+            <h3 className="mt-2 text-sm font-semibold text-foreground">GPU load</h3>
           </div>
           <div className="rounded-2xl border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-3 py-2 text-right">
             <div className="text-[10px] uppercase tracking-[0.18em] text-primary">
@@ -241,21 +232,6 @@ export default function PerformanceTab({ info, latest, history }: PerformanceTab
         )}
       </section>
 
-      <section className="rounded-[24px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-        <div className="section-kicker">Monitoring Controls</div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <StatCard
-            label="Transport"
-            value="/v1/ws"
-            detail="Reused gateway socket"
-          />
-          <StatCard
-            label="History depth"
-            value={`${history.length}`}
-            detail="Rolling samples currently buffered"
-          />
-        </div>
-      </section>
     </div>
   )
 }

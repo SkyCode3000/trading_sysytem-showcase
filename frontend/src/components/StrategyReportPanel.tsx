@@ -541,11 +541,6 @@ export default function StrategyReportPanel() {
               </div>
             </div>
             <div className="truncate text-lg font-semibold text-foreground">{strategyName}</div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
-              {report.hasData
-                ? 'Metrics are derived from the loaded backtest result. Intrabar-only report fields use close-to-close equity until the engine exposes deeper intrabar equity.'
-                : 'Run a backtest to populate the strategy report.'}
-            </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {runStatusText ? (
                 <div className="inline-flex items-center gap-2 rounded-full border border-[hsl(var(--primary)/0.38)] bg-[hsl(var(--primary)/0.12)] px-3 py-1.5 text-[11px] font-medium text-[hsl(var(--primary))]">
@@ -575,11 +570,7 @@ export default function StrategyReportPanel() {
                     {reportRunStatusText.meta}
                   </span>
                 </div>
-              ) : (
-                <div className="rounded-full border border-border/70 bg-background/45 px-3 py-1.5 text-[11px] text-muted-foreground">
-                  Selecting a report range recalculates Strategy Report for that window. Toolbar Run still updates chart overlays.
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
 

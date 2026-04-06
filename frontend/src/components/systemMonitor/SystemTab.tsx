@@ -35,7 +35,6 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
           <div className="rounded-2xl border border-border/50 bg-background/30 px-3 py-3">
             <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/75">Uptime</div>
             <div className="mt-2 text-base font-semibold text-foreground">{formatUptime(latest?.uptime_secs)}</div>
-            <div className="mt-1 text-xs text-muted-foreground">Live from Rust sampler</div>
           </div>
         </div>
       </section>
@@ -67,8 +66,6 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
         <div className="mt-3 rounded-2xl border border-border/40 bg-background/25 px-3 py-2">
           <InfoRow label="Host name" value={info?.host_name || 'Unavailable'} />
           <InfoRow label="Kernel version" value={info?.kernel_version || 'Unavailable'} />
-          <InfoRow label="Channel" value="gateway websocket" />
-          <InfoRow label="Collector" value="Rust + sysinfo" />
         </div>
       </section>
 
