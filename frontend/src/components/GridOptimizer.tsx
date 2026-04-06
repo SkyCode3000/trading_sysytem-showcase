@@ -25,7 +25,6 @@ import {
   formatListLabel,
   formatPresetCount,
   formatSignedMetric,
-  formatTimeframeLabel,
   formatWinRate,
   isBooleanInputType,
   optionLabel,
@@ -229,7 +228,6 @@ export default function GridOptimizer({
       selectedTimeframes={selection.selectedTimeframes}
       availableTimeframes={selection.availableTimeframes}
       setSelectedTimeframes={selection.setSelectedTimeframes}
-      timeframeSummary={selection.timeframeSummary}
       toggleTimeframe={selection.toggleTimeframe}
       rangeFrom={selection.rangeFrom}
       setRangeFrom={selection.setRangeFrom}
@@ -269,14 +267,6 @@ export default function GridOptimizer({
         triggerRef: selection.strategyMenuTriggerRef,
         popoverRef: selection.strategyMenuPopoverRef,
       }}
-      timeframeMenu={{
-        open: selection.timeframeMenuOpen,
-        setOpen: selection.setTimeframeMenuOpen,
-        style: selection.timeframeMenuStyle,
-        containerRef: selection.timeframeMenuRef,
-        triggerRef: selection.timeframeMenuTriggerRef,
-        popoverRef: selection.timeframeMenuPopoverRef,
-      }}
       modeMenu={{
         open: selection.modeMenuOpen,
         setOpen: selection.setModeMenuOpen,
@@ -295,7 +285,6 @@ export default function GridOptimizer({
       }}
       DateTimePicker={DateTimePicker}
       formatPresetCount={formatPresetCount}
-      formatTimeframeLabel={formatTimeframeLabel}
       buildSelectOptions={buildSelectOptions}
       isBooleanInputType={isBooleanInputType}
       optionValueKey={optionValueKey}

@@ -6,10 +6,12 @@ import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
 import { NumericInput } from '../settings/SettingsControls'
 import { resolveInputParamType } from '../../lib/pineInputs'
+import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
 import Modal from '../ui/Modal'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
 type OptimizerSelectOption = string | number | boolean
+type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
 
 type FloatingMenuState = {
   open: boolean
@@ -71,7 +73,6 @@ interface GridOptimizerRunModalProps {
   selectedTimeframes: string[]
   availableTimeframes: string[]
   setSelectedTimeframes: Dispatch<SetStateAction<string[]>>
-  timeframeSummary: string
   toggleTimeframe: (timeframe: string) => void
   rangeFrom: string
   setRangeFrom: (value: string) => void
@@ -104,12 +105,10 @@ interface GridOptimizerRunModalProps {
   totalConfigs: number
   executionTime: number
   strategyMenu: FloatingMenuState
-  timeframeMenu: FloatingMenuState
   modeMenu: FloatingMenuState
   sortMenu: FloatingMenuState
   DateTimePicker: DateTimePickerComponent
   formatPresetCount: (value: number | bigint) => string
-  formatTimeframeLabel: (value: string) => string
   buildSelectOptions: (input: InputSchemaItem) => OptimizerSelectOption[]
   isBooleanInputType: (value: string) => boolean
   optionValueKey: (value: OptimizerSelectOption) => string
@@ -131,24 +130,57 @@ const Popover = ({ menu, children }: { menu: FloatingMenuState; children: React.
   )
 }
 
+const RANGE_PRESETS: Array<{ id: RangePresetId; label: string }> = [
+  { id: '1w', label: '1W' },
+  { id: '1m', label: '1M' },
+  { id: '3m', label: '3M' },
+  { id: '1y', label: '1Y' },
+  { id: 'all', label: 'All' },
+]
+
 export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps) {
   const {
     open, onClose, strategies, selectedStrategyId, selectedStrategy, setSelectedStrategyId,
     scopeSummaryRows, optimizerSpaceEstimate, optimizerSpaceTopContributors, preparedOptimizerOverrides,
     selectedSymbols, availableSymbols, showSymbolModal, setShowSymbolModal, symbolQuery, setSymbolQuery,
     symbolDraft, filteredSymbols, handleSelectAllSymbols, handleClearSymbols, toggleDraftSymbol, handleConfirmSymbols,
-    selectedTimeframes, availableTimeframes, setSelectedTimeframes, timeframeSummary, toggleTimeframe,
+    selectedTimeframes, availableTimeframes, setSelectedTimeframes, toggleTimeframe,
     rangeFrom, setRangeFrom, rangeTo, setRangeTo, showParams, setShowParams, isLoadingInputs, inputSchema,
     paramOverrides, setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
     gpuModeStatus, topK, setTopK, sortBy, setSortBy, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
-    handleCancel, error, runError, resultsCount, totalConfigs, executionTime, strategyMenu, timeframeMenu,
-    modeMenu, sortMenu, DateTimePicker, formatPresetCount, formatTimeframeLabel, buildSelectOptions,
+    handleCancel, error, runError, resultsCount, totalConfigs, executionTime, strategyMenu,
+    modeMenu, sortMenu, DateTimePicker, formatPresetCount, buildSelectOptions,
     isBooleanInputType, optionValueKey, optionLabel, sortOptions,
   } = props
 
   if (!open) return null
 
   const formatInteger = (value: number) => new Intl.NumberFormat('en-US').format(Math.floor(value))
+  const applyRangePreset = (presetId: RangePresetId) => {
+    if (presetId === 'all') {
+      setRangeFrom('')
+      setRangeTo('')
+      return
+    }
+
+    const to = new Date()
+    to.setSeconds(0, 0)
+    const from = new Date(to)
+
+    if (presetId === '1w') {
+      from.setDate(from.getDate() - 7)
+    } else if (presetId === '1m') {
+      from.setMonth(from.getMonth() - 1)
+    } else if (presetId === '3m') {
+      from.setMonth(from.getMonth() - 3)
+    } else if (presetId === '1y') {
+      from.setFullYear(from.getFullYear() - 1)
+    }
+
+    setRangeFrom(formatOptimizerDateInputValue(from))
+    setRangeTo(formatOptimizerDateInputValue(to))
+  }
+
   const renderSpinEdit = (
     value: number,
     onChange: (next: number) => void,
@@ -225,11 +257,96 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 </PanelContent>
               </Panel>
 
-              <Panel><PanelContent className="grid grid-cols-1 gap-4 lg:grid-cols-2"><div className="space-y-2"><label className="block text-sm font-semibold">Symbols</label><div className="flex items-center justify-between gap-3"><div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">{selectedSymbols.length === 0 ? <span className="text-muted-foreground">No symbols selected</span> : selectedSymbols.map((symbol) => <span key={symbol} className="rounded-full border border-border bg-secondary/60 px-2 py-1">{symbol}</span>)}</div><Button type="button" variant="secondary" size="md" className="h-9 px-3 text-sm" onClick={() => setShowSymbolModal(true)}>Select</Button></div></div><div className="space-y-2"><label className="block text-sm font-semibold">Timeframes</label><div ref={timeframeMenu.containerRef} className="relative"><button type="button" ref={timeframeMenu.triggerRef} onClick={() => timeframeMenu.setOpen((prev) => !prev)} className="flex h-11 w-full items-center justify-between rounded-xl border border-border/85 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 text-sm"><span className="truncate">{timeframeSummary}</span><ChevronDown size={16} className="text-muted-foreground" /></button><Popover menu={timeframeMenu}><div className="flex items-center justify-between border-b border-border/70 px-3 py-2 text-[11px] text-muted-foreground"><span>{selectedTimeframes.length} selected</span><div className="flex items-center gap-2"><button type="button" onClick={() => setSelectedTimeframes(availableTimeframes)} className="text-[11px] text-foreground hover:text-primary">All</button><button type="button" onClick={() => setSelectedTimeframes([])} className="text-[11px] text-muted-foreground hover:text-foreground">Clear</button></div></div><div className="max-h-52 overflow-auto py-1">{availableTimeframes.map((timeframe) => <label key={timeframe} className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition ${selectedTimeframes.includes(timeframe) ? 'bg-[hsl(var(--surface-soft)/0.45)] text-foreground' : 'hover:bg-[hsl(var(--surface-soft)/0.35)]'}`}><input type="checkbox" checked={selectedTimeframes.includes(timeframe)} onChange={() => toggleTimeframe(timeframe)} className="rounded border-border/70" /><div className="flex w-full items-center justify-between gap-3"><span>{formatTimeframeLabel(timeframe)}</span><span className="text-xs text-muted-foreground">{timeframe}</span></div></label>)}</div></Popover></div></div></PanelContent></Panel>
+              <Panel>
+                <PanelContent className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold">Symbols</label>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-h-[36px] flex-wrap items-center gap-2 text-xs">
+                        {selectedSymbols.length === 0 ? (
+                          <span className="text-muted-foreground">No symbols selected</span>
+                        ) : (
+                          selectedSymbols.map((symbol) => (
+                            <span
+                              key={symbol}
+                              className="rounded-full border border-border bg-secondary/60 px-2 py-1"
+                            >
+                              {symbol}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        className="h-9 px-3 text-sm"
+                        onClick={() => setShowSymbolModal(true)}
+                      >
+                        Select
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="block text-sm font-semibold">Timeframes</label>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTimeframes(availableTimeframes)}
+                          className="text-[11px] font-medium text-foreground transition hover:text-primary"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTimeframes([])}
+                          className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {availableTimeframes.map((timeframe) => {
+                        const selected = selectedTimeframes.includes(timeframe)
+                        return (
+                          <button
+                            key={timeframe}
+                            type="button"
+                            onClick={() => toggleTimeframe(timeframe)}
+                            className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                              selected
+                                ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
+                            }`}
+                          >
+                            <span>{timeframe}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </PanelContent>
+              </Panel>
 
               <Panel>
                 <PanelContent className="space-y-3">
-                  <div className="text-sm font-semibold">Date range</div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-sm font-semibold">Date range</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {RANGE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => applyRangePreset(preset.id)}
+                          className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     <DateTimePicker
                       value={rangeFrom}

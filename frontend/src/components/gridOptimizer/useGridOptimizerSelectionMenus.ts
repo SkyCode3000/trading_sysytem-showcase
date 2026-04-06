@@ -10,7 +10,6 @@ import {
 import {
   DEFAULT_SYMBOLS,
   DEFAULT_TIMEFRAMES,
-  formatTimeframeLabel,
 } from './utils'
 
 type StrategyOption = {
@@ -67,13 +66,9 @@ export default function useGridOptimizerSelectionMenus({
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null)
   const [isRunModalOpen, setIsRunModalOpen] = useState(false)
 
-  const [timeframeMenuOpen, setTimeframeMenuOpen] = useState(false)
   const [strategyMenuOpen, setStrategyMenuOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
   const [sortMenuOpen, setSortMenuOpen] = useState(false)
-  const timeframeMenuRef = useRef<HTMLDivElement | null>(null)
-  const timeframeMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const timeframeMenuPopoverRef = useRef<HTMLDivElement | null>(null)
   const strategyMenuRef = useRef<HTMLDivElement | null>(null)
   const strategyMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
   const strategyMenuPopoverRef = useRef<HTMLDivElement | null>(null)
@@ -86,7 +81,6 @@ export default function useGridOptimizerSelectionMenus({
   const [strategyMenuStyle, setStrategyMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [modeMenuStyle, setModeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const [sortMenuStyle, setSortMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
-  const [timeframeMenuStyle, setTimeframeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const deferredSymbolQuery = useDeferredValue(symbolQuery)
 
   const selectedStrategy = useMemo(
@@ -98,16 +92,6 @@ export default function useGridOptimizerSelectionMenus({
     if (!normalizedSymbolQuery) return availableSymbols
     return availableSymbols.filter((item) => item.toLowerCase().includes(normalizedSymbolQuery))
   }, [availableSymbols, normalizedSymbolQuery])
-  const timeframeSummary = useMemo(() => {
-    if (selectedTimeframes.length === 0) return 'Select timeframes'
-    const labels = selectedTimeframes.map(formatTimeframeLabel)
-    if (labels.length <= 2) return labels.join(', ')
-    return `${labels.slice(0, 2).join(', ')} +${selectedTimeframes.length - 2}`
-  }, [selectedTimeframes])
-
-  const updateTimeframeMenuPosition = useCallback(() => {
-    setTimeframeMenuStyle(createMenuPosition(timeframeMenuTriggerRef.current, 360))
-  }, [])
   const updateStrategyMenuPosition = useCallback(() => {
     setStrategyMenuStyle(createMenuPosition(strategyMenuTriggerRef.current, 320))
   }, [])
@@ -197,7 +181,6 @@ export default function useGridOptimizerSelectionMenus({
     }
   }, [])
 
-  useEffect(() => bindMenuLifecycle(timeframeMenuOpen, () => setTimeframeMenuOpen(false), timeframeMenuRef, timeframeMenuPopoverRef, updateTimeframeMenuPosition), [bindMenuLifecycle, timeframeMenuOpen, updateTimeframeMenuPosition])
   useEffect(() => bindMenuLifecycle(strategyMenuOpen, () => setStrategyMenuOpen(false), strategyMenuRef, strategyMenuPopoverRef, updateStrategyMenuPosition), [bindMenuLifecycle, strategyMenuOpen, updateStrategyMenuPosition])
   useEffect(() => bindMenuLifecycle(modeMenuOpen, () => setModeMenuOpen(false), modeMenuRef, modeMenuPopoverRef, updateModeMenuPosition), [bindMenuLifecycle, modeMenuOpen, updateModeMenuPosition])
   useEffect(() => bindMenuLifecycle(sortMenuOpen, () => setSortMenuOpen(false), sortMenuRef, sortMenuPopoverRef, updateSortMenuPosition), [bindMenuLifecycle, sortMenuOpen, updateSortMenuPosition])
@@ -246,7 +229,6 @@ export default function useGridOptimizerSelectionMenus({
     setIsRunModalOpen,
     selectedStrategy,
     filteredSymbols,
-    timeframeSummary,
     toggleDraftSymbol,
     handleConfirmSymbols,
     handleSelectAllSymbols,
@@ -258,12 +240,6 @@ export default function useGridOptimizerSelectionMenus({
     strategyMenuRef,
     strategyMenuTriggerRef,
     strategyMenuPopoverRef,
-    timeframeMenuOpen,
-    setTimeframeMenuOpen,
-    timeframeMenuStyle,
-    timeframeMenuRef,
-    timeframeMenuTriggerRef,
-    timeframeMenuPopoverRef,
     modeMenuOpen,
     setModeMenuOpen,
     modeMenuStyle,
