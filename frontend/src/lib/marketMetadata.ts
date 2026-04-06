@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api, type SymbolMarketStat } from './api'
 
 type CacheEntry<T> = {
   value: T | null
@@ -12,6 +12,7 @@ type CacheOptions = {
 }
 
 const DEFAULT_METADATA_TTL_MS = 5 * 60 * 1000
+const DEFAULT_MARKET_STATS_TTL_MS = 15 * 1000
 
 const symbolsCache: CacheEntry<string[]> = {
   value: null,
@@ -20,6 +21,12 @@ const symbolsCache: CacheEntry<string[]> = {
 }
 
 const timeframesCache: CacheEntry<string[]> = {
+  value: null,
+  loadedAt: 0,
+  promise: null,
+}
+
+const symbolMarketStatsCache: CacheEntry<SymbolMarketStat[]> = {
   value: null,
   loadedAt: 0,
   promise: null,
@@ -65,6 +72,8 @@ export const peekCachedSymbols = () => symbolsCache.value
 
 export const peekCachedTimeframes = () => timeframesCache.value
 
+export const peekCachedSymbolMarketStats = () => symbolMarketStatsCache.value
+
 export const loadSymbols = async (options?: CacheOptions) =>
   loadCachedValue(
     symbolsCache,
@@ -83,4 +92,17 @@ export const loadTimeframes = async (options?: CacheOptions) =>
       return [...new Set(response.timeframes ?? [])]
     },
     options
+  )
+
+export const loadSymbolMarketStats = async (options?: CacheOptions) =>
+  loadCachedValue(
+    symbolMarketStatsCache,
+    async () => {
+      const response = await api.getSymbolMarketStats()
+      return response.stats ?? []
+    },
+    {
+      maxAgeMs: options?.maxAgeMs ?? DEFAULT_MARKET_STATS_TTL_MS,
+      forceRefresh: options?.forceRefresh,
+    }
   )

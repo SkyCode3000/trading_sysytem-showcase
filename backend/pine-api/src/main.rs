@@ -163,6 +163,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/ws", get(handlers::ws_gateway))
         .route("/v1/engine/compat", post(handlers::engine_compat))
         .route("/v1/symbols", get(handlers::get_symbols))
+        .route("/v1/symbols/market-stats", get(handlers::get_symbol_market_stats))
         .route("/v1/timeframes", get(handlers::get_timeframes))
         .route("/v1/data/:symbol/:timeframe", get(handlers::get_data))
         .route("/v1/market/ticks/:symbol", get(handlers::get_market_ticks))

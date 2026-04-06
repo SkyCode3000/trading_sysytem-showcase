@@ -16,7 +16,10 @@ use tokio::sync::{oneshot, Mutex};
 
 use super::backtest::build_syminfo;
 use super::common::{error_response, ErrorResponse};
-use crate::data::{normalize_binance_symbol, BarData, MarketTick, OhlcvResponse, SymbolMetadata};
+use crate::data::{
+    normalize_binance_symbol, BarData, MarketTick, OhlcvResponse, SymbolMarketStat,
+    SymbolMetadata,
+};
 use crate::error::ApiError;
 use crate::runtime_provider::supported_timeframes_list;
 use crate::state::AppState;
@@ -59,6 +62,11 @@ pub struct SymbolsResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct SymbolMarketStatsResponse {
+    pub stats: Vec<SymbolMarketStat>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct TimeframesResponse {
     pub timeframes: Vec<String>,
 }
@@ -80,6 +88,19 @@ pub async fn get_symbols(
         .map_err(|e| error_response(ApiError::from(e)))?;
 
     Ok(Json(SymbolsResponse { symbols }))
+}
+
+/// Get 24h market stats for available spot symbols
+pub async fn get_symbol_market_stats(
+    State(state): State<AppState>,
+) -> Result<Json<SymbolMarketStatsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let stats = state
+        .data_provider()
+        .get_symbol_market_stats()
+        .await
+        .map_err(|e| error_response(ApiError::from(e)))?;
+
+    Ok(Json(SymbolMarketStatsResponse { stats }))
 }
 
 /// Get supported timeframes
