@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import { GridResult } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
@@ -85,6 +85,11 @@ export default function GridOptimizer({
     currentStrategy,
   })
   const compileStatus = useStrategyCompileStatus(selection.selectedStrategy)
+  const {
+    execMode,
+    execModeTouched,
+    setExecModeAuto,
+  } = selection
 
   const controller = useGridOptimizerController({
     selectedStrategy: selection.selectedStrategy,
@@ -94,8 +99,8 @@ export default function GridOptimizer({
     setRangeFrom: selection.setRangeFrom,
     rangeTo: selection.rangeTo,
     setRangeTo: selection.setRangeTo,
-    execMode: selection.execMode,
-    setExecMode: selection.setExecMode,
+    execMode,
+    setExecMode: setExecModeAuto,
     topK: selection.topK,
     sortBy: selection.sortBy,
     setIsRunModalOpen: selection.setIsRunModalOpen,
@@ -105,6 +110,14 @@ export default function GridOptimizer({
     isStrategyCompileLoading: compileStatus.isLoading,
     strategyCompileError: compileStatus.error,
   })
+
+  useEffect(() => {
+    if (execModeTouched) return
+    const preferredMode = controller.gpuModeStatus.disabled ? 'cpu' : 'gpu_fast'
+    if (execMode !== preferredMode) {
+      setExecModeAuto(preferredMode)
+    }
+  }, [controller.gpuModeStatus.disabled, execMode, execModeTouched, setExecModeAuto])
 
   const scopeSummaryRows = useMemo(
     () => [

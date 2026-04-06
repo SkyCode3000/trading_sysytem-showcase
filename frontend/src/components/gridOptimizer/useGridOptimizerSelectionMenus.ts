@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react'
+import type { MutableRefObject, SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react'
 import type { OptimizerExecutionMode } from '../../lib/api'
 import {
@@ -59,7 +59,8 @@ export default function useGridOptimizerSelectionMenus({
   const [symbolDraft, setSymbolDraft] = useState<string[]>([])
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
-  const [execMode, setExecMode] = useState<OptimizerExecutionMode>('cpu')
+  const [execMode, setExecModeState] = useState<OptimizerExecutionMode>('gpu_fast')
+  const [execModeTouched, setExecModeTouched] = useState(false)
   const [showParams, setShowParams] = useState(true)
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
@@ -107,6 +108,12 @@ export default function useGridOptimizerSelectionMenus({
     if (currentStrategy?.id) setSelectedStrategyId(currentStrategy.id)
     else if (strategies.length > 0) setSelectedStrategyId(strategies[0].id)
   }, [currentStrategy, selectedStrategyId, strategies])
+
+  useEffect(() => {
+    if (!selectedStrategyId) return
+    setExecModeTouched(false)
+    setExecModeState('gpu_fast')
+  }, [selectedStrategyId])
 
   useEffect(() => {
     loadSymbols({ maxAgeMs: 5 * 60 * 1000 })
@@ -188,6 +195,13 @@ export default function useGridOptimizerSelectionMenus({
   const toggleDraftSymbol = useCallback((symbol: string) => {
     setSymbolDraft((prev) => prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol])
   }, [])
+  const setExecMode = useCallback((value: SetStateAction<OptimizerExecutionMode>) => {
+    setExecModeTouched(true)
+    setExecModeState(value)
+  }, [])
+  const setExecModeAuto = useCallback((value: SetStateAction<OptimizerExecutionMode>) => {
+    setExecModeState(value)
+  }, [])
   const handleConfirmSymbols = useCallback(() => {
     setSelectedSymbols(symbolDraft)
     setShowSymbolModal(false)
@@ -217,6 +231,8 @@ export default function useGridOptimizerSelectionMenus({
     setSortBy,
     execMode,
     setExecMode,
+    setExecModeAuto,
+    execModeTouched,
     showParams,
     setShowParams,
     rangeFrom,
