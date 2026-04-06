@@ -413,13 +413,17 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
         <div className="w-[min(1100px,96vw)] max-h-[92vh]" onClick={(event) => event.stopPropagation()}>
           <Panel className="flex max-h-[92vh] flex-col overflow-hidden">
             <PanelHeader className="border-b border-border/70 px-5 py-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <PanelTitle>New Optimizer Run</PanelTitle>
-                  <div className="mt-1 text-xs text-muted-foreground">Configure strategy, scope, parameter grid, and execution mode.</div>
-                </div>
-                <Button variant="ghost" size="sm" onClick={onClose}><X size={16} />Close</Button>
+              <div className="min-w-0">
+                <PanelTitle>New Optimizer Run</PanelTitle>
               </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
+                aria-label="Close optimizer run modal"
+              >
+                <X size={16} />
+              </button>
             </PanelHeader>
             <PanelContent className="flex-1 space-y-4 overflow-auto px-4 pt-4 pb-4">
               <Panel>
