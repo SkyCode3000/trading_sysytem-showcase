@@ -28,6 +28,7 @@ import {
   formatDurationMs,
   formatListLabel,
   formatPresetCount,
+  formatScheduleLookbackLabel,
   formatSignedMetric,
   isBooleanInputType,
   optionLabel,
@@ -133,6 +134,12 @@ export default function GridOptimizer({
     setRangeFrom: selection.setRangeFrom,
     rangeTo: selection.rangeTo,
     setRangeTo: selection.setRangeTo,
+    optimizerMode: selection.optimizerMode,
+    setOptimizerMode: selection.setOptimizerMode,
+    scheduleLookbackAmount: selection.scheduleLookbackAmount,
+    setScheduleLookbackAmount: selection.setScheduleLookbackAmount,
+    scheduleLookbackUnit: selection.scheduleLookbackUnit,
+    setScheduleLookbackUnit: selection.setScheduleLookbackUnit,
     execMode: selection.execMode,
     setExecMode: (value) => selection.setExecMode(value as typeof selection.execMode),
     topK: selection.topK,
@@ -144,8 +151,6 @@ export default function GridOptimizer({
     selectedStrategy: selection.selectedStrategy,
     selectedSymbols: selection.selectedSymbols,
     selectedTimeframes: selection.selectedTimeframes,
-    rangeFrom: selection.rangeFrom,
-    rangeTo: selection.rangeTo,
     execMode: selection.execMode,
     topK: selection.topK,
     sortBy: selection.sortBy,
@@ -157,9 +162,12 @@ export default function GridOptimizer({
     scheduleIntervalMinutes: selection.scheduleIntervalMinutes,
     scheduleTimeOfDay: selection.scheduleTimeOfDay,
     scheduleWeekdays: selection.scheduleWeekdays,
+    scheduleLookbackAmount: selection.scheduleLookbackAmount,
+    scheduleLookbackUnit: selection.scheduleLookbackUnit,
     editingScheduleId: selection.editingScheduleId,
     setEditingScheduleId: selection.setEditingScheduleId,
     setError: controller.setError,
+    lastOptimizerUpdate,
   })
   const clearPresetSelection = presets.clearPresetSelection
   const applyRunDraft = selection.applyRunDraft
@@ -218,17 +226,25 @@ export default function GridOptimizer({
       {
         label: 'Date range',
         value:
-          selection.rangeFrom && selection.rangeTo
-            ? `${formatDateTimeDisplay(selection.rangeFrom)} - ${formatDateTimeDisplay(selection.rangeTo)}`
-            : 'Open range',
+          selection.optimizerMode === 'schedule'
+            ? formatScheduleLookbackLabel({
+                amount: selection.scheduleLookbackAmount,
+                unit: selection.scheduleLookbackUnit,
+              }) || 'Relative to now'
+            : selection.rangeFrom && selection.rangeTo
+              ? `${formatDateTimeDisplay(selection.rangeFrom)} - ${formatDateTimeDisplay(selection.rangeTo)}`
+              : 'Open range',
       },
     ],
     [
       controller.estimatedPresetCount,
       controller.estimatedTotalJobs,
       controller.preparedOptimizerOverrides.enabled.length,
+      selection.optimizerMode,
       selection.rangeFrom,
       selection.rangeTo,
+      selection.scheduleLookbackAmount,
+      selection.scheduleLookbackUnit,
       selection.selectedStrategy,
       selection.selectedSymbols.length,
       selection.selectedTimeframes.length,
@@ -380,14 +396,43 @@ export default function GridOptimizer({
     setRunModalOpen(true)
   }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
 
+  const activeScheduleRunById = useMemo(() => {
+    const next = new Map<string, OptimizerRunSummary>()
+    const ordered = [...controller.runHistory].sort((lhs, rhs) => {
+      const lhsTs = lhs.started_at ?? lhs.queued_at ?? lhs.created_at
+      const rhsTs = rhs.started_at ?? rhs.queued_at ?? rhs.created_at
+      return rhsTs - lhsTs
+    })
+
+    for (const run of ordered) {
+      if (!run.schedule_id) continue
+      if (run.status !== 'queued' && run.status !== 'running' && run.status !== 'canceling') {
+        continue
+      }
+      if (!next.has(run.schedule_id)) {
+        next.set(run.schedule_id, run)
+      }
+    }
+
+    return next
+  }, [controller.runHistory])
+
+  const closeRunModal = useCallback(() => {
+    setPendingRequestDraft(null)
+    if (embedded) selection.setIsRunModalOpen(false)
+    else onCloseProp?.()
+  }, [embedded, onCloseProp, selection])
+
+  const handleSaveScheduleAndClose = useCallback(async () => {
+    const saved = await schedules.handleSaveSchedule()
+    if (!saved) return
+    closeRunModal()
+  }, [closeRunModal, schedules])
+
   const runModalNode = (
     <GridOptimizerRunModal
       open={!embedded || selection.isRunModalOpen}
-      onClose={() => {
-        setPendingRequestDraft(null)
-        if (embedded) selection.setIsRunModalOpen(false)
-        else onCloseProp?.()
-      }}
+      onClose={closeRunModal}
       strategies={strategies}
       selectedStrategyId={selection.selectedStrategyId}
       selectedStrategy={selection.selectedStrategy}
@@ -457,7 +502,11 @@ export default function GridOptimizer({
       setScheduleTimeOfDay={selection.setScheduleTimeOfDay}
       scheduleWeekdays={selection.scheduleWeekdays}
       toggleScheduleWeekday={selection.toggleScheduleWeekday}
-      handleSaveSchedule={() => void schedules.handleSaveSchedule()}
+      scheduleLookbackAmount={selection.scheduleLookbackAmount}
+      setScheduleLookbackAmount={selection.setScheduleLookbackAmount}
+      scheduleLookbackUnit={selection.scheduleLookbackUnit}
+      setScheduleLookbackUnit={selection.setScheduleLookbackUnit}
+      handleSaveSchedule={handleSaveScheduleAndClose}
       isSavingSchedule={schedules.isSavingSchedule}
       scheduleError={schedules.scheduleError}
       runStatus={controller.isRunning ? controller.runStatus : null}
@@ -555,6 +604,7 @@ export default function GridOptimizer({
           schedules={schedules.schedules}
           isLoadingSchedules={schedules.isLoadingSchedules}
           runningScheduleId={schedules.runningScheduleId}
+          activeScheduleRunById={activeScheduleRunById}
           onOpenNewSchedule={handleOpenNewSchedule}
           onEditSchedule={handleEditSchedule}
           onToggleEnabled={(schedule) => void schedules.handleToggleEnabled(schedule)}
@@ -562,6 +612,8 @@ export default function GridOptimizer({
           onDeleteSchedule={(schedule) => void schedules.handleDeleteSchedule(schedule)}
           formatListLabel={formatListLabel}
           formatDateRangeLabel={formatDateRangeLabel}
+          formatPresetCount={formatPresetCount}
+          formatDurationMs={formatDurationMs}
         />
       )}
     </GridOptimizerSidebar>

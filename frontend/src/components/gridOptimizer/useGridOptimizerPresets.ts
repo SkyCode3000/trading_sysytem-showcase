@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { InputSchemaItem, OptimizerGridPreset } from '../../lib/api'
+import type {
+  InputSchemaItem,
+  OptimizerGridPreset,
+  OptimizerRelativeRangeUnit,
+} from '../../lib/api'
 import { api } from '../../lib/api'
 import {
   applyOptimizerGridPreset,
@@ -31,6 +35,12 @@ export default function useGridOptimizerPresets({
   setRangeFrom,
   rangeTo,
   setRangeTo,
+  optimizerMode,
+  setOptimizerMode,
+  scheduleLookbackAmount,
+  setScheduleLookbackAmount,
+  scheduleLookbackUnit,
+  setScheduleLookbackUnit,
   execMode,
   setExecMode,
   topK,
@@ -51,6 +61,12 @@ export default function useGridOptimizerPresets({
   setRangeFrom: (value: string) => void
   rangeTo: string
   setRangeTo: (value: string) => void
+  optimizerMode: 'manual' | 'schedule'
+  setOptimizerMode: (value: 'manual' | 'schedule') => void
+  scheduleLookbackAmount: number
+  setScheduleLookbackAmount: (value: number) => void
+  scheduleLookbackUnit: OptimizerRelativeRangeUnit
+  setScheduleLookbackUnit: (value: OptimizerRelativeRangeUnit) => void
   execMode: string
   setExecMode: (value: string) => void
   topK: number
@@ -119,6 +135,13 @@ export default function useGridOptimizerPresets({
         setSelectedTimeframes(next.timeframes)
         setRangeFrom(next.rangeFrom)
         setRangeTo(next.rangeTo)
+        if (next.lookback) {
+          setOptimizerMode('schedule')
+          setScheduleLookbackAmount(Math.max(1, Math.trunc(next.lookback.amount)))
+          setScheduleLookbackUnit(next.lookback.unit)
+        } else {
+          setOptimizerMode('manual')
+        }
         setExecMode(next.execMode)
         setTopK(next.topK)
         setSortBy(next.sortBy)
@@ -132,6 +155,9 @@ export default function useGridOptimizerPresets({
       setExecMode,
       setRangeFrom,
       setRangeTo,
+      setOptimizerMode,
+      setScheduleLookbackAmount,
+      setScheduleLookbackUnit,
       setSelectedSymbols,
       setSelectedTimeframes,
       setSortBy,
@@ -161,6 +187,13 @@ export default function useGridOptimizerPresets({
             timeframes: selectedTimeframes,
             rangeFrom,
             rangeTo,
+            lookback:
+              optimizerMode === 'schedule'
+                ? {
+                    amount: Math.max(1, Math.trunc(scheduleLookbackAmount)),
+                    unit: scheduleLookbackUnit,
+                  }
+                : null,
             executionMode: execMode,
             sortBy,
             topK,
@@ -190,10 +223,13 @@ export default function useGridOptimizerPresets({
       execMode,
       inputSchema.length,
       nextPresetName,
+      optimizerMode,
       paramOverrides,
       presetName,
       rangeFrom,
       rangeTo,
+      scheduleLookbackAmount,
+      scheduleLookbackUnit,
       selectedPresetId,
       selectedStrategy,
       selectedSymbols,

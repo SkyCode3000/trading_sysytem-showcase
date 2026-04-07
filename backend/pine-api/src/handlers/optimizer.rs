@@ -15,7 +15,7 @@ use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::handlers::gpu::{
     grid_optimize_checkpoint_from_value, GridOptimizeApiRequest, GridOptimizeApiResponse,
-    GridOptimizeCheckpoint, GridResultApi, TimeRange,
+    GridOptimizeCheckpoint, GridResultApi, RelativeTimeRange, TimeRange,
 };
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::state::AppState;
@@ -103,6 +103,7 @@ pub struct OptimizeRunRequestSummary {
     pub symbols: Vec<String>,
     pub timeframes: Vec<String>,
     pub range: Option<TimeRange>,
+    pub lookback: Option<RelativeTimeRange>,
     pub execution_mode: String,
     pub sort_by: String,
     pub top_k: usize,
@@ -210,6 +211,7 @@ fn summarize_request(request: &serde_json::Value) -> Option<OptimizeRunRequestSu
         symbols: parsed.symbols,
         timeframes: parsed.timeframes,
         range: parsed.range,
+        lookback: parsed.lookback,
         execution_mode: parsed.execution_mode,
         sort_by: parsed.sort_by,
         top_k: parsed.top_k,
@@ -376,7 +378,14 @@ pub async fn optimizer_run(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let record = repo
-        .create_run(auth.id, req.name.as_deref(), "manual", None, &request_json, None)
+        .create_run(
+            auth.id,
+            req.name.as_deref(),
+            "manual",
+            None,
+            &request_json,
+            None,
+        )
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state
@@ -787,7 +796,8 @@ pub async fn optimizer_cancel(
         .average_completed_execution_ms(auth.id, 20)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let active_run = match state.optimizer_queue().active_run_id().await {
+    let active_run_id = state.optimizer_queue().active_run_id().await;
+    let active_run = match active_run_id {
         Some(active_run_id) => repo
             .get_run(auth.id, active_run_id)
             .await
@@ -815,6 +825,68 @@ pub async fn optimizer_cancel(
             queued_at: run.queued_at.timestamp_millis(),
             started_at: run.started_at.map(|value| value.timestamp_millis()),
             finished_at: run.finished_at.map(|value| value.timestamp_millis()),
+        }));
+    }
+
+    let live_known = active_run_id == Some(run_id)
+        || state
+            .optimizer_queue()
+            .queue_position(run_id)
+            .await
+            .is_some();
+    if !live_known {
+        let finished_at = Utc::now();
+        repo.update_status(run_id, "canceled", None, Some(finished_at), None)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        state.optimizer_queue().forget(run_id).await;
+        state.emit_event(AppEvent::new(
+            auth.id,
+            AppEventPayload::OptimizerUpdate {
+                run_id: run_id.to_string(),
+                trigger_source: Some(run.trigger_source.clone()),
+                schedule_id: run.schedule_id.map(|value| value.to_string()),
+                status: "canceled".to_string(),
+                stage: None,
+                stage_progress: None,
+                stage_current: None,
+                stage_total: None,
+                message: Some(
+                    "Canceled. No live optimizer worker remained for this run.".to_string(),
+                ),
+                processed_configs: run.processed_configs,
+                total_configs: run.total_configs,
+                progress: run.progress,
+                queue_position: None,
+                eta_ms: None,
+                execution_time_ms: run.execution_time_ms,
+                queued_at: Some(run.queued_at.timestamp_millis()),
+                started_at: run.started_at.map(|value| value.timestamp_millis()),
+                finished_at: Some(finished_at.timestamp_millis()),
+                error: None,
+                partial_results: None,
+            },
+        ));
+
+        return Ok(Json(OptimizeRunSummary {
+            id: run.id.to_string(),
+            name: run.name,
+            trigger_source: run.trigger_source,
+            schedule_id: run.schedule_id.map(|value| value.to_string()),
+            status: "canceled".to_string(),
+            request_summary: summarize_request(&run.request),
+            result_summary: summarize_result(&run.result),
+            error: None,
+            queue_position: None,
+            eta_ms: None,
+            total_configs: run.total_configs,
+            processed_configs: run.processed_configs,
+            progress: run.progress,
+            execution_time_ms: run.execution_time_ms,
+            created_at: run.created_at.timestamp_millis(),
+            queued_at: run.queued_at.timestamp_millis(),
+            started_at: run.started_at.map(|value| value.timestamp_millis()),
+            finished_at: Some(finished_at.timestamp_millis()),
         }));
     }
 
@@ -852,7 +924,10 @@ pub async fn optimizer_cancel(
             stage_progress: None,
             stage_current: None,
             stage_total: None,
-            message: None,
+            message: (new_status == "canceling").then_some(
+                "Cancel requested. Waiting for the current data fetch or GPU batch to finish."
+                    .to_string(),
+            ),
             processed_configs: run.processed_configs,
             total_configs: run.total_configs,
             progress: run.progress,

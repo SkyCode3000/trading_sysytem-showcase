@@ -1,6 +1,7 @@
 import type {
   InputSchemaItem,
   OptimizerExecutionMode,
+  OptimizerRelativeRange,
   OptimizerRunRequestSummary,
   OptimizerRunSummary,
   ParamRangeOverride,
@@ -397,7 +398,25 @@ export const formatDurationMs = (value: number | null | undefined) => {
   return `${seconds}s`
 }
 
-export const formatDateRangeLabel = (range?: OptimizerRunRequestSummary['range'] | null) => {
+export const formatScheduleLookbackLabel = (lookback?: OptimizerRelativeRange | null) => {
+  if (!lookback || !Number.isFinite(lookback.amount) || lookback.amount <= 0) return ''
+  const suffix =
+    lookback.unit === 'hour'
+      ? 'h'
+      : lookback.unit === 'day'
+        ? 'd'
+        : lookback.unit === 'week'
+          ? 'w'
+          : 'mo'
+  return `Last ${lookback.amount}${suffix}`
+}
+
+export const formatDateRangeLabel = (
+  range?: OptimizerRunRequestSummary['range'] | null,
+  lookback?: OptimizerRunRequestSummary['lookback'] | null
+) => {
+  const lookbackLabel = formatScheduleLookbackLabel(lookback)
+  if (lookbackLabel) return lookbackLabel
   if (!range?.from || !range?.to) return 'Open range'
   return `${formatDateTimeDisplay(toLocalDateInput(range.from))} - ${formatDateTimeDisplay(toLocalDateInput(range.to))}`
 }

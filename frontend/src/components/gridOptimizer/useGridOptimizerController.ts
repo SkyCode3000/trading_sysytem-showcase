@@ -43,6 +43,13 @@ const normalizeRunSummaryForDisplay = (run: OptimizerRunSummary): OptimizerRunSu
       queue_position: null,
     }
   }
+  if (isCancelingOptimizerStatus(run.status)) {
+    return {
+      ...run,
+      queue_position: null,
+      eta_ms: null,
+    }
+  }
   return {
     ...run,
     stage: null,
@@ -316,7 +323,7 @@ export default function useGridOptimizerController({
   useEffect(() => {
     if (!lastOptimizerUpdate || isLoadingRuns) return
     const run = runHistory.find((item) => item.id === lastOptimizerUpdate.run_id)
-    if (!run || !run.request_summary) {
+    if (run && !run.request_summary) {
       void loadRuns()
     }
   }, [isLoadingRuns, lastOptimizerUpdate, loadRuns, runHistory])

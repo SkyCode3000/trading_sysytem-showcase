@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   GridOptimizeRequest,
   OptimizerExecutionMode,
+  OptimizerRelativeRangeUnit,
   OptimizerSchedule,
   OptimizerScheduleCadence,
   ParamRangeOverride,
 } from '../../lib/api'
 import { api } from '../../lib/api'
-import { parseDateInput } from './utils'
+import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 
 const parseTimeOfDay = (value: string) => {
   const [hourRaw = '0', minuteRaw = '0'] = value.split(':')
@@ -23,8 +24,6 @@ export default function useGridOptimizerSchedules({
   selectedStrategy,
   selectedSymbols,
   selectedTimeframes,
-  rangeFrom,
-  rangeTo,
   execMode,
   topK,
   sortBy,
@@ -36,15 +35,16 @@ export default function useGridOptimizerSchedules({
   scheduleIntervalMinutes,
   scheduleTimeOfDay,
   scheduleWeekdays,
+  scheduleLookbackAmount,
+  scheduleLookbackUnit,
   editingScheduleId,
   setEditingScheduleId,
   setError,
+  lastOptimizerUpdate,
 }: {
   selectedStrategy: { id: string; name: string; code: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
-  rangeFrom: string
-  rangeTo: string
   execMode: OptimizerExecutionMode
   topK: number
   sortBy: string
@@ -60,9 +60,12 @@ export default function useGridOptimizerSchedules({
   scheduleIntervalMinutes: number
   scheduleTimeOfDay: string
   scheduleWeekdays: number[]
+  scheduleLookbackAmount: number
+  scheduleLookbackUnit: OptimizerRelativeRangeUnit
   editingScheduleId: string | null
   setEditingScheduleId: (value: string | null) => void
   setError: (value: string | null) => void
+  lastOptimizerUpdate: OptimizerRunUpdate | null
 }) {
   const [schedules, setSchedules] = useState<OptimizerSchedule[]>([])
   const [isLoadingSchedules, setIsLoadingSchedules] = useState(false)
@@ -70,6 +73,7 @@ export default function useGridOptimizerSchedules({
   const [isDeletingSchedule, setIsDeletingSchedule] = useState(false)
   const [runningScheduleId, setRunningScheduleId] = useState<string | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
+  const lastScheduleRefreshKeyRef = useRef<string | null>(null)
 
   const loadSchedules = useCallback(async () => {
     setIsLoadingSchedules(true)
@@ -86,6 +90,30 @@ export default function useGridOptimizerSchedules({
   useEffect(() => {
     void loadSchedules()
   }, [loadSchedules])
+
+  useEffect(() => {
+    if (
+      !lastOptimizerUpdate ||
+      lastOptimizerUpdate.trigger_source !== 'scheduled' ||
+      !lastOptimizerUpdate.schedule_id
+    ) {
+      return
+    }
+
+    if (
+      lastOptimizerUpdate.status !== 'queued' &&
+      lastOptimizerUpdate.status !== 'completed' &&
+      lastOptimizerUpdate.status !== 'failed' &&
+      lastOptimizerUpdate.status !== 'canceled'
+    ) {
+      return
+    }
+
+    const refreshKey = `${lastOptimizerUpdate.run_id}:${lastOptimizerUpdate.status}`
+    if (lastScheduleRefreshKeyRef.current === refreshKey) return
+    lastScheduleRefreshKeyRef.current = refreshKey
+    void loadSchedules()
+  }, [lastOptimizerUpdate, loadSchedules])
 
   const buildCadence = useCallback((): OptimizerScheduleCadence => {
     if (scheduleCadenceKind === 'interval') {
@@ -121,14 +149,14 @@ export default function useGridOptimizerSchedules({
       return null
     }
 
-    const from = parseDateInput(rangeFrom)
-    const to = parseDateInput(rangeTo)
+    const lookbackAmount = Math.max(1, Math.trunc(scheduleLookbackAmount))
 
     return {
       code: selectedStrategy.code,
       symbols: selectedSymbols,
       timeframes: selectedTimeframes,
-      range: from && to ? { from, to } : undefined,
+      range: undefined,
+      lookback: { amount: lookbackAmount, unit: scheduleLookbackUnit },
       param_overrides: preparedOptimizerOverrides.overrides,
       execution_mode: execMode,
       top_k: topK,
@@ -139,8 +167,8 @@ export default function useGridOptimizerSchedules({
     preparedOptimizerOverrides.enabled.length,
     preparedOptimizerOverrides.invalidReasons,
     preparedOptimizerOverrides.overrides,
-    rangeFrom,
-    rangeTo,
+    scheduleLookbackAmount,
+    scheduleLookbackUnit,
     selectedStrategy,
     selectedSymbols,
     selectedTimeframes,

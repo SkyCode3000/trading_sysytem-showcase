@@ -24,6 +24,24 @@ export interface OptimizerSymbolGroup {
   bestResult: GridResult | null
 }
 
+export type OptimizerResultsSortDirection = 'asc' | 'desc'
+export type OptimizerResultsMetricSortKey =
+  | 'total_return_pct'
+  | 'num_trades'
+  | 'win_rate'
+  | 'max_drawdown_pct'
+  | 'sharpe_ratio'
+  | 'profit_factor'
+export type OptimizerResultsSortKey =
+  | 'rank'
+  | OptimizerResultsMetricSortKey
+  | `param:${string}`
+
+export interface OptimizerResultsSortState {
+  key: OptimizerResultsSortKey
+  direction: OptimizerResultsSortDirection
+}
+
 const normalizeWinRate = (value: number) => (value > 1 ? value : value * 100)
 const GENERIC_INPUT_ID_PATTERN = /^input[_-]?(\d+)$/i
 const GENERIC_INPUT_TITLE_PATTERN = /^input[\s_-]?(\d+)$/i
@@ -31,6 +49,35 @@ const GENERIC_INPUT_TITLE_PATTERN = /^input[\s_-]?(\d+)$/i
 const compareNumbers = (lhs: number, rhs: number, direction: 'asc' | 'desc') => {
   if (lhs === rhs) return 0
   return direction === 'asc' ? lhs - rhs : rhs - lhs
+}
+
+const compareStrings = (lhs: string, rhs: string, direction: 'asc' | 'desc') => {
+  const result = lhs.localeCompare(rhs, undefined, { numeric: true, sensitivity: 'base' })
+  return direction === 'asc' ? result : -result
+}
+
+const compareUnknownValues = (
+  lhs: unknown,
+  rhs: unknown,
+  direction: OptimizerResultsSortDirection
+) => {
+  const lhsMissing = lhs === null || lhs === undefined || lhs === ''
+  const rhsMissing = rhs === null || rhs === undefined || rhs === ''
+
+  if (lhsMissing || rhsMissing) {
+    if (lhsMissing === rhsMissing) return 0
+    return lhsMissing ? 1 : -1
+  }
+
+  if (typeof lhs === 'boolean' || typeof rhs === 'boolean') {
+    return compareNumbers(Number(Boolean(lhs)), Number(Boolean(rhs)), direction)
+  }
+
+  if (typeof lhs === 'number' && typeof rhs === 'number' && Number.isFinite(lhs) && Number.isFinite(rhs)) {
+    return compareNumbers(lhs, rhs, direction)
+  }
+
+  return compareStrings(String(lhs), String(rhs), direction)
 }
 
 export const humanizeOptimizerParamId = (id: string) =>
@@ -210,6 +257,89 @@ const compareGridResults = (lhs: GridResult, rhs: GridResult, sortBy?: string | 
 
   return 0
 }
+
+export const getDefaultOptimizerResultsSort = (
+  sortBy?: string | null
+): OptimizerResultsSortState => {
+  switch (sortBy) {
+    case 'sharpe':
+      return { key: 'sharpe_ratio', direction: 'desc' }
+    case 'profit_factor':
+      return { key: 'profit_factor', direction: 'desc' }
+    case 'win_rate':
+      return { key: 'win_rate', direction: 'desc' }
+    case 'min_drawdown':
+      return { key: 'max_drawdown_pct', direction: 'asc' }
+    case 'total_return':
+    default:
+      return { key: 'total_return_pct', direction: 'desc' }
+  }
+}
+
+export const getOptimizerResultsSortDefaultDirection = (
+  key: OptimizerResultsSortKey
+): OptimizerResultsSortDirection => {
+  switch (key) {
+    case 'rank':
+    case 'max_drawdown_pct':
+      return 'asc'
+    case 'total_return_pct':
+    case 'num_trades':
+    case 'win_rate':
+    case 'sharpe_ratio':
+    case 'profit_factor':
+      return 'desc'
+    default:
+      return key.startsWith('param:') ? 'asc' : 'desc'
+  }
+}
+
+export const toggleOptimizerResultsSort = (
+  current: OptimizerResultsSortState,
+  key: OptimizerResultsSortKey
+): OptimizerResultsSortState => {
+  if (current.key === key) {
+    return {
+      key,
+      direction: current.direction === 'asc' ? 'desc' : 'asc',
+    }
+  }
+
+  return {
+    key,
+    direction: getOptimizerResultsSortDefaultDirection(key),
+  }
+}
+
+export const sortOptimizerIndexedResults = (
+  rows: OptimizerIndexedResult[],
+  sortState: OptimizerResultsSortState,
+  fallbackSortBy?: string | null
+) =>
+  [...rows].sort((lhs, rhs) => {
+    let primary = 0
+
+    if (sortState.key === 'rank') {
+      primary = compareNumbers(lhs.index, rhs.index, sortState.direction)
+    } else if (sortState.key.startsWith('param:')) {
+      const inputId = sortState.key.slice('param:'.length)
+      primary = compareUnknownValues(
+        lhs.result.inputs?.[inputId],
+        rhs.result.inputs?.[inputId],
+        sortState.direction
+      )
+    } else {
+      const metric = sortState.key as OptimizerResultsMetricSortKey
+      primary = compareNumbers(lhs.result[metric], rhs.result[metric], sortState.direction)
+    }
+
+    if (primary !== 0) return primary
+
+    const fallback = compareGridResults(lhs.result, rhs.result, fallbackSortBy)
+    if (fallback !== 0) return fallback
+
+    return lhs.index - rhs.index
+  })
 
 export const buildOptimizerParamColumns = (
   inputSchema: InputSchemaItem[],

@@ -766,45 +766,45 @@ pub async fn backtest(
     let mintick = syminfo.resolve_mintick();
     api_stages.push(elapsed_stage("metadata", stage_started));
 
-	    if requested_engine == "gpu" || requested_engine == "cuda" || requested_engine == "auto" {
-	        engine_attempted = Some("cuda".to_string());
-	        if !pine_gpu::is_gpu_available() {
-	            engine_fallback_reason = Some("CUDA device not available".to_string());
-	        } else if req.realtime {
+    if requested_engine == "gpu" || requested_engine == "cuda" || requested_engine == "auto" {
+        engine_attempted = Some("cuda".to_string());
+        if !pine_gpu::is_gpu_available() {
+            engine_fallback_reason = Some("CUDA device not available".to_string());
+        } else if req.realtime {
             engine_fallback_reason =
                 Some("CUDA runtime currently supports historical backtest mode only".to_string());
         } else {
             let runtime_provider =
                 Arc::new(RuntimeDataProvider::new(state.data_provider().clone()));
-	            let cuda_context = pine_gpu::CudaRuntimeContext {
-	                syminfo: Some(syminfo.clone()),
-	                deterministic_numeric: true,
-	                is_realtime: false,
-	                is_confirmed: true,
+            let cuda_context = pine_gpu::CudaRuntimeContext {
+                syminfo: Some(syminfo.clone()),
+                deterministic_numeric: true,
+                is_realtime: false,
+                is_confirmed: true,
                 is_new_bar: true,
                 timenow_ms: None,
-	                ask: None,
-	                bid: None,
-	                data_provider: Some(runtime_provider),
-	            };
-	            let gpu_program = program.clone();
-	            let gpu_bars = bars.clone();
-	            let gpu_inputs = req.inputs.clone();
-	            let gpu_result = tokio::task::spawn_blocking(move || {
-	                pine_gpu::run_backtest_with_context(
-	                    &gpu_program,
-	                    &gpu_bars,
-	                    gpu_inputs.as_ref(),
-	                    Some(&cuda_context),
-	                )
-	            })
-	            .await
-	            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-	            match gpu_result {
-	                Ok(cuda_result) => {
-	                    let metrics = cuda_result.metrics.map(|m| MetricsResponse {
-	                        net_profit: m.net_profit,
-	                        net_profit_percent: m.net_profit_percent,
+                ask: None,
+                bid: None,
+                data_provider: Some(runtime_provider),
+            };
+            let gpu_program = program.clone();
+            let gpu_bars = bars.clone();
+            let gpu_inputs = req.inputs.clone();
+            let gpu_result = tokio::task::spawn_blocking(move || {
+                pine_gpu::run_backtest_with_context(
+                    &gpu_program,
+                    &gpu_bars,
+                    gpu_inputs.as_ref(),
+                    Some(&cuda_context),
+                )
+            })
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+            match gpu_result {
+                Ok(cuda_result) => {
+                    let metrics = cuda_result.metrics.map(|m| MetricsResponse {
+                        net_profit: m.net_profit,
+                        net_profit_percent: m.net_profit_percent,
                         gross_profit: m.gross_profit,
                         gross_loss: m.gross_loss,
                         total_trades: m.total_trades,

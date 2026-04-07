@@ -1,6 +1,11 @@
 import type { MutableRefObject, SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
-import type { GridOptimizeRequest, OptimizerExecutionMode, OptimizerSchedule } from '../../lib/api'
+import type {
+  GridOptimizeRequest,
+  OptimizerExecutionMode,
+  OptimizerRelativeRangeUnit,
+  OptimizerSchedule,
+} from '../../lib/api'
 import {
   loadSymbols,
   loadTimeframes,
@@ -21,6 +26,60 @@ type StrategyOption = {
 
 type OptimizerMode = 'manual' | 'schedule'
 type ScheduleCadenceKind = 'interval' | 'daily' | 'weekly'
+const DEFAULT_SCHEDULE_LOOKBACK_AMOUNT = 1
+const DEFAULT_SCHEDULE_LOOKBACK_UNIT: OptimizerRelativeRangeUnit = 'day'
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
+
+const inferScheduleLookbackFromRequest = (
+  request?: GridOptimizeRequest | null
+): { amount: number; unit: OptimizerRelativeRangeUnit } => {
+  const lookback = request?.lookback
+  if (
+    lookback &&
+    Number.isFinite(lookback.amount) &&
+    lookback.amount > 0 &&
+    (lookback.unit === 'hour' ||
+      lookback.unit === 'day' ||
+      lookback.unit === 'week' ||
+      lookback.unit === 'month')
+  ) {
+    return {
+      amount: Math.max(1, Math.trunc(lookback.amount)),
+      unit: lookback.unit,
+    }
+  }
+
+  const from = request?.range?.from
+  const to = request?.range?.to
+  if (typeof from !== 'number' || typeof to !== 'number' || to <= from) {
+    return {
+      amount: DEFAULT_SCHEDULE_LOOKBACK_AMOUNT,
+      unit: DEFAULT_SCHEDULE_LOOKBACK_UNIT,
+    }
+  }
+
+  const diffMs = to - from
+  const roundedMonths = Math.round(diffMs / (30 * DAY_MS))
+  if (roundedMonths >= 1 && Math.abs(diffMs - roundedMonths * 30 * DAY_MS) <= 12 * HOUR_MS) {
+    return { amount: roundedMonths, unit: 'month' }
+  }
+
+  const roundedWeeks = Math.round(diffMs / (7 * DAY_MS))
+  if (roundedWeeks >= 1 && Math.abs(diffMs - roundedWeeks * 7 * DAY_MS) <= 6 * HOUR_MS) {
+    return { amount: roundedWeeks, unit: 'week' }
+  }
+
+  const roundedDays = Math.round(diffMs / DAY_MS)
+  if (roundedDays >= 1 && Math.abs(diffMs - roundedDays * DAY_MS) <= HOUR_MS) {
+    return { amount: roundedDays, unit: 'day' }
+  }
+
+  return {
+    amount: Math.max(1, Math.round(diffMs / HOUR_MS)),
+    unit: 'hour',
+  }
+}
 
 const createMenuPosition = (
   trigger: HTMLButtonElement | null,
@@ -80,6 +139,9 @@ export default function useGridOptimizerSelectionMenus({
   const [scheduleIntervalMinutes, setScheduleIntervalMinutes] = useState(240)
   const [scheduleTimeOfDay, setScheduleTimeOfDay] = useState('09:00')
   const [scheduleWeekdays, setScheduleWeekdays] = useState<number[]>([1, 2, 3, 4, 5])
+  const [scheduleLookbackAmount, setScheduleLookbackAmount] = useState(DEFAULT_SCHEDULE_LOOKBACK_AMOUNT)
+  const [scheduleLookbackUnit, setScheduleLookbackUnit] =
+    useState<OptimizerRelativeRangeUnit>(DEFAULT_SCHEDULE_LOOKBACK_UNIT)
 
   const [strategyMenuOpen, setStrategyMenuOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
@@ -257,6 +319,9 @@ export default function useGridOptimizerSelectionMenus({
     setExecModeState(nextExecMode)
     setRangeFrom(request.range?.from ? toLocalDateInput(request.range.from) : '')
     setRangeTo(request.range?.to ? toLocalDateInput(request.range.to) : '')
+    const inferredLookback = inferScheduleLookbackFromRequest(request)
+    setScheduleLookbackAmount(inferredLookback.amount)
+    setScheduleLookbackUnit(inferredLookback.unit)
     setShowParams(true)
     setShowSymbolModal(false)
   }, [normalizeExecMode, selectedStrategyId])
@@ -271,6 +336,8 @@ export default function useGridOptimizerSelectionMenus({
     setScheduleIntervalMinutes(240)
     setScheduleTimeOfDay('09:00')
     setScheduleWeekdays([1, 2, 3, 4, 5])
+    setScheduleLookbackAmount(DEFAULT_SCHEDULE_LOOKBACK_AMOUNT)
+    setScheduleLookbackUnit(DEFAULT_SCHEDULE_LOOKBACK_UNIT)
   }, [selectedStrategy])
 
   const applyScheduleDraft = useCallback((schedule: OptimizerSchedule) => {
@@ -294,6 +361,9 @@ export default function useGridOptimizerSelectionMenus({
         `${String(schedule.cadence.hour).padStart(2, '0')}:${String(schedule.cadence.minute).padStart(2, '0')}`
       )
     }
+    const inferredLookback = inferScheduleLookbackFromRequest(schedule.request)
+    setScheduleLookbackAmount(inferredLookback.amount)
+    setScheduleLookbackUnit(inferredLookback.unit)
   }, [])
 
   const toggleScheduleWeekday = useCallback((weekday: number) => {
@@ -345,6 +415,10 @@ export default function useGridOptimizerSelectionMenus({
     setScheduleTimeOfDay,
     scheduleWeekdays,
     setScheduleWeekdays,
+    scheduleLookbackAmount,
+    setScheduleLookbackAmount,
+    scheduleLookbackUnit,
+    setScheduleLookbackUnit,
     selectedStrategyId,
     setSelectedStrategyId,
     isRunModalOpen,

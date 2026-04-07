@@ -1430,11 +1430,19 @@ export interface ExtractInputsResponse {
 
 export type OptimizerExecutionMode = 'cpu' | 'gpu_fast' | 'gpu_full_parity'
 
+export type OptimizerRelativeRangeUnit = 'hour' | 'day' | 'week' | 'month'
+
+export interface OptimizerRelativeRange {
+  amount: number
+  unit: OptimizerRelativeRangeUnit
+}
+
 export interface GridOptimizeRequest {
   code: string
   symbols: string[]
   timeframes: string[]
   range?: { from: number; to: number }
+  lookback?: OptimizerRelativeRange | null
   param_overrides?: Record<string, ParamRangeOverride>
   top_k?: number
   sort_by?: string
@@ -1471,6 +1479,7 @@ export interface OptimizerRunRequestSummary {
   symbols: string[]
   timeframes: string[]
   range?: { from: number; to: number } | null
+  lookback?: OptimizerRelativeRange | null
   execution_mode: OptimizerExecutionMode | string
   sort_by: string
   top_k: number
@@ -1563,6 +1572,7 @@ export interface OptimizerGridPresetScope {
   symbols: string[]
   timeframes: string[]
   range?: { from: number; to: number } | null
+  lookback?: OptimizerRelativeRange | null
   execution_mode: OptimizerExecutionMode | string
   sort_by: string
   top_k: number

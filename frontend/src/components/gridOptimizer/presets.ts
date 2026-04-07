@@ -3,6 +3,7 @@ import type {
   OptimizerGridPreset,
   OptimizerGridPresetScope,
   OptimizerGridPresetParamOverride,
+  OptimizerRelativeRange,
 } from '../../lib/api'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 import {
@@ -62,6 +63,7 @@ export const buildOptimizerPresetScopePayload = ({
   timeframes,
   rangeFrom,
   rangeTo,
+  lookback,
   executionMode,
   sortBy,
   topK,
@@ -70,6 +72,7 @@ export const buildOptimizerPresetScopePayload = ({
   timeframes: string[]
   rangeFrom: string
   rangeTo: string
+  lookback?: OptimizerRelativeRange | null
   executionMode: string
   sortBy: string
   topK: number
@@ -79,7 +82,8 @@ export const buildOptimizerPresetScopePayload = ({
   return {
     symbols,
     timeframes,
-    range: from && to ? { from, to } : null,
+    range: lookback ? null : from && to ? { from, to } : null,
+    lookback: lookback ?? null,
     execution_mode: executionMode,
     sort_by: sortBy,
     top_k: topK,
@@ -91,6 +95,7 @@ export const scopeToSelectionDraft = (scope: OptimizerGridPresetScope) => ({
   timeframes: scope.timeframes ?? [],
   rangeFrom: scope.range?.from ? toLocalDateInput(scope.range.from) : '',
   rangeTo: scope.range?.to ? toLocalDateInput(scope.range.to) : '',
+  lookback: scope.lookback ?? null,
   execMode: scope.execution_mode,
   sortBy: scope.sort_by,
   topK: scope.top_k,

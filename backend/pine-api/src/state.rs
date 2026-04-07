@@ -38,6 +38,7 @@ use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
+use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
@@ -216,6 +217,7 @@ impl AppState {
         let strategy_repo = StrategyRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
+        let optimizer_repo = OptimizerRepository::new(pool.clone());
         let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
         let user_repo = UserRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
@@ -247,6 +249,22 @@ impl AppState {
         let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
         let (event_tx, _event_rx) = broadcast::channel(256);
         let system_monitor = SystemMonitorService::new(Some(250), Some(240));
+
+        match optimizer_repo.mark_interrupted_runs_after_restart().await {
+            Ok(count) if count > 0 => {
+                warn!(
+                    "Marked {} interrupted optimizer run(s) as failed after backend restart",
+                    count
+                );
+            }
+            Ok(_) => {}
+            Err(err) => {
+                warn!(
+                    "Failed to reconcile interrupted optimizer runs after backend restart: {}",
+                    err
+                );
+            }
+        }
 
         let state = Self {
             inner: Arc::new(AppStateInner {
@@ -800,7 +818,7 @@ fn decrement_counter(counter: &AtomicUsize) {
 
 fn start_optimizer_scheduler_loop(state: AppState) {
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(15));
+        let mut interval = tokio::time::interval(Duration::from_secs(5));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             interval.tick().await;

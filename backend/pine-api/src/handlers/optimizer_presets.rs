@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::TimeRange;
+use crate::handlers::gpu::{RelativeTimeRange, TimeRange};
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
@@ -26,6 +26,8 @@ pub struct OptimizerGridPresetScope {
     pub timeframes: Vec<String>,
     #[serde(default)]
     pub range: Option<TimeRange>,
+    #[serde(default)]
+    pub lookback: Option<RelativeTimeRange>,
     pub execution_mode: String,
     pub sort_by: String,
     pub top_k: usize,
@@ -94,9 +96,7 @@ fn normalize_name(name: &str) -> Result<String, (StatusCode, Json<ErrorResponse>
     Ok(trimmed.to_string())
 }
 
-fn ensure_param_overrides_shape(
-    value: &Value,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+fn ensure_param_overrides_shape(value: &Value) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
     if value.is_object() {
         Ok(())
     } else {
@@ -159,9 +159,7 @@ async fn ensure_visible_strategy(
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
     match strategy {
-        Some(strategy)
-            if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id =>
-        {
+        Some(strategy) if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id => {
             Ok(())
         }
         _ => Err(error_response_with_code(
@@ -185,6 +183,7 @@ fn to_response(
             symbols: Vec::new(),
             timeframes: Vec::new(),
             range: None,
+            lookback: None,
             execution_mode: "gpu_fast".to_string(),
             sort_by: "total_return".to_string(),
             top_k: 20,
@@ -228,7 +227,13 @@ pub async fn optimizer_create_preset(
 
     let preset = state
         .optimizer_grid_preset_repo()
-        .create(auth.id, strategy_id, &name, &body.param_overrides, &scope_json)
+        .create(
+            auth.id,
+            strategy_id,
+            &name,
+            &body.param_overrides,
+            &scope_json,
+        )
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
@@ -266,7 +271,13 @@ pub async fn optimizer_update_preset(
 
     let updated = state
         .optimizer_grid_preset_repo()
-        .update(auth.id, preset_id, &name, &body.param_overrides, &scope_json)
+        .update(
+            auth.id,
+            preset_id,
+            &name,
+            &body.param_overrides,
+            &scope_json,
+        )
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 

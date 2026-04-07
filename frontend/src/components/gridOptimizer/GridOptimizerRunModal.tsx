@@ -1,6 +1,11 @@
 import { createPortal } from 'react-dom'
 import type { ComponentType, Dispatch, SetStateAction } from 'react'
-import type { InputSchemaItem, OptimizerExecutionMode, OptimizerGridPreset } from '../../lib/api'
+import type {
+  InputSchemaItem,
+  OptimizerExecutionMode,
+  OptimizerGridPreset,
+  OptimizerRelativeRangeUnit,
+} from '../../lib/api'
 import { ChevronDown, ChevronUp, Loader2, X, Zap } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import Button from '../ui/Button'
@@ -15,6 +20,19 @@ import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 
 type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
+type ScheduleLookbackPresetId =
+  | '1h'
+  | '2h'
+  | '3h'
+  | '5h'
+  | '6h'
+  | '12h'
+  | '1d'
+  | '2d'
+  | '3d'
+  | '5d'
+  | '1w'
+  | '1m'
 type OptimizerModalMode = 'manual' | 'schedule'
 type ScheduleCadenceKind = 'interval' | 'daily' | 'weekly'
 
@@ -115,7 +133,11 @@ interface GridOptimizerRunModalProps {
   setScheduleTimeOfDay: Dispatch<SetStateAction<string>>
   scheduleWeekdays: number[]
   toggleScheduleWeekday: (weekday: number) => void
-  handleSaveSchedule: () => void
+  scheduleLookbackAmount: number
+  setScheduleLookbackAmount: Dispatch<SetStateAction<number>>
+  scheduleLookbackUnit: OptimizerRelativeRangeUnit
+  setScheduleLookbackUnit: Dispatch<SetStateAction<OptimizerRelativeRangeUnit>>
+  handleSaveSchedule: () => Promise<void>
   isSavingSchedule: boolean
   scheduleError: string | null
   runStatus: string | null
@@ -167,6 +189,33 @@ const SCHEDULE_WEEKDAYS = [
   { value: 5, label: 'Fri' },
   { value: 6, label: 'Sat' },
   { value: 7, label: 'Sun' },
+]
+
+const SCHEDULE_LOOKBACK_PRESETS: Array<{
+  id: ScheduleLookbackPresetId
+  label: string
+  amount: number
+  unit: OptimizerRelativeRangeUnit
+}> = [
+  { id: '1h', label: '1H', amount: 1, unit: 'hour' },
+  { id: '2h', label: '2H', amount: 2, unit: 'hour' },
+  { id: '3h', label: '3H', amount: 3, unit: 'hour' },
+  { id: '5h', label: '5H', amount: 5, unit: 'hour' },
+  { id: '6h', label: '6H', amount: 6, unit: 'hour' },
+  { id: '12h', label: '12H', amount: 12, unit: 'hour' },
+  { id: '1d', label: '1D', amount: 1, unit: 'day' },
+  { id: '2d', label: '2D', amount: 2, unit: 'day' },
+  { id: '3d', label: '3D', amount: 3, unit: 'day' },
+  { id: '5d', label: '5D', amount: 5, unit: 'day' },
+  { id: '1w', label: '1W', amount: 1, unit: 'week' },
+  { id: '1m', label: '1M', amount: 1, unit: 'month' },
+]
+
+const LOOKBACK_UNIT_OPTIONS: Array<{ value: OptimizerRelativeRangeUnit; label: string }> = [
+  { value: 'hour', label: 'Hours' },
+  { value: 'day', label: 'Days' },
+  { value: 'week', label: 'Weeks' },
+  { value: 'month', label: 'Months' },
 ]
 
 function OptionChipButton({
@@ -238,6 +287,7 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     scheduleName, setScheduleName, scheduleEnabled, setScheduleEnabled, scheduleTimezone,
     scheduleCadenceKind, setScheduleCadenceKind, scheduleIntervalMinutes, setScheduleIntervalMinutes,
     scheduleTimeOfDay, setScheduleTimeOfDay, scheduleWeekdays, toggleScheduleWeekday,
+    scheduleLookbackAmount, setScheduleLookbackAmount, scheduleLookbackUnit, setScheduleLookbackUnit,
     handleSaveSchedule, isSavingSchedule, scheduleError, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
     handleCancel, error, runError, strategyMenu,
     modeMenu, sortMenu, DateTimePicker, formatPresetCount, buildSelectOptions,
@@ -269,6 +319,19 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
 
     setRangeFrom(formatOptimizerDateInputValue(from))
     setRangeTo(formatOptimizerDateInputValue(to))
+  }
+
+  const activeScheduleLookbackPreset = SCHEDULE_LOOKBACK_PRESETS.find(
+    (preset) =>
+      preset.amount === scheduleLookbackAmount &&
+      preset.unit === scheduleLookbackUnit
+  )?.id
+
+  const applyScheduleLookbackPreset = (presetId: ScheduleLookbackPresetId) => {
+    const preset = SCHEDULE_LOOKBACK_PRESETS.find((item) => item.id === presetId)
+    if (!preset) return
+    setScheduleLookbackAmount(preset.amount)
+    setScheduleLookbackUnit(preset.unit)
   }
 
   const renderSpinEdit = (
@@ -505,7 +568,13 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
         </div>
       )}
       <Button
-        onClick={optimizerMode === 'schedule' ? handleSaveSchedule : handleRun}
+        onClick={() => {
+          if (optimizerMode === 'schedule') {
+            void handleSaveSchedule()
+            return
+          }
+          handleRun()
+        }}
         disabled={
           optimizerMode === 'schedule'
             ? isSavingSchedule || !selectedStrategy || isRunBlockedByPreflight
@@ -855,34 +924,82 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 <Panel className="rounded-[16px]">
                   <PanelContent className="space-y-3 px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="text-sm font-semibold">Date range</div>
+                      <div className="text-sm font-semibold">
+                        {optimizerMode === 'schedule' ? 'Scan depth' : 'Date range'}
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {RANGE_PRESETS.map((preset) => (
-                          <OptionChipButton
-                            key={preset.id}
-                            onClick={() => applyRangePreset(preset.id)}
-                            active={false}
-                            className="rounded-[12px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
-                          >
-                            {preset.label}
-                          </OptionChipButton>
-                        ))}
+                        {optimizerMode === 'schedule'
+                          ? SCHEDULE_LOOKBACK_PRESETS.map((preset) => (
+                              <OptionChipButton
+                                key={preset.id}
+                                onClick={() => applyScheduleLookbackPreset(preset.id)}
+                                active={activeScheduleLookbackPreset === preset.id}
+                                className="rounded-[12px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]"
+                              >
+                                {preset.label}
+                              </OptionChipButton>
+                            ))
+                          : RANGE_PRESETS.map((preset) => (
+                              <OptionChipButton
+                                key={preset.id}
+                                onClick={() => applyRangePreset(preset.id)}
+                                active={false}
+                                className="rounded-[12px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]"
+                              >
+                                {preset.label}
+                              </OptionChipButton>
+                            ))}
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                      <DateTimePicker
-                        value={rangeFrom}
-                        onChange={setRangeFrom}
-                        prefixLabel="From"
-                        placeholder="Start date & time"
-                      />
-                      <DateTimePicker
-                        value={rangeTo}
-                        onChange={setRangeTo}
-                        prefixLabel="To"
-                        placeholder="End date & time"
-                      />
-                    </div>
+                    {optimizerMode === 'schedule' ? (
+                      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,160px)_minmax(0,180px)_minmax(0,1fr)] lg:items-end">
+                        <div className="space-y-2">
+                          <label className="block text-sm font-semibold">Depth</label>
+                          {renderSpinEdit(
+                            scheduleLookbackAmount,
+                            (next) => setScheduleLookbackAmount(Math.max(1, Math.trunc(next))),
+                            {
+                              min: 1,
+                              step: 1,
+                              fallbackValue: 1,
+                              className: 'w-full',
+                            }
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <label className="block text-sm font-semibold">Unit</label>
+                          <Select
+                            value={scheduleLookbackUnit}
+                            onChange={(event) => setScheduleLookbackUnit(event.target.value as OptimizerRelativeRangeUnit)}
+                            className="h-10"
+                          >
+                            {LOOKBACK_UNIT_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 text-xs text-muted-foreground">
+                          Each scheduled launch scans from the current time back by the selected depth.
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                        <DateTimePicker
+                          value={rangeFrom}
+                          onChange={setRangeFrom}
+                          prefixLabel="From"
+                          placeholder="Start date & time"
+                        />
+                        <DateTimePicker
+                          value={rangeTo}
+                          onChange={setRangeTo}
+                          prefixLabel="To"
+                          placeholder="End date & time"
+                        />
+                      </div>
+                    )}
                   </PanelContent>
                 </Panel>
               </div>

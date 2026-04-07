@@ -3,7 +3,11 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use chrono::{DateTime, Datelike, Duration as ChronoDuration, LocalResult, NaiveDate, TimeZone, Utc};
+use chrono::{
+    DateTime, Datelike, Duration as ChronoDuration, LocalResult, Months, NaiveDate, TimeZone,
+    Utc,
+};
+use chrono::Timelike;
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -12,18 +16,29 @@ use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{GridOptimizeApiRequest, TimeRange};
-use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
+use crate::handlers::gpu::{
+    GridOptimizeApiRequest, RelativeTimeRange, RelativeTimeRangeUnit, TimeRange,
+};
 use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum OptimizerScheduleCadence {
-    Interval { every_minutes: i64 },
-    Daily { hour: u8, minute: u8 },
-    Weekly { weekdays: Vec<u8>, hour: u8, minute: u8 },
+    Interval {
+        every_minutes: i64,
+    },
+    Daily {
+        hour: u8,
+        minute: u8,
+    },
+    Weekly {
+        weekdays: Vec<u8>,
+        hour: u8,
+        minute: u8,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -75,6 +90,7 @@ pub struct OptimizerScheduleRequestSummary {
     pub symbols: Vec<String>,
     pub timeframes: Vec<String>,
     pub range: Option<TimeRange>,
+    pub lookback: Option<RelativeTimeRange>,
     pub execution_mode: String,
     pub sort_by: String,
     pub top_k: usize,
@@ -186,9 +202,7 @@ async fn ensure_visible_strategy(
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
     match strategy {
-        Some(strategy)
-            if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id =>
-        {
+        Some(strategy) if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id => {
             Ok(())
         }
         _ => Err(error_response_with_code(
@@ -205,11 +219,82 @@ fn summarize_request(request: &GridOptimizeApiRequest) -> OptimizerScheduleReque
         symbols: request.symbols.clone(),
         timeframes: request.timeframes.clone(),
         range: request.range.clone(),
+        lookback: request.lookback,
         execution_mode: request.execution_mode.clone(),
         sort_by: request.sort_by.clone(),
         top_k: request.top_k,
         param_count: request.param_overrides.len(),
     }
+}
+
+fn validate_lookback(
+    lookback: Option<RelativeTimeRange>,
+) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    let Some(lookback) = lookback else {
+        return Ok(());
+    };
+
+    if lookback.amount <= 0 {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Lookback amount must be greater than 0",
+            ErrorMetadata::default(),
+        ));
+    }
+
+    let valid = match lookback.unit {
+        RelativeTimeRangeUnit::Hour => lookback.amount <= 24 * 90,
+        RelativeTimeRangeUnit::Day => lookback.amount <= 365,
+        RelativeTimeRangeUnit::Week => lookback.amount <= 104,
+        RelativeTimeRangeUnit::Month => lookback.amount <= 36,
+    };
+
+    if !valid {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Lookback depth is outside the supported range",
+            ErrorMetadata::default(),
+        ));
+    }
+
+    Ok(())
+}
+
+fn resolve_relative_time_range(
+    lookback: RelativeTimeRange,
+    now: DateTime<Utc>,
+) -> Result<TimeRange, String> {
+    if lookback.amount <= 0 {
+        return Err("Lookback amount must be greater than 0".to_string());
+    }
+
+    let from = match lookback.unit {
+        RelativeTimeRangeUnit::Hour => now - ChronoDuration::hours(lookback.amount),
+        RelativeTimeRangeUnit::Day => now - ChronoDuration::days(lookback.amount),
+        RelativeTimeRangeUnit::Week => now - ChronoDuration::weeks(lookback.amount),
+        RelativeTimeRangeUnit::Month => now
+            .checked_sub_months(Months::new(lookback.amount as u32))
+            .ok_or_else(|| "Lookback month range is invalid".to_string())?,
+    };
+
+    Ok(TimeRange {
+        from: from.timestamp_millis(),
+        to: now.timestamp_millis(),
+    })
+}
+
+fn materialize_schedule_request(
+    request: &GridOptimizeApiRequest,
+    now: DateTime<Utc>,
+) -> Result<GridOptimizeApiRequest, String> {
+    let mut resolved = request.clone();
+    if let Some(lookback) = request.lookback {
+        resolved.range = Some(resolve_relative_time_range(lookback, now)?);
+        resolved.lookback = None;
+    }
+    Ok(resolved)
 }
 
 fn resolve_local_datetime(tz: Tz, date: NaiveDate, hour: u8, minute: u8) -> Option<DateTime<Utc>> {
@@ -244,7 +329,11 @@ pub(crate) fn compute_next_schedule_run_at(
 
     match cadence {
         OptimizerScheduleCadence::Interval { every_minutes } => {
-            Ok(after + ChronoDuration::minutes(*every_minutes))
+            let aligned_after = after
+                .with_second(0)
+                .and_then(|value| value.with_nanosecond(0))
+                .unwrap_or(after);
+            Ok(aligned_after + ChronoDuration::minutes(*every_minutes))
         }
         OptimizerScheduleCadence::Daily { hour, minute } => {
             for offset in 0..=7 {
@@ -312,9 +401,11 @@ async fn enqueue_schedule_run(
     name: &str,
     request: &GridOptimizeApiRequest,
 ) -> Result<(), ApiError> {
+    let resolved_request =
+        materialize_schedule_request(request, Utc::now()).map_err(ApiError::invalid_request)?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let request_json =
-        serde_json::to_value(request).map_err(|e| ApiError::internal(e.to_string()))?;
+        serde_json::to_value(&resolved_request).map_err(|e| ApiError::internal(e.to_string()))?;
     let record = repo
         .create_run(
             user_id,
@@ -328,7 +419,7 @@ async fn enqueue_schedule_run(
         .map_err(|e| ApiError::internal(e.to_string()))?;
     if let Err(err) = state
         .optimizer_queue()
-        .enqueue(record.id, user_id, request.clone())
+        .enqueue(record.id, user_id, resolved_request)
         .await
     {
         let _ = repo.delete_run(user_id, record.id).await;
@@ -384,7 +475,9 @@ pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
     };
 
     for schedule in due_schedules {
-        let cadence: OptimizerScheduleCadence = match serde_json::from_value(schedule.cadence.clone()) {
+        let cadence: OptimizerScheduleCadence = match serde_json::from_value(
+            schedule.cadence.clone(),
+        ) {
             Ok(value) => value,
             Err(error) => {
                 tracing::warn!(schedule_id = %schedule.id, "Invalid optimizer schedule cadence: {}", error);
@@ -400,11 +493,13 @@ pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
                 continue;
             }
         };
-        let request: GridOptimizeApiRequest = match serde_json::from_value(schedule.request.clone()) {
+        let request: GridOptimizeApiRequest = match serde_json::from_value(schedule.request.clone())
+        {
             Ok(value) => value,
             Err(error) => {
                 tracing::warn!(schedule_id = %schedule.id, "Invalid optimizer schedule request: {}", error);
-                let next_run_at = compute_next_schedule_run_at(&cadence, &schedule.timezone, Utc::now()).ok();
+                let next_run_at =
+                    compute_next_schedule_run_at(&cadence, &schedule.timezone, Utc::now()).ok();
                 let _ = state
                     .optimizer_schedule_repo()
                     .mark_failed(
@@ -419,7 +514,11 @@ pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
         };
 
         let scheduled_for = schedule.next_run_at.unwrap_or_else(Utc::now);
-        let next_run_at = match compute_next_schedule_run_at(&cadence, &schedule.timezone, scheduled_for) {
+        let next_run_at = match compute_next_schedule_run_at(
+            &cadence,
+            &schedule.timezone,
+            scheduled_for,
+        ) {
             Ok(value) => Some(value),
             Err(error) => {
                 tracing::warn!(schedule_id = %schedule.id, "Failed to compute next optimizer schedule run: {}", error);
@@ -431,7 +530,15 @@ pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
             }
         };
 
-        match enqueue_schedule_run(state, schedule.user_id, schedule.id, &schedule.name, &request).await {
+        match enqueue_schedule_run(
+            state,
+            schedule.user_id,
+            schedule.id,
+            &schedule.name,
+            &request,
+        )
+        .await
+        {
             Ok(()) => {
                 let _ = state
                     .optimizer_schedule_repo()
@@ -487,25 +594,27 @@ pub async fn optimizer_create_schedule(
     let timezone = body.timezone.trim().to_string();
     let _tz = parse_timezone(&timezone)?;
     validate_cadence(&body.cadence)?;
+    validate_lookback(body.request.lookback)?;
     let next_run_at = if body.enabled {
         Some(
-            compute_next_schedule_run_at(&body.cadence, &timezone, Utc::now())
-                .map_err(|message| {
+            compute_next_schedule_run_at(&body.cadence, &timezone, Utc::now()).map_err(
+                |message| {
                     error_response_with_code(
                         StatusCode::BAD_REQUEST,
                         ErrorCode::ApiInvalidRequest,
                         message,
                         ErrorMetadata::default(),
                     )
-                })?,
+                },
+            )?,
         )
     } else {
         None
     };
-    let cadence_json =
-        serde_json::to_value(&body.cadence).map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let request_json =
-        serde_json::to_value(&body.request).map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let cadence_json = serde_json::to_value(&body.cadence)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let request_json = serde_json::to_value(&body.request)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     let record = state
         .optimizer_schedule_repo()
@@ -538,25 +647,27 @@ pub async fn optimizer_update_schedule(
     let timezone = body.timezone.trim().to_string();
     let _tz = parse_timezone(&timezone)?;
     validate_cadence(&body.cadence)?;
+    validate_lookback(body.request.lookback)?;
     let next_run_at = if body.enabled {
         Some(
-            compute_next_schedule_run_at(&body.cadence, &timezone, Utc::now())
-                .map_err(|message| {
+            compute_next_schedule_run_at(&body.cadence, &timezone, Utc::now()).map_err(
+                |message| {
                     error_response_with_code(
                         StatusCode::BAD_REQUEST,
                         ErrorCode::ApiInvalidRequest,
                         message,
                         ErrorMetadata::default(),
                     )
-                })?,
+                },
+            )?,
         )
     } else {
         None
     };
-    let cadence_json =
-        serde_json::to_value(&body.cadence).map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let request_json =
-        serde_json::to_value(&body.request).map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let cadence_json = serde_json::to_value(&body.cadence)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let request_json = serde_json::to_value(&body.request)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     let updated = state
         .optimizer_schedule_repo()

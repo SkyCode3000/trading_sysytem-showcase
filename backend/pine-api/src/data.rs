@@ -1781,7 +1781,11 @@ volume = EXCLUDED.volume",
 
         self.inner
             .cache_store
-            .set_json(SYMBOL_MARKET_STATS_CACHE_KEY, &stats, SYMBOL_MARKET_STATS_TTL_SECS)
+            .set_json(
+                SYMBOL_MARKET_STATS_CACHE_KEY,
+                &stats,
+                SYMBOL_MARKET_STATS_TTL_SECS,
+            )
             .await;
 
         Ok(stats)
@@ -2977,7 +2981,9 @@ impl SymbolMarketStat {
         let bid_price = book_ticker.and_then(|item| item.bid_price.parse::<f64>().ok());
         let ask_price = book_ticker.and_then(|item| item.ask_price.parse::<f64>().ok());
         let volatility_percent = match (open_price, high_price, low_price) {
-            (Some(open), Some(high), Some(low)) if open > 0.0 => Some(((high - low) / open) * 100.0),
+            (Some(open), Some(high), Some(low)) if open > 0.0 => {
+                Some(((high - low) / open) * 100.0)
+            }
             _ => None,
         };
         let spread_percent = match (bid_price, ask_price) {

@@ -517,7 +517,7 @@ export default function GridOptimizerHistoryPanel({
 
                       {isCanceling && (
                           <div className="rounded-[12px] border border-border/55 bg-background/16 px-3 py-1.5 text-[11px]">
-                            Cancellation requested. Speed and ETA are hidden until the backend finalizes the run.
+                            Cancel requested. Waiting for the current data fetch or GPU batch to finish.
                           </div>
                       )}
 

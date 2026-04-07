@@ -31,11 +31,7 @@ fn estimate_eta_ms(processed: i64, total: i64, started_at: &chrono::DateTime<Utc
     Some(((elapsed_ms as f64) * (remaining as f64) / (processed as f64)).round() as i64)
 }
 
-async fn persist_progress(
-    repo: &OptimizerRepository,
-    run_id: Uuid,
-    update: &ProgressUpdate,
-) {
+async fn persist_progress(repo: &OptimizerRepository, run_id: Uuid, update: &ProgressUpdate) {
     if update.total == 0 {
         return;
     }
@@ -276,23 +272,19 @@ impl OptimizerQueue {
                         trigger_source: Some(trigger_source.clone()),
                         schedule_id: schedule_id.map(|value| value.to_string()),
                         status: "running".to_string(),
-                        stage: Some(
-                            if resume.is_some() {
-                                "resuming".to_string()
-                            } else {
-                                "compiling_strategy".to_string()
-                            }
-                        ),
+                        stage: Some(if resume.is_some() {
+                            "resuming".to_string()
+                        } else {
+                            "compiling_strategy".to_string()
+                        }),
                         stage_progress: None,
                         stage_current: None,
                         stage_total: None,
-                        message: Some(
-                            if resume.is_some() {
-                                "Restoring checkpointed optimizer run".to_string()
-                            } else {
-                                "Preparing strategy and optimizer pipeline".to_string()
-                            }
-                        ),
+                        message: Some(if resume.is_some() {
+                            "Restoring checkpointed optimizer run".to_string()
+                        } else {
+                            "Preparing strategy and optimizer pipeline".to_string()
+                        }),
                         processed_configs: Some(
                             resume
                                 .as_ref()
@@ -337,8 +329,8 @@ impl OptimizerQueue {
                     while let Some(update) = progress_rx.recv().await {
                         let is_terminal = update.total > 0 && update.processed >= update.total;
                         pending = Some(update);
-                        let should_emit_event =
-                            is_terminal || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
+                        let should_emit_event = is_terminal
+                            || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
                         let should_persist =
                             is_terminal || last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL;
                         if should_emit_event || should_persist {

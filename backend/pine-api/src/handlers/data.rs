@@ -17,8 +17,7 @@ use tokio::sync::{oneshot, Mutex};
 use super::backtest::build_syminfo;
 use super::common::{error_response, ErrorResponse};
 use crate::data::{
-    normalize_binance_symbol, BarData, MarketTick, OhlcvResponse, SymbolMarketStat,
-    SymbolMetadata,
+    normalize_binance_symbol, BarData, MarketTick, OhlcvResponse, SymbolMarketStat, SymbolMetadata,
 };
 use crate::error::ApiError;
 use crate::runtime_provider::supported_timeframes_list;

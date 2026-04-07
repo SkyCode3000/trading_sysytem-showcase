@@ -220,6 +220,48 @@ impl OptimizerRepository {
         Ok(())
     }
 
+    pub async fn mark_interrupted_runs_after_restart(&self) -> Result<u64, sqlx::Error> {
+        let now = Utc::now();
+
+        let queued = sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET status = 'failed',
+                error = COALESCE(
+                    error,
+                    'Backend restarted before this queued optimizer run could start'
+                ),
+                finished_at = COALESCE(finished_at, $1),
+                updated_at = $1
+            WHERE status = 'queued'
+            "#,
+        )
+        .bind(now)
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+
+        let active = sqlx::query(
+            r#"
+            UPDATE optimizer_runs
+            SET status = 'failed',
+                error = COALESCE(
+                    error,
+                    'Backend restarted while this optimizer run was active. Repeat the run to resume from checkpoint.'
+                ),
+                finished_at = COALESCE(finished_at, $1),
+                updated_at = $1
+            WHERE status IN ('running', 'canceling')
+            "#,
+        )
+        .bind(now)
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+
+        Ok(queued + active)
+    }
+
     pub async fn list_runs(
         &self,
         user_id: Uuid,

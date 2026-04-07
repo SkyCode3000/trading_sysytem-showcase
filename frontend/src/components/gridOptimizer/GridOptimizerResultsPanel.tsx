@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { GridOptimizeRequest, GridResult, InputSchemaItem } from '../../lib/api'
@@ -5,7 +6,11 @@ import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 import {
   buildOptimizerParamColumns,
   formatOptimizerParamValue,
+  getDefaultOptimizerResultsSort,
   groupOptimizerResults,
+  type OptimizerResultsSortKey,
+  sortOptimizerIndexedResults,
+  toggleOptimizerResultsSort,
 } from './resultsTree'
 
 interface GridOptimizerResultsPanelProps {
@@ -83,13 +88,22 @@ export default function GridOptimizerResultsPanel({
     () => groupOptimizerResults(results, activeRunRequest?.sort_by),
     [activeRunRequest?.sort_by, results]
   )
+  const [tableSort, setTableSort] = useState(() => getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
   const [expandedSymbols, setExpandedSymbols] = useState<Set<string>>(new Set())
   const [expandedTimeframes, setExpandedTimeframes] = useState<Set<string>>(new Set())
 
   useEffect(() => {
+    setTableSort(getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
     setExpandedSymbols(new Set())
     setExpandedTimeframes(new Set())
-  }, [activeRunId])
+  }, [activeRunId, activeRunRequest?.sort_by])
+
+  useEffect(() => {
+    if (!tableSort.key.startsWith('param:')) return
+    const inputId = tableSort.key.slice('param:'.length)
+    if (paramColumns.some((column) => column.id === inputId)) return
+    setTableSort(getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
+  }, [activeRunRequest?.sort_by, paramColumns, tableSort.key])
 
   useEffect(() => {
     if (groupedResults.length === 0) {
@@ -109,6 +123,19 @@ export default function GridOptimizerResultsPanel({
       return firstTimeframeKey ? new Set([firstTimeframeKey]) : new Set()
     })
   }, [groupedResults])
+
+  const sortedRowsByTimeframeKey = useMemo(() => {
+    const next = new Map<string, typeof groupedResults[number]['timeframes'][number]['rows']>()
+    for (const symbolGroup of groupedResults) {
+      for (const timeframeGroup of symbolGroup.timeframes) {
+        next.set(
+          timeframeGroup.key,
+          sortOptimizerIndexedResults(timeframeGroup.rows, tableSort, activeRunRequest?.sort_by)
+        )
+      }
+    }
+    return next
+  }, [activeRunRequest?.sort_by, groupedResults, tableSort])
 
   if (!shouldShow) return null
 
@@ -140,6 +167,29 @@ export default function GridOptimizerResultsPanel({
       else next.add(key)
       return next
     })
+  }
+
+  const renderSortHeader = (
+    key: OptimizerResultsSortKey,
+    label: string,
+    align: 'left' | 'right' = 'left'
+  ) => {
+    const isActive = tableSort.key === key
+    const SortIcon = isActive ? (tableSort.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+
+    return (
+      <button
+        type="button"
+        onClick={() => setTableSort((current) => toggleOptimizerResultsSort(current, key))}
+        className={`inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-[0.01em] transition-colors hover:text-foreground ${
+          align === 'right' ? 'ml-auto justify-end text-right' : 'justify-start text-left'
+        } ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}
+        aria-label={`Sort by ${label}`}
+      >
+        <span>{label}</span>
+        <SortIcon size={12} className={`shrink-0 ${isActive ? 'opacity-100' : 'opacity-70'}`} />
+      </button>
+    )
   }
 
   const panel = (
@@ -260,23 +310,36 @@ export default function GridOptimizerResultsPanel({
                                 <table className="w-full min-w-max text-sm">
                                   <thead className="bg-secondary/80">
                                     <tr>
-                                      <th className="px-3 py-2 text-left">#</th>
+                                      <th className="px-3 py-2 text-left">{renderSortHeader('rank', '#')}</th>
                                       {paramColumns.map((column) => (
                                         <th key={column.id} className="px-3 py-2 text-left">
-                                          {column.label}
+                                          {renderSortHeader(`param:${column.id}`, column.label)}
                                         </th>
                                       ))}
-                                      <th className="px-3 py-2 text-right">Return %</th>
-                                      <th className="px-3 py-2 text-right">Trades</th>
-                                      <th className="px-3 py-2 text-right">Win %</th>
-                                      <th className="px-3 py-2 text-right">DD %</th>
-                                      <th className="px-3 py-2 text-right">Sharpe</th>
-                                      <th className="px-3 py-2 text-right">PF</th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('total_return_pct', 'Return %', 'right')}
+                                      </th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('num_trades', 'Trades', 'right')}
+                                      </th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('win_rate', 'Win %', 'right')}
+                                      </th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('max_drawdown_pct', 'DD %', 'right')}
+                                      </th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('sharpe_ratio', 'Sharpe', 'right')}
+                                      </th>
+                                      <th className="px-3 py-2 text-right">
+                                        {renderSortHeader('profit_factor', 'PF', 'right')}
+                                      </th>
                                       <th className="px-3 py-2 text-left">Actions</th>
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    {timeframeGroup.rows.map(({ index, result }) => (
+                                    {(sortedRowsByTimeframeKey.get(timeframeGroup.key) ?? timeframeGroup.rows).map(
+                                      ({ index, result }) => (
                                       <tr
                                         key={`${activeRunId ?? 'static'}-${index}`}
                                         className="border-t border-border transition-colors hover:bg-secondary/30"
@@ -327,7 +390,8 @@ export default function GridOptimizerResultsPanel({
                                           </div>
                                         </td>
                                       </tr>
-                                    ))}
+                                      )
+                                    )}
                                   </tbody>
                                 </table>
                               </div>
