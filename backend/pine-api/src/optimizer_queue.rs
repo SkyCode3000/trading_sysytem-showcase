@@ -57,6 +57,8 @@ fn emit_progress(
     state: &AppState,
     run_id: Uuid,
     user_id: Uuid,
+    trigger_source: &str,
+    schedule_id: Option<Uuid>,
     started_at: &chrono::DateTime<Utc>,
     update: &ProgressUpdate,
 ) {
@@ -76,6 +78,8 @@ fn emit_progress(
         user_id,
         AppEventPayload::OptimizerUpdate {
             run_id: run_id.to_string(),
+            trigger_source: Some(trigger_source.to_string()),
+            schedule_id: schedule_id.map(|value| value.to_string()),
             status: "running".to_string(),
             stage: update.stage.clone(),
             stage_progress: update.stage_progress,
@@ -217,6 +221,11 @@ impl OptimizerQueue {
                     queue.forget(job.run_id).await;
                     continue;
                 }
+                let trigger_source = existing_run
+                    .as_ref()
+                    .map(|run| run.trigger_source.clone())
+                    .unwrap_or_else(|| "manual".to_string());
+                let schedule_id = existing_run.as_ref().and_then(|run| run.schedule_id);
                 let resume = load_resume_state(&repo, job.user_id, job.run_id, None).await;
                 if cancel_flag.load(Ordering::Relaxed) {
                     let _ = repo
@@ -226,6 +235,8 @@ impl OptimizerQueue {
                         job.user_id,
                         AppEventPayload::OptimizerUpdate {
                             run_id: job.run_id.to_string(),
+                            trigger_source: Some(trigger_source.clone()),
+                            schedule_id: schedule_id.map(|value| value.to_string()),
                             status: "canceled".to_string(),
                             stage: None,
                             stage_progress: None,
@@ -262,6 +273,8 @@ impl OptimizerQueue {
                     job.user_id,
                     AppEventPayload::OptimizerUpdate {
                         run_id: job.run_id.to_string(),
+                        trigger_source: Some(trigger_source.clone()),
+                        schedule_id: schedule_id.map(|value| value.to_string()),
                         status: "running".to_string(),
                         stage: Some(
                             if resume.is_some() {
@@ -314,6 +327,8 @@ impl OptimizerQueue {
                 let repo_clone = OptimizerRepository::new(state.db().pool().clone());
                 let user_id = job.user_id;
                 let run_id = job.run_id;
+                let progress_trigger_source = trigger_source.clone();
+                let progress_schedule_id = schedule_id;
 
                 let progress_task = tokio::spawn(async move {
                     let mut pending: Option<ProgressUpdate> = None;
@@ -333,6 +348,8 @@ impl OptimizerQueue {
                                         &state_clone,
                                         run_id,
                                         user_id,
+                                        &progress_trigger_source,
+                                        progress_schedule_id,
                                         &started_at,
                                         latest,
                                     );
@@ -349,7 +366,15 @@ impl OptimizerQueue {
                         }
                     }
                     if let Some(latest) = pending.take() {
-                        emit_progress(&state_clone, run_id, user_id, &started_at, &latest);
+                        emit_progress(
+                            &state_clone,
+                            run_id,
+                            user_id,
+                            &progress_trigger_source,
+                            progress_schedule_id,
+                            &started_at,
+                            &latest,
+                        );
                         persist_progress(&repo_clone, run_id, &latest).await;
                     }
                 });
@@ -373,6 +398,8 @@ impl OptimizerQueue {
                         job.user_id,
                         AppEventPayload::OptimizerUpdate {
                             run_id: job.run_id.to_string(),
+                            trigger_source: Some(trigger_source.clone()),
+                            schedule_id: schedule_id.map(|value| value.to_string()),
                             status: "canceled".to_string(),
                             stage: None,
                             stage_progress: None,
@@ -409,6 +436,8 @@ impl OptimizerQueue {
                                 job.user_id,
                                 AppEventPayload::OptimizerUpdate {
                                     run_id: job.run_id.to_string(),
+                                    trigger_source: Some(trigger_source.clone()),
+                                    schedule_id: schedule_id.map(|value| value.to_string()),
                                     status: "completed".to_string(),
                                     stage: None,
                                     stage_progress: None,
@@ -448,6 +477,8 @@ impl OptimizerQueue {
                                 job.user_id,
                                 AppEventPayload::OptimizerUpdate {
                                     run_id: job.run_id.to_string(),
+                                    trigger_source: Some(trigger_source.clone()),
+                                    schedule_id: schedule_id.map(|value| value.to_string()),
                                     status: "failed".to_string(),
                                     stage: None,
                                     stage_progress: None,
@@ -611,7 +642,14 @@ mod tests {
             "execution_mode": "gpu_full_parity",
         });
         let record = repo
-            .create_run(user_id, Some("queue checkpoint test"), &request, Some(128))
+            .create_run(
+                user_id,
+                Some("queue checkpoint test"),
+                "manual",
+                None,
+                &request,
+                Some(128),
+            )
             .await
             .expect("optimizer run should be created");
         let checkpoint = GridOptimizeCheckpoint::new(
@@ -661,7 +699,14 @@ mod tests {
             "execution_mode": "gpu_full_parity",
         });
         let record = repo
-            .create_run(user_id, Some("queue mismatch test"), &request, Some(64))
+            .create_run(
+                user_id,
+                Some("queue mismatch test"),
+                "manual",
+                None,
+                &request,
+                Some(64),
+            )
             .await
             .expect("optimizer run should be created");
         let checkpoint = GridOptimizeCheckpoint::new(32, 64, Vec::new());
@@ -758,7 +803,14 @@ mod tests {
         .expect("optimizer request should deserialize");
         let request_json = serde_json::to_value(&request).expect("request should serialize");
         let record = repo
-            .create_run(user_id, Some("queue e2e"), &request_json, None)
+            .create_run(
+                user_id,
+                Some("queue e2e"),
+                "manual",
+                None,
+                &request_json,
+                None,
+            )
             .await
             .expect("optimizer run should be created");
 

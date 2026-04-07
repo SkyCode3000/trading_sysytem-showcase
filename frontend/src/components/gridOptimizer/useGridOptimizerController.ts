@@ -133,6 +133,18 @@ export default function useGridOptimizerController({
     return Array.from(unique.values())
   }
 
+  const loadRuns = useCallback(async () => {
+    setIsLoadingRuns(true)
+    try {
+      const response = await api.optimizerList()
+      setRunHistory(dedupeRunHistory(response.runs || []))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
+    } finally {
+      setIsLoadingRuns(false)
+    }
+  }, [])
+
   const preparedOptimizerOverrides = useMemo(
     () => buildOptimizerOverrides(inputSchema, paramOverrides),
     [inputSchema, paramOverrides]
@@ -252,6 +264,8 @@ export default function useGridOptimizerController({
         return dedupeRunHistory([
           normalizeRunSummaryForDisplay({
             id: lastOptimizerUpdate.run_id,
+            trigger_source: lastOptimizerUpdate.trigger_source ?? 'manual',
+            schedule_id: lastOptimizerUpdate.schedule_id ?? null,
             status: lastOptimizerUpdate.status,
             stage: lastOptimizerUpdate.stage ?? null,
             stage_progress: lastOptimizerUpdate.stage_progress ?? null,
@@ -277,6 +291,8 @@ export default function useGridOptimizerController({
       const existing = next[index]
       next[index] = normalizeRunSummaryForDisplay({
         ...existing,
+        trigger_source: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'trigger_source', existing.trigger_source),
+        schedule_id: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'schedule_id', existing.schedule_id ?? null),
         status: lastOptimizerUpdate.status,
         stage: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage', existing.stage ?? null),
         stage_progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_progress', existing.stage_progress ?? null),
@@ -296,6 +312,14 @@ export default function useGridOptimizerController({
       return dedupeRunHistory(next)
     })
   }, [lastOptimizerUpdate])
+
+  useEffect(() => {
+    if (!lastOptimizerUpdate || isLoadingRuns) return
+    const run = runHistory.find((item) => item.id === lastOptimizerUpdate.run_id)
+    if (!run || !run.request_summary) {
+      void loadRuns()
+    }
+  }, [isLoadingRuns, lastOptimizerUpdate, loadRuns, runHistory])
 
   const loadInputs = useCallback(async () => {
     if (!selectedStrategy) {
@@ -322,18 +346,6 @@ export default function useGridOptimizerController({
     }
   }, [selectedStrategy])
 
-  const loadRuns = useCallback(async () => {
-    setIsLoadingRuns(true)
-    try {
-      const response = await api.optimizerList()
-      setRunHistory(dedupeRunHistory(response.runs || []))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
-    } finally {
-      setIsLoadingRuns(false)
-    }
-  }, [])
-
   const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
     const result = detail.result
     setResults(result?.results ?? detail.partial_results ?? [])
@@ -355,6 +367,8 @@ export default function useGridOptimizerController({
           normalizeRunSummaryForDisplay({
             id: detail.id,
             name: detail.name ?? null,
+            trigger_source: detail.trigger_source,
+            schedule_id: detail.schedule_id ?? null,
             status: detail.status,
             request_summary: detail.request_summary ?? null,
             result_summary: detail.result_summary ?? null,
@@ -379,6 +393,8 @@ export default function useGridOptimizerController({
             ? normalizeRunSummaryForDisplay({
                 ...run,
                 name: detail.name ?? run.name,
+                trigger_source: detail.trigger_source ?? run.trigger_source,
+                schedule_id: detail.schedule_id ?? run.schedule_id ?? null,
                 status: detail.status,
                 request_summary: detail.request_summary ?? run.request_summary,
                 result_summary: detail.result_summary ?? run.result_summary,
@@ -506,7 +522,39 @@ export default function useGridOptimizerController({
       setActiveRunRequest(runRequest)
       setActiveRunInputSchema(inputSchema)
       setRunStatus(response.status)
-      setRunHistory((prev) => dedupeRunHistory([{ id: response.run_id, name: selectedStrategy.name, status: response.status, request_summary: { symbols: selectedSymbols, timeframes: selectedTimeframes, range: range ?? null, execution_mode: effectiveExecMode, sort_by: sortBy, top_k: topK, param_count: preparedOptimizerOverrides.enabled.length }, result_summary: null, error: null, queue_position: null, eta_ms: null, created_at: Date.now(), queued_at: response.queued_at, total_configs: null, processed_configs: 0, progress: 0, execution_time_ms: null, started_at: null, finished_at: null }, ...prev]))
+      setRunHistory((prev) =>
+        dedupeRunHistory([
+          {
+            id: response.run_id,
+            name: selectedStrategy.name,
+            trigger_source: 'manual',
+            schedule_id: null,
+            status: response.status,
+            request_summary: {
+              symbols: selectedSymbols,
+              timeframes: selectedTimeframes,
+              range: range ?? null,
+              execution_mode: effectiveExecMode,
+              sort_by: sortBy,
+              top_k: topK,
+              param_count: preparedOptimizerOverrides.enabled.length,
+            },
+            result_summary: null,
+            error: null,
+            queue_position: null,
+            eta_ms: null,
+            created_at: Date.now(),
+            queued_at: response.queued_at,
+            total_configs: null,
+            processed_configs: 0,
+            progress: 0,
+            execution_time_ms: null,
+            started_at: null,
+            finished_at: null,
+          },
+          ...prev,
+        ])
+      )
       setIsRunModalOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Optimization failed')

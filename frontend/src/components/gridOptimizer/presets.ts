@@ -1,6 +1,7 @@
 import type {
   InputSchemaItem,
   OptimizerGridPreset,
+  OptimizerGridPresetScope,
   OptimizerGridPresetParamOverride,
 } from '../../lib/api'
 import type { OptimizerSelectOption, ParamOverride } from './types'
@@ -9,6 +10,8 @@ import {
   buildSelectOptions,
   normalizeSelectOption,
   optionValueKey,
+  parseDateInput,
+  toLocalDateInput,
 } from './utils'
 
 const cloneParamOverride = (override: ParamOverride): ParamOverride => {
@@ -42,6 +45,56 @@ export const serializeParamOverrides = (
       return [id, { ...override }]
     })
   )
+
+export const applyOptimizerGridPresetScope = (
+  preset: OptimizerGridPreset | null | undefined,
+  apply: (scope: OptimizerGridPresetScope) => void
+) => {
+  if (!preset?.scope) return
+  if ((preset.scope.symbols?.length ?? 0) === 0 || (preset.scope.timeframes?.length ?? 0) === 0) {
+    return
+  }
+  apply(preset.scope)
+}
+
+export const buildOptimizerPresetScopePayload = ({
+  symbols,
+  timeframes,
+  rangeFrom,
+  rangeTo,
+  executionMode,
+  sortBy,
+  topK,
+}: {
+  symbols: string[]
+  timeframes: string[]
+  rangeFrom: string
+  rangeTo: string
+  executionMode: string
+  sortBy: string
+  topK: number
+}): OptimizerGridPresetScope => {
+  const from = parseDateInput(rangeFrom)
+  const to = parseDateInput(rangeTo)
+  return {
+    symbols,
+    timeframes,
+    range: from && to ? { from, to } : null,
+    execution_mode: executionMode,
+    sort_by: sortBy,
+    top_k: topK,
+  }
+}
+
+export const scopeToSelectionDraft = (scope: OptimizerGridPresetScope) => ({
+  symbols: scope.symbols ?? [],
+  timeframes: scope.timeframes ?? [],
+  rangeFrom: scope.range?.from ? toLocalDateInput(scope.range.from) : '',
+  rangeTo: scope.range?.to ? toLocalDateInput(scope.range.to) : '',
+  execMode: scope.execution_mode,
+  sortBy: scope.sort_by,
+  topK: scope.top_k,
+})
 
 const toBooleanNumberOrString = (value: unknown): OptimizerSelectOption | null => {
   if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {

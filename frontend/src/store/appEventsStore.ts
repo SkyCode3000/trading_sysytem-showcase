@@ -3,6 +3,8 @@ import type { GridResult, StrategyCompileArtifact } from '../lib/api'
 
 export type OptimizerRunUpdate = {
   run_id: string
+  trigger_source?: string | null
+  schedule_id?: string | null
   status: string
   stage?: string | null
   stage_progress?: number | null

@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
+use crate::handlers::gpu::TimeRange;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
@@ -17,17 +18,32 @@ pub struct OptimizerGridPresetsQuery {
     pub strategy_id: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OptimizerGridPresetScope {
+    #[serde(default)]
+    pub symbols: Vec<String>,
+    #[serde(default)]
+    pub timeframes: Vec<String>,
+    #[serde(default)]
+    pub range: Option<TimeRange>,
+    pub execution_mode: String,
+    pub sort_by: String,
+    pub top_k: usize,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreateOptimizerGridPresetRequest {
     pub strategy_id: String,
     pub name: String,
     pub param_overrides: Value,
+    pub scope: OptimizerGridPresetScope,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateOptimizerGridPresetRequest {
     pub name: String,
     pub param_overrides: Value,
+    pub scope: OptimizerGridPresetScope,
 }
 
 #[derive(Debug, Serialize)]
@@ -36,6 +52,7 @@ pub struct OptimizerGridPresetResponse {
     pub strategy_id: String,
     pub name: String,
     pub param_overrides: Value,
+    pub scope: OptimizerGridPresetScope,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -92,6 +109,44 @@ fn ensure_param_overrides_shape(
     }
 }
 
+fn ensure_scope_shape(
+    scope: &OptimizerGridPresetScope,
+) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    if scope.symbols.is_empty() {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Preset scope must include at least one symbol",
+            ErrorMetadata::default(),
+        ));
+    }
+    if scope.timeframes.is_empty() {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Preset scope must include at least one timeframe",
+            ErrorMetadata::default(),
+        ));
+    }
+    if scope.top_k == 0 {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Preset scope top_k must be greater than zero",
+            ErrorMetadata::default(),
+        ));
+    }
+    if scope.execution_mode.trim().is_empty() || scope.sort_by.trim().is_empty() {
+        return Err(error_response_with_code(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::ApiInvalidRequest,
+            "Preset scope must include execution mode and sort order",
+            ErrorMetadata::default(),
+        ));
+    }
+    Ok(())
+}
+
 async fn ensure_visible_strategy(
     state: &AppState,
     auth: &AuthUser,
@@ -126,6 +181,14 @@ fn to_response(
         strategy_id: record.strategy_id.to_string(),
         name: record.name,
         param_overrides: record.param_overrides,
+        scope: serde_json::from_value(record.scope).unwrap_or(OptimizerGridPresetScope {
+            symbols: Vec::new(),
+            timeframes: Vec::new(),
+            range: None,
+            execution_mode: "gpu_fast".to_string(),
+            sort_by: "total_return".to_string(),
+            top_k: 20,
+        }),
         created_at: record.created_at.timestamp_millis(),
         updated_at: record.updated_at.timestamp_millis(),
     }
@@ -159,10 +222,13 @@ pub async fn optimizer_create_preset(
     ensure_visible_strategy(&state, &auth, strategy_id).await?;
     let name = normalize_name(&body.name)?;
     ensure_param_overrides_shape(&body.param_overrides)?;
+    ensure_scope_shape(&body.scope)?;
+    let scope_json = serde_json::to_value(&body.scope)
+        .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
     let preset = state
         .optimizer_grid_preset_repo()
-        .create(auth.id, strategy_id, &name, &body.param_overrides)
+        .create(auth.id, strategy_id, &name, &body.param_overrides, &scope_json)
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
@@ -194,10 +260,13 @@ pub async fn optimizer_update_preset(
     ensure_visible_strategy(&state, &auth, existing.strategy_id).await?;
     let name = normalize_name(&body.name)?;
     ensure_param_overrides_shape(&body.param_overrides)?;
+    ensure_scope_shape(&body.scope)?;
+    let scope_json = serde_json::to_value(&body.scope)
+        .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
     let updated = state
         .optimizer_grid_preset_repo()
-        .update(auth.id, preset_id, &name, &body.param_overrides)
+        .update(auth.id, preset_id, &name, &body.param_overrides, &scope_json)
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 

@@ -40,6 +40,10 @@ pub enum AppEventPayload {
     #[serde(rename = "optimizer_update")]
     OptimizerUpdate {
         run_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        trigger_source: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        schedule_id: Option<String>,
         status: String,
         stage: Option<String>,
         stage_progress: Option<f64>,

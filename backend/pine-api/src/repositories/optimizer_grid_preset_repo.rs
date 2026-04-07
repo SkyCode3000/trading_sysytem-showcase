@@ -10,6 +10,7 @@ pub struct OptimizerGridPresetRecord {
     pub strategy_id: Uuid,
     pub name: String,
     pub param_overrides: Value,
+    pub scope: Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -30,7 +31,7 @@ impl OptimizerGridPresetRepository {
     ) -> Result<Vec<OptimizerGridPresetRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, param_overrides, created_at, updated_at
+            SELECT id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
             FROM optimizer_grid_presets
             WHERE user_id = $1 AND strategy_id = $2
             ORDER BY updated_at DESC, created_at DESC
@@ -49,7 +50,7 @@ impl OptimizerGridPresetRepository {
     ) -> Result<Option<OptimizerGridPresetRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, param_overrides, created_at, updated_at
+            SELECT id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
             FROM optimizer_grid_presets
             WHERE user_id = $1 AND id = $2
             "#,
@@ -66,16 +67,17 @@ impl OptimizerGridPresetRepository {
         strategy_id: Uuid,
         name: &str,
         param_overrides: &Value,
+        scope: &Value,
     ) -> Result<OptimizerGridPresetRecord, sqlx::Error> {
         let now = Utc::now();
         let id = Uuid::new_v4();
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
             INSERT INTO optimizer_grid_presets (
-                id, user_id, strategy_id, name, param_overrides, created_at, updated_at
+                id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $6)
-            RETURNING id, user_id, strategy_id, name, param_overrides, created_at, updated_at
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+            RETURNING id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
             "#,
         )
         .bind(id)
@@ -83,6 +85,7 @@ impl OptimizerGridPresetRepository {
         .bind(strategy_id)
         .bind(name)
         .bind(param_overrides)
+        .bind(scope)
         .bind(now)
         .fetch_one(&self.pool)
         .await
@@ -94,6 +97,7 @@ impl OptimizerGridPresetRepository {
         preset_id: Uuid,
         name: &str,
         param_overrides: &Value,
+        scope: &Value,
     ) -> Result<Option<OptimizerGridPresetRecord>, sqlx::Error> {
         let now = Utc::now();
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
@@ -101,15 +105,17 @@ impl OptimizerGridPresetRepository {
             UPDATE optimizer_grid_presets
             SET name = $3,
                 param_overrides = $4,
-                updated_at = $5
+                scope = $5,
+                updated_at = $6
             WHERE user_id = $1 AND id = $2
-            RETURNING id, user_id, strategy_id, name, param_overrides, created_at, updated_at
+            RETURNING id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
             "#,
         )
         .bind(user_id)
         .bind(preset_id)
         .bind(name)
         .bind(param_overrides)
+        .bind(scope)
         .bind(now)
         .fetch_optional(&self.pool)
         .await

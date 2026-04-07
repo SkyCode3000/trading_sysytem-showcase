@@ -50,6 +50,8 @@ pub struct OptimizeRunResponse {
 pub struct OptimizeRunSummary {
     pub id: String,
     pub name: Option<String>,
+    pub trigger_source: String,
+    pub schedule_id: Option<String>,
     pub status: String,
     pub request_summary: Option<OptimizeRunRequestSummary>,
     pub result_summary: Option<OptimizeRunResultSummary>,
@@ -75,6 +77,8 @@ pub struct OptimizeRunsResponse {
 pub struct OptimizeRunDetailResponse {
     pub id: String,
     pub name: Option<String>,
+    pub trigger_source: String,
+    pub schedule_id: Option<String>,
     pub status: String,
     pub request: serde_json::Value,
     pub request_summary: Option<OptimizeRunRequestSummary>,
@@ -302,6 +306,8 @@ mod tests {
             id: Uuid::nil(),
             user_id: Uuid::nil(),
             name: Some("resume me".to_string()),
+            trigger_source: "manual".to_string(),
+            schedule_id: None,
             status: "canceled".to_string(),
             request: serde_json::json!({}),
             result: Some(serde_json::json!({
@@ -334,6 +340,8 @@ mod tests {
             id: Uuid::nil(),
             user_id: Uuid::nil(),
             name: Some("done".to_string()),
+            trigger_source: "manual".to_string(),
+            schedule_id: None,
             status: "completed".to_string(),
             request: serde_json::json!({}),
             result: Some(serde_json::json!({
@@ -368,7 +376,7 @@ pub async fn optimizer_run(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let record = repo
-        .create_run(auth.id, req.name.as_deref(), &request_json, None)
+        .create_run(auth.id, req.name.as_deref(), "manual", None, &request_json, None)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state
@@ -392,6 +400,8 @@ pub async fn optimizer_run(
         auth.id,
         AppEventPayload::OptimizerUpdate {
             run_id: record.id.to_string(),
+            trigger_source: Some(record.trigger_source.clone()),
+            schedule_id: record.schedule_id.map(|value| value.to_string()),
             status: record.status.clone(),
             stage: None,
             stage_progress: None,
@@ -450,6 +460,8 @@ pub async fn optimizer_list(
         summaries.push(OptimizeRunSummary {
             id: run.id.to_string(),
             name: run.name,
+            trigger_source: run.trigger_source,
+            schedule_id: run.schedule_id.map(|value| value.to_string()),
             status: run.status,
             request_summary,
             result_summary,
@@ -528,6 +540,8 @@ pub async fn optimizer_get(
     Ok(Json(OptimizeRunDetailResponse {
         id: run.id.to_string(),
         name: run.name,
+        trigger_source: run.trigger_source,
+        schedule_id: run.schedule_id.map(|value| value.to_string()),
         status: run.status,
         request: run.request,
         request_summary,
@@ -592,6 +606,8 @@ pub async fn optimizer_repeat(
         .create_run(
             auth.id,
             name.as_deref(),
+            "manual",
+            None,
             &run_request,
             resume_checkpoint
                 .as_ref()
@@ -633,6 +649,8 @@ pub async fn optimizer_repeat(
         auth.id,
         AppEventPayload::OptimizerUpdate {
             run_id: record.id.to_string(),
+            trigger_source: Some(record.trigger_source.clone()),
+            schedule_id: record.schedule_id.map(|value| value.to_string()),
             status: record.status.clone(),
             stage: None,
             stage_progress: None,
@@ -781,6 +799,8 @@ pub async fn optimizer_cancel(
         return Ok(Json(OptimizeRunSummary {
             id: run.id.to_string(),
             name: run.name,
+            trigger_source: run.trigger_source,
+            schedule_id: run.schedule_id.map(|value| value.to_string()),
             status: run.status,
             request_summary: summarize_request(&run.request),
             result_summary: summarize_result(&run.result),
@@ -825,6 +845,8 @@ pub async fn optimizer_cancel(
         auth.id,
         AppEventPayload::OptimizerUpdate {
             run_id: run_id.to_string(),
+            trigger_source: Some(run.trigger_source.clone()),
+            schedule_id: run.schedule_id.map(|value| value.to_string()),
             status: new_status.to_string(),
             stage: None,
             stage_progress: None,
@@ -848,6 +870,8 @@ pub async fn optimizer_cancel(
     Ok(Json(OptimizeRunSummary {
         id: run.id.to_string(),
         name: run.name,
+        trigger_source: run.trigger_source,
+        schedule_id: run.schedule_id.map(|value| value.to_string()),
         status: new_status.to_string(),
         request_summary: summarize_request(&run.request),
         result_summary: summarize_result(&run.result),

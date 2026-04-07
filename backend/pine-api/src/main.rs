@@ -216,6 +216,19 @@ async fn main() -> anyhow::Result<()> {
             axum::routing::patch(handlers::optimizer_update_preset)
                 .delete(handlers::optimizer_delete_preset),
         )
+        .route(
+            "/v1/optimizer/schedules",
+            get(handlers::optimizer_list_schedules).post(handlers::optimizer_create_schedule),
+        )
+        .route(
+            "/v1/optimizer/schedules/:id",
+            axum::routing::patch(handlers::optimizer_update_schedule)
+                .delete(handlers::optimizer_delete_schedule),
+        )
+        .route(
+            "/v1/optimizer/schedules/:id/run",
+            post(handlers::optimizer_run_schedule_now),
+        )
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(
             "/v1/optimizer/runs/:id",

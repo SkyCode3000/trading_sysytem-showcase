@@ -4,6 +4,8 @@ import type { GridResult } from './api'
 export type OptimizerUpdateEvent = {
   type: 'optimizer_update'
   run_id: string
+  trigger_source?: string | null
+  schedule_id?: string | null
   status: string
   stage?: string | null
   stage_progress?: number | null

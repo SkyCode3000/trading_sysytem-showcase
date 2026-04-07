@@ -1207,6 +1207,7 @@ export const api = {
     strategy_id: string
     name: string
     param_overrides: Record<string, OptimizerGridPresetParamOverride>
+    scope: OptimizerGridPresetScope
   }): Promise<OptimizerGridPreset> {
     const res = await client.post<OptimizerGridPreset>('/v1/optimizer/presets', request)
     return res.data
@@ -1217,6 +1218,7 @@ export const api = {
     request: {
       name: string
       param_overrides: Record<string, OptimizerGridPresetParamOverride>
+      scope: OptimizerGridPresetScope
     }
   ): Promise<OptimizerGridPreset> {
     const res = await client.patch<OptimizerGridPreset>(`/v1/optimizer/presets/${id}`, request)
@@ -1225,6 +1227,29 @@ export const api = {
 
   async optimizerDeletePreset(id: string): Promise<void> {
     await client.delete(`/v1/optimizer/presets/${id}`)
+  },
+
+  async optimizerListSchedules(): Promise<OptimizerScheduleListResponse> {
+    const res = await client.get<OptimizerScheduleListResponse>('/v1/optimizer/schedules')
+    return res.data
+  },
+
+  async optimizerCreateSchedule(request: OptimizerScheduleUpsertRequest): Promise<OptimizerSchedule> {
+    const res = await client.post<OptimizerSchedule>('/v1/optimizer/schedules', request)
+    return res.data
+  },
+
+  async optimizerUpdateSchedule(id: string, request: OptimizerScheduleUpsertRequest): Promise<OptimizerSchedule> {
+    const res = await client.patch<OptimizerSchedule>(`/v1/optimizer/schedules/${id}`, request)
+    return res.data
+  },
+
+  async optimizerDeleteSchedule(id: string): Promise<void> {
+    await client.delete(`/v1/optimizer/schedules/${id}`)
+  },
+
+  async optimizerRunScheduleNow(id: string): Promise<void> {
+    await client.post(`/v1/optimizer/schedules/${id}/run`)
   },
 
   async optimizerList(limit = 50): Promise<OptimizerRunsResponse> {
@@ -1464,6 +1489,8 @@ export interface OptimizerRunResultSummary {
 export interface OptimizerRunSummary {
   id: string
   name?: string | null
+  trigger_source: 'manual' | 'scheduled' | string
+  schedule_id?: string | null
   status: string
   stage?: string | null
   stage_progress?: number | null
@@ -1492,6 +1519,8 @@ export interface OptimizerRunsResponse {
 export interface OptimizerRunDetailResponse {
   id: string
   name?: string | null
+  trigger_source: 'manual' | 'scheduled' | string
+  schedule_id?: string | null
   status: string
   stage?: string | null
   stage_progress?: number | null
@@ -1521,12 +1550,56 @@ export interface OptimizerGridPreset {
   strategy_id: string
   name: string
   param_overrides: Record<string, OptimizerGridPresetParamOverride>
+  scope: OptimizerGridPresetScope
   created_at: number
   updated_at: number
 }
 
 export interface OptimizerGridPresetListResponse {
   presets: OptimizerGridPreset[]
+}
+
+export interface OptimizerGridPresetScope {
+  symbols: string[]
+  timeframes: string[]
+  range?: { from: number; to: number } | null
+  execution_mode: OptimizerExecutionMode | string
+  sort_by: string
+  top_k: number
+}
+
+export type OptimizerScheduleCadence =
+  | { type: 'interval'; every_minutes: number }
+  | { type: 'daily'; hour: number; minute: number }
+  | { type: 'weekly'; weekdays: number[]; hour: number; minute: number }
+
+export interface OptimizerSchedule {
+  id: string
+  strategy_id: string
+  name: string
+  enabled: boolean
+  timezone: string
+  cadence: OptimizerScheduleCadence
+  request: GridOptimizeRequest
+  request_summary: OptimizerRunRequestSummary
+  next_run_at?: number | null
+  last_run_at?: number | null
+  last_error?: string | null
+  created_at: number
+  updated_at: number
+}
+
+export interface OptimizerScheduleListResponse {
+  schedules: OptimizerSchedule[]
+}
+
+export interface OptimizerScheduleUpsertRequest {
+  strategy_id: string
+  name: string
+  enabled: boolean
+  timezone: string
+  cadence: OptimizerScheduleCadence
+  request: GridOptimizeRequest
 }
 
 export interface InputSchemaItem {

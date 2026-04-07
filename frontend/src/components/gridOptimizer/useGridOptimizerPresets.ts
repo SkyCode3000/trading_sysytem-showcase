@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { InputSchemaItem, OptimizerGridPreset } from '../../lib/api'
 import { api } from '../../lib/api'
-import { applyOptimizerGridPreset, buildNextPresetName, serializeParamOverrides } from './presets'
+import {
+  applyOptimizerGridPreset,
+  applyOptimizerGridPresetScope,
+  buildNextPresetName,
+  buildOptimizerPresetScopePayload,
+  scopeToSelectionDraft,
+  serializeParamOverrides,
+} from './presets'
 import type { ParamOverride } from './types'
 
 type StrategyOption = {
@@ -16,12 +23,40 @@ export default function useGridOptimizerPresets({
   paramOverrides,
   replaceParamOverrides,
   resetParamOverrides,
+  selectedSymbols,
+  setSelectedSymbols,
+  selectedTimeframes,
+  setSelectedTimeframes,
+  rangeFrom,
+  setRangeFrom,
+  rangeTo,
+  setRangeTo,
+  execMode,
+  setExecMode,
+  topK,
+  setTopK,
+  sortBy,
+  setSortBy,
 }: {
   selectedStrategy: StrategyOption | null
   inputSchema: InputSchemaItem[]
   paramOverrides: Record<string, ParamOverride>
   replaceParamOverrides: (next: Record<string, ParamOverride>) => void
   resetParamOverrides: () => void
+  selectedSymbols: string[]
+  setSelectedSymbols: (symbols: string[]) => void
+  selectedTimeframes: string[]
+  setSelectedTimeframes: (timeframes: string[]) => void
+  rangeFrom: string
+  setRangeFrom: (value: string) => void
+  rangeTo: string
+  setRangeTo: (value: string) => void
+  execMode: string
+  setExecMode: (value: string) => void
+  topK: number
+  setTopK: (value: number) => void
+  sortBy: string
+  setSortBy: (value: string) => void
 }) {
   const [presets, setPresets] = useState<OptimizerGridPreset[]>([])
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null)
@@ -78,8 +113,30 @@ export default function useGridOptimizerPresets({
       setSelectedPresetId(preset.id)
       setPresetName(preset.name)
       replaceParamOverrides(applyOptimizerGridPreset(inputSchema, preset))
+      applyOptimizerGridPresetScope(preset, (scope) => {
+        const next = scopeToSelectionDraft(scope)
+        setSelectedSymbols(next.symbols)
+        setSelectedTimeframes(next.timeframes)
+        setRangeFrom(next.rangeFrom)
+        setRangeTo(next.rangeTo)
+        setExecMode(next.execMode)
+        setTopK(next.topK)
+        setSortBy(next.sortBy)
+      })
     },
-    [inputSchema, nextPresetName, presets, replaceParamOverrides]
+    [
+      inputSchema,
+      nextPresetName,
+      presets,
+      replaceParamOverrides,
+      setExecMode,
+      setRangeFrom,
+      setRangeTo,
+      setSelectedSymbols,
+      setSelectedTimeframes,
+      setSortBy,
+      setTopK,
+    ]
   )
 
   const handleSavePreset = useCallback(
@@ -99,6 +156,15 @@ export default function useGridOptimizerPresets({
         const payload = {
           name: nextName,
           param_overrides: serializeParamOverrides(paramOverrides),
+          scope: buildOptimizerPresetScopePayload({
+            symbols: selectedSymbols,
+            timeframes: selectedTimeframes,
+            rangeFrom,
+            rangeTo,
+            executionMode: execMode,
+            sortBy,
+            topK,
+          }),
         }
         const saved =
           mode === 'update' && selectedPresetId
@@ -120,7 +186,21 @@ export default function useGridOptimizerPresets({
         setIsSavingPreset(false)
       }
     },
-    [inputSchema.length, nextPresetName, paramOverrides, presetName, selectedPresetId, selectedStrategy]
+    [
+      execMode,
+      inputSchema.length,
+      nextPresetName,
+      paramOverrides,
+      presetName,
+      rangeFrom,
+      rangeTo,
+      selectedPresetId,
+      selectedStrategy,
+      selectedSymbols,
+      selectedTimeframes,
+      sortBy,
+      topK,
+    ]
   )
 
   const handleDeletePreset = useCallback(async () => {

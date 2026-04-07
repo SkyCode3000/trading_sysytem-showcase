@@ -10,6 +10,8 @@ pub struct OptimizerRunRecord {
     pub id: Uuid,
     pub user_id: Uuid,
     pub name: Option<String>,
+    pub trigger_source: String,
+    pub schedule_id: Option<Uuid>,
     pub status: String,
     pub request: Value,
     pub result: Option<Value>,
@@ -38,6 +40,8 @@ impl OptimizerRepository {
         &self,
         user_id: Uuid,
         name: Option<&str>,
+        trigger_source: &str,
+        schedule_id: Option<Uuid>,
         request: &Value,
         total_configs: Option<i64>,
     ) -> Result<OptimizerRunRecord, sqlx::Error> {
@@ -48,17 +52,19 @@ impl OptimizerRepository {
             r#"
             INSERT INTO optimizer_runs
                 (
-                    id, user_id, name, status, request, result, total_configs,
+                    id, user_id, name, trigger_source, schedule_id, status, request, result, total_configs,
                     execution_time_ms, created_at, queued_at, updated_at,
                     processed_configs, progress, error, started_at, finished_at
                 )
             VALUES
-                ($1, $2, $3, $4, $5, NULL, $6, NULL, $7, $7, $7, 0, 0, NULL, NULL, NULL)
+                ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NULL, $9, $9, $9, 0, 0, NULL, NULL, NULL)
             "#,
         )
         .bind(id)
         .bind(user_id)
         .bind(name)
+        .bind(trigger_source)
+        .bind(schedule_id)
         .bind(status)
         .bind(request)
         .bind(total_configs)
@@ -70,6 +76,8 @@ impl OptimizerRepository {
             id,
             user_id,
             name: name.map(|s| s.to_string()),
+            trigger_source: trigger_source.to_string(),
+            schedule_id,
             status: status.to_string(),
             request: request.clone(),
             result: None,
@@ -221,6 +229,7 @@ impl OptimizerRepository {
         sqlx::query_as::<_, OptimizerRunRecord>(
             r#"
             SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms,
+                   trigger_source, schedule_id,
                    created_at, queued_at, started_at, finished_at, updated_at,
                    processed_configs, progress, error
             FROM optimizer_runs
@@ -243,6 +252,7 @@ impl OptimizerRepository {
         sqlx::query_as::<_, OptimizerRunRecord>(
             r#"
             SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms,
+                   trigger_source, schedule_id,
                    created_at, queued_at, started_at, finished_at, updated_at,
                    processed_configs, progress, error
             FROM optimizer_runs

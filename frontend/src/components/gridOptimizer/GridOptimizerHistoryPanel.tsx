@@ -115,6 +115,9 @@ const formatStageLabel = (stage?: string | null) => {
   }
 }
 
+const formatTriggerSource = (triggerSource?: string | null) =>
+  triggerSource === 'scheduled' ? 'Scheduled' : 'Manual'
+
 const formatTimestamp = (value: number | null | undefined) => {
   if (!value) return '--'
   return new Intl.DateTimeFormat(undefined, {
@@ -308,6 +311,9 @@ export default function GridOptimizerHistoryPanel({
                         )}
                       >
                         {formatStatusLabel(run.status)}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                        {formatTriggerSource(run.trigger_source)}
                       </span>
                       {run.id === activeRunId && (
                         <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-primary">

@@ -15,6 +15,8 @@ import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 
 type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
+type OptimizerModalMode = 'manual' | 'schedule'
+type ScheduleCadenceKind = 'interval' | 'daily' | 'weekly'
 
 type FloatingMenuState = {
   open: boolean
@@ -97,6 +99,25 @@ interface GridOptimizerRunModalProps {
   setTopK: Dispatch<SetStateAction<number>>
   sortBy: string
   setSortBy: Dispatch<SetStateAction<string>>
+  optimizerMode: OptimizerModalMode
+  setOptimizerMode: Dispatch<SetStateAction<OptimizerModalMode>>
+  editingScheduleId: string | null
+  scheduleName: string
+  setScheduleName: Dispatch<SetStateAction<string>>
+  scheduleEnabled: boolean
+  setScheduleEnabled: Dispatch<SetStateAction<boolean>>
+  scheduleTimezone: string
+  scheduleCadenceKind: ScheduleCadenceKind
+  setScheduleCadenceKind: Dispatch<SetStateAction<ScheduleCadenceKind>>
+  scheduleIntervalMinutes: number
+  setScheduleIntervalMinutes: Dispatch<SetStateAction<number>>
+  scheduleTimeOfDay: string
+  setScheduleTimeOfDay: Dispatch<SetStateAction<string>>
+  scheduleWeekdays: number[]
+  toggleScheduleWeekday: (weekday: number) => void
+  handleSaveSchedule: () => void
+  isSavingSchedule: boolean
+  scheduleError: string | null
   runStatus: string | null
   handleRun: () => void
   isRunning: boolean
@@ -136,6 +157,16 @@ const RANGE_PRESETS: Array<{ id: RangePresetId; label: string }> = [
   { id: '3m', label: '3M' },
   { id: '1y', label: '1Y' },
   { id: 'all', label: 'All' },
+]
+
+const SCHEDULE_WEEKDAYS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 7, label: 'Sun' },
 ]
 
 function OptionChipButton({
@@ -203,7 +234,11 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     paramOverrides, presets, selectedPresetId, presetName, setPresetName, isLoadingPresets, isSavingPreset,
     isDeletingPreset, presetError, handleSelectPreset, handleStartNewGrid, handleSavePreset, handleDeletePreset,
     setParamEnabled, updateNumericOverride, toggleSelectOption, execModes, execMode, setExecMode,
-    gpuModeStatus, topK, setTopK, sortBy, setSortBy, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
+    gpuModeStatus, topK, setTopK, sortBy, setSortBy, optimizerMode, setOptimizerMode, editingScheduleId,
+    scheduleName, setScheduleName, scheduleEnabled, setScheduleEnabled, scheduleTimezone,
+    scheduleCadenceKind, setScheduleCadenceKind, scheduleIntervalMinutes, setScheduleIntervalMinutes,
+    scheduleTimeOfDay, setScheduleTimeOfDay, scheduleWeekdays, toggleScheduleWeekday,
+    handleSaveSchedule, isSavingSchedule, scheduleError, runStatus, handleRun, isRunning, isRunBlockedByPreflight,
     handleCancel, error, runError, strategyMenu,
     modeMenu, sortMenu, DateTimePicker, formatPresetCount, buildSelectOptions,
     isBooleanInputType, optionValueKey, optionLabel, sortOptions,
@@ -365,24 +400,133 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     </Panel>
   )
 
+  const schedulerControlsPanel =
+    optimizerMode === 'schedule' ? (
+      <Panel className="rounded-[16px]">
+        <PanelContent className="space-y-3 px-5 py-4">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_auto_auto] lg:items-end">
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold">Schedule name</label>
+              <Input
+                value={scheduleName}
+                onChange={(event) => setScheduleName(event.target.value)}
+                placeholder="Regular optimizer scan"
+                className="h-10"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold">Cadence</label>
+              <Select
+                value={scheduleCadenceKind}
+                onChange={(event) => setScheduleCadenceKind(event.target.value as ScheduleCadenceKind)}
+                className="h-10 min-w-[180px]"
+              >
+                <option value="interval">Every interval</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </Select>
+            </div>
+
+            <div className="flex h-10 items-center justify-end">
+              <Checkbox
+                checked={scheduleEnabled}
+                onChange={setScheduleEnabled}
+                label="Enabled"
+                className="items-center"
+                labelClassName="text-sm font-medium leading-none"
+              />
+            </div>
+          </div>
+
+          {scheduleCadenceKind === 'interval' ? (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)] lg:items-end">
+              <div className="space-y-2">
+                <label className="block text-sm font-semibold">Every (minutes)</label>
+                {renderSpinEdit(
+                  scheduleIntervalMinutes,
+                  (next) => setScheduleIntervalMinutes(Math.max(5, Math.trunc(next))),
+                  {
+                    min: 5,
+                    step: 5,
+                    fallbackValue: 240,
+                    className: 'w-full',
+                  }
+                )}
+              </div>
+              <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 text-xs text-muted-foreground">
+                Uses timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)] lg:items-end">
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold">At time</label>
+                  <Input
+                    type="time"
+                    value={scheduleTimeOfDay}
+                    onChange={(event) => setScheduleTimeOfDay(event.target.value)}
+                    className="h-10"
+                  />
+                </div>
+                <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 text-xs text-muted-foreground">
+                  Triggers in timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
+                </div>
+              </div>
+
+              {scheduleCadenceKind === 'weekly' ? (
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold">Weekdays</label>
+                  <div className="flex flex-wrap gap-2">
+                    {SCHEDULE_WEEKDAYS.map((weekday) => (
+                      <OptionChipButton
+                        key={weekday.value}
+                        active={scheduleWeekdays.includes(weekday.value)}
+                        onClick={() => toggleScheduleWeekday(weekday.value)}
+                      >
+                        {weekday.label}
+                      </OptionChipButton>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </PanelContent>
+      </Panel>
+    ) : null
+
   const runActionPanel = (
     <div className="flex flex-wrap items-center gap-3">
-      {runStatus && (
+      {optimizerMode === 'manual' && runStatus && (
         <div className="rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3 py-2 text-xs text-muted-foreground">
           Status: <span className="font-medium text-foreground">{runStatus}</span>
         </div>
       )}
       <Button
-        onClick={handleRun}
-        disabled={isRunning || !selectedStrategy || isRunBlockedByPreflight}
+        onClick={optimizerMode === 'schedule' ? handleSaveSchedule : handleRun}
+        disabled={
+          optimizerMode === 'schedule'
+            ? isSavingSchedule || !selectedStrategy || isRunBlockedByPreflight
+            : isRunning || !selectedStrategy || isRunBlockedByPreflight
+        }
         variant="primary"
         size="md"
         className="min-h-[44px] flex-1 shadow-[0_10px_22px_hsl(var(--shadow)/0.2)] hover:translate-y-0 hover:brightness-100"
       >
         <Zap size={16} />
-        {isRunning ? 'Queued...' : 'Run Optimization'}
+        {optimizerMode === 'schedule'
+          ? isSavingSchedule
+            ? 'Saving...'
+            : editingScheduleId
+              ? 'Update Schedule'
+              : 'Save Schedule'
+          : isRunning
+            ? 'Queued...'
+            : 'Run Optimization'}
       </Button>
-      {isRunning && <Button onClick={handleCancel} variant="outline" size="md">Cancel</Button>}
+      {optimizerMode === 'manual' && isRunning && <Button onClick={handleCancel} variant="outline" size="md">Cancel</Button>}
     </div>
   )
 
@@ -437,7 +581,9 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
       <div className="rounded-[16px] border border-border/80 bg-[hsl(var(--panel-bg)/0.98)] shadow-[0_-10px_20px_hsl(var(--shadow)/0.1)]">
         <div className="space-y-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="text-muted-foreground">Estimated workload</span>
+            <span className="text-muted-foreground">
+              {optimizerMode === 'schedule' ? 'Scheduled workload' : 'Estimated workload'}
+            </span>
             <span className="text-lg font-semibold text-foreground">
               {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
             </span>
@@ -456,9 +602,9 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
             </div>
           ) : null}
           {preflightNotice}
-          {(error || runError) && (
+          {((optimizerMode === 'schedule' ? scheduleError : error || runError)) && (
             <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.15)] p-3 text-sm text-[hsl(var(--tv-red))]">
-              {error ?? runError}
+              {optimizerMode === 'schedule' ? scheduleError : error ?? runError}
             </div>
           )}
           {compactSummaryStrip}
@@ -552,10 +698,16 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6" onClick={onClose}>
         <div className="w-[min(1100px,96vw)] max-h-[92vh]" onClick={(event) => event.stopPropagation()}>
-          <Panel className="flex max-h-[92vh] flex-col overflow-hidden">
+            <Panel className="flex max-h-[92vh] flex-col overflow-hidden">
             <PanelHeader className="border-b border-border/70 px-5 py-4">
               <div className="min-w-0">
-                <PanelTitle>New Optimizer Run</PanelTitle>
+                <PanelTitle>
+                  {optimizerMode === 'schedule'
+                    ? editingScheduleId
+                      ? 'Edit Optimizer Schedule'
+                      : 'New Optimizer Schedule'
+                    : 'New Optimizer Run'}
+                </PanelTitle>
               </div>
               <button
                 type="button"
@@ -568,6 +720,27 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
             </PanelHeader>
             <PanelContent className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 pb-4">
               <div className="shrink-0 space-y-4">
+                <Panel className="rounded-[16px]">
+                  <PanelContent className="px-5 py-4">
+                    <div className="inline-flex rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.36)] p-1">
+                      <OptionChipButton
+                        active={optimizerMode === 'manual'}
+                        onClick={() => setOptimizerMode('manual')}
+                        className="min-w-[140px] rounded-[10px]"
+                      >
+                        Manual run
+                      </OptionChipButton>
+                      <OptionChipButton
+                        active={optimizerMode === 'schedule'}
+                        onClick={() => setOptimizerMode('schedule')}
+                        className="min-w-[160px] rounded-[10px]"
+                      >
+                        Flexible scheduler
+                      </OptionChipButton>
+                    </div>
+                  </PanelContent>
+                </Panel>
+
                 <Panel className="rounded-[16px]">
                   <PanelContent className="space-y-2 px-5 py-4">
                     <div className="text-sm font-semibold">Strategy source</div>
@@ -606,6 +779,8 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                     </div>
                   </PanelContent>
                 </Panel>
+
+                {schedulerControlsPanel}
 
                 {executionControlsPanel}
 

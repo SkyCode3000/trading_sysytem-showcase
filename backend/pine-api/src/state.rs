@@ -29,6 +29,7 @@ use crate::config::{
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
+use crate::handlers::process_due_optimizer_schedules;
 use crate::optimizer_queue::OptimizerQueue;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::passwords::PasswordService;
@@ -37,6 +38,7 @@ use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
+use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
 use crate::repositories::user_repo::UserRepository;
@@ -177,6 +179,8 @@ struct AppStateInner {
     strategy_repo: StrategyRepository,
     /// Optimizer parameter-grid preset repository
     optimizer_grid_preset_repo: OptimizerGridPresetRepository,
+    /// Optimizer schedule repository
+    optimizer_schedule_repo: OptimizerScheduleRepository,
     /// Compiled IR repository
     compiled_ir_repo: CompiledIrRepository,
     /// Bot manager
@@ -211,6 +215,7 @@ impl AppState {
         let pool = db.pool().clone();
         let strategy_repo = StrategyRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
+        let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
         let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
         let user_repo = UserRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
@@ -260,6 +265,7 @@ impl AppState {
                 db,
                 strategy_repo,
                 optimizer_grid_preset_repo,
+                optimizer_schedule_repo,
                 compiled_ir_repo,
                 bot_manager: BotManager::default(),
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
@@ -274,6 +280,7 @@ impl AppState {
         };
 
         state.optimizer_queue().start(state.clone(), optimizer_rx);
+        start_optimizer_scheduler_loop(state.clone());
 
         if config.cache.cleanup_interval_secs > 0 {
             let cache = cache.clone();
@@ -594,6 +601,11 @@ impl AppState {
         &self.inner.optimizer_grid_preset_repo
     }
 
+    /// Optimizer schedule repository
+    pub fn optimizer_schedule_repo(&self) -> &OptimizerScheduleRepository {
+        &self.inner.optimizer_schedule_repo
+    }
+
     /// Compiled IR repository
     pub fn compiled_ir_repo(&self) -> &CompiledIrRepository {
         &self.inner.compiled_ir_repo
@@ -784,6 +796,17 @@ fn decrement_counter(counter: &AtomicUsize) {
             Err(updated) => current = updated,
         }
     }
+}
+
+fn start_optimizer_scheduler_loop(state: AppState) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(15));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            process_due_optimizer_schedules(&state).await;
+        }
+    });
 }
 
 fn next_tick_backoff(current: Duration, err: &DataError) -> Duration {

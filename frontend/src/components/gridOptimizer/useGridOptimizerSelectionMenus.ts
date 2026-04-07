@@ -1,6 +1,6 @@
 import type { MutableRefObject, SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
-import type { GridOptimizeRequest, OptimizerExecutionMode } from '../../lib/api'
+import type { GridOptimizeRequest, OptimizerExecutionMode, OptimizerSchedule } from '../../lib/api'
 import {
   loadSymbols,
   loadTimeframes,
@@ -18,6 +18,9 @@ type StrategyOption = {
   name: string
   code: string
 }
+
+type OptimizerMode = 'manual' | 'schedule'
+type ScheduleCadenceKind = 'interval' | 'daily' | 'weekly'
 
 const createMenuPosition = (
   trigger: HTMLButtonElement | null,
@@ -66,6 +69,17 @@ export default function useGridOptimizerSelectionMenus({
   const [rangeTo, setRangeTo] = useState<string>('')
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null)
   const [isRunModalOpen, setIsRunModalOpen] = useState(false)
+  const [optimizerMode, setOptimizerMode] = useState<OptimizerMode>('manual')
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null)
+  const [scheduleName, setScheduleName] = useState('')
+  const [scheduleEnabled, setScheduleEnabled] = useState(true)
+  const [scheduleTimezone, setScheduleTimezone] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  )
+  const [scheduleCadenceKind, setScheduleCadenceKind] = useState<ScheduleCadenceKind>('interval')
+  const [scheduleIntervalMinutes, setScheduleIntervalMinutes] = useState(240)
+  const [scheduleTimeOfDay, setScheduleTimeOfDay] = useState('09:00')
+  const [scheduleWeekdays, setScheduleWeekdays] = useState<number[]>([1, 2, 3, 4, 5])
 
   const [strategyMenuOpen, setStrategyMenuOpen] = useState(false)
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
@@ -247,6 +261,47 @@ export default function useGridOptimizerSelectionMenus({
     setShowSymbolModal(false)
   }, [normalizeExecMode, selectedStrategyId])
 
+  const resetScheduleDraft = useCallback((mode: OptimizerMode = 'manual') => {
+    setOptimizerMode(mode)
+    setEditingScheduleId(null)
+    setScheduleName(selectedStrategy?.name ? `${selectedStrategy.name} schedule` : 'Optimizer schedule')
+    setScheduleEnabled(true)
+    setScheduleTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+    setScheduleCadenceKind('interval')
+    setScheduleIntervalMinutes(240)
+    setScheduleTimeOfDay('09:00')
+    setScheduleWeekdays([1, 2, 3, 4, 5])
+  }, [selectedStrategy])
+
+  const applyScheduleDraft = useCallback((schedule: OptimizerSchedule) => {
+    setOptimizerMode('schedule')
+    setEditingScheduleId(schedule.id)
+    setScheduleName(schedule.name)
+    setScheduleEnabled(schedule.enabled)
+    setScheduleTimezone(schedule.timezone || 'UTC')
+    if (schedule.cadence.type === 'interval') {
+      setScheduleCadenceKind('interval')
+      setScheduleIntervalMinutes(schedule.cadence.every_minutes)
+    } else if (schedule.cadence.type === 'daily') {
+      setScheduleCadenceKind('daily')
+      setScheduleTimeOfDay(
+        `${String(schedule.cadence.hour).padStart(2, '0')}:${String(schedule.cadence.minute).padStart(2, '0')}`
+      )
+    } else {
+      setScheduleCadenceKind('weekly')
+      setScheduleWeekdays(schedule.cadence.weekdays)
+      setScheduleTimeOfDay(
+        `${String(schedule.cadence.hour).padStart(2, '0')}:${String(schedule.cadence.minute).padStart(2, '0')}`
+      )
+    }
+  }, [])
+
+  const toggleScheduleWeekday = useCallback((weekday: number) => {
+    setScheduleWeekdays((prev) =>
+      prev.includes(weekday) ? prev.filter((value) => value !== weekday) : [...prev, weekday].sort((lhs, rhs) => lhs - rhs)
+    )
+  }, [])
+
   return {
     availableSymbols,
     availableTimeframes,
@@ -272,6 +327,24 @@ export default function useGridOptimizerSelectionMenus({
     setRangeFrom,
     rangeTo,
     setRangeTo,
+    optimizerMode,
+    setOptimizerMode,
+    editingScheduleId,
+    setEditingScheduleId,
+    scheduleName,
+    setScheduleName,
+    scheduleEnabled,
+    setScheduleEnabled,
+    scheduleTimezone,
+    setScheduleTimezone,
+    scheduleCadenceKind,
+    setScheduleCadenceKind,
+    scheduleIntervalMinutes,
+    setScheduleIntervalMinutes,
+    scheduleTimeOfDay,
+    setScheduleTimeOfDay,
+    scheduleWeekdays,
+    setScheduleWeekdays,
     selectedStrategyId,
     setSelectedStrategyId,
     isRunModalOpen,
@@ -283,6 +356,9 @@ export default function useGridOptimizerSelectionMenus({
     handleClearSymbols,
     toggleTimeframe,
     applyRunDraft,
+    resetScheduleDraft,
+    applyScheduleDraft,
+    toggleScheduleWeekday,
     strategyMenuOpen,
     setStrategyMenuOpen,
     strategyMenuStyle,
