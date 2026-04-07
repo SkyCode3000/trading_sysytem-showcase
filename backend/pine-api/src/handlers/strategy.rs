@@ -442,8 +442,8 @@ fn spawn_strategy_compile_task(
         }
 
         let program = compiled.program.clone();
-        let export_result = tokio::task::spawn_blocking(
-            move || -> Result<NativeCudaExportSummary, String> {
+        let export_result =
+            tokio::task::spawn_blocking(move || -> Result<NativeCudaExportSummary, String> {
                 let dir = strategy_artifacts_dir(strategy_id, version);
                 std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
                 let mut summary = NativeCudaExportSummary {
@@ -517,11 +517,10 @@ fn spawn_strategy_compile_task(
                 }
 
                 Ok(summary)
-            },
-        )
-        .await
-        .map_err(|err| err.to_string())
-        .and_then(|result| result);
+            })
+            .await
+            .map_err(|err| err.to_string())
+            .and_then(|result| result);
 
         match export_result {
             Ok(summary) => {

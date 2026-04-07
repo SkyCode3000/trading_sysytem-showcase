@@ -30,14 +30,42 @@ pub struct NotificationsResponse {
     pub unread_count: i64,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct UpdateNotificationSettingsRequest {
+#[derive(Debug, Deserialize, Default)]
+pub struct UpdateNotificationChannelsRequest {
     pub in_app_enabled: Option<bool>,
     pub telegram_enabled: Option<bool>,
     pub telegram_chat_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct UpdateNotificationGroupsRequest {
     pub strategy_compile_enabled: Option<bool>,
     pub optimizer_enabled: Option<bool>,
     pub bot_status_enabled: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct UpdateNotificationEventsRequest {
+    pub strategy_compile_queued_enabled: Option<bool>,
+    pub strategy_compile_started_enabled: Option<bool>,
+    pub strategy_compile_completed_enabled: Option<bool>,
+    pub strategy_compile_failed_enabled: Option<bool>,
+    pub optimizer_queued_enabled: Option<bool>,
+    pub optimizer_started_enabled: Option<bool>,
+    pub optimizer_canceling_enabled: Option<bool>,
+    pub optimizer_completed_enabled: Option<bool>,
+    pub optimizer_failed_enabled: Option<bool>,
+    pub optimizer_canceled_enabled: Option<bool>,
+    pub bot_running_enabled: Option<bool>,
+    pub bot_stopped_enabled: Option<bool>,
+    pub bot_error_enabled: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct UpdateNotificationSettingsRequest {
+    pub channels: Option<UpdateNotificationChannelsRequest>,
+    pub groups: Option<UpdateNotificationGroupsRequest>,
+    pub events: Option<UpdateNotificationEventsRequest>,
 }
 
 #[derive(Debug, Serialize)]
@@ -79,10 +107,15 @@ pub async fn get_notification_settings(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<NotificationSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let (preferences, _) = load_preferences(&state, auth.id).await?;
+    let (preferences, settings) = load_preferences(&state, auth.id).await?;
     Ok(Json(NotificationSettingsResponse::from_preferences(
         preferences,
-        state.notification_service().telegram_available(),
+        state
+            .notification_service()
+            .telegram_available_for_settings(&settings),
+        state
+            .notification_service()
+            .telegram_source_for_settings(&settings),
     )))
 }
 
@@ -93,34 +126,81 @@ pub async fn update_notification_settings(
 ) -> Result<Json<NotificationSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
     let (mut preferences, current_settings) = load_preferences(&state, auth.id).await?;
 
-    if let Some(value) = req.in_app_enabled {
-        preferences.in_app_enabled = value;
+    if let Some(channels) = req.channels {
+        if let Some(value) = channels.in_app_enabled {
+            preferences.in_app_enabled = value;
+        }
+        if let Some(value) = channels.telegram_enabled {
+            preferences.telegram_enabled = value;
+        }
+        if let Some(value) = channels.telegram_chat_id {
+            let trimmed = value.trim();
+            preferences.telegram_chat_id = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            };
+        }
     }
-    if let Some(value) = req.telegram_enabled {
-        preferences.telegram_enabled = value;
+
+    if let Some(groups) = req.groups {
+        if let Some(value) = groups.strategy_compile_enabled {
+            preferences.strategy_compile_enabled = value;
+        }
+        if let Some(value) = groups.optimizer_enabled {
+            preferences.optimizer_enabled = value;
+        }
+        if let Some(value) = groups.bot_status_enabled {
+            preferences.bot_status_enabled = value;
+        }
     }
-    if let Some(value) = req.telegram_chat_id {
-        let trimmed = value.trim();
-        preferences.telegram_chat_id = if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed.to_string())
-        };
-    }
-    if let Some(value) = req.strategy_compile_enabled {
-        preferences.strategy_compile_enabled = value;
-    }
-    if let Some(value) = req.optimizer_enabled {
-        preferences.optimizer_enabled = value;
-    }
-    if let Some(value) = req.bot_status_enabled {
-        preferences.bot_status_enabled = value;
+
+    if let Some(events) = req.events {
+        if let Some(value) = events.strategy_compile_queued_enabled {
+            preferences.strategy_compile_queued_enabled = value;
+        }
+        if let Some(value) = events.strategy_compile_started_enabled {
+            preferences.strategy_compile_started_enabled = value;
+        }
+        if let Some(value) = events.strategy_compile_completed_enabled {
+            preferences.strategy_compile_completed_enabled = value;
+        }
+        if let Some(value) = events.strategy_compile_failed_enabled {
+            preferences.strategy_compile_failed_enabled = value;
+        }
+        if let Some(value) = events.optimizer_queued_enabled {
+            preferences.optimizer_queued_enabled = value;
+        }
+        if let Some(value) = events.optimizer_started_enabled {
+            preferences.optimizer_started_enabled = value;
+        }
+        if let Some(value) = events.optimizer_canceling_enabled {
+            preferences.optimizer_canceling_enabled = value;
+        }
+        if let Some(value) = events.optimizer_completed_enabled {
+            preferences.optimizer_completed_enabled = value;
+        }
+        if let Some(value) = events.optimizer_failed_enabled {
+            preferences.optimizer_failed_enabled = value;
+        }
+        if let Some(value) = events.optimizer_canceled_enabled {
+            preferences.optimizer_canceled_enabled = value;
+        }
+        if let Some(value) = events.bot_running_enabled {
+            preferences.bot_running_enabled = value;
+        }
+        if let Some(value) = events.bot_stopped_enabled {
+            preferences.bot_stopped_enabled = value;
+        }
+        if let Some(value) = events.bot_error_enabled {
+            preferences.bot_error_enabled = value;
+        }
     }
 
     let merged = merge_notification_preferences(&current_settings, &preferences);
     let user_repo = UserRepository::new(state.db().pool().clone());
     user_repo
-        .update_profile(auth.id, None, None, None, None, Some(merged))
+        .update_profile(auth.id, None, None, None, None, Some(merged.clone()))
         .await
         .map_err(|err| error_response(ApiError::internal(err.to_string())))?
         .ok_or_else(|| {
@@ -134,7 +214,12 @@ pub async fn update_notification_settings(
 
     Ok(Json(NotificationSettingsResponse::from_preferences(
         preferences,
-        state.notification_service().telegram_available(),
+        state
+            .notification_service()
+            .telegram_available_for_settings(&merged),
+        state
+            .notification_service()
+            .telegram_source_for_settings(&merged),
     )))
 }
 
@@ -186,7 +271,7 @@ pub async fn send_test_telegram_notification(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<TelegramTestResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let (preferences, _) = load_preferences(&state, auth.id).await?;
+    let (preferences, settings) = load_preferences(&state, auth.id).await?;
     let chat_id = preferences.telegram_chat_id.ok_or_else(|| {
         error_response_with_code(
             StatusCode::BAD_REQUEST,
@@ -198,7 +283,7 @@ pub async fn send_test_telegram_notification(
 
     state
         .notification_service()
-        .send_test_telegram(&chat_id, auth.id)
+        .send_test_telegram(&settings, &chat_id, auth.id)
         .await
         .map_err(|message| {
             error_response_with_code(

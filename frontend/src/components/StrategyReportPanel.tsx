@@ -548,28 +548,30 @@ export default function StrategyReportPanel() {
           <div className="relative shrink-0 lg:justify-self-end" ref={rangeMenuRef}>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {runStatusText ? (
-                <div className="inline-flex h-9 max-w-[240px] shrink-0 items-center gap-2 rounded-full border border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--primary)/0.08)] px-3 text-[11px] font-medium text-[hsl(var(--primary))]">
+                <div className="inline-flex h-8 max-w-[190px] shrink-0 items-center gap-1.5 rounded-full border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.56)] px-2.5 text-[10px] font-medium text-[hsl(var(--primary)/0.9)]">
                   <RefreshCw size={11} className="shrink-0 animate-spin" />
-                  <span className="truncate">{runStatusText.label}</span>
-                  <span className="truncate text-[10px] text-current/70">{runStatusText.meta}</span>
+                  <span className="shrink-0 uppercase tracking-[0.08em] text-current/75">Backtest</span>
+                  <span className="truncate text-[10px] text-current/72">{runStatusText.meta}</span>
                 </div>
               ) : null}
               {reportRunStatusText ? (
                 <div
                   className={cn(
-                    'inline-flex h-9 max-w-[260px] shrink-0 items-center gap-2 rounded-full border px-3 text-[11px] font-medium',
+                    'inline-flex h-8 max-w-[220px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-medium',
                     reportRunStatusText.tone === 'running'
-                      ? 'border-[hsl(var(--tv-blue)/0.28)] bg-[hsl(var(--tv-blue)/0.08)] text-[hsl(var(--tv-blue))]'
+                      ? 'border-[hsl(var(--tv-blue)/0.18)] bg-[hsl(var(--surface-soft)/0.56)] text-[hsl(var(--tv-blue)/0.9)]'
                       : reportRunStatusText.tone === 'error'
-                        ? 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.09)] text-[hsl(var(--tv-red))]'
-                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.5)] text-foreground'
+                        ? 'border-[hsl(var(--tv-red)/0.2)] bg-[hsl(var(--surface-soft)/0.56)] text-[hsl(var(--tv-red)/0.92)]'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.56)] text-foreground'
                   )}
                 >
                   {reportRunStatusText.tone === 'running' ? (
                     <RefreshCw size={11} className="shrink-0 animate-spin" />
                   ) : null}
-                  <span className="truncate">{reportRunStatusText.label}</span>
-                  <span className="truncate text-[10px] text-current/70">{reportRunStatusText.meta}</span>
+                  <span className="shrink-0 uppercase tracking-[0.08em] text-current/75">
+                    {reportRunStatusText.tone === 'error' ? 'Error' : reportRunStatusText.tone === 'ok' ? 'Ready' : 'Report'}
+                  </span>
+                  <span className="truncate text-[10px] text-current/72">{reportRunStatusText.meta}</span>
                 </div>
               ) : null}
               <button

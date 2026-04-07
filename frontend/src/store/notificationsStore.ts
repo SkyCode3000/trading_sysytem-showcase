@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import { api, type NotificationSettingsResponse, type UserNotification } from '../lib/api'
+import {
+  api,
+  type NotificationSettingsResponse,
+  type NotificationSettingsUpdateRequest,
+  type UserNotification,
+} from '../lib/api'
 
 type NotificationsState = {
   notifications: UserNotification[]
@@ -17,14 +22,7 @@ type NotificationsState = {
   markRead: (id: string) => Promise<void>
   markAllRead: () => Promise<void>
   saveSettings: (
-    patch: Partial<{
-      in_app_enabled: boolean
-      telegram_enabled: boolean
-      telegram_chat_id: string | null
-      strategy_compile_enabled: boolean
-      optimizer_enabled: boolean
-      bot_status_enabled: boolean
-    }>
+    patch: NotificationSettingsUpdateRequest
   ) => Promise<NotificationSettingsResponse | null>
   sendTestTelegram: () => Promise<boolean>
 }

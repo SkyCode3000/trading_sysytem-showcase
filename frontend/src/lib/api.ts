@@ -403,14 +403,57 @@ export interface NotificationsResponse {
   unread_count: number
 }
 
-export interface NotificationSettingsResponse {
+export interface NotificationChannelSettings {
   in_app_enabled: boolean
   telegram_enabled: boolean
   telegram_chat_id?: string | null
   telegram_available: boolean
+  telegram_source: 'personal_bot' | 'workspace_default' | 'not_configured' | string
+}
+
+export interface NotificationGroupSettings {
   strategy_compile_enabled: boolean
   optimizer_enabled: boolean
   bot_status_enabled: boolean
+}
+
+export interface NotificationEventSettings {
+  strategy_compile_queued_enabled: boolean
+  strategy_compile_started_enabled: boolean
+  strategy_compile_completed_enabled: boolean
+  strategy_compile_failed_enabled: boolean
+  optimizer_queued_enabled: boolean
+  optimizer_started_enabled: boolean
+  optimizer_canceling_enabled: boolean
+  optimizer_completed_enabled: boolean
+  optimizer_failed_enabled: boolean
+  optimizer_canceled_enabled: boolean
+  bot_running_enabled: boolean
+  bot_stopped_enabled: boolean
+  bot_error_enabled: boolean
+}
+
+export interface NotificationSettingsResponse {
+  channels: NotificationChannelSettings
+  groups: NotificationGroupSettings
+  events: NotificationEventSettings
+}
+
+export interface NotificationSettingsUpdateRequest {
+  channels?: Partial<{
+    in_app_enabled: boolean
+    telegram_enabled: boolean
+    telegram_chat_id: string | null
+  }>
+  groups?: Partial<NotificationGroupSettings>
+  events?: Partial<NotificationEventSettings>
+}
+
+export interface TelegramSettingsResponse {
+  bot_token?: string | null
+  personal_bot_configured: boolean
+  default_bot_available: boolean
+  delivery_available: boolean
 }
 
 export interface InputSchema {
@@ -1028,14 +1071,9 @@ export const api = {
     return res.data
   },
 
-  async updateNotificationSettings(payload: {
-    in_app_enabled?: boolean
-    telegram_enabled?: boolean
-    telegram_chat_id?: string | null
-    strategy_compile_enabled?: boolean
-    optimizer_enabled?: boolean
-    bot_status_enabled?: boolean
-  }): Promise<NotificationSettingsResponse> {
+  async updateNotificationSettings(
+    payload: NotificationSettingsUpdateRequest
+  ): Promise<NotificationSettingsResponse> {
     const res = await client.put<NotificationSettingsResponse>(
       '/v1/notifications/settings',
       payload
@@ -1055,6 +1093,18 @@ export const api = {
 
   async sendTestTelegramNotification(): Promise<{ delivered: boolean }> {
     const res = await client.post<{ delivered: boolean }>('/v1/notifications/test-telegram')
+    return res.data
+  },
+
+  async getTelegramSettings(): Promise<TelegramSettingsResponse> {
+    const res = await client.get<TelegramSettingsResponse>('/v1/telegram/settings')
+    return res.data
+  },
+
+  async updateTelegramSettings(payload: {
+    bot_token?: string
+  }): Promise<TelegramSettingsResponse> {
+    const res = await client.put<TelegramSettingsResponse>('/v1/telegram/settings', payload)
     return res.data
   },
 

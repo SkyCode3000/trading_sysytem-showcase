@@ -31,6 +31,7 @@ mod realtime;
 mod render;
 mod sandbox;
 mod strategy;
+mod telegram;
 mod ws;
 mod ws_gateway;
 
@@ -58,4 +59,5 @@ pub use realtime::*;
 pub use render::*;
 pub use sandbox::*;
 pub use strategy::*;
+pub use telegram::*;
 pub use ws_gateway::*;

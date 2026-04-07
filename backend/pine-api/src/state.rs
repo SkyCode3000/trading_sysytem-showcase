@@ -29,8 +29,8 @@ use crate::config::{
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
-use crate::notification_service::NotificationService;
 use crate::handlers::process_due_optimizer_schedules;
+use crate::notification_service::NotificationService;
 use crate::optimizer_queue::OptimizerQueue;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::passwords::PasswordService;

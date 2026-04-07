@@ -16,6 +16,7 @@ use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
+use crate::telegram_settings::parse_telegram_settings;
 
 const TELEGRAM_TIMEOUT_SECS: u64 = 10;
 
@@ -35,6 +36,32 @@ struct NotificationDraft {
     source_id: Option<String>,
     dedupe_key: Option<String>,
     payload: Value,
+}
+
+struct CompileNotificationContext<'a> {
+    strategy_id: &'a str,
+    strategy_name: &'a str,
+    version: i32,
+    job_id: &'a str,
+    status: &'a str,
+    message: Option<&'a str>,
+    error: Option<&'a str>,
+    artifact_count: usize,
+    cuda_ready: bool,
+    cuda_fast_ready: bool,
+}
+
+struct OptimizerNotificationContext<'a> {
+    run_id: &'a str,
+    trigger_source: Option<&'a str>,
+    schedule_id: Option<&'a str>,
+    status: &'a str,
+    queue_position: Option<i64>,
+    execution_time_ms: Option<i64>,
+    processed_configs: Option<i64>,
+    total_configs: Option<i64>,
+    message: Option<&'a str>,
+    error: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,10 +91,28 @@ impl NotificationService {
             .unwrap_or(false)
     }
 
+    pub fn telegram_available_for_settings(&self, settings: &Value) -> bool {
+        self.resolve_telegram_bot_token(settings).is_some()
+    }
+
+    pub fn telegram_source_for_settings(&self, settings: &Value) -> String {
+        let telegram = parse_telegram_settings(settings);
+        if telegram.bot_token.is_some() {
+            "personal_bot".to_string()
+        } else if self.telegram_available() {
+            "workspace_default".to_string()
+        } else {
+            "not_configured".to_string()
+        }
+    }
+
     pub fn should_process(&self, event: &AppEvent) -> bool {
         match &event.payload {
             AppEventPayload::StrategyCompileUpdate { status, .. } => {
-                matches!(status.as_str(), "completed" | "failed")
+                matches!(
+                    status.as_str(),
+                    "queued" | "running" | "completed" | "failed"
+                )
             }
             AppEventPayload::OptimizerUpdate {
                 status,
@@ -78,7 +123,7 @@ impl NotificationService {
             } => match status.as_str() {
                 "queued" => schedule_id.is_some() || queue_position.unwrap_or_default() > 1,
                 "running" => started_at.is_some(),
-                "completed" | "failed" | "canceled" => true,
+                "canceling" | "completed" | "failed" | "canceled" => true,
                 _ => false,
             },
             AppEventPayload::BotUpdate { status, .. } => {
@@ -100,6 +145,7 @@ impl NotificationService {
 
     pub async fn send_test_telegram(
         &self,
+        settings: &Value,
         chat_id: &str,
         user_id: Uuid,
     ) -> Result<(), String> {
@@ -107,7 +153,9 @@ impl NotificationService {
             "Pine Terminal test notification\nUser: {user_id}\nTime: {}",
             chrono::Utc::now().to_rfc3339()
         );
-        self.send_telegram_message(chat_id, &message).await
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        self.send_telegram_message(bot_token.as_deref(), chat_id, &message)
+            .await
     }
 
     async fn process_app_event(&self, state: AppState, event: AppEvent) {
@@ -117,6 +165,7 @@ impl NotificationService {
             _ => return,
         };
         let preferences = parse_notification_preferences(&profile.settings);
+        let telegram_bot_token = self.resolve_telegram_bot_token(&profile.settings);
         if !preferences.in_app_enabled && !preferences.telegram_enabled {
             return;
         }
@@ -136,16 +185,18 @@ impl NotificationService {
                 ..
             } => self.build_compile_draft(
                 &preferences,
-                strategy_id,
-                strategy_name,
-                *version,
-                job_id,
-                status,
-                message.as_deref(),
-                error.as_deref(),
-                artifacts.len(),
-                *cuda_ready,
-                *cuda_fast_ready,
+                CompileNotificationContext {
+                    strategy_id,
+                    strategy_name,
+                    version: *version,
+                    job_id,
+                    status,
+                    message: message.as_deref(),
+                    error: error.as_deref(),
+                    artifact_count: artifacts.len(),
+                    cuda_ready: *cuda_ready,
+                    cuda_fast_ready: *cuda_fast_ready,
+                },
             ),
             AppEventPayload::OptimizerUpdate {
                 run_id,
@@ -161,16 +212,18 @@ impl NotificationService {
                 ..
             } => self.build_optimizer_draft(
                 &preferences,
-                run_id,
-                trigger_source.as_deref(),
-                schedule_id.as_deref(),
-                status,
-                *queue_position,
-                *execution_time_ms,
-                *processed_configs,
-                *total_configs,
-                message.as_deref(),
-                error.as_deref(),
+                OptimizerNotificationContext {
+                    run_id,
+                    trigger_source: trigger_source.as_deref(),
+                    schedule_id: schedule_id.as_deref(),
+                    status,
+                    queue_position: *queue_position,
+                    execution_time_ms: *execution_time_ms,
+                    processed_configs: *processed_configs,
+                    total_configs: *total_configs,
+                    message: message.as_deref(),
+                    error: error.as_deref(),
+                },
             ),
             AppEventPayload::BotUpdate {
                 bot_id,
@@ -178,7 +231,10 @@ impl NotificationService {
                 stats,
                 ..
             } => {
-                if !self.should_emit_bot_status(event.user_id, bot_id, status).await {
+                if !self
+                    .should_emit_bot_status(event.user_id, bot_id, status)
+                    .await
+                {
                     return;
                 }
                 self.build_bot_draft(&state, &preferences, bot_id, status, stats)
@@ -219,17 +275,21 @@ impl NotificationService {
         if preferences.telegram_enabled {
             if let Some(chat_id) = preferences.telegram_chat_id.as_deref() {
                 let text = format!("{}\n{}", draft.title, draft.message);
-                let _ = self.send_telegram_message(chat_id, &text).await;
+                let _ = self
+                    .send_telegram_message(telegram_bot_token.as_deref(), chat_id, &text)
+                    .await;
             }
         }
     }
 
-    async fn should_emit_bot_status(
-        &self,
-        user_id: Uuid,
-        bot_id: &str,
-        status: &str,
-    ) -> bool {
+    fn resolve_telegram_bot_token(&self, settings: &Value) -> Option<String> {
+        parse_telegram_settings(settings)
+            .bot_token
+            .or_else(|| self.telegram.bot_token.clone())
+            .filter(|value| !value.trim().is_empty())
+    }
+
+    async fn should_emit_bot_status(&self, user_id: Uuid, bot_id: &str, status: &str) -> bool {
         let key = format!("{user_id}:{bot_id}");
         let mut cache = self.bot_status_cache.lock().await;
         match cache.get(&key) {
@@ -244,24 +304,64 @@ impl NotificationService {
     fn build_compile_draft(
         &self,
         preferences: &NotificationPreferences,
-        strategy_id: &str,
-        strategy_name: &str,
-        version: i32,
-        job_id: &str,
-        status: &str,
-        message: Option<&str>,
-        error: Option<&str>,
-        artifact_count: usize,
-        cuda_ready: bool,
-        cuda_fast_ready: bool,
+        ctx: CompileNotificationContext<'_>,
     ) -> Option<NotificationDraft> {
         if !preferences.strategy_compile_enabled {
             return None;
         }
 
-        match status {
+        match ctx.status {
+            "queued" => {
+                if !preferences.strategy_compile_queued_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "strategy_compile",
+                    severity: "info",
+                    title: format!("Compile queued: {}", ctx.strategy_name),
+                    message: ctx.message.map(str::to_string).unwrap_or_else(|| {
+                        "Saved strategy was queued for background compilation.".to_string()
+                    }),
+                    source_kind: Some("strategy".to_string()),
+                    source_id: Some(ctx.strategy_id.to_string()),
+                    dedupe_key: Some(format!("compile:{}:queued", ctx.job_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "strategy_id": ctx.strategy_id,
+                        "strategy_name": ctx.strategy_name,
+                        "version": ctx.version,
+                        "job_id": ctx.job_id,
+                    }),
+                })
+            }
+            "running" => {
+                if !preferences.strategy_compile_started_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "strategy_compile",
+                    severity: "info",
+                    title: format!("Compile started: {}", ctx.strategy_name),
+                    message: ctx.message.map(str::to_string).unwrap_or_else(|| {
+                        "Background compilation pipeline is now running.".to_string()
+                    }),
+                    source_kind: Some("strategy".to_string()),
+                    source_id: Some(ctx.strategy_id.to_string()),
+                    dedupe_key: Some(format!("compile:{}:running", ctx.job_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "strategy_id": ctx.strategy_id,
+                        "strategy_name": ctx.strategy_name,
+                        "version": ctx.version,
+                        "job_id": ctx.job_id,
+                    }),
+                })
+            }
             "completed" => {
-                let backend_summary = match (cuda_ready, cuda_fast_ready) {
+                if !preferences.strategy_compile_completed_enabled {
+                    return None;
+                }
+                let backend_summary = match (ctx.cuda_ready, ctx.cuda_fast_ready) {
                     (true, true) => "CUDA exact and fast artifacts are ready.",
                     (true, false) => "CUDA exact artifacts are ready.",
                     (false, true) => "CUDA fast artifacts are ready.",
@@ -270,43 +370,53 @@ impl NotificationService {
                 Some(NotificationDraft {
                     category: "strategy_compile",
                     severity: "success",
-                    title: format!("Compiled: {strategy_name}"),
+                    title: format!("Compiled: {}", ctx.strategy_name),
                     message: format!(
-                        "Version {version} finished successfully. {artifact_count} artifact(s) generated. {backend_summary}"
+                        "Version {} finished successfully. {} artifact(s) generated. {backend_summary}",
+                        ctx.version,
+                        ctx.artifact_count
                     ),
                     source_kind: Some("strategy".to_string()),
-                    source_id: Some(strategy_id.to_string()),
-                    dedupe_key: Some(format!("compile:{job_id}:completed")),
+                    source_id: Some(ctx.strategy_id.to_string()),
+                    dedupe_key: Some(format!("compile:{}:completed", ctx.job_id)),
                     payload: json!({
-                        "status": status,
-                        "strategy_id": strategy_id,
-                        "strategy_name": strategy_name,
-                        "version": version,
-                        "job_id": job_id,
-                        "artifact_count": artifact_count,
+                        "status": ctx.status,
+                        "strategy_id": ctx.strategy_id,
+                        "strategy_name": ctx.strategy_name,
+                        "version": ctx.version,
+                        "job_id": ctx.job_id,
+                        "artifact_count": ctx.artifact_count,
                     }),
                 })
             }
-            "failed" => Some(NotificationDraft {
-                category: "strategy_compile",
-                severity: "error",
-                title: format!("Compile failed: {strategy_name}"),
-                message: error
-                    .or(message)
-                    .map(str::to_string)
-                    .unwrap_or_else(|| format!("Version {version} failed during compilation.")),
-                source_kind: Some("strategy".to_string()),
-                source_id: Some(strategy_id.to_string()),
-                dedupe_key: Some(format!("compile:{job_id}:failed")),
-                payload: json!({
-                    "status": status,
-                    "strategy_id": strategy_id,
-                    "strategy_name": strategy_name,
-                    "version": version,
-                    "job_id": job_id,
-                    "error": error,
-                }),
-            }),
+            "failed" => {
+                if !preferences.strategy_compile_failed_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "strategy_compile",
+                    severity: "error",
+                    title: format!("Compile failed: {}", ctx.strategy_name),
+                    message: ctx
+                        .error
+                        .or(ctx.message)
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            format!("Version {} failed during compilation.", ctx.version)
+                        }),
+                    source_kind: Some("strategy".to_string()),
+                    source_id: Some(ctx.strategy_id.to_string()),
+                    dedupe_key: Some(format!("compile:{}:failed", ctx.job_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "strategy_id": ctx.strategy_id,
+                        "strategy_name": ctx.strategy_name,
+                        "version": ctx.version,
+                        "job_id": ctx.job_id,
+                        "error": ctx.error,
+                    }),
+                })
+            }
             _ => None,
         }
     }
@@ -314,123 +424,165 @@ impl NotificationService {
     fn build_optimizer_draft(
         &self,
         preferences: &NotificationPreferences,
-        run_id: &str,
-        trigger_source: Option<&str>,
-        schedule_id: Option<&str>,
-        status: &str,
-        queue_position: Option<i64>,
-        execution_time_ms: Option<i64>,
-        processed_configs: Option<i64>,
-        total_configs: Option<i64>,
-        message: Option<&str>,
-        error: Option<&str>,
+        ctx: OptimizerNotificationContext<'_>,
     ) -> Option<NotificationDraft> {
         if !preferences.optimizer_enabled {
             return None;
         }
 
-        let source_label = match trigger_source {
+        let source_label = match ctx.trigger_source {
             Some("scheduled") => "Scheduled optimizer",
             _ => "Optimizer",
         };
 
-        match status {
-            "queued" => Some(NotificationDraft {
-                category: "optimizer",
-                severity: "info",
-                title: format!("{source_label} queued"),
-                message: if let Some(position) = queue_position {
-                    format!("Run is waiting in queue at position {position}.")
-                } else {
-                    "Run is waiting for available optimizer capacity.".to_string()
-                },
-                source_kind: Some("optimizer_run".to_string()),
-                source_id: Some(run_id.to_string()),
-                dedupe_key: Some(format!("optimizer:{run_id}:queued")),
-                payload: json!({
-                    "status": status,
-                    "run_id": run_id,
-                    "queue_position": queue_position,
-                    "trigger_source": trigger_source,
-                    "schedule_id": schedule_id,
-                }),
-            }),
-            "running" => Some(NotificationDraft {
-                category: "optimizer",
-                severity: "info",
-                title: format!("{source_label} started"),
-                message: message
-                    .map(str::to_string)
-                    .unwrap_or_else(|| "Run has started executing.".to_string()),
-                source_kind: Some("optimizer_run".to_string()),
-                source_id: Some(run_id.to_string()),
-                dedupe_key: Some(format!("optimizer:{run_id}:running")),
-                payload: json!({
-                    "status": status,
-                    "run_id": run_id,
-                    "trigger_source": trigger_source,
-                    "schedule_id": schedule_id,
-                }),
-            }),
-            "completed" => Some(NotificationDraft {
-                category: "optimizer",
-                severity: "success",
-                title: format!("{source_label} completed"),
-                message: format!(
-                    "Processed {} / {} configurations in {}.",
-                    processed_configs.unwrap_or_default(),
-                    total_configs.unwrap_or(processed_configs.unwrap_or_default()),
-                    format_duration_ms(execution_time_ms)
-                ),
-                source_kind: Some("optimizer_run".to_string()),
-                source_id: Some(run_id.to_string()),
-                dedupe_key: Some(format!("optimizer:{run_id}:completed")),
-                payload: json!({
-                    "status": status,
-                    "run_id": run_id,
-                    "processed_configs": processed_configs,
-                    "total_configs": total_configs,
-                    "execution_time_ms": execution_time_ms,
-                    "trigger_source": trigger_source,
-                    "schedule_id": schedule_id,
-                }),
-            }),
-            "failed" => Some(NotificationDraft {
-                category: "optimizer",
-                severity: "error",
-                title: format!("{source_label} failed"),
-                message: error
-                    .or(message)
-                    .map(str::to_string)
-                    .unwrap_or_else(|| "Optimizer run failed.".to_string()),
-                source_kind: Some("optimizer_run".to_string()),
-                source_id: Some(run_id.to_string()),
-                dedupe_key: Some(format!("optimizer:{run_id}:failed")),
-                payload: json!({
-                    "status": status,
-                    "run_id": run_id,
-                    "error": error,
-                    "trigger_source": trigger_source,
-                    "schedule_id": schedule_id,
-                }),
-            }),
-            "canceled" => Some(NotificationDraft {
-                category: "optimizer",
-                severity: "warning",
-                title: format!("{source_label} canceled"),
-                message: message
-                    .map(str::to_string)
-                    .unwrap_or_else(|| "Run was canceled before completion.".to_string()),
-                source_kind: Some("optimizer_run".to_string()),
-                source_id: Some(run_id.to_string()),
-                dedupe_key: Some(format!("optimizer:{run_id}:canceled")),
-                payload: json!({
-                    "status": status,
-                    "run_id": run_id,
-                    "trigger_source": trigger_source,
-                    "schedule_id": schedule_id,
-                }),
-            }),
+        match ctx.status {
+            "queued" => {
+                if !preferences.optimizer_queued_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "info",
+                    title: format!("{source_label} queued"),
+                    message: if let Some(position) = ctx.queue_position {
+                        format!("Run is waiting in queue at position {position}.")
+                    } else {
+                        "Run is waiting for available optimizer capacity.".to_string()
+                    },
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:queued", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "queue_position": ctx.queue_position,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
+            "running" => {
+                if !preferences.optimizer_started_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "info",
+                    title: format!("{source_label} started"),
+                    message: ctx
+                        .message
+                        .map(str::to_string)
+                        .unwrap_or_else(|| "Run has started executing.".to_string()),
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:running", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
+            "canceling" => {
+                if !preferences.optimizer_canceling_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "warning",
+                    title: format!("{source_label} canceling"),
+                    message: ctx.message.map(str::to_string).unwrap_or_else(|| {
+                        "Cancel was requested. Waiting for the current batch to finish.".to_string()
+                    }),
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:canceling", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
+            "completed" => {
+                if !preferences.optimizer_completed_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "success",
+                    title: format!("{source_label} completed"),
+                    message: format!(
+                        "Processed {} / {} configurations in {}.",
+                        ctx.processed_configs.unwrap_or_default(),
+                        ctx.total_configs
+                            .unwrap_or(ctx.processed_configs.unwrap_or_default()),
+                        format_duration_ms(ctx.execution_time_ms)
+                    ),
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:completed", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "processed_configs": ctx.processed_configs,
+                        "total_configs": ctx.total_configs,
+                        "execution_time_ms": ctx.execution_time_ms,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
+            "failed" => {
+                if !preferences.optimizer_failed_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "error",
+                    title: format!("{source_label} failed"),
+                    message: ctx
+                        .error
+                        .or(ctx.message)
+                        .map(str::to_string)
+                        .unwrap_or_else(|| "Optimizer run failed.".to_string()),
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:failed", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "error": ctx.error,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
+            "canceled" => {
+                if !preferences.optimizer_canceled_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "optimizer",
+                    severity: "warning",
+                    title: format!("{source_label} canceled"),
+                    message: ctx
+                        .message
+                        .map(str::to_string)
+                        .unwrap_or_else(|| "Run was canceled before completion.".to_string()),
+                    source_kind: Some("optimizer_run".to_string()),
+                    source_id: Some(ctx.run_id.to_string()),
+                    dedupe_key: Some(format!("optimizer:{}:canceled", ctx.run_id)),
+                    payload: json!({
+                        "status": ctx.status,
+                        "run_id": ctx.run_id,
+                        "trigger_source": ctx.trigger_source,
+                        "schedule_id": ctx.schedule_id,
+                    }),
+                })
+            }
             _ => None,
         }
     }
@@ -467,59 +619,79 @@ impl NotificationService {
             .unwrap_or_default();
 
         match status {
-            "running" => Some(NotificationDraft {
-                category: "bot_status",
-                severity: "info",
-                title: format!("Bot started: {label}"),
-                message: "Bot loop is active and monitoring the market.".to_string(),
-                source_kind: Some("bot".to_string()),
-                source_id: Some(bot_id.to_string()),
-                dedupe_key: None,
-                payload: json!({
-                    "status": status,
-                    "bot_id": bot_id,
-                    "label": label,
-                    "stats": stats,
-                }),
-            }),
-            "stopped" => Some(NotificationDraft {
-                category: "bot_status",
-                severity: "warning",
-                title: format!("Bot stopped: {label}"),
-                message: format!("Trades: {trades}. Net PnL: {net_pnl:.2}."),
-                source_kind: Some("bot".to_string()),
-                source_id: Some(bot_id.to_string()),
-                dedupe_key: None,
-                payload: json!({
-                    "status": status,
-                    "bot_id": bot_id,
-                    "label": label,
-                    "stats": stats,
-                }),
-            }),
-            "error" => Some(NotificationDraft {
-                category: "bot_status",
-                severity: "error",
-                title: format!("Bot error: {label}"),
-                message: "Bot switched to error state. Open bot logs to inspect the failure."
-                    .to_string(),
-                source_kind: Some("bot".to_string()),
-                source_id: Some(bot_id.to_string()),
-                dedupe_key: None,
-                payload: json!({
-                    "status": status,
-                    "bot_id": bot_id,
-                    "label": label,
-                    "stats": stats,
-                }),
-            }),
+            "running" => {
+                if !preferences.bot_running_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "bot_status",
+                    severity: "info",
+                    title: format!("Bot started: {label}"),
+                    message: "Bot loop is active and monitoring the market.".to_string(),
+                    source_kind: Some("bot".to_string()),
+                    source_id: Some(bot_id.to_string()),
+                    dedupe_key: None,
+                    payload: json!({
+                        "status": status,
+                        "bot_id": bot_id,
+                        "label": label,
+                        "stats": stats,
+                    }),
+                })
+            }
+            "stopped" => {
+                if !preferences.bot_stopped_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "bot_status",
+                    severity: "warning",
+                    title: format!("Bot stopped: {label}"),
+                    message: format!("Trades: {trades}. Net PnL: {net_pnl:.2}."),
+                    source_kind: Some("bot".to_string()),
+                    source_id: Some(bot_id.to_string()),
+                    dedupe_key: None,
+                    payload: json!({
+                        "status": status,
+                        "bot_id": bot_id,
+                        "label": label,
+                        "stats": stats,
+                    }),
+                })
+            }
+            "error" => {
+                if !preferences.bot_error_enabled {
+                    return None;
+                }
+                Some(NotificationDraft {
+                    category: "bot_status",
+                    severity: "error",
+                    title: format!("Bot error: {label}"),
+                    message: "Bot switched to error state. Open bot logs to inspect the failure."
+                        .to_string(),
+                    source_kind: Some("bot".to_string()),
+                    source_id: Some(bot_id.to_string()),
+                    dedupe_key: None,
+                    payload: json!({
+                        "status": status,
+                        "bot_id": bot_id,
+                        "label": label,
+                        "stats": stats,
+                    }),
+                })
+            }
             _ => None,
         }
     }
 
-    async fn send_telegram_message(&self, chat_id: &str, text: &str) -> Result<(), String> {
-        let Some(bot_token) = self.telegram.bot_token.as_deref() else {
-            return Err("Telegram bot token is not configured on the backend.".to_string());
+    async fn send_telegram_message(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let Some(bot_token) = bot_token else {
+            return Err("Telegram bot token is not configured.".to_string());
         };
         let url = format!(
             "{}/bot{}/sendMessage",
@@ -539,10 +711,7 @@ impl NotificationService {
             .map_err(|err| err.to_string())?;
 
         let status = response.status();
-        let body: TelegramResponse = response
-            .json()
-            .await
-            .map_err(|err| err.to_string())?;
+        let body: TelegramResponse = response.json().await.map_err(|err| err.to_string())?;
         if !status.is_success() || !body.ok {
             return Err(body
                 .description

@@ -19,25 +19,25 @@ impl AppEvent {
 #[serde(tag = "type")]
 pub enum AppEventPayload {
     #[serde(rename = "strategy_compile_update")]
-        StrategyCompileUpdate {
-            strategy_id: String,
-            strategy_name: String,
-            version: i32,
-            job_id: String,
+    StrategyCompileUpdate {
+        strategy_id: String,
+        strategy_name: String,
+        version: i32,
+        job_id: String,
         status: String,
         stage: String,
         progress: Option<f64>,
-            message: Option<String>,
-            ir_id: Option<String>,
-            cuda_ready: bool,
-            cuda_fast_ready: bool,
-            cuda_supported: Option<bool>,
-            cuda_reason: Option<String>,
-            cuda_fast_reason: Option<String>,
-            error: Option<String>,
-            created_at: i64,
-            updated_at: i64,
-            started_at: Option<i64>,
+        message: Option<String>,
+        ir_id: Option<String>,
+        cuda_ready: bool,
+        cuda_fast_ready: bool,
+        cuda_supported: Option<bool>,
+        cuda_reason: Option<String>,
+        cuda_fast_reason: Option<String>,
+        error: Option<String>,
+        created_at: i64,
+        updated_at: i64,
+        started_at: Option<i64>,
         finished_at: Option<i64>,
         artifacts: Vec<crate::compile_jobs::StrategyCompileArtifact>,
     },
@@ -75,7 +75,5 @@ pub enum AppEventPayload {
         updated_at: i64,
     },
     #[serde(rename = "notification_created")]
-    NotificationCreated {
-        notification: UserNotification,
-    },
+    NotificationCreated { notification: UserNotification },
 }

@@ -11,6 +11,7 @@ import {
   type AuxPanel,
   type WorkspaceTab,
 } from './lib/userSettings'
+import type { SettingsTab } from './components/SettingsModal'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
@@ -85,6 +86,7 @@ function App() {
     clampAuxPanelWidth(initialAppUi?.notificationsPanelWidth, 440)
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
   const [settingsKey, setSettingsKey] = useState(0)
   const isDraggingAi = useRef(false)
   const rafAi = useRef<number | null>(null)
@@ -206,7 +208,10 @@ function App() {
         }
         onToggleAiPanel={() => setAuxPanel((current) => (current === 'ai' ? null : 'ai'))}
         onToggleMonitorPanel={() => setAuxPanel((current) => (current === 'monitor' ? null : 'monitor'))}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('llm')
+          setSettingsOpen(true)
+        }}
       />
       {error && (
         <div
@@ -282,9 +287,21 @@ function App() {
             >
               <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI…</div>}>
                 {auxPanel === 'ai' ? (
-                  <AiChatPanel settingsRevision={settingsKey} onOpenSettings={() => setSettingsOpen(true)} />
+                  <AiChatPanel
+                    settingsRevision={settingsKey}
+                    onOpenSettings={() => {
+                      setSettingsInitialTab('llm')
+                      setSettingsOpen(true)
+                    }}
+                  />
                 ) : auxPanel === 'notifications' ? (
-                  <NotificationsPanel onClose={() => setAuxPanel(null)} />
+                  <NotificationsPanel
+                    onClose={() => setAuxPanel(null)}
+                    onOpenSettings={(tab) => {
+                      setSettingsInitialTab(tab)
+                      setSettingsOpen(true)
+                    }}
+                  />
                 ) : (
                   <SystemMonitorPanel onClose={() => setAuxPanel(null)} />
                 )}
@@ -296,7 +313,13 @@ function App() {
 
       {settingsOpen && (
         <Suspense fallback={null}>
-          <SettingsModal onClose={() => { setSettingsOpen(false); setSettingsKey((k: number) => k + 1) }} />
+          <SettingsModal
+            initialTab={settingsInitialTab}
+            onClose={() => {
+              setSettingsOpen(false)
+              setSettingsKey((k: number) => k + 1)
+            }}
+          />
         </Suspense>
       )}
 

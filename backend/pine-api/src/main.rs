@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use axum::{
-    routing::{get, post, put},
+    routing::{get, post},
     Router,
 };
 use std::ffi::OsString;
@@ -35,6 +35,7 @@ mod repositories;
 mod runtime_provider;
 mod state;
 mod system_monitor;
+mod telegram_settings;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};
@@ -168,6 +169,10 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/v1/notifications/test-telegram",
             post(handlers::send_test_telegram_notification),
+        )
+        .route(
+            "/v1/telegram/settings",
+            get(handlers::get_telegram_settings).put(handlers::update_telegram_settings),
         )
         .route("/v1/backtest", post(handlers::backtest))
         .route("/v1/realtime/start", post(handlers::realtime_start))

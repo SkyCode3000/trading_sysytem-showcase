@@ -1,7 +1,18 @@
-import { Check, ChevronRight, Key, Loader2, Palette, User, X } from 'lucide-react'
+import {
+  Check,
+  ChevronRight,
+  Key,
+  Loader2,
+  Palette,
+  Send,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { THEMES } from '../lib/themes'
+import type { TelegramSettingsResponse } from '../lib/api'
 import { api } from '../lib/api'
+import { THEMES } from '../lib/themes'
 import { useAuthStore } from '../store/authStore'
 import { useThemeStore } from '../store/themeStore'
 import Button from './ui/Button'
@@ -28,11 +39,12 @@ function formatPrice(usdPerToken: string | undefined): string {
   return `$${perM < 0.01 ? perM.toPrecision(2) : perM.toFixed(2)}/M`
 }
 
-type Tab = 'account' | 'llm' | 'appearance'
+export type SettingsTab = 'account' | 'llm' | 'telegram' | 'appearance'
 
-const TABS: { id: Tab; label: string; icon: typeof Key }[] = [
+const TABS: { id: SettingsTab; label: string; icon: typeof Key }[] = [
   { id: 'account', label: 'Account', icon: User },
   { id: 'llm', label: 'LLM', icon: Key },
+  { id: 'telegram', label: 'Telegram', icon: Send },
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ]
 
@@ -56,6 +68,28 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+function StatusPill({
+  active,
+  activeLabel,
+  inactiveLabel,
+}: {
+  active: boolean
+  activeLabel: string
+  inactiveLabel: string
+}) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+        active
+          ? 'border-[hsl(var(--tv-green)/0.25)] bg-[hsl(var(--tv-green)/0.08)] text-[hsl(var(--tv-green))]'
+          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.46)] text-muted-foreground'
+      }`}
+    >
+      {active ? activeLabel : inactiveLabel}
+    </span>
+  )
+}
+
 function AccountTab() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
@@ -64,7 +98,12 @@ function AccountTab() {
     <div>
       <SectionTitle>Profile</SectionTitle>
       <Field label="Email">
-        <Input disabled value={user?.email ?? '-'} variant="surface" className="text-muted-foreground" />
+        <Input
+          disabled
+          value={user?.email ?? '-'}
+          variant="surface"
+          className="text-muted-foreground"
+        />
       </Field>
       <Field label="Display name">
         <Input
@@ -141,7 +180,7 @@ function LlmTab() {
     try {
       await api.updateAiSettings({ openrouter_token: token, selected_model: model })
       setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+      window.setTimeout(() => setSaved(false), 2000)
     } catch {
       setError('Failed to save settings')
     } finally {
@@ -157,7 +196,10 @@ function LlmTab() {
 
       <Field label="API Key">
         <div className="relative">
-          <Key size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+          <Key
+            size={14}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60"
+          />
           <Input
             type={showToken ? 'text' : 'password'}
             value={token}
@@ -205,10 +247,14 @@ function LlmTab() {
           {modelsError ? <p className="text-xs text-[hsl(var(--tv-red))]">{modelsError}</p> : null}
           {selectedModel ? (
             <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2 text-xs text-muted-foreground">
-              <div className="font-medium text-foreground">{selectedModel.name ?? selectedModel.id}</div>
+              <div className="font-medium text-foreground">
+                {selectedModel.name ?? selectedModel.id}
+              </div>
               <div className="mt-1 font-mono text-[11px]">{selectedModel.id}</div>
               {selectedModel.context_length ? (
-                <div className="mt-1">{(selectedModel.context_length / 1000).toFixed(0)}k context</div>
+                <div className="mt-1">
+                  {(selectedModel.context_length / 1000).toFixed(0)}k context
+                </div>
               ) : null}
               {selectedModel.pricing ? (
                 <div className="mt-1">
@@ -236,6 +282,164 @@ function LlmTab() {
       >
         {saving ? 'Saving...' : saved ? 'Saved' : 'Save changes'}
       </Button>
+    </div>
+  )
+}
+
+function TelegramTab() {
+  const [token, setToken] = useState('')
+  const [showToken, setShowToken] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .getTelegramSettings()
+      .then((response) => {
+        if (cancelled) return
+        setSettings(response)
+        setToken(response.bot_token ?? '')
+      })
+      .catch(() => {
+        if (!cancelled) setError('Failed to load Telegram settings')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleSave = async () => {
+    setSaving(true)
+    setSaved(false)
+    setError(null)
+    try {
+      const response = await api.updateTelegramSettings({ bot_token: token })
+      setSettings(response)
+      setToken(response.bot_token ?? '')
+      setSaved(true)
+      window.setTimeout(() => setSaved(false), 2200)
+    } catch {
+      setError('Failed to save Telegram settings')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const personalReady = settings?.personal_bot_configured ?? false
+  const fallbackReady = settings?.default_bot_available ?? false
+  const deliveryReady = settings?.delivery_available ?? false
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-[18px] border border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),hsl(var(--surface)/0.9))] p-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.03)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-xl">
+            <div className="text-sm font-semibold text-foreground">Telegram delivery</div>
+            <div className="mt-1 text-sm leading-6 text-muted-foreground">
+              Configure a personal bot token for notification delivery. Chat ID and event routing
+              stay inside the notifications panel.
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <StatusPill
+              active={deliveryReady}
+              activeLabel="Delivery ready"
+              inactiveLabel="Delivery offline"
+            />
+            <StatusPill
+              active={personalReady}
+              activeLabel="Personal bot"
+              inactiveLabel="No personal bot"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <ShieldCheck size={15} className="text-primary" />
+              Personal bot
+            </div>
+            <div className="mt-2 text-xs leading-5 text-muted-foreground">
+              Use your own BotFather token for private delivery and independent Telegram routing.
+            </div>
+            <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              {personalReady ? 'Configured' : 'Not configured'}
+            </div>
+          </div>
+
+          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Send size={15} className="text-primary" />
+              Workspace fallback
+            </div>
+            <div className="mt-2 text-xs leading-5 text-muted-foreground">
+              If no personal token is set, Pine can still use the workspace default bot when the
+              server provides one.
+            </div>
+            <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              {fallbackReady ? 'Available' : 'Unavailable'}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
+        <SectionTitle>Bot Token</SectionTitle>
+
+        <Field label="Telegram bot token">
+          <div className="relative">
+            <Send
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60"
+            />
+            <Input
+              type={showToken ? 'text' : 'password'}
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              placeholder="123456789:AA..."
+              className="py-2.5 pl-9 pr-20 font-mono placeholder:font-sans"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => setShowToken((current) => !current)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px]"
+            >
+              {showToken ? 'Hide' : 'Show'}
+            </Button>
+          </div>
+          <div className="mt-2 text-xs leading-5 text-muted-foreground">
+            Create a bot in BotFather, paste the token here, then configure `chat_id` inside the
+            notifications panel.
+          </div>
+        </Field>
+
+        {error ? (
+          <p className="mb-3 rounded-[14px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
+            {error}
+          </p>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={saving}
+            variant="primary"
+            size="md"
+          >
+            {saving ? 'Saving...' : saved ? 'Saved' : 'Save token'}
+          </Button>
+          <div className="text-xs text-muted-foreground">
+            Empty value removes the personal token and falls back to the workspace bot if available.
+          </div>
+        </div>
+      </section>
     </div>
   )
 }
@@ -273,8 +477,18 @@ function AppearanceTab() {
   )
 }
 
-export default function SettingsModal({ onClose }: { onClose: () => void }) {
-  const [activeTab, setActiveTab] = useState<Tab>('llm')
+export default function SettingsModal({
+  onClose,
+  initialTab = 'llm',
+}: {
+  onClose: () => void
+  initialTab?: SettingsTab
+}) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
+
+  useEffect(() => {
+    setActiveTab(initialTab)
+  }, [initialTab])
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -286,17 +500,18 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6 backdrop-blur-sm"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div
-        className="shell-panel flex h-[540px] w-full max-w-2xl overflow-hidden rounded-[22px] shadow-[0_26px_64px_hsl(var(--shadow)/0.3)]"
-      >
-        <div className="flex w-52 flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.4)] p-4">
+      <div className="shell-panel flex h-[620px] w-full max-w-3xl overflow-hidden rounded-[24px] shadow-[0_26px_64px_hsl(var(--shadow)/0.3)]">
+        <div className="flex w-56 flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.4)] p-4">
           <div className="mb-6">
             <h2 className="text-base font-semibold text-foreground">Settings</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Workspace preferences, integrations and delivery.
+            </p>
           </div>
           <nav className="space-y-1">
             {TABS.map((tab) => {
@@ -315,7 +530,9 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                 >
                   <Icon size={15} />
                   <span>{tab.label}</span>
-                  {isActive ? <ChevronRight size={13} className="ml-auto text-primary/60" /> : null}
+                  {isActive ? (
+                    <ChevronRight size={13} className="ml-auto text-primary/60" />
+                  ) : null}
                 </button>
               )
             })}
@@ -339,6 +556,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
           <div className="flex-1 overflow-y-auto p-6">
             {activeTab === 'account' ? <AccountTab /> : null}
             {activeTab === 'llm' ? <LlmTab /> : null}
+            {activeTab === 'telegram' ? <TelegramTab /> : null}
             {activeTab === 'appearance' ? <AppearanceTab /> : null}
           </div>
         </div>
