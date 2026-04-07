@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
-import { History, Loader2, MoreHorizontal, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
+import { History, Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import Button from '../ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import Button from '../ui/Button'
 
 type QueueTiming = {
   position: number
@@ -34,7 +35,6 @@ interface GridOptimizerHistoryPanelProps {
   formatPresetCount: (value: number | bigint) => string
   formatDurationMs: (value: number | null | undefined) => string
   formatSignedMetric: (value: number | null | undefined, digits?: number, suffix?: string) => string
-  onOpenNewRun: () => void
   error: string | null
   runError: string | null
 }
@@ -169,7 +169,6 @@ export default function GridOptimizerHistoryPanel({
   formatPresetCount,
   formatDurationMs,
   formatSignedMetric,
-  onOpenNewRun,
   error,
   runError,
 }: GridOptimizerHistoryPanelProps) {
@@ -213,18 +212,7 @@ export default function GridOptimizerHistoryPanel({
             <History size={16} className="text-muted-foreground" />
             <PanelTitle>Run History</PanelTitle>
           </div>
-          <div className="flex items-center gap-2">
-            {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
-            <Button
-              variant="primary"
-              size="sm"
-              className="min-h-9 whitespace-nowrap rounded-full px-4"
-              onClick={onOpenNewRun}
-            >
-              <Plus size={15} />
-              New Run
-            </Button>
-          </div>
+          {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
         </div>
       </PanelHeader>
 
@@ -336,7 +324,7 @@ export default function GridOptimizerHistoryPanel({
                         variant="outline"
                         size="xs"
                         className="rounded-full px-3"
-                        onClick={(event) => {
+                        onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
                           event.stopPropagation()
                           onCancelRun(run.id)
                         }}
@@ -369,7 +357,7 @@ export default function GridOptimizerHistoryPanel({
                         <div className="absolute right-0 top-full z-20 mt-2 w-44 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]">
                           <button
                             type="button"
-                            onClick={(event) => {
+                            onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
                               event.stopPropagation()
                               setMenuRunId(null)
                               onRepeatRun(run)
@@ -383,7 +371,7 @@ export default function GridOptimizerHistoryPanel({
                           {canDelete ? (
                             <button
                               type="button"
-                              onClick={(event) => {
+                              onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
                                 event.stopPropagation()
                                 setMenuRunId(null)
                                 onDeleteRun(run)

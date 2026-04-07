@@ -6,17 +6,18 @@ import type {
   OptimizerGridPreset,
   OptimizerRelativeRangeUnit,
 } from '../../lib/api'
-import { ChevronDown, ChevronUp, Loader2, X, Zap } from 'lucide-react'
+import { ChevronDown, X, Zap } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
 import Input from '../ui/Input'
 import Select from '../ui/Select'
 import { NumericInput } from '../settings/SettingsControls'
-import { resolveInputParamType } from '../../lib/pineInputs'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
 import SymbolSearchModal from '../SymbolSearchModal'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import GridOptimizerLaunchReviewPanel from './GridOptimizerLaunchReviewPanel'
+import GridOptimizerParameterGridPanel from './GridOptimizerParameterGridPanel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 
 type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
@@ -52,9 +53,11 @@ type DateTimePickerComponent = ComponentType<{
   prefixLabel?: string
 }>
 
-interface GridOptimizerRunModalProps {
+interface GridOptimizerBuilderPanelProps {
   open: boolean
   onClose: () => void
+  presentation?: 'modal' | 'panel'
+  showCloseButton?: boolean
   strategies: Array<{ id: string; name: string; code: string }>
   selectedStrategyId: string | null
   selectedStrategy: { id: string; name: string; code: string } | null
@@ -246,35 +249,9 @@ function OptionChipButton({
   )
 }
 
-function BooleanOptionGroup({
-  selectedValues,
-  onToggle,
-  trueLabel = 'True',
-  falseLabel = 'False',
-}: {
-  selectedValues: OptimizerSelectOption[]
-  onToggle: (option: boolean) => void
-  trueLabel?: string
-  falseLabel?: string
-}) {
-  const hasTrue = selectedValues.some((value) => value === true)
-  const hasFalse = selectedValues.some((value) => value === false)
-
-  return (
-    <div className="inline-flex items-center rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] p-1">
-      <OptionChipButton active={hasTrue} onClick={() => onToggle(true)} className="min-w-[64px] rounded-[10px]">
-        {trueLabel}
-      </OptionChipButton>
-      <OptionChipButton active={hasFalse} onClick={() => onToggle(false)} className="min-w-[64px] rounded-[10px]">
-        {falseLabel}
-      </OptionChipButton>
-    </div>
-  )
-}
-
-export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps) {
+export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPanelProps) {
   const {
-    open, onClose, strategies, selectedStrategyId, selectedStrategy, setSelectedStrategyId,
+    open, onClose, presentation = 'modal', showCloseButton = true, strategies, selectedStrategyId, selectedStrategy, setSelectedStrategyId,
     scopeSummaryRows, optimizerSpaceEstimate, optimizerSpaceTopContributors, preparedOptimizerOverrides,
     selectedSymbols, availableSymbols, showSymbolModal, setShowSymbolModal,
     symbolDraft, handleSelectAllSymbols, handleClearSymbols, toggleDraftSymbol, handleConfirmSymbols,
@@ -646,41 +623,19 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
       : `${selectedSymbols.length} symbols x ${selectedTimeframes.length} timeframes`
 
   const launchReviewPanel = (
-    <div className="shrink-0 border-t border-border/70 bg-[hsl(var(--panel-bg))] px-4 pb-4 pt-3">
-      <div className="rounded-[16px] border border-border/80 bg-[hsl(var(--panel-bg)/0.98)] shadow-[0_-10px_20px_hsl(var(--shadow)/0.1)]">
-        <div className="space-y-3 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="text-muted-foreground">
-              {optimizerMode === 'schedule' ? 'Scheduled workload' : 'Estimated workload'}
-            </span>
-            <span className="text-lg font-semibold text-foreground">
-              {formatPresetCount(optimizerSpaceEstimate.totalConfigs)}
-            </span>
-            <span className="text-muted-foreground">configs</span>
-            <span className="text-muted-foreground/75">
-              from {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} combinations x {formatPresetCount(optimizerSpaceEstimate.marketSlots)} slot{optimizerSpaceEstimate.marketSlots === 1n ? '' : 's'}
-            </span>
-          </div>
-          <div className="text-xs text-muted-foreground">{estimatedScopeSummary}</div>
-          {optimizerSpaceTopContributors ? (
-            <div
-              className="truncate text-[11px] text-muted-foreground/80"
-              title={`Main contributors: ${optimizerSpaceTopContributors}`}
-            >
-              Main contributors: {optimizerSpaceTopContributors}
-            </div>
-          ) : null}
-          {preflightNotice}
-          {((optimizerMode === 'schedule' ? scheduleError : error || runError)) && (
-            <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.15)] p-3 text-sm text-[hsl(var(--tv-red))]">
-              {optimizerMode === 'schedule' ? scheduleError : error ?? runError}
-            </div>
-          )}
-          {compactSummaryStrip}
-          {runActionPanel}
-        </div>
-      </div>
-    </div>
+    <GridOptimizerLaunchReviewPanel
+      optimizerMode={optimizerMode}
+      totalConfigs={optimizerSpaceEstimate.totalConfigs}
+      inputCombinations={optimizerSpaceEstimate.inputCombinations}
+      marketSlots={optimizerSpaceEstimate.marketSlots}
+      estimatedScopeSummary={estimatedScopeSummary}
+      optimizerSpaceTopContributors={optimizerSpaceTopContributors}
+      preflightNotice={preflightNotice}
+      errorMessage={optimizerMode === 'schedule' ? scheduleError : error ?? runError}
+      compactSummaryStrip={compactSummaryStrip}
+      actionPanel={runActionPanel}
+      formatPresetCount={formatPresetCount}
+    />
   )
 
   const presetToolbar = (
@@ -763,12 +718,14 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
     </div>
   )
 
-  const body = (
-    <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6" onClick={onClose}>
-        <div className="w-[min(1100px,96vw)] max-h-[92vh]" onClick={(event) => event.stopPropagation()}>
-            <Panel className="flex max-h-[92vh] flex-col overflow-hidden">
-            <PanelHeader className="border-b border-border/70 px-5 py-4">
+  const panel = (
+    <Panel
+      className={cn(
+        'flex flex-col overflow-hidden',
+        presentation === 'modal' ? 'max-h-[92vh]' : 'h-full min-h-0'
+      )}
+    >
+            <PanelHeader className="flex-row items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <div className="min-w-0">
                 <PanelTitle>
                   {optimizerMode === 'schedule'
@@ -778,14 +735,16 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                     : 'New Optimizer Run'}
                 </PanelTitle>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
-                aria-label="Close optimizer run modal"
-              >
-                <X size={16} />
-              </button>
+              {showCloseButton ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
+                  aria-label="Close optimizer run modal"
+                >
+                  <X size={16} />
+                </button>
+              ) : null}
             </PanelHeader>
             <PanelContent className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4 pb-4">
               <div className="shrink-0 space-y-4">
@@ -1004,138 +963,62 @@ export default function GridOptimizerRunModal(props: GridOptimizerRunModalProps)
                 </Panel>
               </div>
 
-                <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
-                <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3">
-                  <div>
-                    <PanelTitle>Parameter grid</PanelTitle>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowParams((prev) => !prev)}
-                    className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {isLoadingInputs ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : showParams ? (
-                      <ChevronUp size={16} />
-                    ) : (
-                      <ChevronDown size={16} />
-                    )}
-                    {showParams ? 'Hide' : 'Show'}
-                  </button>
-                </PanelHeader>
-                {presetToolbar}
-                {showParams ? (
-                  <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3">
-                    <div className="space-y-2">
-                      {inputSchema.map((input) => {
-                        const override = paramOverrides[input.id]
-                        const options = buildSelectOptions(input)
-                        const inputType = resolveInputParamType(input)
-                        const isBoolean = isBooleanInputType(inputType)
-                        const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
-
-                        return (
-                          <div key={input.id} className="grid gap-3 rounded-[12px] px-1 py-2 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
-                            <div className="min-w-0">
-                              <Checkbox
-                                checked={override?.enabled ?? false}
-                                disabled={!override || override.kind === 'readonly'}
-                                onChange={(checked) => setParamEnabled(input.id, checked)}
-                                label={input.title || input.id}
-                                className="items-center"
-                                labelClassName="text-sm font-medium leading-none"
-                              />
-                            </div>
-
-                            {override?.enabled && override.kind === 'numeric' ? (
-                              <div className="grid w-full max-w-[520px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_28px_minmax(108px,0.9fr)] items-center gap-2 text-sm">
-                                {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
-                                  min: input.min,
-                                  max: input.max,
-                                  step: numericStep,
-                                  fallbackValue: override.min ?? 0,
-                                  className: 'w-full',
-                                })}
-                                <span className="text-xs text-muted-foreground">to</span>
-                                {renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), {
-                                  min: input.min,
-                                  max: input.max,
-                                  step: numericStep,
-                                  fallbackValue: override.max ?? 100,
-                                  className: 'w-full',
-                                })}
-                                <span className="text-xs text-muted-foreground">step</span>
-                                {renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), {
-                                  min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined,
-                                  step: numericStep,
-                                  fallbackValue: override.step ?? 1,
-                                  className: 'w-full',
-                                })}
-                              </div>
-                            ) : null}
-
-                            {override?.enabled && override.kind === 'select' ? (
-                              <div className="w-full max-w-[520px]">
-                                {isBoolean ? (
-                                  <BooleanOptionGroup
-                                    selectedValues={override.options ?? []}
-                                    onToggle={(option) => toggleSelectOption(input.id, option, true)}
-                                    trueLabel={optionLabel(true)}
-                                    falseLabel={optionLabel(false)}
-                                  />
-                                ) : (
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    {options.map((option) => {
-                                      const selected = (override.options ?? []).some(
-                                        (item) => optionValueKey(item) === optionValueKey(option)
-                                      )
-                                      return (
-                                        <OptionChipButton
-                                          key={optionValueKey(option)}
-                                          active={selected}
-                                          onClick={() => toggleSelectOption(input.id, option, false)}
-                                        >
-                                          {optionLabel(option)}
-                                        </OptionChipButton>
-                                      )
-                                    })}
-                                  </div>
-                                )}
-                              </div>
-                            ) : null}
-
-                            {!override || override.kind === 'readonly' ? (
-                              <div className="w-full max-w-[520px]">
-                                <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2.5 py-1 text-[11px] text-muted-foreground">
-                                  Fixed
-                                </span>
-                              </div>
-                            ) : null}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </PanelContent>
-                ) : null}
-              </Panel>
+        <GridOptimizerParameterGridPanel
+          showParams={showParams}
+          setShowParams={setShowParams}
+          isLoadingInputs={isLoadingInputs}
+          presetToolbar={presetToolbar}
+          inputSchema={inputSchema}
+          paramOverrides={paramOverrides}
+          buildSelectOptions={buildSelectOptions}
+          isBooleanInputType={isBooleanInputType}
+          optionValueKey={optionValueKey}
+          optionLabel={optionLabel}
+          setParamEnabled={setParamEnabled}
+          updateNumericOverride={updateNumericOverride}
+          toggleSelectOption={toggleSelectOption}
+          renderSpinEdit={renderSpinEdit}
+        />
             </PanelContent>
             {launchReviewPanel}
           </Panel>
+  )
+
+  const symbolModal = (
+    <SymbolSearchModal
+      mode="multiple"
+      open={showSymbolModal}
+      symbols={availableSymbols}
+      selectedSymbols={symbolDraft}
+      onToggle={toggleDraftSymbol}
+      onConfirm={handleConfirmSymbols}
+      onClose={() => setShowSymbolModal(false)}
+      onSelectAll={handleSelectAllSymbols}
+      onClear={handleClearSymbols}
+      title={`Select Pairs (${symbolDraft.length} selected)`}
+    />
+  )
+
+  if (presentation === 'panel') {
+    return (
+      <>
+        {panel}
+        {symbolModal}
+      </>
+    )
+  }
+
+  const body = (
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6"
+        onClick={onClose}
+      >
+        <div className="w-[min(1100px,96vw)] max-h-[92vh]" onClick={(event) => event.stopPropagation()}>
+          {panel}
         </div>
       </div>
-      <SymbolSearchModal
-        mode="multiple"
-        open={showSymbolModal}
-        symbols={availableSymbols}
-        selectedSymbols={symbolDraft}
-        onToggle={toggleDraftSymbol}
-        onConfirm={handleConfirmSymbols}
-        onClose={() => setShowSymbolModal(false)}
-        onSelectAll={handleSelectAllSymbols}
-        onClear={handleClearSymbols}
-        title={`Select Pairs (${symbolDraft.length} selected)`}
-      />
+      {symbolModal}
     </>
   )
 

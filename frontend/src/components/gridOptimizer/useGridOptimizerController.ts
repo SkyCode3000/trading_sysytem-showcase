@@ -497,13 +497,26 @@ export default function useGridOptimizerController({
   }, [inputSchema])
 
   const handleRun = useCallback(async () => {
-    if (!selectedStrategy) return setError('Select a saved strategy to run optimization')
-    if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) return setError('Select at least one symbol and timeframe')
-    if (preparedOptimizerOverrides.invalidReasons.length > 0) return setError(preparedOptimizerOverrides.invalidReasons.join(' '))
-    if (preparedOptimizerOverrides.enabled.length === 0) return setError('Enable at least one parameter to optimize')
+    if (!selectedStrategy) {
+      setError('Select a saved strategy to run optimization')
+      return false
+    }
+    if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
+      setError('Select at least one symbol and timeframe')
+      return false
+    }
+    if (preparedOptimizerOverrides.invalidReasons.length > 0) {
+      setError(preparedOptimizerOverrides.invalidReasons.join(' '))
+      return false
+    }
+    if (preparedOptimizerOverrides.enabled.length === 0) {
+      setError('Enable at least one parameter to optimize')
+      return false
+    }
     if (optimizerSpaceEstimate.exceedsBackendLimit) {
       const topContributors = optimizerSpaceEstimate.topDimensions.map((item) => `${item.id}=${formatPresetCount(item.count)}`).join(', ')
-      return setError(`Optimizer request is too large before launch: estimated ${formatPresetCount(optimizerSpaceEstimate.inputCombinations)} input combinations x ${formatPresetCount(optimizerSpaceEstimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(optimizerSpaceEstimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`)
+      setError(`Optimizer request is too large before launch: estimated ${formatPresetCount(optimizerSpaceEstimate.inputCombinations)} input combinations x ${formatPresetCount(optimizerSpaceEstimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(optimizerSpaceEstimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`)
+      return false
     }
     setIsRunning(true)
     setError(null)
@@ -563,9 +576,11 @@ export default function useGridOptimizerController({
         ])
       )
       setIsRunModalOpen(false)
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Optimization failed')
       setIsRunning(false)
+      return false
     }
   }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, sortBy, topK])
 

@@ -6,13 +6,11 @@ import {
   MoreHorizontal,
   Pencil,
   Play,
-  Plus,
   Power,
   Trash2,
 } from 'lucide-react'
 import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import Button from '../ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
 interface GridOptimizerSchedulesPanelProps {
@@ -21,7 +19,6 @@ interface GridOptimizerSchedulesPanelProps {
   runningScheduleId: string | null
   activeScheduleRunById: Map<string, OptimizerRunSummary>
   historyPortal?: HTMLElement | null
-  onOpenNewSchedule: () => void
   onEditSchedule: (schedule: OptimizerSchedule) => void
   onToggleEnabled: (schedule: OptimizerSchedule) => void
   onRunNow: (schedule: OptimizerSchedule) => void
@@ -119,7 +116,6 @@ export default function GridOptimizerSchedulesPanel({
   runningScheduleId,
   activeScheduleRunById,
   historyPortal,
-  onOpenNewSchedule,
   onEditSchedule,
   onToggleEnabled,
   onRunNow,
@@ -157,18 +153,7 @@ export default function GridOptimizerSchedulesPanel({
             <CalendarClock size={16} className="text-muted-foreground" />
             <PanelTitle>Schedules</PanelTitle>
           </div>
-          <div className="flex items-center gap-2">
-            {isLoadingSchedules && <span className="text-xs text-muted-foreground">Loading...</span>}
-            <Button
-              variant="primary"
-              size="sm"
-              className="min-h-9 whitespace-nowrap rounded-full px-4"
-              onClick={onOpenNewSchedule}
-            >
-              <Plus size={15} />
-              New Schedule
-            </Button>
-          </div>
+          {isLoadingSchedules && <span className="text-xs text-muted-foreground">Loading...</span>}
         </div>
       </PanelHeader>
 

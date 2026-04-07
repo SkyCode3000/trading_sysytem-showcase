@@ -7,6 +7,7 @@ interface GridOptimizerSidebarProps {
   historyPortal?: HTMLElement | null
   activeTab: 'runs' | 'schedules'
   onChangeTab: (tab: 'runs' | 'schedules') => void
+  actions?: React.ReactNode
   children: React.ReactNode
 }
 
@@ -14,10 +15,12 @@ export default function GridOptimizerSidebar({
   historyPortal,
   activeTab,
   onChangeTab,
+  actions,
   children,
 }: GridOptimizerSidebarProps) {
   const body = (
     <div className="flex h-full min-h-0 flex-col gap-3">
+      {actions ? <div className="shrink-0">{actions}</div> : null}
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"

@@ -1,4 +1,6 @@
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { api, GridResult, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
@@ -8,10 +10,11 @@ import { useBotDraftStore } from '../store/botDraftStore'
 import DeleteRunModal from './DeleteRunModal'
 import GridOptimizerHistoryPanel from './gridOptimizer/GridOptimizerHistoryPanel'
 import GridOptimizerResultsPanel from './gridOptimizer/GridOptimizerResultsPanel'
-import GridOptimizerRunModal from './gridOptimizer/GridOptimizerRunModal'
+import GridOptimizerBuilderPanel from './gridOptimizer/GridOptimizerBuilderPanel'
 import GridOptimizerSchedulesPanel from './gridOptimizer/GridOptimizerSchedulesPanel'
 import GridOptimizerSidebar from './gridOptimizer/GridOptimizerSidebar'
 import DateTimePicker from './gridOptimizer/DateTimePicker'
+import Button from './ui/Button'
 import useGridOptimizerController from './gridOptimizer/useGridOptimizerController'
 import useGridOptimizerPresets from './gridOptimizer/useGridOptimizerPresets'
 import useGridOptimizerSchedules from './gridOptimizer/useGridOptimizerSchedules'
@@ -89,6 +92,7 @@ export default function GridOptimizer({
   } | null>(null)
   const [repeatingRunId, setRepeatingRunId] = useState<string | null>(null)
   const [sidebarTab, setSidebarTab] = useState<'runs' | 'schedules'>('runs')
+  const [contentView, setContentView] = useState<'results' | 'builder'>('results')
 
   const selection = useGridOptimizerSelectionMenus({
     strategies,
@@ -342,6 +346,7 @@ export default function GridOptimizer({
           strategyId: matchingStrategy.id,
           request: detail.request,
         })
+        setContentView('builder')
         setRunModalOpen(true)
       } catch (err) {
         setOptimizerError(err instanceof Error ? err.message : 'Failed to prepare repeated optimizer run')
@@ -374,6 +379,7 @@ export default function GridOptimizer({
         request: schedule.request,
       })
       setSidebarTab('schedules')
+      setContentView('builder')
       setRunModalOpen(true)
     },
     [applyRunDraft, clearPresetSelection, prepareNewRun, selection, setRunModalOpen]
@@ -384,6 +390,8 @@ export default function GridOptimizer({
     prepareNewRun()
     clearPresetSelection()
     selection.resetScheduleDraft('manual')
+    setSidebarTab('runs')
+    setContentView('builder')
     setRunModalOpen(true)
   }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
 
@@ -393,6 +401,7 @@ export default function GridOptimizer({
     clearPresetSelection()
     selection.resetScheduleDraft('schedule')
     setSidebarTab('schedules')
+    setContentView('builder')
     setRunModalOpen(true)
   }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
 
@@ -419,20 +428,46 @@ export default function GridOptimizer({
 
   const closeRunModal = useCallback(() => {
     setPendingRequestDraft(null)
-    if (embedded) selection.setIsRunModalOpen(false)
-    else onCloseProp?.()
+    if (embedded) {
+      selection.setIsRunModalOpen(false)
+      setContentView('results')
+      return
+    }
+    onCloseProp?.()
   }, [embedded, onCloseProp, selection])
 
   const handleSaveScheduleAndClose = useCallback(async () => {
     const saved = await schedules.handleSaveSchedule()
     if (!saved) return
+    if (embedded) {
+      setSidebarTab('schedules')
+      setContentView('results')
+    }
     closeRunModal()
-  }, [closeRunModal, schedules])
+  }, [closeRunModal, embedded, schedules])
 
-  const runModalNode = (
-    <GridOptimizerRunModal
-      open={!embedded || selection.isRunModalOpen}
+  const handleRunFromBuilder = useCallback(async () => {
+    const success = await controller.handleRun()
+    if (success) {
+      setSidebarTab('runs')
+      setContentView('results')
+    }
+  }, [controller, setSidebarTab])
+
+  const handleSelectRunFromHistory = useCallback(
+    async (runId: string) => {
+      setContentView('results')
+      await controller.handleSelectRun(runId)
+    },
+    [controller]
+  )
+
+  const runBuilderNode = (
+    <GridOptimizerBuilderPanel
+      open={embedded ? contentView === 'builder' : !embedded || selection.isRunModalOpen}
       onClose={closeRunModal}
+      presentation={embedded ? 'panel' : 'modal'}
+      showCloseButton
       strategies={strategies}
       selectedStrategyId={selection.selectedStrategyId}
       selectedStrategy={selection.selectedStrategy}
@@ -510,7 +545,7 @@ export default function GridOptimizer({
       isSavingSchedule={schedules.isSavingSchedule}
       scheduleError={schedules.scheduleError}
       runStatus={controller.isRunning ? controller.runStatus : null}
-      handleRun={controller.handleRun}
+      handleRun={handleRunFromBuilder}
       isRunning={controller.isRunning}
       isRunBlockedByPreflight={isRunBlockedByPreflight}
       handleCancel={() => void controller.handleCancel()}
@@ -550,6 +585,13 @@ export default function GridOptimizer({
     />
   )
 
+  const builderNode =
+    embedded && contentView === 'builder'
+      ? resultsPortal
+        ? createPortal(runBuilderNode, resultsPortal)
+        : runBuilderNode
+      : null
+
   const resultsNode = (
     <GridOptimizerResultsPanel
       resultsPortal={resultsPortal}
@@ -571,6 +613,30 @@ export default function GridOptimizer({
       historyPortal={historyPortal}
       activeTab={sidebarTab}
       onChangeTab={setSidebarTab}
+      actions={
+        <div className="grid grid-cols-2 gap-2 rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-2">
+          <Button
+            type="button"
+            variant={sidebarTab === 'runs' && contentView === 'builder' ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={handleOpenNewRun}
+            className="min-h-10 rounded-[14px] justify-center"
+          >
+            <Plus size={14} />
+            New Run
+          </Button>
+          <Button
+            type="button"
+            variant={sidebarTab === 'schedules' && contentView === 'builder' ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={handleOpenNewSchedule}
+            className="min-h-10 rounded-[14px] justify-center"
+          >
+            <CalendarClock size={14} />
+            New Schedule
+          </Button>
+        </div>
+      }
     >
       {sidebarTab === 'runs' ? (
         <GridOptimizerHistoryPanel
@@ -579,7 +645,7 @@ export default function GridOptimizer({
           activeRunId={controller.activeRunId}
           statusClock={controller.statusClock}
           queueTimingByRunId={controller.queueTimingByRunId}
-          onSelectRun={controller.handleSelectRun}
+          onSelectRun={handleSelectRunFromHistory}
           onCancelRun={(runId) => {
             controller.setActiveRunId(runId)
             void controller.handleCancel(runId)
@@ -595,7 +661,6 @@ export default function GridOptimizer({
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
           formatSignedMetric={formatSignedMetric}
-          onOpenNewRun={handleOpenNewRun}
           error={controller.error}
           runError={controller.runError}
         />
@@ -605,7 +670,6 @@ export default function GridOptimizer({
           isLoadingSchedules={schedules.isLoadingSchedules}
           runningScheduleId={schedules.runningScheduleId}
           activeScheduleRunById={activeScheduleRunById}
-          onOpenNewSchedule={handleOpenNewSchedule}
           onEditSchedule={handleEditSchedule}
           onToggleEnabled={(schedule) => void schedules.handleToggleEnabled(schedule)}
           onRunNow={(schedule) => void schedules.handleRunScheduleNow(schedule)}
@@ -622,7 +686,7 @@ export default function GridOptimizer({
   if (!embedded) {
     return (
       <>
-        {runModalNode}
+        {runBuilderNode}
         {resultsNode}
         {historyNode}
       </>
@@ -631,9 +695,8 @@ export default function GridOptimizer({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      {resultsNode}
+      {contentView === 'builder' ? builderNode : resultsNode}
       {historyNode}
-      {runModalNode}
       <DeleteRunModal
         deleteCandidate={controller.deleteCandidate}
         isDeletingRun={controller.isDeletingRun}
