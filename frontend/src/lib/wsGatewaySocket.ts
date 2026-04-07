@@ -3,6 +3,7 @@ import { API_BASE_URL } from './api'
 import type {
   AppEventsHandlers,
   BotUpdateEvent,
+  NotificationCreatedEvent,
   OptimizerUpdateEvent,
   StrategyCompileUpdateEvent,
 } from './appEventsSocket'
@@ -492,6 +493,21 @@ export class WsGatewaySocketClient {
       const event: BotUpdateEvent = {
         ...(payloadObj as Omit<BotUpdateEvent, 'type'>),
         type: 'bot_update',
+        ...meta,
+      }
+      this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (
+      envelope.type === 'notification_created' &&
+      payloadObj &&
+      typeof payloadObj.notification === 'object' &&
+      payloadObj.notification !== null
+    ) {
+      const event: NotificationCreatedEvent = {
+        type: 'notification_created',
+        notification: payloadObj.notification as NotificationCreatedEvent['notification'],
         ...meta,
       }
       this.appEvents?.handlers.onEvent(event)

@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
+import NotificationsController from './components/NotificationsController'
 // import GlobalStatusBar from './components/GlobalStatusBar'
 import MarketDataController from './components/MarketDataController'
 import {
@@ -15,6 +16,7 @@ import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
 
 const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
+const NotificationsPanel = lazy(() => import('./components/NotificationsPanel'))
 const SettingsModal = lazy(() => import('./components/SettingsModal'))
 const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
 
@@ -79,12 +81,20 @@ function App() {
   const [monitorPanelWidth, setMonitorPanelWidth] = useState(() =>
     clampAuxPanelWidth(initialAppUi?.monitorPanelWidth, 420)
   )
+  const [notificationsPanelWidth, setNotificationsPanelWidth] = useState(() =>
+    clampAuxPanelWidth(initialAppUi?.notificationsPanelWidth, 440)
+  )
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsKey, setSettingsKey] = useState(0)
   const isDraggingAi = useRef(false)
   const rafAi = useRef<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const auxPanelWidth = auxPanel === 'monitor' ? monitorPanelWidth : aiPanelWidth
+  const auxPanelWidth =
+    auxPanel === 'monitor'
+      ? monitorPanelWidth
+      : auxPanel === 'notifications'
+        ? notificationsPanelWidth
+        : aiPanelWidth
 
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
@@ -115,11 +125,12 @@ function App() {
           auxPanel,
           aiPanelWidth,
           monitorPanelWidth,
+          notificationsPanelWidth,
         },
       })
     }, 120)
     return () => window.clearTimeout(timer)
-  }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth])
+  }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth, notificationsPanelWidth])
 
   const loadingUi = useMemo(() => {
     if (!isLoading) {
@@ -190,6 +201,9 @@ function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         auxPanel={auxPanel}
+        onToggleNotificationsPanel={() =>
+          setAuxPanel((current) => (current === 'notifications' ? null : 'notifications'))
+        }
         onToggleAiPanel={() => setAuxPanel((current) => (current === 'ai' ? null : 'ai'))}
         onToggleMonitorPanel={() => setAuxPanel((current) => (current === 'monitor' ? null : 'monitor'))}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -210,7 +224,8 @@ function App() {
         </div>
       )}
       {activeTab !== 'bots' && <MarketDataController />}
-      {activeTab !== 'editor' && <AppEventsController />}
+      <NotificationsController />
+      <AppEventsController />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -240,6 +255,8 @@ function App() {
                   rafAi.current = requestAnimationFrame(() => {
                     if (auxPanel === 'monitor') {
                       setMonitorPanelWidth(w)
+                    } else if (auxPanel === 'notifications') {
+                      setNotificationsPanelWidth(w)
                     } else {
                       setAiPanelWidth(w)
                     }
@@ -266,6 +283,8 @@ function App() {
               <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI…</div>}>
                 {auxPanel === 'ai' ? (
                   <AiChatPanel settingsRevision={settingsKey} onOpenSettings={() => setSettingsOpen(true)} />
+                ) : auxPanel === 'notifications' ? (
+                  <NotificationsPanel onClose={() => setAuxPanel(null)} />
                 ) : (
                   <SystemMonitorPanel onClose={() => setAuxPanel(null)} />
                 )}

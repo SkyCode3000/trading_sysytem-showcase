@@ -1,6 +1,8 @@
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::notification_types::UserNotification;
+
 #[derive(Debug, Clone)]
 pub struct AppEvent {
     pub user_id: Uuid,
@@ -71,5 +73,9 @@ pub enum AppEventPayload {
         status: String,
         stats: serde_json::Value,
         updated_at: i64,
+    },
+    #[serde(rename = "notification_created")]
+    NotificationCreated {
+        notification: UserNotification,
     },
 }

@@ -252,8 +252,8 @@ export default function StrategyReportPanel() {
     const barsLabel =
       typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
     return {
-      label: `Backtest is running on ${scopeLabel}`,
-      meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` | ${barsLabel}` : ''}`,
+      label: `Running backtest on ${scopeLabel}`,
+      meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` • ${barsLabel}` : ''}`,
     }
   }, [isLoading, now, runBarsCount, runMode, runStartedAt])
   const reportRunStatusText = useMemo(() => {
@@ -264,8 +264,8 @@ export default function StrategyReportPanel() {
           : 0
       return {
         tone: 'running' as const,
-        label: 'Recalculating report backtest',
-        meta: `${reportRunState.label ?? 'Selected range'} | ${elapsedSec.toFixed(1)}s`,
+        label: 'Recalculating report',
+        meta: `${reportRunState.label ?? 'Selected range'} • ${elapsedSec.toFixed(1)}s`,
       }
     }
     if (reportRunState.status === 'error' && reportRunState.error) {
@@ -288,8 +288,6 @@ export default function StrategyReportPanel() {
     report.summary.winRate === null
       ? null
       : `${report.summary.winningTrades}/${report.summary.totalTrades}`
-  const hasRunStatus = Boolean(runStatusText || reportRunStatusText)
-
   const runReportBacktestForSelection = useCallback(
     async (nextRangeKey: ReportRangeKey, nextCustomRange?: { from: number; to: number } | null) => {
       if (!bars.length || !result) {
@@ -537,7 +535,7 @@ export default function StrategyReportPanel() {
   return (
     <div className="flex h-full flex-col bg-transparent">
       <div className="border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.54),transparent)] px-4 py-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -545,56 +543,54 @@ export default function StrategyReportPanel() {
               </div>
               <div className="truncate text-[17px] font-semibold text-foreground">{strategyName}</div>
             </div>
-            {hasRunStatus ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {runStatusText ? (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--primary)/0.08)] px-2.5 py-1 text-[11px] font-medium text-[hsl(var(--primary))]">
-                    <RefreshCw size={11} className="animate-spin" />
-                    <span>{runStatusText.label}</span>
-                    <span className="text-[10px] text-current/70">{runStatusText.meta}</span>
-                  </div>
-                ) : null}
-                {reportRunStatusText ? (
-                  <div
-                    className={cn(
-                      'inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-medium',
-                      reportRunStatusText.tone === 'running'
-                        ? 'border-[hsl(var(--tv-blue)/0.28)] bg-[hsl(var(--tv-blue)/0.08)] text-[hsl(var(--tv-blue))]'
-                        : reportRunStatusText.tone === 'error'
-                          ? 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.09)] text-[hsl(var(--tv-red))]'
-                          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.5)] text-foreground'
-                    )}
-                  >
-                    {reportRunStatusText.tone === 'running' ? (
-                      <RefreshCw size={11} className="animate-spin" />
-                    ) : null}
-                    <span>{reportRunStatusText.label}</span>
-                    <span className="text-[10px] text-current/70">{reportRunStatusText.meta}</span>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
           </div>
 
-          <div className="relative shrink-0" ref={rangeMenuRef}>
-            <button
-              type="button"
-              onClick={() => setIsRangeMenuOpen((prev) => !prev)}
-              className="flex h-9 min-w-[214px] items-center justify-between gap-3 rounded-[12px] border border-border/80 bg-[hsl(var(--surface-soft)/0.45)] px-3 text-left transition hover:border-primary/24 hover:bg-[hsl(var(--surface-soft)/0.62)]"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground">
-                  <Calendar size={13} />
+          <div className="relative shrink-0 lg:justify-self-end" ref={rangeMenuRef}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {runStatusText ? (
+                <div className="inline-flex h-9 max-w-[240px] shrink-0 items-center gap-2 rounded-full border border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--primary)/0.08)] px-3 text-[11px] font-medium text-[hsl(var(--primary))]">
+                  <RefreshCw size={11} className="shrink-0 animate-spin" />
+                  <span className="truncate">{runStatusText.label}</span>
+                  <span className="truncate text-[10px] text-current/70">{runStatusText.meta}</span>
                 </div>
-                <div className="min-w-0 truncate whitespace-nowrap text-[12px] font-medium text-foreground">
-                  {rangeLabel}
+              ) : null}
+              {reportRunStatusText ? (
+                <div
+                  className={cn(
+                    'inline-flex h-9 max-w-[260px] shrink-0 items-center gap-2 rounded-full border px-3 text-[11px] font-medium',
+                    reportRunStatusText.tone === 'running'
+                      ? 'border-[hsl(var(--tv-blue)/0.28)] bg-[hsl(var(--tv-blue)/0.08)] text-[hsl(var(--tv-blue))]'
+                      : reportRunStatusText.tone === 'error'
+                        ? 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.09)] text-[hsl(var(--tv-red))]'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.5)] text-foreground'
+                  )}
+                >
+                  {reportRunStatusText.tone === 'running' ? (
+                    <RefreshCw size={11} className="shrink-0 animate-spin" />
+                  ) : null}
+                  <span className="truncate">{reportRunStatusText.label}</span>
+                  <span className="truncate text-[10px] text-current/70">{reportRunStatusText.meta}</span>
                 </div>
-              </div>
-              <ChevronDown
-                size={14}
-                className={cn('shrink-0 text-muted-foreground transition', isRangeMenuOpen && 'rotate-180')}
-              />
-            </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setIsRangeMenuOpen((prev) => !prev)}
+                className="flex h-9 min-w-[214px] items-center justify-between gap-3 rounded-[12px] border border-border/80 bg-[hsl(var(--surface-soft)/0.45)] px-3 text-left transition hover:border-primary/24 hover:bg-[hsl(var(--surface-soft)/0.62)]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground">
+                    <Calendar size={13} />
+                  </div>
+                  <div className="min-w-0 truncate whitespace-nowrap text-[12px] font-medium text-foreground">
+                    {rangeLabel}
+                  </div>
+                </div>
+                <ChevronDown
+                  size={14}
+                  className={cn('shrink-0 text-muted-foreground transition', isRangeMenuOpen && 'rotate-180')}
+                />
+              </button>
+            </div>
 
             {isRangeMenuOpen ? (
               <div className="absolute right-0 top-[calc(100%+8px)] z-30 w-[272px] rounded-[14px] border border-border/80 bg-[hsl(var(--panel-bg))] p-2 shadow-[0_16px_34px_hsl(var(--background)/0.34)]">

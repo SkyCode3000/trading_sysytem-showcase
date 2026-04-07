@@ -1,6 +1,7 @@
 pub mod ai_repo;
 pub mod bot_repo;
 pub mod compiled_ir_repo;
+pub mod notification_repo;
 pub mod oauth_repo;
 pub mod optimizer_grid_preset_repo;
 pub mod optimizer_repo;

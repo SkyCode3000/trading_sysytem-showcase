@@ -4,6 +4,7 @@ import type { AppEvent } from '../lib/appEventsSocket'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import { useAuthStore } from '../store/authStore'
 import { useAppEventsStore } from '../store/appEventsStore'
+import { useNotificationsStore } from '../store/notificationsStore'
 import { shallow } from 'zustand/shallow'
 
 export default function AppEventsController() {
@@ -13,6 +14,12 @@ export default function AppEventsController() {
       applyStrategyCompileUpdate: state.applyStrategyCompileUpdate,
       applyOptimizerUpdate: state.applyOptimizerUpdate,
       applyBotUpdate: state.applyBotUpdate,
+    }),
+    shallow
+  )
+  const { applyIncomingNotification } = useNotificationsStore(
+    (state) => ({
+      applyIncomingNotification: state.applyIncomingNotification,
     }),
     shallow
   )
@@ -33,13 +40,17 @@ export default function AppEventsController() {
         }
         if (event.type === 'bot_update') {
           applyBotUpdate(event)
+          return
+        }
+        if (event.type === 'notification_created') {
+          applyIncomingNotification(event.notification)
         }
       },
     })
     return () => {
       gatewaySocket.unsubscribeAppEvents()
     }
-  }, [user, applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate])
+  }, [user, applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate, applyIncomingNotification])
 
   return null
 }

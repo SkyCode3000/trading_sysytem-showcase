@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './api'
-import type { GridResult } from './api'
+import type { GridResult, UserNotification } from './api'
 
 export type OptimizerUpdateEvent = {
   type: 'optimizer_update'
@@ -77,7 +77,18 @@ export type BotUpdateEvent = {
   server_time?: number
 }
 
-export type AppEvent = StrategyCompileUpdateEvent | OptimizerUpdateEvent | BotUpdateEvent
+export type NotificationCreatedEvent = {
+  type: 'notification_created'
+  notification: UserNotification
+  seq?: number
+  server_time?: number
+}
+
+export type AppEvent =
+  | StrategyCompileUpdateEvent
+  | OptimizerUpdateEvent
+  | BotUpdateEvent
+  | NotificationCreatedEvent
 
 export type AppEventsHandlers = {
   onEvent: (event: AppEvent) => void
@@ -156,6 +167,18 @@ const parseEvent = (payload: string): AppEvent | null => {
       return {
         ...(payloadObj as Omit<BotUpdateEvent, 'type'>),
         type: 'bot_update',
+        ...meta,
+      }
+    }
+    if (
+      envelope.type === 'notification_created' &&
+      payloadObj &&
+      typeof payloadObj.notification === 'object' &&
+      payloadObj.notification !== null
+    ) {
+      return {
+        type: 'notification_created',
+        notification: payloadObj.notification as UserNotification,
         ...meta,
       }
     }

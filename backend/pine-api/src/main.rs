@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use axum::{
-    routing::{get, post},
+    routing::{get, post, put},
     Router,
 };
 use std::ffi::OsString;
@@ -23,6 +23,8 @@ mod events;
 mod handlers;
 mod logging;
 mod metrics;
+mod notification_service;
+mod notification_types;
 mod optimizer_queue;
 mod paper_trade;
 mod passwords;
@@ -153,6 +155,20 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/auth/oauth/google", get(handlers::oauth_google_start))
         .route("/v1/auth/oauth/google/callback", get(handlers::oauth_google_callback))
         .route("/v1/profile", get(handlers::get_profile).patch(handlers::update_profile))
+        .route("/v1/notifications", get(handlers::list_notifications))
+        .route(
+            "/v1/notifications/settings",
+            get(handlers::get_notification_settings).put(handlers::update_notification_settings),
+        )
+        .route("/v1/notifications/read-all", post(handlers::mark_all_notifications_read))
+        .route(
+            "/v1/notifications/:id/read",
+            post(handlers::mark_notification_read),
+        )
+        .route(
+            "/v1/notifications/test-telegram",
+            post(handlers::send_test_telegram_notification),
+        )
         .route("/v1/backtest", post(handlers::backtest))
         .route("/v1/realtime/start", post(handlers::realtime_start))
         .route("/v1/realtime/update", post(handlers::realtime_update))

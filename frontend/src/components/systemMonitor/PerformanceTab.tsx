@@ -97,8 +97,8 @@ function CoreUsageCard({
         }`}
       >
         <div
-          className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)/0.78),hsl(var(--primary)/0.72))]"
-          style={{ width: `${clamped}%` }}
+          className="h-full origin-left rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)/0.78),hsl(var(--primary)/0.72))] transition-transform duration-500 ease-out motion-reduce:transition-none"
+          style={{ transform: `scaleX(${clamped / 100})` }}
         />
       </div>
     </div>

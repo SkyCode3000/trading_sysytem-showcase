@@ -1,4 +1,4 @@
-import { Bell, RotateCcw, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare, Activity } from 'lucide-react'
+import { Bell, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare, Activity } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { runBacktest } from '../lib/backtestRunner'
@@ -8,6 +8,7 @@ import {
   toStrategyListItems,
 } from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
+import { useNotificationsStore } from '../store/notificationsStore'
 import { useThemeStore } from '../store/themeStore'
 import IconButton from './ui/IconButton'
 import Select from './ui/Select'
@@ -15,7 +16,8 @@ import Select from './ui/Select'
 type HeaderProps = {
   activeTab: 'editor' | 'optimizer' | 'bots'
   onTabChange: (tab: 'editor' | 'optimizer' | 'bots') => void
-  auxPanel?: 'ai' | 'monitor' | null
+  auxPanel?: 'ai' | 'monitor' | 'notifications' | null
+  onToggleNotificationsPanel?: () => void
   onToggleAiPanel?: () => void
   onToggleMonitorPanel?: () => void
   onOpenSettings?: () => void
@@ -31,6 +33,7 @@ export default function Header({
   activeTab,
   onTabChange,
   auxPanel,
+  onToggleNotificationsPanel,
   onToggleAiPanel,
   onToggleMonitorPanel,
   onOpenSettings,
@@ -62,6 +65,12 @@ export default function Header({
       themeId: state.themeId,
       themes: state.themes,
       setTheme: state.setTheme,
+    }),
+    shallow
+  )
+  const { unreadCount } = useNotificationsStore(
+    (state) => ({
+      unreadCount: state.unreadCount,
     }),
     shallow
   )
@@ -194,8 +203,25 @@ export default function Header({
               )
             })}
           </div>
-          <IconButton icon={<Bell size={18} />} title="Alerts" />
-          <IconButton icon={<RotateCcw size={18} />} title="Replay" />
+          <button
+            type="button"
+            onClick={onToggleNotificationsPanel}
+            title="Notifications"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all ${
+              auxPanel === 'notifications'
+                ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
+                : 'border-border/80 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)] hover:text-foreground'
+            }`}
+          >
+            <span className="relative inline-flex">
+              <Bell size={18} />
+              {unreadCount > 0 ? (
+                <span className="absolute -right-2 -top-2 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.92)] px-1 text-[10px] font-semibold leading-none text-white">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              ) : null}
+            </span>
+          </button>
           <IconButton icon={<Settings size={18} />} title="Settings" onClick={onOpenSettings} />
           <button
             type="button"

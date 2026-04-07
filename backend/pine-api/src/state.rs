@@ -29,6 +29,7 @@ use crate::config::{
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
+use crate::notification_service::NotificationService;
 use crate::handlers::process_due_optimizer_schedules;
 use crate::optimizer_queue::OptimizerQueue;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
@@ -198,6 +199,8 @@ struct AppStateInner {
     optimizer_queue: OptimizerQueue,
     /// Application event broadcaster
     event_tx: broadcast::Sender<AppEvent>,
+    /// Notification generation and delivery service
+    notification_service: NotificationService,
     /// Strategy compile job state
     compile_jobs: StrategyCompileJobs,
     /// Live system monitor sampler and broadcaster
@@ -249,6 +252,7 @@ impl AppState {
         let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
         let (event_tx, _event_rx) = broadcast::channel(256);
         let system_monitor = SystemMonitorService::new(Some(250), Some(240));
+        let notification_service = NotificationService::new(config.telegram.clone());
 
         match optimizer_repo.mark_interrupted_runs_after_restart().await {
             Ok(count) if count > 0 => {
@@ -292,6 +296,7 @@ impl AppState {
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,
                 event_tx,
+                notification_service,
                 compile_jobs: StrategyCompileJobs::new(),
                 system_monitor,
             }),
@@ -664,6 +669,11 @@ impl AppState {
         self.inner.event_tx.clone()
     }
 
+    /// Notification service
+    pub fn notification_service(&self) -> &NotificationService {
+        &self.inner.notification_service
+    }
+
     /// Strategy compile jobs
     pub fn compile_jobs(&self) -> &StrategyCompileJobs {
         &self.inner.compile_jobs
@@ -676,7 +686,11 @@ impl AppState {
 
     /// Emit app event
     pub fn emit_event(&self, event: AppEvent) {
+        let clone = event.clone();
         let _ = self.inner.event_tx.send(event);
+        self.inner
+            .notification_service
+            .handle_app_event(self.clone(), clone);
     }
 
     /// Cleanup expired realtime sessions
