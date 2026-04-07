@@ -49,7 +49,7 @@ export default function StrategySettingsPanel() {
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-2xl border px-3 py-2 text-[13px] font-medium transition-all ${
                 activeTab === tab.id
-                  ? 'border-primary/35 bg-primary/12 text-primary shadow-[0_10px_24px_hsl(var(--shadow)/0.16)]'
+                  ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)] shadow-[0_10px_24px_hsl(var(--shadow)/0.14)]'
                   : 'border-transparent bg-transparent text-[hsl(var(--muted-foreground))] hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.72)] hover:text-[hsl(var(--foreground))]'
               }`}
             >

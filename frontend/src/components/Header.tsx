@@ -184,11 +184,11 @@ export default function Header({
                   onClick={() => onTabChange(tab.id)}
                   className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                     isActive
-                      ? 'bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_10px_24px_hsl(var(--shadow)/0.22)]'
+                      ? 'border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.92)] text-foreground shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04),0_8px_18px_hsl(var(--shadow)/0.14)]'
                       : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.88)] hover:text-foreground'
                   }`}
                 >
-                  <Icon size={14} />
+                  <Icon size={14} className={isActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined} />
                   <span>{tab.label}</span>
                 </button>
               )
@@ -203,7 +203,7 @@ export default function Header({
             title="AI Assistant"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
               auxPanel === 'ai'
-                ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
+                ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
                 : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
             }`}
           >
@@ -216,7 +216,7 @@ export default function Header({
             title="System Monitor"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
               auxPanel === 'monitor'
-                ? 'border-primary/40 bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.12))] text-primary'
+                ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
                 : 'border-border/70 bg-[hsl(var(--surface-soft)/0.72)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
             }`}
           >

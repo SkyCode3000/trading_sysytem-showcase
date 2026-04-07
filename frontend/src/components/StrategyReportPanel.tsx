@@ -525,7 +525,7 @@ export default function StrategyReportPanel() {
   const activeTabButtonClass =
     'border-border/80 bg-[hsl(var(--surface-soft)/0.76)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]'
   const inactiveTabButtonClass =
-    'border-transparent text-muted-foreground hover:border-border/70 hover:bg-background/35 hover:text-foreground'
+    'border-transparent text-muted-foreground hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground'
   const metricsTabs: Array<{ key: StrategyReportMetricsTab; label: string }> = [
     { key: 'overview', label: 'Overview' },
     { key: 'performance', label: 'Performance' },
@@ -540,7 +540,7 @@ export default function StrategyReportPanel() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="rounded-[11px] border border-border/70 bg-background/45 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Report
               </div>
               <div className="truncate text-[17px] font-semibold text-foreground">{strategyName}</div>
@@ -562,7 +562,7 @@ export default function StrategyReportPanel() {
                         ? 'border-[hsl(var(--tv-blue)/0.28)] bg-[hsl(var(--tv-blue)/0.08)] text-[hsl(var(--tv-blue))]'
                         : reportRunStatusText.tone === 'error'
                           ? 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.09)] text-[hsl(var(--tv-red))]'
-                          : 'border-border/70 bg-background/35 text-foreground'
+                          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.5)] text-foreground'
                     )}
                   >
                     {reportRunStatusText.tone === 'running' ? (
@@ -580,7 +580,7 @@ export default function StrategyReportPanel() {
             <button
               type="button"
               onClick={() => setIsRangeMenuOpen((prev) => !prev)}
-              className="flex h-9 min-w-[214px] items-center justify-between gap-3 rounded-[12px] border border-border/80 bg-background/45 px-3 text-left transition hover:border-primary/24 hover:bg-background/62"
+              className="flex h-9 min-w-[214px] items-center justify-between gap-3 rounded-[12px] border border-border/80 bg-[hsl(var(--surface-soft)/0.45)] px-3 text-left transition hover:border-primary/24 hover:bg-[hsl(var(--surface-soft)/0.62)]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[9px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground">
@@ -607,12 +607,12 @@ export default function StrategyReportPanel() {
                       'flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-left text-[13px] transition',
                       option.key === rangeKey
                         ? 'bg-[hsl(var(--surface-soft)/0.82)] text-foreground'
-                        : 'text-muted-foreground hover:bg-background/42 hover:text-foreground'
+                        : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.42)] hover:text-foreground'
                     )}
                   >
                     <span>{option.label}</span>
                     {option.key === rangeKey ? (
-                      <span className="rounded-full border border-border/70 bg-background/45 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                         Active
                       </span>
                     ) : null}
@@ -633,19 +633,19 @@ export default function StrategyReportPanel() {
                     'flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-left text-[13px] transition',
                     rangeKey === 'custom'
                       ? 'bg-[hsl(var(--surface-soft)/0.82)] text-foreground'
-                      : 'text-muted-foreground hover:bg-background/42 hover:text-foreground'
+                      : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.42)] hover:text-foreground'
                   )}
                 >
                   <span>Custom date range...</span>
                   {rangeKey === 'custom' ? (
-                    <span className="rounded-full border border-border/70 bg-background/45 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                       Active
                     </span>
                   ) : null}
                 </button>
 
                 {isCustomRangeOpen ? (
-                  <div className="mt-2 rounded-[12px] border border-border/70 bg-background/50 p-3">
+                  <div className="mt-2 rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.5)] p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                         From
@@ -656,7 +656,7 @@ export default function StrategyReportPanel() {
                             setCustomRangeDraft((prev) => ({ ...prev, from: event.target.value }))
                           }
                           size="sm"
-                          className="bg-background"
+                            className="bg-[hsl(var(--surface-soft)/0.55)]"
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
@@ -668,7 +668,7 @@ export default function StrategyReportPanel() {
                             setCustomRangeDraft((prev) => ({ ...prev, to: event.target.value }))
                           }
                           size="sm"
-                          className="bg-background"
+                            className="bg-[hsl(var(--surface-soft)/0.55)]"
                         />
                       </label>
                     </div>
@@ -677,14 +677,14 @@ export default function StrategyReportPanel() {
                         type="button"
                         onClick={applyCustomRange}
                         disabled={!customRangeDraft.from || !customRangeDraft.to}
-                        className="rounded-[10px] border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary transition disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-[10px] border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-3 py-2 text-xs font-medium text-[hsl(var(--primary)/0.92)] transition disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Apply custom range
                       </button>
                       <button
                         type="button"
                         onClick={() => setIsCustomRangeOpen(false)}
-                        className="rounded-[10px] border border-border/80 bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                        className="rounded-[10px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.56)] hover:text-foreground"
                       >
                         Cancel
                       </button>
@@ -731,8 +731,8 @@ export default function StrategyReportPanel() {
                   className={cn(
                     'inline-flex items-center rounded-[10px] border px-2.5 py-1 text-[11px] font-medium transition',
                     metricsTab === tab.key
-                      ? 'border-primary/22 bg-primary/10 text-primary'
-                      : 'border-transparent text-muted-foreground hover:border-border/70 hover:bg-background/35 hover:text-foreground'
+                      ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
+                      : 'border-transparent text-muted-foreground hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground'
                   )}
                 >
                   {tab.label}

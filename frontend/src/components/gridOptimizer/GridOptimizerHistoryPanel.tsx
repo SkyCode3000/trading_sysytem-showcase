@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { History, Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
@@ -14,6 +14,7 @@ type QueueTiming = {
 
 interface GridOptimizerHistoryPanelProps {
   historyPortal?: HTMLElement | null
+  headerAction?: ReactNode
   runHistory: OptimizerRunSummary[]
   isLoadingRuns: boolean
   activeRunId: string | null
@@ -50,7 +51,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
     accent: 'from-[hsl(var(--tv-amber))] to-transparent',
   },
   running: {
-    badge: 'border-primary/30 bg-primary/12 text-primary',
+    badge: 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]',
     accent: 'from-primary to-transparent',
   },
   canceling: {
@@ -151,6 +152,7 @@ function MetaRow({
 
 export default function GridOptimizerHistoryPanel({
   historyPortal,
+  headerAction,
   runHistory,
   isLoadingRuns,
   activeRunId,
@@ -205,14 +207,22 @@ export default function GridOptimizerHistoryPanel({
   }
 
   const panel = (
-    <Panel className={cn('flex flex-col', historyPortal ? 'h-full min-h-0' : '')}>
-      <PanelHeader className="px-4 py-3">
+    <Panel
+      className={cn(
+        'flex flex-col border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none',
+        historyPortal ? 'h-full min-h-0 rounded-none border-0 bg-transparent shadow-none' : '',
+      )}
+    >
+      <PanelHeader className={cn('px-4 py-3', historyPortal ? 'border-b border-border/55 bg-transparent px-0 pb-3 pt-0' : '')}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <History size={16} className="text-muted-foreground" />
             <PanelTitle>Run History</PanelTitle>
           </div>
-          {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+          <div className="flex items-center gap-3">
+            {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+            {headerAction}
+          </div>
         </div>
       </PanelHeader>
 
@@ -278,8 +288,8 @@ export default function GridOptimizerHistoryPanel({
                 className={cn(
                   'relative w-full rounded-[20px] border px-3.5 py-3 text-left transition',
                   run.id === activeRunId
-                    ? 'border-primary/35 bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface-soft)/0.76))] shadow-[0_18px_32px_hsl(var(--shadow)/0.18)]'
-                    : 'border-border/75 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.7))] hover:border-primary/18 hover:bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.52),hsl(var(--surface)/0.82))]'
+                    ? 'border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.2)] shadow-[0_10px_20px_hsl(var(--shadow)/0.08)]'
+                    : 'border-border/65 bg-[hsl(var(--surface-soft)/0.12)] hover:border-[hsl(var(--primary)/0.14)] hover:bg-[hsl(var(--surface-soft)/0.16)]'
                 )}
               >
                 <div
@@ -304,7 +314,7 @@ export default function GridOptimizerHistoryPanel({
                         {formatTriggerSource(run.trigger_source)}
                       </span>
                       {run.id === activeRunId && (
-                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-primary">
+                        <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary)/0.92)]">
                           Selected
                         </span>
                       )}
@@ -388,7 +398,7 @@ export default function GridOptimizerHistoryPanel({
                   </div>
                 </div>
 
-                <div className="mt-3.5 rounded-[16px] border border-border/65 bg-[hsl(var(--surface-soft)/0.22)] px-3 py-3">
+                <div className="mt-3.5 rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
                   <div className="space-y-1.5">
                     <MetaRow
                       label="Pairs"
@@ -430,9 +440,9 @@ export default function GridOptimizerHistoryPanel({
                 {(run.status === 'queued' ||
                   run.status === 'running' ||
                   run.status === 'canceling') && (
-                  <div className="mt-2 rounded-[14px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2">
+                  <div className="mt-2 rounded-[14px] border border-border/55 bg-[hsl(var(--surface-soft)/0.1)] px-3 py-2">
                     {(run.stage || run.message) && (
-                      <div className="mb-2 space-y-1.5 rounded-[12px] border border-border/55 bg-background/16 px-3 py-2">
+                      <div className="mb-2 space-y-1.5 rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2">
                         <div className="flex items-center justify-between gap-3 text-xs">
                           <span className="text-muted-foreground">Current phase</span>
                           <span className="font-medium text-foreground">
@@ -446,7 +456,7 @@ export default function GridOptimizerHistoryPanel({
                           <div className="text-[11px] text-muted-foreground">{run.message}</div>
                         ) : null}
                         {run.stage_progress != null && Number.isFinite(run.stage_progress) ? (
-                          <div className="h-1.5 overflow-hidden rounded-full bg-background/45">
+                          <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
                             <div
                               className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))]"
                               style={{
@@ -466,7 +476,7 @@ export default function GridOptimizerHistoryPanel({
                             {formatProgressPercent(progressValue)}
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-background/45">
+                        <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
                           <div
                             className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))]"
                             style={{
@@ -504,7 +514,7 @@ export default function GridOptimizerHistoryPanel({
                       )}
 
                       {isCanceling && (
-                          <div className="rounded-[12px] border border-border/55 bg-background/16 px-3 py-1.5 text-[11px]">
+                          <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-1.5 text-[11px]">
                             Cancel requested. Waiting for the current data fetch or GPU batch to finish.
                           </div>
                       )}

@@ -89,7 +89,6 @@ interface GridOptimizerBuilderPanelProps {
   sortBy: string
   setSortBy: Dispatch<SetStateAction<string>>
   optimizerMode: OptimizerModalMode
-  setOptimizerMode: Dispatch<SetStateAction<OptimizerModalMode>>
   editingScheduleId: string | null
   scheduleName: string
   setScheduleName: Dispatch<SetStateAction<string>>
@@ -139,7 +138,6 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     setSelectedStrategyId,
     scopeSummaryRows,
     optimizerSpaceEstimate,
-    optimizerSpaceTopContributors,
     preparedOptimizerOverrides,
     selectedSymbols,
     availableSymbols,
@@ -187,7 +185,6 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     sortBy,
     setSortBy,
     optimizerMode,
-    setOptimizerMode,
     editingScheduleId,
     scheduleName,
     setScheduleName,
@@ -254,9 +251,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
   )
 
   const runActionPanel = (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center justify-end gap-3">
       {optimizerMode === 'manual' && runStatus ? (
-        <div className="rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-3 py-2 text-xs text-muted-foreground">
+        <div className="mr-auto rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 text-xs text-muted-foreground">
           Status: <span className="font-medium text-foreground">{runStatus}</span>
         </div>
       ) : null}
@@ -275,7 +272,7 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
         }
         variant="primary"
         size="md"
-        className="min-h-[44px] flex-1 shadow-[0_10px_22px_hsl(var(--shadow)/0.2)] hover:translate-y-0 hover:brightness-100"
+        className="min-h-[42px] min-w-[220px] px-6 shadow-[0_10px_22px_hsl(var(--shadow)/0.16)] hover:translate-y-0 hover:brightness-100"
       >
         <Zap size={16} />
         {optimizerMode === 'schedule'
@@ -330,19 +327,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
       Estimated {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} combinations x{' '}
       {formatPresetCount(optimizerSpaceEstimate.marketSlots)} slots ={' '}
-      {formatPresetCount(optimizerSpaceEstimate.totalConfigs)} configs.{' '}
-      {optimizerSpaceTopContributors ? `Main contributors: ${optimizerSpaceTopContributors}` : ''}
+      {formatPresetCount(optimizerSpaceEstimate.totalConfigs)} configs.
     </div>
-  ) : (
-    <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
-      {optimizerSpaceTopContributors ? `Main contributors: ${optimizerSpaceTopContributors}` : 'Grid size looks valid.'}
-    </div>
-  )
-
-  const estimatedScopeSummary =
-    optimizerSpaceEstimate.marketSlots === 1n
-      ? '1 symbol x 1 timeframe'
-      : `${selectedSymbols.length} symbols x ${selectedTimeframes.length} timeframes`
+  ) : null
 
   const launchReviewPanel = (
     <GridOptimizerLaunchReviewPanel
@@ -351,8 +338,6 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
       totalConfigs={optimizerSpaceEstimate.totalConfigs}
       inputCombinations={optimizerSpaceEstimate.inputCombinations}
       marketSlots={optimizerSpaceEstimate.marketSlots}
-      estimatedScopeSummary={estimatedScopeSummary}
-      optimizerSpaceTopContributors={optimizerSpaceTopContributors}
       preflightNotice={preflightNotice}
       errorMessage={optimizerMode === 'schedule' ? scheduleError : error ?? runError}
       compactSummaryStrip={compactSummaryStrip}
@@ -442,126 +427,120 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
         'flex flex-col overflow-hidden',
         presentation === 'modal'
           ? 'shell-panel max-h-[92vh] rounded-[20px]'
-          : 'shell-panel-soft h-full min-h-0 rounded-[22px] border border-border/80',
+          : 'h-full min-h-0 bg-transparent',
       )}
     >
-      <PanelHeader className="flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
-        <div className="min-w-0">
-          <PanelTitle>
-            {optimizerMode === 'schedule'
-              ? editingScheduleId
-                ? 'Edit Optimizer Schedule'
-                : 'New Optimizer Schedule'
-              : 'New Optimizer Run'}
-          </PanelTitle>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.36)] p-1">
-            <button
-              type="button"
-              onClick={() => setOptimizerMode('manual')}
-              className={cn(
-                'inline-flex min-w-[112px] items-center justify-center rounded-[10px] px-3 py-1.5 text-xs font-medium transition',
-                optimizerMode === 'manual'
-                  ? 'border border-primary/35 bg-primary/12 text-primary'
-                  : 'text-foreground/86 hover:text-foreground'
-              )}
-            >
-              Manual run
-            </button>
-            <button
-              type="button"
-              onClick={() => setOptimizerMode('schedule')}
-              className={cn(
-                'inline-flex min-w-[132px] items-center justify-center rounded-[10px] px-3 py-1.5 text-xs font-medium transition',
-                optimizerMode === 'schedule'
-                  ? 'border border-primary/35 bg-primary/12 text-primary'
-                  : 'text-foreground/86 hover:text-foreground'
-              )}
-            >
-              Flexible scheduler
-            </button>
+      <PanelHeader
+        className={cn(
+          'border-b border-border/65 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-2.5',
+          presentation === 'panel' && 'border-b border-border/55 bg-transparent px-5 pb-3 pt-3'
+        )}
+      >
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <PanelTitle>
+              {optimizerMode === 'schedule'
+                ? editingScheduleId
+                  ? 'Edit Optimizer Schedule'
+                  : 'New Optimizer Schedule'
+                : 'New Optimizer Run'}
+            </PanelTitle>
           </div>
-          {showCloseButton ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
-              aria-label="Close optimizer builder"
-            >
-              <X size={16} />
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {showCloseButton ? (
+              presentation === 'panel' ? (
+                <Button type="button" variant="ghost" size="sm" onClick={onClose} className="h-9 rounded-[12px] px-3">
+                  Close
+                </Button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
+                  aria-label="Close optimizer builder"
+                >
+                  <X size={16} />
+                </button>
+              )
+            ) : null}
+          </div>
         </div>
       </PanelHeader>
 
-      <PanelContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 pb-4 pt-3">
-        <GridOptimizerBuilderSetupPanel
-          strategies={strategies}
-          selectedStrategyId={selectedStrategyId}
-          selectedStrategy={selectedStrategy}
-          setSelectedStrategyId={setSelectedStrategyId}
-          execModes={execModes}
-          execMode={execMode}
-          setExecMode={setExecMode}
-          gpuModeStatus={gpuModeStatus}
-          topK={topK}
-          setTopK={setTopK}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-          sortOptions={sortOptions}
-          optimizerMode={optimizerMode}
-          scheduleName={scheduleName}
-          setScheduleName={setScheduleName}
-          scheduleEnabled={scheduleEnabled}
-          setScheduleEnabled={setScheduleEnabled}
-          scheduleTimezone={scheduleTimezone}
-          scheduleCadenceKind={scheduleCadenceKind}
-          setScheduleCadenceKind={setScheduleCadenceKind}
-          scheduleIntervalMinutes={scheduleIntervalMinutes}
-          setScheduleIntervalMinutes={setScheduleIntervalMinutes}
-          scheduleTimeOfDay={scheduleTimeOfDay}
-          setScheduleTimeOfDay={setScheduleTimeOfDay}
-          scheduleWeekdays={scheduleWeekdays}
-          toggleScheduleWeekday={toggleScheduleWeekday}
-          selectedSymbols={selectedSymbols}
-          setShowSymbolModal={setShowSymbolModal}
-          selectedTimeframes={selectedTimeframes}
-          availableTimeframes={availableTimeframes}
-          setSelectedTimeframes={setSelectedTimeframes}
-          toggleTimeframe={toggleTimeframe}
-          rangeFrom={rangeFrom}
-          setRangeFrom={setRangeFrom}
-          rangeTo={rangeTo}
-          setRangeTo={setRangeTo}
-          scheduleLookbackAmount={scheduleLookbackAmount}
-          setScheduleLookbackAmount={setScheduleLookbackAmount}
-          scheduleLookbackUnit={scheduleLookbackUnit}
-          setScheduleLookbackUnit={setScheduleLookbackUnit}
-          DateTimePicker={DateTimePicker}
-          renderSpinEdit={renderSpinEdit}
-          formatDateInputValue={formatOptimizerDateInputValue}
-        />
+      <PanelContent
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-hidden bg-[hsl(var(--surface)/0.28)] px-4 pb-4 pt-3',
+          presentation === 'panel' && 'bg-transparent px-5 pb-4 pt-3'
+        )}
+      >
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+          <GridOptimizerBuilderSetupPanel
+            strategies={strategies}
+            selectedStrategyId={selectedStrategyId}
+            selectedStrategy={selectedStrategy}
+            setSelectedStrategyId={setSelectedStrategyId}
+            execModes={execModes}
+            execMode={execMode}
+            setExecMode={setExecMode}
+            gpuModeStatus={gpuModeStatus}
+            topK={topK}
+            setTopK={setTopK}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            sortOptions={sortOptions}
+            optimizerMode={optimizerMode}
+            scheduleName={scheduleName}
+            setScheduleName={setScheduleName}
+            scheduleEnabled={scheduleEnabled}
+            setScheduleEnabled={setScheduleEnabled}
+            scheduleTimezone={scheduleTimezone}
+            scheduleCadenceKind={scheduleCadenceKind}
+            setScheduleCadenceKind={setScheduleCadenceKind}
+            scheduleIntervalMinutes={scheduleIntervalMinutes}
+            setScheduleIntervalMinutes={setScheduleIntervalMinutes}
+            scheduleTimeOfDay={scheduleTimeOfDay}
+            setScheduleTimeOfDay={setScheduleTimeOfDay}
+            scheduleWeekdays={scheduleWeekdays}
+            toggleScheduleWeekday={toggleScheduleWeekday}
+            selectedSymbols={selectedSymbols}
+            setShowSymbolModal={setShowSymbolModal}
+            selectedTimeframes={selectedTimeframes}
+            availableTimeframes={availableTimeframes}
+            setSelectedTimeframes={setSelectedTimeframes}
+            toggleTimeframe={toggleTimeframe}
+            rangeFrom={rangeFrom}
+            setRangeFrom={setRangeFrom}
+            rangeTo={rangeTo}
+            setRangeTo={setRangeTo}
+            scheduleLookbackAmount={scheduleLookbackAmount}
+            setScheduleLookbackAmount={setScheduleLookbackAmount}
+            scheduleLookbackUnit={scheduleLookbackUnit}
+            setScheduleLookbackUnit={setScheduleLookbackUnit}
+            DateTimePicker={DateTimePicker}
+            renderSpinEdit={renderSpinEdit}
+            formatDateInputValue={formatOptimizerDateInputValue}
+          />
 
-        <GridOptimizerParameterGridPanel
-          showParams={showParams}
-          setShowParams={setShowParams}
-          isLoadingInputs={isLoadingInputs}
-          presetToolbar={presetToolbar}
-          inputSchema={inputSchema}
-          paramOverrides={paramOverrides}
-          buildSelectOptions={buildSelectOptions}
-          isBooleanInputType={isBooleanInputType}
-          optionValueKey={optionValueKey}
-          optionLabel={optionLabel}
-          setParamEnabled={setParamEnabled}
-          updateNumericOverride={updateNumericOverride}
-          toggleSelectOption={toggleSelectOption}
-          renderSpinEdit={renderSpinEdit}
-        />
+          <GridOptimizerParameterGridPanel
+            showParams={showParams}
+            setShowParams={setShowParams}
+            isLoadingInputs={isLoadingInputs}
+            presetToolbar={presetToolbar}
+            inputSchema={inputSchema}
+            paramOverrides={paramOverrides}
+            buildSelectOptions={buildSelectOptions}
+            isBooleanInputType={isBooleanInputType}
+            optionValueKey={optionValueKey}
+            optionLabel={optionLabel}
+            setParamEnabled={setParamEnabled}
+            updateNumericOverride={updateNumericOverride}
+            toggleSelectOption={toggleSelectOption}
+            renderSpinEdit={renderSpinEdit}
+          />
+        </div>
       </PanelContent>
 
-      {launchReviewPanel}
+      <div className="w-full">{launchReviewPanel}</div>
     </div>
   )
 

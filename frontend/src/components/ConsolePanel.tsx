@@ -89,22 +89,22 @@ export default function ConsolePanel({
     : 'border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.68),transparent)] px-4 py-3'
 
   const bodyClassName = embedded
-    ? 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.42)] px-2 py-2 font-mono text-[11px] select-text'
-    : 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--background)/0.32)] px-2 py-2 font-mono text-[11px] select-text'
+    ? 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--surface-soft)/0.16)] px-2 py-2 font-mono text-[11px] select-text'
+    : 'flex-1 min-h-0 overflow-auto bg-[hsl(var(--surface-soft)/0.12)] px-2 py-2 font-mono text-[11px] select-text'
 
   return (
     <div className="flex h-full flex-col bg-transparent">
       <div className={headerClassName}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[14px] border border-border/70 bg-background/55 text-muted-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
               <TerminalSquare size={15} />
             </div>
             <div className="min-w-0 truncate text-sm font-semibold text-foreground">Pine Console</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-[14px] border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground">
               {entries.length} entries
             </div>
             <div className="flex items-center gap-1 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1">
@@ -118,7 +118,7 @@ export default function ConsolePanel({
                   onClick={() => setFilter(value)}
                   className={`rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
                     filter === value
-                      ? 'bg-background text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.06)]'
+                      ? 'bg-[hsl(var(--surface-soft)/0.62)] text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.06)]'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >

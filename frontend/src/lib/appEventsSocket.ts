@@ -37,8 +37,10 @@ export type StrategyCompileUpdateEvent = {
   message?: string | null
   ir_id?: string | null
   cuda_ready: boolean
+  cuda_fast_ready: boolean
   cuda_supported?: boolean | null
   cuda_reason?: string | null
+  cuda_fast_reason?: string | null
   error?: string | null
   created_at: number
   updated_at: number
@@ -51,6 +53,15 @@ export type StrategyCompileUpdateEvent = {
     file_name: string
     download_url: string
     size_bytes: number
+    kernel_flavor?: string | null
+    entry_point?: string | null
+    register_count?: number | null
+    max_threads_per_block?: number | null
+    variable_count?: number | null
+    hist_depth?: number | null
+    hist_slot_count?: number | null
+    ta_state_doubles?: number | null
+    metric_count?: number | null
   }[]
   seq?: number
   server_time?: number

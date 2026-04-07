@@ -209,7 +209,7 @@ export default function Select({
           setOpen((prev) => !prev)
         }}
         className={cn(
-          'flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3.5 text-sm text-foreground outline-none transition-colors shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
+          'relative z-0 flex h-10 w-full items-center justify-between gap-3 rounded-lg border border-border/85 bg-[hsl(var(--surface-soft)/0.68)] px-3.5 text-sm text-foreground outline-none transition-[border-color,box-shadow,background-color] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus:z-[2] focus:border-[hsl(var(--primary)/0.34)] focus:bg-[hsl(var(--surface-soft)/0.74)] focus:ring-0 focus:ring-offset-0 focus:shadow-[0_0_0_1px_hsl(var(--primary)/0.2),0_0_0_3px_hsl(var(--primary)/0.08),inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:z-[2] focus-visible:border-[hsl(var(--primary)/0.34)] focus-visible:bg-[hsl(var(--surface-soft)/0.74)] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_1px_hsl(var(--primary)/0.2),0_0_0_3px_hsl(var(--primary)/0.08),inset_0_1px_0_0_hsl(var(--foreground)/0.06)] disabled:cursor-not-allowed disabled:opacity-60',
           className,
         )}
       >
@@ -272,15 +272,15 @@ export default function Select({
                         disabled={option.disabled}
                         onClick={() => handleSelect(option.value)}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] transition',
+                          'flex w-full items-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-left text-[13px] transition',
                           isSelected
-                            ? 'bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--tv-blue)/0.1))] text-foreground'
+                            ? 'border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.78)] text-foreground'
                             : 'text-foreground hover:bg-[hsl(var(--surface-soft)/0.62)]',
                           option.disabled && 'cursor-not-allowed opacity-50',
                         )}
                       >
                         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                          {isSelected ? <Check size={14} className="text-primary" /> : null}
+                          {isSelected ? <Check size={14} className="text-[hsl(var(--primary)/0.9)]" /> : null}
                         </span>
                         <span className="truncate">{option.label}</span>
                       </button>

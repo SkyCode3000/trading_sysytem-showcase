@@ -176,7 +176,7 @@ export function OverviewChart({
 
   return (
     <div ref={containerRef} className="w-full">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-[360px] w-full rounded-[14px] bg-[linear-gradient(180deg,hsl(var(--background)/0.46),hsl(var(--surface-soft)/0.14))]">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-[360px] w-full rounded-[14px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.28),hsl(var(--surface-soft)/0.1))]">
         <defs>
           <linearGradient id="strategy-report-dd-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="hsl(var(--tv-red) / 0.14)" />
@@ -372,7 +372,7 @@ function BenchmarkBand({
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {entries.map((entry) => (
-          <div key={entry.label} className="rounded-[10px] border border-border/60 bg-background/55 px-3 py-3">
+          <div key={entry.label} className="rounded-[10px] border border-border/60 bg-[hsl(var(--surface-soft)/0.48)] px-3 py-3">
             <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{entry.label}</div>
             <div className={cn('mt-2 text-lg font-semibold', toneClassName[metricTone(entry.value)])}>
               {formatSignedPercent(entry.value)}
@@ -530,7 +530,7 @@ export function WinLossDonut({
 
 function LegendDot({ color, label }: { color: string; label: string }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/55 px-3 py-2 text-muted-foreground">
+    <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.48)] px-3 py-2 text-muted-foreground">
       <div className={cn('h-2.5 w-2.5 rounded-full', color)} />
       <span>{label}</span>
     </div>
@@ -549,7 +549,7 @@ function LegendRow({
   value: string
 }) {
   return (
-    <div className="grid min-w-[280px] grid-cols-[16px_1fr_auto_auto] items-center gap-3 rounded-[14px] border border-border/70 bg-background/55 px-3 py-3">
+    <div className="grid min-w-[280px] grid-cols-[16px_1fr_auto_auto] items-center gap-3 rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.48)] px-3 py-3">
       <div className={cn('h-3 w-3 rounded-full', color)} />
       <div className="text-foreground">{label}</div>
       <div className="text-muted-foreground">{value}</div>

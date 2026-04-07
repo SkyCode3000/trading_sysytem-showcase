@@ -38,8 +38,8 @@ export function LayerChip({
       className={cn(
         'rounded-[10px] border px-2.5 py-1.5 text-[12px] font-medium transition',
         active
-          ? 'border-border/80 bg-background/75 text-foreground'
-          : 'border-border/60 bg-background/25 text-muted-foreground hover:border-border/80 hover:text-foreground'
+          ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-foreground'
+          : 'border-border/60 bg-[hsl(var(--surface-soft)/0.28)] text-muted-foreground hover:border-border/80 hover:bg-[hsl(var(--surface-soft)/0.48)] hover:text-foreground'
       )}
     >
       <span className={cn(active ? accent : undefined)}>{label}</span>
@@ -55,7 +55,7 @@ export function PanelCard({
   title: string
 }) {
   return (
-    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--background)/0.42)] p-4">
+    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] p-4">
       <div className="mb-4 text-[0.95rem] font-semibold text-foreground">{title}</div>
       {children}
     </div>
@@ -104,8 +104,8 @@ export function SectionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--background)/0.42)]">
-      <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.4)] px-4 py-2.5 text-[0.95rem] font-semibold text-foreground">
+    <div className="overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
+      <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-4 py-2.5 text-[0.95rem] font-semibold text-foreground">
         {title}
       </div>
       <table className="w-full table-fixed border-collapse">

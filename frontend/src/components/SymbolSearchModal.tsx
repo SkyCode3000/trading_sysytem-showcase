@@ -833,8 +833,8 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                     className={cn(
                       'inline-flex items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
                       selected
-                        ? 'border-primary/30 bg-primary/12 text-primary'
-                        : 'border-border/75 bg-[hsl(var(--surface-soft)/0.38)] text-foreground/88 hover:border-primary/18 hover:text-foreground',
+                        ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
+                        : 'border-border/75 bg-[hsl(var(--surface-soft)/0.38)] text-foreground/88 hover:border-primary/18 hover:bg-[hsl(var(--surface-soft)/0.56)] hover:text-foreground',
                     )}
                   >
                     <span className="font-mono">{item.symbol}</span>
@@ -945,10 +945,10 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
             </div>
           </div>
 
-          <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.14)]">
+          <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
             <div
               className={cn(
-                'grid items-center border-b border-border/55 bg-[hsl(var(--surface-soft)/0.28)] px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground',
+                'grid items-center border-b border-border/55 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground',
                 multiProps ? rowGridClassMulti : rowGridClassSingle,
               )}
             >
@@ -995,10 +995,10 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                           'grid min-h-[86px] w-full items-center border-b border-border/40 px-5 py-2 text-left transition last:border-b-0',
                           multiProps ? rowGridClassMulti : rowGridClassSingle,
                           isSelected
-                            ? 'bg-[hsl(var(--primary)/0.08)]'
-                            : 'hover:bg-[hsl(var(--surface-soft)/0.3)]',
+                            ? 'bg-[hsl(var(--surface-soft)/0.34)]'
+                            : 'hover:bg-[hsl(var(--surface-soft)/0.26)]',
                           isKeyboardActive &&
-                            'relative z-[1] bg-[hsl(var(--surface-soft)/0.36)] outline outline-1 outline-primary/25',
+                            'relative z-[1] bg-[hsl(var(--surface-soft)/0.4)] outline outline-1 outline-[hsl(var(--primary)/0.22)]',
                         )}
                       >
                         {multiProps ? (
@@ -1019,12 +1019,12 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                               {highlightMatch(meta.symbol, normalizedQuery)}
                             </span>
                             {isCurrent ? (
-                              <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+                              <span className="rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
                                 Current
                               </span>
                             ) : null}
                             {!isCurrent && recentSet.has(meta.symbol) ? (
-                              <span className="rounded-full border border-border/70 bg-background/20 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                                 Recent
                               </span>
                             ) : null}

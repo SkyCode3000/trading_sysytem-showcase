@@ -522,7 +522,6 @@ export default function GridOptimizer({
       sortBy={selection.sortBy}
       setSortBy={selection.setSortBy}
       optimizerMode={selection.optimizerMode}
-      setOptimizerMode={selection.setOptimizerMode}
       editingScheduleId={selection.editingScheduleId}
       scheduleName={selection.scheduleName}
       setScheduleName={selection.setScheduleName}
@@ -589,33 +588,21 @@ export default function GridOptimizer({
       historyPortal={historyPortal}
       activeTab={sidebarTab}
       onChangeTab={setSidebarTab}
-      actions={
-        <div className="grid grid-cols-2 gap-2 rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-2">
-          <Button
-            type="button"
-            variant={sidebarTab === 'runs' && contentView === 'builder' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={handleOpenNewRun}
-            className="min-h-10 rounded-[14px] justify-center"
-          >
-            <Plus size={14} />
-            New Run
-          </Button>
-          <Button
-            type="button"
-            variant={sidebarTab === 'schedules' && contentView === 'builder' ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={handleOpenNewSchedule}
-            className="min-h-10 rounded-[14px] justify-center"
-          >
-            <CalendarClock size={14} />
-            New Schedule
-          </Button>
-        </div>
-      }
     >
       {sidebarTab === 'runs' ? (
         <GridOptimizerHistoryPanel
+          headerAction={
+            <Button
+              type="button"
+              variant={contentView === 'builder' && sidebarTab === 'runs' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="min-h-9 rounded-[12px] px-3"
+              onClick={handleOpenNewRun}
+            >
+              <Plus size={14} />
+              New
+            </Button>
+          }
           runHistory={controller.runHistory}
           isLoadingRuns={controller.isLoadingRuns}
           activeRunId={controller.activeRunId}
@@ -642,6 +629,18 @@ export default function GridOptimizer({
         />
       ) : (
         <GridOptimizerSchedulesPanel
+          headerAction={
+            <Button
+              type="button"
+              variant={contentView === 'builder' && sidebarTab === 'schedules' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="min-h-9 rounded-[12px] px-3"
+              onClick={handleOpenNewSchedule}
+            >
+              <CalendarClock size={14} />
+              New
+            </Button>
+          }
           schedules={schedules.schedules}
           isLoadingSchedules={schedules.isLoadingSchedules}
           runningScheduleId={schedules.runningScheduleId}

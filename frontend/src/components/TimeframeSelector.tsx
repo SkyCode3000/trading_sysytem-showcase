@@ -178,7 +178,7 @@ export default function TimeframeSelector({ value, onChange }: TimeframeSelector
                       className={`w-full px-4 py-2 text-left text-sm transition ${
                         opt.enabled
                           ? value === opt.value
-                            ? 'bg-primary/12 text-primary'
+                            ? 'border-l border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
                             : 'text-foreground hover:bg-[hsl(var(--surface-soft)/0.48)]'
                           : 'cursor-not-allowed text-muted-foreground/55 opacity-60'
                       }`}

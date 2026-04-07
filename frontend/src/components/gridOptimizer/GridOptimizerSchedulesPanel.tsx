@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CalendarClock,
   Loader2,
@@ -14,6 +14,7 @@ import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
 interface GridOptimizerSchedulesPanelProps {
+  headerAction?: ReactNode
   schedules: OptimizerSchedule[]
   isLoadingSchedules: boolean
   runningScheduleId: string | null
@@ -95,7 +96,7 @@ const formatStageLabel = (stage?: string | null) => {
 
 const ACTIVE_STATUS_STYLES: Record<'queued' | 'running' | 'canceling', string> = {
   queued: 'border-[hsl(var(--tv-amber)/0.34)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]',
-  running: 'border-primary/28 bg-primary/10 text-primary',
+  running: 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]',
   canceling: 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] text-[hsl(var(--tv-red))]',
 }
 
@@ -111,6 +112,7 @@ const formatActiveStatusLabel = (status: 'queued' | 'running' | 'canceling') => 
 }
 
 export default function GridOptimizerSchedulesPanel({
+  headerAction,
   schedules,
   isLoadingSchedules,
   runningScheduleId,
@@ -146,14 +148,22 @@ export default function GridOptimizerSchedulesPanel({
   }, [menuScheduleId])
 
   const panel = (
-    <Panel className={cn('flex flex-col', historyPortal ? 'h-full min-h-0' : '')}>
-      <PanelHeader className="px-4 py-3">
+    <Panel
+      className={cn(
+        'flex flex-col border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none',
+        historyPortal ? 'h-full min-h-0 rounded-none border-0 bg-transparent shadow-none' : '',
+      )}
+    >
+      <PanelHeader className={cn('px-4 py-3', historyPortal ? 'border-b border-border/55 bg-transparent px-0 pb-3 pt-0' : '')}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock size={16} className="text-muted-foreground" />
             <PanelTitle>Schedules</PanelTitle>
           </div>
-          {isLoadingSchedules && <span className="text-xs text-muted-foreground">Loading...</span>}
+          <div className="flex items-center gap-3">
+            {isLoadingSchedules && <span className="text-xs text-muted-foreground">Loading...</span>}
+            {headerAction}
+          </div>
         </div>
       </PanelHeader>
 
@@ -170,13 +180,13 @@ export default function GridOptimizerSchedulesPanel({
             const isRunningNow = runningScheduleId === schedule.id || activeStatus != null
             const cardTone = activeStatus
               ? activeStatus === 'running'
-                ? 'border-primary/28 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.52),hsl(var(--surface)/0.84))]'
+                ? 'border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.2)]'
                 : activeStatus === 'queued'
-                  ? 'border-[hsl(var(--tv-amber)/0.28)] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.48),hsl(var(--surface)/0.82))]'
-                  : 'border-[hsl(var(--tv-red)/0.22)] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.78))]'
+                  ? 'border-[hsl(var(--tv-amber)/0.24)] bg-[hsl(var(--surface-soft)/0.18)]'
+                  : 'border-[hsl(var(--tv-red)/0.22)] bg-[hsl(var(--surface-soft)/0.16)]'
               : schedule.enabled
-                ? 'border-border/75 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.78))]'
-                : 'border-border/65 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--surface)/0.58))] opacity-85'
+                ? 'border-border/65 bg-[hsl(var(--surface-soft)/0.12)]'
+                : 'border-border/55 bg-[hsl(var(--surface-soft)/0.1)] opacity-85'
             return (
               <div
                 key={schedule.id}
@@ -189,7 +199,7 @@ export default function GridOptimizerSchedulesPanel({
                         className={cn(
                           'inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]',
                           schedule.enabled
-                            ? 'border-primary/28 bg-primary/10 text-primary'
+                            ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
                             : 'border-border/75 bg-[hsl(var(--surface-soft)/0.25)] text-muted-foreground'
                         )}
                       >
@@ -222,7 +232,7 @@ export default function GridOptimizerSchedulesPanel({
                       type="button"
                       aria-label="Schedule actions"
                       onClick={() => setMenuScheduleId((prev) => (prev === schedule.id ? null : schedule.id))}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
                     >
                       {isRunningNow ? <Loader2 size={15} className="animate-spin" /> : <MoreHorizontal size={15} />}
                     </button>
@@ -279,7 +289,7 @@ export default function GridOptimizerSchedulesPanel({
                 </div>
 
                 {activeRun ? (
-                  <div className="mt-2.5 rounded-[14px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2.5">
+                  <div className="mt-2.5 rounded-[14px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-2.5">
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="text-muted-foreground">
                         {activeStatus === 'queued' ? 'Queued run' : 'Active run'}
@@ -299,7 +309,7 @@ export default function GridOptimizerSchedulesPanel({
 
                     {typeof activeRun.progress === 'number' && Number.isFinite(activeRun.progress) ? (
                       <>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background/45">
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
                           <div
                             className={cn(
                               'h-full rounded-full',

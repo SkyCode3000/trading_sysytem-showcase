@@ -80,6 +80,7 @@ export default function useStrategyCompileStatus(strategy: StrategyRef) {
         status: liveStatus.status,
         stage: liveStatus.stage,
         cuda_ready: liveStatus.cuda_ready,
+        cuda_fast_ready: liveStatus.cuda_fast_ready,
         artifacts: [],
       }),
       ...liveStatus,

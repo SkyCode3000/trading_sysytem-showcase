@@ -14,15 +14,15 @@ const baseStyles =
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'border border-primary/30 bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground shadow-[0_14px_30px_hsl(var(--shadow)/0.32)] hover:-translate-y-[1px] hover:brightness-105',
+    'border border-primary/24 bg-[linear-gradient(135deg,hsl(var(--primary)/0.88),hsl(var(--tv-blue)/0.78))] text-primary-foreground shadow-[0_10px_24px_hsl(var(--shadow)/0.26)] hover:-translate-y-[1px] hover:brightness-[1.03]',
   secondary:
-    'border border-border/80 bg-[hsl(var(--surface-soft)/0.75)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)] hover:border-primary/20 hover:bg-[hsl(var(--surface-soft)/0.92)]',
+    'border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)] hover:border-border hover:bg-[hsl(var(--surface-soft)/0.84)]',
   outline:
-    'border border-border/90 bg-background/20 text-foreground hover:border-primary/30 hover:bg-[hsl(var(--surface-soft)/0.55)]',
+    'border border-border/90 bg-background/20 text-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.5)]',
   ghost:
     'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.5)] hover:text-foreground',
   subtle:
-    'border border-transparent bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground hover:border-border/70 hover:text-foreground',
+    'border border-transparent bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground hover:border-border/60 hover:bg-[hsl(var(--surface-soft)/0.52)] hover:text-foreground',
   danger:
     'border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] text-destructive hover:bg-[hsl(var(--tv-red)/0.18)]',
 }

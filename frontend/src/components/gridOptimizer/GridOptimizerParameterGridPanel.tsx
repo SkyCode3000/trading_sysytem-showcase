@@ -53,12 +53,29 @@ function ChoiceChip({
       className={cn(
         'inline-flex min-w-[64px] items-center justify-center rounded-[10px] border px-3 py-1.5 text-xs font-medium transition',
         active
-          ? 'border-primary/35 bg-primary/12 text-primary'
-          : 'border-border/80 bg-background/25 text-foreground/86 hover:border-primary/20 hover:text-foreground'
+          ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.92)] text-[hsl(var(--primary)/0.92)]'
+          : 'border-border/80 bg-[hsl(var(--surface-soft)/0.26)] text-foreground/86 hover:border-primary/20 hover:text-foreground'
       )}
     >
       {children}
     </button>
+  )
+}
+
+function ParamField({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </div>
+      {children}
+    </div>
   )
 }
 
@@ -77,7 +94,7 @@ function BooleanChoiceGroup({
   const hasFalse = selectedValues.some((value) => value === false)
 
   return (
-    <div className="inline-flex items-center rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] p-1">
+    <div className="inline-flex items-center rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.3)] p-1">
       <ChoiceChip active={hasTrue} onClick={() => onToggle(true)}>
         {trueLabel}
       </ChoiceChip>
@@ -105,8 +122,8 @@ export default function GridOptimizerParameterGridPanel({
   renderSpinEdit,
 }: GridOptimizerParameterGridPanelProps) {
   return (
-    <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
-      <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-2.5">
+    <Panel className="flex flex-col overflow-hidden rounded-[16px] border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none">
+      <PanelHeader className="flex-row items-center justify-between gap-3 border-b border-border/60 bg-transparent px-4 py-2.5">
         <PanelTitle>Parameter grid</PanelTitle>
         <button
           type="button"
@@ -125,60 +142,88 @@ export default function GridOptimizerParameterGridPanel({
       </PanelHeader>
       {presetToolbar}
       {showParams ? (
-        <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-2.5">
-          <div className="space-y-1.5">
+        <PanelContent className="max-h-[min(56vh,680px)] overflow-y-auto px-4 py-2.5">
+          <div className="grid content-start gap-3 lg:grid-cols-2">
             {inputSchema.map((input) => {
               const override = paramOverrides[input.id]
               const options = buildSelectOptions(input)
               const inputType = resolveInputParamType(input)
               const isBoolean = isBooleanInputType(inputType)
               const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
+              const isReadonly = !override || override.kind === 'readonly'
+              const isEnabled = !isReadonly && override.enabled
+              const cardTone = isEnabled
+                ? 'border-[hsl(var(--primary)/0.14)] bg-[hsl(var(--surface-soft)/0.16)]'
+                : isReadonly
+                  ? 'border-border/60 bg-[hsl(var(--surface-soft)/0.12)]'
+                  : 'border-border/60 bg-[hsl(var(--surface-soft)/0.08)]'
 
               return (
                 <div
                   key={input.id}
-                  className="grid gap-2.5 rounded-[12px] px-1 py-1 lg:grid-cols-[230px_minmax(0,1fr)] lg:items-center xl:grid-cols-[248px_minmax(0,1fr)]"
+                  className={cn(
+                    'rounded-[14px] border px-3 py-3 transition',
+                    cardTone,
+                  )}
                 >
-                  <div className="min-w-0">
-                    <Checkbox
-                      checked={override?.enabled ?? false}
-                      disabled={!override || override.kind === 'readonly'}
-                      onChange={(checked) => setParamEnabled(input.id, checked)}
-                      label={input.title || input.id}
-                      className="items-center"
-                      labelClassName="text-sm font-medium leading-none"
-                    />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      {isReadonly ? (
+                        <div className="text-sm font-medium leading-none text-foreground">{input.title || input.id}</div>
+                      ) : (
+                        <Checkbox
+                          checked={isEnabled}
+                          onChange={(checked) => setParamEnabled(input.id, checked)}
+                          label={input.title || input.id}
+                          className="items-center"
+                          labelClassName="text-sm font-medium leading-none"
+                        />
+                      )}
+                    </div>
+                    {isReadonly ? (
+                      <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                        Fixed
+                      </span>
+                    ) : !isEnabled ? (
+                      <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                        Off
+                      </span>
+                    ) : null}
                   </div>
 
-                  {override?.enabled && override.kind === 'numeric' ? (
-                    <div className="grid w-full max-w-[500px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_28px_minmax(96px,0.85fr)] items-center gap-2 text-sm">
-                      {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
-                        min: input.min,
-                        max: input.max,
-                        step: numericStep,
-                        fallbackValue: override.min ?? 0,
-                        className: 'w-full',
-                      })}
-                      <span className="text-xs text-muted-foreground">to</span>
-                      {renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), {
-                        min: input.min,
-                        max: input.max,
-                        step: numericStep,
-                        fallbackValue: override.max ?? 100,
-                        className: 'w-full',
-                      })}
-                      <span className="text-xs text-muted-foreground">step</span>
-                      {renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), {
-                        min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined,
-                        step: numericStep,
-                        fallbackValue: override.step ?? 1,
-                        className: 'w-full',
-                      })}
+                  {isEnabled && override.kind === 'numeric' ? (
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                      <ParamField label="From">
+                        {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
+                          min: input.min,
+                          max: input.max,
+                          step: numericStep,
+                          fallbackValue: override.min ?? 0,
+                          className: 'w-full',
+                        })}
+                      </ParamField>
+                      <ParamField label="To">
+                        {renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), {
+                          min: input.min,
+                          max: input.max,
+                          step: numericStep,
+                          fallbackValue: override.max ?? 100,
+                          className: 'w-full',
+                        })}
+                      </ParamField>
+                      <ParamField label="Step">
+                        {renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), {
+                          min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined,
+                          step: numericStep,
+                          fallbackValue: override.step ?? 1,
+                          className: 'w-full',
+                        })}
+                      </ParamField>
                     </div>
                   ) : null}
 
-                  {override?.enabled && override.kind === 'select' ? (
-                    <div className="w-full max-w-[520px]">
+                  {isEnabled && override.kind === 'select' ? (
+                    <div className="mt-3">
                       {isBoolean ? (
                         <BooleanChoiceGroup
                           selectedValues={override.options ?? []}
@@ -207,11 +252,15 @@ export default function GridOptimizerParameterGridPanel({
                     </div>
                   ) : null}
 
-                  {!override || override.kind === 'readonly' ? (
-                    <div className="w-full max-w-[520px]">
-                      <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2.5 py-1 text-[11px] text-muted-foreground">
-                        Fixed
-                      </span>
+                  {isReadonly ? (
+                    <div className="mt-3 text-xs text-muted-foreground/90">
+                      Uses the strategy-defined value and is not included in the scan.
+                    </div>
+                  ) : null}
+
+                  {!isReadonly && !isEnabled ? (
+                    <div className="mt-3 text-xs text-muted-foreground/90">
+                      Excluded from this optimization grid.
                     </div>
                   ) : null}
                 </div>

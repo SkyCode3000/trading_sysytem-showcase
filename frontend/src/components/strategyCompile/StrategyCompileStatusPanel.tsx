@@ -73,7 +73,7 @@ export default function StrategyCompileStatusPanel({
             {title ?? 'Compile Status'}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-[14px] border border-border/70 bg-background/60 px-2.5 py-1 text-[11px] font-medium text-foreground">
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.56)] px-2.5 py-1 text-[11px] font-medium text-foreground">
               {status ? status.status : isLoading ? 'loading' : 'idle'}
             </div>
             <div className="text-sm font-medium text-foreground">
@@ -97,7 +97,7 @@ export default function StrategyCompileStatusPanel({
             <span>Progress</span>
             <span>{progressLabel}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-background/70">
+          <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.6)]">
             <div
               className="h-full rounded-full bg-[hsl(var(--primary))] transition-all duration-300"
               style={{ width: `${progressValue * 100}%` }}
@@ -133,7 +133,7 @@ export default function StrategyCompileStatusPanel({
             <a
               key={artifact.id}
               href={artifact.href}
-              className="inline-flex min-h-[34px] items-center rounded-[14px] border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
+              className="inline-flex min-h-[34px] items-center rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.56)] px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
             >
               {artifact.label}
             </a>

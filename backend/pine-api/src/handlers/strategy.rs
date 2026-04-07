@@ -82,8 +82,10 @@ fn emit_compile_status_event(state: &AppState, user_id: Uuid, status: &StrategyC
             message: status.message.clone(),
             ir_id: status.ir_id.clone(),
             cuda_ready: status.cuda_ready,
+            cuda_fast_ready: status.cuda_fast_ready,
             cuda_supported: status.cuda_supported,
             cuda_reason: status.cuda_reason.clone(),
+            cuda_fast_reason: status.cuda_fast_reason.clone(),
             error: status.error.clone(),
             created_at: status.created_at,
             updated_at: status.updated_at,
@@ -133,8 +135,10 @@ fn build_status(
         ir_id: None,
         ir_hash: None,
         cuda_ready: false,
+        cuda_fast_ready: false,
         cuda_supported: None,
         cuda_reason: None,
+        cuda_fast_reason: None,
         artifacts: Vec::new(),
         created_at: now,
         updated_at: now,
@@ -208,8 +212,10 @@ fn strategy_compile_status_or_default(strategy: &StrategyWithCode) -> StrategyCo
             ir_id: None,
             ir_hash: None,
             cuda_ready: false,
+            cuda_fast_ready: false,
             cuda_supported: None,
             cuda_reason: None,
+            cuda_fast_reason: None,
             artifacts: Vec::new(),
             created_at: now,
             updated_at: now,
@@ -230,6 +236,65 @@ fn content_type_for_file(file_name: &str) -> &'static str {
     } else {
         "application/octet-stream"
     }
+}
+
+struct NativeCudaExportSummary {
+    artifacts: Vec<StrategyCompileArtifact>,
+    exact_ready: bool,
+    exact_error: Option<String>,
+    fast_ready: bool,
+    fast_error: Option<String>,
+}
+
+fn build_cuda_artifacts(
+    strategy_id: Uuid,
+    export: &pine_gpu::ExportedNativeCudaArtifact,
+    cu_file_name: String,
+    ptx_file_name: String,
+    cu_size: u64,
+    ptx_size: u64,
+) -> Vec<StrategyCompileArtifact> {
+    let (cu_id, ptx_id, flavor_label) = match export.kernel_flavor.as_str() {
+        "fast" => ("fast-native-cu", "fast-native-ptx", "fast"),
+        _ => ("native-cu", "native-ptx", "exact"),
+    };
+
+    vec![
+        StrategyCompileArtifact {
+            id: cu_id.to_string(),
+            label: format!("{flavor_label} CUDA source"),
+            kind: "cu".to_string(),
+            file_name: cu_file_name,
+            download_url: artifact_download_url(strategy_id, cu_id),
+            size_bytes: cu_size,
+            kernel_flavor: Some(export.kernel_flavor.clone()),
+            entry_point: Some(export.entry_point.clone()),
+            register_count: Some(export.register_count),
+            max_threads_per_block: Some(export.max_threads_per_block),
+            variable_count: Some(export.variable_count),
+            hist_depth: Some(export.hist_depth),
+            hist_slot_count: Some(export.hist_slot_count),
+            ta_state_doubles: Some(export.ta_state_doubles),
+            metric_count: Some(export.metric_count),
+        },
+        StrategyCompileArtifact {
+            id: ptx_id.to_string(),
+            label: format!("{flavor_label} PTX"),
+            kind: "ptx".to_string(),
+            file_name: ptx_file_name,
+            download_url: artifact_download_url(strategy_id, ptx_id),
+            size_bytes: ptx_size,
+            kernel_flavor: Some(export.kernel_flavor.clone()),
+            entry_point: Some(export.entry_point.clone()),
+            register_count: Some(export.register_count),
+            max_threads_per_block: Some(export.max_threads_per_block),
+            variable_count: Some(export.variable_count),
+            hist_depth: Some(export.hist_depth),
+            hist_slot_count: Some(export.hist_slot_count),
+            ta_state_doubles: Some(export.ta_state_doubles),
+            metric_count: Some(export.metric_count),
+        },
+    ]
 }
 
 fn build_initial_compile_status(strategy: &StrategyWithCode) -> StrategyCompileStatus {
@@ -326,6 +391,15 @@ fn spawn_strategy_compile_task(
                     file_name: "ir.json".to_string(),
                     download_url: artifact_download_url(strategy_id_for_export, "ir"),
                     size_bytes,
+                    kernel_flavor: None,
+                    entry_point: None,
+                    register_count: None,
+                    max_threads_per_block: None,
+                    variable_count: None,
+                    hist_depth: None,
+                    hist_slot_count: None,
+                    ta_state_doubles: None,
+                    metric_count: None,
                 })
             })
             .await
@@ -351,124 +425,114 @@ fn spawn_strategy_compile_task(
         status.artifacts = vec![ir_artifact];
         status.stage = "checking_cuda_support".to_string();
         status.progress = Some(0.52);
-        status.message = Some("Checking CUDA compatibility for the saved strategy.".to_string());
+        status.message =
+            Some("Preparing exact and fast CUDA kernel export for the saved strategy.".to_string());
         status.updated_at = Utc::now().timestamp_millis();
         if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
             return;
-        }
-
-        let program = compiled.program.clone();
-        let cuda_support = tokio::task::spawn_blocking(move || {
-            pine_gpu::detect_gpu_support(&program, &pine_gpu::PineCudaCompileOptions::default())
-        })
-        .await
-        .map_err(|err| err.to_string());
-
-        let cuda_supported = match cuda_support {
-            Ok(Ok(())) => true,
-            Ok(Err(err)) => {
-                let finished_at = Utc::now().timestamp_millis();
-                status.status = "completed".to_string();
-                status.stage = "completed".to_string();
-                status.progress = Some(1.0);
-                status.message = Some(
-                    "IR is ready, but GPU optimizer kernels are not available for this strategy version.".to_string(),
-                );
-                status.cuda_supported = Some(false);
-                status.cuda_reason = Some(err.to_string());
-                status.cuda_ready = false;
-                status.updated_at = finished_at;
-                status.finished_at = Some(finished_at);
-                let _ =
-                    publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
-                return;
-            }
-            Err(err) => {
-                let failed_at = Utc::now().timestamp_millis();
-                status.status = "failed".to_string();
-                status.stage = "failed".to_string();
-                status.progress = Some(1.0);
-                status.message = Some("CUDA compatibility check failed.".to_string());
-                status.error = Some(err);
-                status.updated_at = failed_at;
-                status.finished_at = Some(failed_at);
-                let _ =
-                    publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;
-                return;
-            }
-        };
-
-        if cuda_supported {
-            status.stage = "prewarming_cuda".to_string();
-            status.progress = Some(0.66);
-            status.message =
-                Some("Starting native CUDA kernel build and artifact export.".to_string());
-            status.cuda_supported = Some(true);
-            status.updated_at = Utc::now().timestamp_millis();
-            if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await
-            {
-                return;
-            }
         }
 
         let base_artifacts = status.artifacts.clone();
         status.stage = "native_codegen".to_string();
         status.progress = Some(0.82);
-        status.message = Some("Building native CUDA kernel and PTX.".to_string());
+        status.message = Some("Building exact and fast CUDA kernels and PTX.".to_string());
         status.updated_at = Utc::now().timestamp_millis();
         if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
             return;
         }
 
         let program = compiled.program.clone();
-        let export_result =
-            tokio::task::spawn_blocking(move || -> Result<Vec<StrategyCompileArtifact>, String> {
+        let export_result = tokio::task::spawn_blocking(
+            move || -> Result<NativeCudaExportSummary, String> {
                 let dir = strategy_artifacts_dir(strategy_id, version);
                 std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-                let kernel_artifact = pine_gpu::export_native_cuda_artifact(&program)
-                    .map_err(|err| err.to_string())?;
-                let cu_file_name = "native.cu".to_string();
-                let ptx_file_name = "native.ptx".to_string();
-                let cu_path = dir.join(&cu_file_name);
-                let ptx_path = dir.join(&ptx_file_name);
-                std::fs::write(&cu_path, kernel_artifact.source.as_bytes())
-                    .map_err(|err| err.to_string())?;
-                std::fs::copy(&kernel_artifact.ptx_path, &ptx_path)
-                    .map_err(|err| err.to_string())?;
-                let cu_size = std::fs::metadata(&cu_path)
-                    .map(|meta| meta.len())
-                    .unwrap_or(0);
-                let ptx_size = std::fs::metadata(&ptx_path)
-                    .map(|meta| meta.len())
-                    .unwrap_or(0);
-                Ok(vec![
-                    StrategyCompileArtifact {
-                        id: "native-cu".to_string(),
-                        label: "native CUDA source".to_string(),
-                        kind: "cu".to_string(),
-                        file_name: cu_file_name,
-                        download_url: artifact_download_url(strategy_id, "native-cu"),
-                        size_bytes: cu_size,
-                    },
-                    StrategyCompileArtifact {
-                        id: "native-ptx".to_string(),
-                        label: "native PTX".to_string(),
-                        kind: "ptx".to_string(),
-                        file_name: ptx_file_name,
-                        download_url: artifact_download_url(strategy_id, "native-ptx"),
-                        size_bytes: ptx_size,
-                    },
-                ])
-            })
-            .await
-            .map_err(|err| err.to_string())
-            .and_then(|result| result);
+                let mut summary = NativeCudaExportSummary {
+                    artifacts: Vec::new(),
+                    exact_ready: false,
+                    exact_error: None,
+                    fast_ready: false,
+                    fast_error: None,
+                };
+
+                match pine_gpu::export_native_cuda_artifact(&program) {
+                    Ok(exact_artifact) => {
+                        let cu_file_name = "native.cu".to_string();
+                        let ptx_file_name = "native.ptx".to_string();
+                        let cu_path = dir.join(&cu_file_name);
+                        let ptx_path = dir.join(&ptx_file_name);
+                        std::fs::write(&cu_path, exact_artifact.source.as_bytes())
+                            .map_err(|err| err.to_string())?;
+                        std::fs::copy(&exact_artifact.ptx_path, &ptx_path)
+                            .map_err(|err| err.to_string())?;
+                        let cu_size = std::fs::metadata(&cu_path)
+                            .map(|meta| meta.len())
+                            .unwrap_or(0);
+                        let ptx_size = std::fs::metadata(&ptx_path)
+                            .map(|meta| meta.len())
+                            .unwrap_or(0);
+                        summary.artifacts.extend(build_cuda_artifacts(
+                            strategy_id,
+                            &exact_artifact,
+                            cu_file_name,
+                            ptx_file_name,
+                            cu_size,
+                            ptx_size,
+                        ));
+                        summary.exact_ready = true;
+                    }
+                    Err(err) => {
+                        summary.exact_error = Some(err.to_string());
+                    }
+                }
+
+                match pine_gpu::export_fast_native_cuda_artifact(&program) {
+                    Ok(fast_artifact) => {
+                        let cu_file_name = "fast-native.cu".to_string();
+                        let ptx_file_name = "fast-native.ptx".to_string();
+                        let cu_path = dir.join(&cu_file_name);
+                        let ptx_path = dir.join(&ptx_file_name);
+                        std::fs::write(&cu_path, fast_artifact.source.as_bytes())
+                            .map_err(|err| err.to_string())?;
+                        std::fs::copy(&fast_artifact.ptx_path, &ptx_path)
+                            .map_err(|err| err.to_string())?;
+                        let cu_size = std::fs::metadata(&cu_path)
+                            .map(|meta| meta.len())
+                            .unwrap_or(0);
+                        let ptx_size = std::fs::metadata(&ptx_path)
+                            .map(|meta| meta.len())
+                            .unwrap_or(0);
+                        summary.artifacts.extend(build_cuda_artifacts(
+                            strategy_id,
+                            &fast_artifact,
+                            cu_file_name,
+                            ptx_file_name,
+                            cu_size,
+                            ptx_size,
+                        ));
+                        summary.fast_ready = true;
+                    }
+                    Err(err) => {
+                        summary.fast_error = Some(err.to_string());
+                    }
+                }
+
+                Ok(summary)
+            },
+        )
+        .await
+        .map_err(|err| err.to_string())
+        .and_then(|result| result);
 
         match export_result {
-            Ok(artifacts) => {
+            Ok(summary) => {
                 let mut all_artifacts = base_artifacts.clone();
-                all_artifacts.extend(artifacts);
+                all_artifacts.extend(summary.artifacts);
                 status.artifacts = all_artifacts;
+                status.cuda_ready = summary.exact_ready;
+                status.cuda_fast_ready = summary.fast_ready;
+                status.cuda_supported = Some(summary.exact_ready || summary.fast_ready);
+                status.cuda_reason = summary.exact_error;
+                status.cuda_fast_reason = summary.fast_error;
                 status.updated_at = Utc::now().timestamp_millis();
                 if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
                     .await
@@ -493,8 +557,7 @@ fn spawn_strategy_compile_task(
 
         status.stage = "finalizing_artifacts".to_string();
         status.progress = Some(0.97);
-        status.message =
-            Some("Finalizing compile artifacts and marking CUDA as ready.".to_string());
+        status.message = Some("Finalizing compile artifacts and GPU diagnostics.".to_string());
         status.updated_at = Utc::now().timestamp_millis();
         if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
             return;
@@ -504,10 +567,24 @@ fn spawn_strategy_compile_task(
         status.status = "completed".to_string();
         status.stage = "completed".to_string();
         status.progress = Some(1.0);
-        status.message = Some("Compile pipeline finished. CUDA kernels are ready.".to_string());
-        status.cuda_ready = true;
-        status.cuda_supported = Some(true);
-        status.cuda_reason = None;
+        status.message = Some(
+            match (status.cuda_ready, status.cuda_fast_ready) {
+                (true, true) => {
+                    "Compile pipeline finished. Exact and fast CUDA kernels are ready."
+                }
+                (true, false) => {
+                    "Compile pipeline finished. Exact CUDA kernel is ready; fast optimizer kernel is unavailable."
+                }
+                (false, true) => {
+                    "Compile pipeline finished. Fast optimizer kernel is ready; exact CUDA kernel is unavailable."
+                }
+                (false, false) => {
+                    "Compile pipeline finished. IR is ready, but GPU kernels are unavailable for this strategy version."
+                }
+            }
+            .to_string(),
+        );
+        status.cuda_supported = Some(status.cuda_ready || status.cuda_fast_ready);
         status.updated_at = finished_at;
         status.finished_at = Some(finished_at);
         let _ = publish_compile_status(&state_for_task, owner_id, strategy_id, status).await;

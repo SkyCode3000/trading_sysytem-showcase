@@ -160,7 +160,7 @@ export default function CreateBotModal({
                               onClick={() => setTimeframe(option)}
                               className={`inline-flex items-center rounded-[12px] border px-3 py-1.5 text-xs font-medium transition ${
                                 selected
-                                  ? 'border-primary/35 bg-primary/12 text-primary'
+                                  ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.92)] text-[hsl(var(--primary)/0.92)]'
                                   : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:border-primary/30 hover:text-foreground'
                               }`}
                             >

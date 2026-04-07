@@ -81,10 +81,10 @@ export function NumericInput({
 
   return (
     <div
-      className={`group inline-flex h-8 items-stretch overflow-hidden rounded-lg border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] ${
+      className={`group relative z-0 inline-flex h-10 items-stretch overflow-hidden rounded-lg border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] transition-[border-color,box-shadow,background-color] ${
         disabled
           ? 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'
-          : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))]'
+          : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] group-focus-within:z-[2] group-focus-within:border-[hsl(var(--primary)/0.52)] group-focus-within:bg-[hsl(var(--surface-soft)/0.98)] group-focus-within:shadow-[0_0_0_1px_hsl(var(--primary)/0.42),0_0_0_6px_hsl(var(--primary)/0.16),inset_0_1px_0_0_hsl(var(--foreground)/0.06)]'
       } ${className}`}
     >
       <input
@@ -95,14 +95,14 @@ export function NumericInput({
         step={step}
         disabled={disabled}
         onChange={handleChange}
-        className={`tv-number-input h-full w-full bg-transparent px-2.5 text-[13px] leading-none ${
+        className={`tv-number-input h-full w-full bg-transparent px-3 text-[13px] leading-none ${
           disabled
             ? 'text-[hsl(var(--muted-foreground))] cursor-not-allowed'
-            : 'text-[hsl(var(--foreground))]'
+            : 'text-[hsl(var(--foreground))] group-focus-within:bg-[hsl(var(--surface-soft)/0.98)]'
         } ${alignClass} focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ${inputClassName}`}
       />
       <div
-        className={`flex w-7 flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-soft)/0.92)] ${stepperClasses}`}
+        className={`flex w-7 flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-soft)/0.92)] transition-[background-color,border-color] group-focus-within:border-[hsl(var(--primary)/0.28)] group-focus-within:bg-[hsl(var(--surface-soft)/1)] ${stepperClasses}`}
       >
         <button
           type="button"

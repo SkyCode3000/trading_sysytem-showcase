@@ -49,7 +49,7 @@ export default function Switch({
           className={cn(
             'h-5 w-9 rounded-full border transition-colors duration-150',
             checked
-              ? 'border-primary/50 bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))]'
+              ? 'border-primary/38 bg-[linear-gradient(135deg,hsl(var(--primary)/0.88),hsl(var(--tv-blue)/0.76))]'
               : 'border-border/85 bg-[hsl(var(--surface-soft)/0.78)]',
           )}
           aria-hidden="true"

@@ -13,6 +13,24 @@ pub struct StrategyCompileArtifact {
     pub file_name: String,
     pub download_url: String,
     pub size_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kernel_flavor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry_point: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub register_count: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_threads_per_block: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variable_count: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hist_depth: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hist_slot_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ta_state_doubles: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metric_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,10 +50,13 @@ pub struct StrategyCompileStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ir_hash: Option<String>,
     pub cuda_ready: bool,
+    pub cuda_fast_ready: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cuda_supported: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cuda_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cuda_fast_reason: Option<String>,
     pub artifacts: Vec<StrategyCompileArtifact>,
     pub created_at: i64,
     pub updated_at: i64,

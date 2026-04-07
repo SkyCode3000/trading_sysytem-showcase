@@ -11,7 +11,7 @@ export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.72),transparent)] px-5 py-4',
+        'flex items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),transparent)] px-5 py-4',
         className
       )}
       {...props}

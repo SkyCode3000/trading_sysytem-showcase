@@ -59,7 +59,7 @@ function RowActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/35 hover:text-foreground"
+      className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/35 hover:bg-[hsl(var(--surface-soft)/0.34)] hover:text-foreground"
     >
       {label}
     </button>
@@ -193,8 +193,10 @@ export default function GridOptimizerResultsPanel({
   }
 
   const panel = (
-    <Panel className={`flex flex-col ${resultsPortal ? 'h-full min-h-0' : ''}`}>
-      <PanelHeader className="px-4 py-3">
+    <Panel
+      className={`flex flex-col border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none ${resultsPortal ? 'h-full min-h-0 rounded-none border-0 bg-transparent shadow-none' : ''}`}
+    >
+      <PanelHeader className={resultsPortal ? 'border-b border-border/55 bg-transparent px-0 pb-3 pt-0' : 'px-4 py-3'}>
         <PanelTitle>
           {totalConfigs > 0
             ? `Results (${formatCount(results.length)} of ${formatCount(totalConfigs)} configs)`
@@ -213,15 +215,15 @@ export default function GridOptimizerResultsPanel({
               return (
                 <section
                   key={symbolGroup.symbol}
-                  className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.3)]"
+                  className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.1)]"
                 >
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-4 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.5)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.72)]"
+                    className="flex w-full items-center justify-between gap-4 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.22)]"
                     onClick={() => toggleSymbol(symbolGroup.symbol, symbolGroup.timeframes[0]?.key)}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/50 text-xs font-semibold text-muted-foreground">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] text-xs font-semibold text-muted-foreground">
                         {symbolExpanded ? '-' : '+'}
                       </span>
                       <div className="min-w-0">
@@ -259,15 +261,15 @@ export default function GridOptimizerResultsPanel({
                         return (
                           <section
                             key={timeframeGroup.key}
-                          className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.28)]"
+                            className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.12)]"
                           >
                             <button
                               type="button"
-                              className="flex w-full items-center justify-between gap-4 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.45)]"
+                              className="flex w-full items-center justify-between gap-4 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.24)]"
                               onClick={() => toggleTimeframe(timeframeGroup.key)}
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/40 text-[11px] font-semibold text-muted-foreground">
+                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] text-[11px] font-semibold text-muted-foreground">
                                   {timeframeExpanded ? '-' : '+'}
                                 </span>
                                 <div className="min-w-0">
@@ -308,7 +310,7 @@ export default function GridOptimizerResultsPanel({
                             {timeframeExpanded && (
                               <div className="overflow-auto">
                                 <table className="w-full min-w-max text-sm">
-                                  <thead className="bg-secondary/80">
+                                  <thead className="bg-[hsl(var(--surface-soft)/0.18)]">
                                     <tr>
                                       <th className="px-3 py-2 text-left">{renderSortHeader('rank', '#')}</th>
                                       {paramColumns.map((column) => (
@@ -342,7 +344,7 @@ export default function GridOptimizerResultsPanel({
                                       ({ index, result }) => (
                                       <tr
                                         key={`${activeRunId ?? 'static'}-${index}`}
-                                        className="border-t border-border transition-colors hover:bg-secondary/30"
+                                        className="border-t border-border transition-colors hover:bg-[hsl(var(--surface-soft)/0.14)]"
                                       >
                                         <td className="px-3 py-2">
                                           <span>{index + 1}</span>

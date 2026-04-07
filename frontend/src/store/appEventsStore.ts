@@ -42,8 +42,10 @@ export type StrategyCompileUpdate = {
   message?: string | null
   ir_id?: string | null
   cuda_ready: boolean
+  cuda_fast_ready: boolean
   cuda_supported?: boolean | null
   cuda_reason?: string | null
+  cuda_fast_reason?: string | null
   error?: string | null
   created_at: number
   updated_at: number

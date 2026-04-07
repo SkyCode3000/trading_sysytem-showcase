@@ -71,7 +71,7 @@ const toneChipClassName = (tone: 'running' | 'error' | 'warn' | 'ok' | 'muted') 
     case 'warn':
       return 'border-[hsl(var(--tv-amber)/0.4)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]'
     case 'ok':
-      return 'border-border/80 bg-background/50 text-foreground'
+      return 'border-border/80 bg-[hsl(var(--surface-soft)/0.52)] text-foreground'
     default:
       return 'border-border/80 bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'
   }
@@ -374,7 +374,7 @@ export default function EditorWorkspaceToolbar({
               ) : null}
               <span>{statusInfo.label}</span>
               {statusInfo.meta ? (
-                <span className="rounded-full border border-current/15 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/80">
+                <span className="rounded-full border border-current/15 bg-[hsl(var(--surface-soft)/0.4)] px-2 py-0.5 text-[10px] leading-none text-current/80">
                   {statusInfo.meta}
                 </span>
               ) : null}
@@ -389,24 +389,24 @@ export default function EditorWorkspaceToolbar({
               {pipelineInfo.badge}
             </div>
             <div
-              className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+              className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground"
               title={pipelineInfo.title}
             >
               {pipelineInfo.stage}
             </div>
             {pipelineInfo.progress ? (
-              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+              <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground">
                 {pipelineInfo.progress}
               </div>
             ) : null}
             {typeof pipelineInfo.version === 'number' ? (
-              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground">
+              <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground">
                 v{pipelineInfo.version}
               </div>
             ) : null}
             {pipelineInfo.irId ? (
               <div
-                className="max-w-[220px] truncate rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+                className="max-w-[220px] truncate rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground"
                 title={pipelineInfo.irId}
               >
                 IR {pipelineInfo.irId}
@@ -415,7 +415,7 @@ export default function EditorWorkspaceToolbar({
             <div
               className={`rounded-lg border px-3 py-2 text-[11px] font-medium ${
                 compileStatus.status?.cuda_ready
-                  ? 'border-border/70 bg-background/55 text-foreground'
+                  ? 'border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-foreground'
                   : 'border-[hsl(var(--tv-amber)/0.35)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]'
               }`}
               title={pipelineInfo.cuda}
@@ -423,13 +423,13 @@ export default function EditorWorkspaceToolbar({
               {compileStatus.status?.cuda_ready ? 'CUDA ready' : 'CUDA pending'}
             </div>
             <div
-              className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-foreground"
+              className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground"
               title={`${compileStatus.artifacts.length} saved artifacts`}
             >
               {compileStatus.artifacts.length} artifacts
             </div>
             {pipelineInfo.updatedAt ? (
-              <div className="rounded-lg border border-border/70 bg-background/55 px-3 py-2 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
+              <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
                 Updated {pipelineInfo.updatedAt}
               </div>
             ) : null}
@@ -439,7 +439,7 @@ export default function EditorWorkspaceToolbar({
                 key={artifact.id}
                 type="button"
                 onClick={() => setSelectedArtifact(artifact)}
-                className="inline-flex min-h-[34px] items-center rounded-lg border border-border/70 bg-background/60 px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
+                className="inline-flex min-h-[34px] items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.56)] px-3 text-[12px] font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
                 title={`Open ${artifact.file_name}`}
               >
                 {artifact.label}
@@ -456,7 +456,7 @@ export default function EditorWorkspaceToolbar({
             >
               <TerminalSquare size={14} />
               <span>{isConsoleVisible ? 'Hide logs' : 'Show logs'}</span>
-              <span className="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[10px] leading-none text-muted-foreground">
+              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-2 py-0.5 text-[10px] leading-none text-muted-foreground">
                 {logCount}
               </span>
             </button>

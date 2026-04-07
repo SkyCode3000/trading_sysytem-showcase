@@ -39,7 +39,7 @@ export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProp
               onClick={() => onChange(tab.id)}
               className={`shell-panel-soft group rounded-[18px] border px-5 py-4 text-left transition-all ${
                 isActive
-                  ? 'border-primary/45 bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface))/0.98)] text-foreground shadow-[0_14px_32px_hsl(var(--shadow)/0.18)]'
+                  ? 'border-[hsl(var(--primary)/0.22)] bg-[linear-gradient(180deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface))/0.98)] text-foreground shadow-[0_14px_32px_hsl(var(--shadow)/0.18)]'
                   : 'text-muted-foreground hover:border-primary/25 hover:text-foreground'
               }`}
             >
@@ -47,7 +47,7 @@ export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProp
                 <span
                   className={`flex h-10 w-10 items-center justify-center rounded-[14px] border ${
                     isActive
-                      ? 'border-primary/30 bg-primary/12 text-primary'
+                      ? 'border-[hsl(var(--primary)/0.2)] bg-[hsl(var(--surface-soft)/0.92)] text-[hsl(var(--primary)/0.92)]'
                       : 'border-border/80 bg-[hsl(var(--surface-soft)/0.7)] text-muted-foreground group-hover:text-foreground'
                   }`}
                 >

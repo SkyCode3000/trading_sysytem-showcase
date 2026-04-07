@@ -16,6 +16,7 @@ import {
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
+import StrategySearchModal from './StrategySearchModal'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
@@ -376,6 +377,12 @@ export default function EditorPanel() {
     closeEditorDialog()
   }
 
+  const handleSelectSavedStrategy = (strategyId: string) => {
+    const strategy = strategies.find((item) => item.id === strategyId)
+    if (!strategy) return
+    handleLoad(strategy)
+  }
+
   const handleCompileAndRun = useCallback(async () => {
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
   }, [])
@@ -542,44 +549,14 @@ export default function EditorPanel() {
         </div>
       </Modal>
 
-      <Modal
+      <StrategySearchModal
         open={activeEditorDialog === 'load'}
+        strategies={strategies}
+        activeStrategyId={currentStrategy?.id ?? null}
+        onSelect={handleSelectSavedStrategy}
         onClose={closeEditorDialog}
-        ariaLabelledBy="load-strategy-title"
-        panelClassName="p-4 w-96 max-h-96"
-      >
-        <h3 id="load-strategy-title" className="font-bold mb-4">
-          Open Strategy
-        </h3>
-        <div className="space-y-2 max-h-60 overflow-y-auto">
-          {strategies.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No saved strategies</p>
-          ) : (
-            strategies.map((s) => (
-                <Button
-                  key={s.id}
-                  onClick={() => handleLoad(s)}
-                  variant="secondary"
-                  size="sm"
-                  className="w-full text-left justify-start items-start"
-                  type="button"
-                >
-                  <div className="flex flex-col">
-                    <span className="font-medium">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(s.updatedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </Button>
-              ))
-            )}
-          </div>
-        <div className="flex justify-end mt-4">
-          <Button onClick={closeEditorDialog} variant="secondary" size="sm">
-            Cancel
-          </Button>
-        </div>
-      </Modal>
+        title="Open strategy"
+      />
 
       <Suspense fallback={null}>
         <EditorHistoryModal
