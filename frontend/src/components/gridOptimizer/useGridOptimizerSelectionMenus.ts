@@ -1,4 +1,4 @@
-import type { MutableRefObject, SetStateAction } from 'react'
+import type { SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import type {
   GridOptimizeRequest,
@@ -81,27 +81,6 @@ const inferScheduleLookbackFromRequest = (
   }
 }
 
-const createMenuPosition = (
-  trigger: HTMLButtonElement | null,
-  estimatedHeight: number
-) => {
-  if (!trigger) return null
-  const rect = trigger.getBoundingClientRect()
-  const margin = 8
-  const viewportWidth = window.innerWidth
-  const width = Math.min(Math.max(rect.width, 220), viewportWidth - margin * 2)
-  let left = rect.left
-  if (left + width > viewportWidth - margin) left = Math.max(margin, viewportWidth - margin - width)
-  if (left < margin) left = margin
-  const spaceBelow = window.innerHeight - rect.bottom - margin
-  const spaceAbove = rect.top - margin
-  let top = rect.bottom + 8
-  if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
-    top = Math.max(margin, rect.top - estimatedHeight - 8)
-  }
-  return { top, left, width }
-}
-
 export default function useGridOptimizerSelectionMenus({
   strategies,
   currentStrategy,
@@ -143,37 +122,12 @@ export default function useGridOptimizerSelectionMenus({
   const [scheduleLookbackUnit, setScheduleLookbackUnit] =
     useState<OptimizerRelativeRangeUnit>(DEFAULT_SCHEDULE_LOOKBACK_UNIT)
 
-  const [strategyMenuOpen, setStrategyMenuOpen] = useState(false)
-  const [modeMenuOpen, setModeMenuOpen] = useState(false)
-  const [sortMenuOpen, setSortMenuOpen] = useState(false)
-  const strategyMenuRef = useRef<HTMLDivElement | null>(null)
-  const strategyMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const strategyMenuPopoverRef = useRef<HTMLDivElement | null>(null)
-  const modeMenuRef = useRef<HTMLDivElement | null>(null)
-  const modeMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const modeMenuPopoverRef = useRef<HTMLDivElement | null>(null)
-  const sortMenuRef = useRef<HTMLDivElement | null>(null)
-  const sortMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const sortMenuPopoverRef = useRef<HTMLDivElement | null>(null)
-  const [strategyMenuStyle, setStrategyMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
-  const [modeMenuStyle, setModeMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
-  const [sortMenuStyle, setSortMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
   const pendingStrategyExecModeRef = useRef<OptimizerExecutionMode | null>(null)
 
   const selectedStrategy = useMemo(
     () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
     [strategies, selectedStrategyId]
   )
-  const updateStrategyMenuPosition = useCallback(() => {
-    setStrategyMenuStyle(createMenuPosition(strategyMenuTriggerRef.current, 320))
-  }, [])
-  const updateModeMenuPosition = useCallback(() => {
-    setModeMenuStyle(createMenuPosition(modeMenuTriggerRef.current, 320))
-  }, [])
-  const updateSortMenuPosition = useCallback(() => {
-    setSortMenuStyle(createMenuPosition(sortMenuTriggerRef.current, 320))
-  }, [])
-
   useEffect(() => {
     if (selectedStrategyId) return
     if (currentStrategy?.id) setSelectedStrategyId(currentStrategy.id)
@@ -233,41 +187,6 @@ export default function useGridOptimizerSelectionMenus({
     if (!showSymbolModal) return
     setSymbolDraft(selectedSymbols)
   }, [showSymbolModal, selectedSymbols])
-
-  const bindMenuLifecycle = useCallback((
-    open: boolean,
-    close: () => void,
-    containerRef: MutableRefObject<HTMLDivElement | null>,
-    popoverRef: MutableRefObject<HTMLDivElement | null>,
-    reposition: () => void,
-  ) => {
-    if (!open) return undefined
-    reposition()
-    const handleMouseDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (containerRef.current?.contains(target)) return
-      if (popoverRef.current?.contains(target)) return
-      close()
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    const handleReposition = () => reposition()
-    document.addEventListener('mousedown', handleMouseDown)
-    document.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('resize', handleReposition)
-    window.addEventListener('scroll', handleReposition, true)
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      document.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('resize', handleReposition)
-      window.removeEventListener('scroll', handleReposition, true)
-    }
-  }, [])
-
-  useEffect(() => bindMenuLifecycle(strategyMenuOpen, () => setStrategyMenuOpen(false), strategyMenuRef, strategyMenuPopoverRef, updateStrategyMenuPosition), [bindMenuLifecycle, strategyMenuOpen, updateStrategyMenuPosition])
-  useEffect(() => bindMenuLifecycle(modeMenuOpen, () => setModeMenuOpen(false), modeMenuRef, modeMenuPopoverRef, updateModeMenuPosition), [bindMenuLifecycle, modeMenuOpen, updateModeMenuPosition])
-  useEffect(() => bindMenuLifecycle(sortMenuOpen, () => setSortMenuOpen(false), sortMenuRef, sortMenuPopoverRef, updateSortMenuPosition), [bindMenuLifecycle, sortMenuOpen, updateSortMenuPosition])
 
   const toggleDraftSymbol = useCallback((symbol: string) => {
     setSymbolDraft((prev) => prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol])
@@ -433,23 +352,5 @@ export default function useGridOptimizerSelectionMenus({
     resetScheduleDraft,
     applyScheduleDraft,
     toggleScheduleWeekday,
-    strategyMenuOpen,
-    setStrategyMenuOpen,
-    strategyMenuStyle,
-    strategyMenuRef,
-    strategyMenuTriggerRef,
-    strategyMenuPopoverRef,
-    modeMenuOpen,
-    setModeMenuOpen,
-    modeMenuStyle,
-    modeMenuRef,
-    modeMenuTriggerRef,
-    modeMenuPopoverRef,
-    sortMenuOpen,
-    setSortMenuOpen,
-    sortMenuStyle,
-    sortMenuRef,
-    sortMenuTriggerRef,
-    sortMenuPopoverRef,
   }
 }

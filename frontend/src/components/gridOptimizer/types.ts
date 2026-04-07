@@ -1,8 +1,21 @@
+import type { ComponentType } from 'react'
+
 export type GpuModeStatus = {
   disabled: boolean
   summary: string
   details: string[]
 }
+
+export type OptimizerModalMode = 'manual' | 'schedule'
+
+export type ScheduleCadenceKind = 'interval' | 'daily' | 'weekly'
+
+export type DateTimePickerComponent = ComponentType<{
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  prefixLabel?: string
+}>
 
 export type OptimizerSelectOption = string | number | boolean
 

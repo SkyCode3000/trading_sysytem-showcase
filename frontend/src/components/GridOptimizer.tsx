@@ -551,30 +551,6 @@ export default function GridOptimizer({
       handleCancel={() => void controller.handleCancel()}
       error={controller.error}
       runError={controller.isRunning ? controller.runError : null}
-      strategyMenu={{
-        open: selection.strategyMenuOpen,
-        setOpen: selection.setStrategyMenuOpen,
-        style: selection.strategyMenuStyle,
-        containerRef: selection.strategyMenuRef,
-        triggerRef: selection.strategyMenuTriggerRef,
-        popoverRef: selection.strategyMenuPopoverRef,
-      }}
-      modeMenu={{
-        open: selection.modeMenuOpen,
-        setOpen: selection.setModeMenuOpen,
-        style: selection.modeMenuStyle,
-        containerRef: selection.modeMenuRef,
-        triggerRef: selection.modeMenuTriggerRef,
-        popoverRef: selection.modeMenuPopoverRef,
-      }}
-      sortMenu={{
-        open: selection.sortMenuOpen,
-        setOpen: selection.setSortMenuOpen,
-        style: selection.sortMenuStyle,
-        containerRef: selection.sortMenuRef,
-        triggerRef: selection.sortMenuTriggerRef,
-        popoverRef: selection.sortMenuPopoverRef,
-      }}
       DateTimePicker={DateTimePicker}
       formatPresetCount={formatPresetCount}
       buildSelectOptions={buildSelectOptions}

@@ -105,8 +105,8 @@ export default function GridOptimizerParameterGridPanel({
   renderSpinEdit,
 }: GridOptimizerParameterGridPanelProps) {
   return (
-    <Panel className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
-      <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-3">
+    <Panel className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]">
+      <PanelHeader className="flex-row items-center justify-between gap-3 px-4 py-2.5">
         <PanelTitle>Parameter grid</PanelTitle>
         <button
           type="button"
@@ -125,8 +125,8 @@ export default function GridOptimizerParameterGridPanel({
       </PanelHeader>
       {presetToolbar}
       {showParams ? (
-        <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3">
-          <div className="space-y-2">
+        <PanelContent className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-2.5">
+          <div className="space-y-1.5">
             {inputSchema.map((input) => {
               const override = paramOverrides[input.id]
               const options = buildSelectOptions(input)
@@ -135,7 +135,10 @@ export default function GridOptimizerParameterGridPanel({
               const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
 
               return (
-                <div key={input.id} className="grid gap-3 rounded-[12px] px-1 py-2 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-center">
+                <div
+                  key={input.id}
+                  className="grid gap-2.5 rounded-[12px] px-1 py-1 lg:grid-cols-[230px_minmax(0,1fr)] lg:items-center xl:grid-cols-[248px_minmax(0,1fr)]"
+                >
                   <div className="min-w-0">
                     <Checkbox
                       checked={override?.enabled ?? false}
@@ -148,7 +151,7 @@ export default function GridOptimizerParameterGridPanel({
                   </div>
 
                   {override?.enabled && override.kind === 'numeric' ? (
-                    <div className="grid w-full max-w-[520px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_28px_minmax(108px,0.9fr)] items-center gap-2 text-sm">
+                    <div className="grid w-full max-w-[500px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_28px_minmax(96px,0.85fr)] items-center gap-2 text-sm">
                       {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
                         min: input.min,
                         max: input.max,
