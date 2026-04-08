@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { runBacktest } from '../../lib/backtestRunner'
 import GridOptimizer from '../GridOptimizer'
 
 type OptimizerWorkspaceProps = {
@@ -18,10 +17,10 @@ export default function OptimizerWorkspace({
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="flex h-full flex-col gap-4 overflow-hidden xl:flex-row">
         <div className="shell-panel flex h-full min-h-0 w-full flex-col overflow-hidden rounded-[26px] p-4 xl:w-[460px] xl:min-w-[420px]">
-          <div ref={setHistoryTarget} className="min-h-0 flex-1" />
+          <div ref={setHistoryTarget} className="flex min-h-0 flex-1 flex-col overflow-hidden" />
         </div>
         <div className="shell-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px]">
-          <div ref={setResultsTarget} className="min-h-0 flex-1" />
+          <div ref={setResultsTarget} className="flex min-h-0 flex-1 flex-col overflow-hidden" />
         </div>
         <div className="hidden">
           <GridOptimizer
@@ -30,13 +29,6 @@ export default function OptimizerWorkspace({
             historyPortal={historyTarget}
             onOpenStudio={onOpenStudio}
             onCreateBot={onOpenBots}
-            onSelectResult={(result) =>
-              runBacktest({
-                symbol: result.symbol,
-                timeframe: result.timeframe,
-                inputs: result.inputs,
-              })
-            }
           />
         </div>
       </div>

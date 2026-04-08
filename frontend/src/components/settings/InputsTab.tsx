@@ -118,18 +118,16 @@ export default function InputsTab() {
     const isTrue = formatBooleanValue(value)
     const isFalse = !isTrue
     const toggleButtonBase =
-      'h-8 min-w-16 rounded-[6px] border px-3 text-[12px] font-medium transition-colors'
+      'h-8 min-w-[84px] rounded-[8px] border px-3 text-[12px] font-medium transition-colors'
     return (
-        <div
-          className={`flex rounded-[6px] border border-[hsl(var(--border))] bg-[hsl(var(--accent))] p-1 ${disabled ? 'pointer-events-none opacity-60' : ''}`}
-        >
+        <div className={`inline-flex items-center gap-1 ${disabled ? 'pointer-events-none opacity-60' : ''}`}>
           <button
             type="button"
             onClick={() => updateInputValue(input.id, true)}
             className={`${toggleButtonBase} ${
               isTrue
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
-                : 'border-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
+                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
             }`}
             title={`Set ${input.title || input.id} to true`}
           >
@@ -141,7 +139,7 @@ export default function InputsTab() {
             className={`${toggleButtonBase} ${
               isFalse
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
-                : 'border-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
+                : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
             }`}
             title={`Set ${input.title || input.id} to false`}
           >

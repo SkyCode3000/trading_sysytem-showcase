@@ -313,6 +313,38 @@ fn build_initial_compile_status(strategy: &StrategyWithCode) -> StrategyCompileS
     initial
 }
 
+pub(crate) fn compile_status_or_default(strategy: &StrategyWithCode) -> StrategyCompileStatus {
+    strategy_compile_status_or_default(strategy)
+}
+
+pub(crate) async fn save_owned_strategy_and_queue_compile(
+    state: &AppState,
+    owner_id: Uuid,
+    save_req: StrategySaveRequest,
+) -> Result<(StrategyWithCode, StrategyCompileStatus), ApiError> {
+    let strategy = state
+        .strategy_repo()
+        .save(save_req)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    let initial_status = build_initial_compile_status(&strategy);
+    state
+        .compile_jobs()
+        .replace(strategy.strategy.id, initial_status.clone())
+        .await;
+    persist_compile_status(&initial_status);
+    emit_compile_status_event(state, owner_id, &initial_status);
+    spawn_strategy_compile_task(
+        state.clone(),
+        owner_id,
+        strategy.clone(),
+        initial_status.clone(),
+    );
+
+    Ok((strategy, initial_status))
+}
+
 fn spawn_strategy_compile_task(
     state: AppState,
     owner_id: Uuid,
@@ -734,25 +766,10 @@ pub async fn save_strategy(
         inputs_schema: req.inputs_schema.unwrap_or_else(|| serde_json::json!({})),
     };
 
-    let strategy = state
-        .strategy_repo()
-        .save(save_req)
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    let initial_status = build_initial_compile_status(&strategy);
-    state
-        .compile_jobs()
-        .replace(strategy.strategy.id, initial_status.clone())
-        .await;
-    persist_compile_status(&initial_status);
-    emit_compile_status_event(&state, auth.id, &initial_status);
-    spawn_strategy_compile_task(
-        state.clone(),
-        auth.id,
-        strategy.clone(),
-        initial_status.clone(),
-    );
+    let (strategy, _initial_status) =
+        save_owned_strategy_and_queue_compile(&state, auth.id, save_req)
+            .await
+            .map_err(error_response)?;
 
     Ok(Json(StrategyResponse::from(strategy)))
 }

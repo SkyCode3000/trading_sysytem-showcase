@@ -1,8 +1,8 @@
-import { Bot, Code2, Gauge } from 'lucide-react'
+import { Bot, Code2, Gauge, Globe2 } from 'lucide-react'
 
 interface WorkspaceTabsProps {
-  activeTab: 'editor' | 'optimizer' | 'bots'
-  onChange: (tab: 'editor' | 'optimizer' | 'bots') => void
+  activeTab: 'editor' | 'optimizer' | 'library' | 'bots'
+  onChange: (tab: 'editor' | 'optimizer' | 'library' | 'bots') => void
 }
 
 const tabs = [
@@ -17,6 +17,11 @@ const tabs = [
     icon: Gauge,
   },
   {
+    id: 'library',
+    label: 'TV Library',
+    icon: Globe2,
+  },
+  {
     id: 'bots',
     label: 'Bot Deployment',
     icon: Bot,
@@ -26,7 +31,7 @@ const tabs = [
 export default function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProps) {
   return (
     <div className="border-b border-white/5 px-4 pb-4">
-      <div className="grid gap-3 lg:grid-cols-3" role="tablist" aria-label="Workspace">
+      <div className="grid gap-3 lg:grid-cols-4" role="tablist" aria-label="Workspace">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
           const Icon = tab.icon

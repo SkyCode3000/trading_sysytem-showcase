@@ -25,6 +25,9 @@ const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
 const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
 const OptimizerWorkspace = lazy(() => import('./components/workspaces/OptimizerWorkspace'))
+const TradingViewLibraryWorkspace = lazy(
+  () => import('./components/workspaces/TradingViewLibraryWorkspace')
+)
 const BotsWorkspace = lazy(() => import('./components/workspaces/BotsWorkspace'))
 
 const initialUserSettings = readUserSettings()
@@ -241,6 +244,9 @@ function App() {
                 onOpenStudio={() => setActiveTab('editor')}
                 onOpenBots={() => setActiveTab('bots')}
               />
+            )}
+            {activeTab === 'library' && (
+              <TradingViewLibraryWorkspace onOpenStudio={() => setActiveTab('editor')} />
             )}
             {activeTab === 'bots' && <BotsWorkspace />}
           </Suspense>

@@ -22,7 +22,6 @@ interface GridOptimizerResultsPanelProps {
   activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
   strategyCode?: string | null
-  onBacktestResult?: (result: GridResult) => void
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
 }
@@ -75,7 +74,6 @@ export default function GridOptimizerResultsPanel({
   activeRunRequest,
   activeRunInputSchema,
   strategyCode,
-  onBacktestResult,
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsPanelProps) {
@@ -383,10 +381,6 @@ export default function GridOptimizerResultsPanel({
                                         </td>
                                         <td className="px-3 py-2">
                                           <div className="flex flex-wrap items-center gap-2">
-                                            <RowActionButton
-                                              label="Backtest"
-                                              onClick={() => onBacktestResult?.(result)}
-                                            />
                                             <RowActionButton
                                               label="Studio"
                                               onClick={() => onOpenResultInStudio?.(result)}

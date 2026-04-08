@@ -912,6 +912,75 @@ export interface StrategyResponse {
   updated_at: number
 }
 
+export interface TradingViewSearchItem {
+  external_id: string
+  uuid?: string | null
+  name: string
+  author_username?: string | null
+  description?: string | null
+  detail_url: string
+  chart_url?: string | null
+  preview_image_url?: string | null
+  script_type?: string | null
+  script_access?: string | null
+  script_id_part?: string | null
+  version?: string | null
+  likes_count?: number | null
+  comments_count?: number | null
+  views_count?: number | null
+  source_created_at?: number | null
+  source_updated_at?: number | null
+  raw_search_item: Record<string, unknown>
+}
+
+export interface TradingViewSearchResponse {
+  search_url: string
+  pages_scanned: number
+  query?: string | null
+  script_type: string
+  total_results: number
+  items: TradingViewSearchItem[]
+}
+
+export interface TradingViewImportedStrategy {
+  strategy_id: string
+  strategy_name: string
+  strategy_kind: string
+  strategy_version: number
+  strategy_created_at: number
+  strategy_updated_at: number
+  provider: string
+  remote_name: string
+  external_id: string
+  detail_url: string
+  chart_url?: string | null
+  preview_image_url?: string | null
+  script_id_part?: string | null
+  version_maj?: number | null
+  script_type?: string | null
+  author_username?: string | null
+  description?: string | null
+  likes_count?: number | null
+  comments_count?: number | null
+  views_count?: number | null
+  downloads_count?: number | null
+  source_access?: string | null
+  source_created_at?: number | null
+  source_updated_at?: number | null
+  metadata_created_at: number
+  metadata_updated_at: number
+}
+
+export interface TradingViewImportResponse {
+  strategy: StrategyResponse
+  source_metadata: TradingViewImportedStrategy
+  queued_compile: boolean
+}
+
+export interface TradingViewImportsResponse {
+  items: TradingViewImportedStrategy[]
+}
+
 export interface StrategyCompileArtifact {
   id: string
   label: string
@@ -1265,6 +1334,30 @@ export const api = {
     const res = await client.get<{ symbol: string; ticks: MarketTick[] }>(
       `/v1/market/ticks/${symbol}?${params.toString()}`
     )
+    return res.data
+  },
+
+  async tradingviewSearch(request: {
+    query?: string
+    search_url?: string
+    pages?: number
+    limit?: number
+    script_type?: 'strategy' | 'indicator' | 'library' | 'all'
+  }): Promise<TradingViewSearchResponse> {
+    const res = await client.post<TradingViewSearchResponse>('/v1/tradingview/search', request)
+    return res.data
+  },
+
+  async tradingviewImport(request: {
+    detail_url: string
+    search_item?: Record<string, unknown>
+  }): Promise<TradingViewImportResponse> {
+    const res = await client.post<TradingViewImportResponse>('/v1/tradingview/import', request)
+    return res.data
+  },
+
+  async tradingviewListImports(): Promise<TradingViewImportsResponse> {
+    const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
     return res.data
   },
 

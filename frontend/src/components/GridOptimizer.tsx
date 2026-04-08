@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
-import { api, GridResult, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../lib/api'
+import { api, GridResult, type GridOptimizeRequest, type InputSchemaItem, type OptimizerRunSummary, type OptimizerSchedule } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
@@ -43,17 +43,57 @@ import {
 interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
-  onSelectResult?: (result: GridResult) => void
   onOpenStudio?: () => void
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
 }
 
+const getNumericPrecision = (value: number) => {
+  const text = value.toString()
+  if (text.includes('e-')) {
+    const [, exponent] = text.split('e-')
+    return Number(exponent) || 0
+  }
+  const [, decimals] = text.split('.')
+  return decimals ? decimals.length : 0
+}
+
+const normalizeOptimizerResultInputs = (
+  inputs: Record<string, unknown>,
+  inputSchema: InputSchemaItem[],
+) => {
+  const schemaById = new Map(inputSchema.map((input) => [input.id, input]))
+
+  return Object.fromEntries(
+    Object.entries(inputs).map(([key, value]) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return [key, value]
+      }
+
+      const schema = schemaById.get(key)
+      if (schema?.param_type === 'int') {
+        return [key, Math.round(value)]
+      }
+
+      const stepPrecision =
+        typeof schema?.step === 'number' && Number.isFinite(schema.step)
+          ? getNumericPrecision(schema.step)
+          : 0
+      const defaultPrecision =
+        typeof schema?.default_value === 'number' && Number.isFinite(schema.default_value)
+          ? getNumericPrecision(schema.default_value)
+          : 0
+      const precision = Math.min(6, Math.max(stepPrecision, defaultPrecision, 0))
+
+      return [key, Number(value.toFixed(precision || 6))]
+    }),
+  )
+}
+
 export default function GridOptimizer({
   onClose: onCloseProp,
   embedded,
-  onSelectResult,
   onOpenStudio,
   onCreateBot,
   resultsPortal,
@@ -269,26 +309,23 @@ export default function GridOptimizer({
     controller.preparedOptimizerOverrides.invalidReasons.length > 0 ||
     controller.optimizerSpaceEstimate.exceedsBackendLimit
 
-  const handleBacktestResult = useCallback(
-    (result: GridResult) => {
-      onSelectResult?.(result)
-    },
-    [onSelectResult]
-  )
-
   const handleOpenResultInStudio = useCallback(
     (result: GridResult) => {
       const strategy = selection.selectedStrategy
       if (!strategy) return
+      const normalizedInputs = normalizeOptimizerResultInputs(
+        result.inputs,
+        controller.activeRunInputSchema,
+      )
       setCurrentStrategy(strategy as typeof currentStrategy)
       setCode(strategy.code)
-      setInputValues(result.inputs)
+      setInputValues(normalizedInputs)
       setSymbol(result.symbol)
       setTimeframe(result.timeframe)
       void runBacktest({
         symbol: result.symbol,
         timeframe: result.timeframe,
-        inputs: result.inputs,
+        inputs: normalizedInputs,
         code: strategy.code,
         historyScope: 'loaded',
         range: controller.activeRunRequest?.range ?? undefined,
@@ -296,6 +333,7 @@ export default function GridOptimizer({
       onOpenStudio?.()
     },
     [
+      controller.activeRunInputSchema,
       controller.activeRunRequest?.range,
       onOpenStudio,
       selection.selectedStrategy,
@@ -311,15 +349,19 @@ export default function GridOptimizer({
     (result: GridResult) => {
       const strategy = selection.selectedStrategy
       if (!strategy) return
+      const normalizedInputs = normalizeOptimizerResultInputs(
+        result.inputs,
+        controller.activeRunInputSchema,
+      )
       setBotDraft({
         strategyId: strategy.id,
         symbol: result.symbol,
         timeframe: result.timeframe,
-        inputs: result.inputs,
+        inputs: normalizedInputs,
       })
       onCreateBot?.()
     },
-    [onCreateBot, selection.selectedStrategy, setBotDraft]
+    [controller.activeRunInputSchema, onCreateBot, selection.selectedStrategy, setBotDraft]
   )
 
   const handleRepeatRun = useCallback(
@@ -579,7 +621,6 @@ export default function GridOptimizer({
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
       strategyCode={controller.activeRunRequest?.code ?? selection.selectedStrategy?.code ?? null}
-      onBacktestResult={handleBacktestResult}
       onOpenResultInStudio={handleOpenResultInStudio}
       onCreateBotFromResult={handleCreateBotFromResult}
     />

@@ -43,6 +43,7 @@ use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
+use crate::repositories::strategy_source_metadata_repo::StrategySourceMetadataRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::system_monitor::SystemMonitorService;
 
@@ -179,6 +180,8 @@ struct AppStateInner {
     db: Database,
     /// Strategy repository
     strategy_repo: StrategyRepository,
+    /// External source metadata for imported strategies
+    strategy_source_metadata_repo: StrategySourceMetadataRepository,
     /// Optimizer parameter-grid preset repository
     optimizer_grid_preset_repo: OptimizerGridPresetRepository,
     /// Optimizer schedule repository
@@ -218,6 +221,7 @@ impl AppState {
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();
         let strategy_repo = StrategyRepository::new(pool.clone());
+        let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
         let optimizer_repo = OptimizerRepository::new(pool.clone());
@@ -286,6 +290,7 @@ impl AppState {
                 session_repo,
                 db,
                 strategy_repo,
+                strategy_source_metadata_repo,
                 optimizer_grid_preset_repo,
                 optimizer_schedule_repo,
                 compiled_ir_repo,
@@ -617,6 +622,11 @@ impl AppState {
     /// Get strategy repository
     pub fn strategy_repo(&self) -> &StrategyRepository {
         &self.inner.strategy_repo
+    }
+
+    /// Get imported strategy source metadata repository
+    pub fn strategy_source_metadata_repo(&self) -> &StrategySourceMetadataRepository {
+        &self.inner.strategy_source_metadata_repo
     }
 
     /// Optimizer preset repository

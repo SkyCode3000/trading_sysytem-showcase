@@ -17,7 +17,7 @@ export default function GridOptimizerSidebar({
   children,
 }: GridOptimizerSidebarProps) {
   const body = (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
@@ -48,7 +48,7 @@ export default function GridOptimizerSidebar({
           Scheduler
         </Button>
       </div>
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   )
 

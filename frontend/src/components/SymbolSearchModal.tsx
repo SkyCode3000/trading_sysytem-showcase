@@ -649,6 +649,7 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
   const virtualItems = visibleItems.slice(virtualStartIndex, virtualEndIndex)
   const virtualPaddingTop = virtualStartIndex * SYMBOL_ROW_HEIGHT
   const virtualPaddingBottom = Math.max(0, (visibleItems.length - virtualEndIndex) * SYMBOL_ROW_HEIGHT)
+  const isInitialStatsLoading = statsLoading && marketStats.length === 0
 
   useEffect(() => {
     const node = listRef.current
@@ -922,8 +923,14 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
         <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
           <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <div className="tabular-nums">
-              {visibleItems.length} market{visibleItems.length === 1 ? '' : 's'}
-              {activeQuote !== 'ALL' ? ` in ${activeQuote}` : ''}
+              {isInitialStatsLoading ? (
+                'Loading markets...'
+              ) : (
+                <>
+                  {visibleItems.length} market{visibleItems.length === 1 ? '' : 's'}
+                  {activeQuote !== 'ALL' ? ` in ${activeQuote}` : ''}
+                </>
+              )}
             </div>
             <div className="flex items-center gap-3">
               {statsLoading ? <span className="text-[11px] text-muted-foreground/80">Syncing 24h market stats...</span> : null}
@@ -974,10 +981,21 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
               {visibleItems.length === 0 ? (
                 <div className="flex h-full min-h-[280px] items-center justify-center px-6 text-center">
                   <div>
-                    <div className="text-sm font-medium text-foreground">No matching symbols</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      Try another ticker or loosen the market filters.
-                    </div>
+                    {isInitialStatsLoading ? (
+                      <>
+                        <div className="text-sm font-medium text-foreground">Loading market data...</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Preparing symbol statistics and applying your filters.
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-sm font-medium text-foreground">No matching symbols</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Try another ticker or loosen the market filters.
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (

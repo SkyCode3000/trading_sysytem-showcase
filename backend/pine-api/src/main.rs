@@ -227,6 +227,9 @@ async fn main() -> anyhow::Result<()> {
             "/v1/strategies/:id/artifacts/:artifact_id",
             get(handlers::download_strategy_artifact),
         )
+        .route("/v1/tradingview/search", post(handlers::tradingview_search))
+        .route("/v1/tradingview/import", post(handlers::tradingview_import))
+        .route("/v1/tradingview/imports", get(handlers::list_tradingview_imports))
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
         .route(
             "/v1/optimizer/presets",
