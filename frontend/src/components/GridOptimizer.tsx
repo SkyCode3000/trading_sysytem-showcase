@@ -8,6 +8,7 @@ import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
 import DeleteRunModal from './DeleteRunModal'
+import DeleteOptimizerScheduleModal from './DeleteOptimizerScheduleModal'
 import GridOptimizerHistoryPanel from './gridOptimizer/GridOptimizerHistoryPanel'
 import GridOptimizerResultsPanel from './gridOptimizer/GridOptimizerResultsPanel'
 import GridOptimizerBuilderPanel from './gridOptimizer/GridOptimizerBuilderPanel'
@@ -91,6 +92,7 @@ export default function GridOptimizer({
     request: GridOptimizeRequest
   } | null>(null)
   const [repeatingRunId, setRepeatingRunId] = useState<string | null>(null)
+  const [deleteScheduleCandidate, setDeleteScheduleCandidate] = useState<OptimizerSchedule | null>(null)
   const [sidebarTab, setSidebarTab] = useState<'runs' | 'schedules'>('runs')
   const [contentView, setContentView] = useState<'results' | 'builder'>('results')
 
@@ -648,7 +650,7 @@ export default function GridOptimizer({
           onEditSchedule={handleEditSchedule}
           onToggleEnabled={(schedule) => void schedules.handleToggleEnabled(schedule)}
           onRunNow={(schedule) => void schedules.handleRunScheduleNow(schedule)}
-          onDeleteSchedule={(schedule) => void schedules.handleDeleteSchedule(schedule)}
+          onDeleteSchedule={setDeleteScheduleCandidate}
           formatListLabel={formatListLabel}
           formatDateRangeLabel={formatDateRangeLabel}
           formatPresetCount={formatPresetCount}
@@ -658,12 +660,38 @@ export default function GridOptimizer({
     </GridOptimizerSidebar>
   )
 
+  const deleteRunModal = (
+    <DeleteRunModal
+      deleteCandidate={controller.deleteCandidate}
+      isDeletingRun={controller.isDeletingRun}
+      onClose={() => controller.setDeleteCandidate(null)}
+      onDelete={() => void controller.handleDeleteRun()}
+    />
+  )
+
+  const deleteScheduleModal = (
+    <DeleteOptimizerScheduleModal
+      schedule={deleteScheduleCandidate}
+      isDeleting={schedules.isDeletingSchedule}
+      onClose={() => setDeleteScheduleCandidate(null)}
+      onDelete={async () => {
+        if (!deleteScheduleCandidate) return
+        const deleted = await schedules.handleDeleteSchedule(deleteScheduleCandidate)
+        if (deleted) {
+          setDeleteScheduleCandidate(null)
+        }
+      }}
+    />
+  )
+
   if (!embedded) {
     return (
       <>
         {runBuilderNode}
         {resultsNode}
         {historyNode}
+        {deleteRunModal}
+        {deleteScheduleModal}
       </>
     )
   }
@@ -672,12 +700,8 @@ export default function GridOptimizer({
     <div className="flex h-full min-h-0 flex-col gap-4">
       {contentView === 'builder' ? builderNode : resultsNode}
       {historyNode}
-      <DeleteRunModal
-        deleteCandidate={controller.deleteCandidate}
-        isDeletingRun={controller.isDeletingRun}
-        onClose={() => controller.setDeleteCandidate(null)}
-        onDelete={() => void controller.handleDeleteRun()}
-      />
+      {deleteRunModal}
+      {deleteScheduleModal}
     </div>
   )
 }

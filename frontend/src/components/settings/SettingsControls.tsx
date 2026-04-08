@@ -14,6 +14,7 @@ type NumericInputProps = {
   className?: string
   inputClassName?: string
   align?: 'left' | 'center' | 'right'
+  size?: 'sm' | 'md'
 }
 
 const getStepPrecision = (step: number) => {
@@ -52,9 +53,14 @@ export function NumericInput({
   className = '',
   inputClassName = '',
   align = 'left',
+  size = 'md',
 }: NumericInputProps) {
   const alignClass =
     align === 'left' ? 'text-left' : align === 'center' ? 'text-center' : 'text-right'
+  const containerSizeClass = size === 'sm' ? 'h-8 rounded-[6px]' : 'h-10 rounded-lg'
+  const inputSizeClass = size === 'sm' ? 'px-2.5 text-[13px]' : 'px-3 text-[13px]'
+  const stepperSizeClass = size === 'sm' ? 'w-6' : 'w-7'
+  const iconSizeClass = size === 'sm' ? 'h-[7px] w-[7px]' : 'h-2 w-2'
 
   const applyStep = (direction: number) => {
     if (disabled) return
@@ -81,11 +87,11 @@ export function NumericInput({
 
   return (
     <div
-      className={`group relative z-0 inline-flex h-10 items-stretch overflow-hidden rounded-lg border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] transition-[border-color,box-shadow,background-color] ${
+      className={`group relative z-0 inline-flex items-stretch overflow-hidden border shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] transition-[border-color,box-shadow,background-color] ${
         disabled
           ? 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'
           : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] group-focus-within:z-[2] group-focus-within:border-[hsl(var(--primary)/0.52)] group-focus-within:bg-[hsl(var(--surface-soft)/0.98)] group-focus-within:shadow-[0_0_0_1px_hsl(var(--primary)/0.42),0_0_0_6px_hsl(var(--primary)/0.16),inset_0_1px_0_0_hsl(var(--foreground)/0.06)]'
-      } ${className}`}
+      } ${containerSizeClass} ${className}`}
     >
       <input
         type="number"
@@ -95,14 +101,14 @@ export function NumericInput({
         step={step}
         disabled={disabled}
         onChange={handleChange}
-        className={`tv-number-input h-full w-full bg-transparent px-3 text-[13px] leading-none ${
+        className={`tv-number-input h-full w-full bg-transparent leading-none ${
           disabled
             ? 'text-[hsl(var(--muted-foreground))] cursor-not-allowed'
             : 'text-[hsl(var(--foreground))] group-focus-within:bg-[hsl(var(--surface-soft)/0.98)]'
-        } ${alignClass} focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ${inputClassName}`}
+        } ${inputSizeClass} ${alignClass} focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ${inputClassName}`}
       />
       <div
-        className={`flex w-7 flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-soft)/0.92)] transition-[background-color,border-color] group-focus-within:border-[hsl(var(--primary)/0.28)] group-focus-within:bg-[hsl(var(--surface-soft)/1)] ${stepperClasses}`}
+        className={`flex ${stepperSizeClass} flex-col divide-y divide-[hsl(var(--border))] border-l border-[hsl(var(--border))] bg-[hsl(var(--surface-soft)/0.92)] transition-[background-color,border-color] group-focus-within:border-[hsl(var(--primary)/0.28)] group-focus-within:bg-[hsl(var(--surface-soft)/1)] ${stepperClasses}`}
       >
         <button
           type="button"
@@ -111,7 +117,7 @@ export function NumericInput({
           aria-label="Increase value"
           className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
+          <svg viewBox="0 0 10 6" className={iconSizeClass} fill="none">
             <path d="M1 5L5 1L9 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
@@ -122,7 +128,7 @@ export function NumericInput({
           aria-label="Decrease value"
           className="flex flex-1 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] active:bg-[hsl(var(--accent))] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
+          <svg viewBox="0 0 10 6" className={iconSizeClass} fill="none">
             <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>

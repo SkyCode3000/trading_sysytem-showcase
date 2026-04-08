@@ -243,6 +243,7 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
       max={options?.max}
       step={options?.step ?? 1}
       fallbackValue={options?.fallbackValue ?? value}
+      size="md"
       showStepper
       stepperVisibility="always"
       className={options?.className ?? 'w-full'}

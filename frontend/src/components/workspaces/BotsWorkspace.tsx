@@ -1,40 +1,123 @@
+import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
+import BotBuilderPanel, { type BotBuilderSeed } from '../BotBuilderPanel'
 import BotDetailsRail from '../BotDetailsRail'
 import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
+import { useBotDraftStore } from '../../store/botDraftStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
 export default function BotsWorkspace() {
-  const { selectedBotId } = useBotWorkspaceStore(
-    (state) => ({ selectedBotId: state.selectedBotId }),
-    shallow
+  const { selectedBotId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
+    (state) => ({
+      selectedBotId: state.selectedBotId,
+      view: state.view,
+      setSelectedBotId: state.setSelectedBotId,
+      setView: state.setView,
+    }),
+    shallow,
   )
-  
+  const { draft, clearDraft } = useBotDraftStore(
+    (state) => ({
+      draft: state.draft,
+      clearDraft: state.clearDraft,
+    }),
+    shallow,
+  )
+  const [builderSeed, setBuilderSeed] = useState<BotBuilderSeed | null>(null)
+  const [builderKey, setBuilderKey] = useState(0)
+  const [refreshToken, setRefreshToken] = useState(0)
+
+  useEffect(() => {
+    if (!draft) return
+    setBuilderSeed({
+      strategyId: draft.strategyId,
+      symbol: draft.symbol,
+      timeframe: draft.timeframe,
+      inputs: draft.inputs,
+    })
+    setBuilderKey((current) => current + 1)
+    setView('builder')
+    clearDraft()
+  }, [clearDraft, draft, setView])
+
+  const isBuilderVisible = view === 'builder'
+
+  const contentGridClassName = useMemo(
+    () =>
+      isBuilderVisible
+        ? 'grid h-full min-h-0 gap-4 xl:grid-cols-[408px_minmax(0,1fr)]'
+        : 'grid h-full min-h-0 gap-4 xl:grid-cols-[408px_minmax(0,1fr)_360px]',
+    [isBuilderVisible],
+  )
+
+  const openFreshBuilder = () => {
+    setBuilderSeed(null)
+    setBuilderKey((current) => current + 1)
+    setView('builder')
+  }
+
+  const openBuilderWithSeed = (seed: BotBuilderSeed) => {
+    setBuilderSeed(seed)
+    setBuilderKey((current) => current + 1)
+    setView('builder')
+  }
+
+  const handleCreated = (bot: { id: string }) => {
+    setSelectedBotId(bot.id)
+    setRefreshToken((current) => current + 1)
+    setView('monitor')
+  }
+
+  const handleSelectBot = (botId: string | null) => {
+    setSelectedBotId(botId)
+    setView('monitor')
+  }
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[390px_minmax(0,1fr)_320px]">
+      <div className={contentGridClassName}>
         <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">
-          <BotsPanel />
+          <BotsPanel
+            selectedBotId={selectedBotId}
+            builderActive={isBuilderVisible}
+            refreshToken={refreshToken}
+            onSelectBot={handleSelectBot}
+            onOpenBuilder={openFreshBuilder}
+            onDuplicateBot={openBuilderWithSeed}
+          />
         </div>
 
-        <div className="shell-panel-soft flex min-h-0 flex-col overflow-hidden rounded-[28px]">
-          <div className="border-b border-border/70 px-5 py-4">
-            <h2 className="text-2xl font-semibold text-foreground">
-              {selectedBotId ? 'Bot monitoring' : 'Bots'}
-            </h2>
+        {isBuilderVisible ? (
+          <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">
+            <BotBuilderPanel
+              key={builderKey}
+              seed={builderSeed}
+              onCreated={handleCreated}
+              onCancel={() => setView('monitor')}
+            />
           </div>
+        ) : (
+          <>
+            <div className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
+              <div className="border-b border-border/70 px-5 py-4">
+                <h2 className="text-2xl font-semibold text-foreground">
+                  {selectedBotId ? 'Bot monitoring' : 'Bots'}
+                </h2>
+              </div>
 
-          <BotMarketDataController />
-          <div className="h-full flex-1 min-h-0 overflow-hidden">
-            <BotChartPanel />
-          </div>
-        </div>
+              <BotMarketDataController />
+              <div className="h-full min-h-0 flex-1 overflow-hidden">
+                <BotChartPanel />
+              </div>
+            </div>
 
-        <div className="min-h-0">
-          <BotDetailsRail />
-        </div>
+            <div className="min-h-0">
+              <BotDetailsRail />
+            </div>
+          </>
+        )}
       </div>
     </main>
   )

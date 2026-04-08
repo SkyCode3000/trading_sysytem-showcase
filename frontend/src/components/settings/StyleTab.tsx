@@ -326,6 +326,7 @@ export default function StyleTab() {
                                 max={100}
                                 fallbackValue={100}
                                 stepperVisibility="always"
+                                size="sm"
                                 align="right"
                                 onChange={(value) =>
                                   updatePlotStyle({

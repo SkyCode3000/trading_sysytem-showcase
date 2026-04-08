@@ -3,6 +3,7 @@ const LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strat
 
 export type WorkspaceTab = 'editor' | 'optimizer' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
+export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
 export type StrategyReportMetricsTab =
   | 'overview'
@@ -66,6 +67,7 @@ export type UserSettings = {
   }
   botsWorkspace?: {
     selectedBotId?: string | null
+    view?: BotsWorkspaceView
   }
 }
 
@@ -91,6 +93,9 @@ const asAuxPanel = (value: unknown): AuxPanel | undefined =>
   value === 'ai' || value === 'monitor' || value === 'notifications' || value === null
     ? value
     : undefined
+
+const asBotsWorkspaceView = (value: unknown): BotsWorkspaceView | undefined =>
+  value === 'monitor' || value === 'builder' ? value : undefined
 
 const asStrategyReportSubTab = (value: unknown): StrategyReportSubTab | undefined =>
   value === 'metrics' || value === 'trades' ? value : undefined
@@ -185,6 +190,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
           value.botsWorkspace.selectedBotId === null
             ? null
             : asTrimmedString(value.botsWorkspace.selectedBotId),
+        view: asBotsWorkspaceView(value.botsWorkspace.view),
       }
     : undefined
 

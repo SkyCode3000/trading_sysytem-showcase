@@ -6,7 +6,6 @@ import {
   RefreshCw,
   Save,
   Settings2,
-  TerminalSquare,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -152,13 +151,9 @@ function ToolbarToggleButton({
 export default function EditorWorkspaceToolbar({
   isInspectorCollapsed,
   onToggleInspector,
-  isConsoleVisible,
-  onToggleConsole,
 }: {
   isInspectorCollapsed: boolean
   onToggleInspector: () => void
-  isConsoleVisible: boolean
-  onToggleConsole: () => void
 }) {
   const {
     compileDiagnostics,
@@ -167,7 +162,6 @@ export default function EditorWorkspaceToolbar({
     openEditorDialog,
     isLoading,
     lastCompileKey,
-    logCount,
     runBarsCount,
     runMode,
     runStartedAt,
@@ -179,7 +173,6 @@ export default function EditorWorkspaceToolbar({
       openEditorDialog: state.openEditorDialog,
       isLoading: state.isLoading,
       lastCompileKey: state.lastCompileKey,
-      logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
       runBarsCount: state.runBarsCount,
       runMode: state.runMode,
       runStartedAt: state.runStartedAt,
@@ -300,23 +293,12 @@ export default function EditorWorkspaceToolbar({
       return { label: 'Error', meta: null, tone: 'error' as const, title: error }
     }
     const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
-    const warnCount = compileDiagnostics.filter(
-      (diag) => diag.severity === 'warn' || diag.severity === 'warning'
-    ).length
     if (errorCount > 0) {
       return {
         label: `${errorCount} errors`,
         meta: null,
         tone: 'error' as const,
         title: 'Compilation errors',
-      }
-    }
-    if (warnCount > 0) {
-      return {
-        label: `${warnCount} warnings`,
-        meta: null,
-        tone: 'warn' as const,
-        title: 'Compilation warnings',
       }
     }
     if (!lastCompileAt) {
@@ -524,14 +506,6 @@ export default function EditorWorkspaceToolbar({
             </ToolbarGroup>
 
             <div className="ml-auto flex items-center gap-2">
-              <ToolbarToggleButton
-                icon={<TerminalSquare size={14} />}
-                label="Console"
-                meta={`${logCount}`}
-                active={isConsoleVisible}
-                title="Toggle Pine console"
-                onClick={onToggleConsole}
-              />
               <ToolbarToggleButton
                 icon={<Settings2 size={14} />}
                 label="Inspector"

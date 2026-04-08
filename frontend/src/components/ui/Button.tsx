@@ -10,7 +10,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const baseStyles =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-medium tracking-[-0.01em] transition-all duration-200 disabled:pointer-events-none disabled:opacity-50'
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium leading-none tracking-[-0.01em] transition-all duration-200 disabled:pointer-events-none disabled:opacity-50'
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
@@ -28,9 +28,9 @@ const variantStyles: Record<ButtonVariant, string> = {
 }
 
 const sizeStyles: Record<ButtonSize, string> = {
-  xs: 'px-2.5 py-1.5 text-[11px]',
-  sm: 'px-3.5 py-2 text-xs',
-  md: 'px-4.5 py-2.5 text-sm',
+  xs: 'min-h-7 px-2.5 py-1.5 text-[11px]',
+  sm: 'min-h-9 px-3.5 py-2 text-xs',
+  md: 'min-h-11 px-5 py-2.5 text-sm',
 }
 
 export default function Button({

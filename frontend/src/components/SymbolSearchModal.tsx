@@ -873,6 +873,7 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 min={0}
                 step={0.1}
                 fallbackValue={0}
+                size="md"
                 stepperVisibility="always"
                 align="right"
                 className="h-10 min-w-[132px] flex-1"
@@ -890,6 +891,7 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 min={0}
                 step={0.1}
                 fallbackValue={0}
+                size="md"
                 stepperVisibility="always"
                 align="right"
                 className="h-10 min-w-[124px] flex-1"
@@ -907,6 +909,7 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
                 min={0}
                 step={0.01}
                 fallbackValue={0.4}
+                size="md"
                 stepperVisibility="always"
                 align="right"
                 className="h-10 min-w-[118px] flex-1"

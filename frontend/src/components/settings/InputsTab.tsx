@@ -232,6 +232,7 @@ export default function InputsTab() {
             fallbackValue={input.default as number}
             showStepper
             stepperVisibility="always"
+            size="sm"
             disabled={disabled}
             onChange={(num) =>
               updateInputValue(input.id, inputType === 'int' ? Math.trunc(num) : num)

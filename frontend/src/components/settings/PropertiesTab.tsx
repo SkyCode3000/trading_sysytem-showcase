@@ -1,22 +1,38 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { runBacktest } from '../../lib/backtestRunner'
 import { DEFAULT_STRATEGY_PROPERTIES, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
 import Select from '../ui/Select'
 
 export default function PropertiesTab() {
-  const { strategyProperties, setStrategyProperty } = useAppStore(
+  const { strategyProperties, setStrategyProperty, autoRecalculateInputs } = useAppStore(
     (state) => ({
       strategyProperties: state.strategyProperties,
       setStrategyProperty: state.setStrategyProperty,
+      autoRecalculateInputs: state.autoRecalculateInputs,
     }),
     shallow
   )
+  const [autoRunRevision, setAutoRunRevision] = useState(0)
 
   const props = strategyProperties || DEFAULT_STRATEGY_PROPERTIES
 
   const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
   const mutedTextClass = "text-[13px] text-[hsl(var(--muted-foreground))]"
+
+  useEffect(() => {
+    if (!autoRecalculateInputs || autoRunRevision === 0) return
+    const timer = window.setTimeout(() => {
+      void runBacktest({ historyScope: 'loaded' })
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [autoRecalculateInputs, autoRunRevision])
+
+  const updateProperty = <K extends keyof typeof props>(key: K, value: (typeof props)[K]) => {
+    setStrategyProperty(key, value)
+    setAutoRunRevision((current) => current + 1)
+  }
 
   const Row = ({
     label,
@@ -38,8 +54,9 @@ export default function PropertiesTab() {
         <Row label="Initial capital">
           <NumericInput
             value={props.initialCapital}
-            onChange={(value) => setStrategyProperty('initialCapital', Math.trunc(value))}
+            onChange={(value) => updateProperty('initialCapital', Math.trunc(value))}
             stepperVisibility="always"
+            size="sm"
             className="w-[96px]"
           />
         </Row>
@@ -47,7 +64,7 @@ export default function PropertiesTab() {
         <Row label="Base currency">
           <Select
             value={props.baseCurrency}
-            onChange={(e) => setStrategyProperty('baseCurrency', e.target.value)}
+            onChange={(e) => updateProperty('baseCurrency', e.target.value)}
             className="h-8 w-[90px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
           >
             <option value="Default">Default</option>
@@ -61,13 +78,14 @@ export default function PropertiesTab() {
         <Row label="Default order size">
           <NumericInput
             value={props.orderSize}
-            onChange={(value) => setStrategyProperty('orderSize', value)}
+            onChange={(value) => updateProperty('orderSize', value)}
             stepperVisibility="always"
+            size="sm"
             className="w-[96px]"
           />
           <Select
             value={props.orderSizeType}
-            onChange={(e) => setStrategyProperty('orderSizeType', e.target.value)}
+            onChange={(e) => updateProperty('orderSizeType', e.target.value)}
             className="h-8 w-[100px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
           >
             <option value="contracts">Quantity</option>
@@ -80,8 +98,9 @@ export default function PropertiesTab() {
           <NumericInput
             value={props.pyramiding}
             min={0}
-            onChange={(value) => setStrategyProperty('pyramiding', Math.trunc(value))}
+            onChange={(value) => updateProperty('pyramiding', Math.trunc(value))}
             stepperVisibility="always"
+            size="sm"
             className="w-[96px]"
           />
           <span className={mutedTextClass}>orders</span>
@@ -98,13 +117,14 @@ export default function PropertiesTab() {
             <NumericInput
               value={props.commission}
               step={0.01}
-              onChange={(value) => setStrategyProperty('commission', value)}
+              onChange={(value) => updateProperty('commission', value)}
               stepperVisibility="always"
+              size="sm"
               className="w-[96px]"
             />
             <Select
               value={props.commissionType}
-              onChange={(e) => setStrategyProperty('commissionType', e.target.value)}
+              onChange={(e) => updateProperty('commissionType', e.target.value)}
               className="h-8 w-[64px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
             >
               <option value="%">%</option>
@@ -116,8 +136,9 @@ export default function PropertiesTab() {
             <NumericInput
               value={props.verifyPriceTicks}
               min={0}
-              onChange={(value) => setStrategyProperty('verifyPriceTicks', Math.trunc(value))}
+              onChange={(value) => updateProperty('verifyPriceTicks', Math.trunc(value))}
               stepperVisibility="always"
+              size="sm"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>ticks</span>
@@ -127,8 +148,9 @@ export default function PropertiesTab() {
             <NumericInput
               value={props.slippage}
               min={0}
-              onChange={(value) => setStrategyProperty('slippage', Math.trunc(value))}
+              onChange={(value) => updateProperty('slippage', Math.trunc(value))}
               stepperVisibility="always"
+              size="sm"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>ticks</span>
@@ -146,8 +168,9 @@ export default function PropertiesTab() {
             <NumericInput
               value={props.marginLong}
               min={0}
-              onChange={(value) => setStrategyProperty('marginLong', value)}
+              onChange={(value) => updateProperty('marginLong', value)}
               stepperVisibility="always"
+              size="sm"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>%</span>
@@ -157,8 +180,9 @@ export default function PropertiesTab() {
             <NumericInput
               value={props.marginShort}
               min={0}
-              onChange={(value) => setStrategyProperty('marginShort', value)}
+              onChange={(value) => updateProperty('marginShort', value)}
               stepperVisibility="always"
+              size="sm"
               className="w-[96px]"
             />
             <span className={mutedTextClass}>%</span>
@@ -174,7 +198,7 @@ export default function PropertiesTab() {
         <div className="px-4 pb-2 space-y-2">
           <SettingsCheckbox
             checked={props.recalcAfterFill}
-            onChange={(checked) => setStrategyProperty('recalcAfterFill', checked)}
+            onChange={(checked) => updateProperty('recalcAfterFill', checked)}
             className="h-8"
             labelClassName={labelClass}
           >
@@ -183,7 +207,7 @@ export default function PropertiesTab() {
 
           <SettingsCheckbox
             checked={props.recalcOnTick}
-            onChange={(checked) => setStrategyProperty('recalcOnTick', checked)}
+            onChange={(checked) => updateProperty('recalcOnTick', checked)}
             className="h-8"
             labelClassName={labelClass}
           >
@@ -200,7 +224,7 @@ export default function PropertiesTab() {
         <div className="px-4 pb-2 space-y-2">
           <SettingsCheckbox
             checked={props.fillBarMagnifier}
-            onChange={(checked) => setStrategyProperty('fillBarMagnifier', checked)}
+            onChange={(checked) => updateProperty('fillBarMagnifier', checked)}
             className="h-8"
             labelClassName={labelClass}
           >
@@ -209,7 +233,7 @@ export default function PropertiesTab() {
 
           <SettingsCheckbox
             checked={props.fillOnBarClose}
-            onChange={(checked) => setStrategyProperty('fillOnBarClose', checked)}
+            onChange={(checked) => updateProperty('fillOnBarClose', checked)}
             className="h-8"
             labelClassName={labelClass}
           >
@@ -218,7 +242,7 @@ export default function PropertiesTab() {
 
           <SettingsCheckbox
             checked={props.fillStandardOhlc}
-            onChange={(checked) => setStrategyProperty('fillStandardOhlc', checked)}
+            onChange={(checked) => updateProperty('fillStandardOhlc', checked)}
             className="h-8"
             labelClassName={labelClass}
           >

@@ -261,8 +261,6 @@ export default function EditorWorkspace() {
         <EditorWorkspaceToolbar
           isInspectorCollapsed={isInspectorCollapsed}
           onToggleInspector={() => setIsInspectorCollapsedPreference((prev) => !prev)}
-          isConsoleVisible={isConsoleVisible}
-          onToggleConsole={() => setIsConsoleVisible((prev) => !prev)}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">

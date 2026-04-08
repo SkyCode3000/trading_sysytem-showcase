@@ -235,10 +235,12 @@ export default function useGridOptimizerSchedules({
       if (editingScheduleId === schedule.id) {
         setEditingScheduleId(null)
       }
+      return true
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to delete optimizer schedule'
       setScheduleError(message)
       setError(message)
+      return false
     } finally {
       setIsDeletingSchedule(false)
     }

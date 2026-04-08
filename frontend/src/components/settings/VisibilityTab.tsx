@@ -105,6 +105,7 @@ export default function VisibilityTab() {
           disabled={!range.enabled}
           align="center"
           showStepper={false}
+          size="sm"
           onChange={(value) =>
             setVisibilitySetting(settingKey, { ...range, min: Math.trunc(value) })
           }
@@ -159,6 +160,7 @@ export default function VisibilityTab() {
           disabled={!range.enabled}
           align="center"
           showStepper={false}
+          size="sm"
           onChange={(value) =>
             setVisibilitySetting(settingKey, { ...range, max: Math.trunc(value) })
           }

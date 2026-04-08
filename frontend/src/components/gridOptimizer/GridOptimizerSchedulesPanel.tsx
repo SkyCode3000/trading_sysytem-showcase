@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CalendarClock,
   Loader2,
@@ -129,23 +129,65 @@ export default function GridOptimizerSchedulesPanel({
 }: GridOptimizerSchedulesPanelProps) {
   const [menuScheduleId, setMenuScheduleId] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const triggerRefs = useRef(new Map<string, HTMLButtonElement>())
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
+
+  const updateMenuPosition = useCallback((scheduleId: string) => {
+    const trigger = triggerRefs.current.get(scheduleId)
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const margin = 8
+    const menuWidth = 176
+    let left = rect.right - menuWidth
+    if (left < margin) left = margin
+    if (left + menuWidth > window.innerWidth - margin) {
+      left = Math.max(margin, window.innerWidth - margin - menuWidth)
+    }
+
+    let top = rect.bottom + 8
+    const estimatedHeight = 172
+    if (top + estimatedHeight > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - estimatedHeight - 8)
+    }
+
+    setMenuPosition({ top, left })
+  }, [])
 
   useEffect(() => {
     if (!menuScheduleId) return undefined
     const handlePointerDown = (event: MouseEvent) => {
       if (menuRef.current?.contains(event.target as Node)) return
+      const trigger = triggerRefs.current.get(menuScheduleId)
+      if (trigger?.contains(event.target as Node)) return
       setMenuScheduleId(null)
     }
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuScheduleId(null)
     }
+    const handleReposition = () => updateMenuPosition(menuScheduleId)
     document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleEscape)
+    window.addEventListener('resize', handleReposition)
+    window.addEventListener('scroll', handleReposition, true)
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleEscape)
+      window.removeEventListener('resize', handleReposition)
+      window.removeEventListener('scroll', handleReposition, true)
     }
-  }, [menuScheduleId])
+  }, [menuScheduleId, updateMenuPosition])
+
+  useLayoutEffect(() => {
+    if (!menuScheduleId) return
+    updateMenuPosition(menuScheduleId)
+  }, [menuScheduleId, schedules, updateMenuPosition])
+
+  useEffect(() => {
+    if (schedules.length === 0 && menuScheduleId) {
+      setMenuScheduleId(null)
+      setMenuPosition(null)
+    }
+  }, [menuScheduleId, schedules.length])
 
   const panel = (
     <Panel
@@ -227,64 +269,28 @@ export default function GridOptimizerSchedulesPanel({
                     </div>
                   </div>
 
-                  <div className="relative" ref={menuScheduleId === schedule.id ? menuRef : null}>
+                  <div className="relative">
                     <button
                       type="button"
                       aria-label="Schedule actions"
-                      onClick={() => setMenuScheduleId((prev) => (prev === schedule.id ? null : schedule.id))}
+                      ref={(node) => {
+                        if (node) triggerRefs.current.set(schedule.id, node)
+                        else triggerRefs.current.delete(schedule.id)
+                      }}
+                      onClick={() => {
+                        setMenuScheduleId((prev) => {
+                          if (prev === schedule.id) {
+                            setMenuPosition(null)
+                            return null
+                          }
+                          window.setTimeout(() => updateMenuPosition(schedule.id), 0)
+                          return schedule.id
+                        })
+                      }}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
                     >
                       {isRunningNow ? <Loader2 size={15} className="animate-spin" /> : <MoreHorizontal size={15} />}
                     </button>
-
-                    {menuScheduleId === schedule.id && (
-                      <div className="absolute right-0 top-full z-20 mt-2 w-44 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuScheduleId(null)
-                            onEditSchedule(schedule)
-                          }}
-                          className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
-                        >
-                          <Pencil size={14} className="text-muted-foreground" />
-                          Edit schedule
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuScheduleId(null)
-                            onRunNow(schedule)
-                          }}
-                          className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
-                        >
-                          <Play size={14} className="text-muted-foreground" />
-                          Run now
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuScheduleId(null)
-                            onToggleEnabled(schedule)
-                          }}
-                          className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
-                        >
-                          <Power size={14} className="text-muted-foreground" />
-                          {schedule.enabled ? 'Pause schedule' : 'Resume schedule'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuScheduleId(null)
-                            onDeleteSchedule(schedule)
-                          }}
-                          className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
-                        >
-                          <Trash2 size={14} />
-                          Delete schedule
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -400,5 +406,81 @@ export default function GridOptimizerSchedulesPanel({
     </Panel>
   )
 
-  return historyPortal ? createPortal(panel, historyPortal) : panel
+  const activeMenuSchedule = menuScheduleId
+    ? schedules.find((schedule) => schedule.id === menuScheduleId) ?? null
+    : null
+
+  const menu =
+    activeMenuSchedule && menuPosition
+      ? createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: 'fixed',
+              top: menuPosition.top,
+              left: menuPosition.left,
+              width: 176,
+              zIndex: 90,
+            }}
+            className="rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setMenuScheduleId(null)
+                setMenuPosition(null)
+                onEditSchedule(activeMenuSchedule)
+              }}
+              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
+            >
+              <Pencil size={14} className="text-muted-foreground" />
+              Edit schedule
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuScheduleId(null)
+                setMenuPosition(null)
+                onRunNow(activeMenuSchedule)
+              }}
+              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
+            >
+              <Play size={14} className="text-muted-foreground" />
+              Run now
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuScheduleId(null)
+                setMenuPosition(null)
+                onToggleEnabled(activeMenuSchedule)
+              }}
+              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
+            >
+              <Power size={14} className="text-muted-foreground" />
+              {activeMenuSchedule.enabled ? 'Pause schedule' : 'Resume schedule'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuScheduleId(null)
+                setMenuPosition(null)
+                onDeleteSchedule(activeMenuSchedule)
+              }}
+              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
+            >
+              <Trash2 size={14} />
+              Delete schedule
+            </button>
+          </div>,
+          document.body,
+        )
+      : null
+
+  return (
+    <>
+      {historyPortal ? createPortal(panel, historyPortal) : panel}
+      {menu}
+    </>
+  )
 }

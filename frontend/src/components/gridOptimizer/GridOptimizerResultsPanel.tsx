@@ -196,7 +196,13 @@ export default function GridOptimizerResultsPanel({
     <Panel
       className={`flex flex-col border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none ${resultsPortal ? 'h-full min-h-0 rounded-none border-0 bg-transparent shadow-none' : ''}`}
     >
-      <PanelHeader className={resultsPortal ? 'border-b border-border/55 bg-transparent px-0 pb-3 pt-0' : 'px-4 py-3'}>
+      <PanelHeader
+        className={
+          resultsPortal
+            ? 'border-b border-border/55 bg-transparent px-4 pb-3 pt-4'
+            : 'px-4 py-3'
+        }
+      >
         <PanelTitle>
           {totalConfigs > 0
             ? `Results (${formatCount(results.length)} of ${formatCount(totalConfigs)} configs)`

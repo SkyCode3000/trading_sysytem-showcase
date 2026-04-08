@@ -181,6 +181,7 @@ export default function CreateBotModal({
                         min={100}
                         step={50}
                         fallbackValue={500}
+                        size="md"
                         stepperVisibility="always"
                         align="right"
                         className="mt-1 w-full"
@@ -414,6 +415,7 @@ export default function CreateBotModal({
                               fallbackValue={
                                 typeof input.default_value === 'number' ? input.default_value : 0
                               }
+                              size="md"
                               stepperVisibility="always"
                               align="right"
                               onChange={(nextValue) => updateInputValue(input.id, nextValue)}

@@ -1,20 +1,25 @@
-import { Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bot, MoreHorizontal, Play, Plus, Square } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { shallow } from 'zustand/shallow'
-import type { BotResponse, BotStats, InputSchemaItem, StrategyResponse } from '../lib/api'
-import { api } from '../lib/api'
-import { loadSymbols, loadTimeframes, peekCachedTimeframes } from '../lib/marketMetadata'
-import { loadStrategies, peekCachedStrategies } from '../lib/strategyCatalog'
-import { useAppEventsStore } from '../store/appEventsStore'
-import { useBotDraftStore } from '../store/botDraftStore'
-import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
-import CreateBotModal from './CreateBotModal'
+import type { BotBuilderSeed } from './BotBuilderPanel'
 import DeleteBotModal from './DeleteBotModal'
+import type { BotResponse, BotStats } from '../lib/api'
+import { api } from '../lib/api'
+import { cn } from '../lib/cn'
+import { loadStrategies } from '../lib/strategyCatalog'
+import { useAppEventsStore } from '../store/appEventsStore'
 import Button from './ui/Button'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
+import IconButton from './ui/IconButton'
+import { PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
-const BOT_LIVE_FALLBACK_POLL_INTERVAL_MS = 5000
-const DEFAULT_HISTORY_LIMIT = 500
+type BotsPanelProps = {
+  selectedBotId: string | null
+  builderActive: boolean
+  refreshToken?: number
+  onSelectBot: (id: string | null) => void
+  onOpenBuilder: () => void
+  onDuplicateBot: (seed: BotBuilderSeed) => void
+}
 
 const isBotStats = (value: unknown): value is BotStats => {
   if (!value || typeof value !== 'object') return false
@@ -31,81 +36,189 @@ const isBotStats = (value: unknown): value is BotStats => {
   )
 }
 
-export default function BotsPanel() {
-  const [bots, setBots] = useState<BotResponse[]>([])
-  const [strategies, setStrategies] = useState<StrategyResponse[]>(() => peekCachedStrategies() ?? [])
-  const [symbols, setSymbols] = useState<string[]>([])
-  const [availableInputTimeframes, setAvailableInputTimeframes] = useState<string[]>(
-    () => peekCachedTimeframes() ?? []
-  )
-  const [strategyId, setStrategyId] = useState<string | null>(null)
-  const [symbol, setSymbol] = useState<string>('BTCUSDT')
-  const [timeframe, setTimeframe] = useState<string>('1h')
-  const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
-  const [inputValues, setInputValues] = useState<Record<string, unknown>>({})
-  const [historyLimit, setHistoryLimit] = useState(DEFAULT_HISTORY_LIMIT)
-  const [error, setError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [isLoadingInputs, setIsLoadingInputs] = useState(false)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [deleteCandidate, setDeleteCandidate] = useState<BotResponse | null>(null)
+const STATUS_BADGE_CLASS: Record<string, string> = {
+  running:
+    'border-[hsl(var(--tv-green)/0.32)] bg-[hsl(var(--tv-green)/0.1)] text-[hsl(var(--tv-green))]',
+  starting:
+    'border-[hsl(var(--tv-amber)/0.32)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]',
+  stopped: 'border-border/80 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
+  error:
+    'border-[hsl(var(--tv-red)/0.32)] bg-[hsl(var(--tv-red)/0.1)] text-[hsl(var(--tv-red))]',
+  failed:
+    'border-[hsl(var(--tv-red)/0.32)] bg-[hsl(var(--tv-red)/0.1)] text-[hsl(var(--tv-red))]',
+}
 
-  const { draft, clearDraft } = useBotDraftStore(
-    (state) => ({ draft: state.draft, clearDraft: state.clearDraft }),
-    shallow
+const formatStatusLabel = (status?: string | null) => {
+  const normalized = status?.toLowerCase()
+  if (!normalized) return 'Unknown'
+  if (normalized === 'running') return 'Running'
+  if (normalized === 'starting') return 'Starting'
+  if (normalized === 'stopped') return 'Stopped'
+  if (normalized === 'error') return 'Error'
+  if (normalized === 'failed') return 'Failed'
+  return status ?? 'Unknown'
+}
+
+const formatSignedNumber = (value?: number | null, digits = 2, suffix = '') => {
+  if (value == null || !Number.isFinite(value)) return '--'
+  const formatted = Math.abs(value).toLocaleString(undefined, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+  const sign = value > 0 ? '+' : value < 0 ? '-' : ''
+  return `${sign}${formatted}${suffix}`
+}
+
+const formatNumber = (value?: number | null, digits = 2) => {
+  if (value == null || !Number.isFinite(value)) return '--'
+  return value.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  })
+}
+
+const formatCompact = (value?: number | null) => {
+  if (value == null || !Number.isFinite(value)) return '--'
+  return Intl.NumberFormat(undefined, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value)
+}
+
+const formatRelativeTime = (timestamp?: number | null) => {
+  if (!timestamp || !Number.isFinite(timestamp)) return '--'
+  const diffMs = Date.now() - timestamp
+  if (diffMs < 30_000) return 'now'
+  if (diffMs < 3_600_000) return `${Math.max(1, Math.round(diffMs / 60_000))}m ago`
+  if (diffMs < 86_400_000) return `${Math.max(1, Math.round(diffMs / 3_600_000))}h ago`
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(timestamp))
+}
+
+const buildPositionLabel = (stats?: BotStats | null) => {
+  const qty = stats?.position_qty ?? 0
+  if (!Number.isFinite(qty) || Math.abs(qty) < 1e-9) return 'Flat'
+  const side = qty > 0 ? 'Long' : 'Short'
+  const size = formatNumber(Math.abs(qty), 4)
+  const avgPrice = formatNumber(stats?.position_avg_price ?? null, 4)
+  return `${side} ${size} @ ${avgPrice}`
+}
+
+const extractBotSeed = (bot: BotResponse): BotBuilderSeed => {
+  const config = bot.config && typeof bot.config === 'object' ? bot.config : {}
+  const configRecord = config as Record<string, unknown>
+  const inputs =
+    configRecord.inputs && typeof configRecord.inputs === 'object'
+      ? (configRecord.inputs as Record<string, unknown>)
+      : {}
+  const historyLimit =
+    typeof configRecord.history_limit === 'number' && Number.isFinite(configRecord.history_limit)
+      ? configRecord.history_limit
+      : undefined
+
+  return {
+    strategyId: bot.strategy_id ?? null,
+    symbol: bot.symbol,
+    timeframe: bot.timeframe,
+    inputs,
+    historyLimit,
+  }
+}
+
+function InlineStat({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone?: 'positive' | 'negative'
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={cn(
+          'mt-1 truncate text-[13px] font-semibold text-foreground',
+          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
+          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
+        )}
+      >
+        {value}
+      </div>
+    </div>
   )
-  const { selectedBotId, setSelectedBotId } = useBotWorkspaceStore(
-    (state) => ({
-      selectedBotId: state.selectedBotId,
-      setSelectedBotId: state.setSelectedBotId,
-    }),
-    shallow
+}
+
+function SummaryTile({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone?: 'positive' | 'negative'
+}) {
+  return (
+    <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-3">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</div>
+      <div
+        className={cn(
+          'mt-2 text-sm font-semibold text-foreground',
+          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
+          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
+        )}
+      >
+        {value}
+      </div>
+    </div>
   )
+}
+
+export default function BotsPanel({
+  selectedBotId,
+  builderActive,
+  refreshToken = 0,
+  onSelectBot,
+  onOpenBuilder,
+  onDuplicateBot,
+}: BotsPanelProps) {
   const { lastBotUpdate } = useAppEventsStore(
     (state) => ({ lastBotUpdate: state.lastBotUpdate }),
-    shallow
+    shallow,
   )
 
-  const selectedStrategy = useMemo(
-    () => strategies.find((item) => item.id === strategyId) ?? null,
-    [strategies, strategyId]
-  )
+  const [bots, setBots] = useState<BotResponse[]>([])
+  const [strategyNames, setStrategyNames] = useState<Record<string, string>>({})
+  const [isLoading, setIsLoading] = useState(true)
+  const [isMutatingBotId, setIsMutatingBotId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [menuBotId, setMenuBotId] = useState<string | null>(null)
+  const [deleteCandidate, setDeleteCandidate] = useState<BotResponse | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
 
-  const strategyNamesById = useMemo(
-    () => new Map(strategies.map((strategy) => [strategy.id, strategy.name])),
-    [strategies]
-  )
-
-  const refreshBots = useCallback(async () => {
-    const botsRes = await api.listBots()
-    setBots(botsRes)
-  }, [])
-
-  const loadData = useCallback(
+  const loadBots = useCallback(
     async (force = false) => {
       setIsLoading(true)
-      setError(null)
       try {
-        const [botsRes, strategiesRes, symbolsRes, timeframesRes] = await Promise.all([
+        const [botList, strategyList] = await Promise.all([
           api.listBots(),
-          loadStrategies({ maxAgeMs: force ? 0 : 60 * 1000, force }),
-          loadSymbols({ maxAgeMs: 60 * 1000 }),
-          loadTimeframes({ maxAgeMs: 60 * 1000 }).catch(() => peekCachedTimeframes() ?? []),
+          loadStrategies({ maxAgeMs: 60_000, force }).catch(() => []),
         ])
-        setBots(botsRes)
-        setStrategies(strategiesRes)
-        setSymbols(symbolsRes)
-        setAvailableInputTimeframes(timeframesRes)
-        setStrategyId((current) => {
-          if (current && strategiesRes.some((strategy) => strategy.id === current)) {
-            return current
-          }
-          return strategiesRes[0]?.id ?? null
-        })
-        if (symbolsRes.length > 0) {
-          setSymbol((current) => (symbolsRes.includes(current) ? current : symbolsRes[0]))
+
+        setBots(botList)
+        setStrategyNames(Object.fromEntries(strategyList.map((strategy) => [strategy.id, strategy.name])))
+        setError(null)
+
+        if (selectedBotId && !botList.some((bot) => bot.id === selectedBotId)) {
+          onSelectBot(null)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load bots')
@@ -113,138 +226,68 @@ export default function BotsPanel() {
         setIsLoading(false)
       }
     },
-    []
+    [onSelectBot, selectedBotId],
   )
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    void loadBots(refreshToken > 0)
+  }, [loadBots, refreshToken])
 
   useEffect(() => {
-    if (selectedBotId && !bots.some((bot) => bot.id === selectedBotId)) {
-      setSelectedBotId(null)
-    }
-  }, [bots, selectedBotId, setSelectedBotId])
+    if (!menuBotId) return undefined
 
-  useEffect(() => {
-    if (!selectedBotId && bots.length > 0) {
-      setSelectedBotId(bots[0].id)
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      setMenuBotId(null)
     }
-  }, [bots, selectedBotId, setSelectedBotId])
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuBotId(null)
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [menuBotId])
 
   useEffect(() => {
     if (!lastBotUpdate) return
-    setBots((prev) =>
-      prev.map((bot) =>
+    setBots((previous) =>
+      previous.map((bot) =>
         bot.id === lastBotUpdate.bot_id
           ? {
               ...bot,
               status: lastBotUpdate.status,
-              stats: (isBotStats(lastBotUpdate.stats) ? lastBotUpdate.stats : null) ?? bot.stats,
+              stats: (isBotStats(lastBotUpdate.stats) ? lastBotUpdate.stats : bot.stats) ?? bot.stats,
+              updated_at: lastBotUpdate.updated_at,
             }
-          : bot
-      )
+          : bot,
+      ),
     )
   }, [lastBotUpdate])
 
-  useEffect(() => {
-    const loadInputs = async () => {
-      if (!selectedStrategy) {
-        setInputSchema([])
-        setInputValues({})
-        return
-      }
-      setIsLoadingInputs(true)
-      try {
-        const response = await api.extractInputs(selectedStrategy.code)
-        setInputSchema(response.inputs)
-        const defaults = Object.fromEntries(
-          response.inputs.map((input) => [input.id, input.default_value])
-        )
-        setInputValues(defaults)
-        if (!response.is_strategy) {
-          setError('Selected script is not a strategy. Bot will ignore entries.')
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load inputs')
-      } finally {
-        setIsLoadingInputs(false)
-      }
-    }
-    void loadInputs()
-  }, [selectedStrategy])
-
-  useEffect(() => {
-    if (!draft || strategies.length === 0) return
-    if (draft.strategyId !== strategyId) {
-      setStrategyId(draft.strategyId)
-    }
-    if (draft.symbol !== symbol) {
-      setSymbol(draft.symbol)
-    }
-    if (draft.timeframe !== timeframe) {
-      setTimeframe(draft.timeframe)
-    }
-    setIsCreateModalOpen(true)
-  }, [draft, strategies.length, strategyId, symbol, timeframe])
-
-  useEffect(() => {
-    if (!draft) return
-    if (selectedStrategy?.id !== draft.strategyId) return
-    setInputValues((prev) => ({ ...prev, ...draft.inputs }))
-    clearDraft()
-  }, [draft, selectedStrategy?.id, clearDraft])
-
-  const updateInputValue = (id: string, value: unknown) => {
-    setInputValues((prev) => ({ ...prev, [id]: value }))
-  }
-
-  const handleCreate = async () => {
-    if (!strategyId) {
-      setError('Select a strategy')
-      return
-    }
-    setIsCreating(true)
+  const handleRunAction = async (
+    event: ReactMouseEvent<HTMLButtonElement>,
+    bot: BotResponse,
+    action: 'start' | 'stop',
+  ) => {
+    event.stopPropagation()
+    setIsMutatingBotId(bot.id)
     setError(null)
     try {
-      const newBot = await api.createBot({
-        strategy_id: strategyId,
-        symbol,
-        timeframe,
-        mode: 'strategy',
-        config: {
-          inputs: inputValues,
-          poll_interval_ms: BOT_LIVE_FALLBACK_POLL_INTERVAL_MS,
-          history_limit: historyLimit,
-        },
-      })
-      setIsCreateModalOpen(false)
-      setSelectedBotId(newBot.id)
-      await loadData(true)
+      if (action === 'start') {
+        await api.startBot(bot.id)
+      } else {
+        await api.stopBot(bot.id)
+      }
+      await loadBots(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create bot')
+      setError(err instanceof Error ? err.message : `Failed to ${action} bot`)
     } finally {
-      setIsCreating(false)
-    }
-  }
-
-  const handleStart = async (botId: string) => {
-    setError(null)
-    try {
-      await api.startBot(botId)
-      await refreshBots()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start bot')
-    }
-  }
-
-  const handleStop = async (botId: string) => {
-    setError(null)
-    try {
-      await api.stopBot(botId)
-      await refreshBots()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to stop bot')
+      setIsMutatingBotId(null)
     }
   }
 
@@ -255,10 +298,11 @@ export default function BotsPanel() {
     try {
       await api.deleteBot(deleteCandidate.id)
       if (selectedBotId === deleteCandidate.id) {
-        setSelectedBotId(null)
+        onSelectBot(null)
       }
       setDeleteCandidate(null)
-      await loadData(true)
+      setMenuBotId(null)
+      await loadBots(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete bot')
     } finally {
@@ -266,192 +310,236 @@ export default function BotsPanel() {
     }
   }
 
-  const formatNumber = (value?: number | null, fractionDigits = 2) => {
-    if (value === null || value === undefined || !Number.isFinite(value)) {
-      return 'n/a'
-    }
-    return value.toFixed(fractionDigits)
-  }
-
-  const statusDotClass = (status: string) => {
-    const normalized = status.toLowerCase()
-    if (normalized === 'running') return 'bg-[hsl(var(--tv-green))]'
-    if (normalized === 'starting') return 'bg-[hsl(var(--tv-amber))]'
-    if (normalized === 'stopped') return 'bg-muted-foreground'
-    if (normalized === 'error' || normalized === 'failed') return 'bg-[hsl(var(--tv-red))]'
-    return 'bg-border'
-  }
+  const aggregate = useMemo(() => {
+    const running = bots.filter((bot) => {
+      const status = (bot.status ?? '').toLowerCase()
+      return status === 'running' || status === 'starting'
+    }).length
+    const withPosition = bots.filter((bot) => Math.abs(bot.stats?.position_qty ?? 0) > 1e-9).length
+    const netPnl = bots.reduce((sum, bot) => sum + (bot.stats?.net_pnl ?? 0), 0)
+    return { running, withPosition, netPnl }
+  }, [bots])
 
   return (
-    <aside className="flex h-full min-h-0 flex-col gap-4">
-      {error ? (
-        <div
-          className="rounded border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]"
-          role="alert"
-        >
-          {error}
-        </div>
-      ) : null}
-
-      <Panel className="flex min-h-0 flex-1 flex-col">
-        <PanelHeader>
-          <div className="flex min-w-0 items-center gap-3">
-            <PanelTitle>Bots</PanelTitle>
-            <span className="surface-chip">
-              <strong>{bots.length}</strong> total
-            </span>
+    <>
+      <div className="flex h-full min-h-0 flex-col">
+        <PanelHeader className="px-4 py-3">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
+              <Bot size={16} className="text-muted-foreground" />
+              <PanelTitle>Bots</PanelTitle>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+                {bots.length} total
+              </span>
+              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+                {aggregate.running} live
+              </span>
+              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+                {aggregate.withPosition} in position
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() => {
-                setError(null)
-                setIsCreateModalOpen(true)
-              }}
-              variant="primary"
-              size="sm"
-            >
-              New Bot
-            </Button>
-            <Button
-              onClick={() => void loadData(true)}
-              disabled={isLoading}
-              variant="ghost"
-              size="xs"
-            >
-              Refresh
-            </Button>
-          </div>
+          <Button
+            variant={builderActive ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={onOpenBuilder}
+            className="rounded-full whitespace-nowrap"
+          >
+            <Plus size={14} />
+            New
+          </Button>
         </PanelHeader>
 
-        <PanelContent className="min-h-0 flex-1 overflow-y-auto space-y-3">
-          {bots.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.24)] px-4 py-6 text-center text-sm text-muted-foreground">
-              No bots yet.
+        {bots.length > 0 ? (
+          <div className="border-b border-border/60 px-4 py-3">
+            <div className="grid grid-cols-3 gap-2">
+              <SummaryTile label="Live" value={formatCompact(aggregate.running)} />
+              <SummaryTile label="Net PnL" value={formatSignedNumber(aggregate.netPnl, 2)} tone={aggregate.netPnl > 0 ? 'positive' : aggregate.netPnl < 0 ? 'negative' : undefined} />
+              <SummaryTile label="In Position" value={formatCompact(aggregate.withPosition)} />
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="border-b border-[hsl(var(--tv-red)/0.24)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-xs text-[hsl(var(--tv-red))]">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          {isLoading && bots.length === 0 ? (
+            <PanelContent className="px-0 py-6 text-sm text-muted-foreground">Loading bots...</PanelContent>
+          ) : bots.length === 0 ? (
+            <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-[20px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.16)] px-6 text-center">
+              <div className="text-base font-semibold text-foreground">No bots yet</div>
+              <div className="mt-2 max-w-xs text-sm text-muted-foreground">
+                Open the builder on the right and wire a strategy, market and warmup context for live execution.
+              </div>
+              <Button className="mt-4 rounded-full" onClick={onOpenBuilder}>
+                <Plus size={14} />
+                Create Bot
+              </Button>
             </div>
           ) : (
-            bots.map((bot) => {
-              const stats = bot.stats
-              const netPnl = stats
-                ? Number.isFinite(stats.net_pnl)
-                  ? stats.net_pnl
-                  : stats.realized_pnl + stats.unrealized_pnl - stats.fees_paid
-                : null
-              const isSelected = selectedBotId === bot.id
-              const statusValue = bot.status ?? 'unknown'
-              const statusNormalized = statusValue.toLowerCase()
-              const canStart = !['running', 'starting'].includes(statusNormalized)
-              const canStop = ['running', 'starting'].includes(statusNormalized)
-              const strategyLabel = bot.strategy_id
-                ? strategyNamesById.get(bot.strategy_id) ?? bot.strategy_id
-                : 'Manual'
+            <div className="space-y-3 pt-3">
+              {bots.map((bot) => {
+                const status = (bot.status ?? 'unknown').toLowerCase()
+                const isSelected = selectedBotId === bot.id && !builderActive
+                const isRunning = status === 'running' || status === 'starting'
+                const statusClass = STATUS_BADGE_CLASS[status] ?? STATUS_BADGE_CLASS.stopped
+                const strategyName = bot.strategy_id ? strategyNames[bot.strategy_id] ?? 'Saved strategy' : 'Detached bot'
+                const stats = bot.stats
+                const netPnl = stats?.net_pnl ?? null
+                const unrealizedPnl = stats?.unrealized_pnl ?? null
+                const realizedPnl = stats?.realized_pnl ?? null
+                const feesPaid = stats?.fees_paid ?? null
+                const lastPrice = stats?.last_price ?? null
+                const orders = stats?.orders ?? 0
+                const trades = stats?.trades ?? 0
+                const updatedAt = stats?.last_update ?? bot.updated_at
+                const metaTone = netPnl != null && netPnl > 0 ? 'positive' : netPnl != null && netPnl < 0 ? 'negative' : undefined
 
-              return (
-                <Panel key={bot.id} className={isSelected ? 'ring-1 ring-primary/40' : ''}>
-                  <PanelContent
-                    className={`flex cursor-pointer items-center justify-between gap-3 transition-colors ${
-                      isSelected ? 'bg-primary/5' : 'hover:bg-[hsl(var(--surface-soft)/0.22)]'
-                    }`}
-                    onClick={() => setSelectedBotId(bot.id)}
+                return (
+                  <div
+                    key={bot.id}
+                    className={cn(
+                      'relative overflow-visible rounded-[20px] border transition-all',
+                      isSelected
+                        ? 'border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--surface-soft)/0.26)] shadow-[0_12px_28px_hsl(var(--shadow)/0.18)]'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.16)] hover:border-[hsl(var(--primary)/0.16)] hover:bg-[hsl(var(--surface-soft)/0.22)]',
+                    )}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <div className="truncate text-sm font-semibold text-foreground">
-                          {bot.symbol}
+                    <div
+                      className="cursor-pointer px-4 py-4"
+                      onClick={() => {
+                        setMenuBotId(null)
+                        onSelectBot(bot.id)
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="font-mono text-[15px] font-semibold text-foreground">{bot.symbol}</div>
+                            <span className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[11px] text-muted-foreground">
+                              {bot.timeframe}
+                            </span>
+                            <span
+                              className={cn(
+                                'rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]',
+                                statusClass,
+                              )}
+                            >
+                              {formatStatusLabel(bot.status)}
+                            </span>
+                          </div>
+                          <div className="mt-2 truncate text-sm text-foreground/88">{strategyName}</div>
                         </div>
-                        <div className="shrink-0 text-xs text-muted-foreground">{bot.timeframe}</div>
-                      </div>
-                      <div className="mt-1 truncate text-xs text-muted-foreground">
-                        {strategyLabel}
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-2">
-                          <span className={`h-2 w-2 rounded-full ${statusDotClass(statusValue)}`} />
-                          {statusValue}
-                        </span>
-                        {stats ? (
-                          <>
-                            <span>PnL {formatNumber(netPnl)}</span>
-                            <span>Pos {formatNumber(stats.position_qty, 4)}</span>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          void handleStart(bot.id)
-                        }}
-                        disabled={!canStart}
-                        variant="outline"
-                        size="xs"
-                        className="border-[hsl(var(--tv-green)/0.4)] text-[hsl(var(--tv-green))] hover:bg-[hsl(var(--tv-green)/0.1)]"
-                      >
-                        Start
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          void handleStop(bot.id)
-                        }}
-                        disabled={!canStop}
-                        variant="outline"
-                        size="xs"
-                        className="border-[hsl(var(--tv-red)/0.4)] text-[hsl(var(--tv-red))] hover:bg-[hsl(var(--tv-red)/0.1)]"
-                      >
-                        Stop
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setDeleteCandidate(bot)
-                        }}
-                        variant="ghost"
-                        size="xs"
-                        className="px-2 text-[hsl(var(--tv-red))] hover:bg-[hsl(var(--tv-red)/0.08)] hover:text-[hsl(var(--tv-red))]"
-                        title="Delete bot"
-                      >
-                        <Trash2 size={14} />
-                      </Button>
+                        <div className="flex items-start gap-2">
+                          <div className="hidden text-right text-[11px] text-muted-foreground md:block">
+                            <div>Updated</div>
+                            <div className="mt-1 text-foreground/80">{formatRelativeTime(updatedAt)}</div>
+                          </div>
+
+                          <Button
+                            size="xs"
+                            variant={isRunning ? 'outline' : 'secondary'}
+                            className={cn(
+                              'rounded-full px-3',
+                              isRunning
+                                ? 'border-[hsl(var(--tv-red)/0.3)] text-[hsl(var(--tv-red))]'
+                                : 'border-[hsl(var(--tv-green)/0.28)] text-[hsl(var(--tv-green))]',
+                            )}
+                            disabled={isMutatingBotId === bot.id}
+                            onClick={(event) => handleRunAction(event, bot, isRunning ? 'stop' : 'start')}
+                          >
+                            {isRunning ? <Square size={12} /> : <Play size={12} />}
+                            {isMutatingBotId === bot.id ? '...' : isRunning ? 'Stop' : 'Start'}
+                          </Button>
+
+                          <div className="relative" ref={menuBotId === bot.id ? menuRef : null}>
+                            <IconButton
+                              icon={<MoreHorizontal size={15} />}
+                              className="h-8 w-8 rounded-full"
+                              aria-label={`Bot actions for ${bot.symbol}`}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setMenuBotId((current) => (current === bot.id ? null : bot.id))
+                              }}
+                            />
+                            {menuBotId === bot.id ? (
+                              <div className="absolute right-0 top-10 z-20 min-w-[170px] rounded-[14px] border border-border/80 bg-[hsl(var(--surface)/0.98)] p-1.5 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)] backdrop-blur-xl">
+                                <button
+                                  type="button"
+                                  className="flex w-full items-center rounded-[10px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)]"
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    onDuplicateBot(extractBotSeed(bot))
+                                    setMenuBotId(null)
+                                  }}
+                                >
+                                  New from setup
+                                </button>
+                                <button
+                                  type="button"
+                                  className="flex w-full items-center rounded-[10px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    setDeleteCandidate(bot)
+                                    setMenuBotId(null)
+                                  }}
+                                >
+                                  Delete bot
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        <InlineStat label="Net PnL" value={formatSignedNumber(netPnl, 2)} tone={metaTone} />
+                        <InlineStat
+                          label="Unrealized"
+                          value={formatSignedNumber(unrealizedPnl, 2)}
+                          tone={
+                            unrealizedPnl != null && unrealizedPnl > 0
+                              ? 'positive'
+                              : unrealizedPnl != null && unrealizedPnl < 0
+                                ? 'negative'
+                                : undefined
+                          }
+                        />
+                        <InlineStat label="Position" value={buildPositionLabel(stats)} />
+                        <InlineStat label="Last" value={formatNumber(lastPrice, 4)} />
+                      </div>
+
+                      <div className="mt-3 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <span>Realized {formatSignedNumber(realizedPnl, 2)}</span>
+                          <span>Fees {formatNumber(feesPaid, 2)}</span>
+                          <span>Orders {formatCompact(orders)}</span>
+                          <span>Trades {formatCompact(trades)}</span>
+                          <span className="md:hidden">Updated {formatRelativeTime(updatedAt)}</span>
+                        </div>
+                      </div>
                     </div>
-                  </PanelContent>
-                </Panel>
-              )
-            })
+                  </div>
+                )
+              })}
+            </div>
           )}
-        </PanelContent>
-      </Panel>
-
-      <CreateBotModal
-        open={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onCreate={handleCreate}
-        isCreating={isCreating}
-        isLoadingInputs={isLoadingInputs}
-        error={error}
-        strategies={strategies}
-        strategyId={strategyId}
-        setStrategyId={setStrategyId}
-        symbols={symbols}
-        symbol={symbol}
-        setSymbol={setSymbol}
-        timeframe={timeframe}
-        setTimeframe={setTimeframe}
-        historyLimit={historyLimit}
-        setHistoryLimit={setHistoryLimit}
-        inputSchema={inputSchema}
-        inputValues={inputValues}
-        updateInputValue={updateInputValue}
-        availableInputTimeframes={availableInputTimeframes}
-      />
+        </div>
+      </div>
 
       <DeleteBotModal
         bot={deleteCandidate}
         isDeleting={isDeleting}
         onClose={() => setDeleteCandidate(null)}
-        onDelete={() => void handleDelete()}
+        onDelete={handleDelete}
       />
-    </aside>
+    </>
   )
 }
