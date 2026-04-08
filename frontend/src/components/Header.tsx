@@ -1,4 +1,4 @@
-import { Bell, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare, Activity, Globe2 } from 'lucide-react'
+import { Bell, Settings, BarChart2, Bot, Code2, Gauge, MessageSquare, Activity, Globe2, FolderDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { runBacktest } from '../lib/backtestRunner'
@@ -14,8 +14,8 @@ import IconButton from './ui/IconButton'
 import Select from './ui/Select'
 
 type HeaderProps = {
-  activeTab: 'editor' | 'optimizer' | 'library' | 'bots'
-  onTabChange: (tab: 'editor' | 'optimizer' | 'library' | 'bots') => void
+  activeTab: 'editor' | 'optimizer' | 'library' | 'imports' | 'bots'
+  onTabChange: (tab: 'editor' | 'optimizer' | 'library' | 'imports' | 'bots') => void
   auxPanel?: 'ai' | 'monitor' | 'notifications' | null
   onToggleNotificationsPanel?: () => void
   onToggleAiPanel?: () => void
@@ -27,6 +27,7 @@ const WORKSPACE_TABS = [
   { id: 'editor', label: 'Studio', icon: Code2 },
   { id: 'optimizer', label: 'Lab', icon: Gauge },
   { id: 'library', label: 'TV Library', icon: Globe2 },
+  { id: 'imports', label: 'Imports', icon: FolderDown },
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
 

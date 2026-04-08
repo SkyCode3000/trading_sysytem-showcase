@@ -550,6 +550,8 @@ interface AppState {
   // Error
   error: string | null
   setError: (error: string | null) => void
+  globalError: string | null
+  setGlobalError: (error: string | null) => void
 
   // Engine notice
   engineNotice: string | null
@@ -1213,6 +1215,8 @@ export const useAppStore = create<AppState>((set) => ({
   
   error: null,
   setError: (error) => set({ error }),
+  globalError: null,
+  setGlobalError: (globalError) => set({ globalError }),
 
   engineNotice: null,
   setEngineNotice: (engineNotice) => set({ engineNotice }),

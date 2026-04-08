@@ -28,6 +28,9 @@ const OptimizerWorkspace = lazy(() => import('./components/workspaces/OptimizerW
 const TradingViewLibraryWorkspace = lazy(
   () => import('./components/workspaces/TradingViewLibraryWorkspace')
 )
+const ImportedScriptsWorkspace = lazy(
+  () => import('./components/workspaces/ImportedScriptsWorkspace')
+)
 const BotsWorkspace = lazy(() => import('./components/workspaces/BotsWorkspace'))
 
 const initialUserSettings = readUserSettings()
@@ -53,13 +56,13 @@ const WorkspaceFallback = () => (
 )
 
 function App() {
-  const { isLoading, runStartedAt, runBarsCount, error, setError } = useAppStore(
+  const { isLoading, runStartedAt, runBarsCount, globalError, setGlobalError } = useAppStore(
     (state) => ({
       isLoading: state.isLoading,
       runStartedAt: state.runStartedAt,
       runBarsCount: state.runBarsCount,
-      error: state.error,
-      setError: state.setError,
+      globalError: state.globalError,
+      setGlobalError: state.setGlobalError,
     }),
     shallow
   )
@@ -216,15 +219,15 @@ function App() {
           setSettingsOpen(true)
         }}
       />
-      {error && (
+      {globalError && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
           role="alert"
         >
-          <span>{error}</span>
+          <span>{globalError}</span>
           <button
             type="button"
-            onClick={() => setError(null)}
+            onClick={() => setGlobalError(null)}
             className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-3 py-1 text-[11px] font-medium text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
           >
             Close
@@ -247,6 +250,12 @@ function App() {
             )}
             {activeTab === 'library' && (
               <TradingViewLibraryWorkspace onOpenStudio={() => setActiveTab('editor')} />
+            )}
+            {activeTab === 'imports' && (
+              <ImportedScriptsWorkspace
+                onOpenStudio={() => setActiveTab('editor')}
+                onOpenLibrary={() => setActiveTab('library')}
+              />
             )}
             {activeTab === 'bots' && <BotsWorkspace />}
           </Suspense>

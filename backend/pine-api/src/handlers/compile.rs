@@ -182,10 +182,11 @@ pub async fn compile_handler(
         debug_log(&format!("Source path: {}", source_path));
     }
 
-    let pine_version = match req.pine_version.as_deref() {
-        Some("v6") => PineVersion::V6,
-        _ => PineVersion::V5,
-    };
+    let pine_version = req
+        .pine_version
+        .as_deref()
+        .and_then(PineVersion::parse_api_label)
+        .unwrap_or(PineVersion::V1);
 
     let strict_mode = req
         .compiler_flags

@@ -34,6 +34,11 @@
     --tv-red: 4 82% 60%;
     --tv-blue: 218 86% 66%;
     --tv-amber: 45 93% 55%;
+    --scrollbar-track: 221 31% 9%;
+    --scrollbar-thumb: 218 22% 26%;
+    --scrollbar-thumb-hover: 216 28% 33%;
+    --scrollbar-thumb-active: 209 72% 61%;
+    --scrollbar-stroke: 219 24% 18%;
     --chart-bg: 222 42% 4%;
     --panel-bg: 221 32% 9%;
     --panel-border: 219 24% 18%;
@@ -70,6 +75,11 @@
     --tv-red: 4 82% 60%;
     --tv-blue: 218 86% 66%;
     --tv-amber: 45 93% 55%;
+    --scrollbar-track: 221 31% 9%;
+    --scrollbar-thumb: 218 22% 26%;
+    --scrollbar-thumb-hover: 216 28% 33%;
+    --scrollbar-thumb-active: 209 72% 61%;
+    --scrollbar-stroke: 219 24% 18%;
     --chart-bg: 222 42% 4%;
     --panel-bg: 221 32% 9%;
     --panel-border: 219 24% 18%;
@@ -105,6 +115,11 @@
     --panel-bg: 210 20% 96%;
     --panel-border: 210 16% 85%;
     --tv-amber: 45 93% 45%;
+    --scrollbar-track: 210 22% 92%;
+    --scrollbar-thumb: 214 20% 72%;
+    --scrollbar-thumb-hover: 214 28% 60%;
+    --scrollbar-thumb-active: 214 69% 50%;
+    --scrollbar-stroke: 210 16% 84%;
   }
 
   :root[data-theme='contrast'] {
@@ -137,6 +152,11 @@
     --panel-bg: 220 18% 12%;
     --panel-border: 220 16% 20%;
     --tv-amber: 45 100% 60%;
+    --scrollbar-track: 220 18% 10%;
+    --scrollbar-thumb: 45 24% 34%;
+    --scrollbar-thumb-hover: 45 48% 44%;
+    --scrollbar-thumb-active: 45 100% 50%;
+    --scrollbar-stroke: 220 16% 20%;
   }
 }
 
@@ -263,46 +283,49 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(var(--surface) / 0.52);
+  background: linear-gradient(
+    180deg,
+    hsl(var(--scrollbar-track) / 0.94),
+    hsl(var(--scrollbar-track) / 0.76)
+  );
 }
 
 ::-webkit-scrollbar-thumb {
   background: linear-gradient(
     180deg,
-    hsl(var(--primary) / 0.34),
-    hsl(var(--primary) / 0.24)
+    hsl(var(--scrollbar-thumb) / 0.96),
+    hsl(var(--scrollbar-thumb) / 0.82)
   );
-  border: 2px solid transparent;
+  border: 2px solid hsl(var(--scrollbar-track) / 0.84);
   border-radius: 999px;
-  background-clip: padding-box;
   box-shadow:
-    inset 0 0 0 1px hsl(var(--primary) / 0.2),
+    inset 0 0 0 1px hsl(var(--scrollbar-stroke) / 0.52),
     0 0 0 1px hsl(var(--shadow) / 0.16);
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(
     180deg,
-    hsl(var(--primary) / 0.48),
-    hsl(var(--primary) / 0.34)
+    hsl(var(--scrollbar-thumb-hover) / 0.98),
+    hsl(var(--scrollbar-thumb-hover) / 0.86)
   );
   box-shadow:
-    inset 0 0 0 1px hsl(var(--primary) / 0.3),
+    inset 0 0 0 1px hsl(var(--scrollbar-stroke) / 0.56),
     0 0 0 1px hsl(var(--shadow) / 0.18);
 }
 
 ::-webkit-scrollbar-thumb:active {
   background: linear-gradient(
     180deg,
-    hsl(var(--primary) / 0.62),
-    hsl(var(--primary) / 0.46)
+    hsl(var(--scrollbar-thumb-active) / 0.92),
+    hsl(var(--scrollbar-thumb-active) / 0.72)
   );
-  box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.4);
+  box-shadow: inset 0 0 0 1px hsl(var(--scrollbar-stroke) / 0.46);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: hsl(var(--primary) / 0.42) hsl(var(--surface) / 0.52);
+  scrollbar-color: hsl(var(--scrollbar-thumb) / 0.92) hsl(var(--scrollbar-track) / 0.84);
 }
 
 #tv-attr-logo {

@@ -1,8 +1,7 @@
 import { api, type BacktestResponse } from './api'
+import { detectPineVersion } from './pineVersion'
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
 import type { BacktestResult, OhlcvBar, StrategyProperties } from '../store/appStore'
-
-const PINE_VERSION = 'v5'
 
 const mapReportBacktestResponse = (response: BacktestResponse): BacktestResult => ({
   runId: response.run_id || '',
@@ -85,7 +84,7 @@ export const runStrategyReportBacktest = async ({
 }): Promise<BacktestResult> => {
   let effectiveIrId = irId
   if (!effectiveIrId) {
-    const compileRes = await api.compile(code, PINE_VERSION, { signal })
+    const compileRes = await api.compile(code, detectPineVersion(code), { signal })
     effectiveIrId = compileRes.ir_id
   }
 

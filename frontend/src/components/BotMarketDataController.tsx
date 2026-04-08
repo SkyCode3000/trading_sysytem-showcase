@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
+import { detectPineVersion } from '../lib/pineVersion'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import type { OhlcvBar } from '../store/appStore'
 import { useBotChartStore } from '../store/botChartStore'
@@ -148,7 +149,7 @@ export default function BotMarketDataController() {
         }
         const strategy = await api.getStrategy(bot.strategy_id)
         if (stoppedRef.current) return
-        const compileRes = await api.compile(strategy.code, 'v5')
+        const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
         setScriptMetadata(compileRes.script_metadata ?? null)
 
         const inputs =

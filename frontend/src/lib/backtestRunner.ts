@@ -1,5 +1,12 @@
-import { api, type PerformanceSummary } from './api'
+import {
+  ApiClientError,
+  api,
+  type CompileLogEntry,
+  type Diagnostic,
+  type PerformanceSummary,
+} from './api'
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
+import { detectPineVersion } from './pineVersion'
 import { normalizeTimeframe } from './timeframe'
 import { useAppStore } from '../store/appStore'
 
@@ -210,6 +217,39 @@ const isCanceledRun = (error: unknown) =>
   'code' in error &&
   (error as { code?: string }).code === 'REQUEST_CANCELED'
 
+const buildCompileFailureArtifacts = (error: unknown) => {
+  const message = error instanceof Error ? error.message : 'Unknown error'
+  const diagnostics: Diagnostic[] = []
+  const compileLog: CompileLogEntry[] = []
+
+  if (error instanceof ApiClientError && error.span) {
+    diagnostics.push({
+      severity: 'error',
+      message,
+      line: error.span.line,
+      col: error.span.col,
+    })
+  }
+
+  if (error instanceof ApiClientError && error.trace?.length) {
+    error.trace.forEach((traceLine) => {
+      compileLog.push({
+        level: 'error',
+        message: traceLine,
+      })
+    })
+  }
+
+  if (compileLog.length === 0) {
+    compileLog.push({
+      level: 'error',
+      message,
+    })
+  }
+
+  return { message, diagnostics, compileLog }
+}
+
 export const runBacktest = async (params: RunBacktestParams = {}) => {
   const state = useAppStore.getState()
   const background = params.background ?? false
@@ -238,6 +278,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
   const sourceBarIndexOffset = 0
   let barsContextLength = state.bars.length
+  let currentStage: 'compile' | 'history_load' | 'backtest' | 'realtime_start' = 'compile'
 
   state.setIsLoading(true)
   state.setRunMode(historyScope)
@@ -262,7 +303,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.setRealtimeSessionId(null)
     }
 
-    const pineVersion = 'v5'
+    const pineVersion = detectPineVersion(code)
     const compileKey = `${pineVersion}:${code}`
     const compileKeyChanged = state.lastCompileKey !== compileKey
     let effectiveIrId = state.irId
@@ -272,6 +313,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     let effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
 
     if (forceCompile || !effectiveIrId || compileKeyChanged) {
+      currentStage = 'compile'
       const compileRes = await api.compile(code, pineVersion, {
         signal: runController.signal,
       })
@@ -321,6 +363,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.barsTimeframe === timeframe &&
       state.bars.length > 0
     if (requestedRange) {
+      currentStage = 'history_load'
       const rangeHistoryLimit = estimateRangeHistoryLimit(
         timeframe,
         requestedRange,
@@ -354,6 +397,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
         toIndex: historyBars.length - 1,
       })
     } else if (!hasBarsForSymbol) {
+      currentStage = 'history_load'
       const dataRes = await api.getData(symbol, timeframe, undefined, undefined, historyLimit, {
         signal: runController.signal,
       })
@@ -381,6 +425,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     const backtestBars = undefined
 
     const previousResult = state.result
+    currentStage = 'backtest'
     const backtestRes = await api.backtest(
       effectiveIrId,
       symbol,
@@ -553,6 +598,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       }
       
       if (!isCurrentRun()) return false
+      currentStage = 'realtime_start'
       const realtimeRes = await api.realtimeStart({
         ir_id: effectiveIrId,
         symbol,
@@ -583,13 +629,29 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       return false
     }
     if (isCurrentRun()) {
+      const latestState = useAppStore.getState()
+      const message = err instanceof Error ? err.message : 'Unknown error'
       const isApiUnreachable =
         typeof err === 'object' &&
         err !== null &&
         'code' in err &&
         (err as { code?: string }).code === 'API_UNREACHABLE'
-      if (!silent || !isApiUnreachable) {
-        state.setError(err instanceof Error ? err.message : 'Unknown error')
+      if (currentStage === 'compile') {
+        const failure = buildCompileFailureArtifacts(err)
+        latestState.setCompileDiagnostics(failure.diagnostics)
+        latestState.setCompileLog(failure.compileLog)
+        latestState.setError(null)
+      } else {
+        latestState.setCompileLog([
+          ...latestState.compileLog,
+          {
+            level: 'error',
+            message: `${currentStage.replace('_', ' ')} error: ${message}`,
+          },
+        ])
+        if (!silent || !isApiUnreachable) {
+          latestState.setError(message)
+        }
       }
     }
     return false

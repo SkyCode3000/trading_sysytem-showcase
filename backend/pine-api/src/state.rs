@@ -42,7 +42,9 @@ use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetReposito
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
 use crate::repositories::session_repo::SessionRepository;
+use crate::repositories::strategy_engine_status_repo::StrategyEngineStatusRepository;
 use crate::repositories::strategy_repo::StrategyRepository;
+use crate::repositories::strategy_source_comment_repo::StrategySourceCommentRepository;
 use crate::repositories::strategy_source_metadata_repo::StrategySourceMetadataRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::system_monitor::SystemMonitorService;
@@ -180,8 +182,12 @@ struct AppStateInner {
     db: Database,
     /// Strategy repository
     strategy_repo: StrategyRepository,
+    /// Generic engine diagnostics and latest compile pipeline state
+    strategy_engine_status_repo: StrategyEngineStatusRepository,
     /// External source metadata for imported strategies
     strategy_source_metadata_repo: StrategySourceMetadataRepository,
+    /// Imported comments for external strategy sources
+    strategy_source_comment_repo: StrategySourceCommentRepository,
     /// Optimizer parameter-grid preset repository
     optimizer_grid_preset_repo: OptimizerGridPresetRepository,
     /// Optimizer schedule repository
@@ -221,7 +227,9 @@ impl AppState {
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();
         let strategy_repo = StrategyRepository::new(pool.clone());
+        let strategy_engine_status_repo = StrategyEngineStatusRepository::new(pool.clone());
         let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
+        let strategy_source_comment_repo = StrategySourceCommentRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
         let optimizer_repo = OptimizerRepository::new(pool.clone());
@@ -290,7 +298,9 @@ impl AppState {
                 session_repo,
                 db,
                 strategy_repo,
+                strategy_engine_status_repo,
                 strategy_source_metadata_repo,
+                strategy_source_comment_repo,
                 optimizer_grid_preset_repo,
                 optimizer_schedule_repo,
                 compiled_ir_repo,
@@ -627,6 +637,16 @@ impl AppState {
     /// Get imported strategy source metadata repository
     pub fn strategy_source_metadata_repo(&self) -> &StrategySourceMetadataRepository {
         &self.inner.strategy_source_metadata_repo
+    }
+
+    /// Get generic strategy engine status repository
+    pub fn strategy_engine_status_repo(&self) -> &StrategyEngineStatusRepository {
+        &self.inner.strategy_engine_status_repo
+    }
+
+    /// Get imported strategy source comment repository
+    pub fn strategy_source_comment_repo(&self) -> &StrategySourceCommentRepository {
+        &self.inner.strategy_source_comment_repo
     }
 
     /// Optimizer preset repository

@@ -230,6 +230,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/tradingview/search", post(handlers::tradingview_search))
         .route("/v1/tradingview/import", post(handlers::tradingview_import))
         .route("/v1/tradingview/imports", get(handlers::list_tradingview_imports))
+        .route(
+            "/v1/tradingview/imports/:strategy_id/comments",
+            get(handlers::list_tradingview_import_comments),
+        )
+        .route("/v1/tradingview/preview", get(handlers::tradingview_preview))
         .route("/v1/optimizer/run", post(handlers::optimizer_run))
         .route(
             "/v1/optimizer/presets",

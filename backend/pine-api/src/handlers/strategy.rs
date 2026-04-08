@@ -6,7 +6,7 @@ use axum::{
     http::{header, HeaderValue, Response, StatusCode},
     Json,
 };
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use pine_compiler::CompilerConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -20,6 +20,7 @@ use crate::compiler_cache::compile_cached;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::strategy_artifacts_dir;
+use crate::repositories::strategy_engine_status_repo::StrategyEngineStatusUpsertRequest;
 use crate::repositories::strategy_repo::{StrategySaveRequest, StrategyWithCode};
 use crate::state::AppState;
 use pine_ir::program::PineVersion;
@@ -29,7 +30,7 @@ const COMPILE_STATUS_FILE: &str = "compile-status.json";
 
 fn compiler_config_from_state(state: &AppState) -> CompilerConfig {
     CompilerConfig {
-        pine_version: PineVersion::V5,
+        pine_version: PineVersion::V1,
         strict_mode: state.compiler_config().strict_mode,
         dynamic_requests: false,
         max_lookback: state.compiler_config().max_lookback as u32,
@@ -96,6 +97,123 @@ fn emit_compile_status_event(state: &AppState, user_id: Uuid, status: &StrategyC
     ));
 }
 
+fn millis_to_datetime(value: Option<i64>) -> Option<DateTime<Utc>> {
+    value.and_then(DateTime::<Utc>::from_timestamp_millis)
+}
+
+fn compile_kernel_outcome(label: &str, ready: bool, reason: Option<&str>) -> String {
+    if ready {
+        format!("{label}: ready")
+    } else if let Some(reason) = reason {
+        format!("{label}: {reason}")
+    } else {
+        format!("{label}: unavailable")
+    }
+}
+
+fn compile_kernel_summary(status: &StrategyCompileStatus) -> String {
+    [
+        compile_kernel_outcome("exact", status.cuda_ready, status.cuda_reason.as_deref()),
+        compile_kernel_outcome(
+            "fast",
+            status.cuda_fast_ready,
+            status.cuda_fast_reason.as_deref(),
+        ),
+    ]
+    .join(" | ")
+}
+
+fn compile_status_needs_engine_debug(status: &StrategyCompileStatus) -> bool {
+    if status.status == "failed" {
+        return true;
+    }
+
+    status.status == "completed"
+        && (status.error.is_some()
+            || status.cuda_reason.is_some()
+            || status.cuda_fast_reason.is_some()
+            || !status.cuda_ready
+            || !status.cuda_fast_ready)
+}
+
+fn compile_failure_stage(status: &StrategyCompileStatus) -> Option<String> {
+    if status.status == "failed" {
+        return Some(status.stage.clone());
+    }
+    if compile_status_needs_engine_debug(status) {
+        return Some("native_codegen".to_string());
+    }
+    None
+}
+
+fn compile_failure_message(status: &StrategyCompileStatus) -> Option<String> {
+    if status.status == "failed" {
+        return status.error.clone().or_else(|| status.message.clone());
+    }
+    if compile_status_needs_engine_debug(status) {
+        return status
+            .message
+            .clone()
+            .or_else(|| Some(compile_kernel_summary(status)));
+    }
+    None
+}
+
+async fn sync_strategy_engine_status(state: &AppState, status: &StrategyCompileStatus) {
+    let Ok(strategy_id) = Uuid::parse_str(&status.strategy_id) else {
+        return;
+    };
+    let updated_at = millis_to_datetime(Some(status.updated_at)).unwrap_or_else(Utc::now);
+    let needs_engine_debug = compile_status_needs_engine_debug(status);
+    let failure_at = if needs_engine_debug {
+        millis_to_datetime(status.finished_at)
+            .or_else(|| millis_to_datetime(Some(status.updated_at)))
+            .or_else(|| Some(Utc::now()))
+    } else {
+        None
+    };
+    let success_at = if status.status == "completed" && !needs_engine_debug {
+        millis_to_datetime(status.finished_at)
+            .or_else(|| millis_to_datetime(Some(status.updated_at)))
+            .or_else(|| Some(Utc::now()))
+    } else {
+        None
+    };
+
+    let request = StrategyEngineStatusUpsertRequest {
+        strategy_id,
+        last_job_id: (!status.job_id.is_empty()).then_some(status.job_id.clone()),
+        last_version: Some(status.version),
+        last_status: status.status.clone(),
+        last_stage: (!status.stage.is_empty()).then_some(status.stage.clone()),
+        last_message: status.message.clone(),
+        last_error: status.error.clone(),
+        last_ir_id: status.ir_id.clone(),
+        last_ir_hash: status.ir_hash.clone(),
+        last_started_at: millis_to_datetime(status.started_at),
+        last_finished_at: millis_to_datetime(status.finished_at),
+        last_status_updated_at: updated_at,
+        last_success_at: success_at,
+        last_failure_at: failure_at,
+        last_failure_stage: compile_failure_stage(status),
+        last_failure_error: compile_failure_message(status),
+        failure_count_delta: i64::from(needs_engine_debug),
+        engine_debug_required: needs_engine_debug,
+    };
+
+    if let Err(error) = state
+        .strategy_engine_status_repo()
+        .upsert_compile_status(request)
+        .await
+    {
+        tracing::warn!(
+            strategy_id = %status.strategy_id,
+            error = %error,
+            "failed to sync strategy engine status"
+        );
+    }
+}
+
 async fn publish_compile_status(
     state: &AppState,
     owner_id: Uuid,
@@ -111,6 +229,7 @@ async fn publish_compile_status(
     }
     persist_compile_status(&status);
     emit_compile_status_event(state, owner_id, &status);
+    sync_strategy_engine_status(state, &status).await;
     true
 }
 
@@ -335,6 +454,7 @@ pub(crate) async fn save_owned_strategy_and_queue_compile(
         .await;
     persist_compile_status(&initial_status);
     emit_compile_status_event(state, owner_id, &initial_status);
+    sync_strategy_engine_status(state, &initial_status).await;
     spawn_strategy_compile_task(
         state.clone(),
         owner_id,
@@ -380,7 +500,6 @@ fn spawn_strategy_compile_task(
             Err(err) => {
                 let failed_at = Utc::now().timestamp_millis();
                 status.status = "failed".to_string();
-                status.stage = "failed".to_string();
                 status.progress = Some(1.0);
                 status.message = Some("Compilation failed.".to_string());
                 status.error = Some(err.to_string());
@@ -443,7 +562,6 @@ fn spawn_strategy_compile_task(
             Err(err) => {
                 let failed_at = Utc::now().timestamp_millis();
                 status.status = "failed".to_string();
-                status.stage = "failed".to_string();
                 status.progress = Some(1.0);
                 status.message = Some("Failed to persist IR artifacts.".to_string());
                 status.error = Some(err);
@@ -564,6 +682,10 @@ fn spawn_strategy_compile_task(
                 status.cuda_supported = Some(summary.exact_ready || summary.fast_ready);
                 status.cuda_reason = summary.exact_error;
                 status.cuda_fast_reason = summary.fast_error;
+                status.message = Some(format!(
+                    "Native CUDA export finished. {}",
+                    compile_kernel_summary(&status)
+                ));
                 status.updated_at = Utc::now().timestamp_millis();
                 if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone())
                     .await
@@ -574,7 +696,6 @@ fn spawn_strategy_compile_task(
             Err(err) => {
                 let failed_at = Utc::now().timestamp_millis();
                 status.status = "failed".to_string();
-                status.stage = "failed".to_string();
                 status.progress = Some(1.0);
                 status.message = Some("Failed while exporting native CUDA artifacts.".to_string());
                 status.error = Some(err);
@@ -598,23 +719,10 @@ fn spawn_strategy_compile_task(
         status.status = "completed".to_string();
         status.stage = "completed".to_string();
         status.progress = Some(1.0);
-        status.message = Some(
-            match (status.cuda_ready, status.cuda_fast_ready) {
-                (true, true) => {
-                    "Compile pipeline finished. Exact and fast CUDA kernels are ready."
-                }
-                (true, false) => {
-                    "Compile pipeline finished. Exact CUDA kernel is ready; fast optimizer kernel is unavailable."
-                }
-                (false, true) => {
-                    "Compile pipeline finished. Fast optimizer kernel is ready; exact CUDA kernel is unavailable."
-                }
-                (false, false) => {
-                    "Compile pipeline finished. IR is ready, but GPU kernels are unavailable for this strategy version."
-                }
-            }
-            .to_string(),
-        );
+        status.message = Some(format!(
+            "Compile pipeline finished. {}",
+            compile_kernel_summary(&status)
+        ));
         status.cuda_supported = Some(status.cuda_ready || status.cuda_fast_ready);
         status.updated_at = finished_at;
         status.finished_at = Some(finished_at);
@@ -826,6 +934,7 @@ pub async fn queue_strategy_compile(
         .await;
     persist_compile_status(&status);
     emit_compile_status_event(&state, auth.id, &status);
+    sync_strategy_engine_status(&state, &status).await;
     spawn_strategy_compile_task(state.clone(), auth.id, strategy.clone(), status.clone());
     Ok(Json(status))
 }

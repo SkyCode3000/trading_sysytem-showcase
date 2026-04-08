@@ -48,12 +48,14 @@ export default function ResultsPanel() {
   }, [hasResult])
 
   if (error) {
-    return (
-      <div className="h-full p-4 bg-destructive/10 text-destructive">
-        <h3 className="font-bold mb-2">Error</h3>
-        <p>{error}</p>
-      </div>
-    )
+    if (!result) {
+      return (
+        <div className="h-full p-4 bg-destructive/10 text-destructive">
+          <h3 className="font-bold mb-2">Error</h3>
+          <p>{error}</p>
+        </div>
+      )
+    }
   }
 
   if (!result) {
@@ -85,7 +87,13 @@ export default function ResultsPanel() {
   )
 
   return (
-    <div className="h-full flex bg-background">
+    <div className="h-full flex flex-col bg-background">
+      {error ? (
+        <div className="border-b border-[hsl(var(--tv-red)/0.25)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-2 text-xs text-destructive">
+          {error}
+        </div>
+      ) : null}
+      <div className="flex min-h-0 flex-1">
       {/* Metrics */}
       <div className="w-80 border-r border-border p-4 overflow-y-auto">
         <h3 className="font-bold mb-4">Performance</h3>
@@ -220,6 +228,7 @@ export default function ResultsPanel() {
             </table>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

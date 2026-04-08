@@ -46,7 +46,7 @@ export default function MarketDataController() {
     timeframe,
     setBars,
     setBarsMeta,
-    setError,
+    setGlobalError,
     applyBarUpdate,
     setMarketSyminfo,
     realtimeSessionId,
@@ -58,7 +58,7 @@ export default function MarketDataController() {
       timeframe: state.timeframe,
       setBars: state.setBars,
       setBarsMeta: state.setBarsMeta,
-      setError: state.setError,
+      setGlobalError: state.setGlobalError,
       applyBarUpdate: state.applyBarUpdate,
       setMarketSyminfo: state.setMarketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
@@ -100,13 +100,13 @@ export default function MarketDataController() {
       onDelta: applyRealtimeDelta,
       onSnapshot: applyRealtimeSnapshot,
       onBar: handleBarUpdate,
-      onError: (message) => setError(message),
+      onError: (message) => setGlobalError(message),
     })
 
     return () => {
       gatewaySocket.unsubscribeRealtime(realtimeSessionId)
     }
-  }, [realtimeSessionId, applyRealtimeDelta, applyRealtimeSnapshot, handleBarUpdate, setError])
+  }, [realtimeSessionId, applyRealtimeDelta, applyRealtimeSnapshot, handleBarUpdate, setGlobalError])
 
   useEffect(() => {
     if (!realtimeSessionId) return
@@ -158,7 +158,7 @@ export default function MarketDataController() {
         setMarketSyminfo(dataRes.syminfo ?? null)
       } catch (err) {
         if (!stoppedRef.current) {
-          setError(err instanceof Error ? err.message : 'Failed to load market data')
+          setGlobalError(err instanceof Error ? err.message : 'Failed to load market data')
         }
       } finally {
         if (loadInFlightRef.current === requestKey) {
@@ -172,7 +172,7 @@ export default function MarketDataController() {
     return () => {
       stoppedRef.current = true
     }
-  }, [symbol, timeframe, setBars, setBarsMeta, setError, setMarketSyminfo])
+  }, [symbol, timeframe, setBars, setBarsMeta, setGlobalError, setMarketSyminfo])
 
   const refreshLatestBars = useCallback(async () => {
     const requestKey = `${symbol}|${timeframe}`

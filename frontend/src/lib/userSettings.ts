@@ -1,7 +1,7 @@
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
 const LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strategy_v1'
 
-export type WorkspaceTab = 'editor' | 'optimizer' | 'library' | 'bots'
+export type WorkspaceTab = 'editor' | 'optimizer' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
@@ -87,7 +87,11 @@ const asFiniteNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
 const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined =>
-  value === 'editor' || value === 'optimizer' || value === 'library' || value === 'bots'
+  value === 'editor' ||
+  value === 'optimizer' ||
+  value === 'library' ||
+  value === 'imports' ||
+  value === 'bots'
     ? value
     : undefined
 

@@ -10,6 +10,13 @@ const resolveApiBaseUrl = () => {
 }
 
 export const API_BASE_URL = resolveApiBaseUrl()
+const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
+
+const toAbsoluteApiUrl = (url: string) => {
+  if (/^https?:\/\//i.test(url)) return url
+  if (url.startsWith('/')) return `${API_BASE_URL}${url}`
+  return `${API_BASE_URL}/${url}`
+}
 
 export interface ApiErrorPayload {
   error: string
@@ -967,6 +974,13 @@ export interface TradingViewImportedStrategy {
   source_access?: string | null
   source_created_at?: number | null
   source_updated_at?: number | null
+  stored_comments_count: number
+  engine_last_status?: string | null
+  engine_last_stage?: string | null
+  engine_last_message?: string | null
+  engine_last_error?: string | null
+  engine_last_failure_at?: number | null
+  engine_debug_required: boolean
   metadata_created_at: number
   metadata_updated_at: number
 }
@@ -979,6 +993,34 @@ export interface TradingViewImportResponse {
 
 export interface TradingViewImportsResponse {
   items: TradingViewImportedStrategy[]
+}
+
+export interface TradingViewStoredComment {
+  strategy_id: string
+  provider: string
+  comment_id: number
+  parent_comment_id?: number | null
+  root_comment_id: number
+  depth: number
+  body_text: string
+  source_created_at: number
+  editable_until?: number | null
+  likes_count?: number | null
+  user_vote?: number | null
+  author_external_id?: number | null
+  author_username?: string | null
+  author_avatar_url?: string | null
+  is_hidden: boolean
+  platform?: string | null
+  platform_link_url?: string | null
+  platform_link_text?: string | null
+  sort_index: number
+}
+
+export interface TradingViewCommentsResponse {
+  strategy_id: string
+  total_comments: number
+  items: TradingViewStoredComment[]
 }
 
 export interface StrategyCompileArtifact {
@@ -1086,6 +1128,15 @@ export interface BotPositionActionResponse {
 }
 
 export const api = {
+  tradingviewPreviewUrl(sourceUrl?: string | null): string | null {
+    if (!sourceUrl) return null
+    if (sourceUrl.includes('/v1/tradingview/preview?')) {
+      const separator = sourceUrl.includes('?') ? '&' : '?'
+      return toAbsoluteApiUrl(`${sourceUrl}${separator}v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`)
+    }
+    return `${API_BASE_URL}/v1/tradingview/preview?url=${encodeURIComponent(sourceUrl)}&v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`
+  },
+
   async health(): Promise<void> {
     await preflightApiHealth()
   },
@@ -1192,11 +1243,12 @@ export const api = {
     return res.data
   },
 
-  async compile(code: string, pineVersion = 'v5', options?: RequestOptions): Promise<CompileResponse> {
-    const res = await client.post<CompileResponse>('/v1/compile', {
-      code,
-      pine_version: pineVersion,
-    }, {
+  async compile(code: string, pineVersion?: string, options?: RequestOptions): Promise<CompileResponse> {
+    const payload: { code: string; pine_version?: string } = { code }
+    if (pineVersion) {
+      payload.pine_version = pineVersion
+    }
+    const res = await client.post<CompileResponse>('/v1/compile', payload, {
       signal: options?.signal,
     })
     return res.data
@@ -1343,6 +1395,7 @@ export const api = {
     pages?: number
     limit?: number
     script_type?: 'strategy' | 'indicator' | 'library' | 'all'
+    sort?: 'default' | 'recent'
   }): Promise<TradingViewSearchResponse> {
     const res = await client.post<TradingViewSearchResponse>('/v1/tradingview/search', request)
     return res.data
@@ -1358,6 +1411,13 @@ export const api = {
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
     const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    return res.data
+  },
+
+  async tradingviewListImportComments(strategyId: string): Promise<TradingViewCommentsResponse> {
+    const res = await client.get<TradingViewCommentsResponse>(
+      `/v1/tradingview/imports/${strategyId}/comments`
+    )
     return res.data
   },
 

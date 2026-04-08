@@ -55,6 +55,13 @@ pub struct StrategySourceMetadataSummary {
     pub source_access: Option<String>,
     pub source_created_at: Option<DateTime<Utc>>,
     pub source_updated_at: Option<DateTime<Utc>>,
+    pub stored_comments_count: i64,
+    pub engine_last_status: Option<String>,
+    pub engine_last_stage: Option<String>,
+    pub engine_last_message: Option<String>,
+    pub engine_last_error: Option<String>,
+    pub engine_last_failure_at: Option<DateTime<Utc>>,
+    pub engine_debug_required: bool,
     pub metadata_created_at: DateTime<Utc>,
     pub metadata_updated_at: DateTime<Utc>,
 }
@@ -202,7 +209,24 @@ impl StrategySourceMetadataRepository {
                 m.external_id,
                 m.detail_url,
                 m.chart_url,
-                m.preview_image_url,
+                COALESCE(
+                    m.preview_image_url,
+                    m.detail_payload #>> '{preview_image_urls,crop}',
+                    m.detail_payload #>> '{preview_image_urls,mid}',
+                    m.detail_payload #>> '{preview_image_urls,thumb}',
+                    m.detail_payload #>> '{preview_image_urls,original}',
+                    m.search_payload #>> '{image,big}',
+                    m.search_payload #>> '{image,middle}',
+                    CASE
+                        WHEN COALESCE(m.search_payload->>'image_url', '') = '' THEN NULL
+                        WHEN m.search_payload->>'image_url' LIKE 'http%' THEN m.search_payload->>'image_url'
+                        ELSE format(
+                            'https://s3.tradingview.com/%s/%s_big.png',
+                            lower(left(m.search_payload->>'image_url', 1)),
+                            m.search_payload->>'image_url'
+                        )
+                    END
+                ) AS preview_image_url,
                 m.script_id_part,
                 m.version_maj,
                 m.script_type,
@@ -215,10 +239,23 @@ impl StrategySourceMetadataRepository {
                 m.source_access,
                 m.source_created_at,
                 m.source_updated_at,
+                (
+                    SELECT COUNT(*)
+                    FROM strategy_source_comments c
+                    WHERE c.strategy_id = s.id
+                      AND c.provider = m.provider
+                ) AS stored_comments_count,
+                es.last_status AS engine_last_status,
+                es.last_stage AS engine_last_stage,
+                es.last_message AS engine_last_message,
+                COALESCE(es.last_error, es.last_failure_error) AS engine_last_error,
+                es.last_failure_at AS engine_last_failure_at,
+                COALESCE(es.engine_debug_required, FALSE) AS engine_debug_required,
                 m.created_at AS metadata_created_at,
                 m.updated_at AS metadata_updated_at
             FROM strategy_source_metadata m
             JOIN strategies s ON s.id = m.strategy_id
+            LEFT JOIN strategy_engine_status es ON es.strategy_id = s.id
             WHERE s.owner_id = $1
               AND m.provider = $2
             ORDER BY m.updated_at DESC, s.updated_at DESC
@@ -259,6 +296,13 @@ fn row_to_summary(row: sqlx::postgres::PgRow) -> StrategySourceMetadataSummary {
         source_access: row.get("source_access"),
         source_created_at: row.get("source_created_at"),
         source_updated_at: row.get("source_updated_at"),
+        stored_comments_count: row.get("stored_comments_count"),
+        engine_last_status: row.get("engine_last_status"),
+        engine_last_stage: row.get("engine_last_stage"),
+        engine_last_message: row.get("engine_last_message"),
+        engine_last_error: row.get("engine_last_error"),
+        engine_last_failure_at: row.get("engine_last_failure_at"),
+        engine_debug_required: row.get("engine_debug_required"),
         metadata_created_at: row.get("metadata_created_at"),
         metadata_updated_at: row.get("metadata_updated_at"),
     }

@@ -260,7 +260,7 @@ export default function EditorPanel() {
     setCode,
     compileDiagnostics,
     scriptMetadata,
-    setError,
+    setGlobalError,
     currentStrategy,
     setCurrentStrategy,
     strategies,
@@ -273,7 +273,7 @@ export default function EditorPanel() {
       setCode: state.setCode,
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
-      setError: state.setError,
+      setGlobalError: state.setGlobalError,
       currentStrategy: state.currentStrategy,
       setCurrentStrategy: state.setCurrentStrategy,
       strategies: state.strategies,
@@ -367,7 +367,7 @@ export default function EditorPanel() {
       })
       closeEditorDialog()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save')
+      setGlobalError(err instanceof Error ? err.message : 'Failed to save')
     }
   }
 

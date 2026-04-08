@@ -1,0 +1,115 @@
+use chrono::{DateTime, Utc};
+use sqlx::postgres::PgPool;
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct StrategyEngineStatusUpsertRequest {
+    pub strategy_id: Uuid,
+    pub last_job_id: Option<String>,
+    pub last_version: Option<i32>,
+    pub last_status: String,
+    pub last_stage: Option<String>,
+    pub last_message: Option<String>,
+    pub last_error: Option<String>,
+    pub last_ir_id: Option<String>,
+    pub last_ir_hash: Option<String>,
+    pub last_started_at: Option<DateTime<Utc>>,
+    pub last_finished_at: Option<DateTime<Utc>>,
+    pub last_status_updated_at: DateTime<Utc>,
+    pub last_success_at: Option<DateTime<Utc>>,
+    pub last_failure_at: Option<DateTime<Utc>>,
+    pub last_failure_stage: Option<String>,
+    pub last_failure_error: Option<String>,
+    pub failure_count_delta: i64,
+    pub engine_debug_required: bool,
+}
+
+pub struct StrategyEngineStatusRepository {
+    pool: PgPool,
+}
+
+impl StrategyEngineStatusRepository {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn upsert_compile_status(
+        &self,
+        req: StrategyEngineStatusUpsertRequest,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+            INSERT INTO strategy_engine_status (
+                strategy_id,
+                last_job_id,
+                last_version,
+                last_status,
+                last_stage,
+                last_message,
+                last_error,
+                last_ir_id,
+                last_ir_hash,
+                last_started_at,
+                last_finished_at,
+                last_status_updated_at,
+                last_success_at,
+                last_failure_at,
+                last_failure_stage,
+                last_failure_error,
+                failure_count,
+                engine_debug_required,
+                created_at,
+                updated_at
+            )
+            VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                $11, $12, $13, $14, $15, $16, $17, $18, now(), now()
+            )
+            ON CONFLICT (strategy_id) DO UPDATE SET
+                last_job_id = EXCLUDED.last_job_id,
+                last_version = EXCLUDED.last_version,
+                last_status = EXCLUDED.last_status,
+                last_stage = EXCLUDED.last_stage,
+                last_message = EXCLUDED.last_message,
+                last_error = EXCLUDED.last_error,
+                last_ir_id = EXCLUDED.last_ir_id,
+                last_ir_hash = EXCLUDED.last_ir_hash,
+                last_started_at = EXCLUDED.last_started_at,
+                last_finished_at = EXCLUDED.last_finished_at,
+                last_status_updated_at = EXCLUDED.last_status_updated_at,
+                last_success_at = COALESCE(EXCLUDED.last_success_at, strategy_engine_status.last_success_at),
+                last_failure_at = COALESCE(EXCLUDED.last_failure_at, strategy_engine_status.last_failure_at),
+                last_failure_stage = COALESCE(EXCLUDED.last_failure_stage, strategy_engine_status.last_failure_stage),
+                last_failure_error = COALESCE(EXCLUDED.last_failure_error, strategy_engine_status.last_failure_error),
+                failure_count = strategy_engine_status.failure_count + $17,
+                engine_debug_required = CASE
+                    WHEN EXCLUDED.last_status IN ('completed', 'failed') THEN EXCLUDED.engine_debug_required
+                    ELSE strategy_engine_status.engine_debug_required
+                END,
+                updated_at = now()
+            "#,
+        )
+        .bind(req.strategy_id)
+        .bind(req.last_job_id)
+        .bind(req.last_version)
+        .bind(req.last_status)
+        .bind(req.last_stage)
+        .bind(req.last_message)
+        .bind(req.last_error)
+        .bind(req.last_ir_id)
+        .bind(req.last_ir_hash)
+        .bind(req.last_started_at)
+        .bind(req.last_finished_at)
+        .bind(req.last_status_updated_at)
+        .bind(req.last_success_at)
+        .bind(req.last_failure_at)
+        .bind(req.last_failure_stage)
+        .bind(req.last_failure_error)
+        .bind(req.failure_count_delta)
+        .bind(req.engine_debug_required)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+}

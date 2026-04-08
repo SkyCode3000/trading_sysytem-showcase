@@ -23,3 +23,7 @@ pub fn strategy_artifacts_dir(strategy_id: Uuid, version: i32) -> PathBuf {
         .join(strategy_id.to_string())
         .join(format!("v{version}"))
 }
+
+pub fn tradingview_preview_cache_dir() -> PathBuf {
+    server_data_dir().join("tradingview-previews")
+}

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Download,
   ExternalLink,
@@ -19,9 +19,58 @@ import { toStrategyListItems, upsertCachedStrategy } from '../../lib/strategyCat
 import { useAppStore } from '../../store/appStore'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
+import Modal from '../ui/Modal'
+import Select from '../ui/Select'
 
 type TradingViewLibraryWorkspaceProps = {
   onOpenStudio?: () => void
+}
+
+function TradingViewPreviewImage({
+  src,
+  alt,
+  onOpen,
+}: {
+  src?: string | null
+  alt: string
+  onOpen?: (src: string, alt: string) => void
+}) {
+  const [failed, setFailed] = useState(false)
+  const previewUrl = api.tradingviewPreviewUrl(src)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [previewUrl])
+
+  if (!previewUrl || failed) {
+    return (
+      <div className="flex h-full min-h-[132px] items-center justify-center bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.14),transparent_65%)] px-4 text-center text-xs text-muted-foreground">
+        Preview image unavailable
+      </div>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen?.(previewUrl, alt)}
+      className="group relative block h-full w-full overflow-hidden text-left"
+      aria-label={`Open enlarged preview for ${alt}`}
+    >
+      <img
+        src={previewUrl}
+        alt={alt}
+        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-[linear-gradient(180deg,transparent,hsl(var(--shadow)/0.72))] px-3 py-2 text-[11px] font-medium text-white/92 opacity-0 transition duration-200 group-hover:opacity-100">
+        <span>Click to enlarge</span>
+        <Eye size={13} />
+      </div>
+    </button>
+  )
 }
 
 const formatCount = (value?: number | null) => {
@@ -51,6 +100,8 @@ const toSavedStrategy = (strategy: StrategyResponse) => ({
 export default function TradingViewLibraryWorkspace({
   onOpenStudio,
 }: TradingViewLibraryWorkspaceProps) {
+  const TRADINGVIEW_PAGE_SIZE = 24
+  const TRADINGVIEW_MAX_PAGES = 10
   const {
     strategies,
     setStrategies,
@@ -67,37 +118,27 @@ export default function TradingViewLibraryWorkspace({
   )
 
   const [query, setQuery] = useState('strategy')
-  const [pages, setPages] = useState('1')
-  const [limit, setLimit] = useState('24')
+  const [scriptType, setScriptType] = useState<'strategy' | 'indicator' | 'library' | 'all'>(
+    'strategy',
+  )
+  const [sortMode, setSortMode] = useState<'default' | 'recent'>('default')
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
   const [searchUrl, setSearchUrl] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadedPages, setLoadedPages] = useState(0)
+  const [canLoadMore, setCanLoadMore] = useState(false)
   const [loadingImports, setLoadingImports] = useState(false)
   const [importingId, setImportingId] = useState<string | null>(null)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [searchInitialized, setSearchInitialized] = useState(false)
-  const deferredQuery = useDeferredValue(query.trim().toLowerCase())
+  const [previewLightbox, setPreviewLightbox] = useState<{ src: string; alt: string } | null>(null)
 
-  const importedByExternalId = useMemo(
-    () => new Set(imports.map((item) => item.external_id)),
+  const importsByExternalId = useMemo(
+    () => new Map(imports.map((item) => [item.external_id, item])),
     [imports],
   )
-
-  const visibleImports = useMemo(() => {
-    if (!deferredQuery) return imports
-    return imports.filter((item) => {
-      const haystack = [
-        item.remote_name,
-        item.strategy_name,
-        item.author_username ?? '',
-        item.description ?? '',
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(deferredQuery)
-    })
-  }, [deferredQuery, imports])
 
   const refreshImports = useCallback(async () => {
     setLoadingImports(true)
@@ -113,18 +154,31 @@ export default function TradingViewLibraryWorkspace({
     }
   }, [])
 
-  const runSearch = useCallback(async () => {
-    setSearching(true)
+  const runSearch = useCallback(async (targetPages = 1, previousCount = 0) => {
+    const isLoadMore = targetPages > 1
+    if (isLoadMore) {
+      setLoadingMore(true)
+    } else {
+      setSearching(true)
+    }
     setWorkspaceError(null)
     try {
       const response = await api.tradingviewSearch({
         query: query.trim() || 'strategy',
-        pages: Math.max(1, Number.parseInt(pages, 10) || 1),
-        limit: Math.max(1, Number.parseInt(limit, 10) || 24),
-        script_type: 'strategy',
+        pages: Math.max(1, targetPages),
+        limit: 200,
+        script_type: scriptType,
+        sort: sortMode,
       })
       setSearchResults(response.items)
       setSearchUrl(response.search_url)
+      setLoadedPages(targetPages)
+      const filledRequestedWindow =
+        response.items.length >= Math.min(targetPages * TRADINGVIEW_PAGE_SIZE, 200)
+      const grew = response.items.length > previousCount
+      setCanLoadMore(
+        targetPages < TRADINGVIEW_MAX_PAGES && filledRequestedWindow && (!isLoadMore || grew),
+      )
       setSearchInitialized(true)
     } catch (error) {
       setWorkspaceError(
@@ -132,9 +186,13 @@ export default function TradingViewLibraryWorkspace({
       )
       setSearchInitialized(true)
     } finally {
-      setSearching(false)
+      if (isLoadMore) {
+        setLoadingMore(false)
+      } else {
+        setSearching(false)
+      }
     }
-  }, [limit, pages, query])
+  }, [query, scriptType, sortMode])
 
   useEffect(() => {
     void refreshImports()
@@ -187,6 +245,19 @@ export default function TradingViewLibraryWorkspace({
     [openStrategyInStudio, refreshImports, setStrategies],
   )
 
+  const handleSearchSubmit = useCallback(
+    (event?: React.FormEvent<HTMLFormElement>) => {
+      event?.preventDefault()
+      void runSearch()
+    },
+    [runSearch],
+  )
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMore || searching || !canLoadMore) return
+    void runSearch(loadedPages + 1, searchResults.length)
+  }, [canLoadMore, loadedPages, loadingMore, runSearch, searchResults.length, searching])
+
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
@@ -197,12 +268,11 @@ export default function TradingViewLibraryWorkspace({
             </div>
             <h2 className="mt-2 text-2xl font-semibold text-foreground">Public strategy library</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Search open TradingView strategies, import them into the local strategy library, and
-              keep provider metadata in the database alongside the saved script.
+              Search public TradingView scripts and import them into Studio.
             </p>
           </div>
 
-          <div className="space-y-4 px-5 py-5">
+          <form className="space-y-4 px-5 py-5" onSubmit={handleSearchSubmit}>
             <div>
               <label className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 Search query
@@ -217,27 +287,33 @@ export default function TradingViewLibraryWorkspace({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  Pages
+                  Script Type
                 </label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={pages}
-                  onChange={(event) => setPages(event.target.value)}
-                />
+                <Select
+                  value={scriptType}
+                  onChange={(event) =>
+                    setScriptType(
+                      event.target.value as 'strategy' | 'indicator' | 'library' | 'all',
+                    )
+                  }
+                >
+                  <option value="strategy">Strategies</option>
+                  <option value="indicator">Indicators</option>
+                  <option value="library">Library</option>
+                  <option value="all">All</option>
+                </Select>
               </div>
               <div>
                 <label className="mb-2 block text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  Limit
+                  Sort
                 </label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={limit}
-                  onChange={(event) => setLimit(event.target.value)}
-                />
+                <Select
+                  value={sortMode}
+                  onChange={(event) => setSortMode(event.target.value as 'default' | 'recent')}
+                >
+                  <option value="default">Default</option>
+                  <option value="recent">Recent</option>
+                </Select>
               </div>
             </div>
 
@@ -245,8 +321,8 @@ export default function TradingViewLibraryWorkspace({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => void runSearch()}
-                disabled={searching}
+                type="submit"
+                disabled={searching || loadingMore}
               >
                 {searching ? <RefreshCw size={14} className="animate-spin" /> : <Search size={14} />}
                 Search TradingView
@@ -266,108 +342,22 @@ export default function TradingViewLibraryWorkspace({
               </Button>
             </div>
 
-            <div className="rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-4 py-3 text-xs leading-5 text-muted-foreground">
-              Metadata persisted in DB includes description, author, likes, comments, views,
-              original links, script ids, raw TradingView payloads and source access. Download count
-              is reserved too, but stays empty unless TradingView exposes it publicly.
-            </div>
-
             {workspaceError ? (
               <div className="rounded-[20px] border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-destructive">
                 {workspaceError}
               </div>
             ) : null}
-          </div>
-
-          <div className="min-h-0 flex-1 border-t border-border/70 px-5 py-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-foreground">Saved imports</div>
-                <div className="text-xs text-muted-foreground">
-                  {visibleImports.length} shown from {imports.length} saved TradingView imports
-                </div>
-              </div>
-            </div>
-
-            <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto pr-1">
-              {visibleImports.length === 0 ? (
-                <div className="rounded-[22px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.24)] px-4 py-5 text-sm text-muted-foreground">
-                  Imported strategies will appear here after the first successful import.
-                </div>
-              ) : (
-                visibleImports.map((item) => (
-                  <article
-                    key={item.strategy_id}
-                    className="rounded-[22px] border border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.54),transparent)] px-4 py-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-foreground">
-                          {item.remote_name}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          {item.author_username || 'Unknown author'} · local v{item.strategy_version}
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => void openStrategyInStudio(item.strategy_id)}
-                      >
-                        Open
-                      </Button>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                      <span className="rounded-full border border-border/70 px-2 py-1">
-                        <Heart size={11} className="mr-1 inline-block" />
-                        {formatCount(item.likes_count)}
-                      </span>
-                      <span className="rounded-full border border-border/70 px-2 py-1">
-                        <MessageSquare size={11} className="mr-1 inline-block" />
-                        {formatCount(item.comments_count)}
-                      </span>
-                      <span className="rounded-full border border-border/70 px-2 py-1">
-                        <Eye size={11} className="mr-1 inline-block" />
-                        {formatCount(item.views_count)}
-                      </span>
-                    </div>
-
-                    {item.description ? (
-                      <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">
-                        {item.description}
-                      </p>
-                    ) : null}
-
-                    <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                      <span>Source updated {formatDate(item.source_updated_at || item.source_created_at)}</span>
-                      <a
-                        href={item.detail_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[hsl(var(--primary)/0.9)] hover:underline"
-                      >
-                        TradingView
-                        <ExternalLink size={12} />
-                      </a>
-                    </div>
-                  </article>
-                ))
-              )}
-            </div>
-          </div>
+          </form>
         </section>
 
         <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.36),transparent)] px-5 py-4">
             <div>
               <div className="text-base font-semibold text-foreground">Search results</div>
-              <div className="text-xs text-muted-foreground">
-                {searchUrl ? `Source: ${searchUrl}` : 'Search public TradingView strategy pages'}
-              </div>
+            
             </div>
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs text-muted-foreground">
-              {searchResults.length} strategies
+              {searchResults.length} results{loadedPages > 0 ? ` • ${loadedPages} page${loadedPages === 1 ? '' : 's'}` : ''}
             </div>
           </div>
 
@@ -375,18 +365,33 @@ export default function TradingViewLibraryWorkspace({
             {searchResults.length === 0 ? (
               <div className="flex h-full min-h-[320px] items-center justify-center rounded-[24px] border border-dashed border-border/80 bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.12),transparent_60%)] px-6 text-center">
                 <div>
-                  <div className="text-lg font-semibold text-foreground">No strategies loaded yet</div>
-                  <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                    Run a search to pull public TradingView strategy publications. Import saves the
-                    Pine source into the normal strategy library and persists provider metadata in
-                    PostgreSQL.
-                  </div>
+                  {searching ? (
+                    <>
+                      <div className="flex items-center justify-center">
+                        <RefreshCw size={22} className="animate-spin text-[hsl(var(--primary)/0.9)]" />
+                      </div>
+                      <div className="mt-4 text-lg font-semibold text-foreground">
+                        Loading TradingView results
+                      </div>
+                      <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                        Fetching public TradingView scripts for the current search.
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-lg font-semibold text-foreground">No strategies loaded yet</div>
+                      <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                        Run a search to load public TradingView scripts.
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (
               <div className="grid gap-4">
                 {searchResults.map((item) => {
-                  const isImported = importedByExternalId.has(item.external_id)
+                  const importedItem = importsByExternalId.get(item.external_id) ?? null
+                  const isImported = Boolean(importedItem)
                   const isImporting = importingId === item.external_id
 
                   return (
@@ -394,7 +399,15 @@ export default function TradingViewLibraryWorkspace({
                       key={item.external_id}
                       className="overflow-hidden rounded-[24px] border border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.58),transparent)]"
                     >
-                      <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_180px]">
+                      <div className="grid gap-4 p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+                        <div className="min-h-[188px] overflow-hidden rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] lg:h-full lg:min-h-[220px]">
+                          <TradingViewPreviewImage
+                            src={item.preview_image_url}
+                            alt={item.name}
+                            onOpen={(src, alt) => setPreviewLightbox({ src, alt })}
+                          />
+                        </div>
+
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
@@ -402,13 +415,21 @@ export default function TradingViewLibraryWorkspace({
                                 {item.name}
                               </div>
                               <div className="mt-1 text-sm text-muted-foreground">
-                                {item.author_username || 'Unknown author'} · {item.script_type || 'strategy'}
+                                {item.author_username || 'Unknown author'} - {item.script_type || 'strategy'}
                               </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
                               {isImported ? (
                                 <span className="rounded-full border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.88)] px-3 py-1 text-[11px] font-medium text-[hsl(var(--primary)/0.92)]">
                                   Saved in DB
+                                </span>
+                              ) : null}
+                              {importedItem?.engine_debug_required ? (
+                                <span
+                                  className="rounded-full border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-1 text-[11px] font-medium text-destructive"
+                                  title={importedItem.engine_last_error ?? 'Saved import still needs engine debugging.'}
+                                >
+                                  Engine issue
                                 </span>
                               ) : null}
                               <a
@@ -454,7 +475,7 @@ export default function TradingViewLibraryWorkspace({
                             </p>
                           )}
 
-                          <div className="mt-5 flex flex-wrap gap-2">
+                          <div className="mt-5 flex flex-wrap justify-start gap-2">
                             <Button
                               variant="primary"
                               size="sm"
@@ -470,29 +491,69 @@ export default function TradingViewLibraryWorkspace({
                             </Button>
                           </div>
                         </div>
-
-                        <div className="overflow-hidden rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.36)]">
-                          {item.preview_image_url ? (
-                            <img
-                              src={item.preview_image_url}
-                              alt={item.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full min-h-[132px] items-center justify-center bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.14),transparent_65%)] px-4 text-center text-xs text-muted-foreground">
-                              Preview image unavailable
-                            </div>
-                          )}
-                        </div>
                       </div>
                     </article>
                   )
                 })}
+
+                <div className="flex flex-col items-center gap-3 pt-2">
+                  {canLoadMore ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore || searching}
+                    >
+                      {loadingMore ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : (
+                        <Search size={14} />
+                      )}
+                      Load next page
+                    </Button>
+                  ) : (
+                    <div className="text-xs text-muted-foreground">
+                      All currently available pages are loaded.
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
         </section>
       </div>
+
+      <Modal
+        open={Boolean(previewLightbox)}
+        onClose={() => setPreviewLightbox(null)}
+        ariaLabel={previewLightbox ? `Preview for ${previewLightbox.alt}` : 'TradingView preview'}
+        overlayClassName="bg-[hsl(var(--shadow)/0.82)] p-4"
+        panelClassName="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface)/0.96)]"
+      >
+        {previewLightbox ? (
+          <div className="flex max-h-[92vh] flex-col">
+            <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-foreground">
+                  {previewLightbox.alt}
+                </div>
+                <div className="text-xs text-muted-foreground">TradingView preview</div>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => setPreviewLightbox(null)}>
+                Close
+              </Button>
+            </div>
+            <div className="flex-1 overflow-auto bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.12),transparent_58%)] p-4">
+              <img
+                src={previewLightbox.src}
+                alt={previewLightbox.alt}
+                className="mx-auto block max-h-[78vh] w-auto max-w-full rounded-[20px] border border-border/60 object-contain shadow-[0_24px_60px_hsl(var(--shadow)/0.36)]"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </div>
+        ) : null}
+      </Modal>
     </main>
   )
 }

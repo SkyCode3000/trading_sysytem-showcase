@@ -7,6 +7,11 @@ interface WorkspaceTabsProps {
 
 const tabs = [
   {
+    id: 'library',
+    label: 'TV Library',
+    icon: Globe2,
+  },
+  {
     id: 'editor',
     label: 'Strategy Studio',
     icon: Code2,
@@ -16,11 +21,7 @@ const tabs = [
     label: 'Optimization Lab',
     icon: Gauge,
   },
-  {
-    id: 'library',
-    label: 'TV Library',
-    icon: Globe2,
-  },
+
   {
     id: 'bots',
     label: 'Bot Deployment',

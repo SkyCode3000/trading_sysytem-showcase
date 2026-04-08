@@ -1,28 +1,40 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    body::Body,
+    extract::{Path, Query, State},
+    http::{header, HeaderValue, Response, StatusCode},
+    Json,
+};
 use chrono::{DateTime, Utc};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::{collections::HashSet, io::ErrorKind, time::Duration};
 use uuid::Uuid;
 
 use super::common::{error_response, ErrorResponse};
 use super::strategy::{save_owned_strategy_and_queue_compile, StrategyResponse};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
+use crate::paths::tradingview_preview_cache_dir;
 use crate::repositories::strategy_repo::StrategySaveRequest;
+use crate::repositories::strategy_source_comment_repo::{
+    StrategySourceCommentSummary, StrategySourceCommentUpsertRequest,
+};
 use crate::repositories::strategy_source_metadata_repo::{
     StrategySourceMetadataSummary, StrategySourceMetadataUpsertRequest,
 };
 use crate::state::AppState;
+use sha2::{Digest, Sha256};
 
 const TRADINGVIEW_PROVIDER: &str = "tradingview";
 const TRADINGVIEW_BASE_URL: &str = "https://www.tradingview.com";
 const TRADINGVIEW_HOST: &str = "www.tradingview.com";
 const PINE_FACADE_BASE_URL: &str = "https://pine-facade.tradingview.com/pine-facade";
+const TRADINGVIEW_PREVIEW_PROXY_PATH: &str = "/v1/tradingview/preview";
 const REQUEST_TIMEOUT_SECS: u64 = 30;
 const MAX_SEARCH_PAGES: u32 = 10;
 const MAX_SEARCH_LIMIT: usize = 200;
+const MAX_FETCHED_COMMENTS: usize = 2_000;
 
 #[derive(Debug, Deserialize)]
 pub struct TradingViewSearchRequest {
@@ -31,6 +43,7 @@ pub struct TradingViewSearchRequest {
     pub pages: Option<u32>,
     pub limit: Option<usize>,
     pub script_type: Option<String>,
+    pub sort: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -71,6 +84,11 @@ pub struct TradingViewImportRequest {
     pub search_item: Option<Value>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TradingViewPreviewRequest {
+    pub url: String,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TradingViewImportResponse {
     pub strategy: StrategyResponse,
@@ -104,6 +122,13 @@ pub struct TradingViewImportedStrategy {
     pub source_access: Option<String>,
     pub source_created_at: Option<i64>,
     pub source_updated_at: Option<i64>,
+    pub stored_comments_count: i64,
+    pub engine_last_status: Option<String>,
+    pub engine_last_stage: Option<String>,
+    pub engine_last_message: Option<String>,
+    pub engine_last_error: Option<String>,
+    pub engine_last_failure_at: Option<i64>,
+    pub engine_debug_required: bool,
     pub metadata_created_at: i64,
     pub metadata_updated_at: i64,
 }
@@ -111,6 +136,36 @@ pub struct TradingViewImportedStrategy {
 #[derive(Debug, Serialize)]
 pub struct TradingViewImportsResponse {
     pub items: Vec<TradingViewImportedStrategy>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradingViewStoredComment {
+    pub strategy_id: String,
+    pub provider: String,
+    pub comment_id: i64,
+    pub parent_comment_id: Option<i64>,
+    pub root_comment_id: i64,
+    pub depth: i32,
+    pub body_text: String,
+    pub source_created_at: i64,
+    pub editable_until: Option<i64>,
+    pub likes_count: Option<i64>,
+    pub user_vote: Option<i32>,
+    pub author_external_id: Option<i64>,
+    pub author_username: Option<String>,
+    pub author_avatar_url: Option<String>,
+    pub is_hidden: bool,
+    pub platform: Option<String>,
+    pub platform_link_url: Option<String>,
+    pub platform_link_text: Option<String>,
+    pub sort_index: i32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradingViewCommentsResponse {
+    pub strategy_id: String,
+    pub total_comments: usize,
+    pub items: Vec<TradingViewStoredComment>,
 }
 
 #[derive(Debug)]
@@ -131,8 +186,14 @@ pub async fn tradingview_search(
         (!trimmed.is_empty()).then_some(trimmed)
     });
     let script_type = normalize_script_type(req.script_type.as_deref());
-    let search_url =
-        build_search_url(query.as_deref(), req.search_url.as_deref()).map_err(error_response)?;
+    let sort = normalize_search_sort(req.sort.as_deref());
+    let search_url = build_search_url(
+        query.as_deref(),
+        req.search_url.as_deref(),
+        script_type,
+        sort,
+    )
+    .map_err(error_response)?;
 
     let mut current_url = search_url.clone();
     let mut pages_scanned = 0;
@@ -140,7 +201,9 @@ pub async fn tradingview_search(
 
     for _ in 0..pages {
         pages_scanned += 1;
-        let html = fetch_text(&client, &current_url).await?;
+        let html = fetch_text(&client, &current_url)
+            .await
+            .map_err(error_response)?;
         let payload = extract_search_payload(&html).map_err(error_response)?;
 
         for item in payload.items {
@@ -172,7 +235,7 @@ pub async fn tradingview_search(
         let Some(next_url) = payload.next_url else {
             break;
         };
-        current_url = next_url;
+        current_url = merge_search_pagination_url(&current_url, &next_url).map_err(error_response)?;
     }
 
     Ok(Json(TradingViewSearchResponse {
@@ -192,7 +255,9 @@ pub async fn tradingview_import(
 ) -> Result<Json<TradingViewImportResponse>, (StatusCode, Json<ErrorResponse>)> {
     let client = tradingview_http_client().map_err(error_response)?;
     let detail_url = normalize_detail_url(&req.detail_url).map_err(error_response)?;
-    let detail_html = fetch_text(&client, &detail_url).await?;
+    let detail_html = fetch_text(&client, &detail_url)
+        .await
+        .map_err(error_response)?;
     let detail = extract_detail_payload(&detail_html).map_err(error_response)?;
 
     let script = detail
@@ -237,6 +302,10 @@ pub async fn tradingview_import(
             ))
         })?;
 
+    let comments_idea_id = detail
+        .get("uuid")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let external_id = detail
         .get("uuid")
         .and_then(Value::as_str)
@@ -316,6 +385,24 @@ pub async fn tradingview_import(
         .transpose()
         .map_err(error_response)?;
 
+    let remote_comments_count = value_to_i64(detail.get("comments_count"));
+    let stored_comments = if let Some(idea_id) = comments_idea_id.as_deref() {
+        fetch_all_comments(
+            &client,
+            idea_id,
+            &detail_url,
+            remote_comments_count.and_then(|value| usize::try_from(value).ok()),
+        )
+        .await
+        .map_err(error_response)?
+    } else {
+        Vec::new()
+    };
+    let preview_source_url = extract_preview_image_url(&detail);
+    if let Some(url) = preview_source_url.as_deref() {
+        let _ = cache_tradingview_preview(&client, url).await;
+    }
+
     state
         .strategy_source_metadata_repo()
         .upsert(StrategySourceMetadataUpsertRequest {
@@ -325,7 +412,7 @@ pub async fn tradingview_import(
             external_id,
             detail_url: detail_url.clone(),
             chart_url,
-            preview_image_url: extract_preview_image_url(&detail),
+            preview_image_url: preview_source_url.as_deref().map(build_preview_proxy_url),
             script_id_part: Some(script_id_part),
             version_maj: Some(version_maj),
             script_type: script
@@ -343,7 +430,7 @@ pub async fn tradingview_import(
                 .and_then(Value::as_str)
                 .map(str::to_string),
             likes_count: value_to_i64(detail.get("likes_count")),
-            comments_count: value_to_i64(detail.get("comments_count")),
+            comments_count: remote_comments_count,
             views_count: value_to_i64(detail.get("views")),
             downloads_count: None,
             source_access: source_payload
@@ -356,6 +443,15 @@ pub async fn tradingview_import(
             detail_payload: detail.clone(),
             source_payload,
         })
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    let comment_rows =
+        build_comment_upsert_requests(strategy.strategy.id, &stored_comments, TRADINGVIEW_PROVIDER)
+            .map_err(error_response)?;
+    state
+        .strategy_source_comment_repo()
+        .replace_for_strategy(strategy.strategy.id, TRADINGVIEW_PROVIDER, &comment_rows)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
@@ -398,6 +494,55 @@ pub async fn list_tradingview_imports(
     }))
 }
 
+pub async fn list_tradingview_import_comments(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(strategy_id): Path<String>,
+) -> Result<Json<TradingViewCommentsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let strategy_id = Uuid::parse_str(&strategy_id).map_err(|_| {
+        error_response(ApiError::invalid_request(
+            "TradingView comment request requires a valid strategy id",
+        ))
+    })?;
+
+    let comments = state
+        .strategy_source_comment_repo()
+        .list_owned_by_strategy(auth.id, strategy_id, TRADINGVIEW_PROVIDER)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    Ok(Json(TradingViewCommentsResponse {
+        strategy_id: strategy_id.to_string(),
+        total_comments: comments.len(),
+        items: comments
+            .into_iter()
+            .map(stored_comment_from_summary)
+            .collect(),
+    }))
+}
+
+pub async fn tradingview_preview(
+    Query(req): Query<TradingViewPreviewRequest>,
+) -> Result<Response<Body>, (StatusCode, Json<ErrorResponse>)> {
+    let client = tradingview_http_client().map_err(error_response)?;
+    let source_url = normalize_preview_source_url(&req.url).map_err(error_response)?;
+    let (bytes, content_type) = cache_tradingview_preview(&client, &source_url)
+        .await
+        .map_err(error_response)?;
+
+    let mut response = Response::new(Body::from(bytes));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(content_type)
+            .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream")),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=86400, immutable"),
+    );
+    Ok(response)
+}
+
 fn imported_strategy_from_summary(
     summary: StrategySourceMetadataSummary,
 ) -> TradingViewImportedStrategy {
@@ -413,7 +558,7 @@ fn imported_strategy_from_summary(
         external_id: summary.external_id,
         detail_url: summary.detail_url,
         chart_url: summary.chart_url,
-        preview_image_url: summary.preview_image_url,
+        preview_image_url: proxy_preview_image_url(summary.preview_image_url),
         script_id_part: summary.script_id_part,
         version_maj: summary.version_maj,
         script_type: summary.script_type,
@@ -430,17 +575,42 @@ fn imported_strategy_from_summary(
         source_updated_at: summary
             .source_updated_at
             .map(|value| value.timestamp_millis()),
+        stored_comments_count: summary.stored_comments_count,
+        engine_last_status: summary.engine_last_status,
+        engine_last_stage: summary.engine_last_stage,
+        engine_last_message: summary.engine_last_message,
+        engine_last_error: summary.engine_last_error,
+        engine_last_failure_at: summary
+            .engine_last_failure_at
+            .map(|value| value.timestamp_millis()),
+        engine_debug_required: summary.engine_debug_required,
         metadata_created_at: summary.metadata_created_at.timestamp_millis(),
         metadata_updated_at: summary.metadata_updated_at.timestamp_millis(),
     }
 }
 
 fn normalize_script_type(raw: Option<&str>) -> &'static str {
-    match raw.unwrap_or("strategy").trim() {
-        "indicator" => "indicator",
-        "library" => "library",
+    match raw.unwrap_or("strategy").trim().to_ascii_lowercase().as_str() {
+        "indicator" | "indicators" => "indicator",
+        "library" | "libraries" => "library",
         "all" => "all",
         _ => "strategy",
+    }
+}
+
+fn tradingview_script_type_param(script_type: &str) -> Option<&'static str> {
+    match script_type {
+        "strategy" => Some("strategies"),
+        "indicator" => Some("indicators"),
+        "library" => Some("libraries"),
+        _ => None,
+    }
+}
+
+fn normalize_search_sort(raw: Option<&str>) -> &'static str {
+    match raw.unwrap_or("default").trim().to_ascii_lowercase().as_str() {
+        "recent" => "recent",
+        _ => "default",
     }
 }
 
@@ -452,7 +622,12 @@ fn tradingview_http_client() -> Result<Client, ApiError> {
         .map_err(|e| ApiError::internal(format!("Failed to build TradingView HTTP client: {e}")))
 }
 
-fn build_search_url(query: Option<&str>, explicit_url: Option<&str>) -> Result<String, ApiError> {
+fn build_search_url(
+    query: Option<&str>,
+    explicit_url: Option<&str>,
+    script_type: &str,
+    sort: &str,
+) -> Result<String, ApiError> {
     if let Some(url) = explicit_url {
         return normalize_search_url(url);
     }
@@ -464,11 +639,21 @@ fn build_search_url(query: Option<&str>, explicit_url: Option<&str>) -> Result<S
         ));
     }
 
-    Ok(format!(
-        "{}/scripts/search/{}/",
-        TRADINGVIEW_BASE_URL,
-        urlencoding::encode(query)
-    ))
+    let mut url = Url::parse(TRADINGVIEW_BASE_URL)
+        .and_then(|base| base.join(&format!("/scripts/search/{}/", urlencoding::encode(query))))
+        .map_err(|e| ApiError::invalid_request(format!("Invalid TradingView search URL: {e}")))?;
+
+    {
+        let mut pairs = url.query_pairs_mut();
+        if let Some(script_type_param) = tradingview_script_type_param(script_type) {
+            pairs.append_pair("script_type", script_type_param);
+        }
+        if sort != "default" {
+            pairs.append_pair("sort", sort);
+        }
+    }
+
+    Ok(url.to_string())
 }
 
 fn normalize_search_url(raw: &str) -> Result<String, ApiError> {
@@ -517,6 +702,33 @@ fn resolve_tradingview_url(raw: &str) -> Result<String, ApiError> {
         .and_then(|base| base.join(raw))
         .map(|url| url.to_string())
         .map_err(|e| ApiError::invalid_request(format!("Invalid TradingView relative URL: {e}")))
+}
+
+fn merge_search_pagination_url(current_url: &str, next_url: &str) -> Result<String, ApiError> {
+    let current = parse_allowed_tradingview_url(current_url)?;
+    let mut next = parse_allowed_tradingview_url(next_url)?;
+
+    if next.query().is_some() {
+        return Ok(next.to_string());
+    }
+
+    let inherited_pairs = current
+        .query_pairs()
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect::<Vec<_>>();
+
+    if inherited_pairs.is_empty() {
+        return Ok(next.to_string());
+    }
+
+    {
+        let mut pairs = next.query_pairs_mut();
+        for (key, value) in inherited_pairs {
+            pairs.append_pair(&key, &value);
+        }
+    }
+
+    Ok(next.to_string())
 }
 
 async fn fetch_text(client: &Client, url: &str) -> Result<String, ApiError> {
@@ -695,15 +907,8 @@ fn search_item_from_value(item: Value) -> TradingViewSearchItem {
             .get("chart_url")
             .and_then(Value::as_str)
             .and_then(|value| resolve_tradingview_url(value).ok()),
-        preview_image_url: item
-            .get("image")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .or_else(|| {
-                item.get("image_url")
-                    .and_then(Value::as_str)
-                    .map(|value| format!("https://s3.tradingview.com/{}.png", value))
-            }),
+        preview_image_url: extract_search_preview_image_url(&item)
+            .map(|value| build_preview_proxy_url(&value)),
         script_type: item
             .get("script_type")
             .and_then(Value::as_str)
@@ -755,11 +960,409 @@ fn extract_uuid_from_chart_url(raw: &str) -> Option<String> {
 fn extract_preview_image_url(detail: &Value) -> Option<String> {
     let preview = detail.get("preview_image_urls")?.as_object()?;
     preview
-        .get("thumb")
+        .get("crop")
         .and_then(Value::as_str)
         .or_else(|| preview.get("mid").and_then(Value::as_str))
         .or_else(|| preview.get("original").and_then(Value::as_str))
+        .or_else(|| preview.get("thumb").and_then(Value::as_str))
+        .or_else(|| preview.get("big").and_then(Value::as_str))
+        .or_else(|| preview.get("middle").and_then(Value::as_str))
         .map(str::to_string)
+}
+
+fn extract_search_preview_image_url(item: &Value) -> Option<String> {
+    let image = item.get("image");
+    image
+        .and_then(Value::as_object)
+        .and_then(|value| {
+            value
+                .get("big")
+                .and_then(Value::as_str)
+                .or_else(|| value.get("crop").and_then(Value::as_str))
+                .or_else(|| value.get("middle").and_then(Value::as_str))
+                .or_else(|| value.get("mid").and_then(Value::as_str))
+                .or_else(|| value.get("middle_webp").and_then(Value::as_str))
+                .or_else(|| value.get("thumb").and_then(Value::as_str))
+        })
+        .or_else(|| image.and_then(Value::as_str))
+        .and_then(resolve_search_preview_image_url)
+        .or_else(|| {
+            item.get("image_url")
+                .and_then(Value::as_str)
+                .and_then(resolve_search_preview_image_url)
+        })
+}
+
+fn resolve_search_preview_image_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return Some(trimmed.to_string());
+    }
+
+    if trimmed.starts_with('/') {
+        return resolve_tradingview_url(trimmed).ok();
+    }
+
+    let prefix = trimmed.chars().next()?.to_ascii_lowercase();
+    Some(format!(
+        "https://s3.tradingview.com/{prefix}/{trimmed}_big.png"
+    ))
+}
+
+fn proxy_preview_image_url(raw: Option<String>) -> Option<String> {
+    raw.map(|value| build_preview_proxy_url(&value))
+}
+
+fn build_preview_proxy_url(raw: &str) -> String {
+    if raw.contains(TRADINGVIEW_PREVIEW_PROXY_PATH) {
+        return raw.to_string();
+    }
+
+    format!(
+        "{TRADINGVIEW_PREVIEW_PROXY_PATH}?url={}",
+        urlencoding::encode(raw)
+    )
+}
+
+fn normalize_preview_source_url(raw: &str) -> Result<String, ApiError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(ApiError::invalid_request(
+            "TradingView preview URL cannot be empty",
+        ));
+    }
+
+    let parsed = Url::parse(trimmed)
+        .map_err(|e| ApiError::invalid_request(format!("Invalid TradingView preview URL: {e}")))?;
+
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| ApiError::invalid_request("TradingView preview URL must include a host"))?;
+    let allowed_host = matches!(
+        host,
+        "s3.tradingview.com" | "static.tradingview.com" | "www.tradingview.com"
+    );
+    if !allowed_host || parsed.scheme() != "https" {
+        return Err(ApiError::invalid_request(
+            "Only public TradingView preview image URLs are allowed",
+        ));
+    }
+
+    let path = parsed.path().to_ascii_lowercase();
+    let is_image = [".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"]
+        .iter()
+        .any(|ext| path.ends_with(ext));
+    if !is_image {
+        return Err(ApiError::invalid_request(
+            "TradingView preview URL must point to an image asset",
+        ));
+    }
+
+    Ok(parsed.to_string())
+}
+
+async fn cache_tradingview_preview(
+    client: &Client,
+    source_url: &str,
+) -> Result<(Vec<u8>, &'static str), ApiError> {
+    let normalized = normalize_preview_source_url(source_url)?;
+    let extension = preview_extension(&normalized);
+    let content_type = content_type_for_preview_extension(extension);
+    let cache_dir = tradingview_preview_cache_dir();
+    tokio::fs::create_dir_all(&cache_dir)
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to create preview cache dir: {e}")))?;
+
+    let mut hasher = Sha256::new();
+    hasher.update(normalized.as_bytes());
+    let key = hex::encode(hasher.finalize());
+    let cache_path = cache_dir.join(format!("{key}.{extension}"));
+
+    if let Ok(bytes) = tokio::fs::read(&cache_path).await {
+        if !bytes.is_empty() {
+            return Ok((bytes, content_type));
+        }
+        let _ = tokio::fs::remove_file(&cache_path).await;
+    }
+
+    let response = client.get(&normalized).send().await.map_err(|e| {
+        ApiError::internal(format!("Failed to fetch TradingView preview image: {e}"))
+    })?;
+    if !response.status().is_success() {
+        return Err(ApiError::internal(format!(
+            "TradingView preview image request failed with status {}",
+            response.status()
+        )));
+    }
+    let bytes = response.bytes().await.map_err(|e| {
+        ApiError::internal(format!(
+            "Failed to read TradingView preview image response: {e}"
+        ))
+    })?;
+    let payload = bytes.to_vec();
+    if payload.is_empty() {
+        return Err(ApiError::internal(
+            "TradingView preview image response was empty",
+        ));
+    }
+
+    let temp_cache_path = cache_dir.join(format!("{key}.{}.tmp", Uuid::new_v4()));
+    tokio::fs::write(&temp_cache_path, &payload)
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to stage TradingView preview image: {e}")))?;
+
+    if let Err(error) = tokio::fs::rename(&temp_cache_path, &cache_path).await {
+        if error.kind() != ErrorKind::AlreadyExists {
+            if let Ok(existing_bytes) = tokio::fs::read(&cache_path).await {
+                if !existing_bytes.is_empty() {
+                    let _ = tokio::fs::remove_file(&temp_cache_path).await;
+                    return Ok((existing_bytes, content_type));
+                }
+            }
+
+            let _ = tokio::fs::remove_file(&temp_cache_path).await;
+            return Err(ApiError::internal(format!(
+                "Failed to finalize TradingView preview cache file: {error}"
+            )));
+        }
+
+        let _ = tokio::fs::remove_file(&temp_cache_path).await;
+    }
+
+    Ok((payload, content_type))
+}
+
+fn preview_extension(source_url: &str) -> &'static str {
+    let lower = source_url.to_ascii_lowercase();
+    if lower.contains(".svg") {
+        "svg"
+    } else if lower.contains(".webp") {
+        "webp"
+    } else if lower.contains(".jpg") || lower.contains(".jpeg") {
+        "jpg"
+    } else if lower.contains(".gif") {
+        "gif"
+    } else {
+        "png"
+    }
+}
+
+fn content_type_for_preview_extension(extension: &str) -> &'static str {
+    match extension {
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        "jpg" => "image/jpeg",
+        "gif" => "image/gif",
+        _ => "image/png",
+    }
+}
+
+async fn fetch_all_comments(
+    client: &Client,
+    idea_id: &str,
+    detail_url: &str,
+    expected_total: Option<usize>,
+) -> Result<Vec<Value>, ApiError> {
+    if expected_total == Some(0) {
+        return Ok(Vec::new());
+    }
+
+    let mut offset = 0usize;
+    let mut seen = HashSet::new();
+    let mut comments = Vec::new();
+
+    loop {
+        let page = fetch_comments_page(client, idea_id, detail_url, offset).await?;
+        if page.is_empty() {
+            break;
+        }
+
+        let mut added = 0usize;
+        for comment in page {
+            let Some(comment_id) = comment.get("id").and_then(value_to_i64_value) else {
+                continue;
+            };
+            if seen.insert(comment_id) {
+                comments.push(comment);
+                added += 1;
+            }
+            if comments.len() >= MAX_FETCHED_COMMENTS {
+                return Ok(comments);
+            }
+        }
+
+        if added == 0 {
+            break;
+        }
+
+        offset += added;
+        if let Some(expected_total) = expected_total {
+            if comments.len() >= expected_total {
+                break;
+            }
+        }
+    }
+
+    Ok(comments)
+}
+
+async fn fetch_comments_page(
+    client: &Client,
+    idea_id: &str,
+    detail_url: &str,
+    offset: usize,
+) -> Result<Vec<Value>, ApiError> {
+    let url = format!(
+        "{TRADINGVIEW_BASE_URL}/api/v1/ideas/{}/comments/tree/?offset={offset}",
+        urlencoding::encode(idea_id)
+    );
+
+    let response = client
+        .get(&url)
+        .header("Referer", detail_url)
+        .send()
+        .await
+        .map_err(|e| ApiError::execution_error(format!("TradingView comments request failed: {e}")))?;
+    let status = response.status();
+    let text = response.text().await.map_err(|e| {
+        ApiError::execution_error(format!("Failed to read TradingView comments response body: {e}"))
+    })?;
+
+    if !status.is_success() {
+        let snippet = text
+            .replace('\n', " ")
+            .chars()
+            .take(240)
+            .collect::<String>();
+        return Err(ApiError::execution_error(format!(
+            "TradingView comments endpoint responded with {} for {}: {}",
+            status, url, snippet
+        )));
+    }
+
+    let parsed: Value = serde_json::from_str(&text).map_err(|e| {
+        ApiError::execution_error(format!(
+            "Failed to parse TradingView comments JSON from {}: {e}",
+            url
+        ))
+    })?;
+
+    match parsed {
+        Value::Array(items) => Ok(items),
+        _ => Err(ApiError::execution_error(
+            "TradingView comments endpoint did not return an array",
+        )),
+    }
+}
+
+fn build_comment_upsert_requests(
+    strategy_id: Uuid,
+    comments: &[Value],
+    provider: &str,
+) -> Result<Vec<StrategySourceCommentUpsertRequest>, ApiError> {
+    let mut rows = Vec::with_capacity(comments.len());
+    for (index, comment) in comments.iter().enumerate() {
+        let comment_id = value_to_i64(comment.get("id")).ok_or_else(|| {
+            ApiError::execution_error("TradingView comment payload did not expose an id")
+        })?;
+        let root_comment_id = value_to_i64(comment.get("root_id")).unwrap_or(comment_id);
+        let depth = value_to_i32(comment.get("depth")).unwrap_or(0);
+        let source_created_at = parse_datetime(comment.get("created_at")).ok_or_else(|| {
+            ApiError::execution_error("TradingView comment payload did not expose created_at")
+        })?;
+        let user = comment.get("user").and_then(Value::as_object);
+
+        rows.push(StrategySourceCommentUpsertRequest {
+            strategy_id,
+            provider: provider.to_string(),
+            comment_id,
+            parent_comment_id: value_to_i64(comment.get("parent_id")),
+            root_comment_id,
+            depth,
+            body_text: comment
+                .get("comment")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            body_ast: comment.get("comment_ast").cloned().unwrap_or(Value::Null),
+            source_created_at,
+            editable_until: parse_datetime(comment.get("editable_until")),
+            likes_count: value_to_i64(comment.get("likes_count")),
+            user_vote: value_to_i32(comment.get("user_vote")),
+            author_external_id: user
+                .and_then(|value| value.get("id"))
+                .and_then(value_to_i64_value),
+            author_username: user
+                .and_then(|value| value.get("username"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            author_avatar_url: user
+                .and_then(|value| value.get("avatars"))
+                .and_then(Value::as_object)
+                .and_then(|avatars| {
+                    avatars
+                        .get("mid")
+                        .and_then(Value::as_str)
+                        .or_else(|| avatars.get("big").and_then(Value::as_str))
+                        .or_else(|| avatars.get("small").and_then(Value::as_str))
+                        .or_else(|| avatars.get("orig").and_then(Value::as_str))
+                })
+                .map(str::to_string),
+            author_badges: user
+                .and_then(|value| value.get("badges"))
+                .cloned()
+                .unwrap_or_else(|| json!([])),
+            is_hidden: comment
+                .get("is_hidden")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            spam_status: comment.get("spam_status").cloned().unwrap_or(Value::Null),
+            platform: comment
+                .get("platform")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            platform_link_url: comment
+                .get("platform_link_url")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            platform_link_text: comment
+                .get("platform_link_text")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            sort_index: i32::try_from(index).unwrap_or(i32::MAX),
+            raw_payload: comment.clone(),
+        });
+    }
+
+    Ok(rows)
+}
+
+fn stored_comment_from_summary(summary: StrategySourceCommentSummary) -> TradingViewStoredComment {
+    TradingViewStoredComment {
+        strategy_id: summary.strategy_id.to_string(),
+        provider: summary.provider,
+        comment_id: summary.comment_id,
+        parent_comment_id: summary.parent_comment_id,
+        root_comment_id: summary.root_comment_id,
+        depth: summary.depth,
+        body_text: summary.body_text,
+        source_created_at: summary.source_created_at.timestamp_millis(),
+        editable_until: summary.editable_until.map(|value| value.timestamp_millis()),
+        likes_count: summary.likes_count,
+        user_vote: summary.user_vote,
+        author_external_id: summary.author_external_id,
+        author_username: summary.author_username,
+        author_avatar_url: summary.author_avatar_url,
+        is_hidden: summary.is_hidden,
+        platform: summary.platform,
+        platform_link_url: summary.platform_link_url,
+        platform_link_text: summary.platform_link_text,
+        sort_index: summary.sort_index,
+    }
 }
 
 fn parse_datetime(value: Option<&Value>) -> Option<DateTime<Utc>> {
