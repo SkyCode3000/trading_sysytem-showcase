@@ -995,6 +995,13 @@ export interface TradingViewImportsResponse {
   items: TradingViewImportedStrategy[]
 }
 
+export interface TradingViewRecheckImportsResponse {
+  scope: 'all' | 'incorrect' | 'pending' | string
+  total_candidates: number
+  queued_count: number
+  items: StrategyCompileStatus[]
+}
+
 export interface TradingViewStoredComment {
   strategy_id: string
   provider: string
@@ -1411,6 +1418,17 @@ export const api = {
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
     const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    return res.data
+  },
+
+  async tradingviewRecheckImports(request: {
+    scope?: 'all' | 'incorrect' | 'pending'
+    limit?: number
+  } = {}): Promise<TradingViewRecheckImportsResponse> {
+    const res = await client.post<TradingViewRecheckImportsResponse>(
+      '/v1/tradingview/imports/recheck',
+      request
+    )
     return res.data
   },
 

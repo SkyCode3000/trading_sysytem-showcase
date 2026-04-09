@@ -248,7 +248,10 @@ impl StrategySourceMetadataRepository {
                 es.last_status AS engine_last_status,
                 es.last_stage AS engine_last_stage,
                 es.last_message AS engine_last_message,
-                COALESCE(es.last_error, es.last_failure_error) AS engine_last_error,
+                CASE
+                    WHEN COALESCE(es.engine_debug_required, FALSE) THEN COALESCE(es.last_error, es.last_failure_error)
+                    ELSE NULL
+                END AS engine_last_error,
                 es.last_failure_at AS engine_last_failure_at,
                 COALESCE(es.engine_debug_required, FALSE) AS engine_debug_required,
                 m.created_at AS metadata_created_at,

@@ -56,6 +56,8 @@ const isHealthy = (item: TradingViewImportedStrategy) =>
 const isPending = (item: TradingViewImportedStrategy) =>
   !item.engine_last_status || (!item.engine_debug_required && item.engine_last_status !== 'completed')
 
+const isActiveCompileStatus = (value?: string | null) => value === 'queued' || value === 'running'
+
 const getHealthFilterMatch = (item: TradingViewImportedStrategy, filter: HealthFilter) => {
   if (filter === 'all') return true
   if (filter === 'needs-debug') return item.engine_debug_required
@@ -166,13 +168,16 @@ export default function ImportedScriptsWorkspace({
   const [loading, setLoading] = useState(false)
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [queueingIds, setQueueingIds] = useState<Record<string, boolean>>({})
+  const [batchQueueingScope, setBatchQueueingScope] = useState<'incorrect' | 'all' | null>(null)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
 
-  const refreshImports = useCallback(async () => {
-    setLoading(true)
+  const refreshImports = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true)
+    }
     setWorkspaceError(null)
     try {
       const response = await api.tradingviewListImports()
@@ -182,13 +187,28 @@ export default function ImportedScriptsWorkspace({
         error instanceof Error ? error.message : 'Failed to load imported scripts.',
       )
     } finally {
-      setLoading(false)
+      if (!options?.silent) {
+        setLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => {
     void refreshImports()
   }, [refreshImports])
+
+  const hasActiveCompiles = useMemo(
+    () => imports.some((item) => isActiveCompileStatus(item.engine_last_status)),
+    [imports],
+  )
+
+  useEffect(() => {
+    if (!hasActiveCompiles) return
+    const timer = window.setInterval(() => {
+      void refreshImports({ silent: true })
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [hasActiveCompiles, refreshImports])
 
   const sortedImports = useMemo(() => [...imports].sort(compareImports), [imports])
 
@@ -274,6 +294,25 @@ export default function ImportedScriptsWorkspace({
     [],
   )
 
+  const applyQueuedStatuses = useCallback((statuses: StrategyCompileStatus[]) => {
+    if (statuses.length === 0) return
+    setImports((current) => {
+      const byId = new Map(statuses.map((status) => [status.strategy_id, status]))
+      return current.map((item) => {
+        const status = byId.get(item.strategy_id)
+        if (!status) return item
+        return {
+          ...item,
+          engine_last_status: status.status,
+          engine_last_stage: status.stage,
+          engine_last_message: status.message ?? item.engine_last_message,
+          engine_last_error: status.error ?? null,
+          engine_debug_required: false,
+        }
+      })
+    })
+  }, [])
+
   const handleRecheck = useCallback(
     async (strategyId: string) => {
       setQueueingIds((current) => ({ ...current, [strategyId]: true }))
@@ -281,7 +320,7 @@ export default function ImportedScriptsWorkspace({
       try {
         const status = await api.queueStrategyCompile(strategyId)
         applyQueuedStatus(strategyId, status)
-        await refreshImports()
+        void refreshImports({ silent: true })
       } catch (error) {
         setWorkspaceError(
           error instanceof Error ? error.message : 'Failed to queue strategy recheck.',
@@ -295,6 +334,25 @@ export default function ImportedScriptsWorkspace({
       }
     },
     [applyQueuedStatus, refreshImports],
+  )
+
+  const handleBatchRecheck = useCallback(
+    async (scope: 'incorrect' | 'all') => {
+      setBatchQueueingScope(scope)
+      setWorkspaceError(null)
+      try {
+        const response = await api.tradingviewRecheckImports({ scope, limit: 500 })
+        applyQueuedStatuses(response.items)
+        void refreshImports({ silent: true })
+      } catch (error) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to queue import status refresh.',
+        )
+      } finally {
+        setBatchQueueingScope((current) => (current === scope ? null : current))
+      }
+    },
+    [applyQueuedStatuses, refreshImports],
   )
 
   const openNextIssue = useCallback(() => {
@@ -318,9 +376,40 @@ export default function ImportedScriptsWorkspace({
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void refreshImports()} disabled={loading}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void refreshImports()}
+                  disabled={loading}
+                >
                   {loading ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                  Refresh states
+                  Reload list
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleBatchRecheck('incorrect')}
+                  disabled={batchQueueingScope !== null}
+                >
+                  {batchQueueingScope === 'incorrect' ? (
+                    <RefreshCw size={14} className="animate-spin" />
+                  ) : (
+                    <Wrench size={14} />
+                  )}
+                  Recheck incorrect
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleBatchRecheck('all')}
+                  disabled={batchQueueingScope !== null}
+                >
+                  {batchQueueingScope === 'all' ? (
+                    <RefreshCw size={14} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={14} />
+                  )}
+                  Recheck all
                 </Button>
                 {nextIssue ? (
                   <Button variant="secondary" size="sm" onClick={openNextIssue}>
@@ -404,9 +493,12 @@ export default function ImportedScriptsWorkspace({
                   const BadgeIcon = badge.icon
                   const isOpening = openingId === item.strategy_id
                   const isQueueing = Boolean(queueingIds[item.strategy_id])
-                  const engineSummary = item.engine_last_error || item.engine_last_message || 'No engine message recorded yet.'
+                  const engineSummary =
+                    (item.engine_debug_required ? item.engine_last_error : null) ||
+                    item.engine_last_message ||
+                    'No engine message recorded yet.'
                   const engineDetail =
-                    item.engine_last_error && item.engine_last_message
+                    item.engine_debug_required && item.engine_last_error && item.engine_last_message
                       ? item.engine_last_message
                       : `Stage ${formatStageLabel(item.engine_last_stage || item.engine_last_status)}`
 
@@ -447,7 +539,9 @@ export default function ImportedScriptsWorkspace({
                       <div className="min-w-0">
                         <div
                           className={`truncate text-xs font-medium ${
-                            item.engine_last_error ? 'text-destructive' : 'text-foreground'
+                            item.engine_debug_required && item.engine_last_error
+                              ? 'text-destructive'
+                              : 'text-foreground'
                           }`}
                           title={engineSummary}
                         >

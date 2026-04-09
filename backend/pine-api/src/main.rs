@@ -231,6 +231,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/tradingview/import", post(handlers::tradingview_import))
         .route("/v1/tradingview/imports", get(handlers::list_tradingview_imports))
         .route(
+            "/v1/tradingview/imports/recheck",
+            post(handlers::recheck_tradingview_imports),
+        )
+        .route(
             "/v1/tradingview/imports/:strategy_id/comments",
             get(handlers::list_tradingview_import_comments),
         )

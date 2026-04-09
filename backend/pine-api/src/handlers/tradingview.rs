@@ -12,8 +12,11 @@ use std::{collections::HashSet, io::ErrorKind, time::Duration};
 use uuid::Uuid;
 
 use super::common::{error_response, ErrorResponse};
-use super::strategy::{save_owned_strategy_and_queue_compile, StrategyResponse};
+use super::strategy::{
+    queue_owned_strategy_compile, save_owned_strategy_and_queue_compile, StrategyResponse,
+};
 use crate::auth::AuthUser;
+use crate::compile_jobs::StrategyCompileStatus;
 use crate::error::ApiError;
 use crate::paths::tradingview_preview_cache_dir;
 use crate::repositories::strategy_repo::StrategySaveRequest;
@@ -136,6 +139,20 @@ pub struct TradingViewImportedStrategy {
 #[derive(Debug, Serialize)]
 pub struct TradingViewImportsResponse {
     pub items: Vec<TradingViewImportedStrategy>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TradingViewRecheckImportsRequest {
+    pub scope: Option<String>,
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradingViewRecheckImportsResponse {
+    pub scope: String,
+    pub total_candidates: usize,
+    pub queued_count: usize,
+    pub items: Vec<StrategyCompileStatus>,
 }
 
 #[derive(Debug, Serialize)]
@@ -495,6 +512,54 @@ pub async fn list_tradingview_imports(
     }))
 }
 
+pub async fn recheck_tradingview_imports(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TradingViewRecheckImportsRequest>,
+) -> Result<Json<TradingViewRecheckImportsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let scope = normalize_import_recheck_scope(req.scope.as_deref());
+    let limit = req.limit.unwrap_or(100).clamp(1, 500);
+    let imports = state
+        .strategy_source_metadata_repo()
+        .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    let candidates = imports
+        .into_iter()
+        .filter(|item| import_matches_recheck_scope(item, scope))
+        .take(limit)
+        .collect::<Vec<_>>();
+
+    let total_candidates = candidates.len();
+    let mut queued = Vec::with_capacity(total_candidates);
+
+    for item in candidates {
+        let Some(strategy) = state
+            .strategy_repo()
+            .get(item.strategy_id)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+        else {
+            continue;
+        };
+
+        if strategy.strategy.owner_id != auth.id {
+            continue;
+        }
+
+        let status = queue_owned_strategy_compile(&state, auth.id, strategy).await;
+        queued.push(status);
+    }
+
+    Ok(Json(TradingViewRecheckImportsResponse {
+        scope: scope.to_string(),
+        total_candidates,
+        queued_count: queued.len(),
+        items: queued,
+    }))
+}
+
 pub async fn list_tradingview_import_comments(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -601,6 +666,33 @@ fn normalize_script_type(raw: Option<&str>) -> &'static str {
         "library" | "libraries" => "library",
         "all" => "all",
         _ => "strategy",
+    }
+}
+
+fn normalize_import_recheck_scope(raw: Option<&str>) -> &'static str {
+    match raw
+        .unwrap_or("incorrect")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "all" => "all",
+        "pending" => "pending",
+        _ => "incorrect",
+    }
+}
+
+fn import_matches_recheck_scope(
+    item: &StrategySourceMetadataSummary,
+    scope: &str,
+) -> bool {
+    match scope {
+        "all" => true,
+        "pending" => {
+            let status = item.engine_last_status.as_deref().unwrap_or_default();
+            !item.engine_debug_required && status != "completed"
+        }
+        _ => item.engine_debug_required,
     }
 }
 

@@ -465,6 +465,30 @@ pub(crate) async fn save_owned_strategy_and_queue_compile(
     Ok((strategy, initial_status))
 }
 
+pub(crate) async fn queue_owned_strategy_compile(
+    state: &AppState,
+    owner_id: Uuid,
+    strategy: StrategyWithCode,
+) -> StrategyCompileStatus {
+    let strategy_id = strategy.strategy.id;
+    if let Some(status) = state.compile_jobs().get(strategy_id).await {
+        if status.version == strategy.version && matches!(status.status.as_str(), "queued" | "running") {
+            return status;
+        }
+    }
+
+    let status = build_initial_compile_status(&strategy);
+    state
+        .compile_jobs()
+        .replace(strategy_id, status.clone())
+        .await;
+    persist_compile_status(&status);
+    emit_compile_status_event(state, owner_id, &status);
+    sync_strategy_engine_status(state, &status).await;
+    spawn_strategy_compile_task(state.clone(), owner_id, strategy, status.clone());
+    status
+}
+
 fn spawn_strategy_compile_task(
     state: AppState,
     owner_id: Uuid,
@@ -920,22 +944,7 @@ pub async fn queue_strategy_compile(
     let visible_auth = OptionalAuthUser { id: Some(auth.id) };
     let strategy = visible_strategy(&state, &visible_auth, strategy_id).await?;
     ensure_owned_strategy(&auth, &strategy, &id)?;
-    if let Some(status) = state.compile_jobs().get(strategy_id).await {
-        if status.version == strategy.version
-            && matches!(status.status.as_str(), "queued" | "running" | "completed")
-        {
-            return Ok(Json(status));
-        }
-    }
-    let status = build_initial_compile_status(&strategy);
-    state
-        .compile_jobs()
-        .replace(strategy_id, status.clone())
-        .await;
-    persist_compile_status(&status);
-    emit_compile_status_event(&state, auth.id, &status);
-    sync_strategy_engine_status(&state, &status).await;
-    spawn_strategy_compile_task(state.clone(), auth.id, strategy.clone(), status.clone());
+    let status = queue_owned_strategy_compile(&state, auth.id, strategy).await;
     Ok(Json(status))
 }
 
