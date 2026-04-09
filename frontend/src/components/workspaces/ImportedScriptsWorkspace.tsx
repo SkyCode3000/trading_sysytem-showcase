@@ -363,10 +363,10 @@ export default function ImportedScriptsWorkspace({
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="flex h-full min-h-0 flex-col gap-4">
-        <section className="shell-panel overflow-hidden rounded-[28px]">
-          <div className="flex flex-col gap-4 bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.14),transparent_42%),linear-gradient(180deg,hsl(var(--surface-soft)/0.48),transparent)] px-5 py-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="max-w-3xl">
+        <section className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
+          <div className="flex min-w-0 flex-col gap-4 bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.14),transparent_42%),linear-gradient(180deg,hsl(var(--surface-soft)/0.48),transparent)] px-5 py-4">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 max-w-3xl">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
                   Imports Debug
                 </div>
@@ -437,7 +437,7 @@ export default function ImportedScriptsWorkspace({
         </section>
 
         <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),transparent)] px-4 py-3">
+          <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),transparent)] px-4 py-3">
             <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(240px,480px)_180px]">
               <Input
                 value={query}

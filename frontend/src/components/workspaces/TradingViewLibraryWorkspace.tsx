@@ -97,6 +97,13 @@ const toSavedStrategy = (strategy: StrategyResponse) => ({
   updatedAt: strategy.updated_at,
 })
 
+const isCompileCheckActive = (status?: string | null) => {
+  const normalized = status?.trim().toLowerCase()
+  return normalized === 'queued' || normalized === 'pending' || normalized === 'running'
+}
+
+type ImportActionMode = 'library' | 'studio'
+
 export default function TradingViewLibraryWorkspace({
   onOpenStudio,
 }: TradingViewLibraryWorkspaceProps) {
@@ -129,7 +136,10 @@ export default function TradingViewLibraryWorkspace({
   const [loadedPages, setLoadedPages] = useState(0)
   const [canLoadMore, setCanLoadMore] = useState(false)
   const [loadingImports, setLoadingImports] = useState(false)
-  const [importingId, setImportingId] = useState<string | null>(null)
+  const [importingState, setImportingState] = useState<{
+    externalId: string
+    mode: ImportActionMode
+  } | null>(null)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [searchInitialized, setSearchInitialized] = useState(false)
   const [previewLightbox, setPreviewLightbox] = useState<{ src: string; alt: string } | null>(null)
@@ -139,11 +149,16 @@ export default function TradingViewLibraryWorkspace({
     [imports],
   )
 
+  const fetchImports = useCallback(async () => {
+    const response = await api.tradingviewListImports()
+    setImports(response.items)
+    return response.items
+  }, [])
+
   const refreshImports = useCallback(async () => {
     setLoadingImports(true)
     try {
-      const response = await api.tradingviewListImports()
-      setImports(response.items)
+      await fetchImports()
     } catch (error) {
       setWorkspaceError(
         error instanceof Error ? error.message : 'Failed to load imported TradingView scripts.',
@@ -151,7 +166,7 @@ export default function TradingViewLibraryWorkspace({
     } finally {
       setLoadingImports(false)
     }
-  }, [])
+  }, [fetchImports])
 
   const runSearch = useCallback(async (targetPages = 1, previousCount = 0) => {
     const isLoadMore = targetPages > 1
@@ -220,9 +235,31 @@ export default function TradingViewLibraryWorkspace({
     [onOpenStudio, setCode, setCurrentStrategy, setStrategies, strategies],
   )
 
+  const waitForImportCheck = useCallback(
+    async (strategyId: string, externalId: string) => {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const items = await fetchImports()
+        const imported =
+          items.find((candidate) => candidate.strategy_id === strategyId) ??
+          items.find((candidate) => candidate.external_id === externalId)
+
+        if (imported && !isCompileCheckActive(imported.engine_last_status)) {
+          return imported
+        }
+
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, attempt === 0 ? 900 : 1500)
+        })
+      }
+
+      return null
+    },
+    [fetchImports],
+  )
+
   const handleImport = useCallback(
-    async (item: TradingViewSearchItem) => {
-      setImportingId(item.external_id)
+    async (item: TradingViewSearchItem, mode: ImportActionMode) => {
+      setImportingState({ externalId: item.external_id, mode })
       setWorkspaceError(null)
       try {
         const response = await api.tradingviewImport({
@@ -230,17 +267,25 @@ export default function TradingViewLibraryWorkspace({
           search_item: item.raw_search_item,
         })
         setStrategies(toStrategyListItems(upsertCachedStrategy(response.strategy)))
-        await refreshImports()
-        await openStrategyInStudio(response.strategy.id)
+
+        await fetchImports()
+
+        if (response.queued_compile) {
+          await waitForImportCheck(response.strategy.id, item.external_id)
+        }
+
+        if (mode === 'studio') {
+          await openStrategyInStudio(response.strategy.id)
+        }
       } catch (error) {
         setWorkspaceError(
           error instanceof Error ? error.message : 'Failed to import TradingView script.',
         )
       } finally {
-        setImportingId(null)
+        setImportingState(null)
       }
     },
-    [openStrategyInStudio, refreshImports, setStrategies],
+    [fetchImports, openStrategyInStudio, setStrategies, waitForImportCheck],
   )
 
   const handleSearchSubmit = useCallback(
@@ -390,7 +435,10 @@ export default function TradingViewLibraryWorkspace({
                 {searchResults.map((item) => {
                   const importedItem = importsByExternalId.get(item.external_id) ?? null
                   const isImported = Boolean(importedItem)
-                  const isImporting = importingId === item.external_id
+                  const importedStrategyId = importedItem?.strategy_id ?? null
+                  const isImporting = importingState?.externalId === item.external_id
+                  const importMode = isImporting ? importingState?.mode ?? null : null
+                  const isChecking = isCompileCheckActive(importedItem?.engine_last_status)
 
                   return (
                     <article
@@ -428,6 +476,11 @@ export default function TradingViewLibraryWorkspace({
                                   title={importedItem.engine_last_error ?? 'Saved import still needs engine debugging.'}
                                 >
                                   Engine issue
+                                </span>
+                              ) : null}
+                              {isImported && isChecking ? (
+                                <span className="rounded-full border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.1)] px-3 py-1 text-[11px] font-medium text-[hsl(var(--primary)/0.92)]">
+                                  Checking...
                                 </span>
                               ) : null}
                               <a
@@ -475,9 +528,9 @@ export default function TradingViewLibraryWorkspace({
 
                           <div className="mt-5 flex flex-wrap justify-start gap-2">
                             <Button
-                              variant="primary"
+                              variant="secondary"
                               size="sm"
-                              onClick={() => void handleImport(item)}
+                              onClick={() => void handleImport(item, 'library')}
                               disabled={isImporting}
                             >
                               {isImporting ? (
@@ -485,7 +538,36 @@ export default function TradingViewLibraryWorkspace({
                               ) : (
                                 <Download size={14} />
                               )}
-                              {isImported ? 'Refresh import' : 'Import to Studio'}
+                              {importMode === 'library'
+                                ? isImported
+                                  ? 'Refreshing import'
+                                  : 'Importing'
+                                : isImported
+                                  ? 'Refresh import'
+                                  : 'Import'}
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() =>
+                                importedStrategyId
+                                  ? void openStrategyInStudio(importedStrategyId)
+                                  : void handleImport(item, 'studio')
+                              }
+                              disabled={isImporting}
+                            >
+                              {isImporting && importMode === 'studio' ? (
+                                <RefreshCw size={14} className="animate-spin" />
+                              ) : isImported ? (
+                                <Eye size={14} />
+                              ) : (
+                                <Download size={14} />
+                              )}
+                              {isImported
+                                ? 'Open in Studio'
+                                : importMode === 'studio'
+                                  ? 'Importing to Studio'
+                                  : 'Import to Studio'}
                             </Button>
                           </div>
                         </div>
