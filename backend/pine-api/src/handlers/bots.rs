@@ -769,14 +769,9 @@ pub async fn close_bot_position(
     hydrate_symbol_rules(&state, &bot.symbol).await;
 
     let account_id = auth.id.to_string();
-    let mut account_currency = "USDT".to_string();
-    if let Ok(meta) = state.data_provider().get_symbol_metadata(&bot.symbol).await {
-        if let Some(currency) = meta.currency.as_ref() {
-            if !currency.trim().is_empty() {
-                account_currency = currency.clone();
-            }
-        }
-    }
+    let account_currency = state
+        .resolve_account_currency(&account_id, &bot.symbol)
+        .await;
     state
         .paper_trade()
         .ensure_account(&account_id, &account_currency)

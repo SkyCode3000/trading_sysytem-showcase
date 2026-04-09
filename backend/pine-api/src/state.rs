@@ -11,7 +11,7 @@ use tracing::warn;
 
 use pine_compiler::CompilePerformance;
 use pine_compiler::CompilerConfig;
-use pine_ir::program::PineVersion;
+use pine_ir::program::{PineVersion, StrategySettings};
 use pine_ir::{IrProgram, IrValue};
 use pine_runtime::data_provider::DataProvider as RuntimeDataProvider;
 use pine_runtime::interpreter::{Bar, Interpreter};
@@ -672,6 +672,25 @@ impl AppState {
     /// Get paper trading service
     pub fn paper_trade(&self) -> &PaperTradeService {
         &self.inner.paper_trade
+    }
+
+    pub async fn resolve_account_currency(&self, account_id: &str, symbol: &str) -> String {
+        if let Some(account) = self.paper_trade().get_account(account_id).await {
+            let currency = account.currency.trim();
+            if !currency.is_empty() {
+                return currency.to_string();
+            }
+        }
+
+        if let Ok(meta) = self.data_provider().get_symbol_metadata(symbol).await {
+            if let Some(currency) = meta.currency.as_deref().map(str::trim) {
+                if !currency.is_empty() {
+                    return currency.to_string();
+                }
+            }
+        }
+
+        StrategySettings::default().currency
     }
 
     /// Get compiler configuration

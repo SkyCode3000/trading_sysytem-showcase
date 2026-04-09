@@ -124,7 +124,6 @@ export default function TradingViewLibraryWorkspace({
   const [sortMode, setSortMode] = useState<'default' | 'recent'>('default')
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
-  const [searchUrl, setSearchUrl] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadedPages, setLoadedPages] = useState(0)
@@ -171,7 +170,6 @@ export default function TradingViewLibraryWorkspace({
         sort: sortMode,
       })
       setSearchResults(response.items)
-      setSearchUrl(response.search_url)
       setLoadedPages(targetPages)
       const filledRequestedWindow =
         response.items.length >= Math.min(targetPages * TRADINGVIEW_PAGE_SIZE, 200)

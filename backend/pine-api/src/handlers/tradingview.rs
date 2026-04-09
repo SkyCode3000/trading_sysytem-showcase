@@ -235,7 +235,8 @@ pub async fn tradingview_search(
         let Some(next_url) = payload.next_url else {
             break;
         };
-        current_url = merge_search_pagination_url(&current_url, &next_url).map_err(error_response)?;
+        current_url =
+            merge_search_pagination_url(&current_url, &next_url).map_err(error_response)?;
     }
 
     Ok(Json(TradingViewSearchResponse {
@@ -590,7 +591,12 @@ fn imported_strategy_from_summary(
 }
 
 fn normalize_script_type(raw: Option<&str>) -> &'static str {
-    match raw.unwrap_or("strategy").trim().to_ascii_lowercase().as_str() {
+    match raw
+        .unwrap_or("strategy")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "indicator" | "indicators" => "indicator",
         "library" | "libraries" => "library",
         "all" => "all",
@@ -608,7 +614,12 @@ fn tradingview_script_type_param(script_type: &str) -> Option<&'static str> {
 }
 
 fn normalize_search_sort(raw: Option<&str>) -> &'static str {
-    match raw.unwrap_or("default").trim().to_ascii_lowercase().as_str() {
+    match raw
+        .unwrap_or("default")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "recent" => "recent",
         _ => "default",
     }
@@ -1113,7 +1124,9 @@ async fn cache_tradingview_preview(
     let temp_cache_path = cache_dir.join(format!("{key}.{}.tmp", Uuid::new_v4()));
     tokio::fs::write(&temp_cache_path, &payload)
         .await
-        .map_err(|e| ApiError::internal(format!("Failed to stage TradingView preview image: {e}")))?;
+        .map_err(|e| {
+            ApiError::internal(format!("Failed to stage TradingView preview image: {e}"))
+        })?;
 
     if let Err(error) = tokio::fs::rename(&temp_cache_path, &cache_path).await {
         if error.kind() != ErrorKind::AlreadyExists {
@@ -1226,10 +1239,14 @@ async fn fetch_comments_page(
         .header("Referer", detail_url)
         .send()
         .await
-        .map_err(|e| ApiError::execution_error(format!("TradingView comments request failed: {e}")))?;
+        .map_err(|e| {
+            ApiError::execution_error(format!("TradingView comments request failed: {e}"))
+        })?;
     let status = response.status();
     let text = response.text().await.map_err(|e| {
-        ApiError::execution_error(format!("Failed to read TradingView comments response body: {e}"))
+        ApiError::execution_error(format!(
+            "Failed to read TradingView comments response body: {e}"
+        ))
     })?;
 
     if !status.is_success() {

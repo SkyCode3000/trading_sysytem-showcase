@@ -902,13 +902,7 @@ async fn submit_pending_paper_order(
     if pending_order.qty <= 0.0 {
         return None;
     }
-    let mut account_currency = "USDT".to_string();
     if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
-        if let Some(currency) = meta.currency.as_ref() {
-            if !currency.trim().is_empty() {
-                account_currency = currency.clone();
-            }
-        }
         let rules = SymbolRules {
             mintick: meta.mintick,
             min_qty: meta.min_qty,
@@ -919,6 +913,7 @@ async fn submit_pending_paper_order(
         let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
     };
     let account_id = user_id.to_string();
+    let account_currency = state.resolve_account_currency(&account_id, symbol).await;
     let _ = state
         .paper_trade()
         .ensure_account(&account_id, &account_currency)
@@ -1041,13 +1036,7 @@ async fn execute_paper_trade(
     if qty <= 0.0 {
         return None;
     }
-    let mut account_currency = "USDT".to_string();
     if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
-        if let Some(currency) = meta.currency.as_ref() {
-            if !currency.trim().is_empty() {
-                account_currency = currency.clone();
-            }
-        }
         let rules = SymbolRules {
             mintick: meta.mintick,
             min_qty: meta.min_qty,
@@ -1057,11 +1046,12 @@ async fn execute_paper_trade(
         };
         let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
     };
+    let account_id = user_id.to_string();
+    let account_currency = state.resolve_account_currency(&account_id, symbol).await;
     let _ = state
         .paper_trade()
-        .ensure_account(&user_id.to_string(), &account_currency)
+        .ensure_account(&account_id, &account_currency)
         .await;
-    let account_id = user_id.to_string();
     state.paper_trade().set_last_price(symbol, price).await;
     let qty = state
         .paper_trade()
@@ -1483,14 +1473,9 @@ async fn close_bot_position_runtime(
     }
 
     let account_id = owner_id.to_string();
-    let mut account_currency = "USDT".to_string();
-    if let Ok(meta) = state.data_provider().get_symbol_metadata(&bot.symbol).await {
-        if let Some(currency) = meta.currency.as_ref() {
-            if !currency.trim().is_empty() {
-                account_currency = currency.clone();
-            }
-        }
-    }
+    let account_currency = state
+        .resolve_account_currency(&account_id, &bot.symbol)
+        .await;
     let _ = state
         .paper_trade()
         .ensure_account(&account_id, &account_currency)

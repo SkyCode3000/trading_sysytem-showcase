@@ -24,10 +24,10 @@ type HeaderProps = {
 }
 
 const WORKSPACE_TABS = [
+  { id: 'library', label: 'Library', icon: Globe2 },
+  { id: 'imports', label: 'Imports', icon: FolderDown },
   { id: 'editor', label: 'Studio', icon: Code2 },
   { id: 'optimizer', label: 'Lab', icon: Gauge },
-  { id: 'library', label: 'TV Library', icon: Globe2 },
-  { id: 'imports', label: 'Imports', icon: FolderDown },
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
 
