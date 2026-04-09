@@ -33,6 +33,7 @@ mod sandbox;
 mod strategy;
 mod telegram;
 mod tradingview;
+mod tradingview_run;
 mod ws;
 mod ws_gateway;
 
@@ -62,4 +63,5 @@ pub use sandbox::*;
 pub use strategy::*;
 pub use telegram::*;
 pub use tradingview::*;
+pub use tradingview_run::*;
 pub use ws_gateway::*;

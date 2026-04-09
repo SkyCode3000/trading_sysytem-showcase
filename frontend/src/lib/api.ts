@@ -991,8 +991,141 @@ export interface TradingViewImportResponse {
   queued_compile: boolean
 }
 
+export interface TradingViewCollectorConfig {
+  include_strategies: boolean
+  include_indicators: boolean
+  include_recent_sort: boolean
+  include_default_sort: boolean
+  pages_per_feed: number
+  continuous: boolean
+  request_delay_ms: number
+  cycle_delay_ms: number
+}
+
+export interface TradingViewCollectorLogEntry {
+  timestamp: number
+  level: string
+  message: string
+}
+
+export interface TradingViewRunArtifact {
+  kind: string
+  file_name: string
+  path: string
+  download_url: string
+  content_type: string
+  size_bytes: number
+}
+
+export interface TradingViewRunLogEntry {
+  timestamp: number
+  level: string
+  message: string
+}
+
+export interface TradingViewRunSnapshot {
+  session_id: string
+  status: 'idle' | 'running' | 'stopping' | 'stopped' | 'completed' | 'failed' | string
+  stop_requested: boolean
+  strategy_id?: string | null
+  strategy_name?: string | null
+  strategy_kind?: string | null
+  symbol: string
+  timeframe: string
+  stage: string
+  require_auth: boolean
+  allow_login: boolean
+  headless: boolean
+  output_dir?: string | null
+  report_path?: string | null
+  logs_csv_path?: string | null
+  trades_xlsx_path?: string | null
+  screenshot_path?: string | null
+  artifacts: TradingViewRunArtifact[]
+  started_at?: number | null
+  updated_at: number
+  finished_at?: number | null
+  exit_code?: number | null
+  last_error?: string | null
+  recent_logs: TradingViewRunLogEntry[]
+}
+
+export interface TradingViewRunStatusResponse {
+  snapshot: TradingViewRunSnapshot
+}
+
+export interface TradingViewCollectorSnapshot {
+  session_id: string
+  status: 'idle' | 'running' | 'stopping' | 'stopped' | 'completed' | 'failed' | string
+  stop_requested: boolean
+  config: TradingViewCollectorConfig
+  cycle_index: number
+  feeds_started: number
+  feeds_completed: number
+  pages_scanned: number
+  results_seen: number
+  imported_count: number
+  updated_count: number
+  queued_compile_count: number
+  skipped_existing_count: number
+  duplicate_count: number
+  ignored_count: number
+  failed_import_count: number
+  current_phase: string
+  current_script_type?: string | null
+  current_sort?: string | null
+  current_page?: number | null
+  current_url?: string | null
+  current_item_name?: string | null
+  current_item_kind?: string | null
+  started_at?: number | null
+  updated_at: number
+  finished_at?: number | null
+  last_error?: string | null
+  recent_logs: TradingViewCollectorLogEntry[]
+}
+
+export interface TradingViewCollectorStatusResponse {
+  snapshot: TradingViewCollectorSnapshot
+}
+
+export interface TradingViewImportUpsertEvent {
+  item: TradingViewImportedStrategy
+  queued_compile: boolean
+  outcome: 'created' | 'updated' | 'unchanged' | string
+}
+
+export interface TradingViewIgnoredAttempt {
+  provider: string
+  external_id: string
+  remote_name: string
+  detail_url: string
+  script_type?: string | null
+  author_username?: string | null
+  status_code?: number | null
+  reason: string
+  last_session_id?: string | null
+  last_cycle_index?: number | null
+  last_feed_script_type?: string | null
+  last_sort?: string | null
+  last_page?: number | null
+  occurrence_count: number
+  first_seen_at: number
+  last_seen_at: number
+  created_at: number
+  updated_at: number
+}
+
+export interface TradingViewIgnoredAttemptUpsertEvent {
+  item: TradingViewIgnoredAttempt
+}
+
 export interface TradingViewImportsResponse {
   items: TradingViewImportedStrategy[]
+}
+
+export interface TradingViewIgnoredAttemptsResponse {
+  items: TradingViewIgnoredAttempt[]
 }
 
 export interface TradingViewRecheckImportsResponse {
@@ -1418,6 +1551,47 @@ export const api = {
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
     const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    return res.data
+  },
+
+  async tradingviewListIgnoredAttempts(): Promise<TradingViewIgnoredAttemptsResponse> {
+    const res = await client.get<TradingViewIgnoredAttemptsResponse>('/v1/tradingview/ignored')
+    return res.data
+  },
+
+  async tradingviewCollectorStatus(): Promise<TradingViewCollectorStatusResponse> {
+    const res = await client.get<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/status')
+    return res.data
+  },
+
+  async tradingviewRunStatus(): Promise<TradingViewRunStatusResponse> {
+    const res = await client.get<TradingViewRunStatusResponse>('/v1/tradingview/run/status')
+    return res.data
+  },
+
+  async tradingviewStartRun(request: {
+    strategy_id: string
+    symbol?: string
+    timeframe?: string
+    allow_login?: boolean
+    require_auth?: boolean
+  }): Promise<TradingViewRunStatusResponse> {
+    const res = await client.post<TradingViewRunStatusResponse>('/v1/tradingview/run/start', request)
+    return res.data
+  },
+
+  async tradingviewStopRun(): Promise<TradingViewRunStatusResponse> {
+    const res = await client.post<TradingViewRunStatusResponse>('/v1/tradingview/run/stop')
+    return res.data
+  },
+
+  async tradingviewStartCollector(request: Partial<TradingViewCollectorConfig> = {}): Promise<TradingViewCollectorStatusResponse> {
+    const res = await client.post<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/start', request)
+    return res.data
+  },
+
+  async tradingviewStopCollector(): Promise<TradingViewCollectorStatusResponse> {
+    const res = await client.post<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/stop')
     return res.data
   },
 

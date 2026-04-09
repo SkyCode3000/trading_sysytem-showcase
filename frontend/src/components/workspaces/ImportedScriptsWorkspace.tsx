@@ -1,21 +1,36 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
   FolderDown,
+  Play,
   RefreshCw,
+  Square,
   Wrench,
 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import {
+  API_BASE_URL,
   api,
   type StrategyCompileStatus,
   type StrategyResponse,
+  type TradingViewCollectorSnapshot,
+  type TradingViewIgnoredAttempt,
   type TradingViewImportedStrategy,
+  type TradingViewRunSnapshot,
 } from '../../lib/api'
 import { toStrategyListItems, upsertCachedStrategy } from '../../lib/strategyCatalog'
 import { useAppStore } from '../../store/appStore'
+import { useAppEventsStore } from '../../store/appEventsStore'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Select from '../ui/Select'
@@ -26,6 +41,16 @@ type ImportedScriptsWorkspaceProps = {
 }
 
 type HealthFilter = 'all' | 'needs-debug' | 'healthy' | 'pending'
+type CorpusView = 'imported' | 'ignored' | 'all'
+type CollectorScope = 'both' | 'strategies' | 'indicators'
+type CollectorSortMode = 'both' | 'recent' | 'default'
+type CollectorRunMode = 'continuous' | 'single'
+type VisibleCorpusRow =
+  | { kind: 'imported'; key: string; sortTime: number; item: TradingViewImportedStrategy }
+  | { kind: 'ignored'; key: string; sortTime: number; item: TradingViewIgnoredAttempt }
+
+const IMPORT_ROW_HEIGHT = 92
+const VIRTUAL_OVERSCAN = 8
 
 const formatCount = (value?: number | null) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '0'
@@ -50,6 +75,20 @@ const formatStageLabel = (value?: string | null) => {
   return value.replace(/_/g, ' ')
 }
 
+const formatCollectorMode = (value: boolean) => (value ? 'continuous' : 'single sweep')
+
+const formatCollectorScope = (snapshot: TradingViewCollectorSnapshot) => {
+  if (snapshot.config.include_strategies && snapshot.config.include_indicators) return 'strategies + indicators'
+  if (snapshot.config.include_indicators) return 'indicators only'
+  return 'strategies only'
+}
+
+const formatCollectorSort = (snapshot: TradingViewCollectorSnapshot) => {
+  if (snapshot.config.include_recent_sort && snapshot.config.include_default_sort) return 'recent + default'
+  if (snapshot.config.include_recent_sort) return 'recent only'
+  return 'default only'
+}
+
 const isHealthy = (item: TradingViewImportedStrategy) =>
   item.engine_last_status === 'completed' && !item.engine_debug_required
 
@@ -57,6 +96,12 @@ const isPending = (item: TradingViewImportedStrategy) =>
   !item.engine_last_status || (!item.engine_debug_required && item.engine_last_status !== 'completed')
 
 const isActiveCompileStatus = (value?: string | null) => value === 'queued' || value === 'running'
+
+const isCollectorActive = (snapshot: TradingViewCollectorSnapshot | null) =>
+  snapshot?.status === 'running' || snapshot?.status === 'stopping'
+
+const isTradingViewRunActive = (snapshot: TradingViewRunSnapshot | null) =>
+  snapshot?.status === 'running' || snapshot?.status === 'stopping'
 
 const getHealthFilterMatch = (item: TradingViewImportedStrategy, filter: HealthFilter) => {
   if (filter === 'all') return true
@@ -87,6 +132,88 @@ const statusBadge = (item: TradingViewImportedStrategy) => {
     className:
       'border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]',
     icon: AlertTriangle,
+  }
+}
+
+const collectorBadge = (snapshot: TradingViewCollectorSnapshot | null) => {
+  switch (snapshot?.status) {
+    case 'running':
+      return {
+        label: 'Running',
+        className:
+          'border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]',
+      }
+    case 'stopping':
+      return {
+        label: 'Stopping',
+        className:
+          'border-[hsl(var(--tv-amber)/0.3)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]',
+      }
+    case 'failed':
+      return {
+        label: 'Failed',
+        className:
+          'border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] text-destructive',
+      }
+    case 'completed':
+      return {
+        label: 'Completed',
+        className:
+          'border-[hsl(var(--tv-green)/0.26)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]',
+      }
+    case 'stopped':
+      return {
+        label: 'Stopped',
+        className:
+          'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
+      }
+    default:
+      return {
+        label: 'Idle',
+        className:
+          'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
+      }
+  }
+}
+
+const tradingViewRunBadge = (snapshot: TradingViewRunSnapshot | null) => {
+  switch (snapshot?.status) {
+    case 'running':
+      return {
+        label: 'Running',
+        className:
+          'border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]',
+      }
+    case 'stopping':
+      return {
+        label: 'Stopping',
+        className:
+          'border-[hsl(var(--tv-amber)/0.3)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]',
+      }
+    case 'failed':
+      return {
+        label: 'Failed',
+        className:
+          'border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] text-destructive',
+      }
+    case 'completed':
+      return {
+        label: 'Completed',
+        className:
+          'border-[hsl(var(--tv-green)/0.26)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]',
+      }
+    case 'stopped':
+      return {
+        label: 'Stopped',
+        className:
+          'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
+      }
+    default:
+      return {
+        label: 'Idle',
+        className:
+          'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
+      }
   }
 }
 
@@ -124,6 +251,54 @@ const toSavedStrategy = (strategy: StrategyResponse) => ({
   updatedAt: strategy.updated_at,
 })
 
+const mergeCompileStatusIntoImport = (
+  item: TradingViewImportedStrategy,
+  status: StrategyCompileStatus,
+): TradingViewImportedStrategy => {
+  if (item.strategy_id !== status.strategy_id) return item
+  const failed = status.status === 'failed'
+  return {
+    ...item,
+    engine_last_status: status.status,
+    engine_last_stage: status.stage,
+    engine_last_message: status.message ?? item.engine_last_message,
+    engine_last_error: failed ? status.error ?? status.message ?? null : null,
+    engine_last_failure_at: failed ? status.updated_at : null,
+    engine_debug_required: failed,
+  }
+}
+
+const upsertImportedStrategy = (
+  current: TradingViewImportedStrategy[],
+  incoming: TradingViewImportedStrategy,
+) => {
+  const index = current.findIndex((item) => item.strategy_id === incoming.strategy_id)
+  if (index === -1) {
+    return [incoming, ...current]
+  }
+  const next = [...current]
+  next[index] = incoming
+  return next
+}
+
+const upsertIgnoredAttempt = (
+  current: TradingViewIgnoredAttempt[],
+  incoming: TradingViewIgnoredAttempt,
+) => {
+  const index = current.findIndex((item) => item.external_id === incoming.external_id)
+  if (index === -1) {
+    return [incoming, ...current]
+  }
+  const next = [...current]
+  next[index] = incoming
+  return next
+}
+
+const compareIgnoredAttempts = (
+  left: TradingViewIgnoredAttempt,
+  right: TradingViewIgnoredAttempt,
+) => right.last_seen_at - left.last_seen_at
+
 function CompactStat({
   label,
   value,
@@ -150,6 +325,30 @@ function CompactStat({
   )
 }
 
+function DetailCard({
+  label,
+  value,
+  subtle,
+}: {
+  label: string
+  value: string
+  subtle?: boolean
+}) {
+  return (
+    <div className="rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2.5">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={`mt-1 text-sm ${subtle ? 'text-muted-foreground' : 'text-foreground'}`}
+        title={value}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
 export default function ImportedScriptsWorkspace({
   onOpenStudio,
   onOpenLibrary,
@@ -163,28 +362,68 @@ export default function ImportedScriptsWorkspace({
     }),
     shallow,
   )
+  const {
+    lastStrategyCompileUpdate,
+    tradingviewCollectorUpdate,
+    tradingviewRunUpdate,
+    lastTradingViewImportUpsert,
+    lastTradingViewIgnoredAttemptUpsert,
+  } =
+    useAppEventsStore(
+    (state) => ({
+      lastStrategyCompileUpdate: state.lastStrategyCompileUpdate,
+      tradingviewCollectorUpdate: state.lastTradingViewCollectorUpdate,
+      tradingviewRunUpdate: state.lastTradingViewRunUpdate,
+      lastTradingViewImportUpsert: state.lastTradingViewImportUpsert,
+      lastTradingViewIgnoredAttemptUpsert: state.lastTradingViewIgnoredAttemptUpsert,
+    }),
+    shallow,
+  )
 
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
+  const [ignoredAttempts, setIgnoredAttempts] = useState<TradingViewIgnoredAttempt[]>([])
+  const [collectorSnapshot, setCollectorSnapshot] = useState<TradingViewCollectorSnapshot | null>(
+    null,
+  )
+  const [runSnapshot, setRunSnapshot] = useState<TradingViewRunSnapshot | null>(null)
   const [loading, setLoading] = useState(false)
+  const [collectorLoading, setCollectorLoading] = useState(false)
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [queueingIds, setQueueingIds] = useState<Record<string, boolean>>({})
   const [batchQueueingScope, setBatchQueueingScope] = useState<'incorrect' | 'all' | null>(null)
+  const [collectorSubmitting, setCollectorSubmitting] = useState<'start' | 'stop' | null>(null)
+  const [runSubmittingId, setRunSubmittingId] = useState<string | null>(null)
+  const [runStopping, setRunStopping] = useState(false)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [corpusView, setCorpusView] = useState<CorpusView>('imported')
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
+  const [collectorScope, setCollectorScope] = useState<CollectorScope>('both')
+  const [collectorSortMode, setCollectorSortMode] = useState<CollectorSortMode>('both')
+  const [collectorRunMode, setCollectorRunMode] = useState<CollectorRunMode>('continuous')
+  const [pagesPerFeed, setPagesPerFeed] = useState('10')
+  const [runSymbol, setRunSymbol] = useState('BINANCE:SOLUSDT')
+  const [runTimeframe, setRunTimeframe] = useState('1m')
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(600)
+  const listViewportRef = useRef<HTMLDivElement | null>(null)
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
 
-  const refreshImports = useCallback(async (options?: { silent?: boolean }) => {
+  const refreshCorpus = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setLoading(true)
     }
     setWorkspaceError(null)
     try {
-      const response = await api.tradingviewListImports()
-      setImports(response.items)
+      const [importsResponse, ignoredResponse] = await Promise.all([
+        api.tradingviewListImports(),
+        api.tradingviewListIgnoredAttempts(),
+      ])
+      setImports(importsResponse.items)
+      setIgnoredAttempts(ignoredResponse.items)
     } catch (error) {
       setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to load imported scripts.',
+        error instanceof Error ? error.message : 'Failed to load script corpus.',
       )
     } finally {
       if (!options?.silent) {
@@ -193,27 +432,169 @@ export default function ImportedScriptsWorkspace({
     }
   }, [])
 
+  const refreshCollectorStatus = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setCollectorLoading(true)
+    }
+    try {
+      const response = await api.tradingviewCollectorStatus()
+      setCollectorSnapshot(response.snapshot)
+    } catch (error) {
+      if (!options?.silent) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to load collector status.',
+        )
+      }
+    } finally {
+      if (!options?.silent) {
+        setCollectorLoading(false)
+      }
+    }
+  }, [])
+
+  const refreshRunStatus = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setCollectorLoading(true)
+    }
+    try {
+      const response = await api.tradingviewRunStatus()
+      setRunSnapshot(response.snapshot)
+    } catch (error) {
+      if (!options?.silent) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to load TradingView run status.',
+        )
+      }
+    } finally {
+      if (!options?.silent) {
+        setCollectorLoading(false)
+      }
+    }
+  }, [])
+
+  const refreshWorkspace = useCallback(async () => {
+    setLoading(true)
+    setCollectorLoading(true)
+    setWorkspaceError(null)
+    try {
+      const [importsResponse, ignoredResponse, collectorResponse, runResponse] = await Promise.all([
+        api.tradingviewListImports(),
+        api.tradingviewListIgnoredAttempts(),
+        api.tradingviewCollectorStatus(),
+        api.tradingviewRunStatus(),
+      ])
+      setImports(importsResponse.items)
+      setIgnoredAttempts(ignoredResponse.items)
+      setCollectorSnapshot(collectorResponse.snapshot)
+      setRunSnapshot(runResponse.snapshot)
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to load imported scripts.',
+      )
+    } finally {
+      setLoading(false)
+      setCollectorLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
-    void refreshImports()
-  }, [refreshImports])
+    void refreshWorkspace()
+  }, [refreshWorkspace])
+
+  useEffect(() => {
+    if (!tradingviewCollectorUpdate) return
+    setCollectorSnapshot(tradingviewCollectorUpdate)
+  }, [tradingviewCollectorUpdate])
+
+  useEffect(() => {
+    if (!tradingviewRunUpdate) return
+    setRunSnapshot(tradingviewRunUpdate)
+  }, [tradingviewRunUpdate])
+
+  useEffect(() => {
+    if (!lastStrategyCompileUpdate) return
+    setImports((current) =>
+      current.map((item) => mergeCompileStatusIntoImport(item, lastStrategyCompileUpdate)),
+    )
+  }, [lastStrategyCompileUpdate])
+
+  useEffect(() => {
+    if (!lastTradingViewImportUpsert) return
+    setImports((current) => upsertImportedStrategy(current, lastTradingViewImportUpsert.item))
+  }, [lastTradingViewImportUpsert])
+
+  useEffect(() => {
+    if (!lastTradingViewIgnoredAttemptUpsert) return
+    setIgnoredAttempts((current) => upsertIgnoredAttempt(current, lastTradingViewIgnoredAttemptUpsert.item))
+  }, [lastTradingViewIgnoredAttemptUpsert])
 
   const hasActiveCompiles = useMemo(
     () => imports.some((item) => isActiveCompileStatus(item.engine_last_status)),
     [imports],
   )
+  const collectorActive = isCollectorActive(collectorSnapshot)
+  const tradingViewRunActive = isTradingViewRunActive(runSnapshot)
 
   useEffect(() => {
-    if (!hasActiveCompiles) return
+    if (!hasActiveCompiles && !collectorActive) return
     const timer = window.setInterval(() => {
-      void refreshImports({ silent: true })
+      void refreshCorpus({ silent: true })
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [collectorActive, hasActiveCompiles, refreshCorpus])
+
+  useEffect(() => {
+    if (!collectorActive) return
+    const timer = window.setInterval(() => {
+      void refreshCollectorStatus({ silent: true })
     }, 2000)
     return () => window.clearInterval(timer)
-  }, [hasActiveCompiles, refreshImports])
+  }, [collectorActive, refreshCollectorStatus])
+
+  useEffect(() => {
+    if (!tradingViewRunActive) return
+    const timer = window.setInterval(() => {
+      void refreshRunStatus({ silent: true })
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [refreshRunStatus, tradingViewRunActive])
+
+  useEffect(() => {
+    const viewport = listViewportRef.current
+    if (!viewport) return
+
+    const updateMetrics = () => {
+      setScrollTop(viewport.scrollTop)
+      setViewportHeight(viewport.clientHeight)
+    }
+
+    updateMetrics()
+    const handleScroll = () => setScrollTop(viewport.scrollTop)
+    viewport.addEventListener('scroll', handleScroll, { passive: true })
+    const observer = new ResizeObserver(updateMetrics)
+    observer.observe(viewport)
+
+    return () => {
+      viewport.removeEventListener('scroll', handleScroll)
+      observer.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    const viewport = listViewportRef.current
+    if (!viewport) return
+    viewport.scrollTop = 0
+    setScrollTop(0)
+  }, [corpusView, deferredQuery, healthFilter])
 
   const sortedImports = useMemo(() => [...imports].sort(compareImports), [imports])
+  const sortedIgnoredAttempts = useMemo(
+    () => [...ignoredAttempts].sort(compareIgnoredAttempts),
+    [ignoredAttempts],
+  )
 
-  const visibleImports = useMemo(() => {
-    return sortedImports.filter((item) => {
+  const visibleRows = useMemo<VisibleCorpusRow[]>(() => {
+    const importMatchesQuery = (item: TradingViewImportedStrategy) => {
       if (!getHealthFilterMatch(item, healthFilter)) return false
       if (!deferredQuery) return true
       const haystack = [
@@ -224,12 +605,95 @@ export default function ImportedScriptsWorkspace({
         item.engine_last_message ?? '',
         item.engine_last_error ?? '',
         item.engine_last_stage ?? '',
+        item.strategy_kind,
       ]
         .join(' ')
         .toLowerCase()
       return haystack.includes(deferredQuery)
-    })
-  }, [deferredQuery, healthFilter, sortedImports])
+    }
+
+    const ignoredMatchesQuery = (item: TradingViewIgnoredAttempt) => {
+      if (!deferredQuery) return true
+      const haystack = [
+        item.remote_name,
+        item.author_username ?? '',
+        item.reason,
+        item.script_type ?? '',
+        item.last_feed_script_type ?? '',
+        item.last_sort ?? '',
+        item.detail_url,
+      ]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(deferredQuery)
+    }
+
+    if (corpusView === 'imported') {
+      return sortedImports
+        .filter(importMatchesQuery)
+        .map((item) => ({
+          kind: 'imported' as const,
+          key: `import:${item.strategy_id}`,
+          sortTime:
+            item.engine_last_failure_at ??
+            item.metadata_updated_at ??
+            item.source_updated_at ??
+            item.source_created_at ??
+            0,
+          item,
+        }))
+    }
+
+    if (corpusView === 'ignored') {
+      return sortedIgnoredAttempts
+        .filter(ignoredMatchesQuery)
+        .map((item) => ({
+          kind: 'ignored' as const,
+          key: `ignored:${item.external_id}`,
+          sortTime: item.last_seen_at,
+          item,
+        }))
+    }
+
+    const importRows = sortedImports
+      .filter((item) => {
+        if (!deferredQuery) return true
+        const haystack = [
+          item.remote_name,
+          item.strategy_name,
+          item.author_username ?? '',
+          item.description ?? '',
+          item.engine_last_message ?? '',
+          item.engine_last_error ?? '',
+          item.engine_last_stage ?? '',
+          item.strategy_kind,
+        ]
+          .join(' ')
+          .toLowerCase()
+        return haystack.includes(deferredQuery)
+      })
+      .map((item) => ({
+        kind: 'imported' as const,
+        key: `import:${item.strategy_id}`,
+        sortTime:
+          item.engine_last_failure_at ??
+          item.metadata_updated_at ??
+          item.source_updated_at ??
+          item.source_created_at ??
+          0,
+        item,
+      }))
+    const ignoredRows = sortedIgnoredAttempts
+      .filter(ignoredMatchesQuery)
+      .map((item) => ({
+        kind: 'ignored' as const,
+        key: `ignored:${item.external_id}`,
+        sortTime: item.last_seen_at,
+        item,
+      }))
+
+    return [...importRows, ...ignoredRows].sort((left, right) => right.sortTime - left.sortTime)
+  }, [corpusView, deferredQuery, healthFilter, sortedIgnoredAttempts, sortedImports])
 
   const importsStats = useMemo(() => {
     const total = imports.length
@@ -237,12 +701,29 @@ export default function ImportedScriptsWorkspace({
     const correct = imports.filter((item) => isHealthy(item)).length
     const pending = imports.filter((item) => isPending(item)).length
     const progress = total > 0 ? Math.round((correct / total) * 100) : 0
-    return { total, incorrect, correct, pending, progress }
-  }, [imports])
+    return { total, incorrect, correct, pending, progress, ignored: ignoredAttempts.length }
+  }, [ignoredAttempts.length, imports])
 
   const nextIssue = useMemo(
     () => sortedImports.find((item) => item.engine_debug_required || isPending(item)) ?? null,
     [sortedImports],
+  )
+
+  const startIndex = useMemo(
+    () => Math.max(0, Math.floor(scrollTop / IMPORT_ROW_HEIGHT) - VIRTUAL_OVERSCAN),
+    [scrollTop],
+  )
+  const endIndex = useMemo(() => {
+    const visibleCount = Math.ceil(viewportHeight / IMPORT_ROW_HEIGHT) + VIRTUAL_OVERSCAN * 2
+    return Math.min(visibleRows.length, startIndex + visibleCount)
+  }, [startIndex, viewportHeight, visibleRows.length])
+  const virtualItems = useMemo(
+    () =>
+      visibleRows.slice(startIndex, endIndex).map((row, offset) => ({
+        row,
+        top: (startIndex + offset) * IMPORT_ROW_HEIGHT,
+      })),
+    [endIndex, startIndex, visibleRows],
   )
 
   const openStrategyInStudio = useCallback(
@@ -265,7 +746,7 @@ export default function ImportedScriptsWorkspace({
         onOpenStudio?.()
       } catch (error) {
         setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to open imported strategy.',
+          error instanceof Error ? error.message : 'Failed to open imported script.',
         )
       } finally {
         setOpeningId((current) => (current === strategyId ? null : current))
@@ -274,43 +755,15 @@ export default function ImportedScriptsWorkspace({
     [onOpenStudio, setCode, setCurrentStrategy, setStrategies, strategies],
   )
 
-  const applyQueuedStatus = useCallback(
-    (strategyId: string, status: StrategyCompileStatus) => {
-      setImports((current) =>
-        current.map((item) =>
-          item.strategy_id === strategyId
-            ? {
-                ...item,
-                engine_last_status: status.status,
-                engine_last_stage: status.stage,
-                engine_last_message: status.message ?? item.engine_last_message,
-                engine_last_error: status.error ?? null,
-                engine_debug_required: false,
-              }
-            : item,
-        ),
-      )
-    },
-    [],
-  )
-
   const applyQueuedStatuses = useCallback((statuses: StrategyCompileStatus[]) => {
     if (statuses.length === 0) return
-    setImports((current) => {
-      const byId = new Map(statuses.map((status) => [status.strategy_id, status]))
-      return current.map((item) => {
+    const byId = new Map(statuses.map((status) => [status.strategy_id, status]))
+    setImports((current) =>
+      current.map((item) => {
         const status = byId.get(item.strategy_id)
-        if (!status) return item
-        return {
-          ...item,
-          engine_last_status: status.status,
-          engine_last_stage: status.stage,
-          engine_last_message: status.message ?? item.engine_last_message,
-          engine_last_error: status.error ?? null,
-          engine_debug_required: false,
-        }
-      })
-    })
+        return status ? mergeCompileStatusIntoImport(item, status) : item
+      }),
+    )
   }, [])
 
   const handleRecheck = useCallback(
@@ -319,11 +772,10 @@ export default function ImportedScriptsWorkspace({
       setWorkspaceError(null)
       try {
         const status = await api.queueStrategyCompile(strategyId)
-        applyQueuedStatus(strategyId, status)
-        void refreshImports({ silent: true })
+        applyQueuedStatuses([status])
       } catch (error) {
         setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to queue strategy recheck.',
+          error instanceof Error ? error.message : 'Failed to queue script recheck.',
         )
       } finally {
         setQueueingIds((current) => {
@@ -333,7 +785,7 @@ export default function ImportedScriptsWorkspace({
         })
       }
     },
-    [applyQueuedStatus, refreshImports],
+    [applyQueuedStatuses],
   )
 
   const handleBatchRecheck = useCallback(
@@ -343,7 +795,6 @@ export default function ImportedScriptsWorkspace({
       try {
         const response = await api.tradingviewRecheckImports({ scope, limit: 500 })
         applyQueuedStatuses(response.items)
-        void refreshImports({ silent: true })
       } catch (error) {
         setWorkspaceError(
           error instanceof Error ? error.message : 'Failed to queue import status refresh.',
@@ -352,13 +803,103 @@ export default function ImportedScriptsWorkspace({
         setBatchQueueingScope((current) => (current === scope ? null : current))
       }
     },
-    [applyQueuedStatuses, refreshImports],
+    [applyQueuedStatuses],
   )
+
+  const handleStartCollector = useCallback(async () => {
+    setCollectorSubmitting('start')
+    setWorkspaceError(null)
+    try {
+      const pages = Math.max(1, Math.min(50, Number.parseInt(pagesPerFeed, 10) || 10))
+      const response = await api.tradingviewStartCollector({
+        include_strategies: collectorScope !== 'indicators',
+        include_indicators: collectorScope !== 'strategies',
+        include_recent_sort: collectorSortMode !== 'default',
+        include_default_sort: collectorSortMode !== 'recent',
+        pages_per_feed: pages,
+        continuous: collectorRunMode === 'continuous',
+      })
+      setCollectorSnapshot(response.snapshot)
+      void refreshCorpus({ silent: true })
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to start TradingView collector.',
+      )
+    } finally {
+      setCollectorSubmitting((current) => (current === 'start' ? null : current))
+    }
+  }, [collectorRunMode, collectorScope, collectorSortMode, pagesPerFeed, refreshCorpus])
+
+  const handleStopCollector = useCallback(async () => {
+    setCollectorSubmitting('stop')
+    setWorkspaceError(null)
+    try {
+      const response = await api.tradingviewStopCollector()
+      setCollectorSnapshot(response.snapshot)
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to stop TradingView collector.',
+      )
+    } finally {
+      setCollectorSubmitting((current) => (current === 'stop' ? null : current))
+    }
+  }, [])
+
+  const handleStartTradingViewRun = useCallback(
+    async (strategyId: string) => {
+      setRunSubmittingId(strategyId)
+      setWorkspaceError(null)
+      try {
+        const response = await api.tradingviewStartRun({
+          strategy_id: strategyId,
+          symbol: runSymbol.trim() || 'BINANCE:SOLUSDT',
+          timeframe: runTimeframe.trim() || '1m',
+          require_auth: true,
+        })
+        setRunSnapshot(response.snapshot)
+      } catch (error) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to start original TradingView run.',
+        )
+      } finally {
+        setRunSubmittingId((current) => (current === strategyId ? null : current))
+      }
+    },
+    [runSymbol, runTimeframe],
+  )
+
+  const handleStopTradingViewRun = useCallback(async () => {
+    setRunStopping(true)
+    setWorkspaceError(null)
+    try {
+      const response = await api.tradingviewStopRun()
+      setRunSnapshot(response.snapshot)
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to stop original TradingView run.',
+      )
+    } finally {
+      setRunStopping(false)
+    }
+  }, [])
 
   const openNextIssue = useCallback(() => {
     if (!nextIssue) return
     void openStrategyInStudio(nextIssue.strategy_id)
   }, [nextIssue, openStrategyInStudio])
+
+  const collectorBadgeState = collectorBadge(collectorSnapshot)
+  const collectorLogs = collectorSnapshot?.recent_logs ?? []
+  const collectorCurrentAction =
+    collectorSnapshot?.current_item_name ||
+    collectorSnapshot?.last_error ||
+    'Collector is idle.'
+  const tradingViewRunBadgeState = tradingViewRunBadge(runSnapshot)
+  const tradingViewRunLogs = runSnapshot?.recent_logs ?? []
+  const tradingViewRunCurrentAction =
+    runSnapshot?.strategy_name ||
+    runSnapshot?.last_error ||
+    'Original TradingView run is idle.'
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
@@ -371,7 +912,7 @@ export default function ImportedScriptsWorkspace({
                   Imports Debug
                 </div>
                 <h2 className="mt-1.5 text-xl font-semibold text-foreground">
-                  Imported strategy registry
+                  Imported script corpus
                 </h2>
               </div>
 
@@ -379,11 +920,15 @@ export default function ImportedScriptsWorkspace({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => void refreshImports()}
-                  disabled={loading}
+                  onClick={() => void refreshWorkspace()}
+                  disabled={loading || collectorLoading}
                 >
-                  {loading ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                  Reload list
+                  {loading || collectorLoading ? (
+                    <RefreshCw size={14} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={14} />
+                  )}
+                  Reload
                 </Button>
                 <Button
                   variant="secondary"
@@ -427,26 +972,412 @@ export default function ImportedScriptsWorkspace({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <CompactStat label="Total" value={String(importsStats.total)} />
+              <CompactStat label="Imported" value={String(importsStats.total)} />
+              <CompactStat label="Ignored" value={String(importsStats.ignored)} />
               <CompactStat label="Correct" value={String(importsStats.correct)} tone="success" />
               <CompactStat label="Incorrect" value={String(importsStats.incorrect)} tone="danger" />
               <CompactStat label="Pending" value={String(importsStats.pending)} tone="warning" />
               <CompactStat label="Progress" value={`${importsStats.progress}%`} />
+            </div>
+
+            <div className="grid gap-4 xl:grid-cols-[1.25fr_0.95fr]">
+              <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${collectorBadgeState.className}`}
+                    >
+                      <Activity size={12} />
+                      {collectorBadgeState.label}
+                    </div>
+                    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                      Phase {formatStageLabel(collectorSnapshot?.current_phase ?? 'idle')}
+                    </div>
+                    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                      {collectorSnapshot
+                        ? formatCollectorScope(collectorSnapshot)
+                        : 'strategies + indicators'}
+                    </div>
+                    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                      {collectorSnapshot
+                        ? formatCollectorSort(collectorSnapshot)
+                        : 'recent + default'}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={collectorScope}
+                      onChange={(event) => setCollectorScope(event.target.value as CollectorScope)}
+                      className="min-w-[190px]"
+                    >
+                      <option value="both">Strategies + Indicators</option>
+                      <option value="strategies">Strategies only</option>
+                      <option value="indicators">Indicators only</option>
+                    </Select>
+                    <Select
+                      value={collectorSortMode}
+                      onChange={(event) =>
+                        setCollectorSortMode(event.target.value as CollectorSortMode)
+                      }
+                      className="min-w-[170px]"
+                    >
+                      <option value="both">Recent + Default</option>
+                      <option value="recent">Recent only</option>
+                      <option value="default">Default only</option>
+                    </Select>
+                    <Input
+                      value={pagesPerFeed}
+                      onChange={(event) => setPagesPerFeed(event.target.value)}
+                      type="number"
+                      min={1}
+                      max={50}
+                      size="sm"
+                      className="w-[120px]"
+                      placeholder="Pages/feed"
+                    />
+                    <Select
+                      value={collectorRunMode}
+                      onChange={(event) =>
+                        setCollectorRunMode(event.target.value as CollectorRunMode)
+                      }
+                      className="min-w-[150px]"
+                    >
+                      <option value="continuous">Continuous</option>
+                      <option value="single">Single sweep</option>
+                    </Select>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => void handleStartCollector()}
+                      disabled={collectorActive || collectorSubmitting !== null}
+                    >
+                      {collectorSubmitting === 'start' ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : (
+                        <Play size={14} />
+                      )}
+                      Start
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void handleStopCollector()}
+                      disabled={!collectorActive || collectorSubmitting !== null}
+                    >
+                      {collectorSubmitting === 'stop' ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : (
+                        <Square size={14} />
+                      )}
+                      Stop
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <DetailCard
+                    label="Current activity"
+                    value={collectorCurrentAction}
+                    subtle={!collectorSnapshot?.current_item_name}
+                  />
+                  <DetailCard
+                    label="Feed"
+                    value={
+                      collectorSnapshot
+                        ? `${collectorSnapshot.current_script_type ?? 'n/a'} | ${collectorSnapshot.current_sort ?? 'n/a'} | page ${collectorSnapshot.current_page ?? 0}`
+                        : 'n/a'
+                    }
+                    subtle={!collectorSnapshot}
+                  />
+                  <DetailCard
+                    label="Timing"
+                    value={
+                      collectorSnapshot
+                        ? `${formatCollectorMode(
+                            collectorSnapshot.config.continuous,
+                          )} | started ${formatDateTime(collectorSnapshot.started_at)}`
+                        : 'n/a'
+                    }
+                    subtle={!collectorSnapshot}
+                  />
+                  <DetailCard
+                    label="Last error"
+                    value={collectorSnapshot?.last_error ?? 'none'}
+                    subtle={!collectorSnapshot?.last_error}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <CompactStat label="Cycle" value={String(collectorSnapshot?.cycle_index ?? 0)} />
+                  <CompactStat label="Pages" value={String(collectorSnapshot?.pages_scanned ?? 0)} />
+                  <CompactStat label="Seen" value={formatCount(collectorSnapshot?.results_seen)} />
+                  <CompactStat
+                    label="Imported"
+                    value={String(collectorSnapshot?.imported_count ?? 0)}
+                    tone="success"
+                  />
+                  <CompactStat
+                    label="Updated"
+                    value={String(collectorSnapshot?.updated_count ?? 0)}
+                  />
+                  <CompactStat
+                    label="Queued"
+                    value={String(collectorSnapshot?.queued_compile_count ?? 0)}
+                    tone="warning"
+                  />
+                  <CompactStat
+                    label="Skipped"
+                    value={String(collectorSnapshot?.skipped_existing_count ?? 0)}
+                  />
+                  <CompactStat
+                    label="Duplicates"
+                    value={String(collectorSnapshot?.duplicate_count ?? 0)}
+                  />
+                  <CompactStat
+                    label="Ignored"
+                    value={String(collectorSnapshot?.ignored_count ?? 0)}
+                  />
+                  <CompactStat
+                    label="Failed"
+                    value={String(collectorSnapshot?.failed_import_count ?? 0)}
+                    tone="danger"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                    Live collector log
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {collectorSnapshot
+                      ? `${collectorSnapshot.config.pages_per_feed} pages/feed | ${collectorSnapshot.config.request_delay_ms}ms delay`
+                      : 'Waiting for the first run'}
+                  </div>
+                </div>
+                <div className="mt-3 h-[210px] overflow-auto rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)] px-3 py-2">
+                  {collectorLogs.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      Detailed collector progress will stream here once scanning starts.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {collectorLogs
+                        .slice()
+                        .reverse()
+                        .map((entry, index) => (
+                          <div
+                            key={`${entry.timestamp}-${index}`}
+                            className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-3 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-3 text-[11px]">
+                              <span
+                                className={
+                                  entry.level === 'error'
+                                    ? 'font-semibold text-destructive'
+                                    : entry.level === 'warning'
+                                      ? 'font-semibold text-[hsl(var(--tv-amber))]'
+                                      : 'font-semibold text-[hsl(var(--primary))]'
+                                }
+                              >
+                                {entry.level}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {formatDateTime(entry.timestamp)}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-sm text-foreground">{entry.message}</div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+              <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${tradingViewRunBadgeState.className}`}
+                    >
+                      <Activity size={12} />
+                      {tradingViewRunBadgeState.label}
+                    </div>
+                    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                      Stage {formatStageLabel(runSnapshot?.stage ?? 'idle')}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={runSymbol}
+                      onChange={(event) => setRunSymbol(event.target.value)}
+                      size="sm"
+                      className="w-[180px]"
+                      placeholder="BINANCE:SOLUSDT"
+                    />
+                    <Input
+                      value={runTimeframe}
+                      onChange={(event) => setRunTimeframe(event.target.value)}
+                      size="sm"
+                      className="w-[100px]"
+                      placeholder="1m"
+                    />
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void handleStopTradingViewRun()}
+                      disabled={!tradingViewRunActive || runStopping}
+                    >
+                      {runStopping ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : (
+                        <Square size={14} />
+                      )}
+                      Stop TV run
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <DetailCard
+                    label="Current strategy"
+                    value={tradingViewRunCurrentAction}
+                    subtle={!runSnapshot?.strategy_name}
+                  />
+                  <DetailCard
+                    label="Target"
+                    value={`${runSnapshot?.symbol ?? runSymbol} @ ${runSnapshot?.timeframe ?? runTimeframe}`}
+                    subtle={!runSnapshot}
+                  />
+                  <DetailCard
+                    label="Timing"
+                    value={
+                      runSnapshot
+                        ? `started ${formatDateTime(runSnapshot.started_at)} | finished ${formatDateTime(runSnapshot.finished_at)}`
+                        : 'n/a'
+                    }
+                    subtle={!runSnapshot}
+                  />
+                  <DetailCard
+                    label="Last error"
+                    value={runSnapshot?.last_error ?? 'none'}
+                    subtle={!runSnapshot?.last_error}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <CompactStat label="Logs" value={runSnapshot?.logs_csv_path ? 'ready' : 'pending'} />
+                  <CompactStat
+                    label="Trades"
+                    value={runSnapshot?.trades_xlsx_path ? 'ready' : 'pending'}
+                  />
+                  <CompactStat
+                    label="Chart"
+                    value={runSnapshot?.screenshot_path ? 'ready' : 'pending'}
+                  />
+                  <CompactStat
+                    label="Exit"
+                    value={
+                      typeof runSnapshot?.exit_code === 'number'
+                        ? String(runSnapshot.exit_code)
+                        : 'n/a'
+                    }
+                    tone={runSnapshot?.status === 'failed' ? 'danger' : 'default'}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {runSnapshot?.artifacts.map((artifact) => (
+                    <a
+                      key={artifact.kind}
+                      href={new URL(artifact.download_url, API_BASE_URL).toString()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
+                    >
+                      {artifact.kind}
+                      <ExternalLink size={12} />
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                    Live TV run log
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {runSnapshot?.output_dir ?? 'Waiting for the first original-TV run'}
+                  </div>
+                </div>
+                <div className="mt-3 h-[210px] overflow-auto rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)] px-3 py-2">
+                  {tradingViewRunLogs.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      Runner stdout and stderr will stream here during original-TV capture.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {tradingViewRunLogs
+                        .slice()
+                        .reverse()
+                        .map((entry, index) => (
+                          <div
+                            key={`${entry.timestamp}-${index}`}
+                            className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-3 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-3 text-[11px]">
+                              <span
+                                className={
+                                  entry.level === 'error'
+                                    ? 'font-semibold text-destructive'
+                                    : entry.level === 'warning'
+                                      ? 'font-semibold text-[hsl(var(--tv-amber))]'
+                                      : 'font-semibold text-[hsl(var(--primary))]'
+                                }
+                              >
+                                {entry.level}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {formatDateTime(entry.timestamp)}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-sm text-foreground">{entry.message}</div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
         <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
           <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),transparent)] px-4 py-3">
-            <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(240px,480px)_180px]">
+            <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(260px,520px)_190px_190px]">
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search by script, author, stage, error, engine message..."
               />
               <Select
+                value={corpusView}
+                onChange={(event) => setCorpusView(event.target.value as CorpusView)}
+              >
+                <option value="imported">Imported only</option>
+                <option value="ignored">Ignored by provider</option>
+                <option value="all">All corpus items</option>
+              </Select>
+              <Select
                 value={healthFilter}
                 onChange={(event) => setHealthFilter(event.target.value as HealthFilter)}
+                disabled={corpusView !== 'imported'}
               >
                 <option value="all">All states</option>
                 <option value="needs-debug">Incorrect only</option>
@@ -456,7 +1387,7 @@ export default function ImportedScriptsWorkspace({
             </div>
 
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs text-muted-foreground">
-              {visibleImports.length} shown
+              {visibleRows.length} shown
             </div>
           </div>
 
@@ -466,21 +1397,31 @@ export default function ImportedScriptsWorkspace({
             </div>
           ) : null}
 
-          <div className="flex-1 overflow-auto">
-            {visibleImports.length === 0 ? (
+          <div ref={listViewportRef} className="flex-1 overflow-auto">
+            {visibleRows.length === 0 ? (
               <div className="flex min-h-[260px] items-center justify-center px-6 text-center">
                 <div>
                   <div className="text-lg font-semibold text-foreground">
-                    No imported scripts match this view
+                    {collectorActive
+                      ? 'Collector is running and the corpus is still filling up'
+                      : corpusView === 'ignored'
+                        ? 'No ignored provider items match this view'
+                        : corpusView === 'all'
+                          ? 'No corpus items match this view'
+                          : 'No imported scripts match this view'}
                   </div>
                   <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                    Try another search or state filter, or import more public scripts from TV Library.
+                    {collectorActive
+                      ? 'New strategies, indicators, and provider-side skips will appear here while the collector is running.'
+                      : corpusView === 'ignored'
+                        ? 'This view shows TradingView items that were skipped because the provider returned an ignorable external response such as 404 or 410.'
+                        : 'Try another search or state filter, or start the TradingView collector to build a larger debug corpus.'}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="min-w-[1080px]">
-                <div className="sticky top-0 z-10 grid grid-cols-[150px_minmax(0,1.8fr)_minmax(0,1.4fr)_180px_230px] gap-3 border-b border-border/70 bg-[hsl(var(--surface)/0.96)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground backdrop-blur">
+              <div className="min-w-[1160px]">
+                <div className="sticky top-0 z-10 grid grid-cols-[132px_minmax(0,1.8fr)_minmax(0,1.4fr)_190px_232px] gap-3 border-b border-border/70 bg-[hsl(var(--surface)/0.96)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground backdrop-blur">
                   <div>Status</div>
                   <div>Script</div>
                   <div>Engine</div>
@@ -488,112 +1429,206 @@ export default function ImportedScriptsWorkspace({
                   <div className="text-right">Actions</div>
                 </div>
 
-                {visibleImports.map((item) => {
-                  const badge = statusBadge(item)
-                  const BadgeIcon = badge.icon
-                  const isOpening = openingId === item.strategy_id
-                  const isQueueing = Boolean(queueingIds[item.strategy_id])
-                  const engineSummary =
-                    (item.engine_debug_required ? item.engine_last_error : null) ||
-                    item.engine_last_message ||
-                    'No engine message recorded yet.'
-                  const engineDetail =
-                    item.engine_debug_required && item.engine_last_error && item.engine_last_message
-                      ? item.engine_last_message
-                      : `Stage ${formatStageLabel(item.engine_last_stage || item.engine_last_status)}`
+                <div
+                  className="relative"
+                  style={{ height: `${visibleRows.length * IMPORT_ROW_HEIGHT}px` }}
+                >
+                  {virtualItems.map(({ row, top }) => {
+                    if (row.kind === 'imported') {
+                      const item = row.item
+                      const badge = statusBadge(item)
+                      const BadgeIcon = badge.icon
+                      const isOpening = openingId === item.strategy_id
+                      const isQueueing = Boolean(queueingIds[item.strategy_id])
+                      const isStartingRun = runSubmittingId === item.strategy_id
+                      const isCurrentRunTarget =
+                        runSnapshot?.strategy_id === item.strategy_id && isTradingViewRunActive(runSnapshot)
+                      const engineSummary =
+                        (item.engine_debug_required ? item.engine_last_error : null) ||
+                        item.engine_last_message ||
+                        'No engine message recorded yet.'
+                      const engineDetail =
+                        item.engine_debug_required && item.engine_last_error && item.engine_last_message
+                          ? item.engine_last_message
+                          : `Stage ${formatStageLabel(item.engine_last_stage || item.engine_last_status)}`
 
-                  return (
-                    <article
-                      key={item.strategy_id}
-                      className={`grid grid-cols-[150px_minmax(0,1.8fr)_minmax(0,1.4fr)_180px_230px] gap-3 border-b border-border/60 px-4 py-2.5 text-sm ${
-                        item.engine_debug_required
-                          ? 'bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.05),transparent_55%)]'
-                          : ''
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badge.className}`}
-                        >
-                          <BadgeIcon size={12} />
-                          {badge.label}
-                        </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                          {formatStageLabel(item.engine_last_stage || item.engine_last_status)}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-foreground">{item.remote_name}</div>
-                        <div className="mt-1 truncate text-xs text-muted-foreground">
-                          {item.author_username || 'Unknown author'} • local v{item.strategy_version} • {item.strategy_kind}
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                          <span>{formatCount(item.likes_count)} likes</span>
-                          <span>{formatCount(item.comments_count)} comments</span>
-                          <span>{formatCount(item.views_count)} views</span>
-                          <span>{item.stored_comments_count} cached</span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0">
-                        <div
-                          className={`truncate text-xs font-medium ${
-                            item.engine_debug_required && item.engine_last_error
-                              ? 'text-destructive'
-                              : 'text-foreground'
+                      return (
+                        <article
+                          key={row.key}
+                          className={`absolute left-0 right-0 grid grid-cols-[132px_minmax(0,1.8fr)_minmax(0,1.4fr)_190px_232px] gap-3 border-b border-border/60 px-4 py-2 text-sm ${
+                            item.engine_debug_required
+                              ? 'bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.05),transparent_55%)]'
+                              : 'bg-transparent'
                           }`}
-                          title={engineSummary}
+                          style={{ top: `${top}px`, height: `${IMPORT_ROW_HEIGHT}px` }}
                         >
-                          {engineSummary}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground" title={engineDetail}>
-                          {engineDetail}
-                        </div>
-                      </div>
+                          <div className="min-w-0 overflow-hidden">
+                            <div
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badge.className}`}
+                            >
+                              <BadgeIcon size={12} />
+                              {badge.label}
+                            </div>
+                            <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                              {formatStageLabel(item.engine_last_stage || item.engine_last_status)}
+                            </div>
+                          </div>
 
-                      <div className="text-[11px] leading-5 text-muted-foreground">
-                        <div>Import: {formatDateTime(item.metadata_updated_at)}</div>
-                        <div>Source: {formatDateTime(item.source_updated_at || item.source_created_at)}</div>
-                        <div>Failure: {formatDateTime(item.engine_last_failure_at)}</div>
-                      </div>
+                          <div className="min-w-0 overflow-hidden">
+                            <div className="truncate font-medium text-foreground">{item.remote_name}</div>
+                            <div className="mt-1 truncate text-xs text-muted-foreground">
+                              {(item.author_username || 'Unknown author') +
+                                ' | local v' +
+                                item.strategy_version +
+                                ' | ' +
+                                item.strategy_kind}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                              <span>{formatCount(item.likes_count)} likes</span>
+                              <span>{formatCount(item.comments_count)} comments</span>
+                              <span>{formatCount(item.views_count)} views</span>
+                              <span>{item.stored_comments_count} cached</span>
+                            </div>
+                          </div>
 
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => void handleRecheck(item.strategy_id)}
-                          disabled={isQueueing}
-                        >
-                          {isQueueing ? (
-                            <RefreshCw size={12} className="animate-spin" />
-                          ) : (
-                            <RefreshCw size={12} />
-                          )}
-                          Recheck
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => void openStrategyInStudio(item.strategy_id)}
-                          disabled={isOpening}
-                        >
-                          {isOpening ? <RefreshCw size={12} className="animate-spin" /> : null}
-                          Open
-                        </Button>
-                        <a
-                          href={item.detail_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
-                        >
-                          Original
-                          <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    </article>
-                  )
-                })}
+                          <div className="min-w-0 overflow-hidden">
+                            <div
+                              className={`truncate text-xs font-medium ${
+                                item.engine_debug_required && item.engine_last_error
+                                  ? 'text-destructive'
+                                  : 'text-foreground'
+                              }`}
+                              title={engineSummary}
+                            >
+                              {engineSummary}
+                            </div>
+                            <div
+                              className="mt-1 truncate text-[11px] text-muted-foreground"
+                              title={engineDetail}
+                            >
+                              {engineDetail}
+                            </div>
+                          </div>
+
+                          <div className="text-[11px] leading-5 text-muted-foreground">
+                            <div>Import: {formatDateTime(item.metadata_updated_at)}</div>
+                            <div>Source: {formatDateTime(item.source_updated_at || item.source_created_at)}</div>
+                            <div>Failure: {formatDateTime(item.engine_last_failure_at)}</div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => void handleRecheck(item.strategy_id)}
+                              disabled={isQueueing}
+                            >
+                              {isQueueing ? (
+                                <RefreshCw size={12} className="animate-spin" />
+                              ) : (
+                                <RefreshCw size={12} />
+                              )}
+                              Recheck
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => void openStrategyInStudio(item.strategy_id)}
+                              disabled={isOpening}
+                            >
+                              {isOpening ? <RefreshCw size={12} className="animate-spin" /> : null}
+                              Open
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => void handleStartTradingViewRun(item.strategy_id)}
+                              disabled={isStartingRun || (tradingViewRunActive && !isCurrentRunTarget)}
+                            >
+                              {isStartingRun || isCurrentRunTarget ? (
+                                <RefreshCw size={12} className="animate-spin" />
+                              ) : (
+                                <Play size={12} />
+                              )}
+                              TV run
+                            </Button>
+                            <a
+                              href={item.detail_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
+                            >
+                              Original
+                              <ExternalLink size={12} />
+                            </a>
+                          </div>
+                        </article>
+                      )
+                    }
+
+                    const item = row.item
+                    return (
+                      <article
+                        key={row.key}
+                        className="absolute left-0 right-0 grid grid-cols-[132px_minmax(0,1.8fr)_minmax(0,1.4fr)_190px_232px] gap-3 border-b border-border/60 bg-[linear-gradient(90deg,hsl(var(--tv-amber)/0.06),transparent_55%)] px-4 py-2 text-sm"
+                        style={{ top: `${top}px`, height: `${IMPORT_ROW_HEIGHT}px` }}
+                      >
+                        <div className="min-w-0 overflow-hidden">
+                          <div className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.1)] px-2.5 py-1 text-[11px] font-medium text-[hsl(var(--tv-amber))]">
+                            <AlertTriangle size={12} />
+                            Ignored
+                          </div>
+                          <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                            {item.status_code ? `HTTP ${item.status_code}` : 'Provider skip'}
+                          </div>
+                        </div>
+
+                        <div className="min-w-0 overflow-hidden">
+                          <div className="truncate font-medium text-foreground">{item.remote_name}</div>
+                          <div className="mt-1 truncate text-xs text-muted-foreground">
+                            {(item.author_username || 'Unknown author') +
+                              ' | ' +
+                              (item.script_type || 'unknown') +
+                              ' | ignored x' +
+                              item.occurrence_count}
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                            <span>{item.last_feed_script_type || 'n/a'} feed</span>
+                            <span>{item.last_sort || 'n/a'} sort</span>
+                            <span>page {item.last_page ?? 0}</span>
+                          </div>
+                        </div>
+
+                        <div className="min-w-0 overflow-hidden">
+                          <div className="truncate text-xs font-medium text-[hsl(var(--tv-amber))]" title={item.reason}>
+                            {item.reason}
+                          </div>
+                          <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                            Session {item.last_session_id || 'n/a'} | cycle {item.last_cycle_index ?? 0}
+                          </div>
+                        </div>
+
+                        <div className="text-[11px] leading-5 text-muted-foreground">
+                          <div>First: {formatDateTime(item.first_seen_at)}</div>
+                          <div>Last: {formatDateTime(item.last_seen_at)}</div>
+                          <div>Updated: {formatDateTime(item.updated_at)}</div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <a
+                            href={item.detail_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
+                          >
+                            Original
+                            <ExternalLink size={12} />
+                          </a>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </div>

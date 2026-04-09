@@ -76,4 +76,22 @@ pub enum AppEventPayload {
     },
     #[serde(rename = "notification_created")]
     NotificationCreated { notification: UserNotification },
+    #[serde(rename = "tradingview_collector_update")]
+    TradingViewCollectorUpdate {
+        snapshot: crate::tradingview_collector::TradingViewCollectorSnapshot,
+    },
+    #[serde(rename = "tradingview_run_update")]
+    TradingViewRunUpdate {
+        snapshot: crate::tradingview_runner::TradingViewRunSnapshot,
+    },
+    #[serde(rename = "tradingview_import_upserted")]
+    TradingViewImportUpserted {
+        item: crate::handlers::TradingViewImportedStrategy,
+        queued_compile: bool,
+        outcome: String,
+    },
+    #[serde(rename = "tradingview_ignored_attempt_upserted")]
+    TradingViewIgnoredAttemptUpserted {
+        item: crate::handlers::TradingViewIgnoredAttempt,
+    },
 }

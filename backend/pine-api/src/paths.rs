@@ -27,3 +27,34 @@ pub fn strategy_artifacts_dir(strategy_id: Uuid, version: i32) -> PathBuf {
 pub fn tradingview_preview_cache_dir() -> PathBuf {
     server_data_dir().join("tradingview-previews")
 }
+
+pub fn repo_root_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(current) = std::env::current_dir() {
+        candidates.push(current);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.to_path_buf());
+        }
+    }
+
+    for mut current in candidates {
+        for _ in 0..8 {
+            if current.join("backend").is_dir()
+                && current.join("frontend").is_dir()
+                && current.join("tools").is_dir()
+            {
+                return Some(current);
+            }
+            if !current.pop() {
+                break;
+            }
+        }
+    }
+    None
+}
+
+pub fn tradingview_direct_runner_dir() -> Option<PathBuf> {
+    repo_root_dir().map(|root| root.join("tools").join("tradingview").join("tv-direct-runner"))
+}

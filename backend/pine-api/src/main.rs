@@ -36,6 +36,9 @@ mod runtime_provider;
 mod state;
 mod system_monitor;
 mod telegram_settings;
+mod tradingview_collector;
+mod tradingview_runner;
+mod windows_console;
 
 use config::{AppConfig, Environment};
 use logging::{init_logging, LogConfig};
@@ -116,6 +119,8 @@ async fn main() -> anyhow::Result<()> {
         CliAction::ExitFailure(code) => std::process::exit(code),
     }
 
+    windows_console::maybe_hide_console_window();
+
     // Load configuration
     let config = AppConfig::from_env();
 
@@ -136,6 +141,8 @@ async fn main() -> anyhow::Result<()> {
 
     // Create app state
     let state = AppState::new(&config).await?;
+    handlers::resume_interrupted_strategy_compiles(state.clone()).await;
+    handlers::resume_tradingview_collectors(state.clone()).await;
 
     // CORS configuration
     let cors = CorsLayer::new()
@@ -229,7 +236,27 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/v1/tradingview/search", post(handlers::tradingview_search))
         .route("/v1/tradingview/import", post(handlers::tradingview_import))
+        .route(
+            "/v1/tradingview/collector/status",
+            get(handlers::tradingview_collector_status),
+        )
+        .route(
+            "/v1/tradingview/collector/start",
+            post(handlers::tradingview_collector_start),
+        )
+        .route(
+            "/v1/tradingview/collector/stop",
+            post(handlers::tradingview_collector_stop),
+        )
+        .route("/v1/tradingview/run/status", get(handlers::tradingview_run_status))
+        .route("/v1/tradingview/run/start", post(handlers::tradingview_run_start))
+        .route("/v1/tradingview/run/stop", post(handlers::tradingview_run_stop))
+        .route(
+            "/v1/tradingview/run/artifacts/:kind",
+            get(handlers::download_tradingview_run_artifact),
+        )
         .route("/v1/tradingview/imports", get(handlers::list_tradingview_imports))
+        .route("/v1/tradingview/ignored", get(handlers::list_tradingview_ignored_attempts))
         .route(
             "/v1/tradingview/imports/recheck",
             post(handlers::recheck_tradingview_imports),

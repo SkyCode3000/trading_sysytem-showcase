@@ -12,4 +12,6 @@ pub mod strategy_engine_status_repo;
 pub mod strategy_repo;
 pub mod strategy_source_comment_repo;
 pub mod strategy_source_metadata_repo;
+pub mod tradingview_collector_repo;
+pub mod tradingview_ignored_attempt_repo;
 pub mod user_repo;

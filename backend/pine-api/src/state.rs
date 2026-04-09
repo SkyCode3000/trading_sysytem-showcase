@@ -46,8 +46,12 @@ use crate::repositories::strategy_engine_status_repo::StrategyEngineStatusReposi
 use crate::repositories::strategy_repo::StrategyRepository;
 use crate::repositories::strategy_source_comment_repo::StrategySourceCommentRepository;
 use crate::repositories::strategy_source_metadata_repo::StrategySourceMetadataRepository;
+use crate::repositories::tradingview_collector_repo::TradingViewCollectorRepository;
+use crate::repositories::tradingview_ignored_attempt_repo::TradingViewIgnoredAttemptRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::system_monitor::SystemMonitorService;
+use crate::tradingview_collector::TradingViewCollectorManager;
+use crate::tradingview_runner::TradingViewRunManager;
 
 /// Active realtime session state
 pub struct RealtimeSession {
@@ -188,6 +192,10 @@ struct AppStateInner {
     strategy_source_metadata_repo: StrategySourceMetadataRepository,
     /// Imported comments for external strategy sources
     strategy_source_comment_repo: StrategySourceCommentRepository,
+    /// Persistent TradingView collector snapshot storage
+    tradingview_collector_repo: TradingViewCollectorRepository,
+    /// Persistent list of provider-side ignored scripts encountered during collection
+    tradingview_ignored_attempt_repo: TradingViewIgnoredAttemptRepository,
     /// Optimizer parameter-grid preset repository
     optimizer_grid_preset_repo: OptimizerGridPresetRepository,
     /// Optimizer schedule repository
@@ -214,6 +222,10 @@ struct AppStateInner {
     compile_jobs: StrategyCompileJobs,
     /// Live system monitor sampler and broadcaster
     system_monitor: SystemMonitorService,
+    /// TradingView background collector runtime state
+    tradingview_collector: TradingViewCollectorManager,
+    /// TradingView original-run runtime state
+    tradingview_run: TradingViewRunManager,
 }
 
 impl AppState {
@@ -230,6 +242,8 @@ impl AppState {
         let strategy_engine_status_repo = StrategyEngineStatusRepository::new(pool.clone());
         let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
         let strategy_source_comment_repo = StrategySourceCommentRepository::new(pool.clone());
+        let tradingview_collector_repo = TradingViewCollectorRepository::new(pool.clone());
+        let tradingview_ignored_attempt_repo = TradingViewIgnoredAttemptRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
         let optimizer_repo = OptimizerRepository::new(pool.clone());
@@ -301,6 +315,8 @@ impl AppState {
                 strategy_engine_status_repo,
                 strategy_source_metadata_repo,
                 strategy_source_comment_repo,
+                tradingview_collector_repo,
+                tradingview_ignored_attempt_repo,
                 optimizer_grid_preset_repo,
                 optimizer_schedule_repo,
                 compiled_ir_repo,
@@ -314,6 +330,8 @@ impl AppState {
                 notification_service,
                 compile_jobs: StrategyCompileJobs::new(),
                 system_monitor,
+                tradingview_collector: TradingViewCollectorManager::new(),
+                tradingview_run: TradingViewRunManager::new(),
             }),
         };
 
@@ -649,6 +667,15 @@ impl AppState {
         &self.inner.strategy_source_comment_repo
     }
 
+    /// Persistent TradingView collector state repository
+    pub fn tradingview_collector_repo(&self) -> &TradingViewCollectorRepository {
+        &self.inner.tradingview_collector_repo
+    }
+
+    pub fn tradingview_ignored_attempt_repo(&self) -> &TradingViewIgnoredAttemptRepository {
+        &self.inner.tradingview_ignored_attempt_repo
+    }
+
     /// Optimizer preset repository
     pub fn optimizer_grid_preset_repo(&self) -> &OptimizerGridPresetRepository {
         &self.inner.optimizer_grid_preset_repo
@@ -731,6 +758,16 @@ impl AppState {
     /// Shared live system monitor service
     pub fn system_monitor(&self) -> &SystemMonitorService {
         &self.inner.system_monitor
+    }
+
+    /// TradingView background collector state manager
+    pub fn tradingview_collector(&self) -> &TradingViewCollectorManager {
+        &self.inner.tradingview_collector
+    }
+
+    /// TradingView original-run state manager
+    pub fn tradingview_run(&self) -> &TradingViewRunManager {
+        &self.inner.tradingview_run
     }
 
     /// Emit app event

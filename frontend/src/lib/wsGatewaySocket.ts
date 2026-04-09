@@ -6,6 +6,9 @@ import type {
   NotificationCreatedEvent,
   OptimizerUpdateEvent,
   StrategyCompileUpdateEvent,
+  TradingViewCollectorUpdateEvent,
+  TradingViewIgnoredAttemptUpsertedEvent,
+  TradingViewImportUpsertedEvent,
 } from './appEventsSocket'
 import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
 import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
@@ -508,6 +511,56 @@ export class WsGatewaySocketClient {
       const event: NotificationCreatedEvent = {
         type: 'notification_created',
         notification: payloadObj.notification as NotificationCreatedEvent['notification'],
+        ...meta,
+      }
+      this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (
+      envelope.type === 'tradingview_collector_update' &&
+      payloadObj &&
+      typeof payloadObj.snapshot === 'object' &&
+      payloadObj.snapshot !== null
+    ) {
+      const event: TradingViewCollectorUpdateEvent = {
+        type: 'tradingview_collector_update',
+        snapshot: payloadObj.snapshot as TradingViewCollectorUpdateEvent['snapshot'],
+        ...meta,
+      }
+      this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (
+      envelope.type === 'tradingview_import_upserted' &&
+      payloadObj &&
+      typeof payloadObj.item === 'object' &&
+      payloadObj.item !== null
+    ) {
+      const event: TradingViewImportUpsertedEvent = {
+        type: 'tradingview_import_upserted',
+        item: payloadObj.item as TradingViewImportUpsertedEvent['item'],
+        queued_compile: Boolean(payloadObj.queued_compile),
+        outcome:
+          typeof payloadObj.outcome === 'string'
+            ? payloadObj.outcome
+            : 'updated',
+        ...meta,
+      }
+      this.appEvents?.handlers.onEvent(event)
+      return
+    }
+
+    if (
+      envelope.type === 'tradingview_ignored_attempt_upserted' &&
+      payloadObj &&
+      typeof payloadObj.item === 'object' &&
+      payloadObj.item !== null
+    ) {
+      const event: TradingViewIgnoredAttemptUpsertedEvent = {
+        type: 'tradingview_ignored_attempt_upserted',
+        item: payloadObj.item as TradingViewIgnoredAttemptUpsertedEvent['item'],
         ...meta,
       }
       this.appEvents?.handlers.onEvent(event)

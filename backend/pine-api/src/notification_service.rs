@@ -130,6 +130,10 @@ impl NotificationService {
                 matches!(status.as_str(), "running" | "stopped" | "error")
             }
             AppEventPayload::NotificationCreated { .. } => false,
+            AppEventPayload::TradingViewCollectorUpdate { .. } => false,
+            AppEventPayload::TradingViewRunUpdate { .. } => false,
+            AppEventPayload::TradingViewImportUpserted { .. } => false,
+            AppEventPayload::TradingViewIgnoredAttemptUpserted { .. } => false,
         }
     }
 
@@ -241,6 +245,10 @@ impl NotificationService {
                     .await
             }
             AppEventPayload::NotificationCreated { .. } => None,
+            AppEventPayload::TradingViewCollectorUpdate { .. } => None,
+            AppEventPayload::TradingViewRunUpdate { .. } => None,
+            AppEventPayload::TradingViewImportUpserted { .. } => None,
+            AppEventPayload::TradingViewIgnoredAttemptUpserted { .. } => None,
         };
 
         let Some(draft) = draft else {

@@ -18,6 +18,7 @@ use super::strategy::{
 use crate::auth::AuthUser;
 use crate::compile_jobs::StrategyCompileStatus;
 use crate::error::ApiError;
+use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::tradingview_preview_cache_dir;
 use crate::repositories::strategy_repo::StrategySaveRequest;
 use crate::repositories::strategy_source_comment_repo::{
@@ -26,7 +27,13 @@ use crate::repositories::strategy_source_comment_repo::{
 use crate::repositories::strategy_source_metadata_repo::{
     StrategySourceMetadataSummary, StrategySourceMetadataUpsertRequest,
 };
+use crate::repositories::tradingview_ignored_attempt_repo::{
+    TradingViewIgnoredAttemptSummary, TradingViewIgnoredAttemptUpsertRequest,
+};
 use crate::state::AppState;
+use crate::tradingview_collector::{
+    append_log, TradingViewCollectorConfig, TradingViewCollectorSnapshot,
+};
 use sha2::{Digest, Sha256};
 
 const TRADINGVIEW_PROVIDER: &str = "tradingview";
@@ -38,6 +45,10 @@ const REQUEST_TIMEOUT_SECS: u64 = 30;
 const MAX_SEARCH_PAGES: u32 = 10;
 const MAX_SEARCH_LIMIT: usize = 200;
 const MAX_FETCHED_COMMENTS: usize = 2_000;
+const MAX_COLLECTOR_PAGES_PER_FEED: u32 = 50;
+const MIN_COLLECTOR_REQUEST_DELAY_MS: u64 = 100;
+const MAX_COLLECTOR_REQUEST_DELAY_MS: u64 = 5_000;
+const MAX_COLLECTOR_CYCLE_DELAY_MS: u64 = 120_000;
 
 #[derive(Debug, Deserialize)]
 pub struct TradingViewSearchRequest {
@@ -88,8 +99,25 @@ pub struct TradingViewImportRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct TradingViewCollectorStartRequest {
+    pub include_strategies: Option<bool>,
+    pub include_indicators: Option<bool>,
+    pub include_recent_sort: Option<bool>,
+    pub include_default_sort: Option<bool>,
+    pub pages_per_feed: Option<u32>,
+    pub continuous: Option<bool>,
+    pub request_delay_ms: Option<u64>,
+    pub cycle_delay_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct TradingViewPreviewRequest {
     pub url: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradingViewCollectorStatusResponse {
+    pub snapshot: TradingViewCollectorSnapshot,
 }
 
 #[derive(Debug, Serialize)]
@@ -99,7 +127,7 @@ pub struct TradingViewImportResponse {
     pub queued_compile: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct TradingViewImportedStrategy {
     pub strategy_id: String,
     pub strategy_name: String,
@@ -136,9 +164,36 @@ pub struct TradingViewImportedStrategy {
     pub metadata_updated_at: i64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct TradingViewIgnoredAttempt {
+    pub provider: String,
+    pub external_id: String,
+    pub remote_name: String,
+    pub detail_url: String,
+    pub script_type: Option<String>,
+    pub author_username: Option<String>,
+    pub status_code: Option<i32>,
+    pub reason: String,
+    pub last_session_id: Option<String>,
+    pub last_cycle_index: Option<i64>,
+    pub last_feed_script_type: Option<String>,
+    pub last_sort: Option<String>,
+    pub last_page: Option<i32>,
+    pub occurrence_count: i64,
+    pub first_seen_at: i64,
+    pub last_seen_at: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TradingViewImportsResponse {
     pub items: Vec<TradingViewImportedStrategy>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TradingViewIgnoredAttemptsResponse {
+    pub items: Vec<TradingViewIgnoredAttempt>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -189,6 +244,37 @@ pub struct TradingViewCommentsResponse {
 struct SearchPayload {
     items: Vec<Value>,
     next_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum TradingViewImportOutcome {
+    Created,
+    Updated,
+    Unchanged,
+}
+
+#[derive(Debug)]
+struct TradingViewImportExecution {
+    strategy: StrategyResponse,
+    source_metadata: TradingViewImportedStrategy,
+    queued_compile: bool,
+    outcome: TradingViewImportOutcome,
+}
+
+#[derive(Debug, Clone)]
+struct TradingViewCollectorFeed {
+    script_type: &'static str,
+    sort: &'static str,
+    search_url: String,
+}
+
+#[derive(Debug, Clone)]
+struct TradingViewCollectorResumePoint {
+    cycle_index: u64,
+    feed_index: usize,
+    start_page: u32,
+    start_url: String,
+    resume_existing_feed: bool,
 }
 
 pub async fn tradingview_search(
@@ -272,226 +358,63 @@ pub async fn tradingview_import(
     Json(req): Json<TradingViewImportRequest>,
 ) -> Result<Json<TradingViewImportResponse>, (StatusCode, Json<ErrorResponse>)> {
     let client = tradingview_http_client().map_err(error_response)?;
-    let detail_url = normalize_detail_url(&req.detail_url).map_err(error_response)?;
-    let detail_html = fetch_text(&client, &detail_url)
-        .await
-        .map_err(error_response)?;
-    let detail = extract_detail_payload(&detail_html).map_err(error_response)?;
-
-    let script = detail
-        .get("script")
-        .and_then(Value::as_object)
-        .ok_or_else(|| {
-            error_response(ApiError::invalid_request(
-                "TradingView detail page did not expose script metadata",
-            ))
-        })?;
-    let script_id_part = script
-        .get("script_id_part")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .ok_or_else(|| {
-            error_response(ApiError::invalid_request(
-                "TradingView detail page did not expose script_id_part",
-            ))
-        })?;
-    let version_maj = value_to_i32(script.get("version_maj")).ok_or_else(|| {
-        error_response(ApiError::invalid_request(
-            "TradingView detail page did not expose version_maj",
-        ))
-    })?;
-
-    let source_url = format!(
-        "{}/get/{}/{}",
-        PINE_FACADE_BASE_URL,
-        urlencoding::encode(&script_id_part),
-        version_maj
-    );
-    let source_payload = fetch_json(&client, &source_url)
-        .await
-        .map_err(error_response)?;
-    let source_code = source_payload
-        .get("source")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .ok_or_else(|| {
-            error_response(ApiError::invalid_request(
-                "TradingView source payload did not contain source code",
-            ))
-        })?;
-
-    let comments_idea_id = detail
-        .get("uuid")
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let external_id = detail
-        .get("uuid")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .unwrap_or_else(|| detail_url.clone());
-    let remote_name = detail
-        .get("name")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .unwrap_or_else(|| "Imported TradingView strategy".to_string());
-    let strategy_kind = match script.get("script_type").and_then(Value::as_str) {
-        Some("indicator") => "indicator".to_string(),
-        _ => "strategy".to_string(),
-    };
-
-    let existing_strategy_id = state
-        .strategy_source_metadata_repo()
-        .find_owned_strategy_id_by_provider_external_id(auth.id, TRADINGVIEW_PROVIDER, &external_id)
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    let mut queued_compile = true;
-    let strategy = if let Some(strategy_id) = existing_strategy_id {
-        let existing = state
-            .strategy_repo()
-            .get(strategy_id)
-            .await
-            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
-            .ok_or_else(|| {
-                error_response(ApiError::internal(
-                    "Imported TradingView strategy reference points to a missing local strategy",
-                ))
-            })?;
-
-        if existing.code == source_code
-            && existing.strategy.name == remote_name
-            && existing.strategy.kind == strategy_kind
-            && !existing.strategy.is_public
-        {
-            queued_compile = false;
-            existing
-        } else {
-            let save_req = StrategySaveRequest {
-                id: strategy_id,
-                owner_id: auth.id,
-                name: remote_name.clone(),
-                kind: strategy_kind.clone(),
-                is_public: false,
-                code: source_code.clone(),
-                inputs_schema: json!({}),
-            };
-            save_owned_strategy_and_queue_compile(&state, auth.id, save_req)
-                .await
-                .map_err(error_response)?
-                .0
-        }
-    } else {
-        let save_req = StrategySaveRequest {
-            id: Uuid::new_v4(),
-            owner_id: auth.id,
-            name: remote_name.clone(),
-            kind: strategy_kind.clone(),
-            is_public: false,
-            code: source_code.clone(),
-            inputs_schema: json!({}),
-        };
-        save_owned_strategy_and_queue_compile(&state, auth.id, save_req)
-            .await
-            .map_err(error_response)?
-            .0
-    };
-
-    let chart_url = detail
-        .get("chart_url")
-        .and_then(Value::as_str)
-        .map(resolve_tradingview_url)
-        .transpose()
-        .map_err(error_response)?;
-
-    let remote_comments_count = value_to_i64(detail.get("comments_count"));
-    let stored_comments = if let Some(idea_id) = comments_idea_id.as_deref() {
-        fetch_all_comments(
-            &client,
-            idea_id,
-            &detail_url,
-            remote_comments_count.and_then(|value| usize::try_from(value).ok()),
-        )
-        .await
-        .map_err(error_response)?
-    } else {
-        Vec::new()
-    };
-    let preview_source_url = extract_preview_image_url(&detail);
-    if let Some(url) = preview_source_url.as_deref() {
-        let _ = cache_tradingview_preview(&client, url).await;
-    }
-
-    state
-        .strategy_source_metadata_repo()
-        .upsert(StrategySourceMetadataUpsertRequest {
-            strategy_id: strategy.strategy.id,
-            provider: TRADINGVIEW_PROVIDER.to_string(),
-            remote_name,
-            external_id,
-            detail_url: detail_url.clone(),
-            chart_url,
-            preview_image_url: preview_source_url.as_deref().map(build_preview_proxy_url),
-            script_id_part: Some(script_id_part),
-            version_maj: Some(version_maj),
-            script_type: script
-                .get("script_type")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            author_username: detail
-                .get("user")
-                .and_then(Value::as_object)
-                .and_then(|user| user.get("username"))
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            description: detail
-                .get("description")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            likes_count: value_to_i64(detail.get("likes_count")),
-            comments_count: remote_comments_count,
-            views_count: value_to_i64(detail.get("views")),
-            downloads_count: None,
-            source_access: source_payload
-                .get("scriptAccess")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            source_created_at: parse_datetime(detail.get("created_at")),
-            source_updated_at: parse_datetime(detail.get("updated_at")),
-            search_payload: req.search_item.unwrap_or_else(|| json!({})),
-            detail_payload: detail.clone(),
-            source_payload,
-        })
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    let comment_rows =
-        build_comment_upsert_requests(strategy.strategy.id, &stored_comments, TRADINGVIEW_PROVIDER)
-            .map_err(error_response)?;
-    state
-        .strategy_source_comment_repo()
-        .replace_for_strategy(strategy.strategy.id, TRADINGVIEW_PROVIDER, &comment_rows)
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    let imports = state
-        .strategy_source_metadata_repo()
-        .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let imported = imports
-        .into_iter()
-        .find(|item| item.strategy_id == strategy.strategy.id)
-        .ok_or_else(|| {
-            error_response(ApiError::internal(
-                "Imported TradingView metadata was not found after save",
-            ))
-        })?;
+    let imported = perform_tradingview_import(
+        &state,
+        auth.id,
+        &client,
+        &req.detail_url,
+        req.search_item,
+    )
+    .await
+    .map_err(error_response)?;
 
     Ok(Json(TradingViewImportResponse {
-        strategy: StrategyResponse::from(strategy),
-        source_metadata: imported_strategy_from_summary(imported),
-        queued_compile,
+        strategy: imported.strategy,
+        source_metadata: imported.source_metadata,
+        queued_compile: imported.queued_compile,
     }))
+}
+
+pub async fn tradingview_collector_status(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let snapshot = collector_snapshot_or_persisted(&state, auth.id).await;
+    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+}
+
+pub async fn tradingview_collector_start(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TradingViewCollectorStartRequest>,
+) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let config = normalize_collector_config(req);
+    let snapshot = match state.tradingview_collector().try_start(auth.id, config.clone()).await {
+        Ok(snapshot) => {
+            persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
+            let session_id = snapshot.session_id.clone();
+            tokio::spawn(run_tradingview_collector(
+                state.clone(),
+                auth.id,
+                session_id,
+                config,
+                None,
+            ));
+            snapshot
+        }
+        Err(snapshot) => snapshot,
+    };
+
+    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+}
+
+pub async fn tradingview_collector_stop(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let snapshot = state.tradingview_collector().request_stop(auth.id).await;
+    persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
+    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
 }
 
 pub async fn list_tradingview_imports(
@@ -508,6 +431,24 @@ pub async fn list_tradingview_imports(
         items: items
             .into_iter()
             .map(imported_strategy_from_summary)
+            .collect(),
+    }))
+}
+
+pub async fn list_tradingview_ignored_attempts(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<TradingViewIgnoredAttemptsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let items = state
+        .tradingview_ignored_attempt_repo()
+        .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    Ok(Json(TradingViewIgnoredAttemptsResponse {
+        items: items
+            .into_iter()
+            .map(ignored_attempt_from_summary)
             .collect(),
     }))
 }
@@ -609,6 +550,1171 @@ pub async fn tradingview_preview(
     Ok(response)
 }
 
+fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingViewCollectorConfig {
+    let mut config = TradingViewCollectorConfig::default();
+    if let Some(value) = req.include_strategies {
+        config.include_strategies = value;
+    }
+    if let Some(value) = req.include_indicators {
+        config.include_indicators = value;
+    }
+    if let Some(value) = req.include_recent_sort {
+        config.include_recent_sort = value;
+    }
+    if let Some(value) = req.include_default_sort {
+        config.include_default_sort = value;
+    }
+    if let Some(value) = req.pages_per_feed {
+        config.pages_per_feed = value.clamp(1, MAX_COLLECTOR_PAGES_PER_FEED);
+    }
+    if let Some(value) = req.continuous {
+        config.continuous = value;
+    }
+    if let Some(value) = req.request_delay_ms {
+        config.request_delay_ms =
+            value.clamp(MIN_COLLECTOR_REQUEST_DELAY_MS, MAX_COLLECTOR_REQUEST_DELAY_MS);
+    }
+    if let Some(value) = req.cycle_delay_ms {
+        config.cycle_delay_ms = value.clamp(0, MAX_COLLECTOR_CYCLE_DELAY_MS);
+    }
+
+    if !config.include_strategies && !config.include_indicators {
+        config.include_strategies = true;
+        config.include_indicators = true;
+    }
+    if !config.include_recent_sort && !config.include_default_sort {
+        config.include_recent_sort = true;
+        config.include_default_sort = true;
+    }
+
+    config
+}
+
+async fn perform_tradingview_import(
+    state: &AppState,
+    owner_id: Uuid,
+    client: &Client,
+    detail_url: &str,
+    search_item: Option<Value>,
+) -> Result<TradingViewImportExecution, ApiError> {
+    let detail_url = normalize_detail_url(detail_url)?;
+    let detail_html = fetch_text(client, &detail_url).await?;
+    let detail = extract_detail_payload(&detail_html)?;
+
+    let script = detail
+        .get("script")
+        .and_then(Value::as_object)
+        .ok_or_else(|| {
+            ApiError::invalid_request("TradingView detail page did not expose script metadata")
+        })?;
+    let script_id_part = script
+        .get("script_id_part")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| {
+            ApiError::invalid_request("TradingView detail page did not expose script_id_part")
+        })?;
+    let version_maj = value_to_i32(script.get("version_maj")).ok_or_else(|| {
+        ApiError::invalid_request("TradingView detail page did not expose version_maj")
+    })?;
+
+    let source_url = format!(
+        "{}/get/{}/{}",
+        PINE_FACADE_BASE_URL,
+        urlencoding::encode(&script_id_part),
+        version_maj
+    );
+    let source_payload = fetch_json(client, &source_url).await?;
+    let source_code = source_payload
+        .get("source")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| {
+            ApiError::invalid_request(
+                "TradingView source payload did not contain source code",
+            )
+        })?;
+
+    let comments_idea_id = detail
+        .get("uuid")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let external_id = detail
+        .get("uuid")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| detail_url.clone());
+    let remote_name = detail
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| "Imported TradingView script".to_string());
+    let strategy_kind = match script.get("script_type").and_then(Value::as_str) {
+        Some("indicator") => "indicator".to_string(),
+        _ => "strategy".to_string(),
+    };
+
+    let existing_strategy_id = state
+        .strategy_source_metadata_repo()
+        .find_owned_strategy_id_by_provider_external_id(
+            owner_id,
+            TRADINGVIEW_PROVIDER,
+            &external_id,
+        )
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    let (strategy, queued_compile, outcome) = if let Some(strategy_id) = existing_strategy_id {
+        let existing = state
+            .strategy_repo()
+            .get(strategy_id)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?
+            .ok_or_else(|| {
+                ApiError::internal(
+                    "Imported TradingView strategy reference points to a missing local strategy",
+                )
+            })?;
+
+        if existing.code == source_code
+            && existing.strategy.name == remote_name
+            && existing.strategy.kind == strategy_kind
+            && !existing.strategy.is_public
+        {
+            (existing, false, TradingViewImportOutcome::Unchanged)
+        } else {
+            let save_req = StrategySaveRequest {
+                id: strategy_id,
+                owner_id,
+                name: remote_name.clone(),
+                kind: strategy_kind.clone(),
+                is_public: false,
+                code: source_code.clone(),
+                inputs_schema: json!({}),
+            };
+            (
+                save_owned_strategy_and_queue_compile(state, owner_id, save_req)
+                    .await?
+                    .0,
+                true,
+                TradingViewImportOutcome::Updated,
+            )
+        }
+    } else {
+        let save_req = StrategySaveRequest {
+            id: Uuid::new_v4(),
+            owner_id,
+            name: remote_name.clone(),
+            kind: strategy_kind.clone(),
+            is_public: false,
+            code: source_code.clone(),
+            inputs_schema: json!({}),
+        };
+        (
+            save_owned_strategy_and_queue_compile(state, owner_id, save_req)
+                .await?
+                .0,
+            true,
+            TradingViewImportOutcome::Created,
+        )
+    };
+
+    let chart_url = detail
+        .get("chart_url")
+        .and_then(Value::as_str)
+        .map(resolve_tradingview_url)
+        .transpose()?;
+    let remote_comments_count = value_to_i64(detail.get("comments_count"));
+    let stored_comments = if let Some(idea_id) = comments_idea_id.as_deref() {
+        match fetch_all_comments(
+            client,
+            idea_id,
+            &detail_url,
+            remote_comments_count.and_then(|value| usize::try_from(value).ok()),
+        )
+        .await
+        {
+            Ok(comments) => comments,
+            Err(err) if is_ignorable_tradingview_error(&err) => Vec::new(),
+            Err(err) => return Err(err),
+        }
+    } else {
+        Vec::new()
+    };
+    let preview_source_url = extract_preview_image_url(&detail);
+    if let Some(url) = preview_source_url.as_deref() {
+        let _ = cache_tradingview_preview(client, url).await;
+    }
+
+    state
+        .strategy_source_metadata_repo()
+        .upsert(StrategySourceMetadataUpsertRequest {
+            strategy_id: strategy.strategy.id,
+            provider: TRADINGVIEW_PROVIDER.to_string(),
+            remote_name,
+            external_id,
+            detail_url: detail_url.clone(),
+            chart_url,
+            preview_image_url: preview_source_url.as_deref().map(build_preview_proxy_url),
+            script_id_part: Some(script_id_part),
+            version_maj: Some(version_maj),
+            script_type: script
+                .get("script_type")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            author_username: detail
+                .get("user")
+                .and_then(Value::as_object)
+                .and_then(|user| user.get("username"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            description: detail
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            likes_count: value_to_i64(detail.get("likes_count")),
+            comments_count: remote_comments_count,
+            views_count: value_to_i64(detail.get("views")),
+            downloads_count: None,
+            source_access: source_payload
+                .get("scriptAccess")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            source_created_at: parse_datetime(detail.get("created_at")),
+            source_updated_at: parse_datetime(detail.get("updated_at")),
+            search_payload: search_item.unwrap_or_else(|| json!({})),
+            detail_payload: detail.clone(),
+            source_payload,
+        })
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    let comment_rows = build_comment_upsert_requests(
+        strategy.strategy.id,
+        &stored_comments,
+        TRADINGVIEW_PROVIDER,
+    )?;
+    state
+        .strategy_source_comment_repo()
+        .replace_for_strategy(strategy.strategy.id, TRADINGVIEW_PROVIDER, &comment_rows)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    let imports = state
+        .strategy_source_metadata_repo()
+        .list_owned_by_provider(owner_id, TRADINGVIEW_PROVIDER)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let imported = imports
+        .into_iter()
+        .find(|item| item.strategy_id == strategy.strategy.id)
+        .ok_or_else(|| {
+            ApiError::internal("Imported TradingView metadata was not found after save")
+        })?;
+
+    let source_metadata = imported_strategy_from_summary(imported);
+    state.emit_event(AppEvent::new(
+        owner_id,
+        AppEventPayload::TradingViewImportUpserted {
+            item: source_metadata.clone(),
+            queued_compile,
+            outcome: tradingview_import_outcome_label(outcome).to_string(),
+        },
+    ));
+
+    Ok(TradingViewImportExecution {
+        strategy: StrategyResponse::from(strategy),
+        source_metadata,
+        queued_compile,
+        outcome,
+    })
+}
+
+async fn run_tradingview_collector(
+    state: AppState,
+    owner_id: Uuid,
+    session_id: String,
+    config: TradingViewCollectorConfig,
+    resume_snapshot: Option<TradingViewCollectorSnapshot>,
+) {
+    let client = match tradingview_http_client() {
+        Ok(client) => client,
+        Err(err) => {
+            finish_collector(
+                &state,
+                owner_id,
+                &session_id,
+                "failed",
+                Some("Collector failed to start."),
+                Some(err.message.clone()),
+            )
+            .await;
+            return;
+        }
+    };
+
+    let existing_imports = match state
+        .strategy_source_metadata_repo()
+        .list_owned_by_provider(owner_id, TRADINGVIEW_PROVIDER)
+        .await
+    {
+        Ok(items) => items,
+        Err(err) => {
+            finish_collector(
+                &state,
+                owner_id,
+                &session_id,
+                "failed",
+                Some("Collector failed to load existing imports."),
+                Some(err.to_string()),
+            )
+            .await;
+            return;
+        }
+    };
+    let mut known_external_ids = existing_imports
+        .into_iter()
+        .map(|item| item.external_id)
+        .collect::<HashSet<_>>();
+
+    let feeds = match build_collector_feeds(&config) {
+        Ok(feeds) => feeds,
+        Err(err) => {
+            finish_collector(
+                &state,
+                owner_id,
+                &session_id,
+                "failed",
+                Some("Collector configuration is invalid."),
+                Some(err.message.clone()),
+            )
+            .await;
+            return;
+        }
+    };
+
+    let mut resume_point = resume_snapshot
+        .as_ref()
+        .and_then(|snapshot| collector_resume_point(&feeds, snapshot));
+    if resume_snapshot.is_some() && resume_point.is_none() && !config.continuous {
+        finish_collector(
+            &state,
+            owner_id,
+            &session_id,
+            "completed",
+            Some("Collector finished the requested sweep."),
+            None,
+        )
+        .await;
+        return;
+    }
+    let mut cycle_index = resume_point
+        .as_ref()
+        .map(|point| point.cycle_index.saturating_sub(1))
+        .unwrap_or(0_u64);
+    loop {
+        if state
+            .tradingview_collector()
+            .should_stop(owner_id, &session_id)
+            .await
+        {
+            finish_collector(
+                &state,
+                owner_id,
+                &session_id,
+                "stopped",
+                Some("Collector stopped by user."),
+                None,
+            )
+            .await;
+            return;
+        }
+
+        cycle_index += 1;
+        let cycle_resume = resume_point.take().filter(|point| point.cycle_index == cycle_index);
+        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+            snapshot.cycle_index = cycle_index;
+            snapshot.current_phase = if cycle_resume.is_some() {
+                "resuming_cycle".to_string()
+            } else {
+                "starting_cycle".to_string()
+            };
+            snapshot.current_item_name = None;
+            snapshot.current_item_kind = None;
+            if let Some(point) = cycle_resume.as_ref() {
+                append_log(
+                    snapshot,
+                    "warning",
+                    format!(
+                        "Resuming collector cycle {} from feed {} page {}.",
+                        cycle_index,
+                        point.feed_index + 1,
+                        point.start_page
+                    ),
+                );
+            } else {
+                append_log(snapshot, "info", format!("Starting collector cycle {cycle_index}."));
+            }
+        })
+        .await;
+
+        let start_feed_index = cycle_resume.as_ref().map(|point| point.feed_index).unwrap_or(0);
+        for (feed_index, feed) in feeds.iter().enumerate().skip(start_feed_index) {
+            if state
+                .tradingview_collector()
+                .should_stop(owner_id, &session_id)
+                .await
+            {
+                finish_collector(
+                    &state,
+                    owner_id,
+                    &session_id,
+                    "stopped",
+                    Some("Collector stopped by user."),
+                    None,
+                )
+                .await;
+                return;
+            }
+
+            let resume_feed = cycle_resume
+                .as_ref()
+                .filter(|point| point.feed_index == feed_index);
+            let resume_existing_feed = resume_feed
+                .map(|point| point.resume_existing_feed)
+                .unwrap_or(false);
+            let feed_start_page = resume_feed
+                .map(|point| point.start_page.max(1))
+                .unwrap_or(1);
+            let feed_start_url = resume_feed
+                .map(|point| point.start_url.clone())
+                .unwrap_or_else(|| feed.search_url.clone());
+
+            update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                if !resume_existing_feed {
+                    snapshot.feeds_started += 1;
+                }
+                snapshot.current_phase = if resume_existing_feed {
+                    "resuming_feed".to_string()
+                } else {
+                    "scanning_feed".to_string()
+                };
+                snapshot.current_script_type = Some(feed.script_type.to_string());
+                snapshot.current_sort = Some(feed.sort.to_string());
+                snapshot.current_page = Some(feed_start_page);
+                snapshot.current_url = Some(feed_start_url.clone());
+                snapshot.current_item_name = None;
+                snapshot.current_item_kind = None;
+                append_log(
+                    snapshot,
+                    if resume_existing_feed { "warning" } else { "info" },
+                    if resume_existing_feed {
+                        format!(
+                            "Resuming {} feed with {} sort from page {}.",
+                            feed.script_type, feed.sort, feed_start_page
+                        )
+                    } else {
+                        format!("Scanning {} feed with {} sort.", feed.script_type, feed.sort)
+                    },
+                );
+            })
+            .await;
+
+            let mut current_url = feed_start_url;
+            let mut current_page = feed_start_page;
+            let mut cycle_seen = HashSet::new();
+
+            loop {
+                update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                    snapshot.current_phase = "fetching_page".to_string();
+                    snapshot.current_page = Some(current_page);
+                    snapshot.current_url = Some(current_url.clone());
+                })
+                .await;
+
+                let html = match fetch_text(&client, &current_url).await {
+                    Ok(value) => value,
+                    Err(err) => {
+                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                            if is_ignorable_tradingview_error(&err) {
+                                snapshot.ignored_count += 1;
+                                append_log(
+                                    snapshot,
+                                    "warning",
+                                    format!(
+                                        "Ignored {} while fetching {} {} page {}: {}",
+                                        err.status, feed.script_type, feed.sort, current_page, err.message
+                                    ),
+                                );
+                            } else {
+                                snapshot.failed_import_count += 1;
+                                snapshot.last_error = Some(err.message.clone());
+                                append_log(
+                                    snapshot,
+                                    "error",
+                                    format!(
+                                        "Failed to fetch {} {} page {}: {}",
+                                        feed.script_type, feed.sort, current_page, err.message
+                                    ),
+                                );
+                            }
+                        })
+                        .await;
+                        break;
+                    }
+                };
+                let payload = match extract_search_payload(&html) {
+                    Ok(value) => value,
+                    Err(err) => {
+                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                            snapshot.failed_import_count += 1;
+                            snapshot.last_error = Some(err.message.clone());
+                            append_log(
+                                snapshot,
+                                "error",
+                                format!(
+                                    "Failed to parse {} {} page {}: {}",
+                                    feed.script_type, feed.sort, current_page, err.message
+                                ),
+                            );
+                        })
+                        .await;
+                        break;
+                    }
+                };
+
+                let seen_on_page = payload.items.len() as u64;
+                update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                    snapshot.pages_scanned += 1;
+                    snapshot.results_seen += seen_on_page;
+                    snapshot.current_phase = "processing_page".to_string();
+                })
+                .await;
+
+                for raw_item in payload.items {
+                    if state
+                        .tradingview_collector()
+                        .should_stop(owner_id, &session_id)
+                        .await
+                    {
+                        finish_collector(
+                            &state,
+                            owner_id,
+                            &session_id,
+                            "stopped",
+                            Some("Collector stopped by user."),
+                            None,
+                        )
+                        .await;
+                        return;
+                    }
+
+                    let candidate = search_item_from_value(raw_item);
+                    if !cycle_seen.insert(candidate.external_id.clone()) {
+                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                            snapshot.duplicate_count += 1;
+                        })
+                        .await;
+                        continue;
+                    }
+
+                    if known_external_ids.contains(&candidate.external_id) {
+                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                            snapshot.skipped_existing_count += 1;
+                        })
+                        .await;
+                        continue;
+                    }
+
+                    update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                        snapshot.current_phase = "importing_script".to_string();
+                        snapshot.current_item_name = Some(candidate.name.clone());
+                        snapshot.current_item_kind = Some(
+                            candidate
+                                .script_type
+                                .clone()
+                                .unwrap_or_else(|| "strategy".to_string()),
+                        );
+                    })
+                    .await;
+
+                    let candidate_name = candidate.name.clone();
+                    let candidate_detail_url = candidate.detail_url.clone();
+                    let candidate_external_id = candidate.external_id.clone();
+                    match perform_tradingview_import(
+                        &state,
+                        owner_id,
+                        &client,
+                        &candidate_detail_url,
+                        Some(candidate.raw_search_item.clone()),
+                    )
+                    .await
+                    {
+                        Ok(imported) => {
+                            known_external_ids.insert(candidate_external_id);
+                            update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                                match imported.outcome {
+                                    TradingViewImportOutcome::Created => {
+                                        snapshot.imported_count += 1;
+                                    }
+                                    TradingViewImportOutcome::Updated => {
+                                        snapshot.updated_count += 1;
+                                    }
+                                    TradingViewImportOutcome::Unchanged => {
+                                        snapshot.skipped_existing_count += 1;
+                                    }
+                                }
+                                if imported.queued_compile {
+                                    snapshot.queued_compile_count += 1;
+                                }
+                                snapshot.last_error = None;
+                                append_log(
+                                    snapshot,
+                                    "info",
+                                    format!(
+                                        "Imported {} as {}.",
+                                        candidate_name, imported.source_metadata.strategy_kind
+                                    ),
+                                );
+                            })
+                            .await;
+                        }
+                        Err(err) => {
+                            if is_ignorable_tradingview_error(&err) {
+                                record_ignored_attempt(
+                                    &state,
+                                    owner_id,
+                                    &session_id,
+                                    cycle_index,
+                                    feed,
+                                    current_page,
+                                    &candidate,
+                                    &err,
+                                )
+                                .await;
+                            }
+                            update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                                if is_ignorable_tradingview_error(&err) {
+                                    snapshot.ignored_count += 1;
+                                    append_log(
+                                        snapshot,
+                                        "warning",
+                                        format!("Ignored {}: {}", candidate_name, err.message),
+                                    );
+                                } else {
+                                    snapshot.failed_import_count += 1;
+                                    snapshot.last_error = Some(err.message.clone());
+                                    append_log(
+                                        snapshot,
+                                        "error",
+                                        format!(
+                                            "Failed to import {}: {}",
+                                            candidate_name, err.message
+                                        ),
+                                    );
+                                }
+                            })
+                            .await;
+                        }
+                    }
+
+                    sleep_with_stop_check(
+                        &state,
+                        owner_id,
+                        &session_id,
+                        config.request_delay_ms,
+                    )
+                    .await;
+                }
+
+                if current_page >= config.pages_per_feed {
+                    break;
+                }
+                let Some(next_url) = payload.next_url else {
+                    break;
+                };
+                current_page += 1;
+                match merge_search_pagination_url(&current_url, &next_url) {
+                    Ok(next) => current_url = next,
+                    Err(err) => {
+                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                            snapshot.failed_import_count += 1;
+                            snapshot.last_error = Some(err.message.clone());
+                            append_log(
+                                snapshot,
+                                "error",
+                                format!(
+                                    "Failed to build next page URL for {} {}: {}",
+                                    feed.script_type, feed.sort, err.message
+                                ),
+                            );
+                        })
+                        .await;
+                        break;
+                    }
+                }
+                sleep_with_stop_check(&state, owner_id, &session_id, config.request_delay_ms).await;
+            }
+
+            update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                snapshot.feeds_completed += 1;
+                snapshot.current_item_name = None;
+                snapshot.current_item_kind = None;
+                snapshot.current_phase = "feed_complete".to_string();
+            })
+            .await;
+        }
+
+        if !config.continuous {
+            finish_collector(
+                &state,
+                owner_id,
+                &session_id,
+                "completed",
+                Some("Collector finished the requested sweep."),
+                None,
+            )
+            .await;
+            return;
+        }
+
+        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+            snapshot.current_phase = "waiting_next_cycle".to_string();
+            snapshot.current_script_type = None;
+            snapshot.current_sort = None;
+            snapshot.current_page = None;
+            snapshot.current_url = None;
+            snapshot.current_item_name = None;
+            snapshot.current_item_kind = None;
+            append_log(
+                snapshot,
+                "info",
+                format!("Cycle {cycle_index} complete. Waiting for the next pass."),
+            );
+        })
+        .await;
+        sleep_with_stop_check(&state, owner_id, &session_id, config.cycle_delay_ms).await;
+    }
+}
+
+async fn sleep_with_stop_check(
+    state: &AppState,
+    owner_id: Uuid,
+    session_id: &str,
+    total_delay_ms: u64,
+) {
+    if total_delay_ms == 0 {
+        return;
+    }
+    let mut remaining = total_delay_ms;
+    while remaining > 0 {
+        if state
+            .tradingview_collector()
+            .should_stop(owner_id, session_id)
+            .await
+        {
+            return;
+        }
+        let step = remaining.min(250);
+        tokio::time::sleep(Duration::from_millis(step)).await;
+        remaining -= step;
+    }
+}
+
+fn build_collector_feeds(
+    config: &TradingViewCollectorConfig,
+) -> Result<Vec<TradingViewCollectorFeed>, ApiError> {
+    let mut feeds = Vec::new();
+    let script_types = [
+        (config.include_strategies, "strategy"),
+        (config.include_indicators, "indicator"),
+    ];
+    let sorts = [
+        (config.include_recent_sort, "recent"),
+        (config.include_default_sort, "default"),
+    ];
+
+    for (include_script_type, script_type) in script_types {
+        if !include_script_type {
+            continue;
+        }
+        for (include_sort, sort) in sorts {
+            if !include_sort {
+                continue;
+            }
+            feeds.push(TradingViewCollectorFeed {
+                script_type,
+                sort,
+                search_url: build_collector_feed_url(script_type, sort)?,
+            });
+        }
+    }
+
+    Ok(feeds)
+}
+
+fn build_collector_feed_url(script_type: &str, sort: &str) -> Result<String, ApiError> {
+    let mut url = Url::parse(TRADINGVIEW_BASE_URL)
+        .and_then(|base| base.join("/scripts/search/"))
+        .map_err(|e| ApiError::invalid_request(format!("Invalid TradingView collector URL: {e}")))?;
+
+    {
+        let mut pairs = url.query_pairs_mut();
+        if let Some(script_type_param) = tradingview_script_type_param(script_type) {
+            pairs.append_pair("script_type", script_type_param);
+        }
+        if sort != "default" {
+            pairs.append_pair("sort", sort);
+        }
+    }
+
+    Ok(url.to_string())
+}
+
+async fn collector_snapshot_or_persisted(
+    state: &AppState,
+    user_id: Uuid,
+) -> TradingViewCollectorSnapshot {
+    let snapshot = state.tradingview_collector().snapshot(user_id).await;
+    if snapshot.status != "idle" {
+        return snapshot;
+    }
+
+    let persisted = match state.tradingview_collector_repo().get_state(user_id).await {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::warn!(user_id = %user_id, error = %error, "failed to load collector state");
+            return snapshot;
+        }
+    };
+
+    persisted
+        .and_then(|record| serde_json::from_value::<TradingViewCollectorSnapshot>(record.snapshot).ok())
+        .unwrap_or(snapshot)
+}
+
+async fn persist_collector_snapshot(
+    state: &AppState,
+    owner_id: Uuid,
+    snapshot: &TradingViewCollectorSnapshot,
+) {
+    let config_value = match serde_json::to_value(&snapshot.config) {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::warn!(
+                user_id = %owner_id,
+                error = %error,
+                "failed to serialize collector config"
+            );
+            return;
+        }
+    };
+    let snapshot_value = match serde_json::to_value(snapshot) {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::warn!(
+                user_id = %owner_id,
+                error = %error,
+                "failed to serialize collector snapshot"
+            );
+            return;
+        }
+    };
+
+    if let Err(error) = state
+        .tradingview_collector_repo()
+        .upsert_state(
+            owner_id,
+            &snapshot.session_id,
+            &snapshot.status,
+            &config_value,
+            &snapshot_value,
+        )
+        .await
+    {
+        tracing::warn!(
+            user_id = %owner_id,
+            session_id = %snapshot.session_id,
+            error = %error,
+            "failed to persist collector snapshot"
+        );
+    }
+}
+
+async fn persist_and_emit_collector_snapshot(
+    state: &AppState,
+    user_id: Uuid,
+    snapshot: TradingViewCollectorSnapshot,
+) {
+    persist_collector_snapshot(state, user_id, &snapshot).await;
+    emit_collector_snapshot(state, user_id, snapshot);
+}
+
+async fn record_ignored_attempt(
+    state: &AppState,
+    owner_id: Uuid,
+    session_id: &str,
+    cycle_index: u64,
+    feed: &TradingViewCollectorFeed,
+    current_page: u32,
+    candidate: &TradingViewSearchItem,
+    err: &ApiError,
+) {
+    let status_code = if is_ignorable_tradingview_error(err) {
+        Some(i32::from(err.status.as_u16()))
+    } else {
+        None
+    };
+
+    let upsert = TradingViewIgnoredAttemptUpsertRequest {
+        user_id: owner_id,
+        provider: TRADINGVIEW_PROVIDER.to_string(),
+        external_id: candidate.external_id.clone(),
+        remote_name: candidate.name.clone(),
+        detail_url: candidate.detail_url.clone(),
+        script_type: candidate.script_type.clone(),
+        author_username: candidate.author_username.clone(),
+        status_code,
+        reason: err.message.clone(),
+        last_session_id: Some(session_id.to_string()),
+        last_cycle_index: i64::try_from(cycle_index).ok(),
+        last_feed_script_type: Some(feed.script_type.to_string()),
+        last_sort: Some(feed.sort.to_string()),
+        last_page: i32::try_from(current_page).ok(),
+    };
+
+    if let Err(error) = state.tradingview_ignored_attempt_repo().upsert(upsert).await {
+        tracing::warn!(
+            user_id = %owner_id,
+            external_id = %candidate.external_id,
+            error = %error,
+            "failed to persist tradingview ignored attempt"
+        );
+        return;
+    }
+
+    match state
+        .tradingview_ignored_attempt_repo()
+        .get_owned_by_external_id(owner_id, TRADINGVIEW_PROVIDER, &candidate.external_id)
+        .await
+    {
+        Ok(Some(item)) => {
+            state.emit_event(AppEvent::new(
+                owner_id,
+                AppEventPayload::TradingViewIgnoredAttemptUpserted {
+                    item: ignored_attempt_from_summary(item),
+                },
+            ));
+        }
+        Ok(None) => {}
+        Err(error) => {
+            tracing::warn!(
+                user_id = %owner_id,
+                external_id = %candidate.external_id,
+                error = %error,
+                "failed to reload tradingview ignored attempt after upsert"
+            );
+        }
+    }
+}
+
+fn collector_resume_point(
+    feeds: &[TradingViewCollectorFeed],
+    snapshot: &TradingViewCollectorSnapshot,
+) -> Option<TradingViewCollectorResumePoint> {
+    if feeds.is_empty() {
+        return None;
+    }
+
+    let current_feed_index = snapshot
+        .current_script_type
+        .as_deref()
+        .zip(snapshot.current_sort.as_deref())
+        .and_then(|(script_type, sort)| {
+            feeds
+                .iter()
+                .position(|feed| feed.script_type == script_type && feed.sort == sort)
+        });
+
+    let cycle_index = snapshot.cycle_index.max(1);
+    match snapshot.current_phase.as_str() {
+        "waiting_next_cycle" => Some(TradingViewCollectorResumePoint {
+            cycle_index: cycle_index + 1,
+            feed_index: 0,
+            start_page: 1,
+            start_url: feeds[0].search_url.clone(),
+            resume_existing_feed: false,
+        }),
+        "feed_complete" => {
+            let next_feed_index = current_feed_index.map(|value| value + 1).unwrap_or(0);
+            if next_feed_index < feeds.len() {
+                Some(TradingViewCollectorResumePoint {
+                    cycle_index,
+                    feed_index: next_feed_index,
+                    start_page: 1,
+                    start_url: feeds[next_feed_index].search_url.clone(),
+                    resume_existing_feed: false,
+                })
+            } else if snapshot.config.continuous {
+                Some(TradingViewCollectorResumePoint {
+                    cycle_index: cycle_index + 1,
+                    feed_index: 0,
+                    start_page: 1,
+                    start_url: feeds[0].search_url.clone(),
+                    resume_existing_feed: false,
+                })
+            } else {
+                None
+            }
+        }
+        "starting_cycle" | "resuming_cycle" => Some(TradingViewCollectorResumePoint {
+            cycle_index,
+            feed_index: 0,
+            start_page: 1,
+            start_url: feeds[0].search_url.clone(),
+            resume_existing_feed: false,
+        }),
+        _ => {
+            let feed_index = current_feed_index.unwrap_or(0);
+            Some(TradingViewCollectorResumePoint {
+                cycle_index,
+                feed_index,
+                start_page: snapshot.current_page.unwrap_or(1).max(1),
+                start_url: snapshot
+                    .current_url
+                    .clone()
+                    .unwrap_or_else(|| feeds[feed_index].search_url.clone()),
+                resume_existing_feed: true,
+            })
+        }
+    }
+}
+
+fn tradingview_import_outcome_label(outcome: TradingViewImportOutcome) -> &'static str {
+    match outcome {
+        TradingViewImportOutcome::Created => "created",
+        TradingViewImportOutcome::Updated => "updated",
+        TradingViewImportOutcome::Unchanged => "unchanged",
+    }
+}
+
+fn is_ignorable_tradingview_error(error: &ApiError) -> bool {
+    matches!(
+        error.status,
+        StatusCode::UNAUTHORIZED
+            | StatusCode::FORBIDDEN
+            | StatusCode::NOT_FOUND
+            | StatusCode::GONE
+    )
+}
+
+pub async fn resume_tradingview_collectors(state: AppState) {
+    let states = match state.tradingview_collector_repo().list_running_states().await {
+        Ok(items) => items,
+        Err(error) => {
+            tracing::warn!(error = %error, "failed to load persisted tradingview collectors");
+            return;
+        }
+    };
+
+    if states.is_empty() {
+        return;
+    }
+
+    for record in states {
+        let config = match serde_json::from_value::<TradingViewCollectorConfig>(record.config.clone()) {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::warn!(
+                    user_id = %record.user_id,
+                    session_id = %record.session_id,
+                    error = %error,
+                    "failed to deserialize persisted collector config"
+                );
+                continue;
+            }
+        };
+        let mut snapshot =
+            match serde_json::from_value::<TradingViewCollectorSnapshot>(record.snapshot.clone()) {
+                Ok(value) => value,
+                Err(error) => {
+                    tracing::warn!(
+                        user_id = %record.user_id,
+                        session_id = %record.session_id,
+                        error = %error,
+                        "failed to deserialize persisted collector snapshot"
+                    );
+                    continue;
+                }
+            };
+
+        snapshot.status = "running".to_string();
+        snapshot.stop_requested = false;
+        snapshot.finished_at = None;
+        snapshot.config = config.clone();
+        append_log(
+            &mut snapshot,
+            "warning",
+            "Server restarted. Resuming TradingView collector from the last checkpoint.",
+        );
+
+        state
+            .tradingview_collector()
+            .restore_snapshot(record.user_id, snapshot.clone())
+            .await;
+        persist_and_emit_collector_snapshot(&state, record.user_id, snapshot.clone()).await;
+
+        tokio::spawn(run_tradingview_collector(
+            state.clone(),
+            record.user_id,
+            snapshot.session_id.clone(),
+            config,
+            Some(snapshot),
+        ));
+    }
+}
+
+async fn update_collector_snapshot<F>(
+    state: &AppState,
+    owner_id: Uuid,
+    session_id: &str,
+    apply: F,
+) where
+    F: FnOnce(&mut TradingViewCollectorSnapshot),
+{
+    if let Some(snapshot) = state
+        .tradingview_collector()
+        .update(owner_id, session_id, apply)
+        .await
+    {
+        persist_and_emit_collector_snapshot(state, owner_id, snapshot).await;
+    }
+}
+
+async fn finish_collector(
+    state: &AppState,
+    owner_id: Uuid,
+    session_id: &str,
+    final_status: &str,
+    message: Option<&str>,
+    error: Option<String>,
+) {
+    if let Some(snapshot) = state
+        .tradingview_collector()
+        .finish(owner_id, session_id, final_status, message, error)
+        .await
+    {
+        persist_and_emit_collector_snapshot(state, owner_id, snapshot).await;
+    }
+}
+
+fn emit_collector_snapshot(state: &AppState, user_id: Uuid, snapshot: TradingViewCollectorSnapshot) {
+    state.emit_event(AppEvent::new(
+        user_id,
+        AppEventPayload::TradingViewCollectorUpdate { snapshot },
+    ));
+}
+
 fn imported_strategy_from_summary(
     summary: StrategySourceMetadataSummary,
 ) -> TradingViewImportedStrategy {
@@ -652,6 +1758,29 @@ fn imported_strategy_from_summary(
         engine_debug_required: summary.engine_debug_required,
         metadata_created_at: summary.metadata_created_at.timestamp_millis(),
         metadata_updated_at: summary.metadata_updated_at.timestamp_millis(),
+    }
+}
+
+fn ignored_attempt_from_summary(summary: TradingViewIgnoredAttemptSummary) -> TradingViewIgnoredAttempt {
+    TradingViewIgnoredAttempt {
+        provider: summary.provider,
+        external_id: summary.external_id,
+        remote_name: summary.remote_name,
+        detail_url: summary.detail_url,
+        script_type: summary.script_type,
+        author_username: summary.author_username,
+        status_code: summary.status_code,
+        reason: summary.reason,
+        last_session_id: summary.last_session_id,
+        last_cycle_index: summary.last_cycle_index,
+        last_feed_script_type: summary.last_feed_script_type,
+        last_sort: summary.last_sort,
+        last_page: summary.last_page,
+        occurrence_count: summary.occurrence_count,
+        first_seen_at: summary.first_seen_at.timestamp_millis(),
+        last_seen_at: summary.last_seen_at.timestamp_millis(),
+        created_at: summary.created_at.timestamp_millis(),
+        updated_at: summary.updated_at.timestamp_millis(),
     }
 }
 
@@ -850,10 +1979,12 @@ async fn fetch_text(client: &Client, url: &str) -> Result<String, ApiError> {
             .chars()
             .take(240)
             .collect::<String>();
-        return Err(ApiError::execution_error(format!(
+        let mut error = ApiError::execution_error(format!(
             "TradingView responded with {} for {}: {}",
             status, url, snippet
-        )));
+        ));
+        error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+        return Err(error);
     }
     Ok(text)
 }
@@ -873,10 +2004,12 @@ async fn fetch_json(client: &Client, url: &str) -> Result<Value, ApiError> {
             .chars()
             .take(240)
             .collect::<String>();
-        return Err(ApiError::execution_error(format!(
+        let mut error = ApiError::execution_error(format!(
             "TradingView JSON endpoint responded with {} for {}: {}",
             status, url, snippet
-        )));
+        ));
+        error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+        return Err(error);
     }
     serde_json::from_str(&text).map_err(|e| {
         ApiError::execution_error(format!(
@@ -1347,10 +2480,12 @@ async fn fetch_comments_page(
             .chars()
             .take(240)
             .collect::<String>();
-        return Err(ApiError::execution_error(format!(
+        let mut error = ApiError::execution_error(format!(
             "TradingView comments endpoint responded with {} for {}: {}",
             status, url, snippet
-        )));
+        ));
+        error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+        return Err(error);
     }
 
     let parsed: Value = serde_json::from_str(&text).map_err(|e| {

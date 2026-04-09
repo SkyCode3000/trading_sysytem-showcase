@@ -1,5 +1,12 @@
 import { API_BASE_URL } from './api'
-import type { GridResult, UserNotification } from './api'
+import type {
+  GridResult,
+  TradingViewCollectorSnapshot,
+  TradingViewIgnoredAttemptUpsertEvent,
+  TradingViewImportUpsertEvent,
+  TradingViewRunSnapshot,
+  UserNotification,
+} from './api'
 
 export type OptimizerUpdateEvent = {
   type: 'optimizer_update'
@@ -84,11 +91,45 @@ export type NotificationCreatedEvent = {
   server_time?: number
 }
 
+export type TradingViewCollectorUpdateEvent = {
+  type: 'tradingview_collector_update'
+  snapshot: TradingViewCollectorSnapshot
+  seq?: number
+  server_time?: number
+}
+
+export type TradingViewRunUpdateEvent = {
+  type: 'tradingview_run_update'
+  snapshot: TradingViewRunSnapshot
+  seq?: number
+  server_time?: number
+}
+
+export type TradingViewImportUpsertedEvent = {
+  type: 'tradingview_import_upserted'
+  item: TradingViewImportUpsertEvent['item']
+  queued_compile: boolean
+  outcome: TradingViewImportUpsertEvent['outcome']
+  seq?: number
+  server_time?: number
+}
+
+export type TradingViewIgnoredAttemptUpsertedEvent = {
+  type: 'tradingview_ignored_attempt_upserted'
+  item: TradingViewIgnoredAttemptUpsertEvent['item']
+  seq?: number
+  server_time?: number
+}
+
 export type AppEvent =
   | StrategyCompileUpdateEvent
   | OptimizerUpdateEvent
   | BotUpdateEvent
   | NotificationCreatedEvent
+  | TradingViewCollectorUpdateEvent
+  | TradingViewRunUpdateEvent
+  | TradingViewImportUpsertedEvent
+  | TradingViewIgnoredAttemptUpsertedEvent
 
 export type AppEventsHandlers = {
   onEvent: (event: AppEvent) => void
@@ -179,6 +220,59 @@ const parseEvent = (payload: string): AppEvent | null => {
       return {
         type: 'notification_created',
         notification: payloadObj.notification as UserNotification,
+        ...meta,
+      }
+    }
+    if (
+      envelope.type === 'tradingview_collector_update' &&
+      payloadObj &&
+      typeof payloadObj.snapshot === 'object' &&
+      payloadObj.snapshot !== null
+    ) {
+      return {
+        type: 'tradingview_collector_update',
+        snapshot: payloadObj.snapshot as TradingViewCollectorSnapshot,
+        ...meta,
+      }
+    }
+    if (
+      envelope.type === 'tradingview_run_update' &&
+      payloadObj &&
+      typeof payloadObj.snapshot === 'object' &&
+      payloadObj.snapshot !== null
+    ) {
+      return {
+        type: 'tradingview_run_update',
+        snapshot: payloadObj.snapshot as TradingViewRunSnapshot,
+        ...meta,
+      }
+    }
+    if (
+      envelope.type === 'tradingview_import_upserted' &&
+      payloadObj &&
+      typeof payloadObj.item === 'object' &&
+      payloadObj.item !== null
+    ) {
+      return {
+        type: 'tradingview_import_upserted',
+        item: payloadObj.item as TradingViewImportUpsertEvent['item'],
+        queued_compile: Boolean(payloadObj.queued_compile),
+        outcome:
+          typeof payloadObj.outcome === 'string'
+            ? (payloadObj.outcome as TradingViewImportUpsertEvent['outcome'])
+            : 'updated',
+        ...meta,
+      }
+    }
+    if (
+      envelope.type === 'tradingview_ignored_attempt_upserted' &&
+      payloadObj &&
+      typeof payloadObj.item === 'object' &&
+      payloadObj.item !== null
+    ) {
+      return {
+        type: 'tradingview_ignored_attempt_upserted',
+        item: payloadObj.item as TradingViewIgnoredAttemptUpsertEvent['item'],
         ...meta,
       }
     }

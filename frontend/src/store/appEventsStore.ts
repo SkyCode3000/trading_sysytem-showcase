@@ -1,5 +1,12 @@
 import { create } from 'zustand'
-import type { GridResult, StrategyCompileArtifact } from '../lib/api'
+import type {
+  GridResult,
+  StrategyCompileArtifact,
+  TradingViewCollectorSnapshot,
+  TradingViewIgnoredAttempt,
+  TradingViewImportedStrategy,
+  TradingViewRunSnapshot,
+} from '../lib/api'
 
 export type OptimizerRunUpdate = {
   run_id: string
@@ -61,9 +68,31 @@ type AppEventsState = {
   lastOptimizerUpdate: OptimizerRunUpdate | null
   botUpdates: Record<string, BotUpdate>
   lastBotUpdate: BotUpdate | null
+  tradingviewCollector: TradingViewCollectorSnapshot | null
+  lastTradingViewCollectorUpdate: TradingViewCollectorSnapshot | null
+  tradingviewRun: TradingViewRunSnapshot | null
+  lastTradingViewRunUpdate: TradingViewRunSnapshot | null
+  lastTradingViewImportUpsert: {
+    item: TradingViewImportedStrategy
+    queued_compile: boolean
+    outcome: string
+  } | null
+  lastTradingViewIgnoredAttemptUpsert: {
+    item: TradingViewIgnoredAttempt
+  } | null
   applyStrategyCompileUpdate: (update: StrategyCompileUpdate) => void
   applyOptimizerUpdate: (update: OptimizerRunUpdate) => void
   applyBotUpdate: (update: BotUpdate) => void
+  applyTradingViewCollectorUpdate: (snapshot: TradingViewCollectorSnapshot) => void
+  applyTradingViewRunUpdate: (snapshot: TradingViewRunSnapshot) => void
+  applyTradingViewImportUpsert: (update: {
+    item: TradingViewImportedStrategy
+    queued_compile: boolean
+    outcome: string
+  }) => void
+  applyTradingViewIgnoredAttemptUpsert: (update: {
+    item: TradingViewIgnoredAttempt
+  }) => void
 }
 
 export const useAppEventsStore = create<AppEventsState>((set) => ({
@@ -73,6 +102,12 @@ export const useAppEventsStore = create<AppEventsState>((set) => ({
   lastOptimizerUpdate: null,
   botUpdates: {},
   lastBotUpdate: null,
+  tradingviewCollector: null,
+  lastTradingViewCollectorUpdate: null,
+  tradingviewRun: null,
+  lastTradingViewRunUpdate: null,
+  lastTradingViewImportUpsert: null,
+  lastTradingViewIgnoredAttemptUpsert: null,
   applyStrategyCompileUpdate: (update) =>
     set((state) => ({
       strategyCompiles: {
@@ -96,5 +131,23 @@ export const useAppEventsStore = create<AppEventsState>((set) => ({
         [update.bot_id]: update,
       },
       lastBotUpdate: update,
+    })),
+  applyTradingViewCollectorUpdate: (snapshot) =>
+    set(() => ({
+      tradingviewCollector: snapshot,
+      lastTradingViewCollectorUpdate: snapshot,
+    })),
+  applyTradingViewRunUpdate: (snapshot) =>
+    set(() => ({
+      tradingviewRun: snapshot,
+      lastTradingViewRunUpdate: snapshot,
+    })),
+  applyTradingViewImportUpsert: (update) =>
+    set(() => ({
+      lastTradingViewImportUpsert: update,
+    })),
+  applyTradingViewIgnoredAttemptUpsert: (update) =>
+    set(() => ({
+      lastTradingViewIgnoredAttemptUpsert: update,
     })),
 }))

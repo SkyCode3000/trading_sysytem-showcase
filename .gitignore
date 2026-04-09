@@ -145,17 +145,14 @@ test_output.txt
 /package-lock.json
 
 # ===================
-# Tools - tv-automation
+# Tools - tv-direct-runner
 # ===================
-/tools/tradingview/tv-automation/.chrome-profile/
-/tools/tradingview/tv-automation/.chrome-profile-run-*/
-/tools/tradingview/tv-automation/.tv-profile/
-/tools/tradingview/tv-automation/.tv-profile-new/
-/tools/tradingview/tv-automation/.tv-profile-*/
-/tools/tradingview/tv-automation/output/
-/tools/tradingview/tv-automation/test-results/
-/tools/tradingview/tv-automation/storage.json
-/tools/tradingview/tv-automation/storage_*.json
+/tools/tradingview/tv-direct-runner/.tv-profile-storage/
+/tools/tradingview/tv-direct-runner/.tv-profile-storage-run-*/
+/tools/tradingview/tv-direct-runner/.tv-profile/
+/tools/tradingview/tv-direct-runner/output/
+/tools/tradingview/tv-direct-runner/storage.json
+/tools/tradingview/tv-direct-runner/storage_*.json
 
 # Golden data from TradingView capture (stored next to scripts)
 **/__golden__/

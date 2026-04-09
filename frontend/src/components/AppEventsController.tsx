@@ -9,11 +9,23 @@ import { shallow } from 'zustand/shallow'
 
 export default function AppEventsController() {
   const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
-  const { applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate } = useAppEventsStore(
+  const {
+    applyStrategyCompileUpdate,
+    applyOptimizerUpdate,
+    applyBotUpdate,
+    applyTradingViewCollectorUpdate,
+    applyTradingViewRunUpdate,
+    applyTradingViewImportUpsert,
+    applyTradingViewIgnoredAttemptUpsert,
+  } = useAppEventsStore(
     (state) => ({
       applyStrategyCompileUpdate: state.applyStrategyCompileUpdate,
       applyOptimizerUpdate: state.applyOptimizerUpdate,
       applyBotUpdate: state.applyBotUpdate,
+      applyTradingViewCollectorUpdate: state.applyTradingViewCollectorUpdate,
+      applyTradingViewRunUpdate: state.applyTradingViewRunUpdate,
+      applyTradingViewImportUpsert: state.applyTradingViewImportUpsert,
+      applyTradingViewIgnoredAttemptUpsert: state.applyTradingViewIgnoredAttemptUpsert,
     }),
     shallow
   )
@@ -44,13 +56,45 @@ export default function AppEventsController() {
         }
         if (event.type === 'notification_created') {
           applyIncomingNotification(event.notification)
+          return
+        }
+        if (event.type === 'tradingview_collector_update') {
+          applyTradingViewCollectorUpdate(event.snapshot)
+          return
+        }
+        if (event.type === 'tradingview_run_update') {
+          applyTradingViewRunUpdate(event.snapshot)
+          return
+        }
+        if (event.type === 'tradingview_import_upserted') {
+          applyTradingViewImportUpsert({
+            item: event.item,
+            queued_compile: event.queued_compile,
+            outcome: event.outcome,
+          })
+          return
+        }
+        if (event.type === 'tradingview_ignored_attempt_upserted') {
+          applyTradingViewIgnoredAttemptUpsert({
+            item: event.item,
+          })
         }
       },
     })
     return () => {
       gatewaySocket.unsubscribeAppEvents()
     }
-  }, [user, applyStrategyCompileUpdate, applyOptimizerUpdate, applyBotUpdate, applyIncomingNotification])
+  }, [
+    user,
+    applyStrategyCompileUpdate,
+    applyOptimizerUpdate,
+    applyBotUpdate,
+    applyTradingViewCollectorUpdate,
+    applyTradingViewRunUpdate,
+    applyTradingViewImportUpsert,
+    applyTradingViewIgnoredAttemptUpsert,
+    applyIncomingNotification,
+  ])
 
   return null
 }
