@@ -372,6 +372,7 @@ async fn run_tradingview_strategy_capture(
     }
 
     let predicted_report = output_dir.join(format!("{RUN_NAME}.json"));
+    let predicted_bars = output_dir.join(format!("{RUN_NAME}_bars.json"));
     let predicted_logs = output_dir.join(format!("{RUN_NAME}_logs.csv"));
     let predicted_trades = output_dir.join(format!("{RUN_NAME}_trades.xlsx"));
     let predicted_screenshot = output_dir.join(format!("{RUN_NAME}.png"));
@@ -384,6 +385,7 @@ async fn run_tradingview_strategy_capture(
                     snapshot,
                     &session_id,
                     &predicted_report,
+                    &predicted_bars,
                     &predicted_logs,
                     &predicted_trades,
                     &predicted_screenshot,
@@ -419,6 +421,7 @@ async fn run_tradingview_strategy_capture(
                     snapshot,
                     &session_id,
                     &predicted_report,
+                    &predicted_bars,
                     &predicted_logs,
                     &predicted_trades,
                     &predicted_screenshot,
@@ -489,17 +492,22 @@ fn assign_artifacts(
     snapshot: &mut TradingViewRunSnapshot,
     session_id: &str,
     report_path: &Path,
+    bars_path: &Path,
     logs_path: &Path,
     trades_path: &Path,
     screenshot_path: &Path,
 ) {
     snapshot.report_path = path_if_exists(report_path);
+    snapshot.bars_json_path = path_if_exists(bars_path);
     snapshot.logs_csv_path = path_if_exists(logs_path);
     snapshot.trades_xlsx_path = path_if_exists(trades_path);
     snapshot.screenshot_path = path_if_exists(screenshot_path);
 
     let mut artifacts = Vec::new();
     if let Some(artifact) = build_artifact("report", "application/json", report_path, session_id) {
+        artifacts.push(artifact);
+    }
+    if let Some(artifact) = build_artifact("bars", "application/json", bars_path, session_id) {
         artifacts.push(artifact);
     }
     if let Some(artifact) = build_artifact("logs", "text/csv", logs_path, session_id) {

@@ -75,6 +75,14 @@ const formatStageLabel = (value?: string | null) => {
   return value.replace(/_/g, ' ')
 }
 
+const normalizeProviderMessage = (value?: string | null) => {
+  if (!value) return 'n/a'
+
+  const htmlIndex = value.search(/<!doctype|<html/i)
+  const trimmed = htmlIndex >= 0 ? value.slice(0, htmlIndex) : value
+  return trimmed.replace(/\s+$/g, '')
+}
+
 const formatCollectorMode = (value: boolean) => (value ? 'continuous' : 'single sweep')
 
 const formatCollectorScope = (snapshot: TradingViewCollectorSnapshot) => {
@@ -163,7 +171,7 @@ const collectorBadge = (snapshot: TradingViewCollectorSnapshot | null) => {
       }
     case 'stopped':
       return {
-        label: 'Stopped',
+        label: 'Paused',
         className:
           'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
       }
@@ -534,6 +542,7 @@ export default function ImportedScriptsWorkspace({
   )
   const collectorActive = isCollectorActive(collectorSnapshot)
   const tradingViewRunActive = isTradingViewRunActive(runSnapshot)
+  const collectorCanResume = collectorSnapshot?.status === 'stopped'
 
   useEffect(() => {
     if (!hasActiveCompiles && !collectorActive) return
@@ -1057,7 +1066,7 @@ export default function ImportedScriptsWorkspace({
                       ) : (
                         <Play size={14} />
                       )}
-                      Start
+                      {collectorCanResume ? 'Resume' : 'Start'}
                     </Button>
                     <Button
                       variant="danger"
@@ -1070,7 +1079,7 @@ export default function ImportedScriptsWorkspace({
                       ) : (
                         <Square size={14} />
                       )}
-                      Stop
+                      Pause
                     </Button>
                   </div>
                 </div>
@@ -1103,7 +1112,11 @@ export default function ImportedScriptsWorkspace({
                   />
                   <DetailCard
                     label="Last error"
-                    value={collectorSnapshot?.last_error ?? 'none'}
+                    value={
+                      collectorSnapshot?.last_error
+                        ? normalizeProviderMessage(collectorSnapshot.last_error)
+                        : 'none'
+                    }
                     subtle={!collectorSnapshot?.last_error}
                   />
                 </div>
@@ -1188,7 +1201,9 @@ export default function ImportedScriptsWorkspace({
                                 {formatDateTime(entry.timestamp)}
                               </span>
                             </div>
-                            <div className="mt-1 text-sm text-foreground">{entry.message}</div>
+                            <div className="mt-1 text-sm text-foreground">
+                              {normalizeProviderMessage(entry.message)}
+                            </div>
                           </div>
                         ))}
                     </div>
@@ -1271,6 +1286,10 @@ export default function ImportedScriptsWorkspace({
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
+                  <CompactStat
+                    label="Bars"
+                    value={runSnapshot?.bars_json_path ? 'ready' : 'pending'}
+                  />
                   <CompactStat label="Logs" value={runSnapshot?.logs_csv_path ? 'ready' : 'pending'} />
                   <CompactStat
                     label="Trades"
@@ -1600,8 +1619,11 @@ export default function ImportedScriptsWorkspace({
                         </div>
 
                         <div className="min-w-0 overflow-hidden">
-                          <div className="truncate text-xs font-medium text-[hsl(var(--tv-amber))]" title={item.reason}>
-                            {item.reason}
+                          <div
+                            className="truncate text-xs font-medium text-[hsl(var(--tv-amber))]"
+                            title={normalizeProviderMessage(item.reason)}
+                          >
+                            {normalizeProviderMessage(item.reason)}
                           </div>
                           <div className="mt-1 truncate text-[11px] text-muted-foreground">
                             Session {item.last_session_id || 'n/a'} | cycle {item.last_cycle_index ?? 0}

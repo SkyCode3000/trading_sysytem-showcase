@@ -389,7 +389,39 @@ pub async fn tradingview_collector_start(
     Json(req): Json<TradingViewCollectorStartRequest>,
 ) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let config = normalize_collector_config(req);
-    let snapshot = match state.tradingview_collector().try_start(auth.id, config.clone()).await {
+    let persisted_snapshot = collector_snapshot_or_persisted(&state, auth.id).await;
+    let resume_snapshot = if should_resume_collector_from_snapshot(&persisted_snapshot, &config) {
+        Some(persisted_snapshot)
+    } else {
+        None
+    };
+
+    let snapshot = if let Some(mut snapshot) = resume_snapshot {
+        snapshot.status = "running".to_string();
+        snapshot.stop_requested = false;
+        snapshot.finished_at = None;
+        snapshot.config = config.clone();
+        append_log(
+            &mut snapshot,
+            "warning",
+            "Resuming TradingView collector from the saved checkpoint.",
+        );
+        state
+            .tradingview_collector()
+            .restore_snapshot(auth.id, snapshot.clone())
+            .await;
+        persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
+        let session_id = snapshot.session_id.clone();
+        tokio::spawn(run_tradingview_collector(
+            state.clone(),
+            auth.id,
+            session_id,
+            config,
+            Some(snapshot.clone()),
+        ));
+        snapshot
+    } else {
+        match state.tradingview_collector().try_start(auth.id, config.clone()).await {
         Ok(snapshot) => {
             persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
             let session_id = snapshot.session_id.clone();
@@ -403,6 +435,7 @@ pub async fn tradingview_collector_start(
             snapshot
         }
         Err(snapshot) => snapshot,
+        }
     };
 
     Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
@@ -782,9 +815,9 @@ async fn perform_tradingview_import(
                 .map(str::to_string),
             source_created_at: parse_datetime(detail.get("created_at")),
             source_updated_at: parse_datetime(detail.get("updated_at")),
-            search_payload: search_item.unwrap_or_else(|| json!({})),
-            detail_payload: detail.clone(),
-            source_payload,
+            search_payload: compact_search_payload(search_item.as_ref()),
+            detail_payload: compact_detail_payload(&detail),
+            source_payload: compact_source_payload(&source_payload, &source_code),
         })
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -923,7 +956,7 @@ async fn run_tradingview_collector(
                 owner_id,
                 &session_id,
                 "stopped",
-                Some("Collector stopped by user."),
+                Some("Collector paused by user."),
                 None,
             )
             .await;
@@ -970,7 +1003,7 @@ async fn run_tradingview_collector(
                     owner_id,
                     &session_id,
                     "stopped",
-                    Some("Collector stopped by user."),
+                    Some("Collector paused by user."),
                     None,
                 )
                 .await;
@@ -1083,7 +1116,8 @@ async fn run_tradingview_collector(
                     }
                 };
 
-                let seen_on_page = payload.items.len() as u64;
+                let SearchPayload { items, next_url } = payload;
+                let seen_on_page = items.len() as u64;
                 update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                     snapshot.pages_scanned += 1;
                     snapshot.results_seen += seen_on_page;
@@ -1091,7 +1125,14 @@ async fn run_tradingview_collector(
                 })
                 .await;
 
-                for raw_item in payload.items {
+                let mut page_imported = 0_u64;
+                let mut page_updated = 0_u64;
+                let mut page_skipped_existing = 0_u64;
+                let mut page_duplicates = 0_u64;
+                let mut page_ignored = 0_u64;
+                let mut page_failed = 0_u64;
+
+                for raw_item in items {
                     if state
                         .tradingview_collector()
                         .should_stop(owner_id, &session_id)
@@ -1102,7 +1143,7 @@ async fn run_tradingview_collector(
                             owner_id,
                             &session_id,
                             "stopped",
-                            Some("Collector stopped by user."),
+                            Some("Collector paused by user."),
                             None,
                         )
                         .await;
@@ -1115,6 +1156,7 @@ async fn run_tradingview_collector(
                             snapshot.duplicate_count += 1;
                         })
                         .await;
+                        page_duplicates += 1;
                         continue;
                     }
 
@@ -1123,6 +1165,7 @@ async fn run_tradingview_collector(
                             snapshot.skipped_existing_count += 1;
                         })
                         .await;
+                        page_skipped_existing += 1;
                         continue;
                     }
 
@@ -1152,6 +1195,11 @@ async fn run_tradingview_collector(
                     {
                         Ok(imported) => {
                             known_external_ids.insert(candidate_external_id);
+                            match imported.outcome {
+                                TradingViewImportOutcome::Created => page_imported += 1,
+                                TradingViewImportOutcome::Updated => page_updated += 1,
+                                TradingViewImportOutcome::Unchanged => page_skipped_existing += 1,
+                            }
                             update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                                 match imported.outcome {
                                     TradingViewImportOutcome::Created => {
@@ -1193,8 +1241,14 @@ async fn run_tradingview_collector(
                                 )
                                 .await;
                             }
+                            let ignorable = is_ignorable_tradingview_error(&err);
+                            if ignorable {
+                                page_ignored += 1;
+                            } else {
+                                page_failed += 1;
+                            }
                             update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
-                                if is_ignorable_tradingview_error(&err) {
+                                if ignorable {
                                     snapshot.ignored_count += 1;
                                     append_log(
                                         snapshot,
@@ -1227,10 +1281,34 @@ async fn run_tradingview_collector(
                     .await;
                 }
 
+                update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
+                    snapshot.current_phase = "page_complete".to_string();
+                    snapshot.current_item_name = None;
+                    snapshot.current_item_kind = None;
+                    append_log(
+                        snapshot,
+                        "info",
+                        format!(
+                            "{} {} page {} complete: seen {}, imported {}, updated {}, skipped existing {}, duplicates {}, ignored {}, failed {}.",
+                            feed.script_type,
+                            feed.sort,
+                            current_page,
+                            seen_on_page,
+                            page_imported,
+                            page_updated,
+                            page_skipped_existing,
+                            page_duplicates,
+                            page_ignored,
+                            page_failed
+                        ),
+                    );
+                })
+                .await;
+
                 if current_page >= config.pages_per_feed {
                     break;
                 }
-                let Some(next_url) = payload.next_url else {
+                let Some(next_url) = next_url else {
                     break;
                 };
                 current_page += 1;
@@ -1608,6 +1686,19 @@ fn is_ignorable_tradingview_error(error: &ApiError) -> bool {
     )
 }
 
+fn should_resume_collector_from_snapshot(
+    snapshot: &TradingViewCollectorSnapshot,
+    config: &TradingViewCollectorConfig,
+) -> bool {
+    snapshot.status == "stopped"
+        && snapshot.config == *config
+        && !snapshot.session_id.is_empty()
+        && (snapshot.current_script_type.is_some()
+            || snapshot.current_url.is_some()
+            || snapshot.current_page.is_some()
+            || snapshot.pages_scanned > 0)
+}
+
 pub async fn resume_tradingview_collectors(state: AppState) {
     let states = match state.tradingview_collector_repo().list_running_states().await {
         Ok(items) => items,
@@ -1974,14 +2065,8 @@ async fn fetch_text(client: &Client, url: &str) -> Result<String, ApiError> {
         ApiError::execution_error(format!("Failed to read TradingView response body: {e}"))
     })?;
     if !status.is_success() {
-        let snippet = text
-            .replace('\n', " ")
-            .chars()
-            .take(240)
-            .collect::<String>();
-        let mut error = ApiError::execution_error(format!(
-            "TradingView responded with {} for {}: {}",
-            status, url, snippet
+        let mut error = ApiError::execution_error(format_tradingview_http_error_message(
+            status, url, &text,
         ));
         error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
         return Err(error);
@@ -1999,14 +2084,8 @@ async fn fetch_json(client: &Client, url: &str) -> Result<Value, ApiError> {
         ApiError::execution_error(format!("Failed to read TradingView JSON body: {e}"))
     })?;
     if !status.is_success() {
-        let snippet = text
-            .replace('\n', " ")
-            .chars()
-            .take(240)
-            .collect::<String>();
-        let mut error = ApiError::execution_error(format!(
-            "TradingView JSON endpoint responded with {} for {}: {}",
-            status, url, snippet
+        let mut error = ApiError::execution_error(format_tradingview_http_error_message(
+            status, url, &text,
         ));
         error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
         return Err(error);
@@ -2017,6 +2096,29 @@ async fn fetch_json(client: &Client, url: &str) -> Result<Value, ApiError> {
             url
         ))
     })
+}
+
+fn format_tradingview_http_error_message(
+    status: reqwest::StatusCode,
+    url: &str,
+    body: &str,
+) -> String {
+    if matches!(
+        status,
+        reqwest::StatusCode::UNAUTHORIZED
+            | reqwest::StatusCode::FORBIDDEN
+            | reqwest::StatusCode::NOT_FOUND
+            | reqwest::StatusCode::GONE
+    ) {
+        return format!("TradingView responded with {} for {}", status, url);
+    }
+
+    let snippet = body
+        .replace('\n', " ")
+        .chars()
+        .take(240)
+        .collect::<String>();
+    format!("TradingView responded with {} for {}: {}", status, url, snippet)
 }
 
 fn extract_search_payload(html: &str) -> Result<SearchPayload, ApiError> {
@@ -2091,22 +2193,143 @@ fn extract_prs_init_blocks(html: &str) -> Result<Vec<Value>, ApiError> {
 }
 
 fn find_values_by_key<'a>(value: &'a Value, key: &str, out: &mut Vec<&'a Value>) {
-    match value {
-        Value::Object(map) => {
-            if let Some(found) = map.get(key) {
-                out.push(found);
+    let mut stack = vec![value];
+    while let Some(current) = stack.pop() {
+        match current {
+            Value::Object(map) => {
+                if let Some(found) = map.get(key) {
+                    out.push(found);
+                }
+                for child in map.values() {
+                    stack.push(child);
+                }
             }
-            for child in map.values() {
-                find_values_by_key(child, key, out);
+            Value::Array(values) => {
+                for child in values {
+                    stack.push(child);
+                }
             }
+            _ => {}
         }
-        Value::Array(values) => {
-            for child in values {
-                find_values_by_key(child, key, out);
-            }
-        }
-        _ => {}
     }
+}
+
+fn compact_search_payload(search_item: Option<&Value>) -> Value {
+    let Some(item) = search_item else {
+        return json!({});
+    };
+
+    json!({
+        "_kind": "tradingview_search_item_snapshot",
+        "_truncated_from_full_payload": true,
+        "name": item.get("name").and_then(Value::as_str),
+        "description": item.get("description").and_then(Value::as_str),
+        "chart_url": item.get("chart_url").and_then(Value::as_str),
+        "image_url": item.get("image_url").and_then(Value::as_str),
+        "script_type": item.get("script_type").and_then(Value::as_str),
+        "script_access": item.get("script_access").cloned().unwrap_or(Value::Null),
+        "script_id_part": item.get("script_id_part").and_then(Value::as_str),
+        "version": item.get("version").and_then(Value::as_str),
+        "likes_count": item.get("likes_count").cloned().unwrap_or(Value::Null),
+        "comments_count": item.get("comments_count").cloned().unwrap_or(Value::Null),
+        "views_count": item.get("views_count").cloned().unwrap_or(Value::Null),
+        "date_timestamp": item.get("date_timestamp").cloned().unwrap_or(Value::Null),
+        "updated_date_timestamp": item.get("updated_date_timestamp").cloned().unwrap_or(Value::Null),
+        "image": compact_search_image_payload(item.get("image")),
+        "user": compact_user_payload(item.get("user")),
+    })
+}
+
+fn compact_detail_payload(detail: &Value) -> Value {
+    json!({
+        "_kind": "tradingview_detail_snapshot",
+        "_truncated_from_full_payload": true,
+        "uuid": detail.get("uuid").and_then(Value::as_str),
+        "name": detail.get("name").and_then(Value::as_str),
+        "description": detail.get("description").and_then(Value::as_str),
+        "chart_url": detail.get("chart_url").and_then(Value::as_str),
+        "created_at": detail.get("created_at").and_then(Value::as_str),
+        "updated_at": detail.get("updated_at").and_then(Value::as_str),
+        "likes_count": detail.get("likes_count").cloned().unwrap_or(Value::Null),
+        "comments_count": detail.get("comments_count").cloned().unwrap_or(Value::Null),
+        "views": detail.get("views").cloned().unwrap_or(Value::Null),
+        "preview_image_urls": compact_preview_urls_payload(detail.get("preview_image_urls")),
+        "user": compact_user_payload(detail.get("user")),
+        "script": compact_script_payload(detail.get("script")),
+    })
+}
+
+fn compact_source_payload(source_payload: &Value, source_code: &str) -> Value {
+    let mut hasher = Sha256::new();
+    hasher.update(source_code.as_bytes());
+    let source_sha256 = hex::encode(hasher.finalize());
+
+    json!({
+        "_kind": "tradingview_source_snapshot",
+        "_truncated_from_full_payload": true,
+        "scriptAccess": source_payload.get("scriptAccess").and_then(Value::as_str),
+        "source_len": source_code.len(),
+        "source_sha256": source_sha256,
+    })
+}
+
+fn compact_search_image_payload(image: Option<&Value>) -> Value {
+    let Some(image) = image else {
+        return Value::Null;
+    };
+    if let Some(text) = image.as_str() {
+        return Value::String(text.to_string());
+    }
+    let Some(map) = image.as_object() else {
+        return Value::Null;
+    };
+
+    json!({
+        "big": map.get("big").and_then(Value::as_str),
+        "crop": map.get("crop").and_then(Value::as_str),
+        "middle": map.get("middle").and_then(Value::as_str),
+        "mid": map.get("mid").and_then(Value::as_str),
+        "thumb": map.get("thumb").and_then(Value::as_str),
+        "middle_webp": map.get("middle_webp").and_then(Value::as_str),
+    })
+}
+
+fn compact_preview_urls_payload(preview: Option<&Value>) -> Value {
+    let Some(map) = preview.and_then(Value::as_object) else {
+        return Value::Null;
+    };
+
+    json!({
+        "crop": map.get("crop").and_then(Value::as_str),
+        "mid": map.get("mid").and_then(Value::as_str),
+        "thumb": map.get("thumb").and_then(Value::as_str),
+        "original": map.get("original").and_then(Value::as_str),
+        "big": map.get("big").and_then(Value::as_str),
+        "middle": map.get("middle").and_then(Value::as_str),
+    })
+}
+
+fn compact_user_payload(user: Option<&Value>) -> Value {
+    let Some(map) = user.and_then(Value::as_object) else {
+        return Value::Null;
+    };
+
+    json!({
+        "id": map.get("id").cloned().unwrap_or(Value::Null),
+        "username": map.get("username").and_then(Value::as_str),
+    })
+}
+
+fn compact_script_payload(script: Option<&Value>) -> Value {
+    let Some(map) = script.and_then(Value::as_object) else {
+        return Value::Null;
+    };
+
+    json!({
+        "script_id_part": map.get("script_id_part").and_then(Value::as_str),
+        "version_maj": map.get("version_maj").cloned().unwrap_or(Value::Null),
+        "script_type": map.get("script_type").and_then(Value::as_str),
+    })
 }
 
 fn search_item_from_value(item: Value) -> TradingViewSearchItem {

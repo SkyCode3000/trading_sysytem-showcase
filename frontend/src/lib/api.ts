@@ -1038,6 +1038,7 @@ export interface TradingViewRunSnapshot {
   headless: boolean
   output_dir?: string | null
   report_path?: string | null
+  bars_json_path?: string | null
   logs_csv_path?: string | null
   trades_xlsx_path?: string | null
   screenshot_path?: string | null

@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 const MAX_LOG_ENTRIES: usize = 32;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct TradingViewCollectorConfig {
     pub include_strategies: bool,
@@ -202,7 +202,7 @@ impl TradingViewCollectorManager {
             snapshot.stop_requested = true;
             snapshot.status = "stopping".to_string();
             snapshot.updated_at = Utc::now().timestamp_millis();
-            append_log(snapshot, "warning", "Stop requested.");
+            append_log(snapshot, "warning", "Pause requested.");
         }
         snapshot.clone()
     }
@@ -248,11 +248,13 @@ impl TradingViewCollectorManager {
             snapshot.status = final_status.to_string();
             snapshot.stop_requested = false;
             snapshot.finished_at = Some(Utc::now().timestamp_millis());
-            snapshot.current_phase = final_status.to_string();
-            snapshot.current_script_type = None;
-            snapshot.current_sort = None;
-            snapshot.current_page = None;
-            snapshot.current_url = None;
+            if final_status != "stopped" {
+                snapshot.current_phase = final_status.to_string();
+                snapshot.current_script_type = None;
+                snapshot.current_sort = None;
+                snapshot.current_page = None;
+                snapshot.current_url = None;
+            }
             snapshot.current_item_name = None;
             snapshot.current_item_kind = None;
             snapshot.last_error = error.clone();
