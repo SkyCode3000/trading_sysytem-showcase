@@ -42,7 +42,7 @@ type ImportedScriptsWorkspaceProps = {
 
 type HealthFilter = 'all' | 'needs-debug' | 'healthy' | 'pending'
 type CorpusView = 'imported' | 'ignored' | 'all'
-type CollectorScope = 'both' | 'strategies' | 'indicators'
+type CollectorScope = 'everything' | 'strategies' | 'indicators' | 'libraries' | 'all-results'
 type CollectorSortMode = 'both' | 'recent' | 'default'
 type CollectorRunMode = 'continuous' | 'single'
 type VisibleCorpusRow =
@@ -84,11 +84,16 @@ const normalizeProviderMessage = (value?: string | null) => {
 }
 
 const formatCollectorMode = (value: boolean) => (value ? 'continuous' : 'single sweep')
+const formatCollectorVerificationMode = (value?: boolean) =>
+  value ? 'collect + verify' : 'collect only'
 
 const formatCollectorScope = (snapshot: TradingViewCollectorSnapshot) => {
-  if (snapshot.config.include_strategies && snapshot.config.include_indicators) return 'strategies + indicators'
-  if (snapshot.config.include_indicators) return 'indicators only'
-  return 'strategies only'
+  const enabled: string[] = []
+  if (snapshot.config.include_all_results) enabled.push('all')
+  if (snapshot.config.include_strategies) enabled.push('strategies')
+  if (snapshot.config.include_indicators) enabled.push('indicators')
+  if (snapshot.config.include_libraries) enabled.push('libraries')
+  return enabled.length > 0 ? enabled.join(' + ') : 'none'
 }
 
 const formatCollectorSort = (snapshot: TradingViewCollectorSnapshot) => {
@@ -398,7 +403,9 @@ export default function ImportedScriptsWorkspace({
   const [collectorLoading, setCollectorLoading] = useState(false)
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [queueingIds, setQueueingIds] = useState<Record<string, boolean>>({})
-  const [batchQueueingScope, setBatchQueueingScope] = useState<'incorrect' | 'all' | null>(null)
+  const [batchQueueingScope, setBatchQueueingScope] = useState<
+    'incorrect' | 'pending' | 'all' | null
+  >(null)
   const [collectorSubmitting, setCollectorSubmitting] = useState<'start' | 'stop' | null>(null)
   const [runSubmittingId, setRunSubmittingId] = useState<string | null>(null)
   const [runStopping, setRunStopping] = useState(false)
@@ -406,7 +413,7 @@ export default function ImportedScriptsWorkspace({
   const [query, setQuery] = useState('')
   const [corpusView, setCorpusView] = useState<CorpusView>('imported')
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
-  const [collectorScope, setCollectorScope] = useState<CollectorScope>('both')
+  const [collectorScope, setCollectorScope] = useState<CollectorScope>('everything')
   const [collectorSortMode, setCollectorSortMode] = useState<CollectorSortMode>('both')
   const [collectorRunMode, setCollectorRunMode] = useState<CollectorRunMode>('continuous')
   const [pagesPerFeed, setPagesPerFeed] = useState('10')
@@ -420,8 +427,8 @@ export default function ImportedScriptsWorkspace({
   const refreshCorpus = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setLoading(true)
+      setWorkspaceError(null)
     }
-    setWorkspaceError(null)
     try {
       const [importsResponse, ignoredResponse] = await Promise.all([
         api.tradingviewListImports(),
@@ -430,9 +437,11 @@ export default function ImportedScriptsWorkspace({
       setImports(importsResponse.items)
       setIgnoredAttempts(ignoredResponse.items)
     } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to load script corpus.',
-      )
+      if (!options?.silent) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to load script corpus.',
+        )
+      }
     } finally {
       if (!options?.silent) {
         setLoading(false)
@@ -548,7 +557,7 @@ export default function ImportedScriptsWorkspace({
     if (!hasActiveCompiles && !collectorActive) return
     const timer = window.setInterval(() => {
       void refreshCorpus({ silent: true })
-    }, 1500)
+    }, 15000)
     return () => window.clearInterval(timer)
   }, [collectorActive, hasActiveCompiles, refreshCorpus])
 
@@ -798,7 +807,7 @@ export default function ImportedScriptsWorkspace({
   )
 
   const handleBatchRecheck = useCallback(
-    async (scope: 'incorrect' | 'all') => {
+    async (scope: 'incorrect' | 'pending' | 'all') => {
       setBatchQueueingScope(scope)
       setWorkspaceError(null)
       try {
@@ -821,10 +830,17 @@ export default function ImportedScriptsWorkspace({
     try {
       const pages = Math.max(1, Math.min(50, Number.parseInt(pagesPerFeed, 10) || 10))
       const response = await api.tradingviewStartCollector({
-        include_strategies: collectorScope !== 'indicators',
-        include_indicators: collectorScope !== 'strategies',
+        include_all_results:
+          collectorScope === 'everything' || collectorScope === 'all-results',
+        include_strategies:
+          collectorScope === 'everything' || collectorScope === 'strategies',
+        include_indicators:
+          collectorScope === 'everything' || collectorScope === 'indicators',
+        include_libraries:
+          collectorScope === 'everything' || collectorScope === 'libraries',
         include_recent_sort: collectorSortMode !== 'default',
         include_default_sort: collectorSortMode !== 'recent',
+        queue_compile_after_import: false,
         pages_per_feed: pages,
         continuous: collectorRunMode === 'continuous',
       })
@@ -955,6 +971,19 @@ export default function ImportedScriptsWorkspace({
                 <Button
                   variant="secondary"
                   size="sm"
+                  onClick={() => void handleBatchRecheck('pending')}
+                  disabled={batchQueueingScope !== null}
+                >
+                  {batchQueueingScope === 'pending' ? (
+                    <RefreshCw size={14} className="animate-spin" />
+                  ) : (
+                    <Activity size={14} />
+                  )}
+                  Verify pending
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => void handleBatchRecheck('all')}
                   disabled={batchQueueingScope !== null}
                 >
@@ -1012,6 +1041,11 @@ export default function ImportedScriptsWorkspace({
                         ? formatCollectorSort(collectorSnapshot)
                         : 'recent + default'}
                     </div>
+                    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.4)] px-2.5 py-1 text-[11px] text-muted-foreground">
+                      {formatCollectorVerificationMode(
+                        collectorSnapshot?.config.queue_compile_after_import,
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1020,9 +1054,11 @@ export default function ImportedScriptsWorkspace({
                       onChange={(event) => setCollectorScope(event.target.value as CollectorScope)}
                       className="min-w-[190px]"
                     >
-                      <option value="both">Strategies + Indicators</option>
+                      <option value="everything">All filters</option>
+                      <option value="all-results">All only</option>
                       <option value="strategies">Strategies only</option>
                       <option value="indicators">Indicators only</option>
+                      <option value="libraries">Libraries only</option>
                     </Select>
                     <Select
                       value={collectorSortMode}
@@ -1094,7 +1130,7 @@ export default function ImportedScriptsWorkspace({
                     label="Feed"
                     value={
                       collectorSnapshot
-                        ? `${collectorSnapshot.current_script_type ?? 'n/a'} | ${collectorSnapshot.current_sort ?? 'n/a'} | page ${collectorSnapshot.current_page ?? 0}`
+                        ? `${collectorSnapshot.current_query ?? 'n/a'} | ${collectorSnapshot.current_script_type ?? 'n/a'} | ${collectorSnapshot.current_sort ?? 'n/a'} | page ${collectorSnapshot.current_page ?? 0}`
                         : 'n/a'
                     }
                     subtle={!collectorSnapshot}
@@ -1105,6 +1141,8 @@ export default function ImportedScriptsWorkspace({
                       collectorSnapshot
                         ? `${formatCollectorMode(
                             collectorSnapshot.config.continuous,
+                          )} | ${formatCollectorVerificationMode(
+                            collectorSnapshot.config.queue_compile_after_import,
                           )} | started ${formatDateTime(collectorSnapshot.started_at)}`
                         : 'n/a'
                     }
@@ -1135,7 +1173,7 @@ export default function ImportedScriptsWorkspace({
                     value={String(collectorSnapshot?.updated_count ?? 0)}
                   />
                   <CompactStat
-                    label="Queued"
+                    label="Verify queued"
                     value={String(collectorSnapshot?.queued_compile_count ?? 0)}
                     tone="warning"
                   />

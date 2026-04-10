@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use sqlx::Row;
 use sqlx::postgres::PgPool;
+use sqlx::Row;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
@@ -114,6 +114,73 @@ impl StrategyEngineStatusRepository {
         .bind(req.last_failure_error)
         .bind(req.failure_count_delta)
         .bind(req.engine_debug_required)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    pub async fn mark_pending_verification(
+        &self,
+        strategy_id: Uuid,
+        version: i32,
+        message: Option<&str>,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+            INSERT INTO strategy_engine_status (
+                strategy_id,
+                last_job_id,
+                last_version,
+                last_status,
+                last_stage,
+                last_message,
+                last_error,
+                last_ir_id,
+                last_ir_hash,
+                last_started_at,
+                last_finished_at,
+                last_status_updated_at,
+                engine_debug_required,
+                created_at,
+                updated_at
+            )
+            VALUES (
+                $1,
+                NULL,
+                $2,
+                'pending',
+                'pending_verification',
+                $3,
+                NULL,
+                NULL,
+                NULL,
+                NULL,
+                NULL,
+                now(),
+                FALSE,
+                now(),
+                now()
+            )
+            ON CONFLICT (strategy_id) DO UPDATE SET
+                last_job_id = NULL,
+                last_version = EXCLUDED.last_version,
+                last_status = EXCLUDED.last_status,
+                last_stage = EXCLUDED.last_stage,
+                last_message = EXCLUDED.last_message,
+                last_error = NULL,
+                last_ir_id = NULL,
+                last_ir_hash = NULL,
+                last_started_at = NULL,
+                last_finished_at = NULL,
+                last_status_updated_at = now(),
+                engine_debug_required = FALSE,
+                updated_at = now()
+            "#,
+        )
+        .bind(strategy_id)
+        .bind(version)
+        .bind(message)
         .execute(&self.pool)
         .await?;
 

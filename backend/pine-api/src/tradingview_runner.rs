@@ -254,7 +254,11 @@ impl TradingViewRunManager {
     }
 }
 
-pub fn append_run_log(snapshot: &mut TradingViewRunSnapshot, level: &str, message: impl Into<String>) {
+pub fn append_run_log(
+    snapshot: &mut TradingViewRunSnapshot,
+    level: &str,
+    message: impl Into<String>,
+) {
     snapshot.recent_logs.push(TradingViewRunLogEntry {
         timestamp: Utc::now().timestamp_millis(),
         level: level.to_string(),

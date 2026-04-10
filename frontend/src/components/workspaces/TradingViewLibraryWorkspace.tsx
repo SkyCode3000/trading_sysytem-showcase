@@ -130,6 +130,8 @@ export default function TradingViewLibraryWorkspace({
   )
   const [sortMode, setSortMode] = useState<'default' | 'recent'>('default')
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
+  const [totalAvailableResults, setTotalAvailableResults] = useState<number | null>(null)
+  const [totalAvailablePages, setTotalAvailablePages] = useState<number | null>(null)
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
   const [searching, setSearching] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -186,11 +188,15 @@ export default function TradingViewLibraryWorkspace({
       })
       setSearchResults(response.items)
       setLoadedPages(targetPages)
+      setTotalAvailableResults(response.total_available_results ?? null)
+      setTotalAvailablePages(response.total_available_pages ?? null)
       const filledRequestedWindow =
         response.items.length >= Math.min(targetPages * TRADINGVIEW_PAGE_SIZE, 200)
       const grew = response.items.length > previousCount
       setCanLoadMore(
-        targetPages < TRADINGVIEW_MAX_PAGES && filledRequestedWindow && (!isLoadMore || grew),
+        (response.total_available_pages
+          ? targetPages < Math.min(response.total_available_pages, TRADINGVIEW_MAX_PAGES)
+          : targetPages < TRADINGVIEW_MAX_PAGES && filledRequestedWindow && (!isLoadMore || grew)),
       )
       setSearchInitialized(true)
     } catch (error) {
@@ -397,10 +403,22 @@ export default function TradingViewLibraryWorkspace({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.36),transparent)] px-5 py-4">
             <div>
               <div className="text-base font-semibold text-foreground">Search results</div>
-            
+              {typeof totalAvailablePages === 'number' && totalAvailablePages > 0 ? (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  TradingView reports {totalAvailablePages} page{totalAvailablePages === 1 ? '' : 's'}
+                  {typeof totalAvailableResults === 'number'
+                    ? ` (${totalAvailableResults} results)`
+                    : ''}
+                  {' '}for this query.
+                </div>
+              ) : null}
             </div>
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs text-muted-foreground">
-              {searchResults.length} results{loadedPages > 0 ? ` • ${loadedPages} page${loadedPages === 1 ? '' : 's'}` : ''}
+              {searchResults.length} loaded
+              {loadedPages > 0 ? ` • ${loadedPages} page${loadedPages === 1 ? '' : 's'}` : ''}
+              {typeof totalAvailablePages === 'number' && totalAvailablePages > 0
+                ? ` of ${totalAvailablePages}`
+                : ''}
             </div>
           </div>
 

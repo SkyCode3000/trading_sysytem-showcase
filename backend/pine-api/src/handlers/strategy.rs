@@ -16,7 +16,9 @@ use uuid::Uuid;
 use super::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::auth::{AuthUser, OptionalAuthUser};
 use crate::compile_jobs::{StrategyCompileArtifact, StrategyCompileStatus};
-use crate::compiler_cache::compile_cached;
+use crate::compiler_cache::{
+    compile_cached, compiled_ir_artifact_skip_reason, estimate_ir_persistence,
+};
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::strategy_artifacts_dir;
@@ -416,6 +418,31 @@ fn build_cuda_artifacts(
     ]
 }
 
+fn build_ir_summary_artifact(
+    strategy_id: Uuid,
+    strategy_name: &str,
+    file_name: &str,
+    size_bytes: u64,
+) -> StrategyCompileArtifact {
+    StrategyCompileArtifact {
+        id: "ir-summary".to_string(),
+        label: format!("{strategy_name} IR summary"),
+        kind: "ir-summary".to_string(),
+        file_name: file_name.to_string(),
+        download_url: artifact_download_url(strategy_id, "ir-summary"),
+        size_bytes,
+        kernel_flavor: None,
+        entry_point: None,
+        register_count: None,
+        max_threads_per_block: None,
+        variable_count: None,
+        hist_depth: None,
+        hist_slot_count: None,
+        ta_state_doubles: None,
+        metric_count: None,
+    }
+}
+
 fn build_initial_compile_status(strategy: &StrategyWithCode) -> StrategyCompileStatus {
     let job_id = Uuid::new_v4();
     let mut initial = build_status(
@@ -465,6 +492,61 @@ pub(crate) async fn save_owned_strategy_and_queue_compile(
     Ok((strategy, initial_status))
 }
 
+pub(crate) async fn save_owned_strategy_without_queue_compile(
+    state: &AppState,
+    owner_id: Uuid,
+    save_req: StrategySaveRequest,
+) -> Result<(StrategyWithCode, StrategyCompileStatus), ApiError> {
+    let strategy = state
+        .strategy_repo()
+        .save(save_req)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    let now = Utc::now().timestamp_millis();
+    let status = StrategyCompileStatus {
+        job_id: String::new(),
+        strategy_id: strategy.strategy.id.to_string(),
+        strategy_name: strategy.strategy.name.clone(),
+        version: strategy.version,
+        status: "pending".to_string(),
+        stage: "pending_verification".to_string(),
+        progress: Some(0.0),
+        message: Some("Collected only. Verification not queued yet.".to_string()),
+        ir_id: None,
+        ir_hash: None,
+        cuda_ready: false,
+        cuda_fast_ready: false,
+        cuda_supported: None,
+        cuda_reason: None,
+        cuda_fast_reason: None,
+        artifacts: Vec::new(),
+        created_at: now,
+        updated_at: now,
+        started_at: None,
+        finished_at: None,
+        error: None,
+    };
+
+    state
+        .compile_jobs()
+        .replace(strategy.strategy.id, status.clone())
+        .await;
+    persist_compile_status(&status);
+    emit_compile_status_event(state, owner_id, &status);
+    state
+        .strategy_engine_status_repo()
+        .mark_pending_verification(
+            strategy.strategy.id,
+            strategy.version,
+            status.message.as_deref(),
+        )
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+    Ok((strategy, status))
+}
+
 pub(crate) async fn queue_owned_strategy_compile(
     state: &AppState,
     owner_id: Uuid,
@@ -472,7 +554,9 @@ pub(crate) async fn queue_owned_strategy_compile(
 ) -> StrategyCompileStatus {
     let strategy_id = strategy.strategy.id;
     if let Some(status) = state.compile_jobs().get(strategy_id).await {
-        if status.version == strategy.version && matches!(status.status.as_str(), "queued" | "running") {
+        if status.version == strategy.version
+            && matches!(status.status.as_str(), "queued" | "running")
+        {
             return status;
         }
     }
@@ -534,7 +618,10 @@ pub async fn resume_interrupted_strategy_compiles(state: AppState) {
         resumed += 1;
     }
 
-    tracing::info!(resumed, "resumed interrupted strategy compiles after restart");
+    tracing::info!(
+        resumed,
+        "resumed interrupted strategy compiles after restart"
+    );
 }
 
 fn spawn_strategy_compile_task(
@@ -596,10 +683,49 @@ fn spawn_strategy_compile_task(
 
         let strategy_id_for_export = strategy_id;
         let strategy_name = strategy_for_task.strategy.name.clone();
+        let ir_persistence_estimate = estimate_ir_persistence(&compiled_program);
+        let ir_artifact_skip_reason = compiled_ir_artifact_skip_reason(&compiled_program);
+        let compiled_ir_id = compiled.ir_id.clone();
+        let compiled_ir_hash = compiled.ir_hash.clone();
         let ir_artifact =
             tokio::task::spawn_blocking(move || -> Result<StrategyCompileArtifact, String> {
                 let dir = strategy_artifacts_dir(strategy_id_for_export, version);
                 std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+
+                if let Some(reason) = ir_artifact_skip_reason {
+                    let summary_path = dir.join("ir-summary.json");
+                    let summary = serde_json::json!({
+                        "strategy_id": strategy_id_for_export,
+                        "strategy_name": strategy_name,
+                        "ir_id": compiled_ir_id,
+                        "ir_hash": compiled_ir_hash,
+                        "skipped_full_ir_artifact": true,
+                        "reason": reason,
+                        "estimate": {
+                            "top_level_instructions": ir_persistence_estimate.top_level_instructions,
+                            "function_instructions": ir_persistence_estimate.function_instructions,
+                            "total_instructions": ir_persistence_estimate.total_instructions(),
+                            "function_count": ir_persistence_estimate.function_count,
+                            "variables": ir_persistence_estimate.variables,
+                            "inputs": ir_persistence_estimate.inputs,
+                            "plots": ir_persistence_estimate.plots,
+                            "estimated_json_bytes": ir_persistence_estimate.estimated_json_bytes,
+                        }
+                    });
+                    let summary_bytes =
+                        serde_json::to_vec_pretty(&summary).map_err(|err| err.to_string())?;
+                    std::fs::write(&summary_path, summary_bytes).map_err(|err| err.to_string())?;
+                    let size_bytes = std::fs::metadata(&summary_path)
+                        .map(|meta| meta.len())
+                        .unwrap_or(0);
+                    return Ok(build_ir_summary_artifact(
+                        strategy_id_for_export,
+                        &strategy_name,
+                        "ir-summary.json",
+                        size_bytes,
+                    ));
+                }
+
                 let ir_path = dir.join("ir.json");
                 let ir_bytes =
                     serde_json::to_vec_pretty(&compiled_program).map_err(|err| err.to_string())?;

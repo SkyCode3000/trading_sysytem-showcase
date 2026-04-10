@@ -13,7 +13,8 @@ use uuid::Uuid;
 
 use super::common::{error_response, ErrorResponse};
 use super::strategy::{
-    queue_owned_strategy_compile, save_owned_strategy_and_queue_compile, StrategyResponse,
+    queue_owned_strategy_compile, save_owned_strategy_and_queue_compile,
+    save_owned_strategy_without_queue_compile, StrategyResponse,
 };
 use crate::auth::AuthUser;
 use crate::compile_jobs::StrategyCompileStatus;
@@ -32,7 +33,8 @@ use crate::repositories::tradingview_ignored_attempt_repo::{
 };
 use crate::state::AppState;
 use crate::tradingview_collector::{
-    append_log, TradingViewCollectorConfig, TradingViewCollectorSnapshot,
+    append_log, TradingViewCollectorConfig, TradingViewCollectorFeedCursor,
+    TradingViewCollectorSnapshot,
 };
 use sha2::{Digest, Sha256};
 
@@ -49,6 +51,597 @@ const MAX_COLLECTOR_PAGES_PER_FEED: u32 = 50;
 const MIN_COLLECTOR_REQUEST_DELAY_MS: u64 = 100;
 const MAX_COLLECTOR_REQUEST_DELAY_MS: u64 = 5_000;
 const MAX_COLLECTOR_CYCLE_DELAY_MS: u64 = 120_000;
+const TRADINGVIEW_SEARCH_PAGE_SIZE: usize = 24;
+const TRADINGVIEW_COLLECTOR_TERMS_VOLATILITY: &[&str] = &[
+    "bb",
+    "bollinger",
+    "bollinger bands",
+    "bollinger breakout",
+    "bollinger squeeze",
+    "bb squeeze",
+    "kc",
+    "keltner",
+    "keltner channel",
+    "donchian",
+    "donchian channel",
+    "atr",
+    "atr bands",
+    "atr trailing stop",
+    "atr stop",
+    "supertrend",
+    "chandelier exit",
+    "volatility",
+    "volatility stop",
+    "volatility breakout",
+    "volatility contraction",
+    "volatility expansion",
+    "ttm squeeze",
+    "squeeze",
+    "lazybear squeeze",
+    "vix fix",
+    "vix",
+    "range filter",
+    "range breakout",
+    "true range",
+    "average true range",
+    "standard deviation",
+    "deviation",
+    "price channel",
+    "channel breakout",
+    "envelope",
+    "envelopes",
+    "regression channel",
+    "linear regression channel",
+    "gaussian channel",
+    "dynamic channel",
+    "adaptive channel",
+    "breakout",
+    "break and retest",
+    "retest",
+    "pullback",
+    "mean reversion",
+    "reversion",
+    "trend following",
+    "trendline",
+    "channel",
+    "support resistance",
+    "support and resistance",
+    "dynamic support resistance",
+    "pivot",
+    "pivot points",
+    "floor pivots",
+    "camarilla",
+    "woodie pivots",
+    "fibonacci",
+    "fib",
+    "fibonacci retracement",
+    "fibonacci extension",
+    "fib extension",
+    "harmonic",
+    "harmonic pattern",
+    "elliott wave",
+    "wave count",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_SMC: &[&str] = &[
+    "market structure",
+    "structure break",
+    "bos",
+    "break of structure",
+    "choch",
+    "change of character",
+    "mss",
+    "market structure shift",
+    "smc",
+    "smart money",
+    "smart money concepts",
+    "ict",
+    "inner circle trader",
+    "order block",
+    "bullish order block",
+    "bearish order block",
+    "breaker block",
+    "mitigation block",
+    "rejection block",
+    "propulsion block",
+    "fvg",
+    "fair value gap",
+    "ifvg",
+    "imbalance",
+    "balanced price range",
+    "bpr",
+    "liquidity",
+    "liquidity sweep",
+    "liquidity grab",
+    "liquidity void",
+    "equal highs",
+    "equal lows",
+    "inducement",
+    "displacement",
+    "premium discount",
+    "premium array",
+    "discount array",
+    "pd array",
+    "dealing range",
+    "ote",
+    "optimal trade entry",
+    "breaker",
+    "mitigation",
+    "supply demand",
+    "supply",
+    "demand",
+    "demand zone",
+    "supply zone",
+    "session",
+    "kill zone",
+    "london kill zone",
+    "new york kill zone",
+    "asia session",
+    "london session",
+    "new york session",
+    "judas swing",
+    "silver bullet",
+    "amd",
+    "accumulation manipulation distribution",
+    "smt divergence",
+    "relative equal highs lows",
+    "swing high low",
+    "market maker",
+    "liquidity pool",
+    "stop hunt",
+    "stop run",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_TREND: &[&str] = &[
+    "ema",
+    "ema ribbon",
+    "ema crossover",
+    "ema cross",
+    "9 ema",
+    "20 ema",
+    "21 ema",
+    "34 ema",
+    "50 ema",
+    "55 ema",
+    "100 ema",
+    "200 ema",
+    "sma",
+    "sma crossover",
+    "sma cross",
+    "20 sma",
+    "50 sma",
+    "100 sma",
+    "200 sma",
+    "wma",
+    "vwma",
+    "hma",
+    "rma",
+    "alma",
+    "tema",
+    "triple ema",
+    "dema",
+    "double ema",
+    "zlema",
+    "kama",
+    "vidya",
+    "tilson t3",
+    "t3",
+    "trima",
+    "jma",
+    "jurik",
+    "frama",
+    "swma",
+    "median moving average",
+    "moving average",
+    "moving average ribbon",
+    "guppy",
+    "gmma",
+    "ma ribbon",
+    "ma crossover",
+    "triple crossover",
+    "crossover",
+    "crossunder",
+    "linreg",
+    "linear regression",
+    "regression line",
+    "psar",
+    "parabolic sar",
+    "alligator",
+    "gann",
+    "gann hilo",
+    "hilo",
+    "hilo activator",
+    "ribbon",
+    "trend filter",
+    "trend strength",
+    "trend confirmation",
+    "trend continuation",
+    "moving average cloud",
+    "cloud",
+    "baseline",
+    "ssl",
+    "ssl hybrid",
+    "halftrend",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_MOMENTUM: &[&str] = &[
+    "rsi",
+    "rsi divergence",
+    "rsi strategy",
+    "rsi bands",
+    "rsi trendline",
+    "macd",
+    "macd crossover",
+    "macd histogram",
+    "macd divergence",
+    "stoch",
+    "stochastic",
+    "stochastic crossover",
+    "stoch rsi",
+    "stoch divergence",
+    "cci",
+    "mfi",
+    "roc",
+    "momentum",
+    "momentum strategy",
+    "ao",
+    "awesome oscillator",
+    "ac oscillator",
+    "tsi",
+    "uo",
+    "ultimate oscillator",
+    "rvi",
+    "relative vigor index",
+    "vwap",
+    "anchored vwap",
+    "session vwap",
+    "ichimoku",
+    "ichimoku cloud",
+    "tenkan kijun",
+    "rci",
+    "williams r",
+    "wpr",
+    "fisher",
+    "fisher transform",
+    "inverse fisher",
+    "cmo",
+    "adx",
+    "dmi",
+    "adx dmi",
+    "dm",
+    "ppo",
+    "dpo",
+    "ppo crossover",
+    "pmo",
+    "qqe",
+    "smi",
+    "stochastic momentum index",
+    "coppock",
+    "schaff trend cycle",
+    "stc",
+    "kst",
+    "detrended price oscillator",
+    "detrended oscillator",
+    "ehlers",
+    "hilbert",
+    "sinewave",
+    "roofing filter",
+    "cyber cycle",
+    "wave trend",
+    "wavetrend",
+    "wt",
+    "elder ray",
+    "bull bear power",
+    "bear bull power",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_VOLUME: &[&str] = &[
+    "volume",
+    "volume analysis",
+    "volume breakout",
+    "volume spike",
+    "volume profile",
+    "session volume profile",
+    "fixed range volume profile",
+    "anchored volume profile",
+    "market profile",
+    "tpo",
+    "vpvr",
+    "poc",
+    "value area",
+    "vah val",
+    "obv",
+    "cmf",
+    "ad line",
+    "accumulation distribution",
+    "money flow",
+    "chaikin",
+    "nvi",
+    "pvi",
+    "force index",
+    "ease of movement",
+    "eom",
+    "vzo",
+    "volume zone oscillator",
+    "delta",
+    "cvd",
+    "cumulative delta",
+    "orderflow",
+    "order flow",
+    "footprint",
+    "bid ask",
+    "bid ask imbalance",
+    "absorption",
+    "iceberg",
+    "liquidation",
+    "open interest",
+    "oi",
+    "funding rate",
+    "long short ratio",
+    "taker buy sell",
+    "taker volume",
+    "whale",
+    "whale activity",
+    "dark pool",
+    "on balance volume",
+    "tick volume",
+    "relative volume",
+    "rv",
+    "rvol",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_PRICE_ACTION: &[&str] = &[
+    "price action",
+    "candlestick",
+    "candlestick pattern",
+    "engulfing",
+    "bullish engulfing",
+    "bearish engulfing",
+    "pin bar",
+    "inside bar",
+    "outside bar",
+    "doji",
+    "hammer",
+    "shooting star",
+    "morning star",
+    "evening star",
+    "three white soldiers",
+    "three black crows",
+    "harami",
+    "tweezer top",
+    "tweezer bottom",
+    "double top",
+    "double bottom",
+    "triple top",
+    "triple bottom",
+    "head and shoulders",
+    "inverse head and shoulders",
+    "cup and handle",
+    "triangle",
+    "ascending triangle",
+    "descending triangle",
+    "symmetrical triangle",
+    "flag",
+    "bull flag",
+    "bear flag",
+    "pennant",
+    "wedge",
+    "rising wedge",
+    "falling wedge",
+    "diamond pattern",
+    "rectangle pattern",
+    "support resistance flip",
+    "trendline break",
+    "break retest",
+    "fake breakout",
+    "failed breakout",
+    "swing failure",
+    "sfp",
+    "fractal",
+    "zigzag",
+    "renko",
+    "heikin ashi",
+    "point and figure",
+    "range bar",
+    "orb",
+    "opening range breakout",
+    "opening range",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_STRATEGY: &[&str] = &[
+    "strategy",
+    "trading strategy",
+    "indicator strategy",
+    "signal",
+    "signal generator",
+    "alert",
+    "alert strategy",
+    "grid",
+    "grid bot",
+    "grid trading",
+    "dca",
+    "dca bot",
+    "martingale",
+    "anti martingale",
+    "hedge",
+    "hedging",
+    "hedge mode",
+    "trailing stop",
+    "trailing take profit",
+    "take profit",
+    "partial take profit",
+    "stop loss",
+    "breakeven",
+    "tp sl",
+    "risk management",
+    "position sizing",
+    "risk reward",
+    "rr",
+    "drawdown control",
+    "max drawdown",
+    "portfolio",
+    "basket",
+    "multi asset",
+    "multi symbol",
+    "multi timeframe",
+    "mtf",
+    "confirmation",
+    "confluence",
+    "scalping",
+    "scalper",
+    "day trading",
+    "intraday",
+    "swing",
+    "swing trading",
+    "position trading",
+    "trend strategy",
+    "breakout strategy",
+    "mean reversion strategy",
+    "reversal strategy",
+    "sniper",
+    "trend reversal",
+    "pullback strategy",
+    "crossover strategy",
+    "divergence",
+    "divergence strategy",
+    "pair trading",
+    "pairs",
+    "arbitrage",
+    "stat arb",
+    "cointegration",
+    "seasonality",
+    "session strategy",
+    "killzone strategy",
+    "london open",
+    "new york open",
+    "asia range",
+    "orb strategy",
+    "long only",
+    "short only",
+    "long short",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_QUANT: &[&str] = &[
+    "ai",
+    "artificial intelligence",
+    "machine learning",
+    "ml",
+    "neural",
+    "neural network",
+    "lstm",
+    "transformer",
+    "xgboost",
+    "random forest",
+    "predictor",
+    "prediction",
+    "forecast",
+    "forecasting",
+    "regression",
+    "linear model",
+    "kernel regression",
+    "polynomial regression",
+    "kalman",
+    "kalman filter",
+    "adaptive",
+    "adaptive moving average",
+    "adaptive filter",
+    "fractal",
+    "chaos",
+    "entropy",
+    "hurst",
+    "stationarity",
+    "cointegration",
+    "zscore",
+    "z score",
+    "spread",
+    "beta",
+    "alpha",
+    "factor model",
+    "bayesian",
+    "bayes",
+    "markov",
+    "hidden markov",
+    "hmm",
+    "particle filter",
+    "monte carlo",
+    "gaussian",
+    "gaussian process",
+    "wavelet",
+    "spectral",
+    "fourier",
+    "signal processing",
+    "digital filter",
+    "low pass",
+    "high pass",
+    "band pass",
+    "notch filter",
+    "laguerre",
+    "ehlers filter",
+];
+
+const TRADINGVIEW_COLLECTOR_TERMS_MARKETS: &[&str] = &[
+    "crypto",
+    "bitcoin",
+    "btc",
+    "ethereum",
+    "eth",
+    "altcoin",
+    "forex",
+    "eurusd",
+    "gbpusd",
+    "usdjpy",
+    "xauusd",
+    "gold",
+    "silver",
+    "oil",
+    "spx",
+    "spy",
+    "nasdaq",
+    "qqq",
+    "nq",
+    "es",
+    "futures",
+    "options",
+    "gamma",
+    "delta neutral",
+    "covered call",
+    "wheel strategy",
+    "0dte",
+    "vix",
+    "indices",
+    "stocks",
+    "equity",
+    "screener",
+    "scanner",
+];
+
+fn collector_query_terms() -> Vec<&'static str> {
+    let groups = [
+        TRADINGVIEW_COLLECTOR_TERMS_VOLATILITY,
+        TRADINGVIEW_COLLECTOR_TERMS_SMC,
+        TRADINGVIEW_COLLECTOR_TERMS_TREND,
+        TRADINGVIEW_COLLECTOR_TERMS_MOMENTUM,
+        TRADINGVIEW_COLLECTOR_TERMS_VOLUME,
+        TRADINGVIEW_COLLECTOR_TERMS_PRICE_ACTION,
+        TRADINGVIEW_COLLECTOR_TERMS_STRATEGY,
+        TRADINGVIEW_COLLECTOR_TERMS_QUANT,
+        TRADINGVIEW_COLLECTOR_TERMS_MARKETS,
+    ];
+
+    let mut seen = HashSet::new();
+    let mut terms = Vec::new();
+
+    for group in groups {
+        for &term in group {
+            let normalized = term.trim().to_ascii_lowercase();
+            if seen.insert(normalized) {
+                terms.push(term);
+            }
+        }
+    }
+
+    terms
+}
 
 #[derive(Debug, Deserialize)]
 pub struct TradingViewSearchRequest {
@@ -89,6 +682,8 @@ pub struct TradingViewSearchResponse {
     pub query: Option<String>,
     pub script_type: String,
     pub total_results: usize,
+    pub total_available_results: Option<usize>,
+    pub total_available_pages: Option<u32>,
     pub items: Vec<TradingViewSearchItem>,
 }
 
@@ -100,10 +695,13 @@ pub struct TradingViewImportRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct TradingViewCollectorStartRequest {
+    pub include_all_results: Option<bool>,
     pub include_strategies: Option<bool>,
     pub include_indicators: Option<bool>,
+    pub include_libraries: Option<bool>,
     pub include_recent_sort: Option<bool>,
     pub include_default_sort: Option<bool>,
+    pub queue_compile_after_import: Option<bool>,
     pub pages_per_feed: Option<u32>,
     pub continuous: Option<bool>,
     pub request_delay_ms: Option<u64>,
@@ -244,6 +842,7 @@ pub struct TradingViewCommentsResponse {
 struct SearchPayload {
     items: Vec<Value>,
     next_url: Option<String>,
+    total: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -263,6 +862,7 @@ struct TradingViewImportExecution {
 
 #[derive(Debug, Clone)]
 struct TradingViewCollectorFeed {
+    query: &'static str,
     script_type: &'static str,
     sort: &'static str,
     search_url: String,
@@ -272,8 +872,6 @@ struct TradingViewCollectorFeed {
 struct TradingViewCollectorResumePoint {
     cycle_index: u64,
     feed_index: usize,
-    start_page: u32,
-    start_url: String,
     resume_existing_feed: bool,
 }
 
@@ -301,6 +899,7 @@ pub async fn tradingview_search(
     let mut current_url = search_url.clone();
     let mut pages_scanned = 0;
     let mut items = Vec::new();
+    let mut total_available_results = None;
 
     for _ in 0..pages {
         pages_scanned += 1;
@@ -308,6 +907,9 @@ pub async fn tradingview_search(
             .await
             .map_err(error_response)?;
         let payload = extract_search_payload(&html).map_err(error_response)?;
+        if total_available_results.is_none() {
+            total_available_results = payload.total;
+        }
 
         for item in payload.items {
             let item_script_type = item
@@ -348,6 +950,9 @@ pub async fn tradingview_search(
         query,
         script_type: script_type.to_string(),
         total_results: items.len(),
+        total_available_results,
+        total_available_pages: total_available_results
+            .map(|value| value.div_ceil(TRADINGVIEW_SEARCH_PAGE_SIZE) as u32),
         items,
     }))
 }
@@ -364,6 +969,7 @@ pub async fn tradingview_import(
         &client,
         &req.detail_url,
         req.search_item,
+        true,
     )
     .await
     .map_err(error_response)?;
@@ -421,20 +1027,24 @@ pub async fn tradingview_collector_start(
         ));
         snapshot
     } else {
-        match state.tradingview_collector().try_start(auth.id, config.clone()).await {
-        Ok(snapshot) => {
-            persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
-            let session_id = snapshot.session_id.clone();
-            tokio::spawn(run_tradingview_collector(
-                state.clone(),
-                auth.id,
-                session_id,
-                config,
-                None,
-            ));
-            snapshot
-        }
-        Err(snapshot) => snapshot,
+        match state
+            .tradingview_collector()
+            .try_start(auth.id, config.clone())
+            .await
+        {
+            Ok(snapshot) => {
+                persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
+                let session_id = snapshot.session_id.clone();
+                tokio::spawn(run_tradingview_collector(
+                    state.clone(),
+                    auth.id,
+                    session_id,
+                    config,
+                    None,
+                ));
+                snapshot
+            }
+            Err(snapshot) => snapshot,
         }
     };
 
@@ -545,11 +1155,66 @@ pub async fn list_tradingview_import_comments(
         ))
     })?;
 
-    let comments = state
+    let mut comments = state
         .strategy_source_comment_repo()
         .list_owned_by_strategy(auth.id, strategy_id, TRADINGVIEW_PROVIDER)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    if comments.is_empty() {
+        let metadata = state
+            .strategy_source_metadata_repo()
+            .get_owned_by_strategy(auth.id, strategy_id, TRADINGVIEW_PROVIDER)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+        if let Some(metadata) = metadata {
+            let should_fetch_comments = metadata.comments_count.unwrap_or(0) > 0;
+            let comments_idea_id =
+                (!metadata.external_id.starts_with("http")).then_some(metadata.external_id.clone());
+
+            if should_fetch_comments {
+                if let Some(idea_id) = comments_idea_id.as_deref() {
+                    let client = tradingview_http_client().map_err(error_response)?;
+                    match fetch_all_comments(
+                        &client,
+                        idea_id,
+                        &metadata.detail_url,
+                        metadata
+                            .comments_count
+                            .and_then(|value| usize::try_from(value).ok()),
+                    )
+                    .await
+                    {
+                        Ok(fetched_comments) => {
+                            let comment_rows = build_comment_upsert_requests(
+                                strategy_id,
+                                &fetched_comments,
+                                TRADINGVIEW_PROVIDER,
+                            )
+                            .map_err(error_response)?;
+                            state
+                                .strategy_source_comment_repo()
+                                .replace_for_strategy(
+                                    strategy_id,
+                                    TRADINGVIEW_PROVIDER,
+                                    &comment_rows,
+                                )
+                                .await
+                                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+                            comments = state
+                                .strategy_source_comment_repo()
+                                .list_owned_by_strategy(auth.id, strategy_id, TRADINGVIEW_PROVIDER)
+                                .await
+                                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+                        }
+                        Err(err) if is_ignorable_tradingview_error(&err) => {}
+                        Err(err) => return Err(error_response(err)),
+                    }
+                }
+            }
+        }
+    }
 
     Ok(Json(TradingViewCommentsResponse {
         strategy_id: strategy_id.to_string(),
@@ -585,17 +1250,26 @@ pub async fn tradingview_preview(
 
 fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingViewCollectorConfig {
     let mut config = TradingViewCollectorConfig::default();
+    if let Some(value) = req.include_all_results {
+        config.include_all_results = value;
+    }
     if let Some(value) = req.include_strategies {
         config.include_strategies = value;
     }
     if let Some(value) = req.include_indicators {
         config.include_indicators = value;
     }
+    if let Some(value) = req.include_libraries {
+        config.include_libraries = value;
+    }
     if let Some(value) = req.include_recent_sort {
         config.include_recent_sort = value;
     }
     if let Some(value) = req.include_default_sort {
         config.include_default_sort = value;
+    }
+    if let Some(value) = req.queue_compile_after_import {
+        config.queue_compile_after_import = value;
     }
     if let Some(value) = req.pages_per_feed {
         config.pages_per_feed = value.clamp(1, MAX_COLLECTOR_PAGES_PER_FEED);
@@ -604,16 +1278,24 @@ fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingV
         config.continuous = value;
     }
     if let Some(value) = req.request_delay_ms {
-        config.request_delay_ms =
-            value.clamp(MIN_COLLECTOR_REQUEST_DELAY_MS, MAX_COLLECTOR_REQUEST_DELAY_MS);
+        config.request_delay_ms = value.clamp(
+            MIN_COLLECTOR_REQUEST_DELAY_MS,
+            MAX_COLLECTOR_REQUEST_DELAY_MS,
+        );
     }
     if let Some(value) = req.cycle_delay_ms {
         config.cycle_delay_ms = value.clamp(0, MAX_COLLECTOR_CYCLE_DELAY_MS);
     }
 
-    if !config.include_strategies && !config.include_indicators {
+    if !config.include_all_results
+        && !config.include_strategies
+        && !config.include_indicators
+        && !config.include_libraries
+    {
+        config.include_all_results = true;
         config.include_strategies = true;
         config.include_indicators = true;
+        config.include_libraries = true;
     }
     if !config.include_recent_sort && !config.include_default_sort {
         config.include_recent_sort = true;
@@ -629,6 +1311,7 @@ async fn perform_tradingview_import(
     client: &Client,
     detail_url: &str,
     search_item: Option<Value>,
+    queue_compile_after_import: bool,
 ) -> Result<TradingViewImportExecution, ApiError> {
     let detail_url = normalize_detail_url(detail_url)?;
     let detail_html = fetch_text(client, &detail_url).await?;
@@ -663,9 +1346,7 @@ async fn perform_tradingview_import(
         .and_then(Value::as_str)
         .map(str::to_string)
         .ok_or_else(|| {
-            ApiError::invalid_request(
-                "TradingView source payload did not contain source code",
-            )
+            ApiError::invalid_request("TradingView source payload did not contain source code")
         })?;
 
     let comments_idea_id = detail
@@ -684,6 +1365,7 @@ async fn perform_tradingview_import(
         .unwrap_or_else(|| "Imported TradingView script".to_string());
     let strategy_kind = match script.get("script_type").and_then(Value::as_str) {
         Some("indicator") => "indicator".to_string(),
+        Some("library") => "library".to_string(),
         _ => "strategy".to_string(),
     };
 
@@ -725,13 +1407,22 @@ async fn perform_tradingview_import(
                 code: source_code.clone(),
                 inputs_schema: json!({}),
             };
-            (
-                save_owned_strategy_and_queue_compile(state, owner_id, save_req)
-                    .await?
-                    .0,
-                true,
-                TradingViewImportOutcome::Updated,
-            )
+            let (strategy, queued_compile) = if queue_compile_after_import {
+                (
+                    save_owned_strategy_and_queue_compile(state, owner_id, save_req)
+                        .await?
+                        .0,
+                    true,
+                )
+            } else {
+                (
+                    save_owned_strategy_without_queue_compile(state, owner_id, save_req)
+                        .await?
+                        .0,
+                    false,
+                )
+            };
+            (strategy, queued_compile, TradingViewImportOutcome::Updated)
         }
     } else {
         let save_req = StrategySaveRequest {
@@ -743,13 +1434,22 @@ async fn perform_tradingview_import(
             code: source_code.clone(),
             inputs_schema: json!({}),
         };
-        (
-            save_owned_strategy_and_queue_compile(state, owner_id, save_req)
-                .await?
-                .0,
-            true,
-            TradingViewImportOutcome::Created,
-        )
+        let (strategy, queued_compile) = if queue_compile_after_import {
+            (
+                save_owned_strategy_and_queue_compile(state, owner_id, save_req)
+                    .await?
+                    .0,
+                true,
+            )
+        } else {
+            (
+                save_owned_strategy_without_queue_compile(state, owner_id, save_req)
+                    .await?
+                    .0,
+                false,
+            )
+        };
+        (strategy, queued_compile, TradingViewImportOutcome::Created)
     };
 
     let chart_url = detail
@@ -758,21 +1458,26 @@ async fn perform_tradingview_import(
         .map(resolve_tradingview_url)
         .transpose()?;
     let remote_comments_count = value_to_i64(detail.get("comments_count"));
-    let stored_comments = if let Some(idea_id) = comments_idea_id.as_deref() {
-        match fetch_all_comments(
-            client,
-            idea_id,
-            &detail_url,
-            remote_comments_count.and_then(|value| usize::try_from(value).ok()),
-        )
-        .await
-        {
-            Ok(comments) => comments,
-            Err(err) if is_ignorable_tradingview_error(&err) => Vec::new(),
-            Err(err) => return Err(err),
+    let fetch_comments_now = queue_compile_after_import;
+    let stored_comments = if fetch_comments_now {
+        if let Some(idea_id) = comments_idea_id.as_deref() {
+            match fetch_all_comments(
+                client,
+                idea_id,
+                &detail_url,
+                remote_comments_count.and_then(|value| usize::try_from(value).ok()),
+            )
+            .await
+            {
+                Ok(comments) => Some(comments),
+                Err(err) if is_ignorable_tradingview_error(&err) => None,
+                Err(err) => return Err(err),
+            }
+        } else {
+            Some(Vec::new())
         }
     } else {
-        Vec::new()
+        None
     };
     let preview_source_url = extract_preview_image_url(&detail);
     if let Some(url) = preview_source_url.as_deref() {
@@ -822,16 +1527,18 @@ async fn perform_tradingview_import(
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
 
-    let comment_rows = build_comment_upsert_requests(
-        strategy.strategy.id,
-        &stored_comments,
-        TRADINGVIEW_PROVIDER,
-    )?;
-    state
-        .strategy_source_comment_repo()
-        .replace_for_strategy(strategy.strategy.id, TRADINGVIEW_PROVIDER, &comment_rows)
-        .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
+    if let Some(stored_comments) = stored_comments {
+        let comment_rows = build_comment_upsert_requests(
+            strategy.strategy.id,
+            &stored_comments,
+            TRADINGVIEW_PROVIDER,
+        )?;
+        state
+            .strategy_source_comment_repo()
+            .replace_for_strategy(strategy.strategy.id, TRADINGVIEW_PROVIDER, &comment_rows)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+    }
 
     let imports = state
         .strategy_source_metadata_repo()
@@ -926,6 +1633,7 @@ async fn run_tradingview_collector(
         }
     };
 
+    let mut feed_cursors = restore_feed_cursors(&feeds, resume_snapshot.as_ref());
     let mut resume_point = resume_snapshot
         .as_ref()
         .and_then(|snapshot| collector_resume_point(&feeds, snapshot));
@@ -964,7 +1672,14 @@ async fn run_tradingview_collector(
         }
 
         cycle_index += 1;
-        let cycle_resume = resume_point.take().filter(|point| point.cycle_index == cycle_index);
+        let cycle_resume = resume_point
+            .take()
+            .filter(|point| point.cycle_index == cycle_index);
+        let cycle_resume_page = cycle_resume
+            .as_ref()
+            .and_then(|point| feed_cursor_for(&feed_cursors, &feeds[point.feed_index]))
+            .map(|cursor| cursor.next_page)
+            .unwrap_or(1);
         update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
             snapshot.cycle_index = cycle_index;
             snapshot.current_phase = if cycle_resume.is_some() {
@@ -974,6 +1689,7 @@ async fn run_tradingview_collector(
             };
             snapshot.current_item_name = None;
             snapshot.current_item_kind = None;
+            snapshot.feed_cursors = feed_cursors.clone();
             if let Some(point) = cycle_resume.as_ref() {
                 append_log(
                     snapshot,
@@ -982,16 +1698,23 @@ async fn run_tradingview_collector(
                         "Resuming collector cycle {} from feed {} page {}.",
                         cycle_index,
                         point.feed_index + 1,
-                        point.start_page
+                        cycle_resume_page
                     ),
                 );
             } else {
-                append_log(snapshot, "info", format!("Starting collector cycle {cycle_index}."));
+                append_log(
+                    snapshot,
+                    "info",
+                    format!("Starting collector cycle {cycle_index}."),
+                );
             }
         })
         .await;
 
-        let start_feed_index = cycle_resume.as_ref().map(|point| point.feed_index).unwrap_or(0);
+        let start_feed_index = cycle_resume
+            .as_ref()
+            .map(|point| point.feed_index)
+            .unwrap_or(0);
         for (feed_index, feed) in feeds.iter().enumerate().skip(start_feed_index) {
             if state
                 .tradingview_collector()
@@ -1013,15 +1736,20 @@ async fn run_tradingview_collector(
             let resume_feed = cycle_resume
                 .as_ref()
                 .filter(|point| point.feed_index == feed_index);
+            let feed_cursor = feed_cursor_for(&feed_cursors, feed).cloned().unwrap_or(
+                TradingViewCollectorFeedCursor {
+                    query: feed.query.to_string(),
+                    script_type: feed.script_type.to_string(),
+                    sort: feed.sort.to_string(),
+                    next_page: 1,
+                    next_url: feed.search_url.clone(),
+                },
+            );
+            let feed_start_page = feed_cursor.next_page.max(1);
+            let feed_start_url = feed_cursor.next_url.clone();
             let resume_existing_feed = resume_feed
                 .map(|point| point.resume_existing_feed)
-                .unwrap_or(false);
-            let feed_start_page = resume_feed
-                .map(|point| point.start_page.max(1))
-                .unwrap_or(1);
-            let feed_start_url = resume_feed
-                .map(|point| point.start_url.clone())
-                .unwrap_or_else(|| feed.search_url.clone());
+                .unwrap_or(feed_start_page > 1 || feed_start_url != feed.search_url);
 
             update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                 if !resume_existing_feed {
@@ -1032,22 +1760,31 @@ async fn run_tradingview_collector(
                 } else {
                     "scanning_feed".to_string()
                 };
+                snapshot.current_query = Some(feed.query.to_string());
                 snapshot.current_script_type = Some(feed.script_type.to_string());
                 snapshot.current_sort = Some(feed.sort.to_string());
                 snapshot.current_page = Some(feed_start_page);
                 snapshot.current_url = Some(feed_start_url.clone());
                 snapshot.current_item_name = None;
                 snapshot.current_item_kind = None;
+                snapshot.feed_cursors = feed_cursors.clone();
                 append_log(
                     snapshot,
-                    if resume_existing_feed { "warning" } else { "info" },
+                    if resume_existing_feed {
+                        "warning"
+                    } else {
+                        "info"
+                    },
                     if resume_existing_feed {
                         format!(
-                            "Resuming {} feed with {} sort from page {}.",
-                            feed.script_type, feed.sort, feed_start_page
+                            "Resuming query '{}' ({}, {}) from page {}.",
+                            feed.query, feed.script_type, feed.sort, feed_start_page
                         )
                     } else {
-                        format!("Scanning {} feed with {} sort.", feed.script_type, feed.sort)
+                        format!(
+                            "Scanning query '{}' ({}, {}).",
+                            feed.query, feed.script_type, feed.sort
+                        )
                     },
                 );
             })
@@ -1058,10 +1795,12 @@ async fn run_tradingview_collector(
             let mut cycle_seen = HashSet::new();
 
             loop {
+                set_feed_cursor(&mut feed_cursors, feed, current_page, current_url.clone());
                 update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                     snapshot.current_phase = "fetching_page".to_string();
                     snapshot.current_page = Some(current_page);
                     snapshot.current_url = Some(current_url.clone());
+                    snapshot.feed_cursors = feed_cursors.clone();
                 })
                 .await;
 
@@ -1075,8 +1814,13 @@ async fn run_tradingview_collector(
                                     snapshot,
                                     "warning",
                                     format!(
-                                        "Ignored {} while fetching {} {} page {}: {}",
-                                        err.status, feed.script_type, feed.sort, current_page, err.message
+                                        "Ignored {} while fetching query '{}' ({}, {}) page {}: {}",
+                                        err.status,
+                                        feed.query,
+                                        feed.script_type,
+                                        feed.sort,
+                                        current_page,
+                                        err.message
                                     ),
                                 );
                             } else {
@@ -1086,8 +1830,12 @@ async fn run_tradingview_collector(
                                     snapshot,
                                     "error",
                                     format!(
-                                        "Failed to fetch {} {} page {}: {}",
-                                        feed.script_type, feed.sort, current_page, err.message
+                                        "Failed to fetch query '{}' ({}, {}) page {}: {}",
+                                        feed.query,
+                                        feed.script_type,
+                                        feed.sort,
+                                        current_page,
+                                        err.message
                                     ),
                                 );
                             }
@@ -1106,8 +1854,12 @@ async fn run_tradingview_collector(
                                 snapshot,
                                 "error",
                                 format!(
-                                    "Failed to parse {} {} page {}: {}",
-                                    feed.script_type, feed.sort, current_page, err.message
+                                    "Failed to parse query '{}' ({}, {}) page {}: {}",
+                                    feed.query,
+                                    feed.script_type,
+                                    feed.sort,
+                                    current_page,
+                                    err.message
                                 ),
                             );
                         })
@@ -1116,7 +1868,9 @@ async fn run_tradingview_collector(
                     }
                 };
 
-                let SearchPayload { items, next_url } = payload;
+                let SearchPayload {
+                    items, next_url, ..
+                } = payload;
                 let seen_on_page = items.len() as u64;
                 update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                     snapshot.pages_scanned += 1;
@@ -1190,6 +1944,7 @@ async fn run_tradingview_collector(
                         &client,
                         &candidate_detail_url,
                         Some(candidate.raw_search_item.clone()),
+                        config.queue_compile_after_import,
                     )
                     .await
                     {
@@ -1272,24 +2027,21 @@ async fn run_tradingview_collector(
                         }
                     }
 
-                    sleep_with_stop_check(
-                        &state,
-                        owner_id,
-                        &session_id,
-                        config.request_delay_ms,
-                    )
-                    .await;
+                    sleep_with_stop_check(&state, owner_id, &session_id, config.request_delay_ms)
+                        .await;
                 }
 
                 update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
                     snapshot.current_phase = "page_complete".to_string();
                     snapshot.current_item_name = None;
                     snapshot.current_item_kind = None;
+                    snapshot.feed_cursors = feed_cursors.clone();
                     append_log(
                         snapshot,
                         "info",
                         format!(
-                            "{} {} page {} complete: seen {}, imported {}, updated {}, skipped existing {}, duplicates {}, ignored {}, failed {}.",
+                            "Query '{}' ({}, {}) page {} complete: seen {}, imported {}, updated {}, skipped existing {}, duplicates {}, ignored {}, failed {}.",
+                            feed.query,
                             feed.script_type,
                             feed.sort,
                             current_page,
@@ -1305,32 +2057,28 @@ async fn run_tradingview_collector(
                 })
                 .await;
 
+                let next_cursor = next_url.as_ref().and_then(|next_url| {
+                    merge_search_pagination_url(&current_url, next_url)
+                        .ok()
+                        .map(|url| (current_page + 1, url))
+                });
+
                 if current_page >= config.pages_per_feed {
+                    if let Some((next_page, next_url)) = next_cursor {
+                        set_feed_cursor(&mut feed_cursors, feed, next_page, next_url);
+                    } else {
+                        set_feed_cursor(&mut feed_cursors, feed, 1, feed.search_url.clone());
+                    }
                     break;
                 }
-                let Some(next_url) = next_url else {
+
+                let Some((next_page, next_merged_url)) = next_cursor else {
+                    set_feed_cursor(&mut feed_cursors, feed, 1, feed.search_url.clone());
                     break;
                 };
-                current_page += 1;
-                match merge_search_pagination_url(&current_url, &next_url) {
-                    Ok(next) => current_url = next,
-                    Err(err) => {
-                        update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
-                            snapshot.failed_import_count += 1;
-                            snapshot.last_error = Some(err.message.clone());
-                            append_log(
-                                snapshot,
-                                "error",
-                                format!(
-                                    "Failed to build next page URL for {} {}: {}",
-                                    feed.script_type, feed.sort, err.message
-                                ),
-                            );
-                        })
-                        .await;
-                        break;
-                    }
-                }
+                current_page = next_page;
+                current_url = next_merged_url.clone();
+                set_feed_cursor(&mut feed_cursors, feed, next_page, next_merged_url);
                 sleep_with_stop_check(&state, owner_id, &session_id, config.request_delay_ms).await;
             }
 
@@ -1339,6 +2087,7 @@ async fn run_tradingview_collector(
                 snapshot.current_item_name = None;
                 snapshot.current_item_kind = None;
                 snapshot.current_phase = "feed_complete".to_string();
+                snapshot.feed_cursors = feed_cursors.clone();
             })
             .await;
         }
@@ -1356,14 +2105,23 @@ async fn run_tradingview_collector(
             return;
         }
 
+        let next_cycle_cursor = feed_cursor_for(&feed_cursors, &feeds[0]).cloned();
         update_collector_snapshot(&state, owner_id, &session_id, |snapshot| {
             snapshot.current_phase = "waiting_next_cycle".to_string();
-            snapshot.current_script_type = None;
-            snapshot.current_sort = None;
-            snapshot.current_page = None;
-            snapshot.current_url = None;
+            snapshot.current_query = next_cycle_cursor
+                .as_ref()
+                .map(|cursor| cursor.query.clone());
+            snapshot.current_script_type = next_cycle_cursor
+                .as_ref()
+                .map(|cursor| cursor.script_type.clone());
+            snapshot.current_sort = next_cycle_cursor.as_ref().map(|cursor| cursor.sort.clone());
+            snapshot.current_page = next_cycle_cursor.as_ref().map(|cursor| cursor.next_page);
+            snapshot.current_url = next_cycle_cursor
+                .as_ref()
+                .map(|cursor| cursor.next_url.clone());
             snapshot.current_item_name = None;
             snapshot.current_item_kind = None;
+            snapshot.feed_cursors = feed_cursors.clone();
             append_log(
                 snapshot,
                 "info",
@@ -1403,9 +2161,12 @@ fn build_collector_feeds(
     config: &TradingViewCollectorConfig,
 ) -> Result<Vec<TradingViewCollectorFeed>, ApiError> {
     let mut feeds = Vec::new();
+    let query_terms = collector_query_terms();
     let script_types = [
+        (config.include_all_results, "all"),
         (config.include_strategies, "strategy"),
         (config.include_indicators, "indicator"),
+        (config.include_libraries, "library"),
     ];
     let sorts = [
         (config.include_recent_sort, "recent"),
@@ -1420,33 +2181,100 @@ fn build_collector_feeds(
             if !include_sort {
                 continue;
             }
-            feeds.push(TradingViewCollectorFeed {
-                script_type,
-                sort,
-                search_url: build_collector_feed_url(script_type, sort)?,
-            });
+            for &query in &query_terms {
+                feeds.push(TradingViewCollectorFeed {
+                    query,
+                    script_type,
+                    sort,
+                    search_url: build_collector_feed_url(query, script_type, sort)?,
+                });
+            }
         }
     }
 
     Ok(feeds)
 }
 
-fn build_collector_feed_url(script_type: &str, sort: &str) -> Result<String, ApiError> {
-    let mut url = Url::parse(TRADINGVIEW_BASE_URL)
-        .and_then(|base| base.join("/scripts/search/"))
-        .map_err(|e| ApiError::invalid_request(format!("Invalid TradingView collector URL: {e}")))?;
+fn build_collector_feed_url(
+    query: &str,
+    script_type: &str,
+    sort: &str,
+) -> Result<String, ApiError> {
+    build_search_url(Some(query), None, script_type, sort)
+}
 
-    {
-        let mut pairs = url.query_pairs_mut();
-        if let Some(script_type_param) = tradingview_script_type_param(script_type) {
-            pairs.append_pair("script_type", script_type_param);
-        }
-        if sort != "default" {
-            pairs.append_pair("sort", sort);
+fn build_default_feed_cursors(
+    feeds: &[TradingViewCollectorFeed],
+) -> Vec<TradingViewCollectorFeedCursor> {
+    feeds
+        .iter()
+        .map(|feed| TradingViewCollectorFeedCursor {
+            query: feed.query.to_string(),
+            script_type: feed.script_type.to_string(),
+            sort: feed.sort.to_string(),
+            next_page: 1,
+            next_url: feed.search_url.clone(),
+        })
+        .collect()
+}
+
+fn restore_feed_cursors(
+    feeds: &[TradingViewCollectorFeed],
+    snapshot: Option<&TradingViewCollectorSnapshot>,
+) -> Vec<TradingViewCollectorFeedCursor> {
+    let mut cursors = build_default_feed_cursors(feeds);
+    let Some(snapshot) = snapshot else {
+        return cursors;
+    };
+
+    for cursor in &mut cursors {
+        if let Some(saved) = snapshot.feed_cursors.iter().find(|saved| {
+            saved.query == cursor.query
+                && saved.script_type == cursor.script_type
+                && saved.sort == cursor.sort
+        }) {
+            cursor.next_page = saved.next_page.max(1);
+            cursor.next_url = saved.next_url.clone();
         }
     }
 
-    Ok(url.to_string())
+    cursors
+}
+
+fn feed_cursor_for<'a>(
+    cursors: &'a [TradingViewCollectorFeedCursor],
+    feed: &TradingViewCollectorFeed,
+) -> Option<&'a TradingViewCollectorFeedCursor> {
+    cursors.iter().find(|cursor| {
+        cursor.query == feed.query
+            && cursor.script_type == feed.script_type
+            && cursor.sort == feed.sort
+    })
+}
+
+fn set_feed_cursor(
+    cursors: &mut Vec<TradingViewCollectorFeedCursor>,
+    feed: &TradingViewCollectorFeed,
+    next_page: u32,
+    next_url: String,
+) {
+    if let Some(cursor) = cursors.iter_mut().find(|cursor| {
+        cursor.query == feed.query
+            && cursor.script_type == feed.script_type
+            && cursor.sort == feed.sort
+    }) {
+        cursor.next_page = next_page.max(1);
+        cursor.next_url = next_url;
+        return;
+    }
+
+    cursors.push(TradingViewCollectorFeedCursor {
+        query: feed.query.to_string(),
+        script_type: feed.script_type.to_string(),
+        sort: feed.sort.to_string(),
+        next_page: next_page.max(1),
+        next_url,
+    });
 }
 
 async fn collector_snapshot_or_persisted(
@@ -1467,7 +2295,9 @@ async fn collector_snapshot_or_persisted(
     };
 
     persisted
-        .and_then(|record| serde_json::from_value::<TradingViewCollectorSnapshot>(record.snapshot).ok())
+        .and_then(|record| {
+            serde_json::from_value::<TradingViewCollectorSnapshot>(record.snapshot).ok()
+        })
         .unwrap_or(snapshot)
 }
 
@@ -1561,7 +2391,11 @@ async fn record_ignored_attempt(
         last_page: i32::try_from(current_page).ok(),
     };
 
-    if let Err(error) = state.tradingview_ignored_attempt_repo().upsert(upsert).await {
+    if let Err(error) = state
+        .tradingview_ignored_attempt_repo()
+        .upsert(upsert)
+        .await
+    {
         tracing::warn!(
             user_id = %owner_id,
             external_id = %candidate.external_id,
@@ -1605,13 +2439,14 @@ fn collector_resume_point(
     }
 
     let current_feed_index = snapshot
-        .current_script_type
+        .current_query
         .as_deref()
+        .zip(snapshot.current_script_type.as_deref())
         .zip(snapshot.current_sort.as_deref())
-        .and_then(|(script_type, sort)| {
-            feeds
-                .iter()
-                .position(|feed| feed.script_type == script_type && feed.sort == sort)
+        .and_then(|((query, script_type), sort)| {
+            feeds.iter().position(|feed| {
+                feed.query == query && feed.script_type == script_type && feed.sort == sort
+            })
         });
 
     let cycle_index = snapshot.cycle_index.max(1);
@@ -1619,8 +2454,6 @@ fn collector_resume_point(
         "waiting_next_cycle" => Some(TradingViewCollectorResumePoint {
             cycle_index: cycle_index + 1,
             feed_index: 0,
-            start_page: 1,
-            start_url: feeds[0].search_url.clone(),
             resume_existing_feed: false,
         }),
         "feed_complete" => {
@@ -1629,16 +2462,12 @@ fn collector_resume_point(
                 Some(TradingViewCollectorResumePoint {
                     cycle_index,
                     feed_index: next_feed_index,
-                    start_page: 1,
-                    start_url: feeds[next_feed_index].search_url.clone(),
                     resume_existing_feed: false,
                 })
             } else if snapshot.config.continuous {
                 Some(TradingViewCollectorResumePoint {
                     cycle_index: cycle_index + 1,
                     feed_index: 0,
-                    start_page: 1,
-                    start_url: feeds[0].search_url.clone(),
                     resume_existing_feed: false,
                 })
             } else {
@@ -1648,8 +2477,6 @@ fn collector_resume_point(
         "starting_cycle" | "resuming_cycle" => Some(TradingViewCollectorResumePoint {
             cycle_index,
             feed_index: 0,
-            start_page: 1,
-            start_url: feeds[0].search_url.clone(),
             resume_existing_feed: false,
         }),
         _ => {
@@ -1657,11 +2484,6 @@ fn collector_resume_point(
             Some(TradingViewCollectorResumePoint {
                 cycle_index,
                 feed_index,
-                start_page: snapshot.current_page.unwrap_or(1).max(1),
-                start_url: snapshot
-                    .current_url
-                    .clone()
-                    .unwrap_or_else(|| feeds[feed_index].search_url.clone()),
                 resume_existing_feed: true,
             })
         }
@@ -1679,10 +2501,7 @@ fn tradingview_import_outcome_label(outcome: TradingViewImportOutcome) -> &'stat
 fn is_ignorable_tradingview_error(error: &ApiError) -> bool {
     matches!(
         error.status,
-        StatusCode::UNAUTHORIZED
-            | StatusCode::FORBIDDEN
-            | StatusCode::NOT_FOUND
-            | StatusCode::GONE
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND | StatusCode::GONE
     )
 }
 
@@ -1693,14 +2512,20 @@ fn should_resume_collector_from_snapshot(
     snapshot.status == "stopped"
         && snapshot.config == *config
         && !snapshot.session_id.is_empty()
-        && (snapshot.current_script_type.is_some()
+        && (snapshot.current_query.is_some()
+            || snapshot.current_script_type.is_some()
             || snapshot.current_url.is_some()
             || snapshot.current_page.is_some()
+            || !snapshot.feed_cursors.is_empty()
             || snapshot.pages_scanned > 0)
 }
 
 pub async fn resume_tradingview_collectors(state: AppState) {
-    let states = match state.tradingview_collector_repo().list_running_states().await {
+    let states = match state
+        .tradingview_collector_repo()
+        .list_running_states()
+        .await
+    {
         Ok(items) => items,
         Err(error) => {
             tracing::warn!(error = %error, "failed to load persisted tradingview collectors");
@@ -1713,18 +2538,19 @@ pub async fn resume_tradingview_collectors(state: AppState) {
     }
 
     for record in states {
-        let config = match serde_json::from_value::<TradingViewCollectorConfig>(record.config.clone()) {
-            Ok(value) => value,
-            Err(error) => {
-                tracing::warn!(
-                    user_id = %record.user_id,
-                    session_id = %record.session_id,
-                    error = %error,
-                    "failed to deserialize persisted collector config"
-                );
-                continue;
-            }
-        };
+        let config =
+            match serde_json::from_value::<TradingViewCollectorConfig>(record.config.clone()) {
+                Ok(value) => value,
+                Err(error) => {
+                    tracing::warn!(
+                        user_id = %record.user_id,
+                        session_id = %record.session_id,
+                        error = %error,
+                        "failed to deserialize persisted collector config"
+                    );
+                    continue;
+                }
+            };
         let mut snapshot =
             match serde_json::from_value::<TradingViewCollectorSnapshot>(record.snapshot.clone()) {
                 Ok(value) => value,
@@ -1765,12 +2591,8 @@ pub async fn resume_tradingview_collectors(state: AppState) {
     }
 }
 
-async fn update_collector_snapshot<F>(
-    state: &AppState,
-    owner_id: Uuid,
-    session_id: &str,
-    apply: F,
-) where
+async fn update_collector_snapshot<F>(state: &AppState, owner_id: Uuid, session_id: &str, apply: F)
+where
     F: FnOnce(&mut TradingViewCollectorSnapshot),
 {
     if let Some(snapshot) = state
@@ -1799,7 +2621,11 @@ async fn finish_collector(
     }
 }
 
-fn emit_collector_snapshot(state: &AppState, user_id: Uuid, snapshot: TradingViewCollectorSnapshot) {
+fn emit_collector_snapshot(
+    state: &AppState,
+    user_id: Uuid,
+    snapshot: TradingViewCollectorSnapshot,
+) {
     state.emit_event(AppEvent::new(
         user_id,
         AppEventPayload::TradingViewCollectorUpdate { snapshot },
@@ -1852,7 +2678,9 @@ fn imported_strategy_from_summary(
     }
 }
 
-fn ignored_attempt_from_summary(summary: TradingViewIgnoredAttemptSummary) -> TradingViewIgnoredAttempt {
+fn ignored_attempt_from_summary(
+    summary: TradingViewIgnoredAttemptSummary,
+) -> TradingViewIgnoredAttempt {
     TradingViewIgnoredAttempt {
         provider: summary.provider,
         external_id: summary.external_id,
@@ -1902,10 +2730,7 @@ fn normalize_import_recheck_scope(raw: Option<&str>) -> &'static str {
     }
 }
 
-fn import_matches_recheck_scope(
-    item: &StrategySourceMetadataSummary,
-    scope: &str,
-) -> bool {
+fn import_matches_recheck_scope(item: &StrategySourceMetadataSummary, scope: &str) -> bool {
     match scope {
         "all" => true,
         "pending" => {
@@ -2065,9 +2890,8 @@ async fn fetch_text(client: &Client, url: &str) -> Result<String, ApiError> {
         ApiError::execution_error(format!("Failed to read TradingView response body: {e}"))
     })?;
     if !status.is_success() {
-        let mut error = ApiError::execution_error(format_tradingview_http_error_message(
-            status, url, &text,
-        ));
+        let mut error =
+            ApiError::execution_error(format_tradingview_http_error_message(status, url, &text));
         error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
         return Err(error);
     }
@@ -2084,9 +2908,8 @@ async fn fetch_json(client: &Client, url: &str) -> Result<Value, ApiError> {
         ApiError::execution_error(format!("Failed to read TradingView JSON body: {e}"))
     })?;
     if !status.is_success() {
-        let mut error = ApiError::execution_error(format_tradingview_http_error_message(
-            status, url, &text,
-        ));
+        let mut error =
+            ApiError::execution_error(format_tradingview_http_error_message(status, url, &text));
         error.status = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
         return Err(error);
     }
@@ -2118,7 +2941,10 @@ fn format_tradingview_http_error_message(
         .chars()
         .take(240)
         .collect::<String>();
-    format!("TradingView responded with {} for {}: {}", status, url, snippet)
+    format!(
+        "TradingView responded with {} for {}: {}",
+        status, url, snippet
+    )
 }
 
 fn extract_search_payload(html: &str) -> Result<SearchPayload, ApiError> {
@@ -2137,9 +2963,12 @@ fn extract_search_payload(html: &str) -> Result<SearchPayload, ApiError> {
                 .and_then(Value::as_str)
                 .map(resolve_tradingview_url)
                 .transpose()?;
+            let total =
+                value_to_i64(data.get("total")).and_then(|value| usize::try_from(value).ok());
             return Ok(SearchPayload {
                 items: items.to_vec(),
                 next_url,
+                total,
             });
         }
     }
@@ -2852,5 +3681,29 @@ fn value_to_i64_value(value: &Value) -> Option<i64> {
         Value::Number(number) => number.as_i64(),
         Value::String(text) => text.trim().parse::<i64>().ok(),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::collector_query_terms;
+    use std::collections::HashSet;
+
+    #[test]
+    fn collector_query_terms_are_large_and_deduplicated() {
+        let terms = collector_query_terms();
+        let unique: HashSet<&str> = terms.iter().copied().collect();
+
+        assert_eq!(terms.len(), unique.len());
+        assert!(
+            terms.len() >= 350,
+            "expected a much larger collector dictionary"
+        );
+        assert!(terms.contains(&"bos"));
+        assert!(terms.contains(&"order block"));
+        assert!(terms.contains(&"ema ribbon"));
+        assert!(terms.contains(&"liquidity sweep"));
+        assert!(terms.contains(&"kernel regression"));
+        assert!(terms.contains(&"opening range breakout"));
     }
 }

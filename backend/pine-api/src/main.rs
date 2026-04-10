@@ -54,6 +54,16 @@ enum CliAction {
     ExitFailure(i32),
 }
 
+fn env_flag_enabled(name: &str) -> bool {
+    matches!(
+        std::env::var(name)
+            .ok()
+            .as_deref()
+            .map(|value| value.trim().to_ascii_lowercase()),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
 fn print_usage() {
     println!(
         "\
@@ -141,8 +151,12 @@ async fn main() -> anyhow::Result<()> {
 
     // Create app state
     let state = AppState::new(&config).await?;
-    handlers::resume_interrupted_strategy_compiles(state.clone()).await;
-    handlers::resume_tradingview_collectors(state.clone()).await;
+    if !env_flag_enabled("PINE_SKIP_RESUME_COMPILES") {
+        handlers::resume_interrupted_strategy_compiles(state.clone()).await;
+    }
+    if !env_flag_enabled("PINE_SKIP_RESUME_TRADINGVIEW_COLLECTOR") {
+        handlers::resume_tradingview_collectors(state.clone()).await;
+    }
 
     // CORS configuration
     let cors = CorsLayer::new()

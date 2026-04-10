@@ -271,6 +271,91 @@ impl StrategySourceMetadataRepository {
 
         Ok(rows.into_iter().map(row_to_summary).collect())
     }
+
+    pub async fn get_owned_by_strategy(
+        &self,
+        owner_id: Uuid,
+        strategy_id: Uuid,
+        provider: &str,
+    ) -> Result<Option<StrategySourceMetadataSummary>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                s.id AS strategy_id,
+                s.name AS strategy_name,
+                s.kind AS strategy_kind,
+                s.current_version AS strategy_version,
+                s.created_at AS strategy_created_at,
+                s.updated_at AS strategy_updated_at,
+                m.provider,
+                m.remote_name,
+                m.external_id,
+                m.detail_url,
+                m.chart_url,
+                COALESCE(
+                    m.preview_image_url,
+                    m.detail_payload #>> '{preview_image_urls,crop}',
+                    m.detail_payload #>> '{preview_image_urls,mid}',
+                    m.detail_payload #>> '{preview_image_urls,thumb}',
+                    m.detail_payload #>> '{preview_image_urls,original}',
+                    m.search_payload #>> '{image,big}',
+                    m.search_payload #>> '{image,middle}',
+                    CASE
+                        WHEN COALESCE(m.search_payload->>'image_url', '') = '' THEN NULL
+                        WHEN m.search_payload->>'image_url' LIKE 'http%' THEN m.search_payload->>'image_url'
+                        ELSE format(
+                            'https://s3.tradingview.com/%s/%s_big.png',
+                            lower(left(m.search_payload->>'image_url', 1)),
+                            m.search_payload->>'image_url'
+                        )
+                    END
+                ) AS preview_image_url,
+                m.script_id_part,
+                m.version_maj,
+                m.script_type,
+                m.author_username,
+                m.description,
+                m.likes_count,
+                m.comments_count,
+                m.views_count,
+                m.downloads_count,
+                m.source_access,
+                m.source_created_at,
+                m.source_updated_at,
+                (
+                    SELECT COUNT(*)
+                    FROM strategy_source_comments c
+                    WHERE c.strategy_id = s.id
+                      AND c.provider = m.provider
+                ) AS stored_comments_count,
+                es.last_status AS engine_last_status,
+                es.last_stage AS engine_last_stage,
+                es.last_message AS engine_last_message,
+                CASE
+                    WHEN COALESCE(es.engine_debug_required, FALSE) THEN COALESCE(es.last_error, es.last_failure_error)
+                    ELSE NULL
+                END AS engine_last_error,
+                es.last_failure_at AS engine_last_failure_at,
+                COALESCE(es.engine_debug_required, FALSE) AS engine_debug_required,
+                m.created_at AS metadata_created_at,
+                m.updated_at AS metadata_updated_at
+            FROM strategy_source_metadata m
+            JOIN strategies s ON s.id = m.strategy_id
+            LEFT JOIN strategy_engine_status es ON es.strategy_id = s.id
+            WHERE s.owner_id = $1
+              AND s.id = $2
+              AND m.provider = $3
+            LIMIT 1
+            "#,
+        )
+        .bind(owner_id)
+        .bind(strategy_id)
+        .bind(provider)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_summary))
+    }
 }
 
 fn row_to_summary(row: sqlx::postgres::PgRow) -> StrategySourceMetadataSummary {

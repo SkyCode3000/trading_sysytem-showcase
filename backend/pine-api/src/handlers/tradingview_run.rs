@@ -102,15 +102,22 @@ pub async fn tradingview_run_start(
             },
         )
         .await
-        .map_err(|snapshot| (StatusCode::CONFLICT, Json(ErrorResponse {
-            error: "run_already_active".to_string(),
-            message: format!(
-                "TradingView run is already active for strategy {}.",
-                snapshot.strategy_name.unwrap_or_else(|| "unknown".to_string())
-            ),
-            span: None,
-            trace: Vec::new(),
-        })))?;
+        .map_err(|snapshot| {
+            (
+                StatusCode::CONFLICT,
+                Json(ErrorResponse {
+                    error: "run_already_active".to_string(),
+                    message: format!(
+                        "TradingView run is already active for strategy {}.",
+                        snapshot
+                            .strategy_name
+                            .unwrap_or_else(|| "unknown".to_string())
+                    ),
+                    span: None,
+                    trace: Vec::new(),
+                }),
+            )
+        })?;
 
     emit_run_snapshot(&state, auth.id, snapshot.clone());
 
@@ -163,7 +170,11 @@ pub async fn download_tradingview_run_artifact(
         .iter()
         .find(|artifact| artifact.kind == kind)
         .cloned()
-        .ok_or_else(|| error_response(ApiError::invalid_request("TradingView run artifact not found.")))?;
+        .ok_or_else(|| {
+            error_response(ApiError::invalid_request(
+                "TradingView run artifact not found.",
+            ))
+        })?;
 
     let bytes = tokio::fs::read(&artifact.path)
         .await
@@ -171,8 +182,9 @@ pub async fn download_tradingview_run_artifact(
 
     let content_type = HeaderValue::from_str(&artifact.content_type)
         .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
-    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{}\"", artifact.file_name))
-        .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
+    let disposition =
+        HeaderValue::from_str(&format!("attachment; filename=\"{}\"", artifact.file_name))
+            .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
 
     Response::builder()
         .status(StatusCode::OK)
@@ -258,7 +270,11 @@ async fn run_tradingview_strategy_capture(
 
     update_run_snapshot(&state, owner_id, &session_id, |snapshot| {
         snapshot.stage = "launching_runner".to_string();
-        append_run_log(snapshot, "info", format!("Launching tv-direct-runner for {symbol} {timeframe}."));
+        append_run_log(
+            snapshot,
+            "info",
+            format!("Launching tv-direct-runner for {symbol} {timeframe}."),
+        );
     })
     .await;
 
@@ -479,7 +495,11 @@ async fn read_process_stream<T>(
             Ok(None) => break,
             Err(error) => {
                 update_run_snapshot(&state, owner_id, &session_id, |snapshot| {
-                    append_run_log(snapshot, "error", format!("Failed to read runner output: {error}"));
+                    append_run_log(
+                        snapshot,
+                        "error",
+                        format!("Failed to read runner output: {error}"),
+                    );
                 })
                 .await;
                 break;
@@ -552,7 +572,11 @@ async fn update_run_snapshot<F>(state: &AppState, owner_id: Uuid, session_id: &s
 where
     F: FnOnce(&mut TradingViewRunSnapshot),
 {
-    if let Some(snapshot) = state.tradingview_run().update(owner_id, session_id, apply).await {
+    if let Some(snapshot) = state
+        .tradingview_run()
+        .update(owner_id, session_id, apply)
+        .await
+    {
         emit_run_snapshot(state, owner_id, snapshot);
     }
 }

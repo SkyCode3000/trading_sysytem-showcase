@@ -56,5 +56,9 @@ pub fn repo_root_dir() -> Option<PathBuf> {
 }
 
 pub fn tradingview_direct_runner_dir() -> Option<PathBuf> {
-    repo_root_dir().map(|root| root.join("tools").join("tradingview").join("tv-direct-runner"))
+    repo_root_dir().map(|root| {
+        root.join("tools")
+            .join("tradingview")
+            .join("tv-direct-runner")
+    })
 }

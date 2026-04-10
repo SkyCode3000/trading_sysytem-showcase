@@ -243,7 +243,8 @@ impl AppState {
         let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
         let strategy_source_comment_repo = StrategySourceCommentRepository::new(pool.clone());
         let tradingview_collector_repo = TradingViewCollectorRepository::new(pool.clone());
-        let tradingview_ignored_attempt_repo = TradingViewIgnoredAttemptRepository::new(pool.clone());
+        let tradingview_ignored_attempt_repo =
+            TradingViewIgnoredAttemptRepository::new(pool.clone());
         let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
         let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
         let optimizer_repo = OptimizerRepository::new(pool.clone());
@@ -820,7 +821,21 @@ plot(close)
 "#;
 const GPU_FAST_WARMUP_CONFIGS: usize = 1_024;
 
+fn env_flag_enabled(name: &str) -> bool {
+    matches!(
+        std::env::var(name)
+            .ok()
+            .as_deref()
+            .map(|value| value.trim().to_ascii_lowercase()),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
 async fn warm_runtime_engine(state: &AppState) {
+    if env_flag_enabled("PINE_SKIP_RUNTIME_WARMUP") {
+        return;
+    }
+
     let compiler = state.compiler_config();
     let config = CompilerConfig {
         pine_version: PineVersion::V5,

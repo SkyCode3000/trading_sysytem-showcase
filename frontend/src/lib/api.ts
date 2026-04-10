@@ -946,6 +946,8 @@ export interface TradingViewSearchResponse {
   query?: string | null
   script_type: string
   total_results: number
+  total_available_results?: number | null
+  total_available_pages?: number | null
   items: TradingViewSearchItem[]
 }
 
@@ -992,10 +994,13 @@ export interface TradingViewImportResponse {
 }
 
 export interface TradingViewCollectorConfig {
+  include_all_results: boolean
   include_strategies: boolean
   include_indicators: boolean
+  include_libraries: boolean
   include_recent_sort: boolean
   include_default_sort: boolean
+  queue_compile_after_import: boolean
   pages_per_feed: number
   continuous: boolean
   request_delay_ms: number
@@ -1073,6 +1078,7 @@ export interface TradingViewCollectorSnapshot {
   ignored_count: number
   failed_import_count: number
   current_phase: string
+  current_query?: string | null
   current_script_type?: string | null
   current_sort?: string | null
   current_page?: number | null

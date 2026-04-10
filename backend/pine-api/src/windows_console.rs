@@ -74,7 +74,9 @@ fn console_should_stay_visible_for_terminal_parent() -> bool {
     };
 
     let system = System::new_all();
-    let mut next_pid = system.process(current_pid).and_then(|process| process.parent());
+    let mut next_pid = system
+        .process(current_pid)
+        .and_then(|process| process.parent());
     for _ in 0..8 {
         let Some(pid) = next_pid else {
             break;
@@ -94,4 +96,3 @@ fn console_should_stay_visible_for_terminal_parent() -> bool {
 
     false
 }
-

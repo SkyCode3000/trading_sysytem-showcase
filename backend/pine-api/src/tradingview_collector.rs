@@ -11,10 +11,13 @@ const MAX_LOG_ENTRIES: usize = 32;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct TradingViewCollectorConfig {
+    pub include_all_results: bool,
     pub include_strategies: bool,
     pub include_indicators: bool,
+    pub include_libraries: bool,
     pub include_recent_sort: bool,
     pub include_default_sort: bool,
+    pub queue_compile_after_import: bool,
     pub pages_per_feed: u32,
     pub continuous: bool,
     pub request_delay_ms: u64,
@@ -24,10 +27,13 @@ pub struct TradingViewCollectorConfig {
 impl Default for TradingViewCollectorConfig {
     fn default() -> Self {
         Self {
+            include_all_results: true,
             include_strategies: true,
             include_indicators: true,
+            include_libraries: true,
             include_recent_sort: true,
             include_default_sort: true,
+            queue_compile_after_import: false,
             pages_per_feed: 10,
             continuous: true,
             request_delay_ms: 350,
@@ -41,6 +47,15 @@ pub struct TradingViewCollectorLogEntry {
     pub timestamp: i64,
     pub level: String,
     pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TradingViewCollectorFeedCursor {
+    pub query: String,
+    pub script_type: String,
+    pub sort: String,
+    pub next_page: u32,
+    pub next_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,12 +78,14 @@ pub struct TradingViewCollectorSnapshot {
     pub ignored_count: u64,
     pub failed_import_count: u64,
     pub current_phase: String,
+    pub current_query: Option<String>,
     pub current_script_type: Option<String>,
     pub current_sort: Option<String>,
     pub current_page: Option<u32>,
     pub current_url: Option<String>,
     pub current_item_name: Option<String>,
     pub current_item_kind: Option<String>,
+    pub feed_cursors: Vec<TradingViewCollectorFeedCursor>,
     pub started_at: Option<i64>,
     pub updated_at: i64,
     pub finished_at: Option<i64>,
@@ -103,12 +120,14 @@ impl TradingViewCollectorSnapshot {
             ignored_count: 0,
             failed_import_count: 0,
             current_phase: "idle".to_string(),
+            current_query: None,
             current_script_type: None,
             current_sort: None,
             current_page: None,
             current_url: None,
             current_item_name: None,
             current_item_kind: None,
+            feed_cursors: Vec::new(),
             started_at: None,
             updated_at: now,
             finished_at: None,
@@ -176,19 +195,26 @@ impl TradingViewCollectorManager {
             ignored_count: 0,
             failed_import_count: 0,
             current_phase: "starting".to_string(),
+            current_query: None,
             current_script_type: None,
             current_sort: None,
             current_page: None,
             current_url: None,
             current_item_name: None,
             current_item_kind: None,
+            feed_cursors: Vec::new(),
             started_at: Some(now),
             updated_at: now,
             finished_at: None,
             last_error: None,
             recent_logs: Vec::new(),
         };
-        append_log(&mut snapshot, "info", "Collector started.");
+        let start_message = if snapshot.config.queue_compile_after_import {
+            "Collector started in collect + verify mode."
+        } else {
+            "Collector started in collect-only mode."
+        };
+        append_log(&mut snapshot, "info", start_message);
         guard.insert(user_id, snapshot.clone());
         Ok(snapshot)
     }
@@ -250,6 +276,7 @@ impl TradingViewCollectorManager {
             snapshot.finished_at = Some(Utc::now().timestamp_millis());
             if final_status != "stopped" {
                 snapshot.current_phase = final_status.to_string();
+                snapshot.current_query = None;
                 snapshot.current_script_type = None;
                 snapshot.current_sort = None;
                 snapshot.current_page = None;
@@ -269,7 +296,11 @@ impl TradingViewCollectorManager {
     }
 }
 
-pub fn append_log(snapshot: &mut TradingViewCollectorSnapshot, level: &str, message: impl Into<String>) {
+pub fn append_log(
+    snapshot: &mut TradingViewCollectorSnapshot,
+    level: &str,
+    message: impl Into<String>,
+) {
     snapshot.recent_logs.push(TradingViewCollectorLogEntry {
         timestamp: Utc::now().timestamp_millis(),
         level: level.to_string(),

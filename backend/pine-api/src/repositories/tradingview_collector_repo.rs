@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use sqlx::Row;
 use sqlx::postgres::PgPool;
+use sqlx::Row;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
@@ -97,7 +97,9 @@ impl TradingViewCollectorRepository {
         })
     }
 
-    pub async fn list_running_states(&self) -> Result<Vec<TradingViewCollectorStateRecord>, sqlx::Error> {
+    pub async fn list_running_states(
+        &self,
+    ) -> Result<Vec<TradingViewCollectorStateRecord>, sqlx::Error> {
         sqlx::query(
             r#"
             SELECT
@@ -111,7 +113,7 @@ impl TradingViewCollectorRepository {
             FROM tradingview_collector_state
             WHERE status = 'running'
             ORDER BY updated_at DESC
-            "#
+            "#,
         )
         .fetch_all(&self.pool)
         .await
