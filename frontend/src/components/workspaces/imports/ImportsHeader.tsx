@@ -1,0 +1,148 @@
+import { Activity, FolderDown, RefreshCw, Wrench } from 'lucide-react'
+import Button from '../../ui/Button'
+import { CompactStat, ImportsTabButton } from './Shared'
+import type { ImportsWorkspaceTab } from './utils'
+
+type ImportsHeaderProps = {
+  loading: boolean
+  collectorLoading: boolean
+  batchQueueingScope: 'incorrect' | 'pending' | 'all' | null
+  hasNextIssue: boolean
+  onReload: () => void
+  onRecheckIncorrect: () => void
+  onVerifyPending: () => void
+  onRecheckAll: () => void
+  onOpenNextIssue: () => void
+  onOpenLibrary?: () => void
+  activeTab: ImportsWorkspaceTab
+  onTabChange: (tab: ImportsWorkspaceTab) => void
+  importsStats: {
+    total: number
+    ignored: number
+    correct: number
+    incorrect: number
+    pending: number
+    progress: number
+  }
+}
+
+export function ImportsHeader({
+  loading,
+  collectorLoading,
+  batchQueueingScope,
+  hasNextIssue,
+  onReload,
+  onRecheckIncorrect,
+  onVerifyPending,
+  onRecheckAll,
+  onOpenNextIssue,
+  onOpenLibrary,
+  activeTab,
+  onTabChange,
+  importsStats,
+}: ImportsHeaderProps) {
+  return (
+    <section className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
+      <div className="flex min-w-0 flex-col gap-4 bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.14),transparent_42%),linear-gradient(180deg,hsl(var(--surface-soft)/0.48),transparent)] px-5 py-4">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-3xl">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
+              Imports Debug
+            </div>
+            <h2 className="mt-1.5 text-xl font-semibold text-foreground">
+              Imported script corpus
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onReload}
+              disabled={loading || collectorLoading}
+            >
+              {loading || collectorLoading ? (
+                <RefreshCw size={14} className="animate-spin" />
+              ) : (
+                <RefreshCw size={14} />
+              )}
+              Reload
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onRecheckIncorrect}
+              disabled={batchQueueingScope !== null}
+            >
+              {batchQueueingScope === 'incorrect' ? (
+                <RefreshCw size={14} className="animate-spin" />
+              ) : (
+                <Wrench size={14} />
+              )}
+              Recheck incorrect
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onVerifyPending}
+              disabled={batchQueueingScope !== null}
+            >
+              {batchQueueingScope === 'pending' ? (
+                <RefreshCw size={14} className="animate-spin" />
+              ) : (
+                <Activity size={14} />
+              )}
+              Verify pending
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onRecheckAll}
+              disabled={batchQueueingScope !== null}
+            >
+              {batchQueueingScope === 'all' ? (
+                <RefreshCw size={14} className="animate-spin" />
+              ) : (
+                <RefreshCw size={14} />
+              )}
+              Recheck all
+            </Button>
+            {hasNextIssue ? (
+              <Button variant="secondary" size="sm" onClick={onOpenNextIssue}>
+                <Wrench size={14} />
+                Open next issue
+              </Button>
+            ) : null}
+            {onOpenLibrary ? (
+              <Button variant="primary" size="sm" onClick={onOpenLibrary}>
+                <FolderDown size={14} />
+                Open TV Library
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <CompactStat label="Imported" value={String(importsStats.total)} />
+          <CompactStat label="Ignored" value={String(importsStats.ignored)} />
+          <CompactStat label="Correct" value={String(importsStats.correct)} tone="success" />
+          <CompactStat label="Incorrect" value={String(importsStats.incorrect)} tone="danger" />
+          <CompactStat label="Pending" value={String(importsStats.pending)} tone="warning" />
+          <CompactStat label="Progress" value={`${importsStats.progress}%`} />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ImportsTabButton active={activeTab === 'debug'} onClick={() => onTabChange('debug')}>
+            Debug Table
+          </ImportsTabButton>
+          <ImportsTabButton
+            active={activeTab === 'collector'}
+            onClick={() => onTabChange('collector')}
+          >
+            Collector
+          </ImportsTabButton>
+        </div>
+      </div>
+    </section>
+  )
+}
