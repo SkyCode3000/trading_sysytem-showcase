@@ -13,9 +13,14 @@ export type ImportsWorkspaceTab = 'debug' | 'collector'
 export type HealthFilter = 'all' | 'needs-debug' | 'healthy' | 'pending'
 export type DebugFocusFilter =
   | 'all'
-  | 'tv-gap'
+  | 'parser-gap'
+  | 'ir-gap'
+  | 'gpu-exact-gap'
+  | 'gpu-fast-gap'
+  | 'golden-gap'
+  | 'cpu-gpu-exact-gap'
+  | 'cpu-fast-gap'
   | 'perf-gap'
-  | 'cpu-gpu-gap'
   | 'ready'
 export type CorpusView = 'imported' | 'ignored' | 'all'
 export type CollectorScope =
@@ -37,6 +42,17 @@ export type PipelineStepSummary = {
   tone: PipelineStepTone
   label: string
   detail?: string | null
+}
+
+export type ImportedDebugMatrix = {
+  parser: PipelineStepSummary
+  ir: PipelineStepSummary
+  exact: PipelineStepSummary
+  fast: PipelineStepSummary
+  goldenCpuStatus: string
+  cpuGpuExactStatus: string
+  cpuGpuFastStatus: string
+  perfStatus: string
 }
 
 export const IMPORT_ROW_HEIGHT = 80
@@ -168,24 +184,31 @@ export const getDebugFocusMatch = (
   item: TradingViewImportedStrategy,
   filter: DebugFocusFilter,
 ) => {
-  const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
-  const perfStatus = normalizeDebugCheckStatus(item.performance_status)
-  const cpuGpuExactStatus = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
-  const cpuGpuFastStatus = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
+  const matrix = getImportedDebugMatrix(item)
 
   if (filter === 'all') return true
-  if (filter === 'tv-gap') return tvStatus !== 'pass'
-  if (filter === 'perf-gap') return perfStatus !== 'pass'
-  if (filter === 'cpu-gpu-gap') {
-    return cpuGpuExactStatus !== 'pass' || (cpuGpuFastStatus !== 'pass' && cpuGpuFastStatus !== 'not_run')
+  switch (filter) {
+    case 'parser-gap':
+      return matrix.parser.tone !== 'pass'
+    case 'ir-gap':
+      return matrix.ir.tone !== 'pass'
+    case 'gpu-exact-gap':
+      return matrix.exact.tone !== 'pass'
+    case 'gpu-fast-gap':
+      return matrix.fast.tone !== 'pass'
+    case 'golden-gap':
+      return isActualDebugGap(matrix.goldenCpuStatus)
+    case 'cpu-gpu-exact-gap':
+      return isActualDebugGap(matrix.cpuGpuExactStatus)
+    case 'cpu-fast-gap':
+      return isActualDebugGap(matrix.cpuGpuFastStatus)
+    case 'perf-gap':
+      return isActualDebugGap(matrix.perfStatus)
+    case 'ready':
+      return isReadyForOneToOne(item)
+    default:
+      return true
   }
-  return (
-    !item.engine_debug_required &&
-    tvStatus === 'pass' &&
-    (perfStatus === 'pass' || perfStatus === 'not_run') &&
-    (cpuGpuExactStatus === 'pass' || cpuGpuExactStatus === 'not_run') &&
-    (cpuGpuFastStatus === 'pass' || cpuGpuFastStatus === 'not_run')
-  )
 }
 
 export const formatDebugCheckLabel = (value?: string | null) => {
@@ -340,6 +363,34 @@ export const getPipelineSteps = (item: TradingViewImportedStrategy) => {
   })()
 
   return { parser, ir, exact, fast }
+}
+
+export const getImportedDebugMatrix = (item: TradingViewImportedStrategy): ImportedDebugMatrix => ({
+  ...getPipelineSteps(item),
+  goldenCpuStatus: normalizeDebugCheckStatus(getGoldenCpuParityStatus(item)),
+  cpuGpuExactStatus: normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item)),
+  cpuGpuFastStatus: normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item)),
+  perfStatus: normalizeDebugCheckStatus(item.performance_status),
+})
+
+export const isActualDebugGap = (value?: string | null) => {
+  const normalized = normalizeDebugCheckStatus(value)
+  return normalized !== 'pass' && normalized !== 'not_run'
+}
+
+export const isReadyForOneToOne = (item: TradingViewImportedStrategy) => {
+  const matrix = getImportedDebugMatrix(item)
+  return (
+    !item.engine_debug_required &&
+    matrix.parser.tone === 'pass' &&
+    matrix.ir.tone === 'pass' &&
+    (matrix.exact.tone === 'pass' || matrix.exact.tone === 'not_run') &&
+    (matrix.fast.tone === 'pass' || matrix.fast.tone === 'not_run') &&
+    (matrix.goldenCpuStatus === 'pass' || matrix.goldenCpuStatus === 'not_run') &&
+    (matrix.cpuGpuExactStatus === 'pass' || matrix.cpuGpuExactStatus === 'not_run') &&
+    (matrix.cpuGpuFastStatus === 'pass' || matrix.cpuGpuFastStatus === 'not_run') &&
+    (matrix.perfStatus === 'pass' || matrix.perfStatus === 'not_run')
+  )
 }
 
 export const getPipelineToneClassName = (tone: PipelineStepTone) => {
@@ -528,12 +579,18 @@ export const tradingViewRunBadge = (snapshot: TradingViewRunSnapshot | null) => 
 }
 
 const itemSortRank = (item: TradingViewImportedStrategy) => {
-  if (item.engine_debug_required) return 0
-  if (normalizeDebugCheckStatus(item.tv_parity_status) !== 'pass') return 1
-  if (normalizeDebugCheckStatus(item.cpu_gpu_parity_status) !== 'pass') return 2
-  if (normalizeDebugCheckStatus(item.performance_status) !== 'pass') return 3
-  if (isPending(item)) return 1
-  return 4
+  const matrix = getImportedDebugMatrix(item)
+  if (matrix.parser.tone === 'fail') return 0
+  if (matrix.ir.tone === 'fail') return 1
+  if (matrix.exact.tone === 'fail') return 2
+  if (matrix.fast.tone === 'fail') return 3
+  if (isActualDebugGap(matrix.goldenCpuStatus)) return 4
+  if (isActualDebugGap(matrix.cpuGpuExactStatus)) return 5
+  if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 6
+  if (isActualDebugGap(matrix.perfStatus)) return 7
+  if (item.engine_debug_required) return 8
+  if (isPending(item)) return 9
+  return 10
 }
 
 export const compareImports = (left: TradingViewImportedStrategy, right: TradingViewImportedStrategy) => {

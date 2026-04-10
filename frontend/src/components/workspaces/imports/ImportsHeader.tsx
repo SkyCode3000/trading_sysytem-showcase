@@ -23,9 +23,14 @@ type ImportsHeaderProps = {
     incorrect: number
     pending: number
     progress: number
-    tvGap: number
+    parserGap: number
+    irGap: number
+    gpuExactGap: number
+    gpuFastGap: number
+    goldenGap: number
+    cpuGpuExactGap: number
+    cpuFastGap: number
     perfGap: number
-    cpuGpuGap: number
     ready: number
   }
 }
@@ -132,9 +137,18 @@ export function ImportsHeader({
           <CompactStat label="Correct" value={String(importsStats.correct)} tone="success" />
           <CompactStat label="Incorrect" value={String(importsStats.incorrect)} tone="danger" />
           <CompactStat label="Pending" value={String(importsStats.pending)} tone="warning" />
-          <CompactStat label="TV gap" value={String(importsStats.tvGap)} tone="danger" />
+          <CompactStat label="Parser gap" value={String(importsStats.parserGap)} tone="danger" />
+          <CompactStat label="IR gap" value={String(importsStats.irGap)} tone="danger" />
+          <CompactStat label="GPU exact gap" value={String(importsStats.gpuExactGap)} tone="danger" />
+          <CompactStat label="GPU fast gap" value={String(importsStats.gpuFastGap)} tone="warning" />
+          <CompactStat label="Golden/CPU gap" value={String(importsStats.goldenGap)} tone="danger" />
+          <CompactStat
+            label="CPU/GPU exact gap"
+            value={String(importsStats.cpuGpuExactGap)}
+            tone="warning"
+          />
+          <CompactStat label="CPU/Fast gap" value={String(importsStats.cpuFastGap)} tone="warning" />
           <CompactStat label="Perf gap" value={String(importsStats.perfGap)} tone="warning" />
-          <CompactStat label="CPU/GPU gap" value={String(importsStats.cpuGpuGap)} tone="warning" />
           <CompactStat label="Ready 1:1" value={String(importsStats.ready)} tone="success" />
         </div>
 

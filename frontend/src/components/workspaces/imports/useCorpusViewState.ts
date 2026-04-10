@@ -5,13 +5,13 @@ import {
   VIRTUAL_OVERSCAN,
   compareIgnoredAttempts,
   compareImports,
-  getCpuGpuExactParityStatus,
-  getCpuGpuFastParityStatus,
   getDebugFocusMatch,
   getHealthFilterMatch,
+  getImportedDebugMatrix,
   isHealthy,
   isPending,
-  normalizeDebugCheckStatus,
+  isReadyForOneToOne,
+  isActualDebugGap,
   type CorpusView,
   type DebugFocusFilter,
   type HealthFilter,
@@ -45,34 +45,36 @@ export function useCorpusViewState({
     [ignoredAttempts],
   )
 
+  const buildImportHaystack = (item: TradingViewImportedStrategy) =>
+    [
+      item.remote_name,
+      item.strategy_name,
+      item.author_username ?? '',
+      item.description ?? '',
+      item.engine_last_message ?? '',
+      item.engine_last_error ?? '',
+      item.engine_last_stage ?? '',
+      item.tv_parity_summary ?? '',
+      item.tv_parity_message ?? '',
+      item.performance_summary ?? '',
+      item.performance_message ?? '',
+      item.cpu_gpu_parity_summary ?? '',
+      item.cpu_gpu_parity_message ?? '',
+      item.cpu_gpu_exact_parity_summary ?? '',
+      item.cpu_gpu_exact_parity_message ?? '',
+      item.cpu_gpu_fast_parity_summary ?? '',
+      item.cpu_gpu_fast_parity_message ?? '',
+      item.strategy_kind,
+    ]
+      .join(' ')
+      .toLowerCase()
+
   const visibleRows = useMemo<VisibleCorpusRow[]>(() => {
     const importMatchesQuery = (item: TradingViewImportedStrategy) => {
       if (!getHealthFilterMatch(item, healthFilter)) return false
       if (!getDebugFocusMatch(item, focusFilter)) return false
       if (!deferredQuery) return true
-      const haystack = [
-        item.remote_name,
-        item.strategy_name,
-        item.author_username ?? '',
-        item.description ?? '',
-        item.engine_last_message ?? '',
-        item.engine_last_error ?? '',
-        item.engine_last_stage ?? '',
-        item.tv_parity_summary ?? '',
-        item.tv_parity_message ?? '',
-        item.performance_summary ?? '',
-        item.performance_message ?? '',
-        item.cpu_gpu_parity_summary ?? '',
-        item.cpu_gpu_parity_message ?? '',
-        item.cpu_gpu_exact_parity_summary ?? '',
-        item.cpu_gpu_exact_parity_message ?? '',
-        item.cpu_gpu_fast_parity_summary ?? '',
-        item.cpu_gpu_fast_parity_message ?? '',
-        item.strategy_kind,
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(deferredQuery)
+      return buildImportHaystack(item).includes(deferredQuery)
     }
 
     const ignoredMatchesQuery = (item: TradingViewIgnoredAttempt) => {
@@ -119,32 +121,7 @@ export function useCorpusViewState({
     }
 
     const importRows = sortedImports
-      .filter((item) => {
-        if (!deferredQuery) return true
-        const haystack = [
-          item.remote_name,
-          item.strategy_name,
-          item.author_username ?? '',
-          item.description ?? '',
-          item.engine_last_message ?? '',
-          item.engine_last_error ?? '',
-          item.engine_last_stage ?? '',
-          item.tv_parity_summary ?? '',
-          item.tv_parity_message ?? '',
-          item.performance_summary ?? '',
-          item.performance_message ?? '',
-          item.cpu_gpu_parity_summary ?? '',
-          item.cpu_gpu_parity_message ?? '',
-          item.cpu_gpu_exact_parity_summary ?? '',
-          item.cpu_gpu_exact_parity_message ?? '',
-          item.cpu_gpu_fast_parity_summary ?? '',
-          item.cpu_gpu_fast_parity_message ?? '',
-          item.strategy_kind,
-        ]
-          .join(' ')
-          .toLowerCase()
-        return haystack.includes(deferredQuery)
-      })
+      .filter(importMatchesQuery)
       .map((item) => ({
         kind: 'imported' as const,
         key: `import:${item.strategy_id}`,
@@ -170,42 +147,46 @@ export function useCorpusViewState({
   }, [corpusView, deferredQuery, focusFilter, healthFilter, sortedIgnoredAttempts, sortedImports])
 
   const importsStats = useMemo(() => {
-    const total = imports.length
-    const incorrect = imports.filter((item) => item.engine_debug_required).length
-    const correct = imports.filter((item) => isHealthy(item)).length
-    const pending = imports.filter((item) => isPending(item)).length
-    const tvGap = imports.filter((item) => normalizeDebugCheckStatus(item.tv_parity_status) !== 'pass').length
-    const perfGap = imports.filter((item) => normalizeDebugCheckStatus(item.performance_status) !== 'pass').length
-    const cpuGpuGap = imports.filter((item) => {
-      const exact = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
-      const fast = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
-      return exact !== 'pass' || (fast !== 'pass' && fast !== 'not_run')
-    }).length
-    const ready = imports.filter((item) => {
-      const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
-      const perfStatus = normalizeDebugCheckStatus(item.performance_status)
-      const cpuGpuExactStatus = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
-      const cpuGpuFastStatus = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
-      return (
-        !item.engine_debug_required &&
-        tvStatus === 'pass' &&
-        (perfStatus === 'pass' || perfStatus === 'not_run') &&
-        (cpuGpuExactStatus === 'pass' || cpuGpuExactStatus === 'not_run') &&
-        (cpuGpuFastStatus === 'pass' || cpuGpuFastStatus === 'not_run')
-      )
-    }).length
-    const progress = total > 0 ? Math.round((correct / total) * 100) : 0
+    const counts = imports.reduce(
+      (acc, item) => {
+        const matrix = getImportedDebugMatrix(item)
+        acc.total += 1
+        if (item.engine_debug_required) acc.incorrect += 1
+        if (isHealthy(item)) acc.correct += 1
+        if (isPending(item)) acc.pending += 1
+        if (matrix.parser.tone !== 'pass') acc.parserGap += 1
+        if (matrix.ir.tone !== 'pass') acc.irGap += 1
+        if (matrix.exact.tone !== 'pass') acc.gpuExactGap += 1
+        if (matrix.fast.tone !== 'pass') acc.gpuFastGap += 1
+        if (isActualDebugGap(matrix.goldenCpuStatus)) acc.goldenGap += 1
+        if (isActualDebugGap(matrix.cpuGpuExactStatus)) acc.cpuGpuExactGap += 1
+        if (isActualDebugGap(matrix.cpuGpuFastStatus)) acc.cpuFastGap += 1
+        if (isActualDebugGap(matrix.perfStatus)) acc.perfGap += 1
+        if (isReadyForOneToOne(item)) acc.ready += 1
+        return acc
+      },
+      {
+        total: 0,
+        incorrect: 0,
+        correct: 0,
+        pending: 0,
+        parserGap: 0,
+        irGap: 0,
+        gpuExactGap: 0,
+        gpuFastGap: 0,
+        goldenGap: 0,
+        cpuGpuExactGap: 0,
+        cpuFastGap: 0,
+        perfGap: 0,
+        ready: 0,
+      },
+    )
+    const total = counts.total
+    const progress = total > 0 ? Math.round((counts.correct / total) * 100) : 0
     return {
-      total,
-      incorrect,
-      correct,
-      pending,
+      ...counts,
       progress,
       ignored: ignoredAttempts.length,
-      tvGap,
-      perfGap,
-      cpuGpuGap,
-      ready,
     }
   }, [ignoredAttempts.length, imports])
 

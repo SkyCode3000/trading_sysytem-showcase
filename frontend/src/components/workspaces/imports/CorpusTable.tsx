@@ -73,9 +73,14 @@ const healthOptions: Array<{ value: HealthFilter; label: string }> = [
 
 const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
   { value: 'all', label: 'All focus' },
-  { value: 'tv-gap', label: 'TV gap' },
+  { value: 'parser-gap', label: 'Parser gap' },
+  { value: 'ir-gap', label: 'IR gap' },
+  { value: 'gpu-exact-gap', label: 'GPU exact gap' },
+  { value: 'gpu-fast-gap', label: 'GPU fast gap' },
+  { value: 'golden-gap', label: 'Golden/CPU gap' },
+  { value: 'cpu-gpu-exact-gap', label: 'CPU/GPU exact gap' },
+  { value: 'cpu-fast-gap', label: 'CPU/Fast gap' },
   { value: 'perf-gap', label: 'Perf gap' },
-  { value: 'cpu-gpu-gap', label: 'CPU/GPU gap' },
   { value: 'ready', label: 'Ready' },
 ]
 
