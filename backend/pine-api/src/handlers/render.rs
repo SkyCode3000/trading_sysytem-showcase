@@ -31,32 +31,36 @@ pub struct RenderChartRequest {
     pub wait_ms: Option<u64>,
 }
 
-pub async fn render_chart(
-    State(_state): State<AppState>,
-    Json(req): Json<RenderChartRequest>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
-    let script =
-        resolve_renderer_script().map_err(|err| error_response(ApiError::internal(err)))?;
-    let dist = resolve_frontend_dist().map_err(|err| error_response(ApiError::internal(err)))?;
+pub async fn render_chart_to_file(
+    req: &RenderChartRequest,
+    output_path: &Path,
+) -> Result<(), ApiError> {
+    let script = resolve_renderer_script().map_err(ApiError::internal)?;
+    let dist = resolve_frontend_dist().map_err(ApiError::internal)?;
     let node_cmd = std::env::var("PINE_RENDER_NODE").unwrap_or_else(|_| "node".to_string());
 
     let tmp_dir = std::env::temp_dir();
     let id = Uuid::new_v4().to_string();
     let input_path = tmp_dir.join(format!("pine_render_{id}.json"));
-    let output_path = tmp_dir.join(format!("pine_render_{id}.png"));
 
-    let payload = serde_json::to_vec(&req.payload)
-        .map_err(|err| error_response(ApiError::internal(err.to_string())))?;
+    let payload =
+        serde_json::to_vec(&req.payload).map_err(|err| ApiError::internal(err.to_string()))?;
     tokio::fs::write(&input_path, payload)
         .await
-        .map_err(|err| error_response(ApiError::internal(err.to_string())))?;
+        .map_err(|err| ApiError::internal(err.to_string()))?;
+
+    if let Some(parent) = output_path.parent() {
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|err| ApiError::internal(err.to_string()))?;
+    }
 
     let mut cmd = Command::new(node_cmd);
     cmd.arg(script)
         .arg("--input")
         .arg(&input_path)
         .arg("--output")
-        .arg(&output_path)
+        .arg(output_path)
         .arg("--dist")
         .arg(dist);
 
@@ -89,24 +93,39 @@ pub async fn render_chart(
     let output = cmd
         .output()
         .await
-        .map_err(|err| error_response(ApiError::internal(err.to_string())))?;
+        .map_err(|err| ApiError::internal(err.to_string()))?;
+
+    let _ = cleanup_temp(&input_path, Path::new("")).await;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let message = format!(
+        return Err(ApiError::internal(format!(
             "Chart renderer failed: {}\n{}{}",
             output.status, stdout, stderr
-        );
-        let _ = cleanup_temp(&input_path, &output_path).await;
-        return Err(error_response(ApiError::internal(message)));
+        )));
     }
 
+    Ok(())
+}
+
+pub async fn render_chart_to_bytes(req: &RenderChartRequest) -> Result<Vec<u8>, ApiError> {
+    let tmp_dir = std::env::temp_dir();
+    let id = Uuid::new_v4().to_string();
+    let output_path = tmp_dir.join(format!("pine_render_{id}.png"));
+    render_chart_to_file(req, &output_path).await?;
     let bytes = tokio::fs::read(&output_path)
         .await
-        .map_err(|err| error_response(ApiError::internal(err.to_string())))?;
+        .map_err(|err| ApiError::internal(err.to_string()))?;
+    let _ = cleanup_temp(Path::new(""), &output_path).await;
+    Ok(bytes)
+}
 
-    let _ = cleanup_temp(&input_path, &output_path).await;
+pub async fn render_chart(
+    State(_state): State<AppState>,
+    Json(req): Json<RenderChartRequest>,
+) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    let bytes = render_chart_to_bytes(&req).await.map_err(error_response)?;
 
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -118,8 +137,12 @@ pub async fn render_chart(
 }
 
 async fn cleanup_temp(input: &Path, output: &Path) -> std::io::Result<()> {
-    let _ = tokio::fs::remove_file(input).await;
-    let _ = tokio::fs::remove_file(output).await;
+    if !input.as_os_str().is_empty() {
+        let _ = tokio::fs::remove_file(input).await;
+    }
+    if !output.as_os_str().is_empty() {
+        let _ = tokio::fs::remove_file(output).await;
+    }
     Ok(())
 }
 

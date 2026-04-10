@@ -1,13 +1,30 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { TV_THEME } from '../chart/theme'
 import type { BacktestResult, OhlcvBar } from '../store/appStore'
-import type { ScriptMetadata } from '../lib/api'
+import type { BacktestResponse, ScriptMetadata } from '../lib/api'
+import { mapReportBacktestResponse } from '../lib/reportBacktest'
 
 const ChartCanvas = lazy(() => import('../components/ChartCanvas'))
 
+type RenderInputBar =
+  | OhlcvBar
+  | {
+      time: number
+      o?: number
+      h?: number
+      l?: number
+      c?: number
+      v?: number
+      open?: number
+      high?: number
+      low?: number
+      close?: number
+      volume?: number
+    }
+
 export type ChartRenderPayload = {
-  bars: OhlcvBar[]
-  result: BacktestResult | null
+  bars: RenderInputBar[]
+  result: BacktestResult | BacktestResponse | null
   scriptMetadata: ScriptMetadata | null
   symbol?: string
   timeframe?: string
@@ -34,6 +51,56 @@ export type ChartRenderPayload = {
   indicatorPriceTicks?: number[]
 }
 
+const normalizeTimestampMs = (value: number) =>
+  Math.abs(value) < 1_000_000_000_000 ? value * 1000 : value
+
+const toFiniteNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+
+const normalizeRenderBars = (bars: unknown): OhlcvBar[] => {
+  if (!Array.isArray(bars)) return []
+  return bars
+    .map((bar) => {
+      if (!bar || typeof bar !== 'object') return null
+      const candidate = bar as RenderInputBar
+      const time = toFiniteNumber(candidate.time)
+      const open = toFiniteNumber('open' in candidate ? candidate.open : candidate.o)
+      const high = toFiniteNumber('high' in candidate ? candidate.high : candidate.h)
+      const low = toFiniteNumber('low' in candidate ? candidate.low : candidate.l)
+      const close = toFiniteNumber('close' in candidate ? candidate.close : candidate.c)
+      const volume = toFiniteNumber('volume' in candidate ? candidate.volume : candidate.v) ?? 0
+      if (time === null || open === null || high === null || low === null || close === null) {
+        return null
+      }
+      return {
+        time: normalizeTimestampMs(time),
+        open,
+        high,
+        low,
+        close,
+        volume,
+      }
+    })
+    .filter((bar): bar is OhlcvBar => bar !== null)
+}
+
+const isBackendBacktestResponse = (value: unknown): value is BacktestResponse =>
+  Boolean(value && typeof value === 'object' && typeof (value as BacktestResponse).run_id === 'string')
+
+const isFrontendBacktestResult = (value: unknown): value is BacktestResult =>
+  Boolean(value && typeof value === 'object' && typeof (value as BacktestResult).runId === 'string')
+
+const normalizeRenderResult = (value: unknown): BacktestResult | null => {
+  if (!value) return null
+  if (isFrontendBacktestResult(value)) {
+    return value
+  }
+  if (isBackendBacktestResponse(value)) {
+    return mapReportBacktestResponse(value)
+  }
+  return null
+}
+
 declare global {
   interface Window {
     __PINE_RENDER_PAYLOAD__?: ChartRenderPayload
@@ -43,6 +110,8 @@ declare global {
 
 export default function RenderApp() {
   const payload = window.__PINE_RENDER_PAYLOAD__
+  const normalizedBars = useMemo(() => normalizeRenderBars(payload?.bars ?? []), [payload])
+  const normalizedResult = useMemo(() => normalizeRenderResult(payload?.result ?? null), [payload])
 
   useEffect(() => {
     document.body.style.margin = '0'
@@ -79,10 +148,11 @@ export default function RenderApp() {
     <div style={{ position: 'fixed', inset: 0 }}>
       <Suspense fallback={null}>
         <ChartCanvas
-          bars={payload.bars}
-          result={payload.result}
+          bars={normalizedBars}
+          result={normalizedResult}
           scriptMetadata={payload.scriptMetadata}
           contextKey={contextKey}
+          timeframe={payload.timeframe}
           viewRange={payload.viewRange}
           priceRanges={payload.priceRanges}
           priceScaleMargins={payload.priceScaleMargins}

@@ -1,35 +1,41 @@
-import { AlertTriangle, ExternalLink, Play, RefreshCw } from 'lucide-react'
-import type { RefObject } from 'react'
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { ExternalLink, Play, RefreshCw } from 'lucide-react'
 import type { TradingViewRunSnapshot } from '../../../lib/api'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
-import Select from '../../ui/Select'
 import {
-  formatCount,
+  IMPORT_ROW_HEIGHT,
   formatDateTime,
+  formatDebugCheckLabel,
+  formatRuntimeMs,
   formatShortStatus,
-  formatStageLabel,
   normalizeProviderMessage,
   statusBadge,
   type CorpusView,
+  type DebugFocusFilter,
   type HealthFilter,
   type VisibleCorpusRow,
-  IMPORT_ROW_HEIGHT,
-  isTradingViewRunActive,
 } from './utils'
+
+type VirtualCorpusItem = {
+  row: VisibleCorpusRow
+  top: number
+}
 
 type CorpusTableProps = {
   visibleRows: VisibleCorpusRow[]
-  virtualItems: Array<{ row: VisibleCorpusRow; top: number }>
+  virtualItems: VirtualCorpusItem[]
   collectorActive: boolean
   corpusView: CorpusView
-  setCorpusView: (value: CorpusView) => void
+  setCorpusView: Dispatch<SetStateAction<CorpusView>>
   healthFilter: HealthFilter
-  setHealthFilter: (value: HealthFilter) => void
+  setHealthFilter: Dispatch<SetStateAction<HealthFilter>>
+  focusFilter: DebugFocusFilter
+  setFocusFilter: Dispatch<SetStateAction<DebugFocusFilter>>
   query: string
-  setQuery: (value: string) => void
+  setQuery: Dispatch<SetStateAction<string>>
   workspaceError: string | null
-  listViewportRef: RefObject<HTMLDivElement | null>
+  listViewportRef: MutableRefObject<HTMLDivElement | null>
   openingId: string | null
   queueingIds: Record<string, boolean>
   runSubmittingId: string | null
@@ -41,6 +47,27 @@ type CorpusTableProps = {
   onStartTradingViewRun: (strategyId: string) => void
 }
 
+const corpusOptions: Array<{ value: CorpusView; label: string }> = [
+  { value: 'imported', label: 'Imported' },
+  { value: 'ignored', label: 'Ignored' },
+  { value: 'all', label: 'All' },
+]
+
+const healthOptions: Array<{ value: HealthFilter; label: string }> = [
+  { value: 'all', label: 'All health' },
+  { value: 'needs-debug', label: 'Needs debug' },
+  { value: 'healthy', label: 'Healthy' },
+  { value: 'pending', label: 'Pending' },
+]
+
+const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
+  { value: 'all', label: 'All focus' },
+  { value: 'tv-gap', label: 'TV gap' },
+  { value: 'perf-gap', label: 'Perf gap' },
+  { value: 'cpu-gpu-gap', label: 'CPU/GPU gap' },
+  { value: 'ready', label: 'Ready' },
+]
+
 export function CorpusTable({
   visibleRows,
   virtualItems,
@@ -49,6 +76,8 @@ export function CorpusTable({
   setCorpusView,
   healthFilter,
   setHealthFilter,
+  focusFilter,
+  setFocusFilter,
   query,
   setQuery,
   workspaceError,
@@ -64,309 +93,266 @@ export function CorpusTable({
   onStartTradingViewRun,
 }: CorpusTableProps) {
   return (
-    <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
-      <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),transparent)] px-4 py-3">
-        <div className="grid flex-1 gap-3 lg:grid-cols-[minmax(260px,520px)_190px_190px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)]">
+      <div className="border-b border-border/70 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={corpusView}
+            onChange={(event) => setCorpusView(event.target.value as CorpusView)}
+            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
+          >
+            {corpusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={healthFilter}
+            onChange={(event) => setHealthFilter(event.target.value as HealthFilter)}
+            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
+          >
+            {healthOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={focusFilter}
+            onChange={(event) => setFocusFilter(event.target.value as DebugFocusFilter)}
+            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
+          >
+            {focusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by script, author, stage, error, engine message..."
+            className="min-w-[260px] flex-1"
+            placeholder="Search imported scripts, parity notes, author, or errors"
           />
-          <Select value={corpusView} onChange={(event) => setCorpusView(event.target.value as CorpusView)}>
-            <option value="imported">Imported only</option>
-            <option value="ignored">Ignored by provider</option>
-            <option value="all">All corpus items</option>
-          </Select>
-          <Select
-            value={healthFilter}
-            onChange={(event) => setHealthFilter(event.target.value as HealthFilter)}
-            disabled={corpusView !== 'imported'}
+        </div>
+        <div className="mt-2 text-xs text-muted-foreground">
+          {visibleRows.length} row{visibleRows.length === 1 ? '' : 's'} visible
+          {collectorActive ? ' | collector active' : ''}
+          {runSnapshot?.strategy_name
+            ? ` | TV run ${formatShortStatus(runSnapshot.status)} for ${runSnapshot.strategy_name} on ${runSymbol} ${runTimeframe}`
+            : ''}
+        </div>
+        {workspaceError ? (
+          <div className="mt-3 rounded-[18px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-sm text-destructive">
+            {workspaceError}
+          </div>
+        ) : null}
+      </div>
+
+      <div ref={listViewportRef} className="min-h-0 flex-1 overflow-auto px-3 py-3">
+        <div
+          className="relative"
+          style={{ height: `${Math.max(visibleRows.length * IMPORT_ROW_HEIGHT, virtualItems.length * IMPORT_ROW_HEIGHT)}px` }}
+        >
+          {virtualItems.map(({ row, top }) => (
+            <div
+              key={row.key}
+              className="absolute left-0 right-0"
+              style={{ top, height: IMPORT_ROW_HEIGHT }}
+            >
+              {row.kind === 'imported' ? (
+                <ImportedRowCard
+                  row={row}
+                  openingId={openingId}
+                  queueingIds={queueingIds}
+                  runSubmittingId={runSubmittingId}
+                  runSnapshot={runSnapshot}
+                  onRecheck={onRecheck}
+                  onOpenStrategyInStudio={onOpenStrategyInStudio}
+                  onStartTradingViewRun={onStartTradingViewRun}
+                />
+              ) : (
+                <IgnoredRowCard row={row} />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ImportedRowCard({
+  row,
+  openingId,
+  queueingIds,
+  runSubmittingId,
+  runSnapshot,
+  onRecheck,
+  onOpenStrategyInStudio,
+  onStartTradingViewRun,
+}: {
+  row: Extract<VisibleCorpusRow, { kind: 'imported' }>
+  openingId: string | null
+  queueingIds: Record<string, boolean>
+  runSubmittingId: string | null
+  runSnapshot: TradingViewRunSnapshot | null
+  onRecheck: (strategyId: string) => void
+  onOpenStrategyInStudio: (strategyId: string) => void
+  onStartTradingViewRun: (strategyId: string) => void
+}) {
+  const item = row.item
+  const badge = statusBadge(item)
+  const BadgeIcon = badge.icon
+  const tvRunBusy =
+    runSubmittingId === item.strategy_id ||
+    (runSnapshot?.status === 'running' && runSnapshot.strategy_id === item.strategy_id)
+
+  return (
+    <div className="rounded-[22px] border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-4 py-3 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.03)]">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badge.className}`}
+            >
+              <BadgeIcon size={12} />
+              {badge.label}
+            </div>
+            <div className="rounded-full border border-border/70 px-2.5 py-1 text-[11px] text-muted-foreground">
+              {item.strategy_kind}
+            </div>
+            <div className="rounded-full border border-border/70 px-2.5 py-1 text-[11px] text-muted-foreground">
+              {item.author_username ?? 'unknown author'}
+            </div>
+          </div>
+
+          <div className="mt-2 truncate text-base font-semibold text-foreground">
+            {item.strategy_name || item.remote_name}
+          </div>
+          <div className="truncate text-sm text-muted-foreground">{item.remote_name}</div>
+          <div className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+            {normalizeProviderMessage(
+              item.engine_last_error ??
+                item.engine_last_message ??
+                item.tv_parity_message ??
+                item.description ??
+                'No debug notes yet.',
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={openingId === item.strategy_id}
+            onClick={() => onOpenStrategyInStudio(item.strategy_id)}
           >
-            <option value="all">All states</option>
-            <option value="needs-debug">Incorrect only</option>
-            <option value="pending">Pending only</option>
-            <option value="healthy">Correct only</option>
-          </Select>
-        </div>
-
-        <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs text-muted-foreground">
-          {visibleRows.length} shown
+            {openingId === item.strategy_id ? <RefreshCw size={14} className="animate-spin" /> : null}
+            Open studio
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={Boolean(queueingIds[item.strategy_id])}
+            onClick={() => onRecheck(item.strategy_id)}
+          >
+            {queueingIds[item.strategy_id] ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+            Recheck
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={tvRunBusy}
+            onClick={() => onStartTradingViewRun(item.strategy_id)}
+          >
+            {tvRunBusy ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
+            TV run
+          </Button>
         </div>
       </div>
 
-      {workspaceError ? (
-        <div className="mx-4 mt-3 rounded-[18px] border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-destructive">
-          {workspaceError}
-        </div>
-      ) : null}
-
-      <div ref={listViewportRef as RefObject<HTMLDivElement>} className="flex-1 overflow-auto">
-        {visibleRows.length === 0 ? (
-          <div className="flex min-h-[260px] items-center justify-center px-6 text-center">
-            <div>
-              <div className="text-lg font-semibold text-foreground">
-                {collectorActive
-                  ? 'Collector is running and the corpus is still filling up'
-                  : corpusView === 'ignored'
-                    ? 'No ignored provider items match this view'
-                    : corpusView === 'all'
-                      ? 'No corpus items match this view'
-                      : 'No imported scripts match this view'}
-              </div>
-              <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                {collectorActive
-                  ? 'New strategies, indicators, and provider-side skips will appear here while the collector is running.'
-                  : corpusView === 'ignored'
-                    ? 'This view shows TradingView items that were skipped because the provider returned an ignorable external response such as 404 or 410.'
-                    : 'Try another search or state filter, or start the TradingView collector to build a larger debug corpus.'}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="min-w-[1380px]">
-            <div className="sticky top-0 z-10 grid grid-cols-[132px_minmax(0,1.65fr)_minmax(0,1.15fr)_200px_190px_232px] gap-3 border-b border-border/70 bg-[hsl(var(--surface)/0.96)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground backdrop-blur">
-              <div>Status</div>
-              <div>Script</div>
-              <div>Checks</div>
-              <div>Artifacts</div>
-              <div>Timeline</div>
-              <div className="text-right">Actions</div>
-            </div>
-
-            <div className="relative" style={{ height: `${visibleRows.length * IMPORT_ROW_HEIGHT}px` }}>
-              {virtualItems.map(({ row, top }) => {
-                if (row.kind === 'imported') {
-                  const item = row.item
-                  const badge = statusBadge(item)
-                  const BadgeIcon = badge.icon
-                  const isOpening = openingId === item.strategy_id
-                  const isQueueing = Boolean(queueingIds[item.strategy_id])
-                  const isStartingRun = runSubmittingId === item.strategy_id
-                  const isCurrentRunTarget =
-                    runSnapshot?.strategy_id === item.strategy_id && isTradingViewRunActive(runSnapshot)
-                  const engineSummary =
-                    (item.engine_debug_required ? item.engine_last_error : null) ||
-                    item.engine_last_message ||
-                    'No engine message recorded yet.'
-                  const engineDetail =
-                    item.engine_debug_required && item.engine_last_error && item.engine_last_message
-                      ? item.engine_last_message
-                      : `Stage ${formatStageLabel(item.engine_last_stage || item.engine_last_status)}`
-                  const runStatusSummary = isCurrentRunTarget
-                    ? `${formatShortStatus(runSnapshot?.status)} | ${runSnapshot?.symbol ?? runSymbol} @ ${runSnapshot?.timeframe ?? runTimeframe}`
-                    : 'No active TV run'
-                  const runStatusDetail = isCurrentRunTarget
-                    ? runSnapshot?.last_error || `Stage ${formatStageLabel(runSnapshot?.stage ?? 'idle')}`
-                    : 'Launch TV run to compare TradingView output'
-                  const artifactSummary = isCurrentRunTarget
-                    ? `capture ${runSnapshot?.screenshot_path ? 'ready' : 'pending'} | report ${runSnapshot?.report_path ? 'ready' : 'pending'}`
-                    : 'capture n/a | report n/a'
-                  const artifactDetail = isCurrentRunTarget
-                    ? `bars ${runSnapshot?.bars_json_path ? 'ready' : 'pending'} | logs ${runSnapshot?.logs_csv_path ? 'ready' : 'pending'} | trades ${runSnapshot?.trades_xlsx_path ? 'ready' : 'pending'}`
-                    : 'Golden compare not linked yet'
-
-                  return (
-                    <article
-                      key={row.key}
-                      className={`absolute left-0 right-0 grid grid-cols-[132px_minmax(0,1.65fr)_minmax(0,1.15fr)_200px_190px_232px] gap-3 border-b border-border/60 px-4 py-2 text-sm ${
-                        item.engine_debug_required
-                          ? 'bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.05),transparent_55%)]'
-                          : 'bg-transparent'
-                      }`}
-                      style={{ top: `${top}px`, height: `${IMPORT_ROW_HEIGHT}px` }}
-                    >
-                      <div className="min-w-0 overflow-hidden">
-                        <div
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badge.className}`}
-                        >
-                          <BadgeIcon size={12} />
-                          {badge.label}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground">
-                          {formatStageLabel(item.engine_last_stage || item.engine_last_status)}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 overflow-hidden">
-                        <div className="truncate font-medium text-foreground">{item.remote_name}</div>
-                        <div className="mt-1 truncate text-xs text-muted-foreground">
-                          {(item.author_username || 'Unknown author') +
-                            ' | local v' +
-                            item.strategy_version +
-                            ' | ' +
-                            item.strategy_kind}
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                          <span>{formatCount(item.likes_count)} likes</span>
-                          <span>{formatCount(item.comments_count)} comments</span>
-                          <span>{formatCount(item.views_count)} views</span>
-                          <span>{item.stored_comments_count} cached</span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 overflow-hidden">
-                        <div
-                          className={`truncate text-xs font-medium ${
-                            item.engine_debug_required && item.engine_last_error
-                              ? 'text-destructive'
-                              : 'text-foreground'
-                          }`}
-                          title={engineSummary}
-                        >
-                          {engineSummary}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground" title={engineDetail}>
-                          {engineDetail}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground" title={runStatusSummary}>
-                          {runStatusSummary}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 overflow-hidden">
-                        <div
-                          className={`truncate text-xs font-medium ${
-                            isCurrentRunTarget && runSnapshot?.last_error
-                              ? 'text-destructive'
-                              : 'text-foreground'
-                          }`}
-                          title={artifactSummary}
-                        >
-                          {artifactSummary}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground" title={artifactDetail}>
-                          {artifactDetail}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground" title={runStatusDetail}>
-                          {runStatusDetail}
-                        </div>
-                      </div>
-
-                      <div className="text-[11px] leading-5 text-muted-foreground">
-                        <div>Import: {formatDateTime(item.metadata_updated_at)}</div>
-                        <div>Source: {formatDateTime(item.source_updated_at || item.source_created_at)}</div>
-                        <div>Failure: {formatDateTime(item.engine_last_failure_at)}</div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <Button variant="secondary" size="xs" onClick={() => onRecheck(item.strategy_id)} disabled={isQueueing}>
-                          {isQueueing ? <RefreshCw size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-                          Recheck
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => onOpenStrategyInStudio(item.strategy_id)}
-                          disabled={isOpening}
-                        >
-                          {isOpening ? <RefreshCw size={12} className="animate-spin" /> : null}
-                          Open
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => onStartTradingViewRun(item.strategy_id)}
-                          disabled={isStartingRun || (isTradingViewRunActive(runSnapshot) && !isCurrentRunTarget)}
-                        >
-                          {isStartingRun || isCurrentRunTarget ? (
-                            <RefreshCw size={12} className="animate-spin" />
-                          ) : (
-                            <Play size={12} />
-                          )}
-                          TV run
-                        </Button>
-                        <a
-                          href={item.detail_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
-                        >
-                          Original
-                          <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    </article>
-                  )
-                }
-
-                const item = row.item
-                return (
-                  <article
-                    key={row.key}
-                    className="absolute left-0 right-0 grid grid-cols-[132px_minmax(0,1.65fr)_minmax(0,1.15fr)_200px_190px_232px] gap-3 border-b border-border/60 bg-[linear-gradient(90deg,hsl(var(--tv-amber)/0.06),transparent_55%)] px-4 py-2 text-sm"
-                    style={{ top: `${top}px`, height: `${IMPORT_ROW_HEIGHT}px` }}
-                  >
-                    <div className="min-w-0 overflow-hidden">
-                      <div className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.1)] px-2.5 py-1 text-[11px] font-medium text-[hsl(var(--tv-amber))]">
-                        <AlertTriangle size={12} />
-                        Ignored
-                      </div>
-                      <div className="mt-1 truncate text-[11px] text-muted-foreground">
-                        {item.status_code ? `HTTP ${item.status_code}` : 'Provider skip'}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 overflow-hidden">
-                      <div className="truncate font-medium text-foreground">{item.remote_name}</div>
-                      <div className="mt-1 truncate text-xs text-muted-foreground">
-                        {(item.author_username || 'Unknown author') +
-                          ' | ' +
-                          (item.script_type || 'unknown') +
-                          ' | ignored x' +
-                          item.occurrence_count}
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                        <span>{item.last_feed_script_type || 'n/a'} feed</span>
-                        <span>{item.last_sort || 'n/a'} sort</span>
-                        <span>page {item.last_page ?? 0}</span>
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 overflow-hidden">
-                      <div
-                        className="truncate text-xs font-medium text-[hsl(var(--tv-amber))]"
-                        title={normalizeProviderMessage(item.reason)}
-                      >
-                        {normalizeProviderMessage(item.reason)}
-                      </div>
-                      <div className="mt-1 truncate text-[11px] text-muted-foreground">
-                        Provider skip | no engine check queued
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 overflow-hidden">
-                      <div className="truncate text-xs font-medium text-foreground">
-                        capture n/a | report n/a
-                      </div>
-                      <div className="mt-1 truncate text-[11px] text-muted-foreground">
-                        Ignored provider item has no debug artifacts
-                      </div>
-                    </div>
-
-                    <div className="text-[11px] leading-5 text-muted-foreground">
-                      <div>First: {formatDateTime(item.first_seen_at)}</div>
-                      <div>Last: {formatDateTime(item.last_seen_at)}</div>
-                      <div>Session: {item.last_session_id ?? 'n/a'}</div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <a
-                        href={item.detail_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
-                      >
-                        Original
-                        <ExternalLink size={12} />
-                      </a>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          </div>
-        )}
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <StatusPill label="Engine" value={formatShortStatus(item.engine_last_status)} />
+        <StatusPill label="TV" value={formatDebugCheckLabel(item.tv_parity_status)} />
+        <StatusPill label="Perf" value={formatDebugCheckLabel(item.performance_status)} />
+        <StatusPill label="CPU/GPU" value={formatDebugCheckLabel(item.cpu_gpu_parity_status)} />
+        <StatusPill label="CPU" value={formatRuntimeMs(item.cpu_runtime_ms)} />
+        <StatusPill label="GPU exact" value={formatRuntimeMs(item.gpu_exact_runtime_ms)} />
       </div>
-    </section>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <span>Updated {formatDateTime(item.metadata_updated_at)}</span>
+        <span>Comments {item.stored_comments_count}</span>
+        {item.detail_url ? (
+          <a
+            href={item.detail_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground transition hover:text-primary"
+          >
+            Source page
+            <ExternalLink size={12} />
+          </a>
+        ) : null}
+        {item.chart_url ? (
+          <a
+            href={item.chart_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-foreground transition hover:text-primary"
+          >
+            Chart
+            <ExternalLink size={12} />
+          </a>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function IgnoredRowCard({
+  row,
+}: {
+  row: Extract<VisibleCorpusRow, { kind: 'ignored' }>
+}) {
+  const item = row.item
+  return (
+    <div className="rounded-[22px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-4 py-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold text-foreground">{item.remote_name}</div>
+          <div className="mt-1 text-sm text-muted-foreground">{item.reason}</div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <span>{item.script_type ?? item.last_feed_script_type ?? 'unknown type'}</span>
+            <span>{item.author_username ?? 'unknown author'}</span>
+            <span>Seen {item.occurrence_count} times</span>
+            <span>Last seen {formatDateTime(item.last_seen_at)}</span>
+          </div>
+        </div>
+        {item.detail_url ? (
+          <a
+            href={item.detail_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
+          >
+            Open
+            <ExternalLink size={12} />
+          </a>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function StatusPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-2.5 py-1 text-muted-foreground">
+      <span className="font-semibold text-foreground">{label}</span>
+      <span className="ml-1">{value}</span>
+    </div>
   )
 }

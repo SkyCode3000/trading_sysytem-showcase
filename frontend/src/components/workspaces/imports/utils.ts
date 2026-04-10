@@ -11,6 +11,12 @@ import {
 
 export type ImportsWorkspaceTab = 'debug' | 'collector'
 export type HealthFilter = 'all' | 'needs-debug' | 'healthy' | 'pending'
+export type DebugFocusFilter =
+  | 'all'
+  | 'tv-gap'
+  | 'perf-gap'
+  | 'cpu-gpu-gap'
+  | 'ready'
 export type CorpusView = 'imported' | 'ignored' | 'all'
 export type CollectorScope =
   | 'everything'
@@ -54,6 +60,29 @@ export const formatStageLabel = (value?: string | null) => {
 export const formatShortStatus = (value?: string | null) => {
   if (!value) return 'n/a'
   return value.replace(/_/g, ' ')
+}
+
+export const normalizeDebugCheckStatus = (value?: string | null) => {
+  const normalized = value?.trim().toLowerCase()
+  if (!normalized) return 'not_run'
+  if (normalized === 'completed') return 'pass'
+  if (normalized === 'healthy') return 'pass'
+  if (normalized === 'correct') return 'pass'
+  if (normalized === 'ready') return 'pass'
+  if (normalized === 'success') return 'pass'
+  if (normalized === 'matched') return 'pass'
+  if (normalized === 'ok') return 'pass'
+  if (normalized === 'failed') return 'fail'
+  if (normalized === 'incorrect') return 'fail'
+  if (normalized === 'mismatch') return 'fail'
+  if (normalized === 'diverged') return 'fail'
+  if (normalized === 'warn') return 'warn'
+  if (normalized === 'warning') return 'warn'
+  if (normalized === 'queued') return 'pending'
+  if (normalized === 'running') return 'pending'
+  if (normalized === 'pending') return 'pending'
+  if (normalized === 'not_run') return 'not_run'
+  return normalized
 }
 
 export const normalizeProviderMessage = (value?: string | null) => {
@@ -125,6 +154,42 @@ export const getHealthFilterMatch = (item: TradingViewImportedStrategy, filter: 
   if (filter === 'needs-debug') return item.engine_debug_required
   if (filter === 'healthy') return isHealthy(item)
   return isPending(item)
+}
+
+export const getDebugFocusMatch = (
+  item: TradingViewImportedStrategy,
+  filter: DebugFocusFilter,
+) => {
+  const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
+  const perfStatus = normalizeDebugCheckStatus(item.performance_status)
+  const cpuGpuStatus = normalizeDebugCheckStatus(item.cpu_gpu_parity_status)
+
+  if (filter === 'all') return true
+  if (filter === 'tv-gap') return tvStatus !== 'pass'
+  if (filter === 'perf-gap') return perfStatus !== 'pass'
+  if (filter === 'cpu-gpu-gap') return cpuGpuStatus !== 'pass'
+  return (
+    !item.engine_debug_required &&
+    tvStatus === 'pass' &&
+    (perfStatus === 'pass' || perfStatus === 'not_run') &&
+    (cpuGpuStatus === 'pass' || cpuGpuStatus === 'not_run')
+  )
+}
+
+export const formatDebugCheckLabel = (value?: string | null) => {
+  const status = normalizeDebugCheckStatus(value)
+  if (status === 'pass') return 'aligned'
+  if (status === 'fail') return 'mismatch'
+  if (status === 'warn') return 'warning'
+  if (status === 'pending') return 'pending'
+  if (status === 'not_run') return 'not run'
+  return formatShortStatus(status)
+}
+
+export const formatRuntimeMs = (value?: number | null) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 'n/a'
+  if (value >= 1000) return `${(value / 1000).toFixed(2)}s`
+  return `${value.toFixed(value >= 100 ? 0 : 1)}ms`
 }
 
 export const statusBadge = (item: TradingViewImportedStrategy) => {
@@ -264,8 +329,11 @@ export const tradingViewRunBadge = (snapshot: TradingViewRunSnapshot | null) => 
 
 const itemSortRank = (item: TradingViewImportedStrategy) => {
   if (item.engine_debug_required) return 0
+  if (normalizeDebugCheckStatus(item.tv_parity_status) !== 'pass') return 1
+  if (normalizeDebugCheckStatus(item.cpu_gpu_parity_status) !== 'pass') return 2
+  if (normalizeDebugCheckStatus(item.performance_status) !== 'pass') return 3
   if (isPending(item)) return 1
-  return 2
+  return 4
 }
 
 export const compareImports = (left: TradingViewImportedStrategy, right: TradingViewImportedStrategy) => {

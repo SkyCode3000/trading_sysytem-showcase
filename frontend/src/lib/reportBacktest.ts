@@ -3,7 +3,7 @@ import { detectPineVersion } from './pineVersion'
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
 import type { BacktestResult, OhlcvBar, StrategyProperties } from '../store/appStore'
 
-const mapReportBacktestResponse = (response: BacktestResponse): BacktestResult => ({
+export const mapReportBacktestResponse = (response: BacktestResponse): BacktestResult => ({
   runId: response.run_id || '',
   runHash: response.run_hash || '',
   sourceBarIndexOffset: 0,

@@ -20,8 +20,10 @@ type DebugRunPanelProps = {
   debugCaptureSummary: string
   debugGoldenSummary: string
   debugRunSummary: string
-  tradingViewRunScreenshotUrl: string | null
-  tradingViewRunScreenshotName: string | null
+  tradingViewGoldenScreenshotUrl: string | null
+  tradingViewGoldenScreenshotName: string | null
+  tradingViewLocalScreenshotUrl: string | null
+  tradingViewLocalScreenshotName: string | null
 }
 
 export function DebugRunPanel({
@@ -39,8 +41,10 @@ export function DebugRunPanel({
   debugCaptureSummary,
   debugGoldenSummary,
   debugRunSummary,
-  tradingViewRunScreenshotUrl,
-  tradingViewRunScreenshotName,
+  tradingViewGoldenScreenshotUrl,
+  tradingViewGoldenScreenshotName,
+  tradingViewLocalScreenshotUrl,
+  tradingViewLocalScreenshotName,
 }: DebugRunPanelProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
@@ -117,12 +121,12 @@ export function DebugRunPanel({
           <DetailCard
             label="Capture"
             value={debugCaptureSummary}
-            subtle={!runSnapshot?.screenshot_path}
+            subtle={!runSnapshot?.golden_screenshot_path && !runSnapshot?.local_screenshot_path}
           />
           <DetailCard
             label="Golden compare"
             value={debugGoldenSummary}
-            subtle={!runSnapshot?.report_path}
+            subtle={!runSnapshot?.report_path && !runSnapshot?.local_report_path}
           />
           <DetailCard label="Run session" value={debugRunSummary} subtle={!runSnapshot?.strategy_name} />
         </div>
@@ -131,7 +135,9 @@ export function DebugRunPanel({
           <CompactStat label="Bars" value={runSnapshot?.bars_json_path ? 'ready' : 'pending'} />
           <CompactStat label="Logs" value={runSnapshot?.logs_csv_path ? 'ready' : 'pending'} />
           <CompactStat label="Trades" value={runSnapshot?.trades_xlsx_path ? 'ready' : 'pending'} />
-          <CompactStat label="Chart" value={runSnapshot?.screenshot_path ? 'ready' : 'pending'} />
+          <CompactStat label="Golden" value={runSnapshot?.golden_screenshot_path ? 'ready' : 'pending'} />
+          <CompactStat label="Local" value={runSnapshot?.local_screenshot_path ? 'ready' : 'pending'} />
+          <CompactStat label="Local report" value={runSnapshot?.local_report_path ? 'ready' : 'pending'} />
           <CompactStat
             label="Exit"
             value={typeof runSnapshot?.exit_code === 'number' ? String(runSnapshot.exit_code) : 'n/a'}
@@ -154,35 +160,69 @@ export function DebugRunPanel({
           ))}
         </div>
 
-        <div className="mt-4 rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Chart screenshot
+        <div className="mt-4 grid gap-3 xl:grid-cols-2">
+          <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Golden screenshot
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground">
+                {tradingViewGoldenScreenshotName ?? 'Original TV screenshot pending'}
+              </div>
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              {tradingViewRunScreenshotName ?? 'Will appear after original-TV capture finishes'}
+
+            <div className="mt-3 overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)]">
+              {tradingViewGoldenScreenshotUrl ? (
+                <a
+                  href={tradingViewGoldenScreenshotUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block transition hover:opacity-95"
+                >
+                  <img
+                    src={tradingViewGoldenScreenshotUrl}
+                    alt="Original TradingView chart screenshot"
+                    className="block h-auto max-h-[420px] w-full object-contain"
+                  />
+                </a>
+              ) : (
+                <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                  The original TradingView screenshot will appear here after capture finishes.
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)]">
-            {tradingViewRunScreenshotUrl ? (
-              <a
-                href={tradingViewRunScreenshotUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="block transition hover:opacity-95"
-              >
-                <img
-                  src={tradingViewRunScreenshotUrl}
-                  alt="Original TradingView chart screenshot"
-                  className="block h-auto max-h-[420px] w-full object-contain"
-                />
-              </a>
-            ) : (
-              <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
-                The chart preview will render here after the runner captures a screenshot from original TradingView.
+          <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Local screenshot
               </div>
-            )}
+              <div className="truncate text-[11px] text-muted-foreground">
+                {tradingViewLocalScreenshotName ?? 'Local render pending'}
+              </div>
+            </div>
+
+            <div className="mt-3 overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)]">
+              {tradingViewLocalScreenshotUrl ? (
+                <a
+                  href={tradingViewLocalScreenshotUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block transition hover:opacity-95"
+                >
+                  <img
+                    src={tradingViewLocalScreenshotUrl}
+                    alt="Local engine chart screenshot"
+                    className="block h-auto max-h-[420px] w-full object-contain"
+                  />
+                </a>
+              ) : (
+                <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                  The local engine screenshot will appear here after the backend replays the same captured bars.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

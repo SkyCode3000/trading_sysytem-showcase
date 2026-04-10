@@ -23,6 +23,10 @@ type ImportsHeaderProps = {
     incorrect: number
     pending: number
     progress: number
+    tvGap: number
+    perfGap: number
+    cpuGpuGap: number
+    ready: number
   }
 }
 
@@ -128,7 +132,10 @@ export function ImportsHeader({
           <CompactStat label="Correct" value={String(importsStats.correct)} tone="success" />
           <CompactStat label="Incorrect" value={String(importsStats.incorrect)} tone="danger" />
           <CompactStat label="Pending" value={String(importsStats.pending)} tone="warning" />
-          <CompactStat label="Progress" value={`${importsStats.progress}%`} />
+          <CompactStat label="TV gap" value={String(importsStats.tvGap)} tone="danger" />
+          <CompactStat label="Perf gap" value={String(importsStats.perfGap)} tone="warning" />
+          <CompactStat label="CPU/GPU gap" value={String(importsStats.cpuGpuGap)} tone="warning" />
+          <CompactStat label="Ready 1:1" value={String(importsStats.ready)} tone="success" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

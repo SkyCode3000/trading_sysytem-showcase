@@ -135,7 +135,7 @@ fn build_inputs_schema(program: &IrProgram) -> Vec<InputSchema> {
         .collect()
 }
 
-fn build_script_metadata(program: &IrProgram) -> ScriptMetadata {
+pub(crate) fn build_script_metadata(program: &IrProgram) -> ScriptMetadata {
     ScriptMetadata {
         title: program.metadata.title.clone(),
         shorttitle: program.metadata.shorttitle.clone(),

@@ -764,6 +764,25 @@ pub struct TradingViewImportedStrategy {
     pub engine_last_error: Option<String>,
     pub engine_last_failure_at: Option<i64>,
     pub engine_debug_required: bool,
+    pub tv_parity_status: Option<String>,
+    pub tv_parity_summary: Option<String>,
+    pub tv_parity_message: Option<String>,
+    pub tv_parity_target: Option<String>,
+    pub tv_parity_checked_at: Option<i64>,
+    pub tv_parity_metrics: Option<Value>,
+    pub cpu_gpu_parity_status: Option<String>,
+    pub cpu_gpu_parity_summary: Option<String>,
+    pub cpu_gpu_parity_message: Option<String>,
+    pub cpu_gpu_parity_checked_at: Option<i64>,
+    pub cpu_gpu_parity_metrics: Option<Value>,
+    pub performance_status: Option<String>,
+    pub performance_summary: Option<String>,
+    pub performance_message: Option<String>,
+    pub performance_target: Option<String>,
+    pub performance_checked_at: Option<i64>,
+    pub cpu_runtime_ms: Option<f64>,
+    pub gpu_exact_runtime_ms: Option<f64>,
+    pub gpu_fast_runtime_ms: Option<f64>,
     pub metadata_created_at: i64,
     pub metadata_updated_at: i64,
 }
@@ -2711,6 +2730,31 @@ fn imported_strategy_from_summary(
             .engine_last_failure_at
             .map(|value| value.timestamp_millis()),
         engine_debug_required: summary.engine_debug_required,
+        tv_parity_status: summary.tv_parity_status,
+        tv_parity_summary: summary.tv_parity_summary,
+        tv_parity_message: summary.tv_parity_message,
+        tv_parity_target: summary.tv_parity_target,
+        tv_parity_checked_at: summary
+            .tv_parity_checked_at
+            .map(|value| value.timestamp_millis()),
+        tv_parity_metrics: summary.tv_parity_metrics,
+        cpu_gpu_parity_status: summary.cpu_gpu_parity_status,
+        cpu_gpu_parity_summary: summary.cpu_gpu_parity_summary,
+        cpu_gpu_parity_message: summary.cpu_gpu_parity_message,
+        cpu_gpu_parity_checked_at: summary
+            .cpu_gpu_parity_checked_at
+            .map(|value| value.timestamp_millis()),
+        cpu_gpu_parity_metrics: summary.cpu_gpu_parity_metrics,
+        performance_status: summary.performance_status,
+        performance_summary: summary.performance_summary,
+        performance_message: summary.performance_message,
+        performance_target: summary.performance_target,
+        performance_checked_at: summary
+            .performance_checked_at
+            .map(|value| value.timestamp_millis()),
+        cpu_runtime_ms: summary.cpu_runtime_ms,
+        gpu_exact_runtime_ms: summary.gpu_exact_runtime_ms,
+        gpu_fast_runtime_ms: summary.gpu_fast_runtime_ms,
         metadata_created_at: summary.metadata_created_at.timestamp_millis(),
         metadata_updated_at: summary.metadata_updated_at.timestamp_millis(),
     }

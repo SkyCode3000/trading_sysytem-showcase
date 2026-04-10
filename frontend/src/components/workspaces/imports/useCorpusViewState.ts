@@ -5,10 +5,13 @@ import {
   VIRTUAL_OVERSCAN,
   compareIgnoredAttempts,
   compareImports,
+  getDebugFocusMatch,
   getHealthFilterMatch,
   isHealthy,
   isPending,
+  normalizeDebugCheckStatus,
   type CorpusView,
+  type DebugFocusFilter,
   type HealthFilter,
   type VisibleCorpusRow,
 } from './utils'
@@ -18,6 +21,7 @@ type UseCorpusViewStateArgs = {
   ignoredAttempts: TradingViewIgnoredAttempt[]
   corpusView: CorpusView
   healthFilter: HealthFilter
+  focusFilter: DebugFocusFilter
   deferredQuery: string
   scrollTop: number
   viewportHeight: number
@@ -28,6 +32,7 @@ export function useCorpusViewState({
   ignoredAttempts,
   corpusView,
   healthFilter,
+  focusFilter,
   deferredQuery,
   scrollTop,
   viewportHeight,
@@ -41,6 +46,7 @@ export function useCorpusViewState({
   const visibleRows = useMemo<VisibleCorpusRow[]>(() => {
     const importMatchesQuery = (item: TradingViewImportedStrategy) => {
       if (!getHealthFilterMatch(item, healthFilter)) return false
+      if (!getDebugFocusMatch(item, focusFilter)) return false
       if (!deferredQuery) return true
       const haystack = [
         item.remote_name,
@@ -50,6 +56,12 @@ export function useCorpusViewState({
         item.engine_last_message ?? '',
         item.engine_last_error ?? '',
         item.engine_last_stage ?? '',
+        item.tv_parity_summary ?? '',
+        item.tv_parity_message ?? '',
+        item.performance_summary ?? '',
+        item.performance_message ?? '',
+        item.cpu_gpu_parity_summary ?? '',
+        item.cpu_gpu_parity_message ?? '',
         item.strategy_kind,
       ]
         .join(' ')
@@ -111,6 +123,12 @@ export function useCorpusViewState({
           item.engine_last_message ?? '',
           item.engine_last_error ?? '',
           item.engine_last_stage ?? '',
+          item.tv_parity_summary ?? '',
+          item.tv_parity_message ?? '',
+          item.performance_summary ?? '',
+          item.performance_message ?? '',
+          item.cpu_gpu_parity_summary ?? '',
+          item.cpu_gpu_parity_message ?? '',
           item.strategy_kind,
         ]
           .join(' ')
@@ -139,15 +157,40 @@ export function useCorpusViewState({
       }))
 
     return [...importRows, ...ignoredRows].sort((left, right) => right.sortTime - left.sortTime)
-  }, [corpusView, deferredQuery, healthFilter, sortedIgnoredAttempts, sortedImports])
+  }, [corpusView, deferredQuery, focusFilter, healthFilter, sortedIgnoredAttempts, sortedImports])
 
   const importsStats = useMemo(() => {
     const total = imports.length
     const incorrect = imports.filter((item) => item.engine_debug_required).length
     const correct = imports.filter((item) => isHealthy(item)).length
     const pending = imports.filter((item) => isPending(item)).length
+    const tvGap = imports.filter((item) => normalizeDebugCheckStatus(item.tv_parity_status) !== 'pass').length
+    const perfGap = imports.filter((item) => normalizeDebugCheckStatus(item.performance_status) !== 'pass').length
+    const cpuGpuGap = imports.filter((item) => normalizeDebugCheckStatus(item.cpu_gpu_parity_status) !== 'pass').length
+    const ready = imports.filter((item) => {
+      const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
+      const perfStatus = normalizeDebugCheckStatus(item.performance_status)
+      const cpuGpuStatus = normalizeDebugCheckStatus(item.cpu_gpu_parity_status)
+      return (
+        !item.engine_debug_required &&
+        tvStatus === 'pass' &&
+        (perfStatus === 'pass' || perfStatus === 'not_run') &&
+        (cpuGpuStatus === 'pass' || cpuGpuStatus === 'not_run')
+      )
+    }).length
     const progress = total > 0 ? Math.round((correct / total) * 100) : 0
-    return { total, incorrect, correct, pending, progress, ignored: ignoredAttempts.length }
+    return {
+      total,
+      incorrect,
+      correct,
+      pending,
+      progress,
+      ignored: ignoredAttempts.length,
+      tvGap,
+      perfGap,
+      cpuGpuGap,
+      ready,
+    }
   }, [ignoredAttempts.length, imports])
 
   const nextIssue = useMemo(

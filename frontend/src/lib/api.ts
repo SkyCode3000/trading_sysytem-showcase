@@ -1032,6 +1032,25 @@ export interface TradingViewImportedStrategy {
   engine_last_error?: string | null
   engine_last_failure_at?: number | null
   engine_debug_required: boolean
+  tv_parity_status?: string | null
+  tv_parity_summary?: string | null
+  tv_parity_message?: string | null
+  tv_parity_target?: string | null
+  tv_parity_checked_at?: number | null
+  tv_parity_metrics?: Record<string, unknown> | null
+  cpu_gpu_parity_status?: string | null
+  cpu_gpu_parity_summary?: string | null
+  cpu_gpu_parity_message?: string | null
+  cpu_gpu_parity_checked_at?: number | null
+  cpu_gpu_parity_metrics?: Record<string, unknown> | null
+  performance_status?: string | null
+  performance_summary?: string | null
+  performance_message?: string | null
+  performance_target?: string | null
+  performance_checked_at?: number | null
+  cpu_runtime_ms?: number | null
+  gpu_exact_runtime_ms?: number | null
+  gpu_fast_runtime_ms?: number | null
   metadata_created_at: number
   metadata_updated_at: number
 }
@@ -1092,10 +1111,13 @@ export interface TradingViewRunSnapshot {
   headless: boolean
   output_dir?: string | null
   report_path?: string | null
+  local_report_path?: string | null
   bars_json_path?: string | null
   logs_csv_path?: string | null
   trades_xlsx_path?: string | null
   screenshot_path?: string | null
+  golden_screenshot_path?: string | null
+  local_screenshot_path?: string | null
   artifacts: TradingViewRunArtifact[]
   started_at?: number | null
   updated_at: number
