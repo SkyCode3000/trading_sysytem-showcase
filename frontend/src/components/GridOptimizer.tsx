@@ -4,6 +4,7 @@ import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { api, GridResult, type GridOptimizeRequest, type InputSchemaItem, type OptimizerRunSummary, type OptimizerSchedule } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
+import { loadScript, toScriptListItem } from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotDraftStore } from '../store/botDraftStore'
@@ -310,15 +311,16 @@ export default function GridOptimizer({
     controller.optimizerSpaceEstimate.exceedsBackendLimit
 
   const handleOpenResultInStudio = useCallback(
-    (result: GridResult) => {
+    async (result: GridResult) => {
       const strategy = selection.selectedStrategy
       if (!strategy) return
       const normalizedInputs = normalizeOptimizerResultInputs(
         result.inputs,
         controller.activeRunInputSchema,
       )
-      setCurrentStrategy(strategy as typeof currentStrategy)
-      setCode(strategy.code)
+      const script = await loadScript(strategy.id)
+      setCurrentStrategy(toScriptListItem(script) as typeof currentStrategy)
+      setCode(script.code)
       setInputValues(normalizedInputs)
       setSymbol(result.symbol)
       setTimeframe(result.timeframe)
@@ -326,7 +328,7 @@ export default function GridOptimizer({
         symbol: result.symbol,
         timeframe: result.timeframe,
         inputs: normalizedInputs,
-        code: strategy.code,
+        code: script.code,
         historyScope: 'loaded',
         range: controller.activeRunRequest?.range ?? undefined,
       })
@@ -371,7 +373,9 @@ export default function GridOptimizer({
       try {
         const detail = await api.optimizerGet(run.id)
         const matchingStrategy =
-          strategies.find((strategy) => strategy.code === detail.request.code) ??
+          (detail.request.script_id
+            ? strategies.find((strategy) => strategy.id === detail.request.script_id)
+            : undefined) ??
           (detail.name ? strategies.find((strategy) => strategy.name === detail.name) : undefined)
 
         if (!matchingStrategy) {
@@ -620,7 +624,7 @@ export default function GridOptimizer({
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
-      strategyCode={controller.activeRunRequest?.code ?? selection.selectedStrategy?.code ?? null}
+      strategyCode={controller.activeRunRequest?.code ?? null}
       onOpenResultInStudio={handleOpenResultInStudio}
       onCreateBotFromResult={handleCreateBotFromResult}
     />

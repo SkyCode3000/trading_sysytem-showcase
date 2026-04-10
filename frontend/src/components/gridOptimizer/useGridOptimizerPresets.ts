@@ -18,7 +18,6 @@ import type { ParamOverride } from './types'
 type StrategyOption = {
   id: string
   name: string
-  code: string
 }
 
 export default function useGridOptimizerPresets({

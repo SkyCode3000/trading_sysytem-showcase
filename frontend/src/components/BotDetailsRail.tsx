@@ -10,7 +10,7 @@ import {
   BotStats,
 } from '../lib/api'
 import { cn } from '../lib/cn'
-import { loadStrategies } from '../lib/strategyCatalog'
+import { loadScripts } from '../lib/strategyCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import Button from './ui/Button'
@@ -235,7 +235,7 @@ export default function BotDetailsRail() {
         api.listBotOrders(botId),
         api.listBotFills(botId),
         api.listBotLogs(botId),
-        loadStrategies({ maxAgeMs: 60_000 }).catch(() => []),
+        loadScripts({ maxAgeMs: 60_000 }).catch(() => []),
       ])
       setBots(list)
       setBotOrders(orders)

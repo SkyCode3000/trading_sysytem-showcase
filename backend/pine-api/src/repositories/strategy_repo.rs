@@ -25,6 +25,12 @@ pub struct StrategyWithCode {
 }
 
 #[derive(Debug, Clone)]
+pub struct SavedScriptSummary {
+    pub strategy: StrategyRecord,
+    pub version: i32,
+}
+
+#[derive(Debug, Clone)]
 pub struct StrategySaveRequest {
     pub id: Uuid,
     pub owner_id: Uuid,
@@ -44,6 +50,22 @@ impl StrategyRepository {
         Self { pool }
     }
 
+    pub async fn list_public_summaries(&self) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM strategies s
+            WHERE s.is_public = true
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
     pub async fn list_public(&self) -> Result<Vec<StrategyWithCode>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
@@ -60,6 +82,26 @@ impl StrategyRepository {
         .await?;
 
         rows.into_iter().map(row_to_strategy_with_code).collect()
+    }
+
+    pub async fn list_owned_summaries(
+        &self,
+        owner_id: Uuid,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM strategies s
+            WHERE s.owner_id = $1
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
     }
 
     pub async fn list_owned(&self, owner_id: Uuid) -> Result<Vec<StrategyWithCode>, sqlx::Error> {
@@ -223,8 +265,8 @@ fn compute_checksum(code: &str) -> String {
     hex::encode(output)
 }
 
-fn row_to_strategy_with_code(row: sqlx::postgres::PgRow) -> Result<StrategyWithCode, sqlx::Error> {
-    let strategy = StrategyRecord {
+fn row_to_strategy_record(row: &sqlx::postgres::PgRow) -> StrategyRecord {
+    StrategyRecord {
         id: row.get("id"),
         owner_id: row.get("owner_id"),
         name: row.get("name"),
@@ -233,7 +275,19 @@ fn row_to_strategy_with_code(row: sqlx::postgres::PgRow) -> Result<StrategyWithC
         current_version: row.get("current_version"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
-    };
+    }
+}
+
+fn row_to_saved_script_summary(
+    row: sqlx::postgres::PgRow,
+) -> Result<SavedScriptSummary, sqlx::Error> {
+    let strategy = row_to_strategy_record(&row);
+    let version = strategy.current_version;
+    Ok(SavedScriptSummary { strategy, version })
+}
+
+fn row_to_strategy_with_code(row: sqlx::postgres::PgRow) -> Result<StrategyWithCode, sqlx::Error> {
+    let strategy = row_to_strategy_record(&row);
     let code: String = row.get("code");
     let version: i32 = row.get("version");
     Ok(StrategyWithCode {

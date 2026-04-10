@@ -21,7 +21,6 @@ import {
 type StrategyOption = {
   id: string
   name: string
-  code: string
 }
 
 type OptimizerMode = 'manual' | 'schedule'

@@ -243,13 +243,25 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/strategies", post(handlers::save_strategy))
         .route("/v1/strategies/:id", get(handlers::get_strategy))
         .route("/v1/strategies/:id", axum::routing::delete(handlers::delete_strategy))
+        .route("/v1/scripts", get(handlers::list_scripts))
+        .route("/v1/scripts", post(handlers::save_script))
+        .route("/v1/scripts/:id", get(handlers::get_script))
+        .route("/v1/scripts/:id", axum::routing::delete(handlers::delete_script))
         .route(
             "/v1/strategies/:id/compile",
             get(handlers::get_strategy_compile_status).post(handlers::queue_strategy_compile),
         )
         .route(
+            "/v1/scripts/:id/compile",
+            get(handlers::get_script_compile_status).post(handlers::queue_script_compile),
+        )
+        .route(
             "/v1/strategies/:id/artifacts/:artifact_id",
             get(handlers::download_strategy_artifact),
+        )
+        .route(
+            "/v1/scripts/:id/artifacts/:artifact_id",
+            get(handlers::download_script_artifact),
         )
         .route("/v1/tradingview/search", post(handlers::tradingview_search))
         .route("/v1/tradingview/import", post(handlers::tradingview_import))

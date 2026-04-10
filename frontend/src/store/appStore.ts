@@ -229,10 +229,13 @@ export interface OhlcvBar {
   volume: number
 }
 
-interface SavedStrategy {
+export interface SavedScript {
   id: string
   name: string
-  code: string
+  code?: string
+  kind?: string
+  version?: number
+  isPublic?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -610,8 +613,8 @@ interface AppState {
   setLastCompileKey: (key: string | null) => void
   
   // Current strategy
-  currentStrategy: SavedStrategy | null
-  setCurrentStrategy: (strategy: SavedStrategy | null) => void
+  currentStrategy: SavedScript | null
+  setCurrentStrategy: (strategy: SavedScript | null) => void
   lastOpenedStrategyId: string | null
 
   // Editor dialogs
@@ -620,8 +623,8 @@ interface AppState {
   closeEditorDialog: () => void
   
   // Strategies list
-  strategies: SavedStrategy[]
-  setStrategies: (strategies: SavedStrategy[]) => void
+  strategies: SavedScript[]
+  setStrategies: (strategies: SavedScript[]) => void
 
   // Chart focus
   chartViewRange: ChartViewRange | null

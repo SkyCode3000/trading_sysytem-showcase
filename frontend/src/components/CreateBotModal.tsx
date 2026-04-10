@@ -1,6 +1,6 @@
 import { Loader2, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { InputSchemaItem, StrategyResponse } from '../lib/api'
+import type { InputSchemaItem, ScriptSummaryResponse } from '../lib/api'
 import {
   colorValueToHex,
   getInputSelectOptions,
@@ -29,7 +29,7 @@ type CreateBotModalProps = {
   isCreating: boolean
   isLoadingInputs: boolean
   error: string | null
-  strategies: StrategyResponse[]
+  strategies: ScriptSummaryResponse[]
   strategyId: string | null
   setStrategyId: (value: string | null) => void
   symbols: string[]

@@ -3,7 +3,12 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { addHistoryEntry } from '../lib/editorHistory'
-import { toStrategyListItems, upsertCachedStrategy } from '../lib/strategyCatalog'
+import {
+  loadScript,
+  toScriptListItem,
+  toScriptListItems,
+  upsertCachedScript,
+} from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
@@ -350,15 +355,9 @@ export default function EditorPanel() {
   const handleSave = async () => {
     const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
     try {
-      const saved = await api.saveStrategy(name, code, currentStrategy?.id)
-      setCurrentStrategy({
-        id: saved.id,
-        name: saved.name,
-        code: saved.code,
-        createdAt: saved.created_at,
-        updatedAt: saved.updated_at,
-      })
-      setStrategies(toStrategyListItems(upsertCachedStrategy(saved)))
+      const saved = await api.saveScript(name, code, currentStrategy?.id)
+      setCurrentStrategy(toScriptListItem(saved))
+      setStrategies(toScriptListItems(upsertCachedScript(saved)))
       addHistoryEntry({
         strategyId: saved.id,
         name: saved.name,
@@ -371,16 +370,29 @@ export default function EditorPanel() {
     }
   }
 
-  const handleLoad = (strategy: (typeof strategies)[0]) => {
-    setCode(strategy.code)
-    setCurrentStrategy(strategy)
-    closeEditorDialog()
+  const handleLoad = async (script: (typeof strategies)[0]) => {
+    try {
+      if (script.code) {
+        setCode(script.code)
+        setCurrentStrategy(script)
+        closeEditorDialog()
+        return
+      }
+
+      const loaded = await loadScript(script.id)
+      setStrategies(toScriptListItems(upsertCachedScript(loaded)))
+      setCurrentStrategy(toScriptListItem(loaded))
+      setCode(loaded.code)
+      closeEditorDialog()
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to load saved script')
+    }
   }
 
   const handleSelectSavedStrategy = (strategyId: string) => {
     const strategy = strategies.find((item) => item.id === strategyId)
     if (!strategy) return
-    handleLoad(strategy)
+    void handleLoad(strategy)
   }
 
   const handleCompileAndRun = useCallback(async () => {

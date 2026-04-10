@@ -1,6 +1,6 @@
 import { ChevronRight, Loader2, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BotResponse, InputSchemaItem, StrategyResponse } from '../lib/api'
+import type { BotResponse, InputSchemaItem, ScriptSummaryResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { loadSymbols, loadTimeframes, peekCachedTimeframes } from '../lib/marketMetadata'
@@ -13,7 +13,7 @@ import {
   resolveTypedInputOptionValue,
   timestampToLocalInputValue,
 } from '../lib/pineInputs'
-import { loadStrategies, peekCachedStrategies } from '../lib/strategyCatalog'
+import { loadScript, loadScripts, peekCachedScripts } from '../lib/strategyCatalog'
 import StrategySearchModal from './StrategySearchModal'
 import SymbolSearchModal from './SymbolSearchModal'
 import Button from './ui/Button'
@@ -137,7 +137,7 @@ function SummaryRow({
 }
 
 export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilderPanelProps) {
-  const [strategies, setStrategies] = useState<StrategyResponse[]>(() => peekCachedStrategies() ?? [])
+  const [strategies, setStrategies] = useState<ScriptSummaryResponse[]>(() => peekCachedScripts() ?? [])
   const [symbols, setSymbols] = useState<string[]>([])
   const [availableInputTimeframes, setAvailableInputTimeframes] = useState<string[]>(
     () => peekCachedTimeframes() ?? [],
@@ -178,7 +178,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       setIsLoadingSetup(true)
       try {
         const [strategiesRes, symbolsRes, timeframesRes] = await Promise.all([
-          loadStrategies({ maxAgeMs: 60_000 }),
+          loadScripts({ maxAgeMs: 60_000 }),
           loadSymbols({ maxAgeMs: 60_000 }),
           loadTimeframes({ maxAgeMs: 60_000 }).catch(() => peekCachedTimeframes() ?? []),
         ])
@@ -234,7 +234,8 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       setError(null)
 
       try {
-        const response = await api.extractInputs(selectedStrategy.code)
+        const script = await loadScript(selectedStrategy.id)
+        const response = await api.extractInputs(script.code)
         if (cancelled) return
 
         setInputSchema(response.inputs)

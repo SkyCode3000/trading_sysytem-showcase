@@ -10,6 +10,7 @@ import type {
   StrategyCompileStatus,
 } from '../../lib/api'
 import { api } from '../../lib/api'
+import { loadScript } from '../../lib/strategyCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus, NumericParamOverride, OptimizerSelectOption, ParamOverride, QueueTiming } from './types'
 import {
@@ -81,7 +82,7 @@ export default function useGridOptimizerController({
   isStrategyCompileLoading,
   strategyCompileError,
 }: {
-  selectedStrategy: { id: string; name: string; code: string } | null
+  selectedStrategy: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   rangeFrom: string
@@ -340,7 +341,8 @@ export default function useGridOptimizerController({
     setInputSchema([])
     setParamOverrides({})
     try {
-      const response = await api.extractInputs(selectedStrategy.code)
+      const script = await loadScript(selectedStrategy.id)
+      const response = await api.extractInputs(script.code)
       setInputSchema(response.inputs)
       setParamOverrides(buildDefaultParamOverrides(response.inputs))
       if (!response.is_strategy) {
@@ -523,12 +525,14 @@ export default function useGridOptimizerController({
     setResults([])
     setRunError(null)
     try {
+      const script = await loadScript(selectedStrategy.id)
       const from = parseDateInput(rangeFrom)
       const to = parseDateInput(rangeTo)
       const range = from && to ? { from, to } : undefined
       const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
       const runRequest: GridOptimizeRequest = {
-        code: selectedStrategy.code,
+        script_id: selectedStrategy.id,
+        code: script.code,
         symbols: selectedSymbols,
         timeframes: selectedTimeframes,
         range,

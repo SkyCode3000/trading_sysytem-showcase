@@ -6,7 +6,7 @@ import DeleteBotModal from './DeleteBotModal'
 import type { BotResponse, BotStats } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
-import { loadStrategies } from '../lib/strategyCatalog'
+import { loadScripts } from '../lib/strategyCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import Button from './ui/Button'
 import IconButton from './ui/IconButton'
@@ -210,7 +210,7 @@ export default function BotsPanel({
       try {
         const [botList, strategyList] = await Promise.all([
           api.listBots(),
-          loadStrategies({ maxAgeMs: 60_000, force }).catch(() => []),
+          loadScripts({ maxAgeMs: 60_000, force }).catch(() => []),
         ])
 
         setBots(botList)

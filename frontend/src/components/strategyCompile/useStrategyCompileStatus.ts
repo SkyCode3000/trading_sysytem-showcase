@@ -35,7 +35,7 @@ export default function useStrategyCompileStatus(strategy: StrategyRef) {
     setIsLoading(true)
     setError(null)
     try {
-      const current = await api.getStrategyCompileStatus(strategy.id)
+        const current = await api.getScriptCompileStatus(strategy.id)
       setStatus(current)
       if (
         (current.status === 'not_started' || isStaleBacktestCompatFailure(current)) &&

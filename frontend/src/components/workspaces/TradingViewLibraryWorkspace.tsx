@@ -11,11 +11,15 @@ import {
 import { shallow } from 'zustand/shallow'
 import {
   api,
-  type StrategyResponse,
   type TradingViewImportedStrategy,
   type TradingViewSearchItem,
 } from '../../lib/api'
-import { toStrategyListItems, upsertCachedStrategy } from '../../lib/strategyCatalog'
+import {
+  loadScript,
+  toScriptListItem,
+  toScriptListItems,
+  upsertCachedScript,
+} from '../../lib/strategyCatalog'
 import { useAppStore } from '../../store/appStore'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
@@ -88,14 +92,6 @@ const formatDate = (value?: number | null) => {
     day: 'numeric',
   })
 }
-
-const toSavedStrategy = (strategy: StrategyResponse) => ({
-  id: strategy.id,
-  name: strategy.name,
-  code: strategy.code,
-  createdAt: strategy.created_at,
-  updatedAt: strategy.updated_at,
-})
 
 const isCompileCheckActive = (status?: string | null) => {
   const normalized = status?.trim().toLowerCase()
@@ -225,17 +221,17 @@ export default function TradingViewLibraryWorkspace({
   const openStrategyInStudio = useCallback(
     async (strategyId: string) => {
       const cached = strategies.find((strategy) => strategy.id === strategyId)
-      if (cached) {
+      if (cached?.code) {
         setCurrentStrategy(cached)
         setCode(cached.code)
         onOpenStudio?.()
         return
       }
 
-      const strategy = await api.getStrategy(strategyId)
-      setStrategies(toStrategyListItems(upsertCachedStrategy(strategy)))
-      setCurrentStrategy(toSavedStrategy(strategy))
-      setCode(strategy.code)
+      const script = await loadScript(strategyId)
+      setStrategies(toScriptListItems(upsertCachedScript(script)))
+      setCurrentStrategy(toScriptListItem(script))
+      setCode(script.code)
       onOpenStudio?.()
     },
     [onOpenStudio, setCode, setCurrentStrategy, setStrategies, strategies],
@@ -272,7 +268,7 @@ export default function TradingViewLibraryWorkspace({
           detail_url: item.detail_url,
           search_item: item.raw_search_item,
         })
-        setStrategies(toStrategyListItems(upsertCachedStrategy(response.strategy)))
+        setStrategies(toScriptListItems(upsertCachedScript(response.strategy)))
 
         await fetchImports()
 

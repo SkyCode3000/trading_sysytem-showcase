@@ -8,6 +8,7 @@ import type {
   ParamRangeOverride,
 } from '../../lib/api'
 import { api } from '../../lib/api'
+import { loadScript } from '../../lib/strategyCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 
 const parseTimeOfDay = (value: string) => {
@@ -42,7 +43,7 @@ export default function useGridOptimizerSchedules({
   setError,
   lastOptimizerUpdate,
 }: {
-  selectedStrategy: { id: string; name: string; code: string } | null
+  selectedStrategy: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   execMode: OptimizerExecutionMode
@@ -131,7 +132,7 @@ export default function useGridOptimizerSchedules({
     }
   }, [scheduleCadenceKind, scheduleIntervalMinutes, scheduleTimeOfDay, scheduleWeekdays])
 
-  const buildRequest = useCallback((): GridOptimizeRequest | null => {
+  const buildRequest = useCallback(async (): Promise<GridOptimizeRequest | null> => {
     if (!selectedStrategy) {
       setScheduleError('Select a saved strategy before saving a schedule')
       return null
@@ -150,9 +151,11 @@ export default function useGridOptimizerSchedules({
     }
 
     const lookbackAmount = Math.max(1, Math.trunc(scheduleLookbackAmount))
+    const script = await loadScript(selectedStrategy.id)
 
     return {
-      code: selectedStrategy.code,
+      script_id: selectedStrategy.id,
+      code: script.code,
       symbols: selectedSymbols,
       timeframes: selectedTimeframes,
       range: undefined,
@@ -177,7 +180,7 @@ export default function useGridOptimizerSchedules({
   ])
 
   const handleSaveSchedule = useCallback(async () => {
-    const request = buildRequest()
+    const request = await buildRequest()
     if (!request || !selectedStrategy) return
     const trimmedName = scheduleName.trim()
     if (!trimmedName) {

@@ -147,7 +147,7 @@ export default function BotMarketDataController() {
         if (!bot.strategy_id) {
           return
         }
-        const strategy = await api.getStrategy(bot.strategy_id)
+        const strategy = await api.getScript(bot.strategy_id)
         if (stoppedRef.current) return
         const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
         setScriptMetadata(compileRes.script_metadata ?? null)

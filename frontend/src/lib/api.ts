@@ -957,16 +957,21 @@ export interface MarketTick {
   volume: number
 }
 
-export interface StrategyResponse {
+export interface ScriptSummaryResponse {
   id: string
   name: string
-  code: string
   kind: string
   is_public: boolean
   version: number
   created_at: number
   updated_at: number
 }
+
+export interface ScriptResponse extends ScriptSummaryResponse {
+  code: string
+}
+
+export type StrategyResponse = ScriptResponse
 
 export interface TradingViewSearchItem {
   external_id: string
@@ -1056,7 +1061,7 @@ export interface TradingViewImportedStrategy {
 }
 
 export interface TradingViewImportResponse {
-  strategy: StrategyResponse
+  strategy: ScriptResponse
   source_metadata: TradingViewImportedStrategy
   queued_compile: boolean
 }
@@ -1740,24 +1745,24 @@ export const api = {
     return res.data
   },
 
-  // Strategy CRUD
-  async listStrategies(): Promise<StrategyResponse[]> {
-    const res = await client.get<StrategyResponse[]>('/v1/strategies')
+  // Saved scripts
+  async listScripts(): Promise<ScriptSummaryResponse[]> {
+    const res = await client.get<ScriptSummaryResponse[]>('/v1/scripts')
     return res.data
   },
 
-  async getStrategy(id: string): Promise<StrategyResponse> {
-    const res = await client.get<StrategyResponse>(`/v1/strategies/${id}`)
+  async getScript(id: string): Promise<ScriptResponse> {
+    const res = await client.get<ScriptResponse>(`/v1/scripts/${id}`)
     return res.data
   },
 
-  async saveStrategy(
+  async saveScript(
     name: string,
     code: string,
     id?: string,
     options?: { kind?: string; is_public?: boolean; inputs_schema?: Record<string, unknown> }
-  ): Promise<StrategyResponse> {
-    const res = await client.post<StrategyResponse>('/v1/strategies', {
+  ): Promise<ScriptResponse> {
+    const res = await client.post<ScriptResponse>('/v1/scripts', {
       id,
       name,
       code,
@@ -1768,22 +1773,55 @@ export const api = {
     return res.data
   },
 
+  async listStrategies(): Promise<ScriptSummaryResponse[]> {
+    return this.listScripts()
+  },
+
+  async getStrategy(id: string): Promise<ScriptResponse> {
+    return this.getScript(id)
+  },
+
+  async saveStrategy(
+    name: string,
+    code: string,
+    id?: string,
+    options?: { kind?: string; is_public?: boolean; inputs_schema?: Record<string, unknown> }
+  ): Promise<ScriptResponse> {
+    return this.saveScript(name, code, id, options)
+  },
+
+  async getScriptCompileStatus(id: string): Promise<StrategyCompileStatus> {
+    const res = await client.get<StrategyCompileStatus>(`/v1/scripts/${id}/compile`)
+    return res.data
+  },
+
   async getStrategyCompileStatus(id: string): Promise<StrategyCompileStatus> {
-    const res = await client.get<StrategyCompileStatus>(`/v1/strategies/${id}/compile`)
+    return this.getScriptCompileStatus(id)
+  },
+
+  async queueScriptCompile(id: string): Promise<StrategyCompileStatus> {
+    const res = await client.post<StrategyCompileStatus>(`/v1/scripts/${id}/compile`)
     return res.data
   },
 
   async queueStrategyCompile(id: string): Promise<StrategyCompileStatus> {
-    const res = await client.post<StrategyCompileStatus>(`/v1/strategies/${id}/compile`)
-    return res.data
+    return this.queueScriptCompile(id)
+  },
+
+  scriptArtifactUrl(id: string, artifactId: string): string {
+    return `${API_BASE_URL}/v1/scripts/${id}/artifacts/${artifactId}`
   },
 
   strategyArtifactUrl(id: string, artifactId: string): string {
-    return `${API_BASE_URL}/v1/strategies/${id}/artifacts/${artifactId}`
+    return this.scriptArtifactUrl(id, artifactId)
+  },
+
+  async deleteScript(id: string): Promise<void> {
+    await client.delete(`/v1/scripts/${id}`)
   },
 
   async deleteStrategy(id: string): Promise<void> {
-    await client.delete(`/v1/strategies/${id}`)
+    await this.deleteScript(id)
   },
 
   // Grid Optimization
@@ -2039,6 +2077,7 @@ export interface OptimizerRelativeRange {
 }
 
 export interface GridOptimizeRequest {
+  script_id?: string
   code: string
   symbols: string[]
   timeframes: string[]

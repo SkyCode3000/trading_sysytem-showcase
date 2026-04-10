@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { runBacktest } from '../lib/backtestRunner'
 import {
-  loadStrategies,
-  peekCachedStrategies,
-  toStrategyListItems,
+  loadScript,
+  loadScripts,
+  peekCachedScripts,
+  toScriptListItem,
+  toScriptListItems,
 } from '../lib/strategyCatalog'
 import { useAppStore } from '../store/appStore'
 import { useNotificationsStore } from '../store/notificationsStore'
@@ -124,30 +126,43 @@ export default function Header({
 
   useEffect(() => {
     let cancelled = false
-    const applyStrategies = (list: ReturnType<typeof toStrategyListItems>) => {
+    const applyScripts = (list: ReturnType<typeof toScriptListItems>) => {
       setStrategies(list)
-      const latestState = useAppStore.getState()
-      if (!latestState.currentStrategy && latestState.lastOpenedStrategyId) {
-        const restored = list.find((item) => item.id === latestState.lastOpenedStrategyId)
-        if (restored) {
-          setCurrentStrategy(restored)
-          setCode(restored.code)
-        }
-      }
     }
 
-    const cached = peekCachedStrategies()
+    const restoreLastOpenedScript = async (list: ReturnType<typeof toScriptListItems>) => {
+      const latestState = useAppStore.getState()
+      if (latestState.currentStrategy || !latestState.lastOpenedStrategyId) return
+      const restored = list.find((item) => item.id === latestState.lastOpenedStrategyId)
+      if (!restored) return
+      if (restored.code) {
+        setCurrentStrategy(restored)
+        setCode(restored.code)
+        return
+      }
+
+      const script = await loadScript(restored.id)
+      if (cancelled) return
+      setCurrentStrategy(toScriptListItem(script))
+      setCode(script.code)
+    }
+
+    const cached = peekCachedScripts()
     if (cached) {
-      applyStrategies(toStrategyListItems(cached))
+      const items = toScriptListItems(cached)
+      applyScripts(items)
+      void restoreLastOpenedScript(items)
       setStrategiesReady(true)
     } else {
       setStrategiesReady(false)
     }
 
-    void loadStrategies({ maxAgeMs: 60 * 1000 })
+    void loadScripts({ maxAgeMs: 60 * 1000 })
       .then((list) => {
         if (cancelled) return
-        applyStrategies(toStrategyListItems(list))
+        const items = toScriptListItems(list)
+        applyScripts(items)
+        return restoreLastOpenedScript(items)
       })
       .catch(() => {})
       .finally(() => {

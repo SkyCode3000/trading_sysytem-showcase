@@ -10,7 +10,6 @@ import Modal from './ui/Modal'
 type StrategyOption = {
   id: string
   name: string
-  code: string
 }
 
 type StrategySearchModalProps = {
@@ -349,7 +348,7 @@ export default function StrategySearchModal({
   activeStrategyId,
   onSelect,
   onClose,
-  title = 'Strategy source',
+  title = 'Script source',
 }: StrategySearchModalProps) {
   const liveStrategyCompiles = useAppEventsStore((state) => state.strategyCompiles)
   const [query, setQuery] = useState('')
@@ -380,7 +379,7 @@ export default function StrategySearchModal({
     void Promise.allSettled(
       strategies.map(async (strategy) => ({
         strategyId: strategy.id,
-        status: await api.getStrategyCompileStatus(strategy.id),
+        status: await api.getScriptCompileStatus(strategy.id),
       })),
     )
       .then((results) => {
@@ -516,7 +515,7 @@ export default function StrategySearchModal({
               ))}
             </div>
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-2.5 py-1 text-[11px] text-muted-foreground">
-              {strategies.length} saved
+              {strategies.length} saved scripts
             </div>
             <IconButton
               icon={<X size={15} />}
@@ -538,9 +537,9 @@ export default function StrategySearchModal({
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search strategy"
+              placeholder="Search script"
               className="pl-9 pr-9"
-              aria-label="Search strategy"
+              aria-label="Search script"
             />
             {query ? (
               <button

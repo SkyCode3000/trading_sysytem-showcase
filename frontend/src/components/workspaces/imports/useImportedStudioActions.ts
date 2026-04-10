@@ -1,16 +1,12 @@
 import { useCallback, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import { api, type StrategyResponse } from '../../../lib/api'
-import { toStrategyListItems, upsertCachedStrategy } from '../../../lib/strategyCatalog'
+import {
+  loadScript,
+  toScriptListItem,
+  toScriptListItems,
+  upsertCachedScript,
+} from '../../../lib/strategyCatalog'
 import { useAppStore } from '../../../store/appStore'
-
-const toSavedStrategy = (strategy: StrategyResponse) => ({
-  id: strategy.id,
-  name: strategy.name,
-  code: strategy.code,
-  createdAt: strategy.created_at,
-  updatedAt: strategy.updated_at,
-})
 
 export function useImportedStudioActions(options: {
   onOpenStudio?: () => void
@@ -34,17 +30,17 @@ export function useImportedStudioActions(options: {
       setWorkspaceError(null)
       try {
         const cached = strategies.find((strategy) => strategy.id === strategyId)
-        if (cached) {
+        if (cached?.code) {
           setCurrentStrategy(cached)
           setCode(cached.code)
           onOpenStudio?.()
           return
         }
 
-        const strategy = await api.getStrategy(strategyId)
-        setStrategies(toStrategyListItems(upsertCachedStrategy(strategy)))
-        setCurrentStrategy(toSavedStrategy(strategy))
-        setCode(strategy.code)
+        const script = await loadScript(strategyId)
+        setStrategies(toScriptListItems(upsertCachedScript(script)))
+        setCurrentStrategy(toScriptListItem(script))
+        setCode(script.code)
         onOpenStudio?.()
       } catch (error) {
         setWorkspaceError(

@@ -33,7 +33,7 @@ type SpinEditOptions = {
   align?: 'left' | 'center' | 'right'
 }
 
-type StrategyOption = { id: string; name: string; code: string }
+type StrategyOption = { id: string; name: string }
 
 type GridOptimizerBuilderSetupPanelProps = {
   strategies: StrategyOption[]

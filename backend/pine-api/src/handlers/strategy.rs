@@ -23,7 +23,9 @@ use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::strategy_artifacts_dir;
 use crate::repositories::strategy_engine_status_repo::StrategyEngineStatusUpsertRequest;
-use crate::repositories::strategy_repo::{StrategySaveRequest, StrategyWithCode};
+use crate::repositories::strategy_repo::{
+    SavedScriptSummary, StrategySaveRequest, StrategyWithCode,
+};
 use crate::state::AppState;
 use pine_ir::program::PineVersion;
 use pine_ir::{ErrorCode, ErrorMetadata};
@@ -939,7 +941,18 @@ pub struct SaveStrategyRequest {
 }
 
 #[derive(Debug, Serialize)]
-pub struct StrategyResponse {
+pub struct ScriptSummaryResponse {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub is_public: bool,
+    pub version: i32,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ScriptResponse {
     pub id: String,
     pub name: String,
     pub code: String,
@@ -950,7 +963,23 @@ pub struct StrategyResponse {
     pub updated_at: i64,
 }
 
-impl From<StrategyWithCode> for StrategyResponse {
+pub type StrategyResponse = ScriptResponse;
+
+impl From<SavedScriptSummary> for ScriptSummaryResponse {
+    fn from(s: SavedScriptSummary) -> Self {
+        Self {
+            id: s.strategy.id.to_string(),
+            name: s.strategy.name,
+            kind: s.strategy.kind,
+            is_public: s.strategy.is_public,
+            version: s.version,
+            created_at: s.strategy.created_at.timestamp_millis(),
+            updated_at: s.strategy.updated_at.timestamp_millis(),
+        }
+    }
+}
+
+impl From<StrategyWithCode> for ScriptResponse {
     fn from(s: StrategyWithCode) -> Self {
         Self {
             id: s.strategy.id.to_string(),
@@ -974,41 +1003,48 @@ fn normalize_kind(raw: Option<String>) -> String {
     .to_string()
 }
 
-/// List all strategies
-pub async fn list_strategies(
+/// List all saved scripts without loading their full source code.
+pub async fn list_scripts(
     State(state): State<AppState>,
     auth: OptionalAuthUser,
-) -> Result<Json<Vec<StrategyResponse>>, (StatusCode, Json<ErrorResponse>)> {
-    let mut strategies = state
+) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let mut scripts = state
         .strategy_repo()
-        .list_public()
+        .list_public_summaries()
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     if let Some(owner_id) = auth.id {
         let mut owned = state
             .strategy_repo()
-            .list_owned(owner_id)
+            .list_owned_summaries(owner_id)
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-        strategies.append(&mut owned);
+        scripts.append(&mut owned);
     }
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for item in strategies {
+    for item in scripts {
         if seen.insert(item.strategy.id) {
-            out.push(StrategyResponse::from(item));
+            out.push(ScriptSummaryResponse::from(item));
         }
     }
 
     Ok(Json(out))
 }
 
-/// Get strategy by ID
-pub async fn get_strategy(
+pub async fn list_strategies(
+    state: State<AppState>,
+    auth: OptionalAuthUser,
+) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    list_scripts(state, auth).await
+}
+
+/// Get saved script by ID.
+pub async fn get_script(
     State(state): State<AppState>,
     auth: OptionalAuthUser,
     Path(id): Path<String>,
-) -> Result<Json<StrategyResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
     let strategy_id = Uuid::parse_str(&id).map_err(|_| {
         error_response_with_code(
             StatusCode::BAD_REQUEST,
@@ -1027,7 +1063,7 @@ pub async fn get_strategy(
         Some(s) => {
             let is_owner = auth.id.map(|id| id == s.strategy.owner_id).unwrap_or(false);
             if s.strategy.is_public || is_owner {
-                Ok(Json(StrategyResponse::from(s)))
+                Ok(Json(ScriptResponse::from(s)))
             } else {
                 Err(error_response_with_code(
                     StatusCode::NOT_FOUND,
@@ -1046,12 +1082,20 @@ pub async fn get_strategy(
     }
 }
 
-/// Save or update strategy
-pub async fn save_strategy(
+pub async fn get_strategy(
+    state: State<AppState>,
+    auth: OptionalAuthUser,
+    id: Path<String>,
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
+    get_script(state, auth, id).await
+}
+
+/// Save or update saved script.
+pub async fn save_script(
     State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<SaveStrategyRequest>,
-) -> Result<Json<StrategyResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
     let strategy_id = match req.id {
         Some(id) => Uuid::parse_str(&id).map_err(|_| {
             error_response_with_code(
@@ -1078,7 +1122,15 @@ pub async fn save_strategy(
             .await
             .map_err(error_response)?;
 
-    Ok(Json(StrategyResponse::from(strategy)))
+    Ok(Json(ScriptResponse::from(strategy)))
+}
+
+pub async fn save_strategy(
+    state: State<AppState>,
+    auth: AuthUser,
+    req: Json<SaveStrategyRequest>,
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
+    save_script(state, auth, req).await
 }
 
 pub async fn get_strategy_compile_status(
@@ -1175,8 +1227,8 @@ pub async fn download_strategy_artifact(
     Ok(response)
 }
 
-/// Delete strategy
-pub async fn delete_strategy(
+/// Delete saved script.
+pub async fn delete_script(
     State(state): State<AppState>,
     auth: AuthUser,
     Path(id): Path<String>,
@@ -1205,4 +1257,36 @@ pub async fn delete_strategy(
             ErrorMetadata::default(),
         ))
     }
+}
+
+pub async fn delete_strategy(
+    state: State<AppState>,
+    auth: AuthUser,
+    id: Path<String>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    delete_script(state, auth, id).await
+}
+
+pub async fn get_script_compile_status(
+    state: State<AppState>,
+    auth: OptionalAuthUser,
+    id: Path<String>,
+) -> Result<Json<StrategyCompileStatus>, (StatusCode, Json<ErrorResponse>)> {
+    get_strategy_compile_status(state, auth, id).await
+}
+
+pub async fn queue_script_compile(
+    state: State<AppState>,
+    auth: AuthUser,
+    id: Path<String>,
+) -> Result<Json<StrategyCompileStatus>, (StatusCode, Json<ErrorResponse>)> {
+    queue_strategy_compile(state, auth, id).await
+}
+
+pub async fn download_script_artifact(
+    state: State<AppState>,
+    auth: OptionalAuthUser,
+    id: Path<(String, String)>,
+) -> Result<Response<Body>, (StatusCode, Json<ErrorResponse>)> {
+    download_strategy_artifact(state, auth, id).await
 }
