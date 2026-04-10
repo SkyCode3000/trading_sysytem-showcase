@@ -44,6 +44,16 @@ const DEFAULT_RUN_SYMBOL: &str = "BINANCE:SOLUSDT";
 const DEFAULT_RUN_TIMEFRAME: &str = "1m";
 const RUN_NAME: &str = "capture";
 
+fn env_flag_enabled(name: &str) -> bool {
+    matches!(
+        std::env::var(name)
+            .ok()
+            .as_deref()
+            .map(|value| value.trim().to_ascii_lowercase()),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TradingViewBarsCapture {
@@ -497,6 +507,7 @@ async fn run_tradingview_strategy_capture(
 
     let runner_script = runner_dir.join("src").join("direct-run.mjs");
     let node_cmd = std::env::var("PINE_TV_RUNNER_NODE").unwrap_or_else(|_| "node".to_string());
+    let export_logs = env_flag_enabled("PINE_TV_RUNNER_EXPORT_LOGS");
 
     let mut command = Command::new(node_cmd);
     command
@@ -515,7 +526,7 @@ async fn run_tradingview_strategy_capture(
         .arg("--xlsx")
         .arg("true")
         .arg("--logs")
-        .arg("true")
+        .arg(if export_logs { "true" } else { "false" })
         .arg("--exports-only")
         .arg("true")
         .arg("--screenshot")
