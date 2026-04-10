@@ -1066,9 +1066,26 @@ export interface TradingViewImportedStrategy {
   cpu_runtime_ms?: number | null
   gpu_exact_runtime_ms?: number | null
   gpu_fast_runtime_ms?: number | null
+  last_tv_run_session_id?: string | null
+  golden_screenshot_artifact_url?: string | null
+  local_screenshot_artifact_url?: string | null
+  golden_report_artifact_url?: string | null
+  local_report_artifact_url?: string | null
+  bars_artifact_url?: string | null
+  trades_artifact_url?: string | null
+  logs_artifact_url?: string | null
   metadata_created_at: number
   metadata_updated_at: number
 }
+
+export type TradingViewImportArtifactKind =
+  | 'report'
+  | 'local_report'
+  | 'bars'
+  | 'logs'
+  | 'trades'
+  | 'screenshot'
+  | 'local_screenshot'
 
 export interface TradingViewImportResponse {
   strategy: ScriptResponse
@@ -1671,6 +1688,25 @@ export const api = {
       '/v1/tradingview/ignored'
     )
     return res.data
+  },
+
+  async tradingviewFetchImportArtifact(
+    strategyId: string,
+    kind: TradingViewImportArtifactKind
+  ): Promise<{ blob: Blob; fileName: string | null; contentType: string | null }> {
+    const res = await collectorClient.get(
+      `/v1/tradingview/imports/${strategyId}/artifacts/${kind}`,
+      { responseType: 'blob' }
+    )
+    const disposition = typeof res.headers['content-disposition'] === 'string'
+      ? res.headers['content-disposition']
+      : null
+    const fileNameMatch = disposition?.match(/filename=\"?([^\";]+)\"?/)
+    return {
+      blob: res.data as Blob,
+      fileName: fileNameMatch?.[1] ?? null,
+      contentType: typeof res.headers['content-type'] === 'string' ? res.headers['content-type'] : null,
+    }
   },
 
   async tradingviewCollectorStatus(): Promise<TradingViewCollectorStatusResponse> {

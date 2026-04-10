@@ -88,6 +88,7 @@ pub struct TradingViewCollectorSnapshot {
     pub feed_cursors: Vec<TradingViewCollectorFeedCursor>,
     pub started_at: Option<i64>,
     pub updated_at: i64,
+    pub last_persisted_at: Option<i64>,
     pub finished_at: Option<i64>,
     pub last_error: Option<String>,
     pub recent_logs: Vec<TradingViewCollectorLogEntry>,
@@ -130,6 +131,7 @@ impl TradingViewCollectorSnapshot {
             feed_cursors: Vec::new(),
             started_at: None,
             updated_at: now,
+            last_persisted_at: None,
             finished_at: None,
             last_error: None,
             recent_logs: Vec::new(),
@@ -205,6 +207,7 @@ impl TradingViewCollectorManager {
             feed_cursors: Vec::new(),
             started_at: Some(now),
             updated_at: now,
+            last_persisted_at: None,
             finished_at: None,
             last_error: None,
             recent_logs: Vec::new(),
@@ -293,6 +296,21 @@ impl TradingViewCollectorManager {
             }
         })
         .await
+    }
+
+    pub async fn mark_persisted(
+        &self,
+        user_id: Uuid,
+        session_id: &str,
+        persisted_at: i64,
+    ) -> Option<TradingViewCollectorSnapshot> {
+        let mut guard = self.inner.lock().await;
+        let snapshot = guard.get_mut(&user_id)?;
+        if snapshot.session_id != session_id {
+            return None;
+        }
+        snapshot.last_persisted_at = Some(persisted_at);
+        Some(snapshot.clone())
     }
 }
 

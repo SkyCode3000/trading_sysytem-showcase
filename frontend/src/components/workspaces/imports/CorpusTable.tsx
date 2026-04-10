@@ -1,6 +1,6 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import { ExternalLink, Play, RefreshCw } from 'lucide-react'
-import type { TradingViewRunSnapshot } from '../../../lib/api'
+import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react'
+import { ExternalLink, FileJson, Image as ImageIcon, Play, RefreshCw } from 'lucide-react'
+import type { TradingViewImportArtifactKind, TradingViewRunSnapshot } from '../../../lib/api'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import {
@@ -19,6 +19,7 @@ import {
   getImportedDebugNote,
   getPipelineSteps,
   getPipelineToneClassName,
+  getRowToneClassName,
   normalizeDebugCheckStatus,
   statusBadge,
   type CorpusView,
@@ -48,6 +49,7 @@ type CorpusTableProps = {
   workspaceError: string | null
   listViewportRef: MutableRefObject<HTMLDivElement | null>
   openingId: string | null
+  openingArtifactKey: string | null
   queueingIds: Record<string, boolean>
   runSubmittingId: string | null
   runSnapshot: TradingViewRunSnapshot | null
@@ -56,6 +58,7 @@ type CorpusTableProps = {
   onRecheck: (strategyId: string) => void
   onOpenStrategyInStudio: (strategyId: string) => void
   onStartTradingViewRun: (strategyId: string) => void
+  onOpenImportArtifact: (strategyId: string, kind: TradingViewImportArtifactKind) => void
 }
 
 const corpusOptions: Array<{ value: CorpusView; label: string }> = [
@@ -85,7 +88,7 @@ const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
 ]
 
 const DEBUG_TABLE_GRID =
-  'grid min-w-[2010px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_minmax(260px,1fr)_250px] items-center gap-3'
+  'grid min-w-[2190px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_170px_minmax(240px,1fr)_250px] items-center gap-3'
 
 export function CorpusTable({
   visibleRows,
@@ -102,6 +105,7 @@ export function CorpusTable({
   workspaceError,
   listViewportRef,
   openingId,
+  openingArtifactKey,
   queueingIds,
   runSubmittingId,
   runSnapshot,
@@ -110,6 +114,7 @@ export function CorpusTable({
   onRecheck,
   onOpenStrategyInStudio,
   onStartTradingViewRun,
+  onOpenImportArtifact,
 }: CorpusTableProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)]">
@@ -185,6 +190,7 @@ export function CorpusTable({
           <span>Exact ms</span>
           <span>Fast ms</span>
           <span>Updated</span>
+          <span>Visual</span>
           <span>Notes</span>
           <span>Actions</span>
         </div>
@@ -206,12 +212,14 @@ export function CorpusTable({
                   <ImportedRow
                     row={row}
                     openingId={openingId}
+                    openingArtifactKey={openingArtifactKey}
                     queueingIds={queueingIds}
                     runSubmittingId={runSubmittingId}
                     runSnapshot={runSnapshot}
                     onRecheck={onRecheck}
                     onOpenStrategyInStudio={onOpenStrategyInStudio}
                     onStartTradingViewRun={onStartTradingViewRun}
+                    onOpenImportArtifact={onOpenImportArtifact}
                   />
                 ) : (
                   <IgnoredRow row={row} />
@@ -228,21 +236,25 @@ export function CorpusTable({
 function ImportedRow({
   row,
   openingId,
+  openingArtifactKey,
   queueingIds,
   runSubmittingId,
   runSnapshot,
   onRecheck,
   onOpenStrategyInStudio,
   onStartTradingViewRun,
+  onOpenImportArtifact,
 }: {
   row: Extract<VisibleCorpusRow, { kind: 'imported' }>
   openingId: string | null
+  openingArtifactKey: string | null
   queueingIds: Record<string, boolean>
   runSubmittingId: string | null
   runSnapshot: TradingViewRunSnapshot | null
   onRecheck: (strategyId: string) => void
   onOpenStrategyInStudio: (strategyId: string) => void
   onStartTradingViewRun: (strategyId: string) => void
+  onOpenImportArtifact: (strategyId: string, kind: TradingViewImportArtifactKind) => void
 }) {
   const item = row.item
   const badge = statusBadge(item)
@@ -252,9 +264,13 @@ function ImportedRow({
   const tvRunBusy =
     runSubmittingId === item.strategy_id ||
     (runSnapshot?.status === 'running' && runSnapshot.strategy_id === item.strategy_id)
+  const screenshotBusy = openingArtifactKey === `${item.strategy_id}:screenshot`
+  const localScreenshotBusy = openingArtifactKey === `${item.strategy_id}:local_screenshot`
+  const reportBusy = openingArtifactKey === `${item.strategy_id}:report`
+  const rowToneClassName = getRowToneClassName(item)
 
   return (
-    <div className={`${DEBUG_TABLE_GRID} rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.02)]`}>
+    <div className={`${DEBUG_TABLE_GRID} rounded-[18px] border px-3 py-2 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.02)] ${rowToneClassName}`}>
       <div className="min-w-0">
         <div
           className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badge.className}`}
@@ -308,6 +324,33 @@ function ImportedRow({
       <div className="min-w-0 text-xs text-muted-foreground">
         <div>{formatDateTime(item.metadata_updated_at)}</div>
         <div className="mt-0.5 truncate">v{item.strategy_version}</div>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ArtifactButton
+          label="TV"
+          icon={<ImageIcon size={12} />}
+          available={Boolean(item.golden_screenshot_artifact_url)}
+          busy={screenshotBusy}
+          title="Open persisted TradingView screenshot"
+          onClick={() => onOpenImportArtifact(item.strategy_id, 'screenshot')}
+        />
+        <ArtifactButton
+          label="Local"
+          icon={<ImageIcon size={12} />}
+          available={Boolean(item.local_screenshot_artifact_url)}
+          busy={localScreenshotBusy}
+          title="Open persisted local screenshot"
+          onClick={() => onOpenImportArtifact(item.strategy_id, 'local_screenshot')}
+        />
+        <ArtifactButton
+          label="JSON"
+          icon={<FileJson size={12} />}
+          available={Boolean(item.golden_report_artifact_url)}
+          busy={reportBusy}
+          title="Open persisted TradingView JSON report"
+          onClick={() => onOpenImportArtifact(item.strategy_id, 'report')}
+        />
       </div>
 
       <div className="min-w-0 text-xs text-muted-foreground" title={note}>
@@ -405,6 +448,8 @@ function IgnoredRow({
         <div className="mt-0.5 truncate">{item.last_sort ?? 'n/a'}</div>
       </div>
 
+      <MetricCell value="-" />
+
       <div className="min-w-0 truncate text-xs text-muted-foreground" title={item.reason}>
         {item.reason}
       </div>
@@ -465,5 +510,46 @@ function MetricCell({ value }: { value: string }) {
     <div className="truncate text-xs text-muted-foreground" title={value}>
       {value}
     </div>
+  )
+}
+
+function ArtifactButton({
+  label,
+  icon,
+  available,
+  busy,
+  title,
+  onClick,
+}: {
+  label: string
+  icon: ReactNode
+  available: boolean
+  busy: boolean
+  title: string
+  onClick: () => void
+}) {
+  if (!available) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-lg border border-border/60 px-2 py-1 text-[11px] text-muted-foreground/70"
+        title={`${title} not available yet`}
+      >
+        {icon}
+        {label}
+      </span>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-70"
+      title={title}
+    >
+      {busy ? <RefreshCw size={12} className="animate-spin" /> : icon}
+      {label}
+    </button>
   )
 }

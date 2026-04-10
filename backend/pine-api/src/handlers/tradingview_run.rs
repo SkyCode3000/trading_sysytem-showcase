@@ -34,7 +34,9 @@ use crate::data::BarData;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::{server_data_dir, tradingview_direct_runner_dir};
-use crate::repositories::strategy_engine_status_repo::StrategyEngineDebugDimensionsUpsertRequest;
+use crate::repositories::strategy_engine_status_repo::{
+    StrategyEngineDebugArtifactsUpsertRequest, StrategyEngineDebugDimensionsUpsertRequest,
+};
 use crate::state::AppState;
 use crate::tradingview_runner::{
     append_run_log, TradingViewRunArtifact, TradingViewRunSnapshot, TradingViewRunStartConfig,
@@ -707,7 +709,15 @@ async fn run_tradingview_strategy_capture(
                         if let Err(error) = persist_strategy_debug_dimensions(
                             &state,
                             strategy_id,
+                            &session_id,
                             &local.debug_dimensions,
+                            &predicted_report,
+                            &local.report_path,
+                            &predicted_bars,
+                            &predicted_logs,
+                            &predicted_trades,
+                            &predicted_screenshot,
+                            &local.screenshot_path,
                         )
                         .await
                         {
@@ -1798,7 +1808,15 @@ fn build_strategy_debug_dimensions(
 async fn persist_strategy_debug_dimensions(
     state: &AppState,
     strategy_id: Uuid,
+    session_id: &str,
     debug_dimensions: &StrategyDebugDimensions,
+    golden_report_path: &Path,
+    local_report_path: &Path,
+    bars_path: &Path,
+    logs_path: &Path,
+    trades_path: &Path,
+    golden_screenshot_path: &Path,
+    local_screenshot_path: &Path,
 ) -> Result<(), sqlx::Error> {
     let engine_debug_required = [
         debug_dimensions.tv_parity.status.as_deref(),
@@ -1848,7 +1866,26 @@ async fn persist_strategy_debug_dimensions(
             gpu_fast_runtime_ms: debug_dimensions.gpu_fast_runtime_ms,
             engine_debug_required,
         })
+        .await?;
+
+    state
+        .strategy_engine_status_repo()
+        .upsert_debug_artifacts(StrategyEngineDebugArtifactsUpsertRequest {
+            strategy_id,
+            last_tv_run_session_id: Some(session_id.to_string()),
+            last_tv_run_report_path: path_string_if_exists(golden_report_path),
+            last_tv_run_local_report_path: path_string_if_exists(local_report_path),
+            last_tv_run_bars_path: path_string_if_exists(bars_path),
+            last_tv_run_logs_path: path_string_if_exists(logs_path),
+            last_tv_run_trades_path: path_string_if_exists(trades_path),
+            last_tv_run_golden_screenshot_path: path_string_if_exists(golden_screenshot_path),
+            last_tv_run_local_screenshot_path: path_string_if_exists(local_screenshot_path),
+        })
         .await
+}
+
+fn path_string_if_exists(path: &Path) -> Option<String> {
+    path.exists().then(|| path.display().to_string())
 }
 
 async fn execute_compare_backtest(

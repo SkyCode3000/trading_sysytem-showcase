@@ -345,7 +345,7 @@ export function useImportsRemoteState({
     if (!hasActiveCompiles && !collectorActive) return
     const timer = window.setInterval(() => {
       void refreshCorpus({ silent: true })
-    }, 15000)
+    }, 60000)
     return () => window.clearInterval(timer)
   }, [collectorActive, hasActiveCompiles, refreshCorpus])
 

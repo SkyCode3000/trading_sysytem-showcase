@@ -10,6 +10,7 @@ import { CollectorPanel } from './imports/CollectorPanel'
 import { CorpusTable } from './imports/CorpusTable'
 import { DebugRunPanel } from './imports/DebugRunPanel'
 import { ImportsHeader } from './imports/ImportsHeader'
+import { useImportArtifactActions } from './imports/useImportArtifactActions'
 import { useCorpusViewState } from './imports/useCorpusViewState'
 import { useImportedStudioActions } from './imports/useImportedStudioActions'
 import { useImportsRemoteState } from './imports/useImportsRemoteState'
@@ -148,6 +149,9 @@ export default function ImportedScriptsWorkspace({
     onOpenStudio,
     setWorkspaceError,
   })
+  const { openingArtifactKey, openImportArtifact } = useImportArtifactActions({
+    setWorkspaceError,
+  })
 
   const openNextIssue = useCallback(() => {
     if (!nextIssue) return
@@ -245,6 +249,7 @@ export default function ImportedScriptsWorkspace({
             workspaceError={workspaceError}
             listViewportRef={listViewportRef}
             openingId={openingId}
+            openingArtifactKey={openingArtifactKey}
             queueingIds={queueingIds}
             runSubmittingId={runSubmittingId}
             runSnapshot={runSnapshot}
@@ -253,6 +258,7 @@ export default function ImportedScriptsWorkspace({
             onRecheck={(strategyId) => void handleRecheck(strategyId)}
             onOpenStrategyInStudio={(strategyId) => void openStrategyInStudio(strategyId)}
             onStartTradingViewRun={(strategyId) => void handleStartTradingViewRun(strategyId)}
+            onOpenImportArtifact={(strategyId, kind) => void openImportArtifact(strategyId, kind)}
           />
         ) : null}
       </div>

@@ -408,6 +408,29 @@ export const getPipelineToneClassName = (tone: PipelineStepTone) => {
   }
 }
 
+export const getRowToneClassName = (item: TradingViewImportedStrategy) => {
+  const matrix = getImportedDebugMatrix(item)
+  if (matrix.parser.tone === 'fail' || matrix.ir.tone === 'fail') {
+    return 'border-[hsl(var(--tv-red)/0.28)] bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
+  }
+  if (
+    matrix.exact.tone === 'fail' ||
+    matrix.fast.tone === 'fail' ||
+    isActualDebugGap(matrix.goldenCpuStatus) ||
+    isActualDebugGap(matrix.cpuGpuExactStatus) ||
+    isActualDebugGap(matrix.cpuGpuFastStatus)
+  ) {
+    return 'border-[hsl(var(--tv-amber)/0.26)] bg-[linear-gradient(90deg,hsl(var(--tv-amber)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
+  }
+  if (isActualDebugGap(matrix.perfStatus) || item.engine_debug_required) {
+    return 'border-[hsl(var(--primary)/0.24)] bg-[linear-gradient(90deg,hsl(var(--primary)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
+  }
+  if (isPending(item)) {
+    return 'border-border/70 bg-[hsl(var(--surface-soft)/0.28)]'
+  }
+  return 'border-[hsl(var(--tv-green)/0.22)] bg-[linear-gradient(90deg,hsl(var(--tv-green)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
+}
+
 export const getImportedDebugNote = (item: TradingViewImportedStrategy) =>
   normalizeProviderMessage(
     item.engine_last_error ??

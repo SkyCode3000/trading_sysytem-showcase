@@ -91,6 +91,14 @@ pub struct StrategySourceMetadataSummary {
     pub cpu_runtime_ms: Option<f64>,
     pub gpu_exact_runtime_ms: Option<f64>,
     pub gpu_fast_runtime_ms: Option<f64>,
+    pub last_tv_run_session_id: Option<String>,
+    pub last_tv_run_report_path: Option<String>,
+    pub last_tv_run_local_report_path: Option<String>,
+    pub last_tv_run_bars_path: Option<String>,
+    pub last_tv_run_logs_path: Option<String>,
+    pub last_tv_run_trades_path: Option<String>,
+    pub last_tv_run_golden_screenshot_path: Option<String>,
+    pub last_tv_run_local_screenshot_path: Option<String>,
     pub metadata_created_at: DateTime<Utc>,
     pub metadata_updated_at: DateTime<Utc>,
 }
@@ -128,6 +136,28 @@ impl StrategySourceMetadataRepository {
         .await?;
 
         Ok(row.map(|row| row.get("id")))
+    }
+
+    pub async fn list_owned_external_ids_by_provider(
+        &self,
+        owner_id: Uuid,
+        provider: &str,
+    ) -> Result<Vec<String>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT m.external_id
+            FROM strategy_source_metadata m
+            JOIN strategies s ON s.id = m.strategy_id
+            WHERE s.owner_id = $1
+              AND m.provider = $2
+            "#,
+        )
+        .bind(owner_id)
+        .bind(provider)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(|row| row.get("external_id")).collect())
     }
 
     pub async fn upsert(
@@ -312,6 +342,14 @@ impl StrategySourceMetadataRepository {
                 es.cpu_runtime_ms,
                 es.gpu_exact_runtime_ms,
                 es.gpu_fast_runtime_ms,
+                es.last_tv_run_session_id,
+                es.last_tv_run_report_path,
+                es.last_tv_run_local_report_path,
+                es.last_tv_run_bars_path,
+                es.last_tv_run_logs_path,
+                es.last_tv_run_trades_path,
+                es.last_tv_run_golden_screenshot_path,
+                es.last_tv_run_local_screenshot_path,
                 m.created_at AS metadata_created_at,
                 m.updated_at AS metadata_updated_at
             FROM strategy_source_metadata m
@@ -424,6 +462,14 @@ impl StrategySourceMetadataRepository {
                 es.cpu_runtime_ms,
                 es.gpu_exact_runtime_ms,
                 es.gpu_fast_runtime_ms,
+                es.last_tv_run_session_id,
+                es.last_tv_run_report_path,
+                es.last_tv_run_local_report_path,
+                es.last_tv_run_bars_path,
+                es.last_tv_run_logs_path,
+                es.last_tv_run_trades_path,
+                es.last_tv_run_golden_screenshot_path,
+                es.last_tv_run_local_screenshot_path,
                 m.created_at AS metadata_created_at,
                 m.updated_at AS metadata_updated_at
             FROM strategy_source_metadata m
@@ -507,6 +553,14 @@ fn row_to_summary(row: sqlx::postgres::PgRow) -> StrategySourceMetadataSummary {
         cpu_runtime_ms: row.get("cpu_runtime_ms"),
         gpu_exact_runtime_ms: row.get("gpu_exact_runtime_ms"),
         gpu_fast_runtime_ms: row.get("gpu_fast_runtime_ms"),
+        last_tv_run_session_id: row.get("last_tv_run_session_id"),
+        last_tv_run_report_path: row.get("last_tv_run_report_path"),
+        last_tv_run_local_report_path: row.get("last_tv_run_local_report_path"),
+        last_tv_run_bars_path: row.get("last_tv_run_bars_path"),
+        last_tv_run_logs_path: row.get("last_tv_run_logs_path"),
+        last_tv_run_trades_path: row.get("last_tv_run_trades_path"),
+        last_tv_run_golden_screenshot_path: row.get("last_tv_run_golden_screenshot_path"),
+        last_tv_run_local_screenshot_path: row.get("last_tv_run_local_screenshot_path"),
         metadata_created_at: row.get("metadata_created_at"),
         metadata_updated_at: row.get("metadata_updated_at"),
     }

@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashSet, io::ErrorKind, time::Duration};
+use std::{collections::HashSet, io::ErrorKind, path::Path as FsPath, time::Duration};
 use uuid::Uuid;
 
 use super::common::{error_response, ErrorResponse};
@@ -793,6 +793,14 @@ pub struct TradingViewImportedStrategy {
     pub cpu_runtime_ms: Option<f64>,
     pub gpu_exact_runtime_ms: Option<f64>,
     pub gpu_fast_runtime_ms: Option<f64>,
+    pub last_tv_run_session_id: Option<String>,
+    pub golden_screenshot_artifact_url: Option<String>,
+    pub local_screenshot_artifact_url: Option<String>,
+    pub golden_report_artifact_url: Option<String>,
+    pub local_report_artifact_url: Option<String>,
+    pub bars_artifact_url: Option<String>,
+    pub trades_artifact_url: Option<String>,
+    pub logs_artifact_url: Option<String>,
     pub metadata_created_at: i64,
     pub metadata_updated_at: i64,
 }
@@ -1293,6 +1301,59 @@ pub async fn list_tradingview_import_comments(
     }))
 }
 
+pub async fn download_tradingview_import_artifact(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((strategy_id, kind)): Path<(String, String)>,
+) -> Result<Response<Body>, (StatusCode, Json<ErrorResponse>)> {
+    let strategy_id = Uuid::parse_str(strategy_id.trim()).map_err(|_| {
+        error_response(ApiError::invalid_request(
+            "TradingView import artifact requires a valid strategy id",
+        ))
+    })?;
+
+    let metadata = state
+        .strategy_source_metadata_repo()
+        .get_owned_by_strategy(auth.id, strategy_id, TRADINGVIEW_PROVIDER)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+        .ok_or_else(|| {
+            error_response(ApiError::invalid_request("TradingView import not found."))
+        })?;
+
+    let (artifact_path, content_type) = import_artifact_path_and_content_type(&metadata, &kind)
+        .ok_or_else(|| {
+            error_response(ApiError::invalid_request(
+                "TradingView import artifact not found.",
+            ))
+        })?;
+
+    let bytes = tokio::fs::read(&artifact_path)
+        .await
+        .map_err(|error| match error.kind() {
+            ErrorKind::NotFound => error_response(ApiError::invalid_request(
+                "TradingView import artifact file is missing.",
+            )),
+            _ => error_response(ApiError::internal(error.to_string())),
+        })?;
+
+    let file_name = FsPath::new(&artifact_path)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("artifact");
+    let content_type = HeaderValue::from_str(content_type)
+        .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
+    let disposition = HeaderValue::from_str(&format!("inline; filename=\"{file_name}\""))
+        .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CONTENT_DISPOSITION, disposition)
+        .body(Body::from(bytes))
+        .map_err(|error| error_response(ApiError::internal(error.to_string())))
+}
+
 pub async fn tradingview_preview(
     Query(req): Query<TradingViewPreviewRequest>,
 ) -> Result<Response<Body>, (StatusCode, Json<ErrorResponse>)> {
@@ -1313,6 +1374,47 @@ pub async fn tradingview_preview(
         HeaderValue::from_static("public, max-age=86400, immutable"),
     );
     Ok(response)
+}
+
+fn import_artifact_path_and_content_type(
+    metadata: &StrategySourceMetadataSummary,
+    kind: &str,
+) -> Option<(String, &'static str)> {
+    let normalized = kind.trim().to_ascii_lowercase();
+    let (path, content_type) = match normalized.as_str() {
+        "report" => (
+            metadata.last_tv_run_report_path.as_deref(),
+            "application/json",
+        ),
+        "local_report" => (
+            metadata.last_tv_run_local_report_path.as_deref(),
+            "application/json",
+        ),
+        "bars" => (
+            metadata.last_tv_run_bars_path.as_deref(),
+            "application/json",
+        ),
+        "logs" => (
+            metadata.last_tv_run_logs_path.as_deref(),
+            "text/csv; charset=utf-8",
+        ),
+        "trades" => (
+            metadata.last_tv_run_trades_path.as_deref(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        "screenshot" => (
+            metadata.last_tv_run_golden_screenshot_path.as_deref(),
+            "image/png",
+        ),
+        "local_screenshot" => (
+            metadata.last_tv_run_local_screenshot_path.as_deref(),
+            "image/png",
+        ),
+        _ => return None,
+    };
+
+    path.filter(|value| !value.trim().is_empty())
+        .map(|value| (value.to_string(), content_type))
 }
 
 fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingViewCollectorConfig {
@@ -1610,14 +1712,11 @@ async fn perform_tradingview_import(
             .map_err(|e| ApiError::internal(e.to_string()))?;
     }
 
-    let imports = state
+    let imported = state
         .strategy_source_metadata_repo()
-        .list_owned_by_provider(owner_id, TRADINGVIEW_PROVIDER)
+        .get_owned_by_strategy(owner_id, strategy.strategy.id, TRADINGVIEW_PROVIDER)
         .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
-    let imported = imports
-        .into_iter()
-        .find(|item| item.strategy_id == strategy.strategy.id)
+        .map_err(|e| ApiError::internal(e.to_string()))?
         .ok_or_else(|| {
             ApiError::internal("Imported TradingView metadata was not found after save")
         })?;
@@ -1663,9 +1762,9 @@ async fn run_tradingview_collector(
         }
     };
 
-    let existing_imports = match state
+    let existing_import_external_ids = match state
         .strategy_source_metadata_repo()
-        .list_owned_by_provider(owner_id, TRADINGVIEW_PROVIDER)
+        .list_owned_external_ids_by_provider(owner_id, TRADINGVIEW_PROVIDER)
         .await
     {
         Ok(items) => items,
@@ -1682,10 +1781,7 @@ async fn run_tradingview_collector(
             return;
         }
     };
-    let mut known_external_ids = existing_imports
-        .into_iter()
-        .map(|item| item.external_id)
-        .collect::<HashSet<_>>();
+    let mut known_external_ids = existing_import_external_ids.into_iter().collect::<HashSet<_>>();
 
     let feeds = match build_collector_feeds(&config) {
         Ok(feeds) => feeds,
@@ -2371,11 +2467,33 @@ async fn collector_snapshot_or_persisted(
         .unwrap_or(snapshot)
 }
 
+const COLLECTOR_SNAPSHOT_PERSIST_THROTTLE_MS: i64 = 15_000;
+
+fn should_persist_collector_snapshot(snapshot: &TradingViewCollectorSnapshot) -> bool {
+    if snapshot.status != "running" || snapshot.stop_requested {
+        return true;
+    }
+
+    if matches!(
+        snapshot.current_phase.as_str(),
+        "page_complete" | "feed_complete" | "waiting_next_cycle"
+    ) {
+        return true;
+    }
+
+    let last_persisted_at = snapshot.last_persisted_at.unwrap_or(0);
+    snapshot.updated_at.saturating_sub(last_persisted_at)
+        >= COLLECTOR_SNAPSHOT_PERSIST_THROTTLE_MS
+}
+
 async fn persist_collector_snapshot(
     state: &AppState,
     owner_id: Uuid,
     snapshot: &TradingViewCollectorSnapshot,
 ) {
+    let persisted_at = Utc::now().timestamp_millis();
+    let mut snapshot_to_persist = snapshot.clone();
+    snapshot_to_persist.last_persisted_at = Some(persisted_at);
     let config_value = match serde_json::to_value(&snapshot.config) {
         Ok(value) => value,
         Err(error) => {
@@ -2387,7 +2505,7 @@ async fn persist_collector_snapshot(
             return;
         }
     };
-    let snapshot_value = match serde_json::to_value(snapshot) {
+    let snapshot_value = match serde_json::to_value(&snapshot_to_persist) {
         Ok(value) => value,
         Err(error) => {
             tracing::warn!(
@@ -2416,7 +2534,13 @@ async fn persist_collector_snapshot(
             error = %error,
             "failed to persist collector snapshot"
         );
+        return;
     }
+
+    let _ = state
+        .tradingview_collector()
+        .mark_persisted(owner_id, &snapshot.session_id, persisted_at)
+        .await;
 }
 
 async fn persist_and_emit_collector_snapshot(
@@ -2670,7 +2794,10 @@ where
         .update(owner_id, session_id, apply)
         .await
     {
-        persist_and_emit_collector_snapshot(state, owner_id, snapshot).await;
+        if should_persist_collector_snapshot(&snapshot) {
+            persist_collector_snapshot(state, owner_id, &snapshot).await;
+        }
+        emit_collector_snapshot(state, owner_id, snapshot);
     }
 }
 
@@ -2705,8 +2832,9 @@ fn emit_collector_snapshot(
 fn imported_strategy_from_summary(
     summary: StrategySourceMetadataSummary,
 ) -> TradingViewImportedStrategy {
+    let strategy_id = summary.strategy_id.to_string();
     TradingViewImportedStrategy {
-        strategy_id: summary.strategy_id.to_string(),
+        strategy_id: strategy_id.clone(),
         strategy_name: summary.strategy_name,
         strategy_kind: summary.strategy_kind,
         strategy_version: summary.strategy_version,
@@ -2782,9 +2910,55 @@ fn imported_strategy_from_summary(
         cpu_runtime_ms: summary.cpu_runtime_ms,
         gpu_exact_runtime_ms: summary.gpu_exact_runtime_ms,
         gpu_fast_runtime_ms: summary.gpu_fast_runtime_ms,
+        last_tv_run_session_id: summary.last_tv_run_session_id,
+        golden_screenshot_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "screenshot",
+            summary.last_tv_run_golden_screenshot_path.as_deref(),
+        ),
+        local_screenshot_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "local_screenshot",
+            summary.last_tv_run_local_screenshot_path.as_deref(),
+        ),
+        golden_report_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "report",
+            summary.last_tv_run_report_path.as_deref(),
+        ),
+        local_report_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "local_report",
+            summary.last_tv_run_local_report_path.as_deref(),
+        ),
+        bars_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "bars",
+            summary.last_tv_run_bars_path.as_deref(),
+        ),
+        trades_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "trades",
+            summary.last_tv_run_trades_path.as_deref(),
+        ),
+        logs_artifact_url: build_import_artifact_download_url(
+            &strategy_id,
+            "logs",
+            summary.last_tv_run_logs_path.as_deref(),
+        ),
         metadata_created_at: summary.metadata_created_at.timestamp_millis(),
         metadata_updated_at: summary.metadata_updated_at.timestamp_millis(),
     }
+}
+
+fn build_import_artifact_download_url(
+    strategy_id: &str,
+    kind: &str,
+    stored_path: Option<&str>,
+) -> Option<String> {
+    stored_path
+        .filter(|value| !value.trim().is_empty())
+        .map(|_| format!("/v1/tradingview/imports/{strategy_id}/artifacts/{kind}"))
 }
 
 fn ignored_attempt_from_summary(
