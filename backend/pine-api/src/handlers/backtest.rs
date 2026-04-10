@@ -671,7 +671,11 @@ pub(crate) async fn execute_backtest_response(
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
 
     let stage_started = Instant::now();
-    let ohlcv_limit = if req.range.is_some() { None } else { Some(1000) };
+    let ohlcv_limit = if req.range.is_some() {
+        None
+    } else {
+        Some(1000)
+    };
     let mut bars = if let Some(custom) = req.bars.as_ref() {
         custom
             .iter()
@@ -710,7 +714,11 @@ pub(crate) async fn execute_backtest_response(
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
     let stage_started = Instant::now();
-    let metadata = state.data_provider().get_symbol_metadata(&req.symbol).await.ok();
+    let metadata = state
+        .data_provider()
+        .get_symbol_metadata(&req.symbol)
+        .await
+        .ok();
     let inferred = SymbolMetadata::infer_from_bars(&bars);
     let merged_metadata = match (metadata, inferred) {
         (Some(mut meta), Some(inferred)) => {
@@ -872,17 +880,22 @@ pub(crate) async fn execute_backtest_response(
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
     let builtins_version = program.builtins_version.clone();
-    let input_values = req.inputs.as_ref().and_then(|v| v.as_object()).map(|inputs| {
-        program
-            .inputs
-            .iter()
-            .filter_map(|input| {
-                inputs.get(&input.id).and_then(|val| {
-                    json_to_ir_value(input.param_type, val).map(|ir_val| (input.id.clone(), ir_val))
+    let input_values = req
+        .inputs
+        .as_ref()
+        .and_then(|v| v.as_object())
+        .map(|inputs| {
+            program
+                .inputs
+                .iter()
+                .filter_map(|input| {
+                    inputs.get(&input.id).and_then(|val| {
+                        json_to_ir_value(input.param_type, val)
+                            .map(|ir_val| (input.id.clone(), ir_val))
+                    })
                 })
-            })
-            .collect::<Vec<_>>()
-    });
+                .collect::<Vec<_>>()
+        });
 
     let stage_started = Instant::now();
     let mut interpreter = Interpreter::new(program);
@@ -1016,7 +1029,11 @@ pub(crate) async fn execute_backtest_response(
         plot_candles: result.plot_candles,
         plot_bars: result.plot_bars,
         plot_definitions: result.plot_definitions,
-        logs: if include_logs { result.logs } else { Vec::new() },
+        logs: if include_logs {
+            result.logs
+        } else {
+            Vec::new()
+        },
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,

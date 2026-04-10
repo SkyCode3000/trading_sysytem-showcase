@@ -3,10 +3,10 @@
 pub mod auth;
 pub mod bot_manager;
 pub mod cache;
+pub mod collector_service;
 pub mod compile_jobs;
 pub mod compiler_cache;
 pub mod config;
-pub mod collector_service;
 pub mod data;
 pub mod db;
 pub mod error;

@@ -1,5 +1,8 @@
-use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use axum::{
     body::Body,
@@ -9,7 +12,9 @@ use axum::{
 };
 use chrono::Utc;
 use pine_compiler::CompilerConfig;
+use pine_gpu::{CudaFastGridExecution, CudaFastOptimizeConfig, CudaOptimizerSortMetric};
 use pine_ir::program::PineVersion;
+use pine_runtime::interpreter::Bar as RuntimeBar;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -110,6 +115,17 @@ struct StrategyDebugDimensions {
     cpu_runtime_ms: Option<f64>,
     gpu_exact_runtime_ms: Option<f64>,
     gpu_fast_runtime_ms: Option<f64>,
+}
+
+#[derive(Debug, Clone)]
+struct FastCompareSummary {
+    payload: NormalizedComparePayload,
+    runtime_ms: Option<f64>,
+    effective_engine: String,
+    engine_used: String,
+    engine_attempted: Option<String>,
+    fallback_reason: Option<String>,
+    metadata: Value,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -734,6 +750,18 @@ async fn run_tradingview_strategy_capture(
                                     format!("CPU/GPU exact parity: {summary}"),
                                 );
                             }
+                            if let Some(summary) = local
+                                .debug_dimensions
+                                .cpu_gpu_fast_parity
+                                .summary
+                                .as_deref()
+                            {
+                                append_run_log(
+                                    snapshot,
+                                    "info",
+                                    format!("CPU/Fast GPU parity: {summary}"),
+                                );
+                            }
                             if let Some(summary) =
                                 local.debug_dimensions.performance.summary.as_deref()
                             {
@@ -1034,6 +1062,13 @@ fn runtime_total_ms(response: &BacktestResponse) -> Option<f64> {
         .map(|runtime| runtime.total_ms)
 }
 
+fn fast_execution_total_ms(metadata: &pine_gpu::CudaFastExecutionMetadata) -> f64 {
+    metadata.prepare_program.as_secs_f64() * 1000.0
+        + metadata.flatten_params.as_secs_f64() * 1000.0
+        + metadata.kernel_total.as_secs_f64() * 1000.0
+        + metadata.shortlist_host.as_secs_f64() * 1000.0
+}
+
 fn normalize_metrics(metrics: Option<&MetricsResponse>) -> Option<NormalizedMetrics> {
     metrics.map(|metrics| NormalizedMetrics {
         net_profit: Some(metrics.net_profit),
@@ -1109,6 +1144,35 @@ fn normalize_backtest_payload(response: &BacktestResponse) -> NormalizedCompareP
     }
 }
 
+fn normalize_grid_result_payload(result: &pine_gpu::CudaGridResult) -> NormalizedComparePayload {
+    NormalizedComparePayload {
+        metrics: Some(NormalizedMetrics {
+            net_profit: Some(result.net_profit),
+            net_profit_percent: Some(result.total_return_pct),
+            gross_profit: None,
+            gross_loss: None,
+            total_trades: Some(result.num_trades),
+            winning_trades: None,
+            losing_trades: None,
+            win_rate: Some(result.win_rate),
+            profit_factor: Some(result.profit_factor),
+            max_drawdown: None,
+            max_drawdown_percent: Some(result.max_drawdown_pct),
+            sharpe_ratio: Some(result.sharpe_ratio),
+        }),
+        trades: Vec::new(),
+        equity_curve: None,
+    }
+}
+
+fn metrics_only_payload(payload: &NormalizedComparePayload) -> NormalizedComparePayload {
+    NormalizedComparePayload {
+        metrics: payload.metrics.clone(),
+        trades: Vec::new(),
+        equity_curve: None,
+    }
+}
+
 async fn load_tv_compare_payload(path: &Path) -> Result<NormalizedComparePayload, String> {
     let raw = tokio::fs::read_to_string(path)
         .await
@@ -1172,8 +1236,8 @@ async fn load_tv_compare_payload(path: &Path) -> Result<NormalizedComparePayload
 }
 
 fn approx_equal(expected: f64, actual: f64) -> bool {
-    let abs_tol = 1e-6;
-    let rel_tol = 1e-6;
+    let abs_tol: f64 = 1e-6;
+    let rel_tol: f64 = 1e-6;
     let diff = (expected - actual).abs();
     diff <= abs_tol.max(rel_tol * expected.abs().max(actual.abs()))
 }
@@ -1589,32 +1653,20 @@ fn build_performance_check(
     }
 }
 
-fn build_fast_gpu_placeholder_check(checked_at: chrono::DateTime<Utc>) -> DebugDimensionCheck {
-    build_debug_check(
-        "not_run",
-        "Fast GPU compare not wired yet.",
-        Some(
-            "TradingView debug flow currently persists CPU and GPU exact results only.".to_string(),
-        ),
-        Some("CPU/Fast GPU parity"),
-        checked_at,
-        Some(json!({
-            "reason": "fast_gpu_compare_not_implemented",
-        })),
-    )
-}
-
 fn build_strategy_debug_dimensions(
     golden: Result<NormalizedComparePayload, String>,
     cpu_response: &BacktestResponse,
     gpu_exact_response: Option<&BacktestResponse>,
+    gpu_fast_summary: Option<&FastCompareSummary>,
 ) -> StrategyDebugDimensions {
     let checked_at = Utc::now();
     let cpu_payload = normalize_backtest_payload(cpu_response);
+    let cpu_metrics_only_payload = metrics_only_payload(&cpu_payload);
     let cpu_runtime_ms = runtime_total_ms(cpu_response);
     let gpu_exact_runtime_ms = gpu_exact_response
         .filter(|response| response.engine_used == "cuda")
         .and_then(runtime_total_ms);
+    let gpu_fast_runtime_ms = gpu_fast_summary.and_then(|summary| summary.runtime_ms);
 
     let tv_parity = match golden {
         Ok(golden_payload) => compare_payloads(
@@ -1676,9 +1728,50 @@ fn build_strategy_debug_dimensions(
         ),
     };
 
-    let cpu_gpu_fast_parity = build_fast_gpu_placeholder_check(checked_at);
-    let performance =
-        build_performance_check(cpu_runtime_ms, gpu_exact_runtime_ms, None, checked_at);
+    let cpu_gpu_fast_parity = match gpu_fast_summary {
+        Some(gpu_fast_summary)
+            if gpu_fast_summary
+                .effective_engine
+                .starts_with("fast_minimal") =>
+        {
+            compare_payloads(
+                &cpu_metrics_only_payload,
+                &gpu_fast_summary.payload,
+                false,
+                "CPU/Fast GPU parity",
+                checked_at,
+            )
+        }
+        Some(gpu_fast_summary) => build_debug_check(
+            "warning",
+            "Fast GPU compare fell back.",
+            Some(gpu_fast_summary.fallback_reason.clone().unwrap_or_else(|| {
+                format!(
+                    "Fast compare resolved to '{}' via '{}', not a fast_minimal engine.",
+                    gpu_fast_summary.engine_used, gpu_fast_summary.effective_engine
+                )
+            })),
+            Some("CPU/Fast GPU parity"),
+            checked_at,
+            Some(gpu_fast_summary.metadata.clone()),
+        ),
+        None => build_debug_check(
+            "warning",
+            "Fast GPU compare unavailable.",
+            Some("Fast optimizer compare did not produce a comparable result.".to_string()),
+            Some("CPU/Fast GPU parity"),
+            checked_at,
+            Some(json!({
+                "reason": "gpu_fast_compare_unavailable",
+            })),
+        ),
+    };
+    let performance = build_performance_check(
+        cpu_runtime_ms,
+        gpu_exact_runtime_ms,
+        gpu_fast_runtime_ms,
+        checked_at,
+    );
 
     StrategyDebugDimensions {
         tv_parity,
@@ -1687,7 +1780,7 @@ fn build_strategy_debug_dimensions(
         performance,
         cpu_runtime_ms,
         gpu_exact_runtime_ms,
-        gpu_fast_runtime_ms: None,
+        gpu_fast_runtime_ms,
     }
 }
 
@@ -1699,6 +1792,7 @@ async fn persist_strategy_debug_dimensions(
     let engine_debug_required = [
         debug_dimensions.tv_parity.status.as_deref(),
         debug_dimensions.cpu_gpu_exact_parity.status.as_deref(),
+        debug_dimensions.cpu_gpu_fast_parity.status.as_deref(),
         debug_dimensions.performance.status.as_deref(),
     ]
     .into_iter()
@@ -1791,6 +1885,87 @@ async fn execute_compare_backtest(
     })
 }
 
+async fn execute_fast_compare(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[BarData],
+    program: pine_ir::program::IrProgram,
+) -> Result<FastCompareSummary, String> {
+    let symbol = symbol.to_string();
+    let timeframe = timeframe.to_string();
+    let runtime_bars = bars
+        .iter()
+        .map(|bar| RuntimeBar {
+            time: bar.time,
+            open: bar.open,
+            high: bar.high,
+            low: bar.low,
+            close: bar.close,
+            close_time: None,
+            volume: bar.volume,
+        })
+        .collect::<Vec<_>>();
+    let mut data_cache: HashMap<(String, String), Vec<RuntimeBar>> = HashMap::new();
+    data_cache.insert((symbol.clone(), timeframe.clone()), runtime_bars);
+    let combinations = vec![HashMap::<String, Value>::new()];
+    let fast_config = CudaFastOptimizeConfig {
+        sort_metric: CudaOptimizerSortMetric::TotalReturn,
+        shortlist_size: 1,
+        result_limit: 1,
+        exact_candidate_limit: Some(0),
+    };
+    let options = pine_gpu::StrategyRunOptions::fast();
+    let execution = tokio::task::spawn_blocking(move || {
+        pine_gpu::run_strategy_grid_optimize_fast_with_options(
+            &program,
+            &data_cache,
+            &combinations,
+            &fast_config,
+            &options,
+        )
+    })
+    .await
+    .map_err(|error| format!("Failed to join fast GPU compare task: {error}"))?
+    .map_err(|error| format!("Failed to execute fast GPU compare: {error}"))?;
+
+    build_fast_compare_summary(execution)
+}
+
+fn build_fast_compare_summary(
+    execution: CudaFastGridExecution,
+) -> Result<FastCompareSummary, String> {
+    let first_row = execution
+        .fast_execution
+        .results
+        .first()
+        .ok_or_else(|| "Fast GPU compare produced no summary rows.".to_string())?;
+    let runtime_ms = Some(fast_execution_total_ms(&execution.metadata));
+    let metadata = json!({
+        "effectiveEngine": execution.metadata.fast_engine,
+        "engineUsed": execution.fast_execution.metadata.engine_used,
+        "engineAttempted": execution.fast_execution.metadata.engine_attempted,
+        "fallbackReason": execution.fast_execution.metadata.fallback_reason,
+        "shortlistedRows": execution.metadata.shortlisted_rows,
+        "shortlistedUniqueInputs": execution.metadata.shortlisted_unique_inputs,
+        "finalRows": execution.metadata.final_rows,
+        "runtimeMs": runtime_ms,
+        "fastMetricProfile": execution.metadata.fast_metric_profile,
+        "exactMetricProfile": execution.metadata.exact_metric_profile,
+        "kernelRegisters": execution.metadata.fast_kernel_registers,
+        "kernelBytes": execution.metadata.fast_kernel_bytes,
+    });
+
+    Ok(FastCompareSummary {
+        payload: normalize_grid_result_payload(first_row),
+        runtime_ms,
+        effective_engine: execution.metadata.fast_engine,
+        engine_used: execution.fast_execution.metadata.engine_used,
+        engine_attempted: Some(execution.fast_execution.metadata.engine_attempted),
+        fallback_reason: execution.fast_execution.metadata.fallback_reason,
+        metadata,
+    })
+}
+
 async fn capture_local_compare_artifacts(
     state: &AppState,
     strategy_code: &str,
@@ -1838,10 +2013,13 @@ async fn capture_local_compare_artifacts(
         timeframe,
         &bars,
         "gpu",
-        cached.program,
+        cached.program.clone(),
     )
     .await
     .ok();
+    let gpu_fast_summary = execute_fast_compare(symbol, timeframe, &bars, cached.program.clone())
+        .await
+        .ok();
 
     let local_report_path = output_dir.join(format!("{RUN_NAME}_local.json"));
     let screenshot_path = output_dir.join(format!("{RUN_NAME}_local.png"));
@@ -1855,6 +2033,7 @@ async fn capture_local_compare_artifacts(
         load_tv_compare_payload(tv_report_path).await,
         &cpu_response,
         gpu_exact_response.as_ref(),
+        gpu_fast_summary.as_ref(),
     );
 
     let screenshot_meta = load_tv_screenshot_meta(tv_report_path).await?;
@@ -2087,5 +2266,31 @@ mod tests {
         let check = compare_payloads(&expected, &actual, false, "TradingView 1:1", Utc::now());
 
         assert_eq!(check.status.as_deref(), Some("warning"));
+    }
+
+    #[test]
+    fn metrics_only_payload_ignores_trade_level_divergence() {
+        let expected = NormalizedComparePayload {
+            metrics: Some(sample_metrics()),
+            trades: vec![sample_trade()],
+            equity_curve: Some(vec![10_000.0, 10_005.0]),
+        };
+        let mut actual_trade = sample_trade();
+        actual_trade.exit_price = Some(250.0);
+        let actual = NormalizedComparePayload {
+            metrics: Some(sample_metrics()),
+            trades: vec![actual_trade],
+            equity_curve: Some(vec![10_000.0, 20_000.0]),
+        };
+
+        let check = compare_payloads(
+            &metrics_only_payload(&expected),
+            &metrics_only_payload(&actual),
+            false,
+            "CPU/Fast GPU parity",
+            Utc::now(),
+        );
+
+        assert_eq!(check.status.as_deref(), Some("matched"));
     }
 }

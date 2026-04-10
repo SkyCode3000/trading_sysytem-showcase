@@ -272,8 +272,8 @@ impl TradingViewCollectorServiceManager {
             return Ok(path);
         }
 
-        let repo_root =
-            repo_root_dir().ok_or_else(|| anyhow!("Could not locate repository root for collector build"))?;
+        let repo_root = repo_root_dir()
+            .ok_or_else(|| anyhow!("Could not locate repository root for collector build"))?;
         let backend_dir = repo_root.join("backend");
         let mut build = Command::new("cargo");
         build
@@ -292,7 +292,10 @@ impl TradingViewCollectorServiceManager {
             .await
             .context("Failed to build pine-tv-collector")?;
         if !status.success() {
-            return Err(anyhow!("Building pine-tv-collector failed with status {}", status));
+            return Err(anyhow!(
+                "Building pine-tv-collector failed with status {}",
+                status
+            ));
         }
 
         resolve_collector_binary_path()

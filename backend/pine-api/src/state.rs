@@ -21,12 +21,12 @@ use pine_runtime::RealtimeSnapshot;
 use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
+use crate::collector_service::TradingViewCollectorServiceManager;
 use crate::compile_jobs::StrategyCompileJobs;
 use crate::compiler_cache::compile_cached;
 use crate::config::{
     AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
 };
-use crate::collector_service::TradingViewCollectorServiceManager;
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
