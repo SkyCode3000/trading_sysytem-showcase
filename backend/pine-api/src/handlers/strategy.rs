@@ -967,6 +967,7 @@ impl From<StrategyWithCode> for StrategyResponse {
 
 fn normalize_kind(raw: Option<String>) -> String {
     match raw.as_deref() {
+        Some("library") => "library",
         Some("indicator") => "indicator",
         _ => "strategy",
     }

@@ -16,6 +16,7 @@ mod cache;
 mod compile_jobs;
 mod compiler_cache;
 mod config;
+mod collector_service;
 mod data;
 mod db;
 mod error;
@@ -154,7 +155,9 @@ async fn main() -> anyhow::Result<()> {
     if !env_flag_enabled("PINE_SKIP_RESUME_COMPILES") {
         handlers::resume_interrupted_strategy_compiles(state.clone()).await;
     }
-    if !env_flag_enabled("PINE_SKIP_RESUME_TRADINGVIEW_COLLECTOR") {
+    if env_flag_enabled("PINE_ENABLE_EMBEDDED_TRADINGVIEW_COLLECTOR")
+        && !env_flag_enabled("PINE_SKIP_RESUME_TRADINGVIEW_COLLECTOR")
+    {
         handlers::resume_tradingview_collectors(state.clone()).await;
     }
 
@@ -250,6 +253,18 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/v1/tradingview/search", post(handlers::tradingview_search))
         .route("/v1/tradingview/import", post(handlers::tradingview_import))
+        .route(
+            "/v1/tradingview/collector-service/status",
+            get(handlers::tradingview_collector_service_status),
+        )
+        .route(
+            "/v1/tradingview/collector-service/start",
+            post(handlers::tradingview_collector_service_start),
+        )
+        .route(
+            "/v1/tradingview/collector-service/stop",
+            post(handlers::tradingview_collector_service_stop),
+        )
         .route(
             "/v1/tradingview/collector/status",
             get(handlers::tradingview_collector_status),

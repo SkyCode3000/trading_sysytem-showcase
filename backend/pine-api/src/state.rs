@@ -26,6 +26,7 @@ use crate::compiler_cache::compile_cached;
 use crate::config::{
     AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
 };
+use crate::collector_service::TradingViewCollectorServiceManager;
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
 use crate::events::AppEvent;
@@ -224,13 +225,58 @@ struct AppStateInner {
     system_monitor: SystemMonitorService,
     /// TradingView background collector runtime state
     tradingview_collector: TradingViewCollectorManager,
+    /// Supervisor for external TradingView collector service process
+    tradingview_collector_service: TradingViewCollectorServiceManager,
     /// TradingView original-run runtime state
     tradingview_run: TradingViewRunManager,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AppStateInitOptions {
+    pub start_optimizer_queue: bool,
+    pub start_optimizer_scheduler: bool,
+    pub start_cache_cleanup: bool,
+    pub start_exchange_refresh: bool,
+    pub start_partition_maintenance: bool,
+    pub warm_runtime_engine: bool,
+}
+
+impl Default for AppStateInitOptions {
+    fn default() -> Self {
+        Self {
+            start_optimizer_queue: true,
+            start_optimizer_scheduler: true,
+            start_cache_cleanup: true,
+            start_exchange_refresh: true,
+            start_partition_maintenance: true,
+            warm_runtime_engine: true,
+        }
+    }
+}
+
+impl AppStateInitOptions {
+    pub fn collector_service() -> Self {
+        Self {
+            start_optimizer_queue: false,
+            start_optimizer_scheduler: false,
+            start_cache_cleanup: false,
+            start_exchange_refresh: false,
+            start_partition_maintenance: false,
+            warm_runtime_engine: false,
+        }
+    }
 }
 
 impl AppState {
     /// Create new app state
     pub async fn new(config: &AppConfig) -> anyhow::Result<Self> {
+        Self::new_with_options(config, AppStateInitOptions::default()).await
+    }
+
+    pub async fn new_with_options(
+        config: &AppConfig,
+        options: AppStateInitOptions,
+    ) -> anyhow::Result<Self> {
         // Create data directory if it doesn't exist
         let data_dir = server_data_dir();
         std::fs::create_dir_all(&data_dir).ok();
@@ -332,14 +378,21 @@ impl AppState {
                 compile_jobs: StrategyCompileJobs::new(),
                 system_monitor,
                 tradingview_collector: TradingViewCollectorManager::new(),
+                tradingview_collector_service: TradingViewCollectorServiceManager::new(config),
                 tradingview_run: TradingViewRunManager::new(),
             }),
         };
 
-        state.optimizer_queue().start(state.clone(), optimizer_rx);
-        start_optimizer_scheduler_loop(state.clone());
+        if options.start_optimizer_queue {
+            state.optimizer_queue().start(state.clone(), optimizer_rx);
+        } else {
+            drop(optimizer_rx);
+        }
+        if options.start_optimizer_scheduler {
+            start_optimizer_scheduler_loop(state.clone());
+        }
 
-        if config.cache.cleanup_interval_secs > 0 {
+        if options.start_cache_cleanup && config.cache.cleanup_interval_secs > 0 {
             let cache = cache.clone();
             let interval_secs = config.cache.cleanup_interval_secs;
             tokio::spawn(async move {
@@ -352,7 +405,7 @@ impl AppState {
             });
         }
 
-        if config.cache.exchange_info_ttl_secs > 0 {
+        if options.start_exchange_refresh && config.cache.exchange_info_ttl_secs > 0 {
             let data_provider = state.inner.data_provider.clone();
             let interval_secs = config.cache.exchange_info_ttl_secs;
             tokio::spawn(async move {
@@ -365,7 +418,7 @@ impl AppState {
             });
         }
 
-        if partition_config.maintenance_interval_secs > 0 {
+        if options.start_partition_maintenance && partition_config.maintenance_interval_secs > 0 {
             let interval_secs = partition_config.maintenance_interval_secs;
             let db = db_for_partition.clone();
             let config = partition_config.clone();
@@ -384,7 +437,9 @@ impl AppState {
             });
         }
 
-        warm_runtime_engine(&state).await;
+        if options.warm_runtime_engine {
+            warm_runtime_engine(&state).await;
+        }
 
         Ok(state)
     }
@@ -764,6 +819,10 @@ impl AppState {
     /// TradingView background collector state manager
     pub fn tradingview_collector(&self) -> &TradingViewCollectorManager {
         &self.inner.tradingview_collector
+    }
+
+    pub fn tradingview_collector_service(&self) -> &TradingViewCollectorServiceManager {
+        &self.inner.tradingview_collector_service
     }
 
     /// TradingView original-run state manager

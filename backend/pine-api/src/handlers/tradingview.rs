@@ -17,6 +17,7 @@ use super::strategy::{
     save_owned_strategy_without_queue_compile, StrategyResponse,
 };
 use crate::auth::AuthUser;
+use crate::collector_service::TradingViewCollectorServiceSnapshot;
 use crate::compile_jobs::StrategyCompileStatus;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
@@ -719,6 +720,11 @@ pub struct TradingViewCollectorStatusResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TradingViewCollectorServiceStatusResponse {
+    pub snapshot: TradingViewCollectorServiceSnapshot,
+}
+
+#[derive(Debug, Serialize)]
 pub struct TradingViewImportResponse {
     pub strategy: StrategyResponse,
     pub source_metadata: TradingViewImportedStrategy,
@@ -987,6 +993,38 @@ pub async fn tradingview_collector_status(
 ) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let snapshot = collector_snapshot_or_persisted(&state, auth.id).await;
     Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+}
+
+pub async fn tradingview_collector_service_status(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+) -> Result<Json<TradingViewCollectorServiceStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let snapshot = state.tradingview_collector_service().status().await;
+    Ok(Json(TradingViewCollectorServiceStatusResponse { snapshot }))
+}
+
+pub async fn tradingview_collector_service_start(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+) -> Result<Json<TradingViewCollectorServiceStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let snapshot = state
+        .tradingview_collector_service()
+        .start()
+        .await
+        .map_err(|err| error_response(ApiError::internal(err.to_string())))?;
+    Ok(Json(TradingViewCollectorServiceStatusResponse { snapshot }))
+}
+
+pub async fn tradingview_collector_service_stop(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+) -> Result<Json<TradingViewCollectorServiceStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let snapshot = state
+        .tradingview_collector_service()
+        .stop()
+        .await
+        .map_err(|err| error_response(ApiError::invalid_request(err.to_string())))?;
+    Ok(Json(TradingViewCollectorServiceStatusResponse { snapshot }))
 }
 
 pub async fn tradingview_collector_start(

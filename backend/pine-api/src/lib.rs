@@ -1,0 +1,32 @@
+#![allow(dead_code)]
+
+pub mod auth;
+pub mod bot_manager;
+pub mod cache;
+pub mod compile_jobs;
+pub mod compiler_cache;
+pub mod config;
+pub mod collector_service;
+pub mod data;
+pub mod db;
+pub mod error;
+pub mod events;
+pub mod handlers;
+pub mod logging;
+pub mod metrics;
+pub mod notification_service;
+pub mod notification_types;
+pub mod optimizer_queue;
+pub mod paper_trade;
+pub mod passwords;
+pub mod paths;
+pub mod performance;
+pub mod realtime_support;
+pub mod repositories;
+pub mod runtime_provider;
+pub mod state;
+pub mod system_monitor;
+pub mod telegram_settings;
+pub mod tradingview_collector;
+pub mod tradingview_runner;
+pub mod windows_console;

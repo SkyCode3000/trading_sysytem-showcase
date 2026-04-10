@@ -86,7 +86,15 @@ export default function StrategyReportTradesTable({
           : entryIndex ?? exitIndex
       let mfe = null as number | null
       let mae = null as number | null
+      const qtyAbs = Math.abs(trade.qty || 0)
+      if (Number.isFinite(trade.maxRunup) && trade.maxRunup > 0) {
+        mfe = trade.maxRunup
+      }
+      if (Number.isFinite(trade.maxDrawdown) && trade.maxDrawdown > 0) {
+        mae = trade.maxDrawdown
+      }
       if (
+        (mfe === null || mae === null) &&
         tradeStartIndex !== null &&
         tradeEndIndex !== null &&
         tradeStartIndex >= 0 &&
@@ -101,8 +109,18 @@ export default function StrategyReportTradesTable({
           if (bar.low < minLow) minLow = bar.low
         }
         const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
-        mfe = isLong ? Math.max(0, maxHigh - trade.entryPrice) : Math.max(0, trade.entryPrice - minLow)
-        mae = isLong ? Math.max(0, trade.entryPrice - minLow) : Math.max(0, maxHigh - trade.entryPrice)
+        if (mfe === null) {
+          const favorablePriceDelta = isLong
+            ? Math.max(0, maxHigh - trade.entryPrice)
+            : Math.max(0, trade.entryPrice - minLow)
+          mfe = favorablePriceDelta * qtyAbs
+        }
+        if (mae === null) {
+          const adversePriceDelta = isLong
+            ? Math.max(0, trade.entryPrice - minLow)
+            : Math.max(0, maxHigh - trade.entryPrice)
+          mae = adversePriceDelta * qtyAbs
+        }
       }
       return {
         key,
@@ -247,10 +265,24 @@ export default function StrategyReportTradesTable({
             const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
             const positionValue =
               Number.isFinite(trade.qty) && Number.isFinite(trade.entryPrice)
-                ? trade.qty * trade.entryPrice
+                ? Math.abs(trade.qty * trade.entryPrice)
                 : NaN
-            const pnlPercent = baseCapital > 0 ? (trade.pnl / baseCapital) * 100 : NaN
+            const pnlPercent = positionValue > 0 ? (trade.pnl / positionValue) * 100 : NaN
             const cumulativePercent = baseCapital > 0 ? (item.cumulativePnl / baseCapital) * 100 : NaN
+            const favorablePercent =
+              Number.isFinite(trade.maxRunupPercent) && trade.maxRunupPercent > 0
+                ? trade.maxRunupPercent
+                : item.mfe !== null && positionValue > 0
+                  ? (item.mfe / positionValue) * 100
+                  : NaN
+            const adversePercent =
+              Number.isFinite(trade.maxDrawdownPercent) && trade.maxDrawdownPercent > 0
+                ? -trade.maxDrawdownPercent
+                : item.mae !== null && positionValue > 0
+                  ? -((item.mae / positionValue) * 100)
+                  : NaN
+            const exitSignal = trade.exitComment || trade.exitId || 'Close entry(s) order'
+            const entrySignal = trade.entryComment || trade.entryId || trade.direction || 'Long'
 
             return (
               <tbody key={item.key} ref={index === 0 ? measureRowRef : undefined}>
@@ -268,7 +300,7 @@ export default function StrategyReportTradesTable({
                   </td>
                   <td className="pt-3 text-foreground">Exit</td>
                   <td className="pt-3 text-muted-foreground">{formatDateTime(trade.exitTime)}</td>
-                  <td className="pt-3 text-foreground">Close entry(s) order...</td>
+                  <td className="pt-3 text-foreground">{exitSignal}</td>
                   <td className="pt-3 text-foreground">
                     {formatNumber(trade.exitPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
                   </td>
@@ -296,7 +328,7 @@ export default function StrategyReportTradesTable({
                         {item.mfe === null ? '--' : `${formatNumber(item.mfe)} ${currency}`}
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        {item.mfe === null || trade.entryPrice <= 0 ? '--' : `${((item.mfe / trade.entryPrice) * 100).toFixed(2)}%`}
+                        {Number.isFinite(favorablePercent) ? `${favorablePercent.toFixed(2)}%` : '--'}
                       </span>
                     </div>
                   </td>
@@ -306,7 +338,7 @@ export default function StrategyReportTradesTable({
                         {item.mae === null ? '--' : `-${formatNumber(item.mae)} ${currency}`}
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        {item.mae === null || trade.entryPrice <= 0 ? '--' : `-${((item.mae / trade.entryPrice) * 100).toFixed(2)}%`}
+                        {Number.isFinite(adversePercent) ? `${adversePercent.toFixed(2)}%` : '--'}
                       </span>
                     </div>
                   </td>
@@ -325,7 +357,7 @@ export default function StrategyReportTradesTable({
                   </td>
                   <td className="pb-3 text-foreground">Entry</td>
                   <td className="pb-3 text-muted-foreground">{formatDateTime(trade.entryTime)}</td>
-                  <td className="pb-3 text-foreground">{trade.direction || 'Long'}</td>
+                  <td className="pb-3 text-foreground">{entrySignal}</td>
                   <td className="pb-3 text-foreground">
                     {formatNumber(trade.entryPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
                   </td>

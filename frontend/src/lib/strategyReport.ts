@@ -623,10 +623,14 @@ export const buildStrategyReportModel = ({
   const avgReturn = mean(returns)
   const returnStdDev = standardDeviation(returns)
   const downsideStdDev = standardDeviation(returns.filter((value) => value < 0))
-  const sharpeRatio =
+  const computedSharpeRatio =
     avgReturn !== null && returnStdDev !== null && returnStdDev > EPSILON && periodsPerYear > 0
       ? (avgReturn / returnStdDev) * Math.sqrt(periodsPerYear)
       : null
+  const sharpeRatio =
+    result?.metrics && Number.isFinite(result.metrics.sharpeRatio)
+      ? result.metrics.sharpeRatio
+      : computedSharpeRatio
   const sortinoRatio =
     avgReturn !== null && downsideStdDev !== null && downsideStdDev > EPSILON && periodsPerYear > 0
       ? (avgReturn / downsideStdDev) * Math.sqrt(periodsPerYear)

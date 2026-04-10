@@ -56,6 +56,7 @@ export interface BacktestResult {
     profitFactor: number
     maxDrawdown: number
     maxDrawdownPercent: number
+    sharpeRatio: number
   } | null
   trades: Trade[]
   equityCurve: number[]
@@ -81,12 +82,22 @@ interface Trade {
   entryBar: number
   entryTime: number
   entryPrice: number
+  entryEquity: number
   exitBar: number
   exitTime: number
   exitPrice: number
   qty: number
   direction: string
   pnl: number
+  commission: number
+  entryId: string
+  exitId: string | null
+  entryComment: string | null
+  exitComment: string | null
+  maxDrawdown: number
+  maxDrawdownPercent: number
+  maxRunup: number
+  maxRunupPercent: number
   id: string
 }
 
@@ -94,13 +105,22 @@ type StrategyTradeLike = {
   entry_bar?: unknown
   entry_time?: unknown
   entry_price?: unknown
+  entry_equity?: unknown
   exit_bar?: unknown
   exit_time?: unknown
   exit_price?: unknown
   qty?: unknown
   direction?: unknown
   pnl?: unknown
+  commission?: unknown
   entry_id?: unknown
+  exit_id?: unknown
+  entry_comment?: unknown
+  exit_comment?: unknown
+  max_drawdown?: unknown
+  max_drawdown_percent?: unknown
+  max_runup?: unknown
+  max_runup_percent?: unknown
 }
 
 const asFiniteNumber = (value: unknown): number | null => {
@@ -130,27 +150,52 @@ const mapStrategyTrades = (strategyState: unknown): Trade[] | null => {
       }
       const entryTime = asFiniteNumber(trade.entry_time)
       const exitTime = asFiniteNumber(trade.exit_time)
+      const entryEquity = asFiniteNumber(trade.entry_equity) ?? 0
       const qty = asFiniteNumber(trade.qty) ?? 0
       const pnl = asFiniteNumber(trade.pnl) ?? 0
+      const commission = asFiniteNumber(trade.commission) ?? 0
+      const maxDrawdown = asFiniteNumber(trade.max_drawdown) ?? 0
+      const maxDrawdownPercent = asFiniteNumber(trade.max_drawdown_percent) ?? 0
+      const maxRunup = asFiniteNumber(trade.max_runup) ?? 0
+      const maxRunupPercent = asFiniteNumber(trade.max_runup_percent) ?? 0
       const direction =
         typeof trade.direction === 'string' && trade.direction.length > 0
           ? trade.direction
           : String(trade.direction ?? 'Long')
-      const id =
+      const entryId =
         typeof trade.entry_id === 'string' && trade.entry_id.length > 0
           ? trade.entry_id
           : `${Math.round(entryBar)}:${Math.round(exitBar)}:${direction}`
+      const exitId = typeof trade.exit_id === 'string' && trade.exit_id.length > 0 ? trade.exit_id : null
+      const entryComment =
+        typeof trade.entry_comment === 'string' && trade.entry_comment.length > 0
+          ? trade.entry_comment
+          : null
+      const exitComment =
+        typeof trade.exit_comment === 'string' && trade.exit_comment.length > 0
+          ? trade.exit_comment
+          : null
       return {
         entryBar: Math.round(entryBar),
         entryTime: entryTime ?? Number.NaN,
         entryPrice,
+        entryEquity,
         exitBar: Math.round(exitBar),
         exitTime: exitTime ?? Number.NaN,
         exitPrice,
         qty,
         direction,
         pnl,
-        id,
+        commission,
+        entryId,
+        exitId,
+        entryComment,
+        exitComment,
+        maxDrawdown,
+        maxDrawdownPercent,
+        maxRunup,
+        maxRunupPercent,
+        id: entryId,
       }
     })
     .filter((trade): trade is Trade => Boolean(trade))
@@ -171,6 +216,7 @@ const mapMetrics = (metrics: MetricsResponse | null | undefined): BacktestResult
     profitFactor: metrics.profit_factor || 0,
     maxDrawdown: metrics.max_drawdown || 0,
     maxDrawdownPercent: metrics.max_drawdown_percent || 0,
+    sharpeRatio: metrics.sharpe_ratio || 0,
   }
 }
 

@@ -9,7 +9,16 @@ const resolveApiBaseUrl = () => {
   return `${protocol}//${hostname}:508`
 }
 
+const resolveCollectorApiBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_TV_COLLECTOR_API_URL
+  if (envUrl) return envUrl
+  if (typeof window === 'undefined') return 'http://localhost:509'
+  const { protocol, hostname } = window.location
+  return `${protocol}//${hostname}:509`
+}
+
 export const API_BASE_URL = resolveApiBaseUrl()
+export const TV_COLLECTOR_API_BASE_URL = resolveCollectorApiBaseUrl()
 const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
 
 const toAbsoluteApiUrl = (url: string) => {
@@ -45,10 +54,8 @@ export class ApiClientError extends Error {
   }
 }
 
-const client = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 60000,
-})
+const client = axios.create({ baseURL: API_BASE_URL, timeout: 60000 })
+const collectorClient = axios.create({ baseURL: TV_COLLECTOR_API_BASE_URL, timeout: 60000 })
 
 const HEALTHCHECK_TIMEOUT_MS = 2500
 const BACKTEST_TIMEOUT_MS = 180000
@@ -65,15 +72,33 @@ const requestLabel = (url?: string) => {
   return 'Request'
 }
 
-const buildApiUnavailableMessage = () =>
-  `API unreachable at ${API_BASE_URL}. Check that pine-api is running and VITE_API_URL/host are correct.`
+const buildApiUnavailableMessage = (baseUrl: string, serviceLabel: string) =>
+  `${serviceLabel} unreachable at ${baseUrl}. Check that the service is running and URL settings are correct.`
 
 const preflightApiHealth = async (options?: RequestOptions) => {
   try {
     await client.get('/health', { timeout: HEALTHCHECK_TIMEOUT_MS, signal: options?.signal })
   } catch (error) {
-    const healthError = new ApiClientError(buildApiUnavailableMessage())
+    const healthError = new ApiClientError(buildApiUnavailableMessage(API_BASE_URL, 'API'))
     healthError.code = 'API_UNREACHABLE'
+    if (axios.isAxiosError(error)) {
+      healthError.status = error.response?.status
+    }
+    throw healthError
+  }
+}
+
+const preflightCollectorHealth = async (options?: RequestOptions) => {
+  try {
+    await collectorClient.get('/health', {
+      timeout: HEALTHCHECK_TIMEOUT_MS,
+      signal: options?.signal,
+    })
+  } catch (error) {
+    const healthError = new ApiClientError(
+      buildApiUnavailableMessage(TV_COLLECTOR_API_BASE_URL, 'Collector API'),
+    )
+    healthError.code = 'COLLECTOR_API_UNREACHABLE'
     if (axios.isAxiosError(error)) {
       healthError.status = error.response?.status
     }
@@ -187,7 +212,11 @@ const formatRateLimitMessage = (message: string, rateLimit?: ApiRateLimitHeaders
   return `${message} (${details.join(', ')})`
 }
 
-const normalizeApiError = (error: AxiosError): Error => {
+const normalizeApiError = (
+  error: AxiosError,
+  baseUrl: string,
+  serviceLabel: string,
+): Error => {
   const response = error.response
   const rateLimit = parseRateLimitHeaders(response?.headers as Record<string, unknown> | undefined)
   const payload = response?.data
@@ -204,7 +233,7 @@ const normalizeApiError = (error: AxiosError): Error => {
 
   if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')) {
     const apiError = new ApiClientError(
-      `${requestName} timed out after 60s. API at ${API_BASE_URL} did not respond in time.`
+      `${requestName} timed out after 60s. ${serviceLabel} at ${baseUrl} did not respond in time.`
     )
     apiError.code = 'API_TIMEOUT'
     apiError.status = status
@@ -227,14 +256,14 @@ const normalizeApiError = (error: AxiosError): Error => {
   }
 
   if (!response) {
-    const apiError = new ApiClientError(buildApiUnavailableMessage())
+    const apiError = new ApiClientError(buildApiUnavailableMessage(baseUrl, serviceLabel))
     apiError.code = 'API_UNREACHABLE'
     return apiError
   }
 
   if (status === 413) {
     const apiError = new ApiClientError(
-      `${requestName} payload is too large for API limit at ${API_BASE_URL}.`
+      `${requestName} payload is too large for ${serviceLabel} limit at ${baseUrl}.`
     )
     apiError.code = 'API_PAYLOAD_TOO_LARGE'
     apiError.status = status
@@ -251,37 +280,46 @@ const normalizeApiError = (error: AxiosError): Error => {
   return new ApiClientError(error.message || 'Network error')
 }
 
-client.interceptors.request.use((config) => {
-  const token = authTokens.getAccessToken()
-  if (token) {
-    config.headers = config.headers ?? {}
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-})
-
-client.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const response = error.response
-    const config = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
-    if (
-      response?.status === 401 &&
-      config &&
-      !config._retry &&
-      !shouldSkipRefresh(config.url)
-    ) {
-      config._retry = true
-      const newToken = await refreshAccessToken()
-      if (newToken) {
-        config.headers = config.headers ?? {}
-        config.headers.Authorization = `Bearer ${newToken}`
-        return client(config)
-      }
+const attachAuthInterceptors = (
+  instance: typeof client,
+  baseUrl: string,
+  serviceLabel: string,
+) => {
+  instance.interceptors.request.use((config) => {
+    const token = authTokens.getAccessToken()
+    if (token) {
+      config.headers = config.headers ?? {}
+      config.headers.Authorization = `Bearer ${token}`
     }
-    return Promise.reject(normalizeApiError(error))
-  }
-)
+    return config
+  })
+
+  instance.interceptors.response.use(
+    (response) => response,
+    async (error: AxiosError) => {
+      const response = error.response
+      const config = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
+      if (
+        response?.status === 401 &&
+        config &&
+        !config._retry &&
+        !shouldSkipRefresh(config.url)
+      ) {
+        config._retry = true
+        const newToken = await refreshAccessToken()
+        if (newToken) {
+          config.headers = config.headers ?? {}
+          config.headers.Authorization = `Bearer ${newToken}`
+          return instance(config)
+        }
+      }
+      return Promise.reject(normalizeApiError(error, baseUrl, serviceLabel))
+    }
+  )
+}
+
+attachAuthInterceptors(client, API_BASE_URL, 'API')
+attachAuthInterceptors(collectorClient, TV_COLLECTOR_API_BASE_URL, 'Collector API')
 
 export interface CompileResponse {
   ir_id: string
@@ -679,18 +717,29 @@ export interface MetricsResponse {
   profit_factor: number
   max_drawdown: number
   max_drawdown_percent: number
+  sharpe_ratio: number
 }
 
 export interface TradeResponse {
   entry_bar: number
   entry_time: number
   entry_price: number
+  entry_equity: number
   exit_bar: number
   exit_time: number
   exit_price: number
   qty: number
   direction: string
   pnl: number
+  commission: number
+  entry_id: string
+  exit_id?: string | null
+  entry_comment?: string | null
+  exit_comment?: string | null
+  max_drawdown: number
+  max_drawdown_percent: number
+  max_runup: number
+  max_runup_percent: number
   id: string
 }
 
@@ -1096,6 +1145,21 @@ export interface TradingViewCollectorStatusResponse {
   snapshot: TradingViewCollectorSnapshot
 }
 
+export interface TradingViewCollectorServiceSnapshot {
+  state: 'offline' | 'starting' | 'online' | 'external' | string
+  reachable: boolean
+  launched_by_app: boolean
+  pid?: number | null
+  started_at?: number | null
+  service_url: string
+  executable_path?: string | null
+  last_error?: string | null
+}
+
+export interface TradingViewCollectorServiceStatusResponse {
+  snapshot: TradingViewCollectorServiceSnapshot
+}
+
 export interface TradingViewImportUpsertEvent {
   item: TradingViewImportedStrategy
   queued_compile: boolean
@@ -1286,6 +1350,10 @@ export const api = {
 
   async health(): Promise<void> {
     await preflightApiHealth()
+  },
+
+  async tradingviewCollectorHealth(options?: RequestOptions): Promise<void> {
+    await preflightCollectorHealth(options)
   },
 
   async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
@@ -1557,17 +1625,28 @@ export const api = {
   },
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
-    const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    const res = await collectorClient.get<TradingViewImportsResponse>('/v1/tradingview/imports')
     return res.data
   },
 
   async tradingviewListIgnoredAttempts(): Promise<TradingViewIgnoredAttemptsResponse> {
-    const res = await client.get<TradingViewIgnoredAttemptsResponse>('/v1/tradingview/ignored')
+    const res = await collectorClient.get<TradingViewIgnoredAttemptsResponse>(
+      '/v1/tradingview/ignored'
+    )
     return res.data
   },
 
   async tradingviewCollectorStatus(): Promise<TradingViewCollectorStatusResponse> {
-    const res = await client.get<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/status')
+    const res = await collectorClient.get<TradingViewCollectorStatusResponse>(
+      '/v1/tradingview/collector/status'
+    )
+    return res.data
+  },
+
+  async tradingviewCollectorServiceStatus(): Promise<TradingViewCollectorServiceStatusResponse> {
+    const res = await client.get<TradingViewCollectorServiceStatusResponse>(
+      '/v1/tradingview/collector-service/status'
+    )
     return res.data
   },
 
@@ -1593,12 +1672,31 @@ export const api = {
   },
 
   async tradingviewStartCollector(request: Partial<TradingViewCollectorConfig> = {}): Promise<TradingViewCollectorStatusResponse> {
-    const res = await client.post<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/start', request)
+    const res = await collectorClient.post<TradingViewCollectorStatusResponse>(
+      '/v1/tradingview/collector/start',
+      request
+    )
+    return res.data
+  },
+
+  async tradingviewStartCollectorService(): Promise<TradingViewCollectorServiceStatusResponse> {
+    const res = await client.post<TradingViewCollectorServiceStatusResponse>(
+      '/v1/tradingview/collector-service/start'
+    )
     return res.data
   },
 
   async tradingviewStopCollector(): Promise<TradingViewCollectorStatusResponse> {
-    const res = await client.post<TradingViewCollectorStatusResponse>('/v1/tradingview/collector/stop')
+    const res = await collectorClient.post<TradingViewCollectorStatusResponse>(
+      '/v1/tradingview/collector/stop'
+    )
+    return res.data
+  },
+
+  async tradingviewStopCollectorService(): Promise<TradingViewCollectorServiceStatusResponse> {
+    const res = await client.post<TradingViewCollectorServiceStatusResponse>(
+      '/v1/tradingview/collector-service/stop'
+    )
     return res.data
   },
 

@@ -20,9 +20,11 @@ import {
 import { shallow } from 'zustand/shallow'
 import {
   API_BASE_URL,
+  TV_COLLECTOR_API_BASE_URL,
   api,
   type StrategyCompileStatus,
   type StrategyResponse,
+  type TradingViewCollectorServiceSnapshot,
   type TradingViewCollectorSnapshot,
   type TradingViewIgnoredAttempt,
   type TradingViewImportedStrategy,
@@ -45,6 +47,7 @@ type CorpusView = 'imported' | 'ignored' | 'all'
 type CollectorScope = 'everything' | 'strategies' | 'indicators' | 'libraries' | 'all-results'
 type CollectorSortMode = 'both' | 'recent' | 'default'
 type CollectorRunMode = 'continuous' | 'single'
+type CollectorServiceStatus = 'unknown' | 'connected' | 'disconnected'
 type VisibleCorpusRow =
   | { kind: 'imported'; key: string; sortTime: number; item: TradingViewImportedStrategy }
   | { kind: 'ignored'; key: string; sortTime: number; item: TradingViewIgnoredAttempt }
@@ -81,6 +84,29 @@ const normalizeProviderMessage = (value?: string | null) => {
   const htmlIndex = value.search(/<!doctype|<html/i)
   const trimmed = htmlIndex >= 0 ? value.slice(0, htmlIndex) : value
   return trimmed.replace(/\s+$/g, '')
+}
+
+const buildCollectorServiceMessage = (error?: unknown) =>
+  error instanceof Error
+    ? error.message
+    : `Collector API unreachable at ${TV_COLLECTOR_API_BASE_URL}. Check that the service is running.`
+
+const isCollectorConnectivityError = (error: unknown) => {
+  if (!(error instanceof Error)) return false
+  const errorWithCode = error as Error & { code?: string }
+  return (
+    errorWithCode.code === 'COLLECTOR_API_UNREACHABLE' ||
+    error.message.includes('Collector API') ||
+    error.message.includes(TV_COLLECTOR_API_BASE_URL)
+  )
+}
+
+const deriveCollectorServiceStatus = (
+  snapshot: TradingViewCollectorServiceSnapshot,
+): CollectorServiceStatus => {
+  if (snapshot.reachable) return 'connected'
+  if (snapshot.state === 'starting') return 'unknown'
+  return 'disconnected'
 }
 
 const formatCollectorMode = (value: boolean) => (value ? 'continuous' : 'single sweep')
@@ -186,6 +212,34 @@ const collectorBadge = (snapshot: TradingViewCollectorSnapshot | null) => {
         className:
           'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
       }
+  }
+}
+
+const collectorServiceBadge = (status: CollectorServiceStatus, pinging: boolean) => {
+  if (pinging) {
+    return {
+      label: 'Checking daemon',
+      className:
+        'border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]',
+    }
+  }
+  if (status === 'connected') {
+    return {
+      label: 'Daemon online',
+      className:
+        'border-[hsl(var(--tv-green)/0.26)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]',
+    }
+  }
+  if (status === 'disconnected') {
+    return {
+      label: 'Daemon offline',
+      className:
+        'border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] text-destructive',
+    }
+  }
+  return {
+    label: 'Daemon unknown',
+    className: 'border-border/70 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
   }
 }
 
@@ -401,6 +455,16 @@ export default function ImportedScriptsWorkspace({
   const [runSnapshot, setRunSnapshot] = useState<TradingViewRunSnapshot | null>(null)
   const [loading, setLoading] = useState(false)
   const [collectorLoading, setCollectorLoading] = useState(false)
+  const [collectorServiceSnapshot, setCollectorServiceSnapshot] =
+    useState<TradingViewCollectorServiceSnapshot | null>(null)
+  const [collectorServiceStatus, setCollectorServiceStatus] =
+    useState<CollectorServiceStatus>('unknown')
+  const [collectorServiceCheckedAt, setCollectorServiceCheckedAt] = useState<number | null>(null)
+  const [collectorServiceMessage, setCollectorServiceMessage] = useState<string | null>(null)
+  const [collectorServicePinging, setCollectorServicePinging] = useState(false)
+  const [collectorServiceCommand, setCollectorServiceCommand] = useState<'start' | 'stop' | null>(
+    null,
+  )
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [queueingIds, setQueueingIds] = useState<Record<string, boolean>>({})
   const [batchQueueingScope, setBatchQueueingScope] = useState<
@@ -424,50 +488,136 @@ export default function ImportedScriptsWorkspace({
   const listViewportRef = useRef<HTMLDivElement | null>(null)
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
 
+  const applyCollectorServiceSnapshot = useCallback(
+    (snapshot: TradingViewCollectorServiceSnapshot) => {
+      setCollectorServiceSnapshot(snapshot)
+      setCollectorServiceStatus(deriveCollectorServiceStatus(snapshot))
+      setCollectorServiceCheckedAt(Date.now())
+      setCollectorServiceMessage(snapshot.last_error ?? null)
+    },
+    [],
+  )
+
+  const markCollectorServiceConnected = useCallback(() => {
+    setCollectorServiceStatus('connected')
+    setCollectorServiceCheckedAt(Date.now())
+    setCollectorServiceMessage(null)
+  }, [])
+
+  const markCollectorServiceDisconnected = useCallback((error?: unknown) => {
+    setCollectorServiceStatus('disconnected')
+    setCollectorServiceCheckedAt(Date.now())
+    setCollectorServiceMessage(buildCollectorServiceMessage(error))
+  }, [])
+
+  const reportCollectorServiceError = useCallback(
+    (error: unknown) => {
+      if (isCollectorConnectivityError(error)) {
+        markCollectorServiceDisconnected(error)
+        return
+      }
+      setCollectorServiceStatus('connected')
+      setCollectorServiceCheckedAt(Date.now())
+      setCollectorServiceMessage(buildCollectorServiceMessage(error))
+    },
+    [markCollectorServiceDisconnected],
+  )
+
+  const pingCollectorService = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setCollectorServicePinging(true)
+      }
+      try {
+        await api.tradingviewCollectorHealth()
+        markCollectorServiceConnected()
+        return true
+      } catch (error) {
+        markCollectorServiceDisconnected(error)
+        return false
+      } finally {
+        if (!options?.silent) {
+          setCollectorServicePinging(false)
+        }
+      }
+    },
+    [markCollectorServiceConnected, markCollectorServiceDisconnected],
+  )
+
+  const refreshCollectorServiceControl = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setCollectorServicePinging(true)
+      }
+      try {
+        const response = await api.tradingviewCollectorServiceStatus()
+        applyCollectorServiceSnapshot(response.snapshot)
+        return response.snapshot
+      } catch (error) {
+        markCollectorServiceDisconnected(error)
+        return null
+      } finally {
+        if (!options?.silent) {
+          setCollectorServicePinging(false)
+        }
+      }
+    },
+    [applyCollectorServiceSnapshot, markCollectorServiceDisconnected],
+  )
+
+  const ensureCollectorServiceOnline = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (collectorServiceStatus === 'connected') return true
+      if (options?.silent && collectorServiceStatus === 'disconnected') return false
+      const snapshot = await refreshCollectorServiceControl(options)
+      if (snapshot?.reachable) return true
+      return pingCollectorService(options)
+    },
+    [collectorServiceStatus, pingCollectorService, refreshCollectorServiceControl],
+  )
+
   const refreshCorpus = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setLoading(true)
       setWorkspaceError(null)
     }
     try {
+      const collectorOnline = await ensureCollectorServiceOnline(options)
+      if (!collectorOnline) return
       const [importsResponse, ignoredResponse] = await Promise.all([
         api.tradingviewListImports(),
         api.tradingviewListIgnoredAttempts(),
       ])
       setImports(importsResponse.items)
       setIgnoredAttempts(ignoredResponse.items)
+      markCollectorServiceConnected()
     } catch (error) {
-      if (!options?.silent) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to load script corpus.',
-        )
-      }
+      reportCollectorServiceError(error)
     } finally {
       if (!options?.silent) {
         setLoading(false)
       }
     }
-  }, [])
+  }, [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError])
 
   const refreshCollectorStatus = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setCollectorLoading(true)
     }
     try {
+      const collectorOnline = await ensureCollectorServiceOnline(options)
+      if (!collectorOnline) return
       const response = await api.tradingviewCollectorStatus()
       setCollectorSnapshot(response.snapshot)
+      markCollectorServiceConnected()
     } catch (error) {
-      if (!options?.silent) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to load collector status.',
-        )
-      }
+      reportCollectorServiceError(error)
     } finally {
       if (!options?.silent) {
         setCollectorLoading(false)
       }
     }
-  }, [])
+  }, [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError])
 
   const refreshRunStatus = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -476,12 +626,8 @@ export default function ImportedScriptsWorkspace({
     try {
       const response = await api.tradingviewRunStatus()
       setRunSnapshot(response.snapshot)
-    } catch (error) {
-      if (!options?.silent) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to load TradingView run status.',
-        )
-      }
+    } catch {
+      setRunSnapshot(null)
     } finally {
       if (!options?.silent) {
         setCollectorLoading(false)
@@ -494,34 +640,62 @@ export default function ImportedScriptsWorkspace({
     setCollectorLoading(true)
     setWorkspaceError(null)
     try {
-      const [importsResponse, ignoredResponse, collectorResponse, runResponse] = await Promise.all([
-        api.tradingviewListImports(),
-        api.tradingviewListIgnoredAttempts(),
-        api.tradingviewCollectorStatus(),
-        api.tradingviewRunStatus(),
-      ])
-      setImports(importsResponse.items)
-      setIgnoredAttempts(ignoredResponse.items)
-      setCollectorSnapshot(collectorResponse.snapshot)
-      setRunSnapshot(runResponse.snapshot)
-    } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to load imported scripts.',
-      )
+      const serviceSnapshot = await refreshCollectorServiceControl({ silent: true })
+      const collectorOnline = serviceSnapshot?.reachable ?? false
+      const runResult = await Promise.allSettled([api.tradingviewRunStatus()])
+
+      if (collectorOnline) {
+        const [importsResult, ignoredResult, collectorResult] = await Promise.allSettled([
+          api.tradingviewListImports(),
+          api.tradingviewListIgnoredAttempts(),
+          api.tradingviewCollectorStatus(),
+        ])
+
+        if (importsResult.status === 'fulfilled') {
+          setImports(importsResult.value.items)
+        }
+        if (ignoredResult.status === 'fulfilled') {
+          setIgnoredAttempts(ignoredResult.value.items)
+        }
+        if (collectorResult.status === 'fulfilled') {
+          setCollectorSnapshot(collectorResult.value.snapshot)
+        }
+
+        const collectorFailure = [importsResult, ignoredResult, collectorResult].find(
+          (result): result is PromiseRejectedResult => result.status === 'rejected',
+        )?.reason
+
+        if (collectorFailure) {
+          reportCollectorServiceError(collectorFailure)
+        } else {
+          markCollectorServiceConnected()
+        }
+      }
+
+      if (runResult[0].status === 'fulfilled') {
+        setRunSnapshot(runResult[0].value.snapshot)
+      } else {
+        setRunSnapshot(null)
+      }
     } finally {
       setLoading(false)
       setCollectorLoading(false)
     }
-  }, [])
+  }, [markCollectorServiceConnected, refreshCollectorServiceControl, reportCollectorServiceError])
 
   useEffect(() => {
     void refreshWorkspace()
   }, [refreshWorkspace])
 
   useEffect(() => {
+    void refreshCollectorServiceControl({ silent: true })
+  }, [refreshCollectorServiceControl])
+
+  useEffect(() => {
     if (!tradingviewCollectorUpdate) return
     setCollectorSnapshot(tradingviewCollectorUpdate)
-  }, [tradingviewCollectorUpdate])
+    markCollectorServiceConnected()
+  }, [markCollectorServiceConnected, tradingviewCollectorUpdate])
 
   useEffect(() => {
     if (!tradingviewRunUpdate) return
@@ -549,9 +723,10 @@ export default function ImportedScriptsWorkspace({
     () => imports.some((item) => isActiveCompileStatus(item.engine_last_status)),
     [imports],
   )
-  const collectorActive = isCollectorActive(collectorSnapshot)
+  const collectorServiceConnected = collectorServiceStatus === 'connected'
+  const collectorActive = collectorServiceConnected && isCollectorActive(collectorSnapshot)
   const tradingViewRunActive = isTradingViewRunActive(runSnapshot)
-  const collectorCanResume = collectorSnapshot?.status === 'stopped'
+  const collectorCanResume = collectorServiceConnected && collectorSnapshot?.status === 'stopped'
 
   useEffect(() => {
     if (!hasActiveCompiles && !collectorActive) return
@@ -568,6 +743,13 @@ export default function ImportedScriptsWorkspace({
     }, 2000)
     return () => window.clearInterval(timer)
   }, [collectorActive, refreshCollectorStatus])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void refreshCollectorServiceControl({ silent: true })
+    }, collectorServiceStatus === 'disconnected' ? 5000 : 15000)
+    return () => window.clearInterval(timer)
+  }, [collectorServiceStatus, refreshCollectorServiceControl])
 
   useEffect(() => {
     if (!tradingViewRunActive) return
@@ -824,10 +1006,47 @@ export default function ImportedScriptsWorkspace({
     [applyQueuedStatuses],
   )
 
+  const handleStartCollectorService = useCallback(async () => {
+    setCollectorServiceCommand('start')
+    setWorkspaceError(null)
+    try {
+      const response = await api.tradingviewStartCollectorService()
+      applyCollectorServiceSnapshot(response.snapshot)
+      if (response.snapshot.reachable) {
+        await refreshCollectorStatus({ silent: true })
+        await refreshCorpus({ silent: true })
+      }
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to start collector service.',
+      )
+    } finally {
+      setCollectorServiceCommand((current) => (current === 'start' ? null : current))
+    }
+  }, [applyCollectorServiceSnapshot, refreshCollectorStatus, refreshCorpus])
+
+  const handleStopCollectorService = useCallback(async () => {
+    setCollectorServiceCommand('stop')
+    setWorkspaceError(null)
+    try {
+      const response = await api.tradingviewStopCollectorService()
+      applyCollectorServiceSnapshot(response.snapshot)
+      setCollectorSnapshot(null)
+    } catch (error) {
+      setWorkspaceError(
+        error instanceof Error ? error.message : 'Failed to stop collector service.',
+      )
+    } finally {
+      setCollectorServiceCommand((current) => (current === 'stop' ? null : current))
+    }
+  }, [applyCollectorServiceSnapshot])
+
   const handleStartCollector = useCallback(async () => {
     setCollectorSubmitting('start')
     setWorkspaceError(null)
     try {
+      const collectorOnline = await ensureCollectorServiceOnline()
+      if (!collectorOnline) return
       const pages = Math.max(1, Math.min(50, Number.parseInt(pagesPerFeed, 10) || 10))
       const response = await api.tradingviewStartCollector({
         include_all_results:
@@ -845,30 +1064,51 @@ export default function ImportedScriptsWorkspace({
         continuous: collectorRunMode === 'continuous',
       })
       setCollectorSnapshot(response.snapshot)
+      markCollectorServiceConnected()
       void refreshCorpus({ silent: true })
     } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to start TradingView collector.',
-      )
+      if (isCollectorConnectivityError(error)) {
+        reportCollectorServiceError(error)
+      } else {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to start TradingView collector.',
+        )
+      }
     } finally {
       setCollectorSubmitting((current) => (current === 'start' ? null : current))
     }
-  }, [collectorRunMode, collectorScope, collectorSortMode, pagesPerFeed, refreshCorpus])
+  }, [
+    collectorRunMode,
+    collectorScope,
+    collectorSortMode,
+    ensureCollectorServiceOnline,
+    markCollectorServiceConnected,
+    pagesPerFeed,
+    refreshCorpus,
+    reportCollectorServiceError,
+  ])
 
   const handleStopCollector = useCallback(async () => {
     setCollectorSubmitting('stop')
     setWorkspaceError(null)
     try {
+      const collectorOnline = await ensureCollectorServiceOnline()
+      if (!collectorOnline) return
       const response = await api.tradingviewStopCollector()
       setCollectorSnapshot(response.snapshot)
+      markCollectorServiceConnected()
     } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to stop TradingView collector.',
-      )
+      if (isCollectorConnectivityError(error)) {
+        reportCollectorServiceError(error)
+      } else {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to stop TradingView collector.',
+        )
+      }
     } finally {
       setCollectorSubmitting((current) => (current === 'stop' ? null : current))
     }
-  }, [])
+  }, [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError])
 
   const handleStartTradingViewRun = useCallback(
     async (strategyId: string) => {
@@ -914,17 +1154,48 @@ export default function ImportedScriptsWorkspace({
   }, [nextIssue, openStrategyInStudio])
 
   const collectorBadgeState = collectorBadge(collectorSnapshot)
+  const collectorServiceBadgeState = collectorServiceBadge(
+    collectorServiceStatus,
+    collectorServicePinging,
+  )
   const collectorLogs = collectorSnapshot?.recent_logs ?? []
   const collectorCurrentAction =
     collectorSnapshot?.current_item_name ||
     collectorSnapshot?.last_error ||
-    'Collector is idle.'
+    'Collection is idle.'
+  const collectorServiceSummary = collectorServicePinging
+    ? 'Checking collector daemon...'
+    : collectorServiceStatus === 'connected'
+      ? `daemon online | last ping ${formatDateTime(collectorServiceCheckedAt)}`
+      : collectorServiceStatus === 'disconnected'
+        ? `daemon offline | last ping ${formatDateTime(collectorServiceCheckedAt)}`
+        : 'daemon status unknown'
+  const collectorServiceControlSummary = collectorServiceSnapshot
+    ? collectorServiceSnapshot.launched_by_app
+      ? `launched from main app | pid ${collectorServiceSnapshot.pid ?? 'n/a'}`
+      : collectorServiceSnapshot.reachable
+        ? 'running outside main app'
+        : 'not running'
+    : 'n/a'
   const tradingViewRunBadgeState = tradingViewRunBadge(runSnapshot)
   const tradingViewRunLogs = runSnapshot?.recent_logs ?? []
   const tradingViewRunCurrentAction =
     runSnapshot?.strategy_name ||
     runSnapshot?.last_error ||
     'Original TradingView run is idle.'
+  const tradingViewRunScreenshotUrl = useMemo(() => {
+    const artifact = runSnapshot?.artifacts.find((item) => item.kind === 'screenshot')
+    if (!artifact) return null
+    const url = new URL(artifact.download_url, API_BASE_URL)
+    if (runSnapshot?.updated_at) {
+      url.searchParams.set('t', String(runSnapshot.updated_at))
+    }
+    return url.toString()
+  }, [runSnapshot])
+  const tradingViewRunScreenshotName = useMemo(() => {
+    const artifact = runSnapshot?.artifacts.find((item) => item.kind === 'screenshot')
+    return artifact?.file_name ?? null
+  }, [runSnapshot])
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
@@ -1046,6 +1317,16 @@ export default function ImportedScriptsWorkspace({
                         collectorSnapshot?.config.queue_compile_after_import,
                       )}
                     </div>
+                    <div
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium ${collectorServiceBadgeState.className}`}
+                    >
+                      {collectorServicePinging ? (
+                        <RefreshCw size={12} className="animate-spin" />
+                      ) : (
+                        <Activity size={12} />
+                      )}
+                      {collectorServiceBadgeState.label}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1091,34 +1372,119 @@ export default function ImportedScriptsWorkspace({
                       <option value="continuous">Continuous</option>
                       <option value="single">Single sweep</option>
                     </Select>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => void handleStartCollector()}
-                      disabled={collectorActive || collectorSubmitting !== null}
-                    >
-                      {collectorSubmitting === 'start' ? (
-                        <RefreshCw size={14} className="animate-spin" />
-                      ) : (
-                        <Play size={14} />
-                      )}
-                      {collectorCanResume ? 'Resume' : 'Start'}
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void handleStopCollector()}
-                      disabled={!collectorActive || collectorSubmitting !== null}
-                    >
-                      {collectorSubmitting === 'stop' ? (
-                        <RefreshCw size={14} className="animate-spin" />
-                      ) : (
-                        <Square size={14} />
-                      )}
-                      Pause
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2 rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.42)] px-2 py-1">
+                      <span className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                        Daemon
+                      </span>
+                      <Button
+                        variant={collectorServiceStatus === 'disconnected' ? 'primary' : 'secondary'}
+                        size="sm"
+                        onClick={() =>
+                          void (collectorServiceStatus === 'disconnected'
+                            ? handleStartCollectorService()
+                            : pingCollectorService())
+                        }
+                        disabled={
+                          collectorServicePinging ||
+                          collectorServiceCommand !== null ||
+                          collectorSubmitting !== null
+                        }
+                      >
+                        <RefreshCw
+                          size={14}
+                          className={
+                            collectorServicePinging || collectorServiceCommand === 'start'
+                              ? 'animate-spin'
+                              : ''
+                          }
+                        />
+                        {collectorServiceStatus === 'disconnected'
+                          ? 'Launch daemon'
+                          : 'Check daemon'}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleStopCollectorService()}
+                        disabled={
+                          !collectorServiceSnapshot?.launched_by_app ||
+                          collectorServiceCommand !== null ||
+                          collectorServiceStatus === 'disconnected'
+                        }
+                      >
+                        {collectorServiceCommand === 'stop' ? (
+                          <RefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <Square size={14} />
+                        )}
+                        Stop launched daemon
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.42)] px-2 py-1">
+                      <span className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                        Collection
+                      </span>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void handleStartCollector()}
+                        disabled={
+                          collectorActive ||
+                          collectorSubmitting !== null ||
+                          collectorServiceStatus === 'disconnected'
+                        }
+                      >
+                        {collectorSubmitting === 'start' ? (
+                          <RefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <Play size={14} />
+                        )}
+                        {collectorCanResume ? 'Resume collection' : 'Start collection'}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => void handleStopCollector()}
+                        disabled={
+                          !collectorActive ||
+                          collectorSubmitting !== null ||
+                          collectorServiceStatus !== 'connected'
+                        }
+                      >
+                        {collectorSubmitting === 'stop' ? (
+                          <RefreshCw size={14} className="animate-spin" />
+                        ) : (
+                          <Square size={14} />
+                        )}
+                        Pause collection
+                      </Button>
+                    </div>
                   </div>
                 </div>
+
+                {collectorServiceStatus === 'disconnected' ? (
+                  <div className="mt-4 rounded-[18px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-semibold text-destructive">
+                          Collector daemon is currently unreachable
+                        </div>
+                        <div className="mt-1 text-xs leading-5 text-muted-foreground">
+                          {collectorServiceMessage ?? buildCollectorServiceMessage()}
+                        </div>
+                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void handleStartCollectorService()}
+                        disabled={collectorServicePinging || collectorServiceCommand !== null}
+                      >
+                        <RefreshCw size={14} className={collectorServiceCommand === 'start' ? 'animate-spin' : ''} />
+                        Launch collector daemon
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                   <DetailCard
@@ -1147,6 +1513,21 @@ export default function ImportedScriptsWorkspace({
                         : 'n/a'
                     }
                     subtle={!collectorSnapshot}
+                  />
+                  <DetailCard
+                    label="Collector daemon"
+                    value={collectorServiceSummary}
+                    subtle={collectorServiceStatus !== 'connected'}
+                  />
+                  <DetailCard
+                    label="Daemon owner"
+                    value={collectorServiceControlSummary}
+                    subtle={!collectorServiceSnapshot?.launched_by_app}
+                  />
+                  <DetailCard
+                    label="Endpoint"
+                    value={TV_COLLECTOR_API_BASE_URL}
+                    subtle={false}
                   />
                   <DetailCard
                     label="Last error"
@@ -1361,6 +1742,38 @@ export default function ImportedScriptsWorkspace({
                       <ExternalLink size={12} />
                     </a>
                   ))}
+                </div>
+
+                <div className="mt-4 rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      Chart screenshot
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {tradingViewRunScreenshotName ?? 'Will appear after original-TV capture finishes'}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 overflow-hidden rounded-[18px] border border-border/60 bg-[hsl(var(--surface)/0.5)]">
+                    {tradingViewRunScreenshotUrl ? (
+                      <a
+                        href={tradingViewRunScreenshotUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block transition hover:opacity-95"
+                      >
+                        <img
+                          src={tradingViewRunScreenshotUrl}
+                          alt="Original TradingView chart screenshot"
+                          className="block h-auto max-h-[420px] w-full object-contain"
+                        />
+                      </a>
+                    ) : (
+                      <div className="flex h-[220px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
+                        The chart preview will render here after the runner captures a screenshot from original TradingView.
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 

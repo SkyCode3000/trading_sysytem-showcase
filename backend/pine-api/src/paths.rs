@@ -28,6 +28,10 @@ pub fn tradingview_preview_cache_dir() -> PathBuf {
     server_data_dir().join("tradingview-previews")
 }
 
+pub fn tradingview_collector_service_state_path() -> PathBuf {
+    server_data_dir().join("tradingview-collector-service.json")
+}
+
 pub fn repo_root_dir() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(current) = std::env::current_dir() {

@@ -286,6 +286,7 @@ pub struct MetricsResponse {
     pub profit_factor: f64,
     pub max_drawdown: f64,
     pub max_drawdown_percent: f64,
+    pub sharpe_ratio: f64,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -293,12 +294,22 @@ pub struct TradeResponse {
     pub entry_bar: usize,
     pub entry_time: i64,
     pub entry_price: f64,
+    pub entry_equity: f64,
     pub exit_bar: usize,
     pub exit_time: i64,
     pub exit_price: f64,
     pub qty: f64,
     pub direction: String,
     pub pnl: f64,
+    pub commission: f64,
+    pub entry_id: String,
+    pub exit_id: Option<String>,
+    pub entry_comment: Option<String>,
+    pub exit_comment: Option<String>,
+    pub max_drawdown: f64,
+    pub max_drawdown_percent: f64,
+    pub max_runup: f64,
+    pub max_runup_percent: f64,
     pub id: String,
 }
 
@@ -369,6 +380,19 @@ fn round_to_mintick(value: f64, mintick: Option<f64>) -> f64 {
         }
     }
     value
+}
+
+fn trade_notional(entry_price: f64, qty: f64) -> f64 {
+    entry_price.abs() * qty.abs()
+}
+
+fn trade_percent_of_notional(amount: f64, entry_price: f64, qty: f64) -> f64 {
+    let notional = trade_notional(entry_price, qty);
+    if notional > 1e-12 {
+        (amount / notional) * 100.0
+    } else {
+        0.0
+    }
 }
 
 pub fn json_to_ir_value(
@@ -814,6 +838,7 @@ pub async fn backtest(
                         profit_factor: m.profit_factor,
                         max_drawdown: m.max_drawdown,
                         max_drawdown_percent: m.max_drawdown_percent,
+                        sharpe_ratio: m.sharpe_ratio,
                     });
                     let trades = cuda_result
                         .trades
@@ -822,12 +847,30 @@ pub async fn backtest(
                             entry_bar: t.entry_bar,
                             entry_time: t.entry_time,
                             entry_price: round_to_mintick(t.entry_price, mintick),
+                            entry_equity: t.entry_equity,
                             exit_bar: t.exit_bar,
                             exit_time: t.exit_time,
                             exit_price: round_to_mintick(t.exit_price, mintick),
                             qty: t.qty,
                             direction: format!("{:?}", t.direction),
                             pnl: t.pnl,
+                            commission: t.commission,
+                            entry_id: t.entry_id.clone(),
+                            exit_id: t.exit_id.clone(),
+                            entry_comment: t.entry_comment.clone(),
+                            exit_comment: t.exit_comment.clone(),
+                            max_drawdown: t.max_drawdown,
+                            max_drawdown_percent: trade_percent_of_notional(
+                                t.max_drawdown,
+                                t.entry_price,
+                                t.qty,
+                            ),
+                            max_runup: t.max_runup,
+                            max_runup_percent: trade_percent_of_notional(
+                                t.max_runup,
+                                t.entry_price,
+                                t.qty,
+                            ),
                             id: t.entry_id,
                         })
                         .collect::<Vec<_>>();
@@ -988,6 +1031,7 @@ pub async fn backtest(
         profit_factor: m.profit_factor,
         max_drawdown: m.max_drawdown,
         max_drawdown_percent: m.max_drawdown_percent,
+        sharpe_ratio: m.sharpe_ratio,
     });
     let trades = result
         .trades
@@ -996,12 +1040,22 @@ pub async fn backtest(
             entry_bar: t.entry_bar,
             entry_time: t.entry_time,
             entry_price: round_to_mintick(t.entry_price, mintick),
+            entry_equity: t.entry_equity,
             exit_bar: t.exit_bar,
             exit_time: t.exit_time,
             exit_price: round_to_mintick(t.exit_price, mintick),
             qty: t.qty,
             direction: format!("{:?}", t.direction),
             pnl: t.pnl,
+            commission: t.commission,
+            entry_id: t.entry_id.clone(),
+            exit_id: t.exit_id.clone(),
+            entry_comment: t.entry_comment.clone(),
+            exit_comment: t.exit_comment.clone(),
+            max_drawdown: t.max_drawdown,
+            max_drawdown_percent: trade_percent_of_notional(t.max_drawdown, t.entry_price, t.qty),
+            max_runup: t.max_runup,
+            max_runup_percent: trade_percent_of_notional(t.max_runup, t.entry_price, t.qty),
             id: t.entry_id.clone(),
         })
         .collect::<Vec<_>>();
@@ -1111,17 +1165,28 @@ mod tests {
             profit_factor: f64::INFINITY,
             max_drawdown: 0.0,
             max_drawdown_percent: 0.0,
+            sharpe_ratio: 0.0,
         });
         let trades = vec![TradeResponse {
             entry_bar: 0,
             entry_time: 1,
             entry_price: 10.0,
+            entry_equity: 10_000.0,
             exit_bar: 1,
             exit_time: 2,
             exit_price: 11.0,
             qty: 1.0,
             direction: "Long".to_string(),
             pnl: 1.0,
+            commission: 0.0,
+            entry_id: "Long".to_string(),
+            exit_id: Some("Close".to_string()),
+            entry_comment: Some("Long".to_string()),
+            exit_comment: Some("Close".to_string()),
+            max_drawdown: 0.0,
+            max_drawdown_percent: 0.0,
+            max_runup: 1.0,
+            max_runup_percent: 10.0,
             id: "Long".to_string(),
         }];
         let equity = vec![10_000.0, 10_001.0];
