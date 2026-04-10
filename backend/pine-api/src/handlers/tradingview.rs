@@ -830,6 +830,12 @@ pub struct TradingViewIgnoredAttempt {
 #[derive(Debug, Serialize)]
 pub struct TradingViewImportsResponse {
     pub items: Vec<TradingViewImportedStrategy>,
+    pub cursor_ms: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TradingViewImportsUpdatesQuery {
+    pub updated_after_ms: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -1139,6 +1145,7 @@ pub async fn list_tradingview_imports(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<TradingViewImportsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let cursor_ms = Utc::now().timestamp_millis();
     let items = state
         .strategy_source_metadata_repo()
         .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
@@ -1150,6 +1157,34 @@ pub async fn list_tradingview_imports(
             .into_iter()
             .map(imported_strategy_from_summary)
             .collect(),
+        cursor_ms,
+    }))
+}
+
+pub async fn list_tradingview_import_updates(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<TradingViewImportsUpdatesQuery>,
+) -> Result<Json<TradingViewImportsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let updated_after = DateTime::<Utc>::from_timestamp_millis(query.updated_after_ms)
+        .ok_or_else(|| {
+            error_response(ApiError::invalid_request(
+                "updated_after_ms must be a valid unix timestamp in milliseconds",
+            ))
+        })?;
+    let cursor_ms = Utc::now().timestamp_millis();
+    let items = state
+        .strategy_source_metadata_repo()
+        .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    Ok(Json(TradingViewImportsResponse {
+        items: items
+            .into_iter()
+            .map(imported_strategy_from_summary)
+            .collect(),
+        cursor_ms,
     }))
 }
 

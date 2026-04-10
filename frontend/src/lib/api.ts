@@ -1247,6 +1247,7 @@ export interface TradingViewIgnoredAttemptUpsertEvent {
 
 export interface TradingViewImportsResponse {
   items: TradingViewImportedStrategy[]
+  cursor_ms: number
 }
 
 export interface TradingViewIgnoredAttemptsResponse {
@@ -1680,6 +1681,18 @@ export const api = {
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
     const res = await collectorClient.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    return res.data
+  },
+
+  async tradingviewListImportUpdates(updatedAfterMs: number): Promise<TradingViewImportsResponse> {
+    const res = await collectorClient.get<TradingViewImportsResponse>(
+      '/v1/tradingview/imports/updates',
+      {
+        params: {
+          updated_after_ms: updatedAfterMs,
+        },
+      },
+    )
     return res.data
   },
 

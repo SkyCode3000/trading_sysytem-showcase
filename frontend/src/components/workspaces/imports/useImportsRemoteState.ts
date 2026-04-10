@@ -67,6 +67,7 @@ export function useImportsRemoteState({
   )
 
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
+  const [importsCursorMs, setImportsCursorMs] = useState<number | null>(null)
   const [ignoredAttempts, setIgnoredAttempts] = useState<TradingViewIgnoredAttempt[]>([])
   const [collectorSnapshot, setCollectorSnapshot] = useState<TradingViewCollectorSnapshot | null>(
     null,
@@ -190,12 +191,26 @@ export function useImportsRemoteState({
       try {
         const collectorOnline = await ensureCollectorServiceOnline(options)
         if (!collectorOnline) return
-        const [importsResponse, ignoredResponse] = await Promise.all([
-          api.tradingviewListImports(),
-          api.tradingviewListIgnoredAttempts(),
-        ])
-        setImports(importsResponse.items)
-        setIgnoredAttempts(ignoredResponse.items)
+        if (options?.silent && importsCursorMs !== null) {
+          const importsResponse = await api.tradingviewListImportUpdates(importsCursorMs)
+          if (importsResponse.items.length > 0) {
+            setImports((current) =>
+              importsResponse.items.reduce(
+                (next, item) => upsertImportedStrategy(next, item),
+                current,
+              ),
+            )
+          }
+          setImportsCursorMs(importsResponse.cursor_ms)
+        } else {
+          const [importsResponse, ignoredResponse] = await Promise.all([
+            api.tradingviewListImports(),
+            api.tradingviewListIgnoredAttempts(),
+          ])
+          setImports(importsResponse.items)
+          setImportsCursorMs(importsResponse.cursor_ms)
+          setIgnoredAttempts(ignoredResponse.items)
+        }
         markCollectorServiceConnected()
       } catch (error) {
         reportCollectorServiceError(error)
@@ -205,7 +220,12 @@ export function useImportsRemoteState({
         }
       }
     },
-    [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError],
+    [
+      ensureCollectorServiceOnline,
+      importsCursorMs,
+      markCollectorServiceConnected,
+      reportCollectorServiceError,
+    ],
   )
 
   const refreshCollectorStatus = useCallback(
@@ -264,6 +284,7 @@ export function useImportsRemoteState({
 
         if (importsResult.status === 'fulfilled') {
           setImports(importsResult.value.items)
+          setImportsCursorMs(importsResult.value.cursor_ms)
         }
         if (ignoredResult.status === 'fulfilled') {
           setIgnoredAttempts(ignoredResult.value.items)

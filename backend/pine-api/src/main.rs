@@ -297,6 +297,10 @@ async fn main() -> anyhow::Result<()> {
             get(handlers::download_tradingview_run_artifact),
         )
         .route("/v1/tradingview/imports", get(handlers::list_tradingview_imports))
+        .route(
+            "/v1/tradingview/imports/updates",
+            get(handlers::list_tradingview_import_updates),
+        )
         .route("/v1/tradingview/ignored", get(handlers::list_tradingview_ignored_attempts))
         .route(
             "/v1/tradingview/imports/recheck",
