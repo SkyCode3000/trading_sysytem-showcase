@@ -184,6 +184,73 @@ impl TradingViewIgnoredAttemptRepository {
             .collect())
     }
 
+    pub async fn list_owned_by_provider_updated_since(
+        &self,
+        user_id: Uuid,
+        provider: &str,
+        updated_after: DateTime<Utc>,
+    ) -> Result<Vec<TradingViewIgnoredAttemptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                user_id,
+                provider,
+                external_id,
+                remote_name,
+                detail_url,
+                script_type,
+                author_username,
+                status_code,
+                reason,
+                last_session_id,
+                last_cycle_index,
+                last_feed_script_type,
+                last_sort,
+                last_page,
+                occurrence_count,
+                first_seen_at,
+                last_seen_at,
+                created_at,
+                updated_at
+            FROM tradingview_ignored_attempts
+            WHERE user_id = $1
+              AND provider = $2
+              AND updated_at > $3
+            ORDER BY last_seen_at DESC, remote_name ASC
+            "#,
+        )
+        .bind(user_id)
+        .bind(provider)
+        .bind(updated_after)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| TradingViewIgnoredAttemptSummary {
+                user_id: row.get("user_id"),
+                provider: row.get("provider"),
+                external_id: row.get("external_id"),
+                remote_name: row.get("remote_name"),
+                detail_url: row.get("detail_url"),
+                script_type: row.get("script_type"),
+                author_username: row.get("author_username"),
+                status_code: row.get("status_code"),
+                reason: row.get("reason"),
+                last_session_id: row.get("last_session_id"),
+                last_cycle_index: row.get("last_cycle_index"),
+                last_feed_script_type: row.get("last_feed_script_type"),
+                last_sort: row.get("last_sort"),
+                last_page: row.get("last_page"),
+                occurrence_count: row.get("occurrence_count"),
+                first_seen_at: row.get("first_seen_at"),
+                last_seen_at: row.get("last_seen_at"),
+                created_at: row.get("created_at"),
+                updated_at: row.get("updated_at"),
+            })
+            .collect())
+    }
+
     pub async fn get_owned_by_external_id(
         &self,
         user_id: Uuid,

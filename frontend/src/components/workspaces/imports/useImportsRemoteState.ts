@@ -68,6 +68,7 @@ export function useImportsRemoteState({
 
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
   const [importsCursorMs, setImportsCursorMs] = useState<number | null>(null)
+  const [importsUpdatesSupported, setImportsUpdatesSupported] = useState(true)
   const [ignoredAttempts, setIgnoredAttempts] = useState<TradingViewIgnoredAttempt[]>([])
   const [collectorSnapshot, setCollectorSnapshot] = useState<TradingViewCollectorSnapshot | null>(
     null,
@@ -128,6 +129,22 @@ export function useImportsRemoteState({
     },
     [markCollectorServiceDisconnected],
   )
+
+  const getErrorStatus = useCallback((error: unknown): number | null => {
+    if (!error || typeof error !== 'object') return null
+    const maybeStatus = (error as { status?: unknown }).status
+    if (typeof maybeStatus === 'number') return maybeStatus
+    const maybeResponseStatus = (error as { response?: { status?: unknown } }).response?.status
+    return typeof maybeResponseStatus === 'number' ? maybeResponseStatus : null
+  }, [])
+
+  const applyImportsResponse = useCallback((items: TradingViewImportedStrategy[], cursorMs?: number) => {
+    setImports(items)
+    const nextCursorMs =
+      typeof cursorMs === 'number' && Number.isFinite(cursorMs) ? cursorMs : null
+    setImportsCursorMs(nextCursorMs)
+    setImportsUpdatesSupported(nextCursorMs !== null)
+  }, [])
 
   const pingCollectorService = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -191,24 +208,42 @@ export function useImportsRemoteState({
       try {
         const collectorOnline = await ensureCollectorServiceOnline(options)
         if (!collectorOnline) return
-        if (options?.silent && importsCursorMs !== null) {
-          const importsResponse = await api.tradingviewListImportUpdates(importsCursorMs)
-          if (importsResponse.items.length > 0) {
-            setImports((current) =>
-              importsResponse.items.reduce(
-                (next, item) => upsertImportedStrategy(next, item),
-                current,
-              ),
+        if (options?.silent && importsUpdatesSupported && importsCursorMs !== null) {
+          try {
+            const importsResponse = await api.tradingviewListImportUpdates(importsCursorMs)
+            if (importsResponse.items.length > 0) {
+              setImports((current) =>
+                importsResponse.items.reduce(
+                  (next, item) => upsertImportedStrategy(next, item),
+                  current,
+                ),
+              )
+            }
+            setImportsCursorMs(
+              typeof importsResponse.cursor_ms === 'number' &&
+                Number.isFinite(importsResponse.cursor_ms)
+                ? importsResponse.cursor_ms
+                : importsCursorMs,
             )
+          } catch (error) {
+            const status = getErrorStatus(error)
+            if (status !== 404 && status !== 400) {
+              throw error
+            }
+            setImportsUpdatesSupported(false)
+            const [importsResponse, ignoredResponse] = await Promise.all([
+              api.tradingviewListImports(),
+              api.tradingviewListIgnoredAttempts(),
+            ])
+            applyImportsResponse(importsResponse.items, importsResponse.cursor_ms)
+            setIgnoredAttempts(ignoredResponse.items)
           }
-          setImportsCursorMs(importsResponse.cursor_ms)
         } else {
           const [importsResponse, ignoredResponse] = await Promise.all([
             api.tradingviewListImports(),
             api.tradingviewListIgnoredAttempts(),
           ])
-          setImports(importsResponse.items)
-          setImportsCursorMs(importsResponse.cursor_ms)
+          applyImportsResponse(importsResponse.items, importsResponse.cursor_ms)
           setIgnoredAttempts(ignoredResponse.items)
         }
         markCollectorServiceConnected()
@@ -222,8 +257,11 @@ export function useImportsRemoteState({
     },
     [
       ensureCollectorServiceOnline,
+      getErrorStatus,
       importsCursorMs,
+      importsUpdatesSupported,
       markCollectorServiceConnected,
+      applyImportsResponse,
       reportCollectorServiceError,
     ],
   )
@@ -236,8 +274,24 @@ export function useImportsRemoteState({
       try {
         const collectorOnline = await ensureCollectorServiceOnline(options)
         if (!collectorOnline) return
-        const response = await api.tradingviewCollectorStatus()
+        const response = await api.tradingviewCollectorStatus(importsCursorMs)
         setCollectorSnapshot(response.snapshot)
+        if (Array.isArray(response.import_updates) && response.import_updates.length > 0) {
+          setImports((current) =>
+            response.import_updates!.reduce((next, item) => upsertImportedStrategy(next, item), current),
+          )
+        }
+        if (Array.isArray(response.ignored_updates) && response.ignored_updates.length > 0) {
+          setIgnoredAttempts((current) =>
+            response.ignored_updates!.reduce(
+              (next, item) => upsertIgnoredAttempt(next, item),
+              current,
+            ),
+          )
+        }
+        if (typeof response.cursor_ms === 'number' && Number.isFinite(response.cursor_ms)) {
+          setImportsCursorMs(response.cursor_ms)
+        }
         markCollectorServiceConnected()
       } catch (error) {
         reportCollectorServiceError(error)
@@ -247,7 +301,12 @@ export function useImportsRemoteState({
         }
       }
     },
-    [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError],
+    [
+      ensureCollectorServiceOnline,
+      importsCursorMs,
+      markCollectorServiceConnected,
+      reportCollectorServiceError,
+    ],
   )
 
   const refreshRunStatus = useCallback(async (options?: { silent?: boolean }) => {
@@ -283,8 +342,7 @@ export function useImportsRemoteState({
         ])
 
         if (importsResult.status === 'fulfilled') {
-          setImports(importsResult.value.items)
-          setImportsCursorMs(importsResult.value.cursor_ms)
+          applyImportsResponse(importsResult.value.items, importsResult.value.cursor_ms)
         }
         if (ignoredResult.status === 'fulfilled') {
           setIgnoredAttempts(ignoredResult.value.items)
@@ -313,7 +371,12 @@ export function useImportsRemoteState({
       setLoading(false)
       setCollectorLoading(false)
     }
-  }, [markCollectorServiceConnected, refreshCollectorServiceControl, reportCollectorServiceError])
+  }, [
+    applyImportsResponse,
+    markCollectorServiceConnected,
+    refreshCollectorServiceControl,
+    reportCollectorServiceError,
+  ])
 
   useEffect(() => {
     void refreshWorkspace()
@@ -364,11 +427,12 @@ export function useImportsRemoteState({
 
   useEffect(() => {
     if (!hasActiveCompiles && !collectorActive) return
+    const refreshIntervalMs = importsUpdatesSupported ? 60000 : 15000
     const timer = window.setInterval(() => {
       void refreshCorpus({ silent: true })
-    }, 60000)
+    }, refreshIntervalMs)
     return () => window.clearInterval(timer)
-  }, [collectorActive, hasActiveCompiles, refreshCorpus])
+  }, [collectorActive, hasActiveCompiles, importsUpdatesSupported, refreshCorpus])
 
   useEffect(() => {
     if (!collectorActive) return

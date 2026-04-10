@@ -1197,6 +1197,9 @@ export interface TradingViewCollectorSnapshot {
 
 export interface TradingViewCollectorStatusResponse {
   snapshot: TradingViewCollectorSnapshot
+  cursor_ms?: number
+  import_updates?: TradingViewImportedStrategy[]
+  ignored_updates?: TradingViewIgnoredAttempt[]
 }
 
 export interface TradingViewCollectorServiceSnapshot {
@@ -1722,9 +1725,16 @@ export const api = {
     }
   },
 
-  async tradingviewCollectorStatus(): Promise<TradingViewCollectorStatusResponse> {
+  async tradingviewCollectorStatus(updatedAfterMs?: number | null): Promise<TradingViewCollectorStatusResponse> {
     const res = await collectorClient.get<TradingViewCollectorStatusResponse>(
-      '/v1/tradingview/collector/status'
+      '/v1/tradingview/collector/status',
+      updatedAfterMs && Number.isFinite(updatedAfterMs)
+        ? {
+            params: {
+              updated_after_ms: updatedAfterMs,
+            },
+          }
+        : undefined,
     )
     return res.data
   },

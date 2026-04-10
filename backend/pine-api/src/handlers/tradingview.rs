@@ -717,6 +717,14 @@ pub struct TradingViewPreviewRequest {
 #[derive(Debug, Serialize)]
 pub struct TradingViewCollectorStatusResponse {
     pub snapshot: TradingViewCollectorSnapshot,
+    pub cursor_ms: i64,
+    pub import_updates: Vec<TradingViewImportedStrategy>,
+    pub ignored_updates: Vec<TradingViewIgnoredAttempt>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TradingViewCollectorStatusQuery {
+    pub updated_after_ms: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1033,9 +1041,47 @@ pub async fn tradingview_import(
 pub async fn tradingview_collector_status(
     State(state): State<AppState>,
     auth: AuthUser,
+    Query(query): Query<TradingViewCollectorStatusQuery>,
 ) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let snapshot = collector_snapshot_or_persisted(&state, auth.id).await;
-    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+    let cursor_ms = Utc::now().timestamp_millis();
+    let (import_updates, ignored_updates) =
+        if let Some(updated_after_ms) = query.updated_after_ms {
+            let updated_after =
+                DateTime::<Utc>::from_timestamp_millis(updated_after_ms).ok_or_else(|| {
+                    error_response(ApiError::invalid_request(
+                        "updated_after_ms must be a valid unix timestamp in milliseconds",
+                    ))
+                })?;
+            let imports = state
+                .strategy_source_metadata_repo()
+                .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+            let ignored = state
+                .tradingview_ignored_attempt_repo()
+                .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+            (
+                imports
+                    .into_iter()
+                    .map(imported_strategy_from_summary)
+                    .collect(),
+                ignored
+                    .into_iter()
+                    .map(ignored_attempt_from_summary)
+                    .collect(),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
+    Ok(Json(TradingViewCollectorStatusResponse {
+        snapshot,
+        cursor_ms,
+        import_updates,
+        ignored_updates,
+    }))
 }
 
 pub async fn tradingview_collector_service_status(
@@ -1129,7 +1175,12 @@ pub async fn tradingview_collector_start(
         }
     };
 
-    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+    Ok(Json(TradingViewCollectorStatusResponse {
+        snapshot,
+        cursor_ms: Utc::now().timestamp_millis(),
+        import_updates: Vec::new(),
+        ignored_updates: Vec::new(),
+    }))
 }
 
 pub async fn tradingview_collector_stop(
@@ -1138,7 +1189,12 @@ pub async fn tradingview_collector_stop(
 ) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let snapshot = state.tradingview_collector().request_stop(auth.id).await;
     persist_and_emit_collector_snapshot(&state, auth.id, snapshot.clone()).await;
-    Ok(Json(TradingViewCollectorStatusResponse { snapshot }))
+    Ok(Json(TradingViewCollectorStatusResponse {
+        snapshot,
+        cursor_ms: Utc::now().timestamp_millis(),
+        import_updates: Vec::new(),
+        ignored_updates: Vec::new(),
+    }))
 }
 
 pub async fn list_tradingview_imports(
