@@ -389,7 +389,7 @@ export default function BotsPanel({
                 const isSelected = selectedBotId === bot.id && !builderActive
                 const isRunning = status === 'running' || status === 'starting'
                 const statusClass = STATUS_BADGE_CLASS[status] ?? STATUS_BADGE_CLASS.stopped
-                const strategyName = bot.strategy_id ? strategyNames[bot.strategy_id] ?? 'Saved strategy' : 'Detached bot'
+  const strategyName = bot.strategy_id ? strategyNames[bot.strategy_id] ?? 'Saved script' : 'Detached bot'
                 const stats = bot.stats
                 const netPnl = stats?.net_pnl ?? null
                 const unrealizedPnl = stats?.unrealized_pnl ?? null

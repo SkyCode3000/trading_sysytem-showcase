@@ -284,7 +284,7 @@ export default function BotDetailsRail() {
 
   const selectedStrategyName = useMemo(() => {
     if (!selectedBot?.strategy_id) return 'Detached bot'
-    return strategyNames[selectedBot.strategy_id] ?? 'Saved strategy'
+    return strategyNames[selectedBot.strategy_id] ?? 'Saved script'
   }, [selectedBot, strategyNames])
 
   const canManagePosition = Boolean(selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0)

@@ -328,7 +328,7 @@ impl NotificationService {
                     severity: "info",
                     title: format!("Compile queued: {}", ctx.strategy_name),
                     message: ctx.message.map(str::to_string).unwrap_or_else(|| {
-                        "Saved strategy was queued for background compilation.".to_string()
+                        "Saved script was queued for background compilation.".to_string()
                     }),
                     source_kind: Some("strategy".to_string()),
                     source_id: Some(ctx.strategy_id.to_string()),

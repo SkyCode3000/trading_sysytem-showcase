@@ -12,7 +12,7 @@ type StrategyOption = {
   name: string
 }
 
-type StrategySearchModalProps = {
+type ScriptSearchModalProps = {
   open: boolean
   strategies: StrategyOption[]
   activeStrategyId: string | null
@@ -342,14 +342,14 @@ const buildCompileSnapshot = (
   }
 }
 
-export default function StrategySearchModal({
+export default function ScriptSearchModal({
   open,
   strategies,
   activeStrategyId,
   onSelect,
   onClose,
   title = 'Script source',
-}: StrategySearchModalProps) {
+}: ScriptSearchModalProps) {
   const liveStrategyCompiles = useAppEventsStore((state) => state.strategyCompiles)
   const [query, setQuery] = useState('')
   const [recentStrategyIds, setRecentStrategyIds] = useState<string[]>([])

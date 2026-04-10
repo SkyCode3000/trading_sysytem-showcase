@@ -165,8 +165,8 @@ export default function useGridOptimizerController({
     if (!selectedStrategy) {
       return {
         disabled: true,
-        summary: 'Select a saved strategy to prepare CUDA',
-        details: ['GPU optimization is available only for saved strategies with a completed background compile pipeline.'],
+        summary: 'Select a saved script to prepare CUDA',
+        details: ['GPU optimization is available only for saved scripts with a completed background compile pipeline.'],
       }
     }
     if (isStrategyCompileLoading && !strategyCompileStatus) {
@@ -187,7 +187,7 @@ export default function useGridOptimizerController({
       return {
         disabled: true,
         summary: 'CUDA kernel has not been prepared yet',
-        details: ['The saved strategy has not finished the background compile pipeline yet.'],
+        details: ['The saved script has not finished the background compile pipeline yet.'],
       }
     }
     if (strategyCompileStatus.status === 'queued' || strategyCompileStatus.status === 'running') {
@@ -333,7 +333,7 @@ export default function useGridOptimizerController({
     if (!selectedStrategy) {
       setInputSchema([])
       setParamOverrides({})
-      setError('Select a saved strategy to extract inputs')
+      setError('Select a saved script to extract inputs')
       return
     }
     setIsLoadingInputs(true)
@@ -500,7 +500,7 @@ export default function useGridOptimizerController({
 
   const handleRun = useCallback(async () => {
     if (!selectedStrategy) {
-      setError('Select a saved strategy to run optimization')
+      setError('Select a saved script to run optimization')
       return false
     }
     if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {

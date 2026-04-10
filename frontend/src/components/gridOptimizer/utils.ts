@@ -93,7 +93,7 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
       disabled: true,
       summary: 'This strategy uses constructs not supported by the current CUDA runtime',
       details: [
-        'The strategy compiles, but the universal CUDA VM cannot build a valid GPU kernel for it.',
+      'The script compiles, but the universal CUDA VM cannot build a valid GPU kernel for it.',
         'In practice this usually means the code contains language features or runtime behavior that are still unsupported on the GPU path.',
         'The optimizer will continue to work on CPU, but this strategy cannot currently be calculated on CUDA.',
         `Backend reason: ${rawReason}`,

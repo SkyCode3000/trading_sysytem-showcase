@@ -7,7 +7,7 @@
 //! - `realtime` - Realtime execution sessions
 //! - `data` - OHLCV data access
 //! - `gpu` - GPU-accelerated operations
-//! - `strategy` - Strategy CRUD operations
+//! - `strategy` - Saved script CRUD operations and compile pipeline endpoints
 
 mod ai;
 mod ai_contract;

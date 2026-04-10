@@ -134,7 +134,7 @@ export default function useGridOptimizerSchedules({
 
   const buildRequest = useCallback(async (): Promise<GridOptimizeRequest | null> => {
     if (!selectedStrategy) {
-      setScheduleError('Select a saved strategy before saving a schedule')
+      setScheduleError('Select a saved script before saving a schedule')
       return null
     }
     if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {

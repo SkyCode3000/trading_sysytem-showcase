@@ -317,8 +317,8 @@ export default function EditorWorkspaceToolbar({
       return {
         tone: 'muted' as const,
         badge: 'Unsaved',
-        summary: 'Save strategy to generate artifacts',
-        title: 'Save the current strategy to start the saved compile pipeline.',
+        summary: 'Save script to generate artifacts',
+        title: 'Save the current script to start the saved compile pipeline.',
       }
     }
     if (compileStatus.error) {
@@ -334,7 +334,7 @@ export default function EditorWorkspaceToolbar({
         tone: 'running' as const,
         badge: 'Loading',
         summary: 'Checking saved artifacts',
-        title: 'Loading saved strategy compile status.',
+        title: 'Loading saved script compile status.',
       }
     }
 
@@ -396,7 +396,7 @@ export default function EditorWorkspaceToolbar({
                 size="sm"
                 onClick={() => openEditorDialog('load')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
-                title="Open saved strategy"
+                title="Open saved script"
               >
                 <FolderOpen size={15} />
                 Open
@@ -406,7 +406,7 @@ export default function EditorWorkspaceToolbar({
                 size="sm"
                 onClick={() => openEditorDialog('save')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
-                title="Save current strategy"
+                title="Save current script"
               >
                 <Save size={15} />
                 Save

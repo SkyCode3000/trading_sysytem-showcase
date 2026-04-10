@@ -79,15 +79,15 @@ const TABS: { id: TabId; label: string; icon: typeof Bell }[] = [
 const GROUP_DEFINITIONS: GroupDefinition[] = [
   {
     id: 'strategy_compile',
-    title: 'Strategy compile',
-    description: 'Saved strategy compilation and artifact readiness',
+    title: 'Script compile',
+    description: 'Saved script compilation and artifact readiness',
     icon: Code2,
     groupKey: 'strategy_compile_enabled',
     events: [
       {
         key: 'strategy_compile_queued_enabled',
         label: 'Queued',
-        description: 'When a saved strategy is placed into the compile queue',
+        description: 'When a saved script is placed into the compile queue',
       },
       {
         key: 'strategy_compile_started_enabled',

@@ -21,7 +21,7 @@ import {
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
-import StrategySearchModal from './StrategySearchModal'
+import ScriptSearchModal from './StrategySearchModal'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
@@ -353,7 +353,7 @@ export default function EditorPanel() {
   }, [activeEditorDialog, currentStrategy?.name])
 
   const handleSave = async () => {
-    const name = strategyName || currentStrategy?.name || 'Untitled Strategy'
+    const name = strategyName || currentStrategy?.name || 'Untitled Script'
     try {
       const saved = await api.saveScript(name, code, currentStrategy?.id)
       setCurrentStrategy(toScriptListItem(saved))
@@ -561,10 +561,10 @@ export default function EditorPanel() {
         </div>
       </Modal>
 
-      <StrategySearchModal
-        open={activeEditorDialog === 'load'}
-        strategies={strategies}
-        activeStrategyId={currentStrategy?.id ?? null}
+              <ScriptSearchModal
+                open={activeEditorDialog === 'load'}
+                strategies={strategies}
+                activeStrategyId={currentStrategy?.id ?? null}
         onSelect={handleSelectSavedStrategy}
         onClose={closeEditorDialog}
         title="Open strategy"

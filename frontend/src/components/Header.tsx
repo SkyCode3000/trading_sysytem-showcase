@@ -186,7 +186,7 @@ export default function Header({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-lg font-semibold text-foreground">
-                {scriptMetadata?.title || 'Untitled Strategy'}
+                {scriptMetadata?.title || 'Untitled Script'}
               </h1>
             </div>
           </div>

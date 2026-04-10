@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { OptimizerExecutionMode, OptimizerRelativeRangeUnit } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import StrategySearchModal from '../StrategySearchModal'
+import ScriptSearchModal from '../StrategySearchModal'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
 import Input from '../ui/Input'
@@ -267,14 +267,14 @@ export default function GridOptimizerBuilderSetupPanel({
       <div className="grid shrink-0 gap-3 xl:grid-cols-[minmax(360px,0.84fr)_minmax(0,1.16fr)]">
         <section className={cn(sectionClass, 'space-y-3')}>
           <div className="space-y-2">
-            <label className={fieldLabelClass}>Strategy</label>
+            <label className={fieldLabelClass}>Script</label>
             <button
               type="button"
               onClick={() => setShowStrategyModal(true)}
               className="flex h-11 w-full items-center justify-between gap-4 rounded-[14px] border border-border/75 bg-[hsl(var(--surface-soft)/0.14)] px-4 text-left transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.22)]"
             >
               <div className="min-w-0 truncate text-sm font-semibold text-foreground">
-                {selectedStrategy?.name ?? 'Select strategy'}
+                {selectedStrategy?.name ?? 'Select script'}
               </div>
               <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
             </button>
@@ -566,7 +566,7 @@ export default function GridOptimizerBuilderSetupPanel({
         </section>
       ) : null}
 
-      <StrategySearchModal
+          <ScriptSearchModal
         open={showStrategyModal}
         strategies={strategies}
         activeStrategyId={selectedStrategyId}

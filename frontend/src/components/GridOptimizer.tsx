@@ -380,7 +380,7 @@ export default function GridOptimizer({
 
         if (!matchingStrategy) {
           throw new Error(
-            'Could not match this run to a saved strategy. Keep the original strategy saved before repeating it.'
+            'Could not match this run to a saved script. Keep the original script saved before repeating it.'
           )
         }
 

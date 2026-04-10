@@ -14,7 +14,7 @@ import {
   timestampToLocalInputValue,
 } from '../lib/pineInputs'
 import { loadScript, loadScripts, peekCachedScripts } from '../lib/strategyCatalog'
-import StrategySearchModal from './StrategySearchModal'
+import ScriptSearchModal from './StrategySearchModal'
 import SymbolSearchModal from './SymbolSearchModal'
 import Button from './ui/Button'
 import ColorInput from './ui/ColorInput'
@@ -254,7 +254,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load strategy inputs')
+          setError(err instanceof Error ? err.message : 'Failed to load script inputs')
         }
       } finally {
         if (!cancelled) {
@@ -319,7 +319,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
             <div className="space-y-4">
               <Panel>
                 <PanelHeader className="px-4 py-3">
-                  <PanelTitle className="text-sm">Strategy source</PanelTitle>
+                  <PanelTitle className="text-sm">Script source</PanelTitle>
                 </PanelHeader>
                 <PanelContent className="px-4 py-4">
                   <button
@@ -329,10 +329,10 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-foreground">
-                        {selectedStrategy?.name ?? 'Select strategy'}
+                        {selectedStrategy?.name ?? 'Select script'}
                       </div>
                       <div className="mt-1 truncate text-xs text-muted-foreground">
-                        {selectedStrategy ? 'Saved strategy' : 'Choose the strategy that drives this bot'}
+                        {selectedStrategy ? 'Saved script' : 'Choose the script that drives this bot'}
                       </div>
                     </div>
                     <ChevronRight size={15} className="text-muted-foreground transition group-hover:text-foreground" />
@@ -343,7 +343,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
               <Panel className="min-h-0">
                 <PanelHeader className="px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <PanelTitle className="text-sm">Strategy Inputs</PanelTitle>
+                    <PanelTitle className="text-sm">Script Inputs</PanelTitle>
                     {isLoadingInputs ? (
                       <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                         <Loader2 size={13} className="animate-spin" />
@@ -361,7 +361,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                     <div className="rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-10 text-center">
                       <div className="text-sm font-medium text-foreground">No editable inputs</div>
                       <div className="mt-1 text-xs text-muted-foreground">
-                        This strategy does not expose configurable trader-facing inputs.
+                        This script does not expose configurable trader-facing inputs.
                       </div>
                     </div>
                   ) : (
@@ -697,7 +697,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         </div>
       </div>
 
-      <StrategySearchModal
+      <ScriptSearchModal
         open={showStrategyModal}
         strategies={strategies}
         activeStrategyId={strategyId}
@@ -706,7 +706,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
           setShowStrategyModal(false)
         }}
         onClose={() => setShowStrategyModal(false)}
-        title="Strategy source"
+        title="Script source"
       />
 
       <SymbolSearchModal

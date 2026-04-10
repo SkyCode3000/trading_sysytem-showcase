@@ -27,7 +27,7 @@ export default function GlobalStatusBar() {
       <div className="shell-panel-soft flex flex-wrap items-center gap-2 rounded-[18px] px-4 py-3 text-xs text-muted-foreground">
         <span className="surface-chip">
           <Workflow size={12} />
-          <strong>{currentStrategy?.name ?? 'Unsaved strategy'}</strong>
+          <strong>{currentStrategy?.name ?? 'Unsaved script'}</strong>
         </span>
         <span className="surface-chip">
           <Radio size={12} />

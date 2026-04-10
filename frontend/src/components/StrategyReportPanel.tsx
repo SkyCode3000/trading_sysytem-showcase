@@ -243,7 +243,7 @@ export default function StrategyReportPanel() {
   )
 
   const rangeLabel = useMemo(() => formatRangeLabel(report.range), [report.range])
-  const strategyName = currentStrategy?.name || 'Strategy Report'
+  const strategyName = currentStrategy?.name || 'Script Report'
   const runStatusText = useMemo(() => {
     if (!isLoading) return null
     const elapsedSec =
@@ -744,7 +744,7 @@ export default function StrategyReportPanel() {
       {!report.hasData ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div className="rounded-[18px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
-            <div className="text-lg font-semibold text-foreground">Strategy report is empty</div>
+              <div className="text-lg font-semibold text-foreground">Script report is empty</div>
           </div>
         </div>
       ) : subTab === 'metrics' ? (

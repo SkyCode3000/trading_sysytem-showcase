@@ -332,7 +332,7 @@ export default function EditorWorkspace() {
         <ResizeHandle direction="row" onMouseDown={() => startDrag('bottom')} />
 
         <div style={{ height: bottomHeight }} className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
-          <Suspense fallback={<PanelFallback label="Strategy Report" />}>
+        <Suspense fallback={<PanelFallback label="Script Report" />}>
             <StrategyReportPanel />
           </Suspense>
         </div>

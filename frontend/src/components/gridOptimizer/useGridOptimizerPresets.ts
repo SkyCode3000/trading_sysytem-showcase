@@ -171,7 +171,7 @@ export default function useGridOptimizerPresets({
         return
       }
       if (inputSchema.length === 0) {
-        setPresetError('Load strategy inputs before saving a grid')
+      setPresetError('Load script inputs before saving a grid')
         return
       }
       const nextName = presetName.trim() || nextPresetName

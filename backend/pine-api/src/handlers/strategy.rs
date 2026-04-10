@@ -1,4 +1,4 @@
-//! Strategy CRUD endpoints
+//! Saved script CRUD and compile endpoints
 
 use axum::{
     body::Body,
@@ -453,7 +453,7 @@ fn build_initial_compile_status(strategy: &StrategyWithCode) -> StrategyCompileS
         "queued",
         "queued",
         Some(0.02),
-        Some("Queued background compilation for the saved strategy.".to_string()),
+        Some("Queued background compilation for the saved script.".to_string()),
     );
     initial.artifacts = load_compile_status_from_disk(strategy.strategy.id, strategy.version)
         .map(|status| status.artifacts)
@@ -776,7 +776,7 @@ fn spawn_strategy_compile_task(
         status.stage = "checking_cuda_support".to_string();
         status.progress = Some(0.52);
         status.message =
-            Some("Preparing exact and fast CUDA kernel export for the saved strategy.".to_string());
+            Some("Preparing exact and fast CUDA kernel export for the saved script.".to_string());
         status.updated_at = Utc::now().timestamp_millis();
         if !publish_compile_status(&state_for_task, owner_id, strategy_id, status.clone()).await {
             return;

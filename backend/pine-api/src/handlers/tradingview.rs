@@ -1550,7 +1550,10 @@ async fn perform_tradingview_import(
             external_id,
             detail_url: detail_url.clone(),
             chart_url,
-            preview_image_url: preview_source_url.as_deref().map(build_preview_proxy_url),
+            // Persist the raw TradingView asset URL so imports stay portable across
+            // main API and standalone collector processes. Each API wraps it into
+            // the local preview proxy when serializing responses.
+            preview_image_url: preview_source_url.clone(),
             script_id_part: Some(script_id_part),
             version_maj: Some(version_maj),
             script_type: script

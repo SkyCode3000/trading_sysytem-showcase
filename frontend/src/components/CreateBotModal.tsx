@@ -107,7 +107,7 @@ export default function CreateBotModal({
           <div className="space-y-4">
             <Panel>
               <PanelHeader>
-                <PanelTitle>Strategy</PanelTitle>
+                <PanelTitle>Script</PanelTitle>
               </PanelHeader>
               <PanelContent>
                 <Select
@@ -197,7 +197,7 @@ export default function CreateBotModal({
 
             <Panel className="rounded-[16px]">
               <PanelHeader>
-                <PanelTitle>Strategy Inputs</PanelTitle>
+                <PanelTitle>Script Inputs</PanelTitle>
                 {isLoadingInputs ? (
                   <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 size={14} className="animate-spin" />

@@ -238,7 +238,7 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/v1/bots/:id/fills", get(handlers::list_bot_fills))
         .route("/v1/bots/:id/positions/close", post(handlers::close_bot_position))
-        // Strategy CRUD
+        // Saved script CRUD
         .route("/v1/strategies", get(handlers::list_strategies))
         .route("/v1/strategies", post(handlers::save_strategy))
         .route("/v1/strategies/:id", get(handlers::get_strategy))
