@@ -52,6 +52,36 @@ struct TradingViewCaptureBar {
     v: Option<f64>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TradingViewRunReportCapture {
+    screenshot_meta: Option<TradingViewScreenshotMeta>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct TradingViewScreenshotMeta {
+    width: Option<u32>,
+    height: Option<u32>,
+    left_axis_width: Option<u32>,
+    right_axis_width: Option<u32>,
+    time_axis_height: Option<u32>,
+    main_pane_height: Option<u32>,
+    indicator_pane_height: Option<u32>,
+    visible_bar_range: Option<TradingViewVisibleBarRange>,
+    bar_spacing: Option<f64>,
+    right_offset: Option<f64>,
+    first_loaded_bar_index: Option<i64>,
+    last_loaded_bar_index: Option<i64>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct TradingViewVisibleBarRange {
+    first_bar: f64,
+    last_bar: f64,
+}
+
 struct LocalCompareArtifacts {
     report_path: PathBuf,
     screenshot_path: PathBuf,
@@ -498,6 +528,7 @@ async fn run_tradingview_strategy_capture(
                     &state,
                     &strategy_code,
                     &script_path,
+                    &predicted_report,
                     &symbol,
                     &timeframe,
                     &predicted_bars,
@@ -778,10 +809,23 @@ fn read_png_dimensions(path: &Path) -> Result<(u32, u32), String> {
     Ok((width, height))
 }
 
+async fn load_tv_screenshot_meta(path: &Path) -> Result<Option<TradingViewScreenshotMeta>, String> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let raw = tokio::fs::read_to_string(path)
+        .await
+        .map_err(|error| format!("Failed to read TradingView run report: {error}"))?;
+    let report: TradingViewRunReportCapture = serde_json::from_str(&raw)
+        .map_err(|error| format!("Failed to parse TradingView run report: {error}"))?;
+    Ok(report.screenshot_meta)
+}
+
 async fn capture_local_compare_artifacts(
     state: &AppState,
     strategy_code: &str,
     script_path: &Path,
+    report_path: &Path,
     symbol: &str,
     timeframe: &str,
     tv_bars_path: &Path,
@@ -846,7 +890,55 @@ async fn capture_local_compare_artifacts(
         .await
         .map_err(|error| format!("Failed to save local compare report: {error}"))?;
 
-    let (width, height) = read_png_dimensions(golden_screenshot_path).unwrap_or((1600, 900));
+    let screenshot_meta = load_tv_screenshot_meta(report_path).await?;
+    let (fallback_width, fallback_height) =
+        read_png_dimensions(golden_screenshot_path).unwrap_or((1600, 900));
+    let width = screenshot_meta
+        .as_ref()
+        .and_then(|meta| meta.width)
+        .unwrap_or(fallback_width);
+    let height = screenshot_meta
+        .as_ref()
+        .and_then(|meta| meta.height)
+        .unwrap_or(fallback_height);
+    let price_scale_width = screenshot_meta
+        .as_ref()
+        .and_then(|meta| meta.right_axis_width);
+    let pane_proportions = screenshot_meta.as_ref().and_then(|meta| {
+        match (meta.main_pane_height, meta.indicator_pane_height) {
+            (Some(main), Some(indicator)) if main > 0 && indicator > 0 => Some(json!({
+                "main": main,
+                "indicator": indicator,
+            })),
+            _ => None,
+        }
+    });
+    let view_range = screenshot_meta.as_ref().and_then(|meta| {
+        let first_loaded = meta.first_loaded_bar_index?;
+        let visible = meta.visible_bar_range.as_ref()?;
+        let local_first = visible.first_bar - first_loaded as f64;
+        let local_last = visible.last_bar - first_loaded as f64;
+        if !local_first.is_finite() || !local_last.is_finite() || local_last <= local_first {
+            return None;
+        }
+        let last_index = bars.len().saturating_sub(1);
+        let from_index = local_first.max(0.0);
+        let to_index = local_last.max(from_index);
+        let from_time = bars
+            .get(from_index.floor().clamp(0.0, last_index as f64) as usize)
+            .map(|bar| bar.time)?;
+        let to_time = bars
+            .get(to_index.floor().clamp(0.0, last_index as f64) as usize)
+            .map(|bar| bar.time)
+            .or_else(|| bars.last().map(|bar| bar.time))?;
+        Some(json!({
+            "from": from_time,
+            "to": to_time,
+            "fromIndex": from_index,
+            "toIndex": to_index,
+            "barSpacing": meta.bar_spacing,
+        }))
+    });
     let render_request = RenderChartRequest {
         payload: json!({
             "bars": bars,
@@ -854,8 +946,11 @@ async fn capture_local_compare_artifacts(
             "scriptMetadata": script_metadata,
             "symbol": symbol,
             "timeframe": timeframe,
+            "viewRange": view_range,
             "showVolume": false,
-            "hideLabels": true,
+            "hideLabels": false,
+            "priceScaleWidth": price_scale_width,
+            "paneProportions": pane_proportions,
         }),
         width: Some(width),
         height: Some(height),

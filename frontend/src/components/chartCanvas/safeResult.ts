@@ -50,5 +50,29 @@ const DEFAULT_SAFE_RESULT: SafeResult = {
   linefills: [],
 }
 
-export const buildSafeResult = (result: BacktestResult | null): SafeResult =>
-  result ?? DEFAULT_SAFE_RESULT
+const arrayOr = <T>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : [])
+
+const recordOr = <T>(value: Record<string, T> | null | undefined): Record<string, T> =>
+  value && typeof value === 'object' ? value : {}
+
+export const buildSafeResult = (result: BacktestResult | null): SafeResult => {
+  if (!result) return DEFAULT_SAFE_RESULT
+  return {
+    trades: arrayOr(result.trades),
+    plots: recordOr(result.plots),
+    plotColors: recordOr(result.plotColors),
+    plotDefinitions: arrayOr(result.plotDefinitions),
+    hlines: arrayOr(result.hlines),
+    fills: arrayOr(result.fills),
+    bgcolors: arrayOr(result.bgcolors),
+    barcolors: arrayOr(result.barcolors),
+    plotCandles: arrayOr(result.plotCandles),
+    plotBars: arrayOr(result.plotBars),
+    lines: arrayOr(result.lines),
+    labels: arrayOr(result.labels),
+    boxes: arrayOr(result.boxes),
+    tables: arrayOr(result.tables),
+    polylines: arrayOr(result.polylines),
+    linefills: arrayOr(result.linefills),
+  }
+}
