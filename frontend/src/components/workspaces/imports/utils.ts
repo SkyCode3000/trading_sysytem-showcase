@@ -31,7 +31,15 @@ export type VisibleCorpusRow =
   | { kind: 'imported'; key: string; sortTime: number; item: TradingViewImportedStrategy }
   | { kind: 'ignored'; key: string; sortTime: number; item: TradingViewIgnoredAttempt }
 
-export const IMPORT_ROW_HEIGHT = 104
+export type PipelineStepTone = 'pass' | 'fail' | 'pending' | 'not_run' | 'warn'
+
+export type PipelineStepSummary = {
+  tone: PipelineStepTone
+  label: string
+  detail?: string | null
+}
+
+export const IMPORT_ROW_HEIGHT = 80
 export const VIRTUAL_OVERSCAN = 8
 
 export const formatCount = (value?: number | null) => {
@@ -162,17 +170,21 @@ export const getDebugFocusMatch = (
 ) => {
   const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
   const perfStatus = normalizeDebugCheckStatus(item.performance_status)
-  const cpuGpuStatus = normalizeDebugCheckStatus(item.cpu_gpu_parity_status)
+  const cpuGpuExactStatus = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
+  const cpuGpuFastStatus = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
 
   if (filter === 'all') return true
   if (filter === 'tv-gap') return tvStatus !== 'pass'
   if (filter === 'perf-gap') return perfStatus !== 'pass'
-  if (filter === 'cpu-gpu-gap') return cpuGpuStatus !== 'pass'
+  if (filter === 'cpu-gpu-gap') {
+    return cpuGpuExactStatus !== 'pass' || (cpuGpuFastStatus !== 'pass' && cpuGpuFastStatus !== 'not_run')
+  }
   return (
     !item.engine_debug_required &&
     tvStatus === 'pass' &&
     (perfStatus === 'pass' || perfStatus === 'not_run') &&
-    (cpuGpuStatus === 'pass' || cpuGpuStatus === 'not_run')
+    (cpuGpuExactStatus === 'pass' || cpuGpuExactStatus === 'not_run') &&
+    (cpuGpuFastStatus === 'pass' || cpuGpuFastStatus === 'not_run')
   )
 }
 
@@ -191,6 +203,194 @@ export const formatRuntimeMs = (value?: number | null) => {
   if (value >= 1000) return `${(value / 1000).toFixed(2)}s`
   return `${value.toFixed(value >= 100 ? 0 : 1)}ms`
 }
+
+const compileStageRank = (value?: string | null) => {
+  const stage = value?.trim().toLowerCase()
+  switch (stage) {
+    case 'compiling_ir':
+      return 1
+    case 'persisting_ir':
+      return 2
+    case 'checking_cuda_support':
+      return 3
+    case 'native_codegen':
+      return 4
+    case 'finalizing_artifacts':
+      return 5
+    case 'completed':
+      return 6
+    case 'queued':
+    case 'pending_verification':
+    case 'idle':
+    default:
+      return 0
+  }
+}
+
+const pipelineToneLabel = (tone: PipelineStepTone) => {
+  switch (tone) {
+    case 'pass':
+      return 'pass'
+    case 'fail':
+      return 'fail'
+    case 'pending':
+      return 'pending'
+    case 'warn':
+      return 'warn'
+    default:
+      return 'not run'
+  }
+}
+
+const buildPipelineStep = (
+  tone: PipelineStepTone,
+  detail?: string | null,
+): PipelineStepSummary => ({
+  tone,
+  label: pipelineToneLabel(tone),
+  detail: detail ?? null,
+})
+
+const extractKernelOutcome = (
+  item: TradingViewImportedStrategy,
+  kernel: 'exact' | 'fast',
+): string | null => {
+  const combined = normalizeProviderMessage(
+    item.engine_last_error ?? item.engine_last_message ?? '',
+  )
+  const match = combined.match(new RegExp(`${kernel}:\\s*([^|]+?)(?:\\s*\\||$)`, 'i'))
+  return match?.[1]?.trim() ?? null
+}
+
+const isKernelReady = (value?: string | null) => /^ready\b/i.test(value?.trim() ?? '')
+
+export const getPipelineSteps = (item: TradingViewImportedStrategy) => {
+  const status = item.engine_last_status?.trim().toLowerCase() ?? ''
+  const stage = item.engine_last_stage?.trim().toLowerCase() ?? ''
+  const stageRank = compileStageRank(stage)
+  const detail = normalizeProviderMessage(
+    item.engine_last_error ?? item.engine_last_message ?? '',
+  )
+  const exactOutcome = extractKernelOutcome(item, 'exact')
+  const fastOutcome = extractKernelOutcome(item, 'fast')
+  const queuedOrPending =
+    !status || status === 'queued' || status === 'pending' || stage === 'pending_verification'
+  const running = status === 'running'
+  const failed = status === 'failed'
+  const completed = status === 'completed'
+
+  const parser = (() => {
+    if (queuedOrPending) return buildPipelineStep(stage === 'pending_verification' ? 'not_run' : 'pending')
+    if (running) {
+      if (stageRank >= 2) return buildPipelineStep('pass')
+      return buildPipelineStep('pending')
+    }
+    if (failed) {
+      if (stageRank <= 1 || /lexer error|parse error|unexpected token|unexpected character|expected /i.test(detail)) {
+        return buildPipelineStep('fail', detail)
+      }
+      return buildPipelineStep('pass')
+    }
+    if (completed || stageRank >= 2) return buildPipelineStep('pass')
+    return buildPipelineStep('not_run')
+  })()
+
+  const ir = (() => {
+    if (queuedOrPending) return buildPipelineStep('not_run')
+    if (running) {
+      if (stageRank >= 3) return buildPipelineStep('pass')
+      if (stage === 'persisting_ir') return buildPipelineStep('pending')
+      return buildPipelineStep('not_run')
+    }
+    if (failed) {
+      if (stage === 'persisting_ir') return buildPipelineStep('fail', detail)
+      if (stageRank >= 3) return buildPipelineStep('pass')
+      return buildPipelineStep('not_run')
+    }
+    if (completed || stageRank >= 3) return buildPipelineStep('pass')
+    return buildPipelineStep('not_run')
+  })()
+
+  const exact = (() => {
+    if (exactOutcome) {
+      return isKernelReady(exactOutcome)
+        ? buildPipelineStep('pass', exactOutcome)
+        : buildPipelineStep('fail', exactOutcome)
+    }
+    if (queuedOrPending) return buildPipelineStep('not_run')
+    if (running && stageRank >= 3) return buildPipelineStep('pending')
+    if (failed && stageRank >= 4) return buildPipelineStep('fail', detail || 'native codegen failed')
+    if (failed) return buildPipelineStep('not_run')
+    if (completed && !item.engine_debug_required) return buildPipelineStep('pass')
+    return buildPipelineStep('not_run')
+  })()
+
+  const fast = (() => {
+    if (fastOutcome) {
+      return isKernelReady(fastOutcome)
+        ? buildPipelineStep('pass', fastOutcome)
+        : buildPipelineStep('fail', fastOutcome)
+    }
+    if (queuedOrPending) return buildPipelineStep('not_run')
+    if (running && stageRank >= 3) return buildPipelineStep('pending')
+    if (failed && stageRank >= 4) return buildPipelineStep('fail', detail || 'native codegen failed')
+    if (failed) return buildPipelineStep('not_run')
+    if (completed && !item.engine_debug_required) return buildPipelineStep('pass')
+    return buildPipelineStep('not_run')
+  })()
+
+  return { parser, ir, exact, fast }
+}
+
+export const getPipelineToneClassName = (tone: PipelineStepTone) => {
+  switch (tone) {
+    case 'pass':
+      return 'border-[hsl(var(--tv-green)/0.24)] bg-[hsl(var(--tv-green)/0.12)] text-[hsl(var(--tv-green))]'
+    case 'fail':
+      return 'border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] text-destructive'
+    case 'pending':
+      return 'border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]'
+    case 'warn':
+      return 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.1)] text-[hsl(var(--primary))]'
+    default:
+      return 'border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground'
+  }
+}
+
+export const getImportedDebugNote = (item: TradingViewImportedStrategy) =>
+  normalizeProviderMessage(
+    item.engine_last_error ??
+      item.engine_last_message ??
+      item.cpu_gpu_fast_parity_message ??
+      item.cpu_gpu_exact_parity_message ??
+      item.cpu_gpu_parity_message ??
+      item.tv_parity_message ??
+      item.performance_message ??
+      item.description ??
+      'No debug notes yet.',
+  )
+
+export const getGoldenCpuParityStatus = (item: TradingViewImportedStrategy) =>
+  item.tv_parity_status
+
+export const getGoldenCpuParityDetail = (item: TradingViewImportedStrategy) =>
+  item.tv_parity_message ?? item.tv_parity_summary ?? item.tv_parity_target ?? null
+
+export const getCpuGpuExactParityStatus = (item: TradingViewImportedStrategy) =>
+  item.cpu_gpu_exact_parity_status ?? item.cpu_gpu_parity_status
+
+export const getCpuGpuExactParityDetail = (item: TradingViewImportedStrategy) =>
+  item.cpu_gpu_exact_parity_message ??
+  item.cpu_gpu_exact_parity_summary ??
+  item.cpu_gpu_parity_message ??
+  item.cpu_gpu_parity_summary ??
+  null
+
+export const getCpuGpuFastParityStatus = (item: TradingViewImportedStrategy) =>
+  item.cpu_gpu_fast_parity_status
+
+export const getCpuGpuFastParityDetail = (item: TradingViewImportedStrategy) =>
+  item.cpu_gpu_fast_parity_message ?? item.cpu_gpu_fast_parity_summary ?? null
 
 export const statusBadge = (item: TradingViewImportedStrategy) => {
   if (item.engine_debug_required) {

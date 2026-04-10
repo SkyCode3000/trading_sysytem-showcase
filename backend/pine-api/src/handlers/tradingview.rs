@@ -775,6 +775,16 @@ pub struct TradingViewImportedStrategy {
     pub cpu_gpu_parity_message: Option<String>,
     pub cpu_gpu_parity_checked_at: Option<i64>,
     pub cpu_gpu_parity_metrics: Option<Value>,
+    pub cpu_gpu_exact_parity_status: Option<String>,
+    pub cpu_gpu_exact_parity_summary: Option<String>,
+    pub cpu_gpu_exact_parity_message: Option<String>,
+    pub cpu_gpu_exact_parity_checked_at: Option<i64>,
+    pub cpu_gpu_exact_parity_metrics: Option<Value>,
+    pub cpu_gpu_fast_parity_status: Option<String>,
+    pub cpu_gpu_fast_parity_summary: Option<String>,
+    pub cpu_gpu_fast_parity_message: Option<String>,
+    pub cpu_gpu_fast_parity_checked_at: Option<i64>,
+    pub cpu_gpu_fast_parity_metrics: Option<Value>,
     pub performance_status: Option<String>,
     pub performance_summary: Option<String>,
     pub performance_message: Option<String>,
@@ -2748,6 +2758,20 @@ fn imported_strategy_from_summary(
             .cpu_gpu_parity_checked_at
             .map(|value| value.timestamp_millis()),
         cpu_gpu_parity_metrics: summary.cpu_gpu_parity_metrics,
+        cpu_gpu_exact_parity_status: summary.cpu_gpu_exact_parity_status,
+        cpu_gpu_exact_parity_summary: summary.cpu_gpu_exact_parity_summary,
+        cpu_gpu_exact_parity_message: summary.cpu_gpu_exact_parity_message,
+        cpu_gpu_exact_parity_checked_at: summary
+            .cpu_gpu_exact_parity_checked_at
+            .map(|value| value.timestamp_millis()),
+        cpu_gpu_exact_parity_metrics: summary.cpu_gpu_exact_parity_metrics,
+        cpu_gpu_fast_parity_status: summary.cpu_gpu_fast_parity_status,
+        cpu_gpu_fast_parity_summary: summary.cpu_gpu_fast_parity_summary,
+        cpu_gpu_fast_parity_message: summary.cpu_gpu_fast_parity_message,
+        cpu_gpu_fast_parity_checked_at: summary
+            .cpu_gpu_fast_parity_checked_at
+            .map(|value| value.timestamp_millis()),
+        cpu_gpu_fast_parity_metrics: summary.cpu_gpu_fast_parity_metrics,
         performance_status: summary.performance_status,
         performance_summary: summary.performance_summary,
         performance_message: summary.performance_message,

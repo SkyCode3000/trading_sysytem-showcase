@@ -68,6 +68,7 @@ struct TradingViewScreenshotMeta {
     time_axis_height: Option<u32>,
     main_pane_height: Option<u32>,
     indicator_pane_height: Option<u32>,
+    mask_rects: Option<Vec<TradingViewMaskRect>>,
     visible_bar_range: Option<TradingViewVisibleBarRange>,
     bar_spacing: Option<f64>,
     right_offset: Option<f64>,
@@ -80,6 +81,15 @@ struct TradingViewScreenshotMeta {
 struct TradingViewVisibleBarRange {
     first_bar: f64,
     last_bar: f64,
+}
+
+#[derive(Debug, Deserialize, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TradingViewMaskRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
 }
 
 struct LocalCompareArtifacts {
@@ -890,7 +900,7 @@ async fn capture_local_compare_artifacts(
         .await
         .map_err(|error| format!("Failed to save local compare report: {error}"))?;
 
-    let screenshot_meta = load_tv_screenshot_meta(report_path).await?;
+    let screenshot_meta = load_tv_screenshot_meta(&report_path).await?;
     let (fallback_width, fallback_height) =
         read_png_dimensions(golden_screenshot_path).unwrap_or((1600, 900));
     let width = screenshot_meta
@@ -901,9 +911,9 @@ async fn capture_local_compare_artifacts(
         .as_ref()
         .and_then(|meta| meta.height)
         .unwrap_or(fallback_height);
-    let price_scale_width = screenshot_meta
+    let mask_rects = screenshot_meta
         .as_ref()
-        .and_then(|meta| meta.right_axis_width);
+        .and_then(|meta| meta.mask_rects.clone());
     let pane_proportions = screenshot_meta.as_ref().and_then(|meta| {
         match (meta.main_pane_height, meta.indicator_pane_height) {
             (Some(main), Some(indicator)) if main > 0 && indicator > 0 => Some(json!({
@@ -948,8 +958,20 @@ async fn capture_local_compare_artifacts(
             "timeframe": timeframe,
             "viewRange": view_range,
             "showVolume": false,
-            "hideLabels": false,
-            "priceScaleWidth": price_scale_width,
+            "maskRects": mask_rects,
+            "styleSettings": {
+                "showLines": true,
+                "showTrades": false,
+                "showSignalLabels": true,
+                "showBoxes": true,
+                "showTables": true,
+                "showQuantity": false,
+                "precision": "Default",
+                "labelsOnPriceScale": false,
+                "valuesInStatusLine": false,
+                "inputsInStatusLine": false,
+            },
+            "hideLabels": true,
             "paneProportions": pane_proportions,
         }),
         width: Some(width),

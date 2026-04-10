@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { TV_THEME } from '../chart/theme'
-import type { BacktestResult, OhlcvBar } from '../store/appStore'
+import type { BacktestResult, OhlcvBar, StyleSettings } from '../store/appStore'
 import type { BacktestResponse, ScriptMetadata } from '../lib/api'
 import { mapReportBacktestResponse } from '../lib/reportBacktest'
 
@@ -23,6 +23,7 @@ type RenderInputBar =
     }
 
 export type ChartRenderPayload = {
+  maskRects?: Array<{ x: number; y: number; width: number; height: number }> | null
   bars: RenderInputBar[]
   result: BacktestResult | BacktestResponse | null
   scriptMetadata: ScriptMetadata | null
@@ -43,6 +44,7 @@ export type ChartRenderPayload = {
   barIndexOffset?: number
   showVolume?: boolean
   paneProportions?: { main: number; indicator: number }
+  styleSettings?: StyleSettings | null
   hideLabels?: boolean
   hideGrid?: boolean
   gridLineTimes?: number[]
@@ -147,29 +149,46 @@ export default function RenderApp() {
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
       <Suspense fallback={null}>
-        <ChartCanvas
-          bars={normalizedBars}
-          result={normalizedResult}
-          scriptMetadata={payload.scriptMetadata}
-          contextKey={contextKey}
-          timeframe={payload.timeframe}
-          viewRange={payload.viewRange}
-          priceRanges={payload.priceRanges}
-          priceScaleMargins={payload.priceScaleMargins}
-          indicatorScaleMargins={payload.indicatorScaleMargins}
-          barIndexOffset={payload.barIndexOffset}
-          showVolume={payload.showVolume ?? false}
-          paneProportions={payload.paneProportions}
-          hideLabels={payload.hideLabels ?? true}
-          hideGrid={payload.hideGrid ?? false}
-          gridLineTimes={payload.gridLineTimes}
-          priceScaleWidth={payload.priceScaleWidth}
-          priceTicks={payload.priceTicks}
-          indicatorPriceTicks={payload.indicatorPriceTicks}
-          onReady={() => {
-            window.__PINE_RENDER_READY__ = true
-          }}
-        />
+        <div style={{ position: 'relative', inset: 0, width: '100%', height: '100%' }}>
+          <ChartCanvas
+            bars={normalizedBars}
+            result={normalizedResult}
+            scriptMetadata={payload.scriptMetadata}
+            contextKey={contextKey}
+            timeframe={payload.timeframe}
+            viewRange={payload.viewRange}
+            priceRanges={payload.priceRanges}
+            priceScaleMargins={payload.priceScaleMargins}
+            indicatorScaleMargins={payload.indicatorScaleMargins}
+            barIndexOffset={payload.barIndexOffset}
+            showVolume={payload.showVolume ?? false}
+            paneProportions={payload.paneProportions}
+            styleSettings={payload.styleSettings ?? null}
+            hideLabels={payload.hideLabels ?? true}
+            hideGrid={payload.hideGrid ?? false}
+            gridLineTimes={payload.gridLineTimes}
+            priceScaleWidth={payload.priceScaleWidth}
+            priceTicks={payload.priceTicks}
+            indicatorPriceTicks={payload.indicatorPriceTicks}
+            onReady={() => {
+              window.__PINE_RENDER_READY__ = true
+            }}
+          />
+          {(payload.maskRects ?? []).map((rect, index) => (
+            <div
+              key={`mask-${index}`}
+              style={{
+                position: 'absolute',
+                left: `${rect.x}px`,
+                top: `${rect.y}px`,
+                width: `${rect.width}px`,
+                height: `${rect.height}px`,
+                background: TV_THEME.background,
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
+        </div>
       </Suspense>
     </div>
   )

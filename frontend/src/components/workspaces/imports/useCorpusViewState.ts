@@ -5,6 +5,8 @@ import {
   VIRTUAL_OVERSCAN,
   compareIgnoredAttempts,
   compareImports,
+  getCpuGpuExactParityStatus,
+  getCpuGpuFastParityStatus,
   getDebugFocusMatch,
   getHealthFilterMatch,
   isHealthy,
@@ -62,6 +64,10 @@ export function useCorpusViewState({
         item.performance_message ?? '',
         item.cpu_gpu_parity_summary ?? '',
         item.cpu_gpu_parity_message ?? '',
+        item.cpu_gpu_exact_parity_summary ?? '',
+        item.cpu_gpu_exact_parity_message ?? '',
+        item.cpu_gpu_fast_parity_summary ?? '',
+        item.cpu_gpu_fast_parity_message ?? '',
         item.strategy_kind,
       ]
         .join(' ')
@@ -129,6 +135,10 @@ export function useCorpusViewState({
           item.performance_message ?? '',
           item.cpu_gpu_parity_summary ?? '',
           item.cpu_gpu_parity_message ?? '',
+          item.cpu_gpu_exact_parity_summary ?? '',
+          item.cpu_gpu_exact_parity_message ?? '',
+          item.cpu_gpu_fast_parity_summary ?? '',
+          item.cpu_gpu_fast_parity_message ?? '',
           item.strategy_kind,
         ]
           .join(' ')
@@ -166,16 +176,22 @@ export function useCorpusViewState({
     const pending = imports.filter((item) => isPending(item)).length
     const tvGap = imports.filter((item) => normalizeDebugCheckStatus(item.tv_parity_status) !== 'pass').length
     const perfGap = imports.filter((item) => normalizeDebugCheckStatus(item.performance_status) !== 'pass').length
-    const cpuGpuGap = imports.filter((item) => normalizeDebugCheckStatus(item.cpu_gpu_parity_status) !== 'pass').length
+    const cpuGpuGap = imports.filter((item) => {
+      const exact = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
+      const fast = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
+      return exact !== 'pass' || (fast !== 'pass' && fast !== 'not_run')
+    }).length
     const ready = imports.filter((item) => {
       const tvStatus = normalizeDebugCheckStatus(item.tv_parity_status)
       const perfStatus = normalizeDebugCheckStatus(item.performance_status)
-      const cpuGpuStatus = normalizeDebugCheckStatus(item.cpu_gpu_parity_status)
+      const cpuGpuExactStatus = normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item))
+      const cpuGpuFastStatus = normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item))
       return (
         !item.engine_debug_required &&
         tvStatus === 'pass' &&
         (perfStatus === 'pass' || perfStatus === 'not_run') &&
-        (cpuGpuStatus === 'pass' || cpuGpuStatus === 'not_run')
+        (cpuGpuExactStatus === 'pass' || cpuGpuExactStatus === 'not_run') &&
+        (cpuGpuFastStatus === 'pass' || cpuGpuFastStatus === 'not_run')
       )
     }).length
     const progress = total > 0 ? Math.round((correct / total) * 100) : 0

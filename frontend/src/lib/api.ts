@@ -1048,6 +1048,16 @@ export interface TradingViewImportedStrategy {
   cpu_gpu_parity_message?: string | null
   cpu_gpu_parity_checked_at?: number | null
   cpu_gpu_parity_metrics?: Record<string, unknown> | null
+  cpu_gpu_exact_parity_status?: string | null
+  cpu_gpu_exact_parity_summary?: string | null
+  cpu_gpu_exact_parity_message?: string | null
+  cpu_gpu_exact_parity_checked_at?: number | null
+  cpu_gpu_exact_parity_metrics?: Record<string, unknown> | null
+  cpu_gpu_fast_parity_status?: string | null
+  cpu_gpu_fast_parity_summary?: string | null
+  cpu_gpu_fast_parity_message?: string | null
+  cpu_gpu_fast_parity_checked_at?: number | null
+  cpu_gpu_fast_parity_metrics?: Record<string, unknown> | null
   performance_status?: string | null
   performance_summary?: string | null
   performance_message?: string | null
