@@ -997,7 +997,4 @@ volume = EXCLUDED.volume",
         builder.build().execute(pool).await?;
         Ok(())
     }
-
-    /// Get available symbols
-    #[tracing::instrument(skip(self))]
 }

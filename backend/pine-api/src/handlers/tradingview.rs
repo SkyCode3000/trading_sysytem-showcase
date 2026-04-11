@@ -723,7 +723,6 @@ fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingV
     config
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::collector_query_terms;

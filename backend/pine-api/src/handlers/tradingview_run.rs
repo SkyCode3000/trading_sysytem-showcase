@@ -643,7 +643,6 @@ async fn run_tradingview_strategy_capture(
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

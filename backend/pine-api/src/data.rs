@@ -18,13 +18,13 @@ use tracing::warn;
 use crate::cache::CacheStore;
 use crate::config::{CacheConfig, DataConfig};
 
-mod external_series;
 mod external_requests;
+mod external_series;
 mod file_cache;
 mod ohlcv;
 mod support;
-mod symbols;
 mod symbol_metadata;
+mod symbols;
 mod ticks;
 mod timeframe;
 mod types;
@@ -243,8 +243,6 @@ impl DataProvider {
             last_error.unwrap_or_else(|| "Request failed".to_string()),
         ))
     }
-
-
 }
 
 impl Default for DataProvider {

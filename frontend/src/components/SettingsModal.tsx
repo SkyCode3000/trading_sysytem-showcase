@@ -3,172 +3,37 @@ import {
   ChevronRight,
   Key,
   Loader2,
-  Palette,
   Send,
   ShieldCheck,
-  User,
   X,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import type { TelegramSettingsResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { THEMES } from '../lib/themes'
 import { useAuthStore } from '../store/authStore'
 import { useThemeStore } from '../store/themeStore'
+import {
+  Field,
+  SectionTitle,
+  SettingsActionBar,
+  SettingsCard,
+  SettingsHero,
+  StatusPill,
+} from './settings/SettingsModalLayout'
+import {
+  DEFAULT_MODEL_ID,
+  TABS,
+  formatPrice,
+  type OrModel,
+  type SettingsTab,
+} from './settings/settingsModalConfig'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Select from './ui/Select'
 
-const DEFAULT_MODEL_ID = 'google/gemini-2.5-pro-exp-03-25'
-
-interface OrModel {
-  id: string
-  name: string
-  description?: string
-  context_length?: number
-  pricing?: {
-    prompt?: string
-    completion?: string
-  }
-}
-
-function formatPrice(usdPerToken: string | undefined): string {
-  const n = parseFloat(usdPerToken ?? '')
-  if (!isFinite(n) || n === 0) return 'free'
-  const perM = n * 1_000_000
-  return `$${perM < 0.01 ? perM.toPrecision(2) : perM.toFixed(2)}/M`
-}
-
-export type SettingsTab = 'account' | 'llm' | 'telegram' | 'appearance'
-
-const TABS: { id: SettingsTab; label: string; description: string; icon: typeof Key }[] = [
-  { id: 'account', label: 'Account', description: 'Identity and active workspace session', icon: User },
-  { id: 'llm', label: 'LLM', description: 'Model routing and API credentials', icon: Key },
-  { id: 'telegram', label: 'Telegram', description: 'Bot token and delivery source', icon: Send },
-  { id: 'appearance', label: 'Appearance', description: 'Theme and visual workspace mode', icon: Palette },
-]
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <div className="mb-4 flex items-center gap-2">
-      <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-        {children}
-      </span>
-      <div className="h-px flex-1 bg-border/50" />
-    </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2.5">
-      <label className="block text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        {label}
-      </label>
-      {children}
-    </div>
-  )
-}
-
-function StatusPill({
-  active,
-  activeLabel,
-  inactiveLabel,
-}: {
-  active: boolean
-  activeLabel: string
-  inactiveLabel: string
-}) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-        active
-          ? 'border-[hsl(var(--tv-green)/0.25)] bg-[hsl(var(--tv-green)/0.08)] text-[hsl(var(--tv-green))]'
-          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.46)] text-muted-foreground'
-      }`}
-    >
-      {active ? activeLabel : inactiveLabel}
-    </span>
-  )
-}
-
-function SettingsCard({
-  children,
-  className,
-}: {
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <section
-      className={cn(
-        'rounded-[20px] border border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.2),hsl(var(--surface)/0.96))] p-5 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]',
-        className
-      )}
-    >
-      {children}
-    </section>
-  )
-}
-
-function SettingsHero({
-  eyebrow,
-  title,
-  description,
-  aside,
-  className,
-}: {
-  eyebrow: string
-  title: string
-  description: ReactNode
-  aside?: ReactNode
-  className?: string
-}) {
-  return (
-    <SettingsCard
-      className={cn(
-        'bg-[linear-gradient(135deg,hsl(var(--surface-soft)/0.38),hsl(var(--surface)/0.98))]',
-        className
-      )}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-xl">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/78">
-            {eyebrow}
-          </div>
-          <div className="mt-2 text-lg font-semibold text-foreground">{title}</div>
-          <div className="mt-2 text-sm leading-6 text-muted-foreground">{description}</div>
-        </div>
-        {aside ? <div className="flex flex-wrap gap-2">{aside}</div> : null}
-      </div>
-    </SettingsCard>
-  )
-}
-
-function SettingsActionBar({
-  note,
-  children,
-  className,
-}: {
-  note?: ReactNode
-  children?: ReactNode
-  className?: string
-}) {
-  return (
-    <div
-      className={cn(
-        'mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-3',
-        className
-      )}
-    >
-      <div className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
-        {note ?? '\u00A0'}
-      </div>
-      {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
-    </div>
-  )
-}
+export type { SettingsTab } from './settings/settingsModalConfig'
 
 function AccountTab() {
   const user = useAuthStore((state) => state.user)

@@ -3,6 +3,8 @@
 use super::*;
 
 impl DataProvider {
+    /// Get available symbols
+    #[tracing::instrument(skip(self))]
     pub async fn get_symbols(&self) -> Result<Vec<String>, DataError> {
         let cache_ttl = self.inner.cache_config.exchange_info_ttl_secs;
         if cache_ttl > 0 {

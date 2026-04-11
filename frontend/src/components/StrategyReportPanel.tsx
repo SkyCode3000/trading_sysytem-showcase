@@ -11,7 +11,7 @@ import {
   type StrategyReportMetricsTab,
   type StrategyReportSubTab,
 } from '../lib/userSettings'
-import { useAppStore, type BacktestResult, type OhlcvBar } from '../store/appStore'
+import { useAppStore } from '../store/appStore'
 import {
   LayerChip,
   PanelCard,
@@ -43,59 +43,20 @@ import {
   buildRunupRows,
   buildTradeDetailRows,
 } from './strategyReport/buildReportRows'
-
-type ReportRunState = {
-  status: 'idle' | 'running' | 'error'
-  bars: OhlcvBar[] | null
-  result: BacktestResult | null
-  label: string | null
-  error: string | null
-  startedAt: number | null
-}
+import {
+  RANGE_OPTIONS,
+  formatDateInputValue,
+  normalizeTimeMs,
+  parseDateInputRange,
+} from './strategyReport/reportPanelRange'
+import {
+  EMPTY_REPORT_RUN_STATE,
+  buildBacktestRunStatusText,
+  buildReportRunStatusText,
+  type ReportRunState,
+} from './strategyReport/reportPanelState'
 
 const initialStrategyReportSettings = readUserSettings().strategyReport
-
-const EMPTY_REPORT_RUN_STATE: ReportRunState = {
-  status: 'idle',
-  bars: null,
-  result: null,
-  label: null,
-  error: null,
-  startedAt: null,
-}
-
-const RANGE_OPTIONS: Array<{ key: ReportRangeKey; label: string }> = [
-  { key: 'chart', label: 'Range from chart' },
-  { key: '7d', label: 'Last 7 days' },
-  { key: '30d', label: 'Last 30 days' },
-  { key: '90d', label: 'Last 90 days' },
-  { key: '365d', label: 'Last 365 days' },
-  { key: 'all', label: 'Entire history' },
-]
-
-const normalizeTimeMs = (value?: number | null) => {
-  if (!Number.isFinite(value) || (value ?? 0) <= 0) return null
-  const next = Number(value)
-  return next < 1_000_000_000_000 ? next * 1000 : next
-}
-
-const formatDateInputValue = (value?: number | null) => {
-  const normalized = normalizeTimeMs(value)
-  if (!normalized) return ''
-  const date = new Date(normalized)
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-const parseDateInputRange = (draft: { from: string; to: string }) => {
-  if (!draft.from || !draft.to) return null
-  const from = new Date(`${draft.from}T00:00:00`).getTime()
-  const to = new Date(`${draft.to}T23:59:59.999`).getTime()
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return null
-  return from <= to ? { from, to } : { from: to, to: from }
-}
 
 export default function StrategyReportPanel() {
   const [subTab, setSubTab] = useState<StrategyReportSubTab>(
@@ -244,46 +205,21 @@ export default function StrategyReportPanel() {
 
   const rangeLabel = useMemo(() => formatRangeLabel(report.range), [report.range])
   const strategyName = currentStrategy?.name || 'Script Report'
-  const runStatusText = useMemo(() => {
-    if (!isLoading) return null
-    const elapsedSec =
-      typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
-    const scopeLabel = runMode === 'loaded' ? 'loaded history' : 'history'
-    const barsLabel =
-      typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
-    return {
-      label: `Running backtest on ${scopeLabel}`,
-      meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` • ${barsLabel}` : ''}`,
-    }
-  }, [isLoading, now, runBarsCount, runMode, runStartedAt])
-  const reportRunStatusText = useMemo(() => {
-    if (reportRunState.status === 'running') {
-      const elapsedSec =
-        typeof reportRunState.startedAt === 'number'
-          ? Math.max(0, (now - reportRunState.startedAt) / 1000)
-          : 0
-      return {
-        tone: 'running' as const,
-        label: 'Recalculating report',
-        meta: `${reportRunState.label ?? 'Selected range'} • ${elapsedSec.toFixed(1)}s`,
-      }
-    }
-    if (reportRunState.status === 'error' && reportRunState.error) {
-      return {
-        tone: 'error' as const,
-        label: 'Report recalculation failed',
-        meta: reportRunState.error,
-      }
-    }
-    if (reportRunState.result && reportRunState.label) {
-      return {
-        tone: 'ok' as const,
-        label: 'Report backtest updated',
-        meta: reportRunState.label,
-      }
-    }
-    return null
-  }, [now, reportRunState.error, reportRunState.label, reportRunState.result, reportRunState.startedAt, reportRunState.status])
+  const runStatusText = useMemo(
+    () =>
+      buildBacktestRunStatusText({
+        isLoading,
+        now,
+        runBarsCount,
+        runMode,
+        runStartedAt,
+      }),
+    [isLoading, now, runBarsCount, runMode, runStartedAt]
+  )
+  const reportRunStatusText = useMemo(
+    () => buildReportRunStatusText(reportRunState, now),
+    [now, reportRunState]
+  )
   const profitableTradesSecondary =
     report.summary.winRate === null
       ? null
