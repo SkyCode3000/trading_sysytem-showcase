@@ -1,20 +1,14 @@
-import type { BarData, RealtimeDelta, RealtimeSnapshot } from './api'
 import type {
   AppEventsHandlers,
 } from './appEventsSocket'
-import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
+import type { RealtimeSocketHandlers } from './realtimeSocket'
 import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
 import { handleAiGatewayMessage, type AiChatStreamHandlers } from './wsGatewayAiMessages'
+import { handleAppEventGatewayMessage } from './wsGatewayAppEventMessages'
+import { handleGatewayErrorMessage } from './wsGatewayChannelErrors'
 import { isWsGatewayDebugEnabled, logWsGatewayDebug } from './wsGatewayDebug'
-import {
-  buildBotUpdateEvent,
-  buildNotificationCreatedEvent,
-  buildOptimizerUpdateEvent,
-  buildStrategyCompileUpdateEvent,
-  buildTradingViewCollectorUpdateEvent,
-  buildTradingViewIgnoredAttemptUpsertedEvent,
-  buildTradingViewImportUpsertedEvent,
-} from './wsGatewayEvents'
+import { handleRealtimeGatewayMessage } from './wsGatewayRealtimeMessages'
+import { handleSystemMonitorGatewayMessage } from './wsGatewaySystemMonitorMessages'
 import {
   AI_REQUEST_TIMEOUT_MS,
   buildWsUrl,
@@ -335,127 +329,45 @@ export class WsGatewaySocketClient {
       return
     }
 
-    if (envelope.type === 'error') {
-      const message =
-        (payloadObj && typeof payloadObj.message === 'string' ? payloadObj.message : null) ??
-        'WebSocket error'
-      const channel = payloadObj && typeof payloadObj.channel === 'string' ? payloadObj.channel : null
-      const sessionId =
-        payloadObj && typeof payloadObj.session_id === 'string' ? payloadObj.session_id : null
-      if (channel === 'app_events') {
-        this.appEvents?.handlers.onError?.(message)
-        return
-      }
-      if (channel === 'system_monitor') {
-        this.systemMonitor?.handlers.onError?.(message)
-        return
-      }
-      if (sessionId && this.realtimeSubs.get(sessionId)) {
-        this.realtimeSubs.get(sessionId)?.onError(message)
-        return
-      }
-      this.emitError(message)
-      return
-    }
-
-    if (envelope.type === 'delta' && payloadObj) {
-      if (typeof payloadObj.session_id === 'string' && payloadObj.delta) {
-        const handlers = this.realtimeSubs.get(payloadObj.session_id)
-        handlers?.onDelta(payloadObj.delta as RealtimeDelta)
-      }
-      return
-    }
-
-    if (envelope.type === 'snapshot' && payloadObj) {
-      if (typeof payloadObj.session_id === 'string' && payloadObj.snapshot) {
-        const handlers = this.realtimeSubs.get(payloadObj.session_id)
-        handlers?.onSnapshot(payloadObj.snapshot as RealtimeSnapshot)
-      }
-      return
-    }
-
-    if (envelope.type === 'bar' && payloadObj) {
-      if (
-        typeof payloadObj.session_id === 'string' &&
-        payloadObj.bar &&
-        typeof payloadObj.is_new_bar === 'boolean' &&
-        typeof payloadObj.is_confirmed === 'boolean'
-      ) {
-        const handlers = this.realtimeSubs.get(payloadObj.session_id)
-        const update: RealtimeBarUpdate = {
-          bar: payloadObj.bar as BarData,
-          is_new_bar: payloadObj.is_new_bar,
-          is_confirmed: payloadObj.is_confirmed,
-          confirmed_bar: (payloadObj.confirmed_bar as BarData | null | undefined) ?? null,
-        }
-        handlers?.onBar?.(update)
-      }
-      return
-    }
-
-    if (envelope.type === 'optimizer_update' && payloadObj && typeof payloadObj.run_id === 'string') {
-      this.appEvents?.handlers.onEvent(buildOptimizerUpdateEvent(payloadObj, meta))
-      return
-    }
-
-    if (envelope.type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
-      this.appEvents?.handlers.onEvent(buildStrategyCompileUpdateEvent(payloadObj, meta))
-      return
-    }
-
-    if (envelope.type === 'bot_update' && payloadObj && typeof payloadObj.bot_id === 'string') {
-      this.appEvents?.handlers.onEvent(buildBotUpdateEvent(payloadObj, meta))
+    if (
+      handleGatewayErrorMessage({
+        appEvents: this.appEvents,
+        emitError: (message) => this.emitError(message),
+        payloadObj,
+        realtimeSubs: this.realtimeSubs,
+        systemMonitor: this.systemMonitor,
+        type: envelope.type,
+      })
+    ) {
       return
     }
 
     if (
-      envelope.type === 'notification_created' &&
-      payloadObj &&
-      typeof payloadObj.notification === 'object' &&
-      payloadObj.notification !== null
+      handleRealtimeGatewayMessage({
+        payloadObj,
+        realtimeSubs: this.realtimeSubs,
+        type: envelope.type,
+      })
     ) {
-      this.appEvents?.handlers.onEvent(buildNotificationCreatedEvent(payloadObj, meta))
       return
     }
 
     if (
-      envelope.type === 'tradingview_collector_update' &&
-      payloadObj &&
-      typeof payloadObj.snapshot === 'object' &&
-      payloadObj.snapshot !== null
+      handleAppEventGatewayMessage({
+        appEvents: this.appEvents,
+        meta,
+        payloadObj,
+        type: envelope.type,
+      })
     ) {
-      this.appEvents?.handlers.onEvent(buildTradingViewCollectorUpdateEvent(payloadObj, meta))
       return
     }
 
-    if (
-      envelope.type === 'tradingview_import_upserted' &&
-      payloadObj &&
-      typeof payloadObj.item === 'object' &&
-      payloadObj.item !== null
-    ) {
-      this.appEvents?.handlers.onEvent(buildTradingViewImportUpsertedEvent(payloadObj, meta))
-      return
-    }
-
-    if (
-      envelope.type === 'tradingview_ignored_attempt_upserted' &&
-      payloadObj &&
-      typeof payloadObj.item === 'object' &&
-      payloadObj.item !== null
-    ) {
-      this.appEvents?.handlers.onEvent(buildTradingViewIgnoredAttemptUpsertedEvent(payloadObj, meta))
-      return
-    }
-
-    if (envelope.type === 'system_monitor_snapshot' && payloadObj && payloadObj.snapshot) {
-      this.systemMonitor?.handlers.onSnapshot(payloadObj.snapshot as SystemMonitorSnapshot)
-      return
-    }
-
-    if (envelope.type === 'system_monitor_update' && payloadObj && payloadObj.sample) {
-      this.systemMonitor?.handlers.onUpdate(payloadObj.sample as SystemMonitorSample)
-    }
+    handleSystemMonitorGatewayMessage({
+      payloadObj,
+      systemMonitor: this.systemMonitor,
+      type: envelope.type,
+    })
   }
 
   private acceptSeq(seq?: number): boolean {

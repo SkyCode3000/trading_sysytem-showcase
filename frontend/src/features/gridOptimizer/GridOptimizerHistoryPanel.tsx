@@ -1,21 +1,11 @@
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
-import { History, Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
+import { History } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
-import Button from '../../components/ui/Button'
-import { MetaRow } from './GridOptimizerHistoryMetaRow'
-import {
-  STATUS_TONES,
-  formatProgressPercent,
-  formatStageLabel,
-  formatStatusLabel,
-  formatTimestamp,
-  formatTriggerSource,
-  type QueueTiming,
-} from './gridOptimizerHistoryModel'
+import type { QueueTiming } from './gridOptimizerHistoryModel'
+import GridOptimizerHistoryRunCard from './GridOptimizerHistoryRunCard'
 import { useRunActionsMenu } from './useRunActionsMenu'
 
 interface GridOptimizerHistoryPanelProps {
@@ -102,321 +92,32 @@ export default function GridOptimizerHistoryPanel({
         <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
       ) : (
         <div className="flex-1 min-h-0 space-y-2 overflow-auto px-4 pb-4">
-          {runHistory.map((run) => {
-            const progressValue = computeRunProgressValue(run)
-            const queueTiming = queueTimingByRunId.get(run.id)
-            const isRunning = run.status === 'running'
-            const isCanceling = run.status === 'canceling'
-            const stageLabel = formatStageLabel(run.stage)
-            const isScanStage =
-              run.stage === 'gpu_scanning' ||
-              run.stage === 'cpu_scanning' ||
-              (isRunning && !run.stage)
-            const isCalibrating = isRunning && isScanStage && (run.processed_configs ?? 0) < 64
-            const runtimeMs =
-              run.execution_time_ms ??
-              (isRunning && run.started_at ? Math.max(0, statusClock - run.started_at) : null)
-            const runSpeed =
-              isRunning && isScanStage && !isCalibrating ? estimateRunSpeed(run, statusClock) : null
-            const runEtaMs =
-              run.status === 'queued'
-                ? run.eta_ms ?? queueTiming?.etaMs ?? null
-                : isRunning && isScanStage && !isCalibrating
-                  ? run.eta_ms ?? estimateRunningEtaMs(run, statusClock)
-                  : null
-            const canCancel = run.status === 'queued' || run.status === 'running'
-            const canDelete =
-              run.status !== 'queued' &&
-              run.status !== 'running' &&
-              run.status !== 'canceling'
-            const tone = STATUS_TONES[run.status] ?? STATUS_TONES.completed
-            const returnValue =
-              run.result_summary?.total_return_pct != null
-                ? formatSignedMetric(run.result_summary.total_return_pct, 2, '%')
-                : '--'
-            const bestResultLabel =
-              run.result_summary?.symbol && run.result_summary?.timeframe
-                ? `${run.result_summary.symbol} · ${run.result_summary.timeframe}`
-                : run.result_summary?.symbol ?? run.result_summary?.timeframe ?? '--'
-
-            return (
-              <div
-                key={run.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectRun(run.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    onSelectRun(run.id)
-                  }
-                }}
-                className={cn(
-                  'relative w-full rounded-[20px] border px-3.5 py-3 text-left transition',
-                  run.id === activeRunId
-                    ? 'border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.2)] shadow-[0_10px_20px_hsl(var(--shadow)/0.08)]'
-                    : 'border-border/65 bg-[hsl(var(--surface-soft)/0.12)] hover:border-[hsl(var(--primary)/0.14)] hover:bg-[hsl(var(--surface-soft)/0.16)]'
-                )}
-              >
-                <div
-                  className={cn(
-                    'pointer-events-none absolute left-4 right-4 top-0 h-px bg-gradient-to-r opacity-90',
-                    tone.accent
-                  )}
-                />
-
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]',
-                          tone.badge
-                        )}
-                      >
-                        {formatStatusLabel(run.status)}
-                      </span>
-                      <span className="inline-flex items-center rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                        {formatTriggerSource(run.trigger_source)}
-                      </span>
-                      {run.id === activeRunId && (
-                        <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary)/0.92)]">
-                          Selected
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-1.5 truncate text-[15px] font-semibold text-foreground">
-                      {run.name ?? `Run ${run.id.slice(0, 8)}`}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      Queued {formatTimestamp(run.queued_at || run.created_at)}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {canCancel && (
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        className="rounded-full px-3"
-                        onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                          event.stopPropagation()
-                          onCancelRun(run.id)
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-
-                    <div
-                      className="relative"
-                      ref={menuRunId === run.id ? menuRef : null}
-                    >
-                      <button
-                        type="button"
-                        aria-label="Run actions"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          toggleMenuRunId(run.id)
-                        }}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
-                      >
-                        {repeatingRunId === run.id ? (
-                          <Loader2 size={15} className="animate-spin" />
-                        ) : (
-                          <MoreHorizontal size={15} />
-                        )}
-                      </button>
-
-                      {menuRunId === run.id && (
-                        <div className="absolute right-0 top-full z-20 mt-2 w-44 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]">
-                          <button
-                            type="button"
-                            onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                              event.stopPropagation()
-                              closeMenu()
-                              onRepeatRun(run)
-                            }}
-                            className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
-                          >
-                            <RotateCcw size={14} className="text-muted-foreground" />
-                            Repeat run
-                          </button>
-
-                          {canDelete ? (
-                            <button
-                              type="button"
-                              onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                                event.stopPropagation()
-                                closeMenu()
-                                onDeleteRun(run)
-                              }}
-                              className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
-                            >
-                              <Trash2 size={14} />
-                              Delete run
-                            </button>
-                          ) : null}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3.5 rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
-                  <div className="space-y-1.5">
-                    <MetaRow
-                      label="Pairs"
-                      value={formatListLabel(run.request_summary?.symbols, 'Not available')}
-                    />
-                    <MetaRow
-                      label="Frames"
-                      value={formatListLabel(run.request_summary?.timeframes, 'Not available')}
-                    />
-                    <MetaRow
-                      label="Configs"
-                      value={
-                        run.total_configs != null
-                          ? formatPresetCount(run.total_configs)
-                          : 'Estimating...'
-                      }
-                    />
-                    <MetaRow label="Runtime" value={formatDurationMs(runtimeMs)} />
-                    {run.status === 'completed' && run.result_summary ? (
-                      <MetaRow
-                        label="Best result"
-                        value={`${returnValue} · ${bestResultLabel}`}
-                        valueClassName={
-                          run.result_summary.total_return_pct != null &&
-                          run.result_summary.total_return_pct >= 0
-                            ? 'text-[hsl(var(--tv-green))]'
-                            : 'text-[hsl(var(--tv-red))]'
-                        }
-                      />
-                    ) : null}
-                    <MetaRow
-                      label="Range"
-                      value={formatDateRangeLabel(run.request_summary?.range)}
-                      valueClassName="text-[12px]"
-                    />
-                  </div>
-                </div>
-
-                {(run.status === 'queued' ||
-                  run.status === 'running' ||
-                  run.status === 'canceling') && (
-                  <div className="mt-2 rounded-[14px] border border-border/55 bg-[hsl(var(--surface-soft)/0.1)] px-3 py-2">
-                    {(run.stage || run.message) && (
-                      <div className="mb-2 space-y-1.5 rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2">
-                        <div className="flex items-center justify-between gap-3 text-xs">
-                          <span className="text-muted-foreground">Current phase</span>
-                          <span className="font-medium text-foreground">
-                            {stageLabel}
-                            {typeof run.stage_current === 'number' && typeof run.stage_total === 'number'
-                              ? ` · ${run.stage_current}/${run.stage_total}`
-                              : ''}
-                          </span>
-                        </div>
-                        {run.message ? (
-                          <div className="text-[11px] text-muted-foreground">{run.message}</div>
-                        ) : null}
-                        {run.stage_progress != null && Number.isFinite(run.stage_progress) ? (
-                          <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
-                            <div
-                              className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))]"
-                              style={{
-                                width: `${Math.max(0, Math.min(100, run.stage_progress * 100))}%`,
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                      </div>
-                    )}
-
-                    {progressValue != null && (isRunning || isCanceling) && (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground">Overall progress</span>
-                          <span className="font-medium text-foreground">
-                            {formatProgressPercent(progressValue)}
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
-                          <div
-                            className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))]"
-                            style={{
-                              width: `${Math.max(0, Math.min(100, progressValue * 100))}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                          <span>Processed</span>
-                          <span className="font-medium text-foreground">
-                            {run.processed_configs != null && run.total_configs != null
-                              ? `${formatPresetCount(run.processed_configs)} / ${formatPresetCount(run.total_configs)}`
-                              : '--'}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-muted-foreground">
-                      {run.status === 'queued' && (
-                        <>
-                          <div className="flex items-center justify-between gap-3">
-                            <span>Queue position</span>
-                            <span className="font-medium text-foreground">
-                              {run.queue_position ?? queueTiming?.position ?? '--'}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-3">
-                            <span>Approx. start</span>
-                            <span className="font-medium text-foreground">
-                              {formatDurationMs(runEtaMs)}
-                            </span>
-                          </div>
-                        </>
-                      )}
-
-                      {isCanceling && (
-                          <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-1.5 text-[11px]">
-                            Cancel requested. Waiting for the current data fetch or GPU batch to finish.
-                          </div>
-                      )}
-
-                      {isRunning && (
-                        <>
-                          <div className="flex items-center justify-between gap-3">
-                            <span>Speed</span>
-                            <span className="font-medium text-foreground">
-                              {runSpeed
-                                ? `${formatSignedMetric(runSpeed, 1)} configs/s`
-                                : isCalibrating
-                                  ? 'Learning...'
-                                  : '--'}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-3">
-                            <span>Approx. finish</span>
-                            <span className="font-medium text-foreground">
-                              {isCalibrating ? 'Learning...' : formatDurationMs(runEtaMs)}
-                            </span>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {run.error && (
-                  <div className="mt-2.5 rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
-                    {run.error}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {runHistory.map((run) => (
+            <GridOptimizerHistoryRunCard
+              key={run.id}
+              activeRunId={activeRunId}
+              computeRunProgressValue={computeRunProgressValue}
+              estimateRunSpeed={estimateRunSpeed}
+              estimateRunningEtaMs={estimateRunningEtaMs}
+              formatDateRangeLabel={formatDateRangeLabel}
+              formatDurationMs={formatDurationMs}
+              formatListLabel={formatListLabel}
+              formatPresetCount={formatPresetCount}
+              formatSignedMetric={formatSignedMetric}
+              isMenuOpen={menuRunId === run.id}
+              menuRef={menuRef}
+              onCancelRun={onCancelRun}
+              onCloseMenu={closeMenu}
+              onDeleteRun={onDeleteRun}
+              onRepeatRun={onRepeatRun}
+              onSelectRun={onSelectRun}
+              onToggleMenu={toggleMenuRunId}
+              queueTiming={queueTimingByRunId.get(run.id)}
+              repeatingRunId={repeatingRunId}
+              run={run}
+              statusClock={statusClock}
+            />
+          ))}
         </div>
       )}
     </Panel>

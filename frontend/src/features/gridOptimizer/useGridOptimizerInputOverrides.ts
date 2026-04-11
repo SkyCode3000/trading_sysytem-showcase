@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { InputSchemaItem } from '../../lib/api'
+import { api } from '../../lib/api'
+import { loadScript } from '../../lib/strategyCatalog'
+import type { NumericParamOverride, OptimizerSelectOption, ParamOverride } from './types'
+import {
+  buildDefaultParamOverrides,
+  buildOptimizerOverrides,
+} from './utils'
+
+type StrategySelection = {
+  id: string
+  name: string
+}
+
+type UseGridOptimizerInputOverridesOptions = {
+  selectedStrategy: StrategySelection | null
+  setError: (error: string | null) => void
+}
+
+export default function useGridOptimizerInputOverrides({
+  selectedStrategy,
+  setError,
+}: UseGridOptimizerInputOverridesOptions) {
+  const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
+  const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
+  const [isLoadingInputs, setIsLoadingInputs] = useState(false)
+
+  const preparedOptimizerOverrides = useMemo(
+    () => buildOptimizerOverrides(inputSchema, paramOverrides),
+    [inputSchema, paramOverrides]
+  )
+
+  const loadInputs = useCallback(async () => {
+    if (!selectedStrategy) {
+      setInputSchema([])
+      setParamOverrides({})
+      setError('Select a saved script to extract inputs')
+      return
+    }
+    setIsLoadingInputs(true)
+    setError(null)
+    setInputSchema([])
+    setParamOverrides({})
+    try {
+      const script = await loadScript(selectedStrategy.id)
+      const response = await api.extractInputs(script.code)
+      setInputSchema(response.inputs)
+      setParamOverrides(buildDefaultParamOverrides(response.inputs))
+      if (!response.is_strategy) {
+        setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to extract inputs')
+    } finally {
+      setIsLoadingInputs(false)
+    }
+  }, [selectedStrategy, setError])
+
+  useEffect(() => { loadInputs() }, [loadInputs])
+
+  const updateNumericOverride = useCallback((id: string, field: keyof NumericParamOverride, value: number) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'numeric') return prev
+      return { ...prev, [id]: { ...override, [field]: value } }
+    })
+  }, [])
+
+  const setParamEnabled = useCallback((id: string, enabled: boolean) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override) return prev
+      return { ...prev, [id]: { ...override, enabled } }
+    })
+  }, [])
+
+  const toggleSelectOption = useCallback((id: string, option: OptimizerSelectOption, allowEmpty = false) => {
+    setParamOverrides((prev) => {
+      const override = prev[id]
+      if (!override || override.kind !== 'select') return prev
+      const selected = new Set<OptimizerSelectOption>(override.options)
+      if (selected.has(option)) selected.delete(option)
+      else selected.add(option)
+      let nextOptions = Array.from(selected)
+      if (!allowEmpty && nextOptions.length === 0) {
+        const [fallback] = override.options
+        nextOptions = fallback !== undefined ? [fallback] : []
+      }
+      return { ...prev, [id]: { ...override, options: nextOptions } }
+    })
+  }, [])
+
+  const replaceParamOverrides = useCallback((next: Record<string, ParamOverride>) => {
+    setParamOverrides(next)
+  }, [])
+
+  const resetParamOverrides = useCallback(() => {
+    setParamOverrides(buildDefaultParamOverrides(inputSchema))
+  }, [inputSchema])
+
+  return {
+    inputSchema,
+    isLoadingInputs,
+    paramOverrides,
+    preparedOptimizerOverrides,
+    replaceParamOverrides,
+    resetParamOverrides,
+    setParamEnabled,
+    toggleSelectOption,
+    updateNumericOverride,
+  }
+}

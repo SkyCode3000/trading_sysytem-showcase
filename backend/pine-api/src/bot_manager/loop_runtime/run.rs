@@ -1,5 +1,9 @@
 use super::*;
 
+mod ticks;
+
+use ticks::{accept_market_tick, seed_tick_aggregator, strategy_tick_signature, tick_signature};
+
 pub(in crate::bot_manager) async fn run_bot_loop(
     state: AppState,
     bot_id: Uuid,
@@ -247,17 +251,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut tick_rx = state.subscribe_market_ticks(&bot.symbol).await;
     let mut tick_aggregator = TickAggregator::new(&bot.timeframe).ok();
-    if let (Some(aggregator), Some(last_bar)) = (tick_aggregator.as_mut(), bars.last()) {
-        aggregator.seed_with_bar(Bar {
-            time: last_bar.time,
-            open: last_bar.open,
-            high: last_bar.high,
-            low: last_bar.low,
-            close: last_bar.close,
-            close_time: last_bar.close_time,
-            volume: last_bar.volume,
-        });
-    }
+    seed_tick_aggregator(tick_aggregator.as_mut(), bars.last());
     let mut last_tick_time: Option<i64> = None;
     let mut last_tick_signature: Option<String> = None;
     let mut last_strategy_tick_signature: Option<String> = None;
@@ -304,29 +298,18 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                 let Ok(tick) = recv else {
                     continue;
                 };
-                match last_tick_time {
-                    None => {
-                        last_tick_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
-                    }
-                    Some(last_time) if tick.time > last_time => {
-                        last_tick_signature = Some(format!("{}:{}:{}", tick.time, tick.price, tick.volume));
-                    }
-                    Some(last_time) if tick.time < last_time => continue,
-                    Some(_) => {
-                        let signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
-                        if Some(signature.clone()) == last_tick_signature {
-                            continue;
-                        }
-                        last_tick_signature = Some(signature);
-                    }
+                if !accept_market_tick(
+                    tick.time,
+                    tick.price,
+                    tick.volume,
+                    &mut last_tick_time,
+                    &mut last_tick_signature,
+                ) {
+                    continue;
                 }
-                last_tick_time = Some(tick.time);
-                let tick_signature = format!("{}:{}:{}", tick.time, tick.price, tick.volume);
-                let strategy_tick_signature = match execution_mode {
-                    BotExecutionMode::BarClose => None,
-                    BotExecutionMode::Intrabar => Some(format!("{}:{}", tick.time, tick.price)),
-                    BotExecutionMode::TickDriven => Some(tick_signature.clone()),
-                };
+                let tick_signature = tick_signature(tick.time, tick.price, tick.volume);
+                let strategy_tick_signature =
+                    strategy_tick_signature(execution_mode, tick.time, tick.price, &tick_signature);
 
                 let Some(aggregator) = tick_aggregator.as_mut() else {
                     continue;

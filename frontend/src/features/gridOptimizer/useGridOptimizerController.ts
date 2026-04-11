@@ -12,26 +12,17 @@ import type {
 import { api } from '../../lib/api'
 import { loadScript } from '../../lib/strategyCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
-import type { GpuModeStatus, NumericParamOverride, OptimizerSelectOption, ParamOverride } from './types'
+import type { GpuModeStatus } from './types'
 import {
-  buildQueueTimingByRunId,
   dedupeRunHistory,
-  getAverageCompletedRunMs,
   isActiveOptimizerStatus,
-  isQueuedOptimizerStatus,
-  isRunningOptimizerStatus,
   normalizeRunSummaryForDisplay,
   upsertRunHistoryDetail,
-  upsertRunHistoryUpdate,
 } from './runStatus'
 import {
   BASE_EXEC_MODES,
-  buildOptimizerOverrides,
   buildOptimizerSpaceEstimate,
-  buildDefaultParamOverrides,
   toLocalDateInput,
-  estimateRunSpeed,
-  estimateRunningEtaMs,
 } from './utils'
 import {
   buildGridOptimizerRunRequest,
@@ -39,6 +30,9 @@ import {
   buildOptimizerSizeError,
   resolveControllerGpuModeStatus,
 } from './gridOptimizerControllerModel'
+import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
+import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
+import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
 
 export default function useGridOptimizerController({
   selectedStrategy,
@@ -77,41 +71,42 @@ export default function useGridOptimizerController({
   isStrategyCompileLoading: boolean
   strategyCompileError: string | null
 }) {
-  const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
-  const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
   const [results, setResults] = useState<GridResult[]>([])
   const [totalConfigs, setTotalConfigs] = useState(0)
   const [executionTime, setExecutionTime] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
-  const [isLoadingInputs, setIsLoadingInputs] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
   const [runStatus, setRunStatus] = useState<string | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
-  const [runHistory, setRunHistory] = useState<OptimizerRunSummary[]>([])
-  const [isLoadingRuns, setIsLoadingRuns] = useState(false)
   const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
   const [isDeletingRun, setIsDeletingRun] = useState(false)
-  const [statusClock, setStatusClock] = useState(() => Date.now())
   const [activeRunRequest, setActiveRunRequest] = useState<GridOptimizeRequest | null>(null)
   const [activeRunInputSchema, setActiveRunInputSchema] = useState<InputSchemaItem[]>([])
 
-  const loadRuns = useCallback(async () => {
-    setIsLoadingRuns(true)
-    try {
-      const response = await api.optimizerList()
-      setRunHistory(dedupeRunHistory(response.runs || []))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
-    } finally {
-      setIsLoadingRuns(false)
-    }
-  }, [])
-
-  const preparedOptimizerOverrides = useMemo(
-    () => buildOptimizerOverrides(inputSchema, paramOverrides),
-    [inputSchema, paramOverrides]
-  )
+  const {
+    inputSchema,
+    isLoadingInputs,
+    paramOverrides,
+    preparedOptimizerOverrides,
+    replaceParamOverrides,
+    resetParamOverrides,
+    setParamEnabled,
+    toggleSelectOption,
+    updateNumericOverride,
+  } = useGridOptimizerInputOverrides({
+    selectedStrategy,
+    setError,
+  })
+  const {
+    isLoadingRuns,
+    runHistory,
+    setRunHistory,
+    statusClock,
+  } = useGridOptimizerRunHistory({
+    lastOptimizerUpdate,
+    setError,
+  })
   const optimizerSpaceEstimate = useMemo(() => {
     if (!selectedStrategy) return buildOptimizerSpaceEstimate([], 0, 0)
     return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
@@ -137,72 +132,19 @@ export default function useGridOptimizerController({
       ),
     [gpuModeStatus]
   )
-  const activeRunUpdate = useMemo(() => (activeRunId ? optimizerRuns[activeRunId] ?? null : null), [activeRunId, optimizerRuns])
-  const averageCompletedRunMs = useMemo(() => getAverageCompletedRunMs(runHistory), [runHistory])
-  const queueTimingByRunId = useMemo(
-    () => buildQueueTimingByRunId(runHistory, averageCompletedRunMs, statusClock),
-    [averageCompletedRunMs, runHistory, statusClock],
-  )
-  const activeRunSummary = useMemo(() => runHistory.find((run) => run.id === activeRunId) ?? null, [activeRunId, runHistory])
-  const activeRunSpeed =
-    activeRunSummary && isRunningOptimizerStatus(activeRunSummary.status)
-      ? estimateRunSpeed(activeRunSummary, statusClock)
-      : null
-  const activeRunEtaMs = activeRunSummary
-    ? isQueuedOptimizerStatus(activeRunSummary.status)
-      ? activeRunSummary.eta_ms ?? queueTimingByRunId.get(activeRunSummary.id)?.etaMs ?? null
-      : isRunningOptimizerStatus(activeRunSummary.status)
-        ? activeRunSummary.eta_ms ?? estimateRunningEtaMs(activeRunSummary, statusClock)
-        : null
-    : null
-  const activeRunQueuePosition =
-    activeRunSummary && isQueuedOptimizerStatus(activeRunSummary.status)
-      ? activeRunSummary.queue_position ?? queueTimingByRunId.get(activeRunSummary.id)?.position ?? null
-      : null
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setStatusClock(Date.now()), 500)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (!lastOptimizerUpdate) return
-    setRunHistory((prev) => upsertRunHistoryUpdate(prev, lastOptimizerUpdate))
-  }, [lastOptimizerUpdate])
-
-  useEffect(() => {
-    if (!lastOptimizerUpdate || isLoadingRuns) return
-    const run = runHistory.find((item) => item.id === lastOptimizerUpdate.run_id)
-    if (run && !run.request_summary) {
-      void loadRuns()
-    }
-  }, [isLoadingRuns, lastOptimizerUpdate, loadRuns, runHistory])
-
-  const loadInputs = useCallback(async () => {
-    if (!selectedStrategy) {
-      setInputSchema([])
-      setParamOverrides({})
-      setError('Select a saved script to extract inputs')
-      return
-    }
-    setIsLoadingInputs(true)
-    setError(null)
-    setInputSchema([])
-    setParamOverrides({})
-    try {
-      const script = await loadScript(selectedStrategy.id)
-      const response = await api.extractInputs(script.code)
-      setInputSchema(response.inputs)
-      setParamOverrides(buildDefaultParamOverrides(response.inputs))
-      if (!response.is_strategy) {
-        setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to extract inputs')
-    } finally {
-      setIsLoadingInputs(false)
-    }
-  }, [selectedStrategy])
+  const {
+    activeRunEtaMs,
+    activeRunQueuePosition,
+    activeRunSpeed,
+    activeRunSummary,
+    activeRunUpdate,
+    queueTimingByRunId,
+  } = useGridOptimizerRunDerivedState({
+    activeRunId,
+    optimizerRuns,
+    runHistory,
+    statusClock,
+  })
 
   const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
     const result = detail.result
@@ -219,7 +161,7 @@ export default function useGridOptimizerController({
       setRangeTo(toLocalDateInput(detail.request.range.to))
     }
     setRunHistory((prev) => upsertRunHistoryDetail(prev, detail))
-  }, [setRangeFrom, setRangeTo])
+  }, [setRangeFrom, setRangeTo, setRunHistory])
 
   const loadRunDetail = useCallback(async (runId: string) => {
     try {
@@ -244,57 +186,15 @@ export default function useGridOptimizerController({
     }
   }, [activeRunUpdate])
 
-  useEffect(() => { loadInputs() }, [loadInputs])
   useEffect(() => {
     if (execMode !== 'cpu' && gpuModeStatus.disabled) setExecMode('cpu')
   }, [execMode, gpuModeStatus.disabled, setExecMode])
-  useEffect(() => { loadRuns() }, [loadRuns])
   useEffect(() => {
     if (activeRunId || runHistory.length === 0) return
     const latestRun = runHistory[0]
     setActiveRunId(latestRun.id)
     void loadRunDetail(latestRun.id)
   }, [activeRunId, loadRunDetail, runHistory])
-
-  const updateNumericOverride = useCallback((id: string, field: keyof NumericParamOverride, value: number) => {
-    setParamOverrides((prev) => {
-      const override = prev[id]
-      if (!override || override.kind !== 'numeric') return prev
-      return { ...prev, [id]: { ...override, [field]: value } }
-    })
-  }, [])
-
-  const setParamEnabled = useCallback((id: string, enabled: boolean) => {
-    setParamOverrides((prev) => {
-      const override = prev[id]
-      if (!override) return prev
-      return { ...prev, [id]: { ...override, enabled } }
-    })
-  }, [])
-
-  const toggleSelectOption = useCallback((id: string, option: OptimizerSelectOption, allowEmpty = false) => {
-    setParamOverrides((prev) => {
-      const override = prev[id]
-      if (!override || override.kind !== 'select') return prev
-      const selected = new Set<OptimizerSelectOption>(override.options)
-      if (selected.has(option)) selected.delete(option)
-      else selected.add(option)
-      let nextOptions = Array.from(selected)
-      if (!allowEmpty && nextOptions.length === 0) {
-        const [fallback] = override.options
-        nextOptions = fallback !== undefined ? [fallback] : []
-      }
-      return { ...prev, [id]: { ...override, options: nextOptions } }
-    })
-  }, [])
-
-  const replaceParamOverrides = useCallback((next: Record<string, ParamOverride>) => {
-    setParamOverrides(next)
-  }, [])
-
-  const resetParamOverrides = useCallback(() => {
-    setParamOverrides(buildDefaultParamOverrides(inputSchema))
-  }, [inputSchema])
 
   const handleRun = useCallback(async () => {
     if (!selectedStrategy) {
@@ -359,7 +259,7 @@ export default function useGridOptimizerController({
       setIsRunning(false)
       return false
     }
-  }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, sortBy, topK])
+  }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return
@@ -394,7 +294,7 @@ export default function useGridOptimizerController({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel optimizer run')
     }
-  }, [activeRunId])
+  }, [activeRunId, setRunHistory])
 
   const handleDeleteRun = useCallback(async () => {
     if (!deleteCandidate) return
@@ -418,7 +318,7 @@ export default function useGridOptimizerController({
     } finally {
       setIsDeletingRun(false)
     }
-  }, [activeRunId, deleteCandidate])
+  }, [activeRunId, deleteCandidate, setRunHistory])
 
   const handleSelectRun = useCallback(async (runId: string) => {
     setActiveRunId(runId)

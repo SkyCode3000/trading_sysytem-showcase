@@ -1,5 +1,11 @@
 use super::*;
 
+mod bars;
+mod metadata;
+
+use bars::{load_request_bars, sort_bars_if_needed};
+use metadata::load_backtest_syminfo;
+
 pub(crate) async fn execute_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
@@ -19,65 +25,18 @@ pub(crate) async fn execute_backtest_response(
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
 
     let stage_started = Instant::now();
-    let ohlcv_limit = if req.range.is_some() {
-        None
-    } else {
-        Some(1000)
-    };
-    let mut bars = if let Some(custom) = req.bars.as_ref() {
-        custom
-            .iter()
-            .map(|b| Bar {
-                time: b.time,
-                open: b.open,
-                high: b.high,
-                low: b.low,
-                close: b.close,
-                close_time: None,
-                volume: b.volume,
-            })
-            .collect::<Vec<_>>()
-    } else {
-        state
-            .data_provider()
-            .get_ohlcv(
-                &req.symbol,
-                &req.timeframe,
-                req.range.as_ref().map(|r| r.from),
-                req.range.as_ref().map(|r| r.to),
-                ohlcv_limit,
-            )
-            .await
-            .map_err(ApiError::from)?
-    };
+    let mut bars = load_request_bars(state, req).await?;
     api_stages.push(elapsed_stage("bars_load", stage_started));
 
     let stage_started = Instant::now();
-    if !bars.is_empty() {
-        bars.sort_by_key(|bar| bar.time);
-    }
+    sort_bars_if_needed(&mut bars);
     api_stages.push(elapsed_stage("bars_sort", stage_started));
 
     let engine_used = "cpu".to_string();
     let mut engine_attempted = None;
     let mut engine_fallback_reason = None;
     let stage_started = Instant::now();
-    let metadata = state
-        .data_provider()
-        .get_symbol_metadata(&req.symbol)
-        .await
-        .ok();
-    let inferred = SymbolMetadata::infer_from_bars(&bars);
-    let merged_metadata = match (metadata, inferred) {
-        (Some(mut meta), Some(inferred)) => {
-            meta.merge_missing(inferred);
-            Some(meta)
-        }
-        (Some(meta), None) => Some(meta),
-        (None, Some(inferred)) => Some(inferred),
-        (None, None) => None,
-    };
-    let syminfo = build_syminfo(&req.symbol, &req.timeframe, merged_metadata.as_ref());
+    let syminfo = load_backtest_syminfo(state, req, &bars).await;
     let mintick = syminfo.resolve_mintick();
     api_stages.push(elapsed_stage("metadata", stage_started));
 
