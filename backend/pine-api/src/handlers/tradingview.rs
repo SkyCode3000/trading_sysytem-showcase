@@ -53,596 +53,9 @@ const MIN_COLLECTOR_REQUEST_DELAY_MS: u64 = 100;
 const MAX_COLLECTOR_REQUEST_DELAY_MS: u64 = 5_000;
 const MAX_COLLECTOR_CYCLE_DELAY_MS: u64 = 120_000;
 const TRADINGVIEW_SEARCH_PAGE_SIZE: usize = 24;
-const TRADINGVIEW_COLLECTOR_TERMS_VOLATILITY: &[&str] = &[
-    "bb",
-    "bollinger",
-    "bollinger bands",
-    "bollinger breakout",
-    "bollinger squeeze",
-    "bb squeeze",
-    "kc",
-    "keltner",
-    "keltner channel",
-    "donchian",
-    "donchian channel",
-    "atr",
-    "atr bands",
-    "atr trailing stop",
-    "atr stop",
-    "supertrend",
-    "chandelier exit",
-    "volatility",
-    "volatility stop",
-    "volatility breakout",
-    "volatility contraction",
-    "volatility expansion",
-    "ttm squeeze",
-    "squeeze",
-    "lazybear squeeze",
-    "vix fix",
-    "vix",
-    "range filter",
-    "range breakout",
-    "true range",
-    "average true range",
-    "standard deviation",
-    "deviation",
-    "price channel",
-    "channel breakout",
-    "envelope",
-    "envelopes",
-    "regression channel",
-    "linear regression channel",
-    "gaussian channel",
-    "dynamic channel",
-    "adaptive channel",
-    "breakout",
-    "break and retest",
-    "retest",
-    "pullback",
-    "mean reversion",
-    "reversion",
-    "trend following",
-    "trendline",
-    "channel",
-    "support resistance",
-    "support and resistance",
-    "dynamic support resistance",
-    "pivot",
-    "pivot points",
-    "floor pivots",
-    "camarilla",
-    "woodie pivots",
-    "fibonacci",
-    "fib",
-    "fibonacci retracement",
-    "fibonacci extension",
-    "fib extension",
-    "harmonic",
-    "harmonic pattern",
-    "elliott wave",
-    "wave count",
-];
+mod terms;
 
-const TRADINGVIEW_COLLECTOR_TERMS_SMC: &[&str] = &[
-    "market structure",
-    "structure break",
-    "bos",
-    "break of structure",
-    "choch",
-    "change of character",
-    "mss",
-    "market structure shift",
-    "smc",
-    "smart money",
-    "smart money concepts",
-    "ict",
-    "inner circle trader",
-    "order block",
-    "bullish order block",
-    "bearish order block",
-    "breaker block",
-    "mitigation block",
-    "rejection block",
-    "propulsion block",
-    "fvg",
-    "fair value gap",
-    "ifvg",
-    "imbalance",
-    "balanced price range",
-    "bpr",
-    "liquidity",
-    "liquidity sweep",
-    "liquidity grab",
-    "liquidity void",
-    "equal highs",
-    "equal lows",
-    "inducement",
-    "displacement",
-    "premium discount",
-    "premium array",
-    "discount array",
-    "pd array",
-    "dealing range",
-    "ote",
-    "optimal trade entry",
-    "breaker",
-    "mitigation",
-    "supply demand",
-    "supply",
-    "demand",
-    "demand zone",
-    "supply zone",
-    "session",
-    "kill zone",
-    "london kill zone",
-    "new york kill zone",
-    "asia session",
-    "london session",
-    "new york session",
-    "judas swing",
-    "silver bullet",
-    "amd",
-    "accumulation manipulation distribution",
-    "smt divergence",
-    "relative equal highs lows",
-    "swing high low",
-    "market maker",
-    "liquidity pool",
-    "stop hunt",
-    "stop run",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_TREND: &[&str] = &[
-    "ema",
-    "ema ribbon",
-    "ema crossover",
-    "ema cross",
-    "9 ema",
-    "20 ema",
-    "21 ema",
-    "34 ema",
-    "50 ema",
-    "55 ema",
-    "100 ema",
-    "200 ema",
-    "sma",
-    "sma crossover",
-    "sma cross",
-    "20 sma",
-    "50 sma",
-    "100 sma",
-    "200 sma",
-    "wma",
-    "vwma",
-    "hma",
-    "rma",
-    "alma",
-    "tema",
-    "triple ema",
-    "dema",
-    "double ema",
-    "zlema",
-    "kama",
-    "vidya",
-    "tilson t3",
-    "t3",
-    "trima",
-    "jma",
-    "jurik",
-    "frama",
-    "swma",
-    "median moving average",
-    "moving average",
-    "moving average ribbon",
-    "guppy",
-    "gmma",
-    "ma ribbon",
-    "ma crossover",
-    "triple crossover",
-    "crossover",
-    "crossunder",
-    "linreg",
-    "linear regression",
-    "regression line",
-    "psar",
-    "parabolic sar",
-    "alligator",
-    "gann",
-    "gann hilo",
-    "hilo",
-    "hilo activator",
-    "ribbon",
-    "trend filter",
-    "trend strength",
-    "trend confirmation",
-    "trend continuation",
-    "moving average cloud",
-    "cloud",
-    "baseline",
-    "ssl",
-    "ssl hybrid",
-    "halftrend",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_MOMENTUM: &[&str] = &[
-    "rsi",
-    "rsi divergence",
-    "rsi strategy",
-    "rsi bands",
-    "rsi trendline",
-    "macd",
-    "macd crossover",
-    "macd histogram",
-    "macd divergence",
-    "stoch",
-    "stochastic",
-    "stochastic crossover",
-    "stoch rsi",
-    "stoch divergence",
-    "cci",
-    "mfi",
-    "roc",
-    "momentum",
-    "momentum strategy",
-    "ao",
-    "awesome oscillator",
-    "ac oscillator",
-    "tsi",
-    "uo",
-    "ultimate oscillator",
-    "rvi",
-    "relative vigor index",
-    "vwap",
-    "anchored vwap",
-    "session vwap",
-    "ichimoku",
-    "ichimoku cloud",
-    "tenkan kijun",
-    "rci",
-    "williams r",
-    "wpr",
-    "fisher",
-    "fisher transform",
-    "inverse fisher",
-    "cmo",
-    "adx",
-    "dmi",
-    "adx dmi",
-    "dm",
-    "ppo",
-    "dpo",
-    "ppo crossover",
-    "pmo",
-    "qqe",
-    "smi",
-    "stochastic momentum index",
-    "coppock",
-    "schaff trend cycle",
-    "stc",
-    "kst",
-    "detrended price oscillator",
-    "detrended oscillator",
-    "ehlers",
-    "hilbert",
-    "sinewave",
-    "roofing filter",
-    "cyber cycle",
-    "wave trend",
-    "wavetrend",
-    "wt",
-    "elder ray",
-    "bull bear power",
-    "bear bull power",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_VOLUME: &[&str] = &[
-    "volume",
-    "volume analysis",
-    "volume breakout",
-    "volume spike",
-    "volume profile",
-    "session volume profile",
-    "fixed range volume profile",
-    "anchored volume profile",
-    "market profile",
-    "tpo",
-    "vpvr",
-    "poc",
-    "value area",
-    "vah val",
-    "obv",
-    "cmf",
-    "ad line",
-    "accumulation distribution",
-    "money flow",
-    "chaikin",
-    "nvi",
-    "pvi",
-    "force index",
-    "ease of movement",
-    "eom",
-    "vzo",
-    "volume zone oscillator",
-    "delta",
-    "cvd",
-    "cumulative delta",
-    "orderflow",
-    "order flow",
-    "footprint",
-    "bid ask",
-    "bid ask imbalance",
-    "absorption",
-    "iceberg",
-    "liquidation",
-    "open interest",
-    "oi",
-    "funding rate",
-    "long short ratio",
-    "taker buy sell",
-    "taker volume",
-    "whale",
-    "whale activity",
-    "dark pool",
-    "on balance volume",
-    "tick volume",
-    "relative volume",
-    "rv",
-    "rvol",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_PRICE_ACTION: &[&str] = &[
-    "price action",
-    "candlestick",
-    "candlestick pattern",
-    "engulfing",
-    "bullish engulfing",
-    "bearish engulfing",
-    "pin bar",
-    "inside bar",
-    "outside bar",
-    "doji",
-    "hammer",
-    "shooting star",
-    "morning star",
-    "evening star",
-    "three white soldiers",
-    "three black crows",
-    "harami",
-    "tweezer top",
-    "tweezer bottom",
-    "double top",
-    "double bottom",
-    "triple top",
-    "triple bottom",
-    "head and shoulders",
-    "inverse head and shoulders",
-    "cup and handle",
-    "triangle",
-    "ascending triangle",
-    "descending triangle",
-    "symmetrical triangle",
-    "flag",
-    "bull flag",
-    "bear flag",
-    "pennant",
-    "wedge",
-    "rising wedge",
-    "falling wedge",
-    "diamond pattern",
-    "rectangle pattern",
-    "support resistance flip",
-    "trendline break",
-    "break retest",
-    "fake breakout",
-    "failed breakout",
-    "swing failure",
-    "sfp",
-    "fractal",
-    "zigzag",
-    "renko",
-    "heikin ashi",
-    "point and figure",
-    "range bar",
-    "orb",
-    "opening range breakout",
-    "opening range",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_STRATEGY: &[&str] = &[
-    "strategy",
-    "trading strategy",
-    "indicator strategy",
-    "signal",
-    "signal generator",
-    "alert",
-    "alert strategy",
-    "grid",
-    "grid bot",
-    "grid trading",
-    "dca",
-    "dca bot",
-    "martingale",
-    "anti martingale",
-    "hedge",
-    "hedging",
-    "hedge mode",
-    "trailing stop",
-    "trailing take profit",
-    "take profit",
-    "partial take profit",
-    "stop loss",
-    "breakeven",
-    "tp sl",
-    "risk management",
-    "position sizing",
-    "risk reward",
-    "rr",
-    "drawdown control",
-    "max drawdown",
-    "portfolio",
-    "basket",
-    "multi asset",
-    "multi symbol",
-    "multi timeframe",
-    "mtf",
-    "confirmation",
-    "confluence",
-    "scalping",
-    "scalper",
-    "day trading",
-    "intraday",
-    "swing",
-    "swing trading",
-    "position trading",
-    "trend strategy",
-    "breakout strategy",
-    "mean reversion strategy",
-    "reversal strategy",
-    "sniper",
-    "trend reversal",
-    "pullback strategy",
-    "crossover strategy",
-    "divergence",
-    "divergence strategy",
-    "pair trading",
-    "pairs",
-    "arbitrage",
-    "stat arb",
-    "cointegration",
-    "seasonality",
-    "session strategy",
-    "killzone strategy",
-    "london open",
-    "new york open",
-    "asia range",
-    "orb strategy",
-    "long only",
-    "short only",
-    "long short",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_QUANT: &[&str] = &[
-    "ai",
-    "artificial intelligence",
-    "machine learning",
-    "ml",
-    "neural",
-    "neural network",
-    "lstm",
-    "transformer",
-    "xgboost",
-    "random forest",
-    "predictor",
-    "prediction",
-    "forecast",
-    "forecasting",
-    "regression",
-    "linear model",
-    "kernel regression",
-    "polynomial regression",
-    "kalman",
-    "kalman filter",
-    "adaptive",
-    "adaptive moving average",
-    "adaptive filter",
-    "fractal",
-    "chaos",
-    "entropy",
-    "hurst",
-    "stationarity",
-    "cointegration",
-    "zscore",
-    "z score",
-    "spread",
-    "beta",
-    "alpha",
-    "factor model",
-    "bayesian",
-    "bayes",
-    "markov",
-    "hidden markov",
-    "hmm",
-    "particle filter",
-    "monte carlo",
-    "gaussian",
-    "gaussian process",
-    "wavelet",
-    "spectral",
-    "fourier",
-    "signal processing",
-    "digital filter",
-    "low pass",
-    "high pass",
-    "band pass",
-    "notch filter",
-    "laguerre",
-    "ehlers filter",
-];
-
-const TRADINGVIEW_COLLECTOR_TERMS_MARKETS: &[&str] = &[
-    "crypto",
-    "bitcoin",
-    "btc",
-    "ethereum",
-    "eth",
-    "altcoin",
-    "forex",
-    "eurusd",
-    "gbpusd",
-    "usdjpy",
-    "xauusd",
-    "gold",
-    "silver",
-    "oil",
-    "spx",
-    "spy",
-    "nasdaq",
-    "qqq",
-    "nq",
-    "es",
-    "futures",
-    "options",
-    "gamma",
-    "delta neutral",
-    "covered call",
-    "wheel strategy",
-    "0dte",
-    "vix",
-    "indices",
-    "stocks",
-    "equity",
-    "screener",
-    "scanner",
-];
-
-fn collector_query_terms() -> Vec<&'static str> {
-    let groups = [
-        TRADINGVIEW_COLLECTOR_TERMS_VOLATILITY,
-        TRADINGVIEW_COLLECTOR_TERMS_SMC,
-        TRADINGVIEW_COLLECTOR_TERMS_TREND,
-        TRADINGVIEW_COLLECTOR_TERMS_MOMENTUM,
-        TRADINGVIEW_COLLECTOR_TERMS_VOLUME,
-        TRADINGVIEW_COLLECTOR_TERMS_PRICE_ACTION,
-        TRADINGVIEW_COLLECTOR_TERMS_STRATEGY,
-        TRADINGVIEW_COLLECTOR_TERMS_QUANT,
-        TRADINGVIEW_COLLECTOR_TERMS_MARKETS,
-    ];
-
-    let mut seen = HashSet::new();
-    let mut terms = Vec::new();
-
-    for group in groups {
-        for &term in group {
-            let normalized = term.trim().to_ascii_lowercase();
-            if seen.insert(normalized) {
-                terms.push(term);
-            }
-        }
-    }
-
-    terms
-}
+use terms::collector_query_terms;
 
 #[derive(Debug, Deserialize)]
 pub struct TradingViewSearchRequest {
@@ -1045,37 +458,36 @@ pub async fn tradingview_collector_status(
 ) -> Result<Json<TradingViewCollectorStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let snapshot = collector_snapshot_or_persisted(&state, auth.id).await;
     let cursor_ms = Utc::now().timestamp_millis();
-    let (import_updates, ignored_updates) =
-        if let Some(updated_after_ms) = query.updated_after_ms {
-            let updated_after =
-                DateTime::<Utc>::from_timestamp_millis(updated_after_ms).ok_or_else(|| {
-                    error_response(ApiError::invalid_request(
-                        "updated_after_ms must be a valid unix timestamp in milliseconds",
-                    ))
-                })?;
-            let imports = state
-                .strategy_source_metadata_repo()
-                .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
-                .await
-                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-            let ignored = state
-                .tradingview_ignored_attempt_repo()
-                .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
-                .await
-                .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-            (
-                imports
-                    .into_iter()
-                    .map(imported_strategy_from_summary)
-                    .collect(),
-                ignored
-                    .into_iter()
-                    .map(ignored_attempt_from_summary)
-                    .collect(),
-            )
-        } else {
-            (Vec::new(), Vec::new())
-        };
+    let (import_updates, ignored_updates) = if let Some(updated_after_ms) = query.updated_after_ms {
+        let updated_after =
+            DateTime::<Utc>::from_timestamp_millis(updated_after_ms).ok_or_else(|| {
+                error_response(ApiError::invalid_request(
+                    "updated_after_ms must be a valid unix timestamp in milliseconds",
+                ))
+            })?;
+        let imports = state
+            .strategy_source_metadata_repo()
+            .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        let ignored = state
+            .tradingview_ignored_attempt_repo()
+            .list_owned_by_provider_updated_since(auth.id, TRADINGVIEW_PROVIDER, updated_after)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        (
+            imports
+                .into_iter()
+                .map(imported_strategy_from_summary)
+                .collect(),
+            ignored
+                .into_iter()
+                .map(ignored_attempt_from_summary)
+                .collect(),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    };
     Ok(Json(TradingViewCollectorStatusResponse {
         snapshot,
         cursor_ms,
@@ -1222,8 +634,8 @@ pub async fn list_tradingview_import_updates(
     auth: AuthUser,
     Query(query): Query<TradingViewImportsUpdatesQuery>,
 ) -> Result<Json<TradingViewImportsResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let updated_after = DateTime::<Utc>::from_timestamp_millis(query.updated_after_ms)
-        .ok_or_else(|| {
+    let updated_after =
+        DateTime::<Utc>::from_timestamp_millis(query.updated_after_ms).ok_or_else(|| {
             error_response(ApiError::invalid_request(
                 "updated_after_ms must be a valid unix timestamp in milliseconds",
             ))
@@ -1872,7 +1284,9 @@ async fn run_tradingview_collector(
             return;
         }
     };
-    let mut known_external_ids = existing_import_external_ids.into_iter().collect::<HashSet<_>>();
+    let mut known_external_ids = existing_import_external_ids
+        .into_iter()
+        .collect::<HashSet<_>>();
 
     let feeds = match build_collector_feeds(&config) {
         Ok(feeds) => feeds,
@@ -2573,8 +1987,7 @@ fn should_persist_collector_snapshot(snapshot: &TradingViewCollectorSnapshot) ->
     }
 
     let last_persisted_at = snapshot.last_persisted_at.unwrap_or(0);
-    snapshot.updated_at.saturating_sub(last_persisted_at)
-        >= COLLECTOR_SNAPSHOT_PERSIST_THROTTLE_MS
+    snapshot.updated_at.saturating_sub(last_persisted_at) >= COLLECTOR_SNAPSHOT_PERSIST_THROTTLE_MS
 }
 
 async fn persist_collector_snapshot(
