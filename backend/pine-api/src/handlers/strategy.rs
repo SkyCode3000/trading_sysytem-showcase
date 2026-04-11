@@ -2,7 +2,7 @@
 
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{header, HeaderValue, Response, StatusCode},
     Json,
 };
@@ -42,16 +42,91 @@ pub(crate) use compile_flow::{
     save_owned_strategy_without_queue_compile,
 };
 use compile_status::*;
-use types::normalize_kind;
+use types::{normalize_kind, ScriptListQuery};
 pub use types::{SaveStrategyRequest, ScriptResponse, ScriptSummaryResponse, StrategyResponse};
 
 const COMPILE_STATUS_FILE: &str = "compile-status.json";
+const SCRIPT_LIST_DEFAULT_LIMIT: i64 = 200;
+const SCRIPT_LIST_MAX_LIMIT: i64 = 500;
+
+fn script_list_search_term(query: &ScriptListQuery) -> Option<String> {
+    query
+        .q
+        .as_deref()
+        .or(query.query.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn script_list_limit(value: Option<i64>) -> i64 {
+    value
+        .unwrap_or(SCRIPT_LIST_DEFAULT_LIMIT)
+        .clamp(1, SCRIPT_LIST_MAX_LIMIT)
+}
+
+fn script_list_offset(value: Option<i64>) -> i64 {
+    value.unwrap_or(0).max(0)
+}
+
+fn script_list_is_windowed(query: &ScriptListQuery) -> bool {
+    query.limit.is_some()
+        || query.offset.is_some()
+        || query.ids.as_deref().is_some_and(|ids| !ids.trim().is_empty())
+        || script_list_search_term(query).is_some()
+}
+
+fn parse_script_list_ids(raw: Option<&str>) -> Result<Vec<Uuid>, (StatusCode, Json<ErrorResponse>)> {
+    let Some(raw) = raw else {
+        return Ok(Vec::new());
+    };
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            Uuid::parse_str(value).map_err(|_| {
+                error_response_with_code(
+                    StatusCode::BAD_REQUEST,
+                    ErrorCode::ApiInvalidRequest,
+                    format!("Invalid strategy id {value}"),
+                    ErrorMetadata::default(),
+                )
+            })
+        })
+        .collect()
+}
 
 /// List all saved scripts without loading their full source code.
 pub async fn list_scripts(
     State(state): State<AppState>,
     auth: OptionalAuthUser,
+    Query(query): Query<ScriptListQuery>,
 ) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let ids = parse_script_list_ids(query.ids.as_deref())?;
+    if !ids.is_empty() {
+        let items = state
+            .strategy_repo()
+            .list_visible_summaries_by_ids(auth.id, &ids)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        return Ok(Json(items.into_iter().map(ScriptSummaryResponse::from).collect()));
+    }
+
+    if script_list_is_windowed(&query) {
+        let search = script_list_search_term(&query);
+        let items = state
+            .strategy_repo()
+            .list_visible_summaries(
+                auth.id,
+                search.as_deref(),
+                script_list_limit(query.limit),
+                script_list_offset(query.offset),
+            )
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        return Ok(Json(items.into_iter().map(ScriptSummaryResponse::from).collect()));
+    }
+
     let mut scripts = state
         .strategy_repo()
         .list_public_summaries()
@@ -79,8 +154,9 @@ pub async fn list_scripts(
 pub async fn list_strategies(
     state: State<AppState>,
     auth: OptionalAuthUser,
+    query: Query<ScriptListQuery>,
 ) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
-    list_scripts(state, auth).await
+    list_scripts(state, auth, query).await
 }
 
 /// Get saved script by ID.

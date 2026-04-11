@@ -42,7 +42,6 @@ export default function GridOptimizer({
 }: GridOptimizerProps) {
   const {
     strategies,
-    currentStrategy,
     setCurrentStrategy,
     setCode,
     setSymbol,
@@ -51,7 +50,6 @@ export default function GridOptimizer({
   } = useAppStore(
     (state) => ({
       strategies: state.strategies,
-      currentStrategy: state.currentStrategy,
       setCurrentStrategy: state.setCurrentStrategy,
       setCode: state.setCode,
       setSymbol: state.setSymbol,
@@ -74,9 +72,8 @@ export default function GridOptimizer({
 
   const selection = useGridOptimizerSelectionMenus({
     strategies,
-    currentStrategy,
   })
-  const compileStatus = useStrategyCompileStatus(selection.selectedStrategy)
+  const compileStatus = useStrategyCompileStatus(selection.selectedStrategy, { autoQueue: false })
   const {
     execMode,
     execModeTouched,

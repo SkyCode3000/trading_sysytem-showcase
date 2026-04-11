@@ -3,13 +3,18 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
 };
-use std::time::Duration;
 
-use chrono::Utc;
-use nvml_wrapper::{enum_wrappers::device::TemperatureSensor, Nvml};
 use serde::Serialize;
 use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
 use tokio::sync::{broadcast, Notify, RwLock};
+
+mod gpu;
+mod info;
+mod sampler;
+
+use gpu::init_gpu_monitor;
+use info::build_info;
+use sampler::spawn_sampler;
 
 const DEFAULT_INTERVAL_MS: u64 = 250;
 const DEFAULT_MAX_POINTS: usize = 240;
@@ -98,19 +103,6 @@ struct SystemMonitorInner {
     wake: Notify,
 }
 
-struct GpuMonitor {
-    nvml: Nvml,
-    devices: Vec<SystemMonitorGpuInfo>,
-}
-
-struct GpuMonitorInit {
-    monitor: Option<GpuMonitor>,
-    backend: Option<String>,
-    status: String,
-    error: Option<String>,
-    gpus: Vec<SystemMonitorGpuInfo>,
-}
-
 impl SystemMonitorService {
     pub fn new(interval_ms: Option<u64>, max_points: Option<usize>) -> Self {
         let interval_ms = interval_ms.unwrap_or(DEFAULT_INTERVAL_MS).max(200);
@@ -177,221 +169,4 @@ impl SystemMonitorService {
             max_points: self.inner.max_points,
         }
     }
-}
-
-fn spawn_sampler(
-    inner: Arc<SystemMonitorInner>,
-    mut system: System,
-    gpu_monitor: Option<GpuMonitor>,
-) {
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(inner.interval_ms)).await;
-        loop {
-            if inner.subscribers.load(Ordering::Relaxed) == 0 {
-                tokio::select! {
-                    _ = inner.wake.notified() => {}
-                    _ = tokio::time::sleep(Duration::from_secs(5)) => {}
-                }
-                continue;
-            }
-
-            system.refresh_cpu_usage();
-            system.refresh_memory();
-
-            let sample = build_sample(&system, gpu_monitor.as_ref());
-            {
-                let mut latest = inner.latest.write().await;
-                *latest = Some(sample.clone());
-            }
-            {
-                let mut history = inner.history.write().await;
-                history.push_back(sample.clone());
-                while history.len() > inner.max_points {
-                    history.pop_front();
-                }
-            }
-
-            let _ = inner.sender.send(sample);
-
-            tokio::select! {
-                _ = inner.wake.notified() => {}
-                _ = tokio::time::sleep(Duration::from_millis(inner.interval_ms)) => {}
-            }
-        }
-    });
-}
-
-fn build_info(system: &System, gpu_init: &GpuMonitorInit) -> SystemMonitorInfo {
-    let cpu_brand = system
-        .cpus()
-        .first()
-        .map(|cpu| cpu.brand().trim().to_string())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "Unknown CPU".to_string());
-    let cpu_frequency_mhz = system
-        .cpus()
-        .first()
-        .map(|cpu| cpu.frequency())
-        .filter(|value| *value > 0);
-
-    SystemMonitorInfo {
-        platform: System::name().unwrap_or_else(|| std::env::consts::OS.to_string()),
-        os_version: System::long_os_version(),
-        kernel_version: System::kernel_version(),
-        host_name: System::host_name(),
-        architecture: std::env::consts::ARCH.to_string(),
-        cpu_brand,
-        cpu_frequency_mhz,
-        logical_core_count: system.cpus().len(),
-        physical_core_count: system.physical_core_count(),
-        total_memory_bytes: system.total_memory(),
-        gpu_backend: gpu_init.backend.clone(),
-        gpu_status: gpu_init.status.clone(),
-        gpu_error: gpu_init.error.clone(),
-        gpus: gpu_init.gpus.clone(),
-    }
-}
-
-fn build_sample(system: &System, gpu_monitor: Option<&GpuMonitor>) -> SystemMonitorSample {
-    let total_memory = system.total_memory();
-    let used_memory = system.used_memory();
-    let available_memory = system.available_memory();
-    let cpu_usage_percent = system.global_cpu_usage();
-    let memory_usage_percent = if total_memory == 0 {
-        0.0
-    } else {
-        ((used_memory as f64 / total_memory as f64) * 100.0) as f32
-    };
-
-    SystemMonitorSample {
-        timestamp: Utc::now().timestamp_millis(),
-        uptime_secs: System::uptime(),
-        cpu_usage_percent,
-        memory_used_bytes: used_memory,
-        memory_total_bytes: total_memory,
-        memory_available_bytes: available_memory,
-        memory_usage_percent,
-        per_core: system
-            .cpus()
-            .iter()
-            .enumerate()
-            .map(|(id, cpu)| SystemMonitorCpuCore {
-                id,
-                usage_percent: cpu.cpu_usage(),
-            })
-            .collect(),
-        gpus: gpu_monitor.map(build_gpu_samples).unwrap_or_default(),
-    }
-}
-
-fn init_gpu_monitor() -> GpuMonitorInit {
-    match Nvml::init() {
-        Ok(nvml) => {
-            let device_count = match nvml.device_count() {
-                Ok(count) => count,
-                Err(error) => {
-                    return GpuMonitorInit {
-                        monitor: None,
-                        backend: Some("nvml".to_string()),
-                        status: "unavailable".to_string(),
-                        error: Some(error.to_string()),
-                        gpus: Vec::new(),
-                    };
-                }
-            };
-
-            let mut devices = Vec::new();
-            for index in 0..device_count {
-                let Ok(device) = nvml.device_by_index(index) else {
-                    continue;
-                };
-                let name = device.name().unwrap_or_else(|_| format!("GPU {index}"));
-                let uuid = device.uuid().ok().map(|value| value.to_string());
-                let memory_total_bytes = device.memory_info().ok().map(|info| info.total);
-                let power_limit_watts = device
-                    .enforced_power_limit()
-                    .ok()
-                    .map(|value| value as f32 / 1000.0);
-                devices.push(SystemMonitorGpuInfo {
-                    id: index,
-                    name,
-                    uuid,
-                    memory_total_bytes,
-                    power_limit_watts,
-                });
-            }
-
-            let status = if devices.is_empty() {
-                "no_devices".to_string()
-            } else {
-                "available".to_string()
-            };
-
-            GpuMonitorInit {
-                monitor: Some(GpuMonitor {
-                    nvml,
-                    devices: devices.clone(),
-                }),
-                backend: Some("nvml".to_string()),
-                status,
-                error: None,
-                gpus: devices,
-            }
-        }
-        Err(error) => GpuMonitorInit {
-            monitor: None,
-            backend: Some("nvml".to_string()),
-            status: "unavailable".to_string(),
-            error: Some(error.to_string()),
-            gpus: Vec::new(),
-        },
-    }
-}
-
-fn build_gpu_samples(gpu_monitor: &GpuMonitor) -> Vec<SystemMonitorGpuSample> {
-    gpu_monitor
-        .devices
-        .iter()
-        .map(|info| {
-            let device = gpu_monitor.nvml.device_by_index(info.id).ok();
-            let utilization_percent = device
-                .as_ref()
-                .and_then(|device| device.utilization_rates().ok())
-                .map(|value| value.gpu as f32);
-            let memory_info = device.as_ref().and_then(|device| device.memory_info().ok());
-            let memory_used_bytes = memory_info.as_ref().map(|value| value.used);
-            let memory_total_bytes = memory_info.as_ref().map(|value| value.total);
-            let memory_utilization_percent = match (memory_used_bytes, memory_total_bytes) {
-                (Some(used), Some(total)) if total > 0 => {
-                    Some((used as f64 / total as f64 * 100.0) as f32)
-                }
-                _ => None,
-            };
-            let temperature_c = device
-                .as_ref()
-                .and_then(|device| device.temperature(TemperatureSensor::Gpu).ok());
-            let power_watts = device
-                .as_ref()
-                .and_then(|device| device.power_usage().ok())
-                .map(|value| value as f32 / 1000.0);
-            let power_limit_watts = device
-                .as_ref()
-                .and_then(|device| device.enforced_power_limit().ok())
-                .map(|value| value as f32 / 1000.0)
-                .or(info.power_limit_watts);
-            let fan_speed_percent = device.as_ref().and_then(|device| device.fan_speed(0).ok());
-
-            SystemMonitorGpuSample {
-                id: info.id,
-                utilization_percent,
-                memory_utilization_percent,
-                memory_used_bytes,
-                memory_total_bytes,
-                temperature_c,
-                power_watts,
-                power_limit_watts,
-                fan_speed_percent,
-            }
-        })
-        .collect()
 }

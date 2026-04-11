@@ -10,6 +10,15 @@ pub struct SaveStrategyRequest {
     pub inputs_schema: Option<serde_json::Value>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct ScriptListQuery {
+    pub q: Option<String>,
+    pub query: Option<String>,
+    pub ids: Option<String>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ScriptSummaryResponse {
     pub id: String,

@@ -12,6 +12,8 @@ import {
   peekCachedSymbols,
   peekCachedTimeframes,
 } from '../../lib/marketMetadata'
+import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
+import { loadScriptsByIds } from '../../lib/strategyCatalog'
 import {
   DEFAULT_SYMBOLS,
   DEFAULT_TIMEFRAMES,
@@ -82,10 +84,8 @@ const inferScheduleLookbackFromRequest = (
 
 export default function useGridOptimizerSelectionMenus({
   strategies,
-  currentStrategy,
 }: {
   strategies: StrategyOption[]
-  currentStrategy: { id: string } | null
 }) {
   const [availableSymbols, setAvailableSymbols] = useState<string[]>(
     () => peekCachedSymbols() ?? DEFAULT_SYMBOLS
@@ -104,7 +104,15 @@ export default function useGridOptimizerSelectionMenus({
   const [showParams, setShowParams] = useState(true)
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
-  const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null)
+  const initialStrategyIdRef = useRef<string | null>(
+    readUserSettings().optimizerWorkspace?.lastOpenedStrategyId ??
+      readUserSettings().lastOpenedStrategyId ??
+      null
+  )
+  const [selectedStrategyId, setSelectedStrategyIdState] = useState<string | null>(
+    () => initialStrategyIdRef.current
+  )
+  const [selectedStrategyOption, setSelectedStrategyOption] = useState<StrategyOption | null>(null)
   const [isRunModalOpen, setIsRunModalOpen] = useState(false)
   const [optimizerMode, setOptimizerMode] = useState<OptimizerMode>('manual')
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null)
@@ -124,14 +132,44 @@ export default function useGridOptimizerSelectionMenus({
   const pendingStrategyExecModeRef = useRef<OptimizerExecutionMode | null>(null)
 
   const selectedStrategy = useMemo(
-    () => strategies.find((item) => item.id === selectedStrategyId) ?? null,
-    [strategies, selectedStrategyId]
+    () =>
+      strategies.find((item) => item.id === selectedStrategyId) ??
+      (selectedStrategyOption?.id === selectedStrategyId ? selectedStrategyOption : null),
+    [selectedStrategyId, selectedStrategyOption, strategies]
   )
+  const setSelectedStrategyId = useCallback((strategyId: string, strategy?: StrategyOption) => {
+    setSelectedStrategyIdState(strategyId)
+    if (strategy) {
+      setSelectedStrategyOption(strategy)
+    }
+    updateUserSettings({
+      optimizerWorkspace: {
+        lastOpenedStrategyId: strategyId,
+      },
+    })
+  }, [])
+
   useEffect(() => {
     if (selectedStrategyId) return
-    if (currentStrategy?.id) setSelectedStrategyId(currentStrategy.id)
-    else if (strategies.length > 0) setSelectedStrategyId(strategies[0].id)
-  }, [currentStrategy, selectedStrategyId, strategies])
+    if (strategies.length > 0) setSelectedStrategyId(strategies[0].id, strategies[0])
+  }, [selectedStrategyId, setSelectedStrategyId, strategies])
+
+  useEffect(() => {
+    if (!selectedStrategyId || selectedStrategy) return
+    let cancelled = false
+    void loadScriptsByIds([selectedStrategyId])
+      .then((items) => {
+        if (cancelled) return
+        const restored = items[0]
+        if (restored) {
+          setSelectedStrategyOption({ id: restored.id, name: restored.name })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [selectedStrategy, selectedStrategyId])
 
   useEffect(() => {
     if (!selectedStrategyId) return
@@ -242,7 +280,7 @@ export default function useGridOptimizerSelectionMenus({
     setScheduleLookbackUnit(inferredLookback.unit)
     setShowParams(true)
     setShowSymbolModal(false)
-  }, [normalizeExecMode, selectedStrategyId])
+  }, [normalizeExecMode, selectedStrategyId, setSelectedStrategyId])
 
   const resetScheduleDraft = useCallback((mode: OptimizerMode = 'manual') => {
     setOptimizerMode(mode)

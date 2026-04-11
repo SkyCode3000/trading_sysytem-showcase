@@ -31,12 +31,20 @@ import {
   DEFAULT_STYLE_SETTINGS,
   DEFAULT_VISIBILITY_SETTINGS,
   buildStrategySettingsSnapshot,
-  clonePlotStyles,
-  cloneVisibilitySettings,
   persistStrategySettings,
-  readPersistedStrategySettings,
-  resolveStrategyInputValues,
 } from './strategySettings'
+import {
+  buildMarketContextResetPatch,
+  buildStrategySettingsResetPatch,
+  mergePlotStylePatch,
+  mergeStrategyPropertyPatch,
+  mergeStyleSettingPatch,
+  mergeVisibilitySettingPatch,
+  persistStrategySettingsPatch,
+  resolveCurrentStrategyPatch,
+  resolveInputsSchemaPatch,
+  restoreStrategySettingsPatch,
+} from './appStore.strategySettingsState'
 
 export type { BacktestResult, ChartViewRange, EditorDialog, OhlcvBar, SavedScript }
 export {
@@ -68,12 +76,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
       return {
         symbol: nextSymbol,
-        bars: [],
-        barsSymbol: null,
-        barsTimeframe: null,
-        marketSyminfo: null,
-        result: null,
-        chartViewRange: null,
+        ...buildMarketContextResetPatch(),
       }
     }),
   
@@ -87,12 +90,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
       return {
         timeframe: nextTimeframe,
-        bars: [],
-        barsSymbol: null,
-        barsTimeframe: null,
-        marketSyminfo: null,
-        result: null,
-        chartViewRange: null,
+        ...buildMarketContextResetPatch(),
       }
     }),
   
@@ -143,48 +141,19 @@ export const useAppStore = create<AppState>((set) => ({
 
   inputsSchema: [],
   setInputsSchema: (inputsSchema) =>
-    set((state) => {
-      const persisted = readPersistedStrategySettings(state.currentStrategy?.id ?? null)
-      const inputValues = resolveStrategyInputValues(
-        inputsSchema,
-        state.inputValues,
-        persisted?.inputValues
-      )
-      return {
-        inputsSchema,
-        inputValues,
-        strategyProperties: persisted?.strategyProperties
-          ? { ...persisted.strategyProperties }
-          : state.strategyProperties,
-        styleSettings: persisted?.styleSettings
-          ? { ...persisted.styleSettings }
-          : state.styleSettings,
-        visibilitySettings: persisted?.visibilitySettings
-          ? cloneVisibilitySettings(persisted.visibilitySettings)
-          : state.visibilitySettings,
-        plotStyles: persisted?.plotStyles
-          ? clonePlotStyles(persisted.plotStyles)
-          : state.plotStyles,
-      }
-    }),
+    set((state) => resolveInputsSchemaPatch(state, inputsSchema)),
   inputValues: {},
   setInputValue: (id, value) =>
     set((state) => {
       const inputValues = { ...state.inputValues, [id]: value }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, inputValues })
-      )
+      persistStrategySettingsPatch(state, { inputValues })
       return { inputValues }
     }),
   setInputValues: (values) =>
     set((state) => {
       const nextValues =
         typeof values === 'function' ? values(state.inputValues) : values
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, inputValues: nextValues })
-      )
+      persistStrategySettingsPatch(state, { inputValues: nextValues })
       return { inputValues: nextValues }
     }),
   autoRecalculateInputs: DEFAULT_AUTO_RECALCULATE_INPUTS,
@@ -226,21 +195,8 @@ export const useAppStore = create<AppState>((set) => ({
   
   currentStrategy: null,
   setCurrentStrategy: (currentStrategy) => {
-    const persisted = readPersistedStrategySettings(currentStrategy?.id ?? null)
     updateUserSettings({ lastOpenedStrategyId: currentStrategy?.id ?? null })
-    set({
-      currentStrategy,
-      lastOpenedStrategyId: currentStrategy?.id ?? null,
-      inputValues: persisted?.inputValues ? { ...persisted.inputValues } : {},
-      strategyProperties: persisted?.strategyProperties
-        ? { ...persisted.strategyProperties }
-        : null,
-      styleSettings: persisted?.styleSettings ? { ...persisted.styleSettings } : null,
-      visibilitySettings: persisted?.visibilitySettings
-        ? cloneVisibilitySettings(persisted.visibilitySettings)
-        : null,
-      plotStyles: persisted?.plotStyles ? clonePlotStyles(persisted.plotStyles) : null,
-    })
+    set(resolveCurrentStrategyPatch(currentStrategy))
   },
   lastOpenedStrategyId: DEFAULT_LAST_OPENED_STRATEGY_ID,
 
@@ -258,58 +214,29 @@ export const useAppStore = create<AppState>((set) => ({
   strategyProperties: null,
   setStrategyProperty: (key, value) =>
     set((state) => {
-      const strategyProperties = {
-        ...(state.strategyProperties || { ...DEFAULT_STRATEGY_PROPERTIES }),
-        [key]: value,
-      }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, strategyProperties })
-      )
+      const strategyProperties = mergeStrategyPropertyPatch(state, key, value)
+      persistStrategySettingsPatch(state, { strategyProperties })
       return { strategyProperties }
     }),
   styleSettings: null,
   setStyleSetting: (key, value) =>
     set((state) => {
-      const styleSettings = {
-        ...(state.styleSettings || { ...DEFAULT_STYLE_SETTINGS }),
-        [key]: value,
-      }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, styleSettings })
-      )
+      const styleSettings = mergeStyleSettingPatch(state, key, value)
+      persistStrategySettingsPatch(state, { styleSettings })
       return { styleSettings }
     }),
   visibilitySettings: null,
   setVisibilitySetting: (key, value) =>
     set((state) => {
-      const visibilitySettings = {
-        ...(state.visibilitySettings
-          ? cloneVisibilitySettings(state.visibilitySettings)
-          : cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS)),
-        [key]: value,
-      }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, visibilitySettings })
-      )
+      const visibilitySettings = mergeVisibilitySettingPatch(state, key, value)
+      persistStrategySettingsPatch(state, { visibilitySettings })
       return { visibilitySettings }
     }),
   plotStyles: null,
   setPlotStyle: (plotId, style) =>
     set((state) => {
-      const plotStyles = {
-        ...(state.plotStyles || {}),
-        [plotId]: {
-          ...(state.plotStyles?.[plotId] || { ...DEFAULT_PLOT_STYLE }),
-          ...style,
-        },
-      }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, plotStyles })
-      )
+      const plotStyles = mergePlotStylePatch(state, plotId, style)
+      persistStrategySettingsPatch(state, { plotStyles })
       return { plotStyles }
     }),
 
@@ -321,16 +248,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
     }),
   restoreStrategySettings: () =>
-    set((state) => {
-      if (!state.settingsSnapshot) return {}
-      return {
-        inputValues: { ...state.settingsSnapshot.inputValues },
-        strategyProperties: { ...state.settingsSnapshot.strategyProperties },
-        styleSettings: { ...state.settingsSnapshot.styleSettings },
-        visibilitySettings: cloneVisibilitySettings(state.settingsSnapshot.visibilitySettings),
-        plotStyles: clonePlotStyles(state.settingsSnapshot.plotStyles),
-      }
-    }),
+    set((state) => restoreStrategySettingsPatch(state)),
   applyStrategySettings: () =>
     set((state) => {
       const settingsSnapshot = buildStrategySettingsSnapshot(state)
@@ -338,21 +256,5 @@ export const useAppStore = create<AppState>((set) => ({
       return { settingsSnapshot }
     }),
   resetStrategySettings: () =>
-    set((state) => {
-      const defaults = Object.fromEntries(
-        (state.inputsSchema || []).map((input) => [input.id, input.default])
-      )
-      const nextState = {
-        inputValues: defaults,
-        strategyProperties: { ...DEFAULT_STRATEGY_PROPERTIES },
-        styleSettings: { ...DEFAULT_STYLE_SETTINGS },
-        visibilitySettings: cloneVisibilitySettings(DEFAULT_VISIBILITY_SETTINGS),
-        plotStyles: {},
-      }
-      persistStrategySettings(
-        state.currentStrategy?.id ?? null,
-        buildStrategySettingsSnapshot({ ...state, ...nextState })
-      )
-      return nextState
-    }),
+    set((state) => buildStrategySettingsResetPatch(state)),
 }))

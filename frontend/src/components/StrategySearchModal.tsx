@@ -2,6 +2,7 @@ import { Check, Clock3, Layers3, Search, SlidersHorizontal, X, Zap } from 'lucid
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type StrategyCompileStatus } from '../lib/api'
 import { cn } from '../lib/cn'
+import { loadScriptsByIds, searchScripts } from '../lib/strategyCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { buildCompileSnapshot, toneChipClassName } from './strategySearch/strategyCompileSnapshot'
 import {
@@ -24,10 +25,13 @@ type ScriptSearchModalProps = {
   open: boolean
   strategies: StrategyOption[]
   activeStrategyId: string | null
-  onSelect: (strategyId: string) => void
+  onSelect: (strategyId: string, strategy?: StrategyOption) => void
   onClose: () => void
   title?: string
 }
+
+const STRATEGY_SEARCH_LIMIT = 80
+const COMPILE_DIAGNOSTICS_LIMIT = 30
 
 export default function ScriptSearchModal({
   open,
@@ -40,6 +44,10 @@ export default function ScriptSearchModal({
   const liveStrategyCompiles = useAppEventsStore((state) => state.strategyCompiles)
   const [query, setQuery] = useState('')
   const [recentStrategyIds, setRecentStrategyIds] = useState<string[]>([])
+  const [recentStrategies, setRecentStrategies] = useState<StrategyOption[]>([])
+  const [remoteStrategies, setRemoteStrategies] = useState<StrategyOption[]>([])
+  const [isLoadingStrategies, setIsLoadingStrategies] = useState(false)
+  const [strategyLoadError, setStrategyLoadError] = useState<string | null>(null)
   const [compileStatusById, setCompileStatusById] = useState<Record<string, StrategyCompileStatus | null>>({})
   const [compileStatusLoading, setCompileStatusLoading] = useState(false)
   const [compileStatusError, setCompileStatusError] = useState<string | null>(null)
@@ -51,20 +59,127 @@ export default function ScriptSearchModal({
   useEffect(() => {
     if (!open) return
     setQuery('')
-    setRecentStrategyIds(readRecentStrategyIds())
+    const recentIds = readRecentStrategyIds()
+    setRecentStrategyIds(recentIds)
     setViewMode(readSelectorViewMode())
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
   }, [open])
 
   useEffect(() => {
-    if (!open || strategies.length === 0) return
+    if (!open) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      setIsLoadingStrategies(true)
+      setStrategyLoadError(null)
+      void searchScripts({
+        query: normalizedQuery || undefined,
+        limit: STRATEGY_SEARCH_LIMIT,
+      })
+        .then((items) => {
+          if (!cancelled) {
+            setRemoteStrategies(items)
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setStrategyLoadError(err instanceof Error ? err.message : 'Failed to load strategies')
+            setRemoteStrategies([])
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setIsLoadingStrategies(false)
+          }
+        })
+    }, normalizedQuery ? 140 : 0)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [normalizedQuery, open])
+
+  useEffect(() => {
+    if (!open || recentStrategyIds.length === 0) {
+      setRecentStrategies([])
+      return
+    }
+    let cancelled = false
+    void loadScriptsByIds(recentStrategyIds)
+      .then((items) => {
+        if (!cancelled) {
+          setRecentStrategies(items)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRecentStrategies([])
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, recentStrategyIds])
+
+  const recentRank = useMemo(
+    () => new Map(recentStrategyIds.map((strategyId, index) => [strategyId, index])),
+    [recentStrategyIds],
+  )
+
+  const strategyOptions = useMemo(() => {
+    const source =
+      remoteStrategies.length > 0 || normalizedQuery || isLoadingStrategies
+        ? remoteStrategies
+        : strategies.slice(0, STRATEGY_SEARCH_LIMIT)
+    const byId = new Map<string, StrategyOption>()
+    for (const strategy of source) {
+      byId.set(strategy.id, strategy)
+    }
+    for (const strategy of recentStrategies) {
+      byId.set(strategy.id, strategy)
+    }
+    return Array.from(byId.values())
+  }, [isLoadingStrategies, normalizedQuery, recentStrategies, remoteStrategies, strategies])
+
+  const visibleStrategies = useMemo(() => {
+    const filtered = strategyOptions.filter((strategy) => {
+      if (!normalizedQuery) return true
+      return strategy.name.toLowerCase().includes(normalizedQuery)
+    })
+
+    return filtered.sort((left, right) => {
+      const leftIsCurrent = left.id === activeStrategyId
+      const rightIsCurrent = right.id === activeStrategyId
+      if (leftIsCurrent !== rightIsCurrent) return leftIsCurrent ? -1 : 1
+
+      const leftRecent = recentRank.get(left.id) ?? Number.MAX_SAFE_INTEGER
+      const rightRecent = recentRank.get(right.id) ?? Number.MAX_SAFE_INTEGER
+      if (leftRecent !== rightRecent) return leftRecent - rightRecent
+
+      return left.name.localeCompare(right.name)
+    })
+  }, [activeStrategyId, normalizedQuery, recentRank, strategyOptions])
+
+  const diagnosticStrategies = useMemo(
+    () => (viewMode === 'diagnostics' ? visibleStrategies.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
+    [viewMode, visibleStrategies],
+  )
+
+  useEffect(() => {
+    if (!open || diagnosticStrategies.length === 0) {
+      setCompileStatusLoading(false)
+      return
+    }
+    const missingStrategies = diagnosticStrategies.filter(
+      (strategy) => compileStatusById[strategy.id] === undefined,
+    )
+    if (missingStrategies.length === 0) return
     let cancelled = false
     setCompileStatusLoading(true)
     setCompileStatusError(null)
 
     void Promise.allSettled(
-      strategies.map(async (strategy) => ({
+      missingStrategies.map(async (strategy) => ({
         strategyId: strategy.id,
         status: await api.getScriptCompileStatus(strategy.id),
       })),
@@ -78,7 +193,7 @@ export default function ScriptSearchModal({
           nextStatuses[result.value.strategyId] = result.value.status
           successCount += 1
         }
-        if (successCount === 0 && strategies.length > 0) {
+        if (successCount === 0 && missingStrategies.length > 0) {
           setCompileStatusError('Failed to load saved compile diagnostics.')
         }
         setCompileStatusById((prev) => ({ ...prev, ...nextStatuses }))
@@ -92,14 +207,14 @@ export default function ScriptSearchModal({
     return () => {
       cancelled = true
     }
-  }, [open, strategies])
+  }, [compileStatusById, diagnosticStrategies, open])
 
   useEffect(() => {
     if (!open) return
     setCompileStatusById((prev) => {
       const next = { ...prev }
       let changed = false
-      for (const strategy of strategies) {
+      for (const strategy of visibleStrategies) {
         const liveStatus = liveStrategyCompiles[strategy.id]
         if (!liveStatus) continue
         next[strategy.id] = {
@@ -124,44 +239,13 @@ export default function ScriptSearchModal({
       }
       return changed ? next : prev
     })
-  }, [liveStrategyCompiles, open, strategies])
+  }, [liveStrategyCompiles, open, visibleStrategies])
 
-  const recentRank = useMemo(
-    () => new Map(recentStrategyIds.map((strategyId, index) => [strategyId, index])),
-    [recentStrategyIds],
-  )
-
-  const visibleStrategies = useMemo(() => {
-    const filtered = strategies.filter((strategy) => {
-      if (!normalizedQuery) return true
-      return strategy.name.toLowerCase().includes(normalizedQuery)
-    })
-
-    return filtered.sort((left, right) => {
-      const leftIsCurrent = left.id === activeStrategyId
-      const rightIsCurrent = right.id === activeStrategyId
-      if (leftIsCurrent !== rightIsCurrent) return leftIsCurrent ? -1 : 1
-
-      const leftRecent = recentRank.get(left.id) ?? Number.MAX_SAFE_INTEGER
-      const rightRecent = recentRank.get(right.id) ?? Number.MAX_SAFE_INTEGER
-      if (leftRecent !== rightRecent) return leftRecent - rightRecent
-
-      return left.name.localeCompare(right.name)
-    })
-  }, [activeStrategyId, normalizedQuery, recentRank, strategies])
-
-  const recentStrategies = useMemo(
-    () =>
-      recentStrategyIds
-        .map((strategyId) => strategies.find((strategy) => strategy.id === strategyId))
-        .filter((item): item is StrategyOption => Boolean(item)),
-    [recentStrategyIds, strategies],
-  )
-
-  const handleSelect = (strategyId: string) => {
+  const handleSelect = (strategy: StrategyOption) => {
+    const strategyId = strategy.id
     rememberRecentStrategy(strategyId)
     setRecentStrategyIds(readRecentStrategyIds())
-    onSelect(strategyId)
+    onSelect(strategyId, strategy)
     onClose()
   }
 
@@ -250,7 +334,7 @@ export default function ScriptSearchModal({
                 <button
                   key={`recent-${strategy.id}`}
                   type="button"
-                  onClick={() => handleSelect(strategy.id)}
+                  onClick={() => handleSelect(strategy)}
                   className={cn(
                     'inline-flex items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
                     strategy.id === activeStrategyId
@@ -267,7 +351,11 @@ export default function ScriptSearchModal({
 
         <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
           <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>{visibleStrategies.length} strategies</span>
+            <span>
+              {isLoadingStrategies
+                ? 'Loading strategies...'
+                : `${visibleStrategies.length} strategies${strategyLoadError ? ' (cached)' : ''}`}
+            </span>
             {compileStatusLoading ? <span>Syncing compile diagnostics...</span> : null}
           </div>
 
@@ -295,7 +383,7 @@ export default function ScriptSearchModal({
                       <button
                         key={strategy.id}
                         type="button"
-                        onClick={() => handleSelect(strategy.id)}
+                        onClick={() => handleSelect(strategy)}
                         className={cn(
                           'flex w-full items-start justify-between gap-4 border-b border-border/40 px-5 text-left transition last:border-b-0',
                           viewMode === 'diagnostics' ? 'min-h-[118px] py-4' : 'min-h-[82px] py-3',

@@ -7,7 +7,7 @@ import {
   type BotOrderRecord,
   type BotResponse,
 } from '../../lib/api'
-import { loadScripts } from '../../lib/strategyCatalog'
+import { loadScriptsByIds } from '../../lib/strategyCatalog'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 import { isBotStats, type BotDetailsTab } from './botDetailsTypes'
@@ -37,13 +37,16 @@ export function useBotDetailsRailState() {
     setIsLoading(true)
     setError(null)
     try {
-      const [list, orders, fills, logs, strategies] = await Promise.all([
+      const [list, orders, fills, logs] = await Promise.all([
         api.listBots(),
         api.listBotOrders(botId),
         api.listBotFills(botId),
         api.listBotLogs(botId),
-        loadScripts({ maxAgeMs: 60_000 }).catch(() => []),
       ])
+      const strategyIds = list
+        .map((bot) => bot.strategy_id)
+        .filter((strategyId): strategyId is string => Boolean(strategyId))
+      const strategies = await loadScriptsByIds(strategyIds).catch(() => [])
       setBots(list)
       setBotOrders(orders)
       setBotFills(fills)

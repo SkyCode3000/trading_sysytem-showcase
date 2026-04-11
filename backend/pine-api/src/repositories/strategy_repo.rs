@@ -104,6 +104,61 @@ impl StrategyRepository {
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
 
+    pub async fn list_visible_summaries(
+        &self,
+        owner_id: Option<Uuid>,
+        query: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM strategies s
+            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
+            ORDER BY s.updated_at DESC
+            LIMIT $3 OFFSET $4
+            "#,
+        )
+        .bind(owner_id)
+        .bind(query)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_visible_summaries_by_ids(
+        &self,
+        owner_id: Option<Uuid>,
+        ids: &[Uuid],
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM strategies s
+            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND s.id = ANY($2::uuid[])
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .bind(ids.to_vec())
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
     pub async fn list_owned(&self, owner_id: Uuid) -> Result<Vec<StrategyWithCode>, sqlx::Error> {
         let rows = sqlx::query(
             r#"

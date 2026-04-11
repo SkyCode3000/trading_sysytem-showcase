@@ -18,7 +18,7 @@ import DeleteBotModal from './DeleteBotModal'
 import type { BotResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
-import { loadScripts } from '../lib/strategyCatalog'
+import { loadScriptsByIds } from '../lib/strategyCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import Button from './ui/Button'
 import IconButton from './ui/IconButton'
@@ -57,13 +57,14 @@ export default function BotsPanel({
   const menuRef = useRef<HTMLDivElement | null>(null)
 
   const loadBots = useCallback(
-    async (force = false) => {
+    async () => {
       setIsLoading(true)
       try {
-        const [botList, strategyList] = await Promise.all([
-          api.listBots(),
-          loadScripts({ maxAgeMs: 60_000, force }).catch(() => []),
-        ])
+        const botList = await api.listBots()
+        const strategyIds = botList
+          .map((bot) => bot.strategy_id)
+          .filter((strategyId): strategyId is string => Boolean(strategyId))
+        const strategyList = await loadScriptsByIds(strategyIds).catch(() => [])
 
         setBots(botList)
         setStrategyNames(Object.fromEntries(strategyList.map((strategy) => [strategy.id, strategy.name])))
@@ -82,7 +83,7 @@ export default function BotsPanel({
   )
 
   useEffect(() => {
-    void loadBots(refreshToken > 0)
+    void loadBots()
   }, [loadBots, refreshToken])
 
   useEffect(() => {
@@ -135,7 +136,7 @@ export default function BotsPanel({
       } else {
         await api.stopBot(bot.id)
       }
-      await loadBots(true)
+      await loadBots()
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to ${action} bot`)
     } finally {
@@ -154,7 +155,7 @@ export default function BotsPanel({
       }
       setDeleteCandidate(null)
       setMenuBotId(null)
-      await loadBots(true)
+      await loadBots()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete bot')
     } finally {

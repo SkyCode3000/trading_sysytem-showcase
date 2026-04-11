@@ -32,6 +32,7 @@ const WORKSPACE_TABS = [
   { id: 'optimizer', label: 'Lab', icon: Gauge },
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
+const STARTUP_STRATEGY_LIMIT = 200
 
 export default function Header({
   activeTab,
@@ -130,18 +131,11 @@ export default function Header({
       setStrategies(list)
     }
 
-    const restoreLastOpenedScript = async (list: ReturnType<typeof toScriptListItems>) => {
+    const restoreLastOpenedScript = async () => {
       const latestState = useAppStore.getState()
       if (latestState.currentStrategy || !latestState.lastOpenedStrategyId) return
-      const restored = list.find((item) => item.id === latestState.lastOpenedStrategyId)
-      if (!restored) return
-      if (restored.code) {
-        setCurrentStrategy(restored)
-        setCode(restored.code)
-        return
-      }
 
-      const script = await loadScript(restored.id)
+      const script = await loadScript(latestState.lastOpenedStrategyId)
       if (cancelled) return
       setCurrentStrategy(toScriptListItem(script))
       setCode(script.code)
@@ -151,18 +145,18 @@ export default function Header({
     if (cached) {
       const items = toScriptListItems(cached)
       applyScripts(items)
-      void restoreLastOpenedScript(items)
+      void restoreLastOpenedScript()
       setStrategiesReady(true)
     } else {
       setStrategiesReady(false)
     }
 
-    void loadScripts({ maxAgeMs: 60 * 1000 })
+    void loadScripts({ maxAgeMs: 60 * 1000, limit: STARTUP_STRATEGY_LIMIT })
       .then((list) => {
         if (cancelled) return
         const items = toScriptListItems(list)
         applyScripts(items)
-        return restoreLastOpenedScript(items)
+        return restoreLastOpenedScript()
       })
       .catch(() => {})
       .finally(() => {

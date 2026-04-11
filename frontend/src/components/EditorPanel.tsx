@@ -160,8 +160,20 @@ export default function EditorPanel() {
 
   const handleSelectSavedStrategy = (strategyId: string) => {
     const strategy = strategies.find((item) => item.id === strategyId)
-    if (!strategy) return
-    void handleLoad(strategy)
+    if (strategy) {
+      void handleLoad(strategy)
+      return
+    }
+    void loadScript(strategyId)
+      .then((loaded) => {
+        setStrategies(toScriptListItems(upsertCachedScript(loaded)))
+        setCurrentStrategy(toScriptListItem(loaded))
+        setCode(loaded.code)
+        closeEditorDialog()
+      })
+      .catch((err) => {
+        setGlobalError(err instanceof Error ? err.message : 'Failed to load saved script')
+      })
   }
 
   const handleCompileAndRun = useCallback(async () => {

@@ -7,6 +7,10 @@ type StrategyRef = {
   name: string
 } | null
 
+type UseStrategyCompileStatusOptions = {
+  autoQueue?: boolean
+}
+
 const isActiveStatus = (value?: string | null) => value === 'queued' || value === 'running'
 const isStaleBacktestCompatFailure = (status: StrategyCompileStatus | null) => {
   if (!status || status.cuda_ready) return false
@@ -17,7 +21,11 @@ const isStaleBacktestCompatFailure = (status: StrategyCompileStatus | null) => {
   )
 }
 
-export default function useStrategyCompileStatus(strategy: StrategyRef) {
+export default function useStrategyCompileStatus(
+  strategy: StrategyRef,
+  options: UseStrategyCompileStatusOptions = {},
+) {
+  const { autoQueue = true } = options
   const liveStatus = useAppEventsStore((state) =>
     strategy?.id ? state.strategyCompiles[strategy.id] ?? null : null
   )
@@ -25,35 +33,46 @@ export default function useStrategyCompileStatus(strategy: StrategyRef) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const autoQueuedRef = useRef<Set<string>>(new Set())
+  const requestSeqRef = useRef(0)
 
   const load = useCallback(async () => {
+    const requestSeq = requestSeqRef.current + 1
+    requestSeqRef.current = requestSeq
     if (!strategy?.id) {
       setStatus(null)
       setError(null)
+      setIsLoading(false)
       return null
     }
     setIsLoading(true)
     setError(null)
+    const strategyId = strategy.id
     try {
-        const current = await api.getScriptCompileStatus(strategy.id)
+      const current = await api.getScriptCompileStatus(strategyId)
+      if (requestSeqRef.current !== requestSeq) return null
       setStatus(current)
       if (
+        autoQueue &&
         (current.status === 'not_started' || isStaleBacktestCompatFailure(current)) &&
-        !autoQueuedRef.current.has(strategy.id)
+        !autoQueuedRef.current.has(strategyId)
       ) {
-        autoQueuedRef.current.add(strategy.id)
-        const queued = await api.queueStrategyCompile(strategy.id)
+        autoQueuedRef.current.add(strategyId)
+        const queued = await api.queueStrategyCompile(strategyId)
+        if (requestSeqRef.current !== requestSeq) return null
         setStatus(queued)
         return queued
       }
       return current
     } catch (err) {
+      if (requestSeqRef.current !== requestSeq) return null
       setError(err instanceof Error ? err.message : 'Failed to load compile status')
       return null
     } finally {
-      setIsLoading(false)
+      if (requestSeqRef.current === requestSeq) {
+        setIsLoading(false)
+      }
     }
-  }, [strategy?.id])
+  }, [autoQueue, strategy?.id])
 
   useEffect(() => {
     void load()

@@ -27,8 +27,8 @@ import {
 import {
   buildGridOptimizerRunRequest,
   buildOptimizerRunHistorySummary,
-  buildOptimizerSizeError,
   resolveControllerGpuModeStatus,
+  validateGridOptimizerRunStart,
 } from './gridOptimizerControllerModel'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
@@ -197,34 +197,27 @@ export default function useGridOptimizerController({
   }, [activeRunId, loadRunDetail, runHistory])
 
   const handleRun = useCallback(async () => {
-    if (!selectedStrategy) {
-      setError('Select a saved script to run optimization')
+    const validationError = validateGridOptimizerRunStart({
+      selectedStrategy,
+      selectedSymbols,
+      selectedTimeframes,
+      preparedOptimizerOverrides,
+      optimizerSpaceEstimate,
+    })
+    if (validationError) {
+      setError(validationError)
       return false
     }
-    if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
-      setError('Select at least one symbol and timeframe')
-      return false
-    }
-    if (preparedOptimizerOverrides.invalidReasons.length > 0) {
-      setError(preparedOptimizerOverrides.invalidReasons.join(' '))
-      return false
-    }
-    if (preparedOptimizerOverrides.enabled.length === 0) {
-      setError('Enable at least one parameter to optimize')
-      return false
-    }
-    if (optimizerSpaceEstimate.exceedsBackendLimit) {
-      setError(buildOptimizerSizeError(optimizerSpaceEstimate))
-      return false
-    }
+    if (!selectedStrategy) return false
+    const runStrategy = selectedStrategy
     setIsRunning(true)
     setError(null)
     setResults([])
     setRunError(null)
     try {
-      const script = await loadScript(selectedStrategy.id)
+      const script = await loadScript(runStrategy.id)
       const runRequest = buildGridOptimizerRunRequest({
-        selectedStrategy,
+        selectedStrategy: runStrategy,
         code: script.code,
         selectedSymbols,
         selectedTimeframes,
@@ -236,7 +229,7 @@ export default function useGridOptimizerController({
         execMode,
         execModes,
       })
-      const response = await api.optimizerRun({ name: selectedStrategy.name, ...runRequest })
+      const response = await api.optimizerRun({ name: runStrategy.name, ...runRequest })
       setActiveRunId(response.run_id)
       setActiveRunRequest(runRequest)
       setActiveRunInputSchema(inputSchema)
@@ -245,7 +238,7 @@ export default function useGridOptimizerController({
         dedupeRunHistory([
           buildOptimizerRunHistorySummary({
             response,
-            selectedStrategy,
+            selectedStrategy: runStrategy,
             request: runRequest,
             enabledParamCount: preparedOptimizerOverrides.enabled.length,
           }),

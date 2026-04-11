@@ -55,6 +55,9 @@ export type UserSettings = {
     subTab?: StrategyReportSubTab
     metricsTab?: StrategyReportMetricsTab
   }
+  optimizerWorkspace?: {
+    lastOpenedStrategyId?: string | null
+  }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
   }
@@ -67,6 +70,7 @@ export type UserSettings = {
   }
   botsWorkspace?: {
     selectedBotId?: string | null
+    lastOpenedStrategyId?: string | null
     view?: BotsWorkspaceView
   }
 }
@@ -180,6 +184,12 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
       }
     : undefined
 
+  const optimizerWorkspace = isPlainObject(value.optimizerWorkspace)
+    ? {
+        lastOpenedStrategyId: asNullableString(value.optimizerWorkspace.lastOpenedStrategyId),
+      }
+    : undefined
+
   const symbolSearch = isPlainObject(value.symbolSearch)
     ? {
         activeQuote: asTrimmedString(value.symbolSearch.activeQuote),
@@ -196,6 +206,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
           value.botsWorkspace.selectedBotId === null
             ? null
             : asTrimmedString(value.botsWorkspace.selectedBotId),
+        lastOpenedStrategyId: asNullableString(value.botsWorkspace.lastOpenedStrategyId),
         view: asBotsWorkspaceView(value.botsWorkspace.view),
       }
     : undefined
@@ -208,6 +219,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     appUi,
     editorWorkspace,
     strategyReport,
+    optimizerWorkspace,
     systemMonitor,
     symbolSearch,
     botsWorkspace,
@@ -224,6 +236,9 @@ const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>):
   strategyReport: next.strategyReport
     ? { ...previous.strategyReport, ...next.strategyReport }
     : previous.strategyReport,
+  optimizerWorkspace: next.optimizerWorkspace
+    ? { ...previous.optimizerWorkspace, ...next.optimizerWorkspace }
+    : previous.optimizerWorkspace,
   systemMonitor: next.systemMonitor
     ? { ...previous.systemMonitor, ...next.systemMonitor }
     : previous.systemMonitor,

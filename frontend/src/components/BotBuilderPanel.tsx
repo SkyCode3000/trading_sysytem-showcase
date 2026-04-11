@@ -3,7 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BotResponse, InputSchemaItem, ScriptSummaryResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { loadSymbols, loadTimeframes, peekCachedTimeframes } from '../lib/marketMetadata'
-import { loadScript, loadScripts, peekCachedScripts } from '../lib/strategyCatalog'
+import {
+  loadScript,
+  loadScripts,
+  loadScriptsByIds,
+  peekCachedScripts,
+} from '../lib/strategyCatalog'
+import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { BotBuilderInputsPanel } from './botBuilder/BotBuilderInputsPanel'
 import { BotBuilderSidePanel } from './botBuilder/BotBuilderSidePanel'
 import {
@@ -20,6 +26,7 @@ import Button from './ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
 export type { BotBuilderSeed } from './botBuilder/botBuilderTypes'
+const BOT_BUILDER_STRATEGY_LIMIT = 200
 
 type BotBuilderPanelProps = {
   seed?: BotBuilderSeed | null
@@ -28,12 +35,22 @@ type BotBuilderPanelProps = {
 }
 
 export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilderPanelProps) {
+  const {
+    lastOpenedStrategyId,
+    setLastOpenedStrategyId,
+  } = useBotWorkspaceStore((state) => ({
+    lastOpenedStrategyId: state.lastOpenedStrategyId,
+    setLastOpenedStrategyId: state.setLastOpenedStrategyId,
+  }))
+  const initialLastOpenedStrategyIdRef = useRef(lastOpenedStrategyId)
   const [strategies, setStrategies] = useState<ScriptSummaryResponse[]>(() => peekCachedScripts() ?? [])
   const [symbols, setSymbols] = useState<string[]>([])
   const [availableInputTimeframes, setAvailableInputTimeframes] = useState<string[]>(
     () => peekCachedTimeframes() ?? [],
   )
-  const [strategyId, setStrategyId] = useState<string | null>(seed?.strategyId ?? null)
+  const [strategyId, setStrategyId] = useState<string | null>(
+    seed?.strategyId ?? initialLastOpenedStrategyIdRef.current ?? null
+  )
   const [symbol, setSymbol] = useState<string>(seed?.symbol ?? DEFAULT_SYMBOL)
   const [timeframe, setTimeframe] = useState<string>(seed?.timeframe ?? DEFAULT_TIMEFRAME)
   const [historyLimit, setHistoryLimit] = useState<number>(() => parseHistoryLimit(seed))
@@ -68,11 +85,22 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     const loadSetup = async () => {
       setIsLoadingSetup(true)
       try {
-        const [strategiesRes, symbolsRes, timeframesRes] = await Promise.all([
-          loadScripts({ maxAgeMs: 60_000 }),
+        const [loadedStrategies, symbolsRes, timeframesRes] = await Promise.all([
+          loadScripts({ maxAgeMs: 60_000, limit: BOT_BUILDER_STRATEGY_LIMIT }),
           loadSymbols({ maxAgeMs: 60_000 }),
           loadTimeframes({ maxAgeMs: 60_000 }).catch(() => peekCachedTimeframes() ?? []),
         ])
+        const preferredStrategyId = seedStrategyIdRef.current ?? initialLastOpenedStrategyIdRef.current
+        const restoredStrategies =
+          preferredStrategyId && !loadedStrategies.some((strategy) => strategy.id === preferredStrategyId)
+            ? await loadScriptsByIds([preferredStrategyId]).catch(() => [])
+            : []
+        const strategiesRes = [
+          ...restoredStrategies,
+          ...loadedStrategies.filter(
+            (strategy) => !restoredStrategies.some((restored) => restored.id === strategy.id),
+          ),
+        ]
 
         if (cancelled) return
 
@@ -83,6 +111,13 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         setStrategyId((current) => {
           if (current && strategiesRes.some((strategy) => strategy.id === current)) {
             return current
+          }
+          const initialLastOpenedStrategyId = initialLastOpenedStrategyIdRef.current
+          if (
+            initialLastOpenedStrategyId &&
+            strategiesRes.some((strategy) => strategy.id === initialLastOpenedStrategyId)
+          ) {
+            return initialLastOpenedStrategyId
           }
           return strategiesRes[0]?.id ?? null
         })
@@ -110,6 +145,11 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!strategyId) return
+    setLastOpenedStrategyId(strategyId)
+  }, [setLastOpenedStrategyId, strategyId])
 
   useEffect(() => {
     let cancelled = false
@@ -268,7 +308,25 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         open={showStrategyModal}
         strategies={strategies}
         activeStrategyId={strategyId}
-        onSelect={(nextStrategyId) => {
+        onSelect={(nextStrategyId, strategy) => {
+          if (strategy) {
+            setStrategies((current) =>
+              current.some((item) => item.id === strategy.id)
+                ? current
+                : [
+                    {
+                      id: strategy.id,
+                      name: strategy.name,
+                      kind: 'strategy',
+                      is_public: true,
+                      version: 0,
+                      created_at: 0,
+                      updated_at: 0,
+                    },
+                    ...current,
+                  ]
+            )
+          }
           setStrategyId(nextStrategyId)
           setShowStrategyModal(false)
         }}

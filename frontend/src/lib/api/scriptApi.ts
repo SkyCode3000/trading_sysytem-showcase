@@ -5,9 +5,25 @@ import type {
   StrategyCompileStatus,
 } from '../apiTypes'
 
+export type ScriptListParams = {
+  ids?: string[]
+  limit?: number
+  offset?: number
+  query?: string
+}
+
 export const scriptApi = {
-  async listScripts(): Promise<ScriptSummaryResponse[]> {
-    const res = await client.get<ScriptSummaryResponse[]>('/v1/scripts')
+  async listScripts(params?: ScriptListParams): Promise<ScriptSummaryResponse[]> {
+    const res = await client.get<ScriptSummaryResponse[]>('/v1/scripts', {
+      params: params
+        ? {
+            ids: params.ids && params.ids.length > 0 ? params.ids.join(',') : undefined,
+            limit: params.limit,
+            offset: params.offset,
+            q: params.query,
+          }
+        : undefined,
+    })
     return res.data
   },
 
@@ -33,8 +49,8 @@ export const scriptApi = {
     return res.data
   },
 
-  async listStrategies(): Promise<ScriptSummaryResponse[]> {
-    return this.listScripts()
+  async listStrategies(params?: ScriptListParams): Promise<ScriptSummaryResponse[]> {
+    return this.listScripts(params)
   },
 
   async getStrategy(id: string): Promise<ScriptResponse> {

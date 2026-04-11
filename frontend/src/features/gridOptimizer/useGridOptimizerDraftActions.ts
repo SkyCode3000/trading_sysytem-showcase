@@ -123,19 +123,19 @@ export default function useGridOptimizerDraftActions({
   )
 
   const handleOpenNewRun = useCallback(() => {
+    openBuilder('runs')
     setPendingRequestDraft(null)
     controller.prepareNewRun()
     presets.clearPresetSelection()
     selection.resetScheduleDraft('manual')
-    openBuilder('runs')
   }, [controller, openBuilder, presets, selection])
 
   const handleOpenNewSchedule = useCallback(() => {
+    openBuilder('schedules')
     setPendingRequestDraft(null)
     controller.prepareNewRun()
     presets.clearPresetSelection()
     selection.resetScheduleDraft('schedule')
-    openBuilder('schedules')
   }, [controller, openBuilder, presets, selection])
 
   return {

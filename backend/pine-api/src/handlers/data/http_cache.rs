@@ -36,7 +36,7 @@ impl OhlcvHttpCache {
         headers: &HeaderMap,
         allow_modified_since: bool,
     ) -> Option<Response> {
-        if let Some(value) = self.etag_value.as_ref() {
+        if self.etag_value.is_some() {
             if let Some(if_none_match) = headers.get(header::IF_NONE_MATCH) {
                 if etag_matches(if_none_match, &self.etag) {
                     let mut resp = StatusCode::NOT_MODIFIED.into_response();

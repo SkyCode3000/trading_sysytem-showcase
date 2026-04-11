@@ -29,6 +29,62 @@ type UseCorpusViewStateArgs = {
   viewportHeight: number
 }
 
+type PreparedImportRow = {
+  item: TradingViewImportedStrategy
+  haystack: string
+  row: VisibleCorpusRow
+}
+
+type PreparedIgnoredRow = {
+  item: TradingViewIgnoredAttempt
+  haystack: string
+  row: VisibleCorpusRow
+}
+
+const buildImportHaystack = (item: TradingViewImportedStrategy) =>
+  [
+    item.remote_name,
+    item.strategy_name,
+    item.author_username ?? '',
+    item.description ?? '',
+    item.engine_last_message ?? '',
+    item.engine_last_error ?? '',
+    item.engine_last_stage ?? '',
+    item.tv_parity_summary ?? '',
+    item.tv_parity_message ?? '',
+    item.performance_summary ?? '',
+    item.performance_message ?? '',
+    item.cpu_gpu_parity_summary ?? '',
+    item.cpu_gpu_parity_message ?? '',
+    item.cpu_gpu_exact_parity_summary ?? '',
+    item.cpu_gpu_exact_parity_message ?? '',
+    item.cpu_gpu_fast_parity_summary ?? '',
+    item.cpu_gpu_fast_parity_message ?? '',
+    item.strategy_kind,
+  ]
+    .join(' ')
+    .toLowerCase()
+
+const buildIgnoredHaystack = (item: TradingViewIgnoredAttempt) =>
+  [
+    item.remote_name,
+    item.author_username ?? '',
+    item.reason,
+    item.script_type ?? '',
+    item.last_feed_script_type ?? '',
+    item.last_sort ?? '',
+    item.detail_url,
+  ]
+    .join(' ')
+    .toLowerCase()
+
+const importSortTime = (item: TradingViewImportedStrategy) =>
+  item.engine_last_failure_at ??
+  item.metadata_updated_at ??
+  item.source_updated_at ??
+  item.source_created_at ??
+  0
+
 export function useCorpusViewState({
   imports,
   ignoredAttempts,
@@ -39,115 +95,25 @@ export function useCorpusViewState({
   scrollTop,
   viewportHeight,
 }: UseCorpusViewStateArgs) {
-  const sortedImports = useMemo(() => [...imports].sort(compareImports), [imports])
-  const sortedIgnoredAttempts = useMemo(
-    () => [...ignoredAttempts].sort(compareIgnoredAttempts),
-    [ignoredAttempts],
-  )
-
-  const buildImportHaystack = (item: TradingViewImportedStrategy) =>
-    [
-      item.remote_name,
-      item.strategy_name,
-      item.author_username ?? '',
-      item.description ?? '',
-      item.engine_last_message ?? '',
-      item.engine_last_error ?? '',
-      item.engine_last_stage ?? '',
-      item.tv_parity_summary ?? '',
-      item.tv_parity_message ?? '',
-      item.performance_summary ?? '',
-      item.performance_message ?? '',
-      item.cpu_gpu_parity_summary ?? '',
-      item.cpu_gpu_parity_message ?? '',
-      item.cpu_gpu_exact_parity_summary ?? '',
-      item.cpu_gpu_exact_parity_message ?? '',
-      item.cpu_gpu_fast_parity_summary ?? '',
-      item.cpu_gpu_fast_parity_message ?? '',
-      item.strategy_kind,
-    ]
-      .join(' ')
-      .toLowerCase()
-
-  const visibleRows = useMemo<VisibleCorpusRow[]>(() => {
-    const importMatchesQuery = (item: TradingViewImportedStrategy) => {
-      if (!getHealthFilterMatch(item, healthFilter)) return false
-      if (!getDebugFocusMatch(item, focusFilter)) return false
-      if (!deferredQuery) return true
-      return buildImportHaystack(item).includes(deferredQuery)
-    }
-
-    const ignoredMatchesQuery = (item: TradingViewIgnoredAttempt) => {
-      if (!deferredQuery) return true
-      const haystack = [
-        item.remote_name,
-        item.author_username ?? '',
-        item.reason,
-        item.script_type ?? '',
-        item.last_feed_script_type ?? '',
-        item.last_sort ?? '',
-        item.detail_url,
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(deferredQuery)
-    }
-
-    if (corpusView === 'imported') {
-      return sortedImports
-        .filter(importMatchesQuery)
-        .map((item) => ({
-          kind: 'imported' as const,
-          key: `import:${item.strategy_id}`,
-          sortTime:
-            item.engine_last_failure_at ??
-            item.metadata_updated_at ??
-            item.source_updated_at ??
-            item.source_created_at ??
-            0,
-          item,
-        }))
-    }
-
-    if (corpusView === 'ignored') {
-      return sortedIgnoredAttempts
-        .filter(ignoredMatchesQuery)
-        .map((item) => ({
-          kind: 'ignored' as const,
-          key: `ignored:${item.external_id}`,
-          sortTime: item.last_seen_at,
-          item,
-        }))
-    }
-
-    const importRows = sortedImports
-      .filter(importMatchesQuery)
-      .map((item) => ({
+  const {
+    sortedImports,
+    preparedImports,
+    importsStats,
+    nextIssue,
+  } = useMemo(() => {
+    const nextSortedImports = [...imports].sort(compareImports)
+    const prepared = nextSortedImports.map<PreparedImportRow>((item) => ({
+      item,
+      haystack: buildImportHaystack(item),
+      row: {
         kind: 'imported' as const,
         key: `import:${item.strategy_id}`,
-        sortTime:
-          item.engine_last_failure_at ??
-          item.metadata_updated_at ??
-          item.source_updated_at ??
-          item.source_created_at ??
-          0,
+        sortTime: importSortTime(item),
         item,
-      }))
+      },
+    }))
 
-    const ignoredRows = sortedIgnoredAttempts
-      .filter(ignoredMatchesQuery)
-      .map((item) => ({
-        kind: 'ignored' as const,
-        key: `ignored:${item.external_id}`,
-        sortTime: item.last_seen_at,
-        item,
-      }))
-
-    return [...importRows, ...ignoredRows].sort((left, right) => right.sortTime - left.sortTime)
-  }, [corpusView, deferredQuery, focusFilter, healthFilter, sortedIgnoredAttempts, sortedImports])
-
-  const importsStats = useMemo(() => {
-    const counts = imports.reduce(
+    const counts = nextSortedImports.reduce(
       (acc, item) => {
         const matrix = getImportedDebugMatrix(item)
         acc.total += 1
@@ -181,19 +147,69 @@ export function useCorpusViewState({
         ready: 0,
       },
     )
-    const total = counts.total
-    const progress = total > 0 ? Math.round((counts.correct / total) * 100) : 0
+    const progress = counts.total > 0 ? Math.round((counts.correct / counts.total) * 100) : 0
     return {
-      ...counts,
-      progress,
-      ignored: ignoredAttempts.length,
+      sortedImports: nextSortedImports,
+      preparedImports: prepared,
+      importsStats: {
+        ...counts,
+        progress,
+        ignored: ignoredAttempts.length,
+      },
+      nextIssue: nextSortedImports.find((item) => item.engine_debug_required || isPending(item)) ?? null,
     }
   }, [ignoredAttempts.length, imports])
 
-  const nextIssue = useMemo(
-    () => sortedImports.find((item) => item.engine_debug_required || isPending(item)) ?? null,
-    [sortedImports],
+  const preparedIgnoredAttempts = useMemo(
+    () =>
+      [...ignoredAttempts].sort(compareIgnoredAttempts).map<PreparedIgnoredRow>((item) => ({
+        item,
+        haystack: buildIgnoredHaystack(item),
+        row: {
+          kind: 'ignored' as const,
+          key: `ignored:${item.external_id}`,
+          sortTime: item.last_seen_at,
+          item,
+        },
+      })),
+    [ignoredAttempts],
   )
+
+  const visibleRows = useMemo<VisibleCorpusRow[]>(() => {
+    const importMatchesQuery = ({ item, haystack }: PreparedImportRow) => {
+      if (!getHealthFilterMatch(item, healthFilter)) return false
+      if (!getDebugFocusMatch(item, focusFilter)) return false
+      if (!deferredQuery) return true
+      return haystack.includes(deferredQuery)
+    }
+
+    const ignoredMatchesQuery = ({ haystack }: PreparedIgnoredRow) => {
+      if (!deferredQuery) return true
+      return haystack.includes(deferredQuery)
+    }
+
+    if (corpusView === 'imported') {
+      return preparedImports
+        .filter(importMatchesQuery)
+        .map((prepared) => prepared.row)
+    }
+
+    if (corpusView === 'ignored') {
+      return preparedIgnoredAttempts
+        .filter(ignoredMatchesQuery)
+        .map((prepared) => prepared.row)
+    }
+
+    const importRows = preparedImports
+      .filter(importMatchesQuery)
+      .map((prepared) => prepared.row)
+
+    const ignoredRows = preparedIgnoredAttempts
+      .filter(ignoredMatchesQuery)
+      .map((prepared) => prepared.row)
+
+    return [...importRows, ...ignoredRows].sort((left, right) => right.sortTime - left.sortTime)
+  }, [corpusView, deferredQuery, focusFilter, healthFilter, preparedIgnoredAttempts, preparedImports])
 
   const startIndex = useMemo(
     () => Math.max(0, Math.floor(scrollTop / IMPORT_ROW_HEIGHT) - VIRTUAL_OVERSCAN),

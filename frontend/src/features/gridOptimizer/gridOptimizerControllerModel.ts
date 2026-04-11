@@ -91,6 +91,37 @@ export const buildOptimizerSizeError = (estimate: OptimizerSpaceEstimate) => {
   return `Optimizer request is too large before launch: estimated ${formatPresetCount(estimate.inputCombinations)} input combinations x ${formatPresetCount(estimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(estimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`
 }
 
+export const validateGridOptimizerRunStart = ({
+  selectedStrategy,
+  selectedSymbols,
+  selectedTimeframes,
+  preparedOptimizerOverrides,
+  optimizerSpaceEstimate,
+}: {
+  selectedStrategy: StrategySelection | null
+  selectedSymbols: string[]
+  selectedTimeframes: string[]
+  preparedOptimizerOverrides: OptimizerPreparedOverrides
+  optimizerSpaceEstimate: OptimizerSpaceEstimate
+}) => {
+  if (!selectedStrategy) {
+    return 'Select a saved script to run optimization'
+  }
+  if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
+    return 'Select at least one symbol and timeframe'
+  }
+  if (preparedOptimizerOverrides.invalidReasons.length > 0) {
+    return preparedOptimizerOverrides.invalidReasons.join(' ')
+  }
+  if (preparedOptimizerOverrides.enabled.length === 0) {
+    return 'Enable at least one parameter to optimize'
+  }
+  if (optimizerSpaceEstimate.exceedsBackendLimit) {
+    return buildOptimizerSizeError(optimizerSpaceEstimate)
+  }
+  return null
+}
+
 export const buildGridOptimizerRunRequest = ({
   selectedStrategy,
   code,
