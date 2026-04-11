@@ -15,6 +15,9 @@ import type { SettingsTab } from './components/SettingsModal'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
+import LoadingOverlay from './app/LoadingOverlay'
+import WorkspaceFallback from './app/WorkspaceFallback'
+import { buildRunLoadingUi } from './app/runLoadingUi'
 
 const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
 const NotificationsPanel = lazy(() => import('./components/NotificationsPanel'))
@@ -40,20 +43,6 @@ const clampAuxPanelWidth = (value: number | undefined, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.max(300, Math.min(700, value))
     : fallback
-
-const WorkspaceFallback = () => (
-  <div className="flex-1 min-h-0 px-4 pb-4">
-    <div className="shell-panel flex h-full items-center justify-center rounded-[28px]">
-      <div className="text-center">
-        <div className="section-kicker mb-3">Loading module</div>
-        <div className="text-lg font-semibold text-foreground">Preparing workspace...</div>
-        <div className="mt-2 text-sm text-muted-foreground">
-          Loading charts, panels and controls.
-        </div>
-      </div>
-    </div>
-  </div>
-)
 
 function App() {
   const { isLoading, runStartedAt, runBarsCount, globalError, setGlobalError } = useAppStore(
@@ -140,30 +129,10 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth, notificationsPanelWidth])
 
-  const loadingUi = useMemo(() => {
-    if (!isLoading) {
-      return {
-        label: '',
-        detail: '',
-        progress: 0,
-        elapsedSec: 0,
-        barsLabel: '',
-      }
-    }
-    const startedAt = runStartedAt ?? now
-    const elapsedMs = Math.max(0, now - startedAt)
-    const elapsedSec = elapsedMs / 1000
-    const expectedMs = 45000
-    const softCap = 96
-    const rawProgress = expectedMs > 0 ? (elapsedMs / expectedMs) * softCap : 0
-    return {
-      label: 'Full recalculate',
-      detail: 'Running full recalculate on loaded history...',
-      progress: Math.max(6, Math.min(softCap, rawProgress)),
-      elapsedSec,
-      barsLabel: typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : '',
-    }
-  }, [isLoading, now, runBarsCount, runStartedAt])
+  const loadingUi = useMemo(
+    () => buildRunLoadingUi({ isLoading, now, runBarsCount, runStartedAt }),
+    [isLoading, now, runBarsCount, runStartedAt]
+  )
 
   if (isVisualTestMode) {
     return (
@@ -338,31 +307,7 @@ function App() {
         </Suspense>
       )}
 
-      {isLoading && (
-        <div className="fixed bottom-4 right-4 z-50 pointer-events-none">
-          <div className="shell-panel w-[320px] rounded-2xl px-4 py-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary/40 border-t-primary" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium text-foreground">{loadingUi.label}</span>
-                  <span className="text-xs text-muted-foreground">{loadingUi.detail}</span>
-                </div>
-              </div>
-              <span className="text-[11px] font-medium text-muted-foreground">
-                {loadingUi.barsLabel ? `${loadingUi.barsLabel} | ` : ''}
-                {loadingUi.elapsedSec.toFixed(1)}s
-              </span>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.9)]">
-              <div
-                className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))] transition-[width] duration-200"
-                style={{ width: `${loadingUi.progress}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {isLoading && <LoadingOverlay loadingUi={loadingUi} />}
     </div>
   )
 }

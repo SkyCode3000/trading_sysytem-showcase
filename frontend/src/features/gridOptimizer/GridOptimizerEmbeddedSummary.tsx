@@ -1,7 +1,7 @@
 import type { OptimizerRunSummary } from '../../lib/api'
 import { Activity, Clock3, Gauge, Plus, Zap } from 'lucide-react'
-import Button from '../ui/Button'
-import { Panel, PanelContent } from '../ui/Panel'
+import Button from '../../components/ui/Button'
+import { Panel, PanelContent } from '../../components/ui/Panel'
 
 interface GridOptimizerEmbeddedSummaryProps {
   activeRunSummary: OptimizerRunSummary | null

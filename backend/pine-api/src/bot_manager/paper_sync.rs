@@ -1,0 +1,298 @@
+use super::*;
+
+pub(super) fn merge_metadata(
+    metadata: Option<SymbolMetadata>,
+    inferred: Option<SymbolMetadata>,
+) -> Option<SymbolMetadata> {
+    match (metadata, inferred) {
+        (Some(mut meta), Some(inferred)) => {
+            meta.merge_missing(inferred);
+            Some(meta)
+        }
+        (Some(meta), None) => Some(meta),
+        (None, Some(inferred)) => Some(inferred),
+        (None, None) => None,
+    }
+}
+
+pub(super) fn build_syminfo(
+    symbol: &str,
+    timeframe: &str,
+    metadata: Option<&SymbolMetadata>,
+) -> Syminfo {
+    crate::handlers::build_syminfo(symbol, timeframe, metadata)
+}
+
+pub(super) async fn execute_paper_trade(
+    state: &AppState,
+    paper_repo: &PaperRepository,
+    user_id: Uuid,
+    symbol: &str,
+    side: PaperSide,
+    qty: f64,
+    price: f64,
+    time: i64,
+) -> Option<(PaperOrder, crate::paper_trade::PaperMarketUpdate)> {
+    if qty <= 0.0 {
+        return None;
+    }
+    if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
+        let rules = SymbolRules {
+            mintick: meta.mintick,
+            min_qty: meta.min_qty,
+            max_qty: meta.max_qty,
+            qty_step: meta.qty_step,
+            min_notional: meta.min_notional,
+        };
+        let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
+    };
+    let account_id = user_id.to_string();
+    let account_currency = state.resolve_account_currency(&account_id, symbol).await;
+    let _ = state
+        .paper_trade()
+        .ensure_account(&account_id, &account_currency)
+        .await;
+    state.paper_trade().set_last_price(symbol, price).await;
+    let qty = state
+        .paper_trade()
+        .clamp_market_order_qty(&account_id, symbol, side, qty)
+        .await;
+    if qty <= 0.0 {
+        return None;
+    }
+    let order = state
+        .paper_trade()
+        .submit_order(PaperOrderRequest {
+            account_id,
+            symbol: symbol.to_string(),
+            side,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+    let update = state
+        .paper_trade()
+        .process_tick(
+            symbol,
+            PaperMarketTick {
+                time,
+                price,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;
+    let _ = paper_repo
+        .upsert_positions(user_id, &update.positions)
+        .await;
+    let _ = paper_repo.insert_fills(user_id, &update.fills).await;
+    let _ = paper_repo.upsert_orders(user_id, &update.orders).await;
+    Some((order, update))
+}
+
+pub(super) async fn record_bot_order(
+    bot_repo: &BotRepository,
+    bot_id: Uuid,
+    order: &PaperOrder,
+    run_id: Option<Uuid>,
+    bot_orders: &mut HashMap<String, BotOrderMeta>,
+    bot_order_ids: &mut HashSet<String>,
+    stats: &mut BotRuntimeStats,
+) {
+    bot_order_ids.insert(order.id.clone());
+    bot_orders.insert(
+        order.id.clone(),
+        BotOrderMeta {
+            side: order.side,
+            order_type: order.order_type,
+            qty: order.qty,
+            price: order.price,
+        },
+    );
+    stats.orders = stats.orders.saturating_add(1);
+    let status = format!("{:?}", order.status).to_lowercase();
+    let side = format!("{:?}", order.side).to_lowercase();
+    let order_type = format!("{:?}", order.order_type).to_lowercase();
+    let _ = bot_repo
+        .upsert_bot_order(
+            bot_id,
+            Some(order.id.as_str()),
+            &side,
+            &order_type,
+            order.qty,
+            order.price,
+            &status,
+            order.filled_qty,
+            order.avg_fill_price,
+        )
+        .await;
+    log_bot_event(
+        bot_repo,
+        bot_id,
+        run_id,
+        "info",
+        "order_submitted",
+        json!({
+            "order_id": order.id,
+            "side": side,
+            "order_type": order_type,
+            "qty": order.qty,
+            "price": order.price,
+            "status": status,
+        }),
+    )
+    .await;
+}
+
+pub(super) async fn record_bot_updates(
+    bot_repo: &BotRepository,
+    bot_id: Uuid,
+    update: &crate::paper_trade::PaperMarketUpdate,
+    run_id: Option<Uuid>,
+    bot_order_ids: &HashSet<String>,
+    bot_orders: &mut HashMap<String, BotOrderMeta>,
+    position: &mut BotPositionState,
+    stats: &mut BotRuntimeStats,
+    last_price: f64,
+    last_time: i64,
+) {
+    for order in &update.orders {
+        if !bot_order_ids.contains(&order.id) {
+            continue;
+        }
+        bot_orders.insert(
+            order.id.clone(),
+            BotOrderMeta {
+                side: order.side,
+                order_type: order.order_type,
+                qty: order.qty,
+                price: order.price,
+            },
+        );
+        let status = format!("{:?}", order.status).to_lowercase();
+        let side = format!("{:?}", order.side).to_lowercase();
+        let order_type = format!("{:?}", order.order_type).to_lowercase();
+        let _ = bot_repo
+            .upsert_bot_order(
+                bot_id,
+                Some(order.id.as_str()),
+                &side,
+                &order_type,
+                order.qty,
+                order.price,
+                &status,
+                order.filled_qty,
+                order.avg_fill_price,
+            )
+            .await;
+    }
+
+    let mut bot_fills: Vec<crate::paper_trade::PaperFill> = Vec::new();
+    for fill in &update.fills {
+        if !bot_order_ids.contains(&fill.order_id) {
+            continue;
+        }
+        bot_fills.push(fill.clone());
+        if let Some(meta) = bot_orders.get(&fill.order_id) {
+            apply_fill_to_position(position, meta.side, fill.qty, fill.price, fill.commission);
+        }
+    }
+
+    if !bot_fills.is_empty() {
+        let _ = bot_repo.insert_bot_fills(bot_id, &bot_fills).await;
+        stats.trades = stats.trades.saturating_add(bot_fills.len() as u64);
+        for fill in &bot_fills {
+            let side = bot_orders
+                .get(&fill.order_id)
+                .map(|meta| format!("{:?}", meta.side).to_lowercase());
+            log_bot_event(
+                bot_repo,
+                bot_id,
+                run_id,
+                "info",
+                "order_fill",
+                json!({
+                    "order_id": fill.order_id,
+                    "side": side,
+                    "qty": fill.qty,
+                    "price": fill.price,
+                    "fee": fill.commission,
+                    "time": fill.timestamp,
+                }),
+            )
+            .await;
+        }
+    }
+
+    stats.position_qty = position.qty;
+    stats.position_avg_price = position.avg_price;
+    stats.realized_pnl = position.realized_pnl;
+    stats.fees_paid = position.fees_paid;
+    stats.unrealized_pnl = compute_unrealized(position, last_price);
+    stats.last_price = last_price;
+    stats.last_update = last_time;
+}
+
+pub(super) fn apply_fill_to_position(
+    position: &mut BotPositionState,
+    side: PaperSide,
+    qty: f64,
+    price: f64,
+    fee: f64,
+) {
+    if qty <= 0.0 {
+        return;
+    }
+    position.fees_paid += fee;
+    let signed_qty = match side {
+        PaperSide::Buy => qty,
+        PaperSide::Sell => -qty,
+    };
+
+    if position.qty.abs() < 1e-12 {
+        position.qty = signed_qty;
+        position.avg_price = price;
+        return;
+    }
+
+    if position.qty.signum() == signed_qty.signum() {
+        let total_qty = position.qty + signed_qty;
+        let prev_cost = position.avg_price * position.qty.abs();
+        let add_cost = price * qty;
+        position.avg_price = (prev_cost + add_cost) / total_qty.abs();
+        position.qty = total_qty;
+        return;
+    }
+
+    let closing_qty = qty.min(position.qty.abs());
+    let pnl = if position.qty > 0.0 {
+        (price - position.avg_price) * closing_qty
+    } else {
+        (position.avg_price - price) * closing_qty
+    };
+    position.realized_pnl += pnl;
+    position.qty += signed_qty;
+    if position.qty.abs() < 1e-12 {
+        position.qty = 0.0;
+        position.avg_price = 0.0;
+    } else if position.qty.signum() == signed_qty.signum() && closing_qty < qty {
+        position.avg_price = price;
+    }
+}
+
+pub(super) fn compute_unrealized(position: &BotPositionState, last_price: f64) -> f64 {
+    if position.qty > 0.0 {
+        (last_price - position.avg_price) * position.qty
+    } else if position.qty < 0.0 {
+        (position.avg_price - last_price) * position.qty.abs()
+    } else {
+        0.0
+    }
+}

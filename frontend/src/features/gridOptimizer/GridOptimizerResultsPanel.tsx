@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { GridOptimizeRequest, GridResult, InputSchemaItem } from '../../lib/api'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import {
   buildOptimizerParamColumns,
   formatOptimizerParamValue,

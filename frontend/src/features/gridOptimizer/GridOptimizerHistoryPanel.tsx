@@ -4,8 +4,8 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import { History, Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
-import Button from '../ui/Button'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
+import Button from '../../components/ui/Button'
 
 type QueueTiming = {
   position: number

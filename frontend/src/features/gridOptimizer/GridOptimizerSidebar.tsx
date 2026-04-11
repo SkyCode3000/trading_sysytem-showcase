@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { History, CalendarClock } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import Button from '../ui/Button'
+import Button from '../../components/ui/Button'
 
 interface GridOptimizerSidebarProps {
   historyPortal?: HTMLElement | null

@@ -3,8 +3,8 @@ import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import type { InputSchemaItem } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { resolveInputParamType } from '../../lib/pineInputs'
-import Checkbox from '../ui/Checkbox'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import Checkbox from '../../components/ui/Checkbox'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 
 type SpinEditOptions = {

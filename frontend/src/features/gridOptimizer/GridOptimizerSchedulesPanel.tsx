@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 
 interface GridOptimizerSchedulesPanelProps {
   headerAction?: ReactNode
