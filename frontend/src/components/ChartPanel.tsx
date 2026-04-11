@@ -17,31 +17,18 @@ import { timeframeToMs } from '../lib/timeframe'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { DEFAULT_STYLE_SETTINGS } from '../store/appStore'
-import { formatPriceValue, resolveMainPriceFormat, type SeriesPriceFormat } from './chartCanvas/priceFormat'
+import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
 import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
 import SymbolSearchModal from './SymbolSearchModal'
 import TimeframeSelector from './TimeframeSelector'
+import {
+  buildStatusLineInputs,
+  buildStatusLineValues,
+  resolveStatusLineFormat,
+} from './chartPanelStatusLine'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
-
-const latestNonNullValueCache = new WeakMap<(number | null)[], number | null>()
-
-const getLatestNonNullValue = (values: (number | null)[]) => {
-  if (latestNonNullValueCache.has(values)) {
-    return latestNonNullValueCache.get(values) ?? null
-  }
-  let latest: number | null = null
-  for (let i = values.length - 1; i >= 0; i -= 1) {
-    const value = values[i]
-    if (value !== null && value !== undefined) {
-      latest = value
-      break
-    }
-  }
-  latestNonNullValueCache.set(values, latest)
-  return latest
-}
 
 type ChartPanelProps = {
   showToolbar?: boolean
@@ -135,54 +122,24 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     () => resolveMainPriceFormat(syminfo, bars),
     [syminfo, bars]
   )
-  const precisionOverride =
-    effectiveStyleSettings.precision === 'Default'
-      ? null
-      : Number(effectiveStyleSettings.precision)
-  const statusLineFormat = useMemo<SeriesPriceFormat | null>(() => {
-    if (precisionOverride === null || !Number.isFinite(precisionOverride)) {
-      return mainPriceFormat
-    }
-    const precision = Math.max(0, Math.min(10, Math.round(precisionOverride)))
-    return { minMove: Math.pow(10, -precision), precision }
-  }, [mainPriceFormat, precisionOverride])
+  const statusLineFormat = useMemo(
+    () => resolveStatusLineFormat(mainPriceFormat, effectiveStyleSettings.precision),
+    [effectiveStyleSettings.precision, mainPriceFormat]
+  )
   const formatValue = useCallback(
     (value: number) => formatPriceValue(value, statusLineFormat),
     [statusLineFormat]
   )
   const showInputValuesInStatusLine = effectiveStyleSettings.inputsInStatusLine
   const showPlotValuesInStatusLine = effectiveStyleSettings.valuesInStatusLine
-  const statusLineInputs = useMemo(() => {
-    if (!showInputValuesInStatusLine || !inputsSchema.length) return []
-    const values = deferredInputValues
-    if (!inputsSchema.length) return []
-    return inputsSchema.map((input) => {
-      const value = values[input.id] ?? input.default
-      return {
-        id: input.id,
-        label: input.title || input.id,
-        value: String(value),
-      }
-    })
-  }, [deferredInputValues, inputsSchema, showInputValuesInStatusLine])
-  const statusLineValues = useMemo(() => {
-    if (!showPlotValuesInStatusLine) return []
-    const plots = deferredPlotDefinitions || []
-    const plotValues = deferredPlots || {}
-    return plots
-      .map((plot) => {
-        const values = plotValues[plot.id]
-        if (!values || values.length === 0) return null
-        const latest = getLatestNonNullValue(values)
-        if (latest === null || latest === undefined) return null
-        return {
-          id: plot.id,
-          label: plot.title,
-          value: formatValue(latest),
-        }
-      })
-      .filter((item): item is { id: string; label: string; value: string } => Boolean(item))
-  }, [deferredPlotDefinitions, deferredPlots, formatValue, showPlotValuesInStatusLine])
+  const statusLineInputs = useMemo(
+    () => buildStatusLineInputs(showInputValuesInStatusLine, inputsSchema, deferredInputValues),
+    [deferredInputValues, inputsSchema, showInputValuesInStatusLine]
+  )
+  const statusLineValues = useMemo(
+    () => buildStatusLineValues(showPlotValuesInStatusLine, deferredPlotDefinitions, deferredPlots, formatValue),
+    [deferredPlotDefinitions, deferredPlots, formatValue, showPlotValuesInStatusLine]
+  )
   const showStatusLine = showPlotValuesInStatusLine || showInputValuesInStatusLine
   const effectiveBarIndexOffset = useMemo(() => {
     const sourceOffset = result?.sourceBarIndexOffset ?? 0

@@ -1,36 +1,27 @@
 import type { BarData, RealtimeDelta, RealtimeSnapshot } from './api'
-import { API_BASE_URL } from './api'
 import type {
   AppEventsHandlers,
-  BotUpdateEvent,
-  NotificationCreatedEvent,
-  OptimizerUpdateEvent,
-  StrategyCompileUpdateEvent,
-  TradingViewCollectorUpdateEvent,
-  TradingViewIgnoredAttemptUpsertedEvent,
-  TradingViewImportUpsertedEvent,
 } from './appEventsSocket'
 import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
 import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
-
-type WsEnvelope = {
-  type: string
-  payload?: unknown
-  seq?: number
-  server_time?: number
-  request_id?: string
-}
-
-type GatewayRequest =
-  | { type: 'subscribe'; channel: 'realtime'; session_id: string }
-  | { type: 'unsubscribe'; channel: 'realtime'; session_id: string }
-  | { type: 'subscribe'; channel: 'app_events'; token: string }
-  | { type: 'unsubscribe'; channel: 'app_events' }
-  | { type: 'subscribe'; channel: 'system_monitor'; token: string }
-  | { type: 'unsubscribe'; channel: 'system_monitor' }
-  | { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
-  | { type: 'cancel_ai_chat'; request_id: string }
-  | { type: 'ping' }
+import {
+  buildBotUpdateEvent,
+  buildNotificationCreatedEvent,
+  buildOptimizerUpdateEvent,
+  buildStrategyCompileUpdateEvent,
+  buildTradingViewCollectorUpdateEvent,
+  buildTradingViewIgnoredAttemptUpsertedEvent,
+  buildTradingViewImportUpsertedEvent,
+} from './wsGatewayEvents'
+import {
+  AI_REQUEST_TIMEOUT_MS,
+  buildWsUrl,
+  extractMeta,
+  isRecord,
+  unwrapEnvelope,
+  type GatewayRequest,
+  type PendingAiRequest,
+} from './wsGatewayProtocol'
 
 export type AiChatStreamHandlers = {
   onChunk: (delta: string) => void
@@ -51,47 +42,6 @@ export type SystemMonitorHandlers = {
   onOpen?: () => void
   onClose?: () => void
 }
-
-const buildWsUrl = (path: string): string => {
-  const base = new URL(API_BASE_URL)
-  base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
-  return new URL(path, base).toString()
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const unwrapEnvelope = (data: unknown): WsEnvelope | null => {
-  if (!isRecord(data) || typeof data.type !== 'string') return null
-  if ('payload' in data) {
-    return {
-      type: data.type,
-      payload: data.payload,
-      seq: typeof data.seq === 'number' ? data.seq : undefined,
-      server_time: typeof data.server_time === 'number' ? data.server_time : undefined,
-      request_id: typeof data.request_id === 'string' ? data.request_id : undefined,
-    }
-  }
-  return {
-    type: data.type,
-    payload: data,
-    seq: typeof data.seq === 'number' ? data.seq : undefined,
-    server_time: typeof data.server_time === 'number' ? data.server_time : undefined,
-  }
-}
-
-const extractMeta = (envelope: WsEnvelope, payloadObj: Record<string, unknown> | null) => ({
-  seq:
-    envelope.seq ??
-    (payloadObj && typeof payloadObj.seq === 'number' ? payloadObj.seq : undefined),
-  server_time:
-    envelope.server_time ??
-    (payloadObj && typeof payloadObj.server_time === 'number' ? payloadObj.server_time : undefined),
-})
-
-const AI_REQUEST_TIMEOUT_MS = 180_000
-
-type PendingAiRequest = { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
 
 export class WsGatewaySocketClient {
   private socket: WebSocket | null = null
@@ -473,32 +423,17 @@ export class WsGatewaySocketClient {
     }
 
     if (envelope.type === 'optimizer_update' && payloadObj && typeof payloadObj.run_id === 'string') {
-      const event: OptimizerUpdateEvent = {
-        ...(payloadObj as Omit<OptimizerUpdateEvent, 'type'>),
-        type: 'optimizer_update',
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildOptimizerUpdateEvent(payloadObj, meta))
       return
     }
 
     if (envelope.type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
-      const event: StrategyCompileUpdateEvent = {
-        ...(payloadObj as Omit<StrategyCompileUpdateEvent, 'type'>),
-        type: 'strategy_compile_update',
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildStrategyCompileUpdateEvent(payloadObj, meta))
       return
     }
 
     if (envelope.type === 'bot_update' && payloadObj && typeof payloadObj.bot_id === 'string') {
-      const event: BotUpdateEvent = {
-        ...(payloadObj as Omit<BotUpdateEvent, 'type'>),
-        type: 'bot_update',
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildBotUpdateEvent(payloadObj, meta))
       return
     }
 
@@ -508,12 +443,7 @@ export class WsGatewaySocketClient {
       typeof payloadObj.notification === 'object' &&
       payloadObj.notification !== null
     ) {
-      const event: NotificationCreatedEvent = {
-        type: 'notification_created',
-        notification: payloadObj.notification as NotificationCreatedEvent['notification'],
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildNotificationCreatedEvent(payloadObj, meta))
       return
     }
 
@@ -523,12 +453,7 @@ export class WsGatewaySocketClient {
       typeof payloadObj.snapshot === 'object' &&
       payloadObj.snapshot !== null
     ) {
-      const event: TradingViewCollectorUpdateEvent = {
-        type: 'tradingview_collector_update',
-        snapshot: payloadObj.snapshot as TradingViewCollectorUpdateEvent['snapshot'],
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildTradingViewCollectorUpdateEvent(payloadObj, meta))
       return
     }
 
@@ -538,17 +463,7 @@ export class WsGatewaySocketClient {
       typeof payloadObj.item === 'object' &&
       payloadObj.item !== null
     ) {
-      const event: TradingViewImportUpsertedEvent = {
-        type: 'tradingview_import_upserted',
-        item: payloadObj.item as TradingViewImportUpsertedEvent['item'],
-        queued_compile: Boolean(payloadObj.queued_compile),
-        outcome:
-          typeof payloadObj.outcome === 'string'
-            ? payloadObj.outcome
-            : 'updated',
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildTradingViewImportUpsertedEvent(payloadObj, meta))
       return
     }
 
@@ -558,12 +473,7 @@ export class WsGatewaySocketClient {
       typeof payloadObj.item === 'object' &&
       payloadObj.item !== null
     ) {
-      const event: TradingViewIgnoredAttemptUpsertedEvent = {
-        type: 'tradingview_ignored_attempt_upserted',
-        item: payloadObj.item as TradingViewIgnoredAttemptUpsertedEvent['item'],
-        ...meta,
-      }
-      this.appEvents?.handlers.onEvent(event)
+      this.appEvents?.handlers.onEvent(buildTradingViewIgnoredAttemptUpsertedEvent(payloadObj, meta))
       return
     }
 
