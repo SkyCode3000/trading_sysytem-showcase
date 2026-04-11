@@ -35,6 +35,10 @@ import type {
   RenderTable,
 } from './objectsTypes'
 import {
+  buildRenderLabel,
+  resolvePreparedLabelPriceValue,
+} from './objectsLabels'
+import {
   preparePaneBgcolors,
   preparePaneBoxes,
   preparePaneLabels,
@@ -42,6 +46,10 @@ import {
   preparePaneLines,
   preparePanePolylines,
 } from './objectsPrepare'
+import {
+  measureObjectTextWithCache,
+  type ObjectTextMeasureContext,
+} from './objectsTextMeasure'
 
 export type { PaneObjectsInput } from './objectsTypes'
 export { computeTableLayout } from './objectTableLayout'
@@ -79,7 +87,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   private cachedPreparedPolylines: PreparedPolyline[] = []
   private cachedPreparedLinefillsSource: PaneObjectsInput['linefills'] | null = null
   private cachedPreparedLinefills: PreparedLineFill[] = []
-  private textMeasureContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
+  private textMeasureContext: ObjectTextMeasureContext = null
   private readonly renderer = new PaneObjectsRenderer(() => this.renderData)
   private readonly view = new PaneObjectsView(this.renderer)
 
@@ -114,30 +122,9 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   }
 
   private measureText(font: string, text: string): { width: number; height: number } {
-    if (!this.textMeasureContext) {
-      const canvas =
-        typeof OffscreenCanvas !== 'undefined'
-          ? new OffscreenCanvas(1, 1)
-          : typeof document !== 'undefined'
-            ? document.createElement('canvas')
-            : null
-      this.textMeasureContext = canvas
-        ? ((canvas.getContext('2d') as
-            | CanvasRenderingContext2D
-            | OffscreenCanvasRenderingContext2D
-            | null) ?? null)
-        : null
-    }
-    const ctx = this.textMeasureContext
-    if (!ctx) {
-      return { width: Math.max(12, text.length * 7), height: 16 }
-    }
-    ctx.font = font
-    const metrics = ctx.measureText(text)
-    return {
-      width: metrics.width,
-      height: metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent,
-    }
+    const result = measureObjectTextWithCache(this.textMeasureContext, font, text)
+    this.textMeasureContext = result.context
+    return result.size
   }
 
   private recalculate(): void {
@@ -297,95 +284,15 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
       const label = prepared.source
       const x = resolveX(label.x, prepared.xloc)
       if (x === null) return
-      let yValue = label.y
-      const yloc = prepared.yloc
-      if (yloc !== 'price') {
-        const barIndex =
-          prepared.xloc === 'bar_time'
-            ? timeIndex.get(label.x) ?? null
-            : Math.round(label.x + barIndexOffsetValue)
-        if (barIndex !== null && barIndex >= 0 && barIndex < this.input.bars.length) {
-          const bar = this.input.bars[barIndex]
-          yValue = yloc === 'abovebar' ? bar.high : bar.low
-        }
-      }
+      const yValue = resolvePreparedLabelPriceValue(
+        prepared,
+        timeIndex,
+        this.input.bars,
+        barIndexOffsetValue,
+      )
       const y = resolvePrice(yValue)
       if (y === null) return
-      const width = prepared.width
-      const height = prepared.height
-      let left = x - width / 2
-      let top = y - height / 2
-      if (prepared.pointer === 'up') {
-        top -= height / 2
-      } else if (prepared.pointer === 'down') {
-        top += height / 2
-      } else if (prepared.pointer === 'left') {
-        left -= width / 2
-      } else if (prepared.pointer === 'right') {
-        left += width / 2
-      }
-      const pointerSize = 6
-      const pointerPoints =
-        prepared.pointer === 'up'
-          ? ([x, top, x - pointerSize, top - pointerSize, x + pointerSize, top - pointerSize] as [
-              number,
-              number,
-              number,
-              number,
-              number,
-              number,
-            ])
-          : prepared.pointer === 'down'
-            ? ([
-                x,
-                top + height,
-                x - pointerSize,
-                top + height + pointerSize,
-                x + pointerSize,
-                top + height + pointerSize,
-              ] as [number, number, number, number, number, number])
-            : prepared.pointer === 'left'
-              ? ([left, y, left - pointerSize, y - pointerSize, left - pointerSize, y + pointerSize] as [
-                  number,
-                  number,
-                  number,
-                  number,
-                  number,
-                  number,
-                ])
-              : prepared.pointer === 'right'
-                ? ([
-                    left + width,
-                    y,
-                    left + width + pointerSize,
-                    y - pointerSize,
-                    left + width + pointerSize,
-                    y + pointerSize,
-                  ] as [number, number, number, number, number, number])
-                : undefined
-      const textX =
-        prepared.align === 'left'
-          ? left + prepared.paddingX
-          : prepared.align === 'right'
-            ? left + width - prepared.paddingX
-            : left + width / 2
-      const textY = top + height / 2
-
-      labels.push({
-        text: prepared.text,
-        bgColor: prepared.bgColor,
-        textColor: prepared.textColor,
-        font: prepared.font,
-        align: prepared.align,
-        baseline: 'middle',
-        width,
-        height,
-        left,
-        top,
-        textX,
-        textY,
-        pointerPoints,
-      })
+      labels.push(buildRenderLabel(prepared, x, y))
     })
 
     if (this.cachedPreparedBoxesSource !== this.input.boxes) {

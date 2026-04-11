@@ -6,17 +6,10 @@ import {
 } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
 import {
-  alignPlotValues,
-  buildBarPlotData,
   buildCandles,
-  buildCandlePlotData,
   buildVolume,
 } from './plotSeries'
 import { recordChartPerf } from './perf'
-import {
-  type FillBandData,
-  type FillBandSeriesOptions,
-} from './customSeries'
 import {
   PaneObjectsPrimitive,
   collectPanePriceRange,
@@ -24,14 +17,15 @@ import {
 } from './objects'
 import {
   buildPriceFormatOptions,
-  resolvePlotPriceFormat,
 } from './priceFormat'
-import { toTimestamp, colorFromRgba, withAlpha } from './helpers'
+import { toTimestamp, withAlpha } from './helpers'
 import { DEFAULT_STYLE_SETTINGS } from '../../store/appStore'
 import type { AnySeriesApi } from './seriesTypes'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { ChartRenderAttachments, ChartRenderContext, ChartRenderResult } from './renderTypes'
 import { buildPaneObjectInputs } from './renderObjectInputs'
+import { renderBarAndCandlePlots } from './renderBarCandlePlots'
+import { renderFillSeries } from './renderFills'
 import { renderPlotSeries } from './renderPlots'
 import { renderHorizontalLines, renderTradeMarkers } from './renderAnnotations'
 export type {
@@ -224,171 +218,28 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure.indicatorSeries = indicatorSeries
   }
 
-  if (showIndicator) {
-    const t0 =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : 0
-    safeResult.fills.forEach((fill) => {
-      const plot1 = plotDefMap.get(fill.plot1_id)
-      const plot2 = plotDefMap.get(fill.plot2_id)
-      const values1 = plotValues[fill.plot1_id]
-      const values2 = plotValues[fill.plot2_id]
+  renderFillSeries({
+    barIndexOffset,
+    bars,
+    mainPriceFormat,
+    plotDefMap,
+    plotValues,
+    precisionOverride,
+    safeResult,
+    scriptMetadata,
+    showIndicator,
+    structure,
+  })
 
-      if (!plot1 || !plot2 || !values1 || !values2) return
-
-      const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
-      if (!fillSeries) return
-
-      const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
-      const targetPaneIndex =
-        plot1.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
-      const fillPriceFormat = resolvePlotPriceFormat(
-        plot1,
-        targetPaneIndex,
-        mainPriceFormat,
-        precisionOverride
-      )
-      const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
-      const fillKey = `${fill.plot1_id}:${fill.plot2_id}`
-      const fillCache = structure.fillSeriesDataRefs.get(fillKey)
-      const fillChanged =
-        !fillCache ||
-        fillCache.bars !== bars ||
-        fillCache.plot1 !== plot1 ||
-        fillCache.plot2 !== plot2 ||
-        fillCache.values1 !== values1 ||
-        fillCache.values2 !== values2 ||
-        fillCache.barIndexOffset !== (barIndexOffset ?? 0) ||
-        !fillCache.visible
-
-      const fillOptions = {
-        color: fillColor,
-        fillMode: 'solid',
-        visible: true,
-        ...fillPriceFormatOptions,
-      } as FillBandSeriesOptions
-      const fillOptionsKey = optionKey(
-        fillKey,
-        fillColor,
-        fillOptions.visible,
-        ...priceFormatKeyParts(fillPriceFormat)
-      )
-      if (structure.fillSeriesOptionKeys.get(fillKey) !== fillOptionsKey) {
-        fillSeries.applyOptions(fillOptions)
-        structure.fillSeriesOptionKeys.set(fillKey, fillOptionsKey)
-      }
-      if (fillChanged) {
-        const aligned1 = alignPlotValues(plot1, values1, bars.length, barIndexOffset ?? 0)
-        const aligned2 = alignPlotValues(plot2, values2, bars.length, barIndexOffset ?? 0)
-        const fillData: FillBandData[] = bars.map((bar, idx) => {
-          const v1 = aligned1[idx]
-          const v2 = aligned2[idx]
-          if (v1 === null || v1 === undefined || v2 === null || v2 === undefined) {
-            return { time: toTimestamp(bar.time) }
-          }
-          return {
-            time: toTimestamp(bar.time),
-            upper: Math.max(v1, v2),
-            lower: Math.min(v1, v2),
-          }
-        })
-        fillSeries.setData(fillData)
-        structure.fillSeriesDataRefs.set(fillKey, {
-          bars,
-          plot1,
-          plot2,
-          values1,
-          values2,
-          barIndexOffset: barIndexOffset ?? 0,
-          visible: true,
-        })
-      }
-    })
-    if (t0 > 0) recordChartPerf('render_fills_ms', performance.now() - t0)
-  } else {
-    structure.fillSeries.forEach((series) => {
-      series.applyOptions({ visible: false })
-      series.setData([])
-    })
-    structure.fillSeriesDataRefs.forEach((cache, key) => {
-      structure.fillSeriesDataRefs.set(key, { ...cache, visible: false })
-    })
-  }
-
-  if (showIndicator) {
-    safeResult.plotBars.forEach((plot) => {
-      const series = structure.plotBars.get(plot.id)
-      if (!series) return
-      const plotBarOptions = {
-        priceLineVisible: false,
-        lastValueVisible: showPriceScaleLabels,
-        visible: true,
-        ...mainPriceFormatOptions,
-      }
-      const plotBarOptionsKey = optionKey(
-        plot.id,
-        plotBarOptions.priceLineVisible,
-        plotBarOptions.lastValueVisible,
-        plotBarOptions.visible,
-        ...priceFormatKeyParts(mainPriceFormat)
-      )
-      if (structure.plotBarsOptionKeys.get(plot.id) !== plotBarOptionsKey) {
-        series.applyOptions(plotBarOptions)
-        structure.plotBarsOptionKeys.set(plot.id, plotBarOptionsKey)
-      }
-      const prev = structure.plotBarsDataRefs.get(plot.id)
-      if (!prev || prev.bars !== bars || prev.plot !== plot || prev.barIndexOffset !== (barIndexOffset ?? 0) || !prev.visible) {
-        series.setData(buildBarPlotData(bars, plot, barIndexOffset ?? 0))
-        structure.plotBarsDataRefs.set(plot.id, { bars, plot, barIndexOffset: barIndexOffset ?? 0, visible: true })
-      }
-    })
-  } else {
-    structure.plotBars.forEach((series) => {
-      series.applyOptions({ visible: false, priceLineVisible: false, lastValueVisible: false })
-      series.setData([])
-    })
-    structure.plotBarsDataRefs.forEach((prev, key) => {
-      structure.plotBarsDataRefs.set(key, { ...prev, visible: false })
-    })
-  }
-
-  if (showIndicator) {
-    safeResult.plotCandles.forEach((plot) => {
-      const series = structure.plotCandles.get(plot.id)
-      if (!series) return
-      const plotCandleOptions = {
-        priceLineVisible: false,
-        lastValueVisible: showPriceScaleLabels,
-        visible: true,
-        ...mainPriceFormatOptions,
-      }
-      const plotCandleOptionsKey = optionKey(
-        plot.id,
-        plotCandleOptions.priceLineVisible,
-        plotCandleOptions.lastValueVisible,
-        plotCandleOptions.visible,
-        ...priceFormatKeyParts(mainPriceFormat)
-      )
-      if (structure.plotCandlesOptionKeys.get(plot.id) !== plotCandleOptionsKey) {
-        series.applyOptions(plotCandleOptions)
-        structure.plotCandlesOptionKeys.set(plot.id, plotCandleOptionsKey)
-      }
-      const prev = structure.plotCandlesDataRefs.get(plot.id)
-      if (!prev || prev.bars !== bars || prev.plot !== plot || prev.barIndexOffset !== (barIndexOffset ?? 0) || !prev.visible) {
-        series.setData(buildCandlePlotData(bars, plot, barIndexOffset ?? 0))
-        structure.plotCandlesDataRefs.set(plot.id, { bars, plot, barIndexOffset: barIndexOffset ?? 0, visible: true })
-      }
-    })
-  } else {
-    structure.plotCandles.forEach((series) => {
-      series.applyOptions({ visible: false, priceLineVisible: false, lastValueVisible: false })
-      series.setData([])
-    })
-    structure.plotCandlesDataRefs.forEach((prev, key) => {
-      structure.plotCandlesDataRefs.set(key, { ...prev, visible: false })
-    })
-  }
+  renderBarAndCandlePlots({
+    barIndexOffset,
+    bars,
+    mainPriceFormat,
+    safeResult,
+    showIndicator,
+    showPriceScaleLabels,
+    structure,
+  })
 
   const overlayEnabled = scriptMetadata?.overlay ?? true
   const hlineSeries =
