@@ -42,6 +42,7 @@ pub use ai::*;
 #[allow(unused_imports)]
 pub use ai_contract::*;
 pub use auth::*;
+#[allow(ambiguous_glob_reexports)]
 pub use backtest::*;
 pub use bots::*;
 #[allow(unused_imports)]

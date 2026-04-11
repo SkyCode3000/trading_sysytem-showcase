@@ -29,6 +29,7 @@ use support::*;
 mod ai_chat;
 mod send;
 mod socket;
+use send::send_ws_value;
 use socket::ws_gateway_socket;
 
 pub async fn ws_gateway(

@@ -1,22 +1,16 @@
 import { api } from './api'
 import {
   HISTORY_LIMIT,
-  estimateRangeHistoryLimit,
-  getTimeframeMs,
   normalizeRange,
 } from './backtestRunnerHistory'
-import type { RunBacktestParams } from './backtestRunnerTypes'
 import {
-  mergeInputValues,
-  mergePerformance,
-  normalizeArray,
-  normalizeRecord,
-  sameFills,
-  sameObjectIds,
-  samePlotDefinitions,
-  samePrimitiveArray,
-  sameSerializedArray,
-} from './backtestRunnerResult'
+  loadBacktestHistory,
+  shouldLoadBacktestHistory,
+} from './backtestRunnerHistoryLoader'
+import type { RunBacktestParams } from './backtestRunnerTypes'
+import { mergeInputValues } from './backtestRunnerResult'
+import { buildBacktestResult } from './backtestRunnerResponse'
+import { startRealtimeAfterBacktest } from './backtestRunnerRealtime'
 import {
   buildCompileFailureArtifacts,
   isCanceledRun,
@@ -154,54 +148,24 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     let historyBars = state.bars
-    const hasBarsForSymbol =
-      state.barsSymbol === symbol &&
-      state.barsTimeframe === timeframe &&
-      state.bars.length > 0
-    if (requestedRange) {
+    if (shouldLoadBacktestHistory(state, symbol, timeframe, requestedRange)) {
       currentStage = 'history_load'
-      const rangeHistoryLimit = estimateRangeHistoryLimit(
-        timeframe,
-        requestedRange,
-        historyLimit
-      )
-      const dataRes = await api.getData(
-        symbol,
-        timeframe,
-        requestedRange.from,
-        requestedRange.to,
-        rangeHistoryLimit,
-        {
-          signal: runController.signal,
-        }
-      )
-      if (!isCurrentRun()) return false
-      historyBars = (dataRes.bars || [])
-        .filter((bar) => bar.time >= requestedRange.from && bar.time <= requestedRange.to)
-        .slice()
-        .sort((a, b) => a.time - b.time)
-      if (historyBars.length === 0) {
-        throw new Error('No historical bars found for the selected optimizer range.')
-      }
-      barsContextLength = historyBars.length
-      state.setBars(historyBars)
-      state.setBarsMeta(symbol, timeframe)
-      state.setChartViewRange({
-        from: historyBars[0].time,
-        to: historyBars[historyBars.length - 1].time,
-        fromIndex: 0,
-        toIndex: historyBars.length - 1,
-      })
-    } else if (!hasBarsForSymbol) {
-      currentStage = 'history_load'
-      const dataRes = await api.getData(symbol, timeframe, undefined, undefined, historyLimit, {
-        signal: runController.signal,
-      })
-      if (!isCurrentRun()) return false
-      historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
-      barsContextLength = historyBars.length
-      state.setBars(historyBars)
-      state.setBarsMeta(symbol, timeframe)
+    }
+    const loadedHistory = await loadBacktestHistory({
+      state,
+      symbol,
+      timeframe,
+      requestedRange,
+      historyLimit,
+      signal: runController.signal,
+      isCurrentRun,
+    })
+    if (!loadedHistory) return false
+    historyBars = loadedHistory.historyBars
+    barsContextLength = loadedHistory.barsContextLength
+
+    if (currentStage === 'history_load') {
+      currentStage = 'compile'
     }
 
     if (!effectiveIrId) {
@@ -235,201 +199,30 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       { signal: runController.signal }
     )
     if (!isCurrentRun()) return false
-
-    const nextPlotDefinitions = normalizeArray(
-      backtestRes.plot_definitions,
-      previousResult?.plotDefinitions
+    state.setResult(
+      buildBacktestResult({
+        response: backtestRes,
+        previousResult,
+        sourceBarIndexOffset,
+        barsContextLength,
+      })
     )
-    const nextFills = normalizeArray(backtestRes.fills, previousResult?.fills)
-    const nextPlotCandles = normalizeArray(
-      backtestRes.plot_candles,
-      previousResult?.plotCandles
-    )
-    const nextPlotBars = normalizeArray(backtestRes.plot_bars, previousResult?.plotBars)
-    const nextHlines = normalizeArray(backtestRes.hlines, previousResult?.hlines)
-    const nextLines = normalizeArray(backtestRes.lines, previousResult?.lines)
-    const nextLabels = normalizeArray(backtestRes.labels, previousResult?.labels)
-    const nextBoxes = normalizeArray(backtestRes.boxes, previousResult?.boxes)
-    const nextTables = normalizeArray(backtestRes.tables, previousResult?.tables)
-    const nextPolylines = normalizeArray(backtestRes.polylines, previousResult?.polylines)
-    const nextLinefills = normalizeArray(backtestRes.linefills, previousResult?.linefills)
-    const nextRuntimeLogs = normalizeArray(backtestRes.logs, previousResult?.runtimeLogs)
-
-    state.setResult({
-      runId: backtestRes.run_id || '',
-      runHash: backtestRes.run_hash || '',
-      sourceBarIndexOffset,
-      barsContextLength,
-      engineUsed: backtestRes.engine_used,
-      engineAttempted: backtestRes.engine_attempted,
-      engineFallbackReason: backtestRes.engine_fallback_reason,
-      syminfo: backtestRes.syminfo ?? null,
-      performance: backtestRes.performance,
-      metrics: backtestRes.metrics
-        ? {
-            netProfit: backtestRes.metrics.net_profit || 0,
-            netProfitPercent: backtestRes.metrics.net_profit_percent || 0,
-            grossProfit: backtestRes.metrics.gross_profit || 0,
-            grossLoss: backtestRes.metrics.gross_loss || 0,
-            totalTrades: backtestRes.metrics.total_trades || 0,
-            winningTrades: backtestRes.metrics.winning_trades || 0,
-            losingTrades: backtestRes.metrics.losing_trades || 0,
-            winRate: backtestRes.metrics.win_rate || 0,
-            profitFactor: backtestRes.metrics.profit_factor || 0,
-            maxDrawdown: backtestRes.metrics.max_drawdown || 0,
-            maxDrawdownPercent: backtestRes.metrics.max_drawdown_percent || 0,
-            sharpeRatio: backtestRes.metrics.sharpe_ratio || 0,
-          }
-        : null,
-      trades: (backtestRes.trades || []).map((t) => ({
-        entryBar: t.entry_bar || 0,
-        entryTime: t.entry_time || 0,
-        entryPrice: t.entry_price || 0,
-        entryEquity: t.entry_equity || 0,
-        exitBar: t.exit_bar || 0,
-        exitTime: t.exit_time || 0,
-        exitPrice: t.exit_price || 0,
-        qty: t.qty || 0,
-        direction: t.direction || 'Long',
-        pnl: t.pnl || 0,
-        commission: t.commission || 0,
-        entryId: t.entry_id || t.id || '',
-        exitId: t.exit_id ?? null,
-        entryComment: t.entry_comment ?? null,
-        exitComment: t.exit_comment ?? null,
-        maxDrawdown: t.max_drawdown || 0,
-        maxDrawdownPercent: t.max_drawdown_percent || 0,
-        maxRunup: t.max_runup || 0,
-        maxRunupPercent: t.max_runup_percent || 0,
-        id: t.id || '',
-      })),
-      equityCurve: normalizeArray(backtestRes.equity_curve, previousResult?.equityCurve),
-      plots: normalizeRecord(backtestRes.plots, previousResult?.plots),
-      plotColors: normalizeRecord(backtestRes.plot_colors, previousResult?.plotColors),
-      plotDefinitions:
-        previousResult?.plotDefinitions &&
-        nextPlotDefinitions.length > 0 &&
-        samePlotDefinitions(previousResult.plotDefinitions, nextPlotDefinitions)
-          ? previousResult.plotDefinitions
-          : nextPlotDefinitions,
-      hlines:
-        previousResult?.hlines &&
-        nextHlines.length > 0 &&
-        sameSerializedArray(previousResult.hlines, nextHlines)
-          ? previousResult.hlines
-          : nextHlines,
-      fills:
-        previousResult?.fills &&
-        nextFills.length > 0 &&
-        sameFills(previousResult.fills, nextFills)
-          ? previousResult.fills
-          : nextFills,
-      bgcolors: normalizeArray(backtestRes.bgcolors, previousResult?.bgcolors),
-      barcolors: normalizeArray(backtestRes.barcolors, previousResult?.barcolors),
-      plotCandles:
-        previousResult?.plotCandles &&
-        nextPlotCandles.length > 0 &&
-        sameObjectIds(previousResult.plotCandles, nextPlotCandles)
-          ? previousResult.plotCandles
-          : nextPlotCandles,
-      plotBars:
-        previousResult?.plotBars &&
-        nextPlotBars.length > 0 &&
-        sameObjectIds(previousResult.plotBars, nextPlotBars)
-          ? previousResult.plotBars
-          : nextPlotBars,
-      lines:
-        previousResult?.lines &&
-        nextLines.length > 0 &&
-        sameSerializedArray(previousResult.lines, nextLines)
-          ? previousResult.lines
-          : nextLines,
-      labels:
-        previousResult?.labels &&
-        nextLabels.length > 0 &&
-        sameSerializedArray(previousResult.labels, nextLabels)
-          ? previousResult.labels
-          : nextLabels,
-      boxes:
-        previousResult?.boxes &&
-        nextBoxes.length > 0 &&
-        sameSerializedArray(previousResult.boxes, nextBoxes)
-          ? previousResult.boxes
-          : nextBoxes,
-      tables:
-        previousResult?.tables &&
-        nextTables.length > 0 &&
-        sameSerializedArray(previousResult.tables, nextTables)
-          ? previousResult.tables
-          : nextTables,
-      polylines:
-        previousResult?.polylines &&
-        nextPolylines.length > 0 &&
-        sameSerializedArray(previousResult.polylines, nextPolylines)
-          ? previousResult.polylines
-          : nextPolylines,
-      linefills:
-        previousResult?.linefills &&
-        nextLinefills.length > 0 &&
-        sameSerializedArray(previousResult.linefills, nextLinefills)
-          ? previousResult.linefills
-          : nextLinefills,
-      runtimeLogs:
-        previousResult?.runtimeLogs &&
-        nextRuntimeLogs.length > 0 &&
-        samePrimitiveArray(previousResult.runtimeLogs, nextRuntimeLogs)
-          ? previousResult.runtimeLogs
-          : nextRuntimeLogs,
-    })
     state.setIsLoading(false)
 
     if (startRealtime && historyBars.length > 0) {
-      // Fetch any missing bars between last historical bar and current time
-      const lastBarTime = historyBars[historyBars.length - 1].time
-      const now = Date.now()
-      const tfMs = getTimeframeMs(timeframe)
-      const expectedBars = Math.floor((now - lastBarTime) / tfMs)
-      
-      if (expectedBars > 1) {
-        try {
-          const gapRes = await api.getData(symbol, timeframe, lastBarTime + tfMs, now, expectedBars + 1)
-          if (!isCurrentRun()) return false
-          const gapBars = (gapRes.bars || []).filter(b => b.time > lastBarTime)
-          if (gapBars.length > 0) {
-            historyBars = [...historyBars, ...gapBars].sort((a, b) => a.time - b.time)
-            state.setBars(historyBars)
-          }
-        } catch (e) {
-          console.warn('[backtestRunner] Failed to fetch missing bars:', e)
-        }
-      }
-      
-      if (!isCurrentRun()) return false
       currentStage = 'realtime_start'
-      const realtimeRes = await api.realtimeStart({
-        ir_id: effectiveIrId,
+      const realtimeStarted = await startRealtimeAfterBacktest({
+        state,
+        irId: effectiveIrId,
         symbol,
         timeframe,
-        range: backtestRange,
-        history_limit: historyBars.length,
+        backtestRange,
+        historyBars,
         inputs: effectiveInputs,
-        strategy_settings: strategySettings,
+        strategySettings,
+        isCurrentRun,
       })
-      if (!isCurrentRun()) {
-        api.realtimeStop(realtimeRes.session_id).catch(() => {})
-        return false
-      }
-      state.setRealtimeSessionId(realtimeRes.session_id)
-      state.applyRealtimeSnapshot(realtimeRes.snapshot)
-      if (realtimeRes.performance) {
-        const latest = useAppStore.getState().result
-        if (latest) {
-          state.setResult({
-            ...latest,
-            performance: mergePerformance(latest.performance, realtimeRes.performance),
-          })
-        }
-      }
+      if (!realtimeStarted) return false
     }
   } catch (err) {
     if (isCanceledRun(err)) {

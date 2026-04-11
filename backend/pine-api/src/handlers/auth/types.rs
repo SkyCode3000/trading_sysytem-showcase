@@ -46,13 +46,13 @@ pub struct OAuthCallbackQuery {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct OAuthStateEntry {
-    code_verifier: String,
-    created_at: i64,
+    pub(super) code_verifier: String,
+    pub(super) created_at: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct SessionCacheEntry {
-    session_id: Uuid,
-    user_id: Uuid,
-    expires_at: i64,
+    pub(super) session_id: Uuid,
+    pub(super) user_id: Uuid,
+    pub(super) expires_at: i64,
 }

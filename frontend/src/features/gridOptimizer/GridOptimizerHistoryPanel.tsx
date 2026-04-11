@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { History, Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
@@ -16,6 +16,7 @@ import {
   formatTriggerSource,
   type QueueTiming,
 } from './gridOptimizerHistoryModel'
+import { useRunActionsMenu } from './useRunActionsMenu'
 
 interface GridOptimizerHistoryPanelProps {
   historyPortal?: HTMLElement | null
@@ -69,28 +70,7 @@ export default function GridOptimizerHistoryPanel({
   error,
   runError,
 }: GridOptimizerHistoryPanelProps) {
-  const [menuRunId, setMenuRunId] = useState<string | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!menuRunId) return undefined
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return
-      setMenuRunId(null)
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuRunId(null)
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [menuRunId])
+  const { menuRunId, menuRef, toggleMenuRunId, closeMenu } = useRunActionsMenu()
 
   const panel = (
     <Panel
@@ -238,7 +218,7 @@ export default function GridOptimizerHistoryPanel({
                         aria-label="Run actions"
                         onClick={(event) => {
                           event.stopPropagation()
-                          setMenuRunId((prev) => (prev === run.id ? null : run.id))
+                          toggleMenuRunId(run.id)
                         }}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
                       >
@@ -255,7 +235,7 @@ export default function GridOptimizerHistoryPanel({
                             type="button"
                             onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
                               event.stopPropagation()
-                              setMenuRunId(null)
+                              closeMenu()
                               onRepeatRun(run)
                             }}
                             className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
@@ -269,7 +249,7 @@ export default function GridOptimizerHistoryPanel({
                               type="button"
                               onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
                                 event.stopPropagation()
-                                setMenuRunId(null)
+                                closeMenu()
                                 onDeleteRun(run)
                               }}
                               className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"

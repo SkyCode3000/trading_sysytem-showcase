@@ -20,7 +20,7 @@ import { buildChartOptions } from './chartCanvas/chartOptions'
 import { useChartInstance } from './chartCanvas/useChartInstance'
 import { type ChartStructure } from './chartCanvas/structure'
 import { type ChartPrimitive, type PriceLineHandle } from './chartCanvas/render'
-import { isNearRightEdge, isValidLogicalRange, type LogicalRange } from './chartCanvas/range'
+import type { LogicalRange } from './chartCanvas/range'
 import {
   type ChartPriceRanges,
   type ChartViewRange,
@@ -31,8 +31,9 @@ import { useChartRangeTracking } from './chartCanvas/useRangeTracking'
 import { useHistoryLoader } from './chartCanvas/useHistoryLoader'
 import { renderChartCycle, type ChartRenderRefs } from './chartCanvas/renderCycle'
 import type { AnySeriesApi } from './chartCanvas/seriesTypes'
-import { MAX_BARS_IN_VIEW, clampVisibleRange } from './chartCanvas/rangeLimit'
 import { resolveIndicatorVisibility } from './chartCanvas/visibility'
+import { useFutureRightReserve } from './chartCanvas/useFutureRightReserve'
+import { useRangeClamp } from './chartCanvas/useRangeClamp'
 
 type ChartCanvasProps = {
   bars: OhlcvBar[]
@@ -133,40 +134,11 @@ export default function ChartCanvas({
   const normalizedIndicatorScaleMargins = normalizeScaleMargins(indicatorScaleMargins)
   const viewRangeFromIndex = viewRange?.fromIndex
   const viewRangeToIndex = viewRange?.toIndex
-  const futureRightReserve = useMemo(() => {
-    const lastIndex = bars.length - 1
-    if (lastIndex < 0) return 0
-    const offset = barIndexOffset ?? 0
-    let reserve = 0
-    const consider = (value?: number | null) => {
-      if (!Number.isFinite(value)) return
-      reserve = Math.max(reserve, Math.ceil((value as number) + offset - lastIndex))
-    }
-    ;(safeResult.plotDefinitions ?? []).forEach((plot) => {
-      if (plot.offset > 0) reserve = Math.max(reserve, Math.ceil(plot.offset))
-    })
-    ;(safeResult.lines ?? []).forEach((line) => {
-      if (line.xloc !== 'bar_time') {
-        consider(line.x1)
-        consider(line.x2)
-      }
-    })
-    ;(safeResult.labels ?? []).forEach((label) => {
-      if (label.xloc !== 'bar_time') consider(label.x)
-    })
-    ;(safeResult.boxes ?? []).forEach((box) => {
-      if (box.xloc !== 'bar_time') {
-        consider(box.left)
-        consider(box.right)
-      }
-    })
-    ;(safeResult.polylines ?? []).forEach((poly) => {
-      if (poly.xloc !== 'bar_time') {
-        poly.points.forEach((point) => consider(point.index))
-      }
-    })
-    return Math.max(0, reserve)
-  }, [bars.length, barIndexOffset, safeResult])
+  const futureRightReserve = useFutureRightReserve({
+    barsLength: bars.length,
+    barIndexOffset,
+    safeResult,
+  })
   const hasLogicalRange = Boolean(
     Number.isFinite(viewRangeFromIndex) &&
       Number.isFinite(viewRangeToIndex) &&
@@ -288,36 +260,14 @@ export default function ChartCanvas({
     futureRightReserve,
   })
 
-  const rangeClampRef = useRef(false)
-  useEffect(() => {
-    if (viewRange) return
-    const chart = chartRef.current
-    if (!chart || !chartReady) return
-    const timeScale = chart.timeScale()
-    const handleRangeChange = (range: LogicalRange | null) => {
-      if (rangeClampRef.current) return
-      if (!isValidLogicalRange(range)) return
-      const lastIndex = barsRef.current.length - 1
-      const rightIndex = lastIndex + futureRightReserve
-      const keepRightEdge = autoScrollRef.current || isNearRightEdge(range, rightIndex, 2)
-      const clamped = clampVisibleRange(
-        range,
-        lastIndex,
-        MAX_BARS_IN_VIEW,
-        keepRightEdge,
-        rightIndex
-      )
-      if (!clamped) return
-      rangeClampRef.current = true
-      timeScale.setVisibleLogicalRange(clamped)
-      window.requestAnimationFrame(() => {
-        rangeClampRef.current = false
-      })
-    }
-    timeScale.subscribeVisibleLogicalRangeChange(handleRangeChange)
-    handleRangeChange(timeScale.getVisibleLogicalRange() as LogicalRange | null)
-    return () => timeScale.unsubscribeVisibleLogicalRangeChange(handleRangeChange)
-  }, [chartReady, chartRef, viewRange, futureRightReserve])
+  useRangeClamp({
+    chartRef,
+    chartReady,
+    viewRange,
+    barsRef,
+    autoScrollRef,
+    futureRightReserve,
+  })
 
   const renderRefs = useMemo<ChartRenderRefs>(
     () => ({

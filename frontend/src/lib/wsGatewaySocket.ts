@@ -4,6 +4,8 @@ import type {
 } from './appEventsSocket'
 import type { RealtimeBarUpdate, RealtimeSocketHandlers } from './realtimeSocket'
 import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
+import { handleAiGatewayMessage, type AiChatStreamHandlers } from './wsGatewayAiMessages'
+import { isWsGatewayDebugEnabled, logWsGatewayDebug } from './wsGatewayDebug'
 import {
   buildBotUpdateEvent,
   buildNotificationCreatedEvent,
@@ -22,14 +24,6 @@ import {
   type GatewayRequest,
   type PendingAiRequest,
 } from './wsGatewayProtocol'
-
-export type AiChatStreamHandlers = {
-  onChunk: (delta: string) => void
-  onToolCalls?: (toolCalls: unknown) => void
-  onToolResult?: (toolCallId: string, toolName: string, content: string, images: unknown[], tables: unknown[]) => void
-  onDone: () => void
-  onError: (message: string) => void
-}
 
 type RealtimeHandlers = RealtimeSocketHandlers
 
@@ -58,7 +52,12 @@ export class WsGatewaySocketClient {
 
   subscribeRealtime(sessionId: string, handlers: RealtimeHandlers) {
     if (!sessionId) return
-    console.log('[WsGateway] subscribeRealtime called', sessionId, 'socket state:', this.socket?.readyState)
+    logWsGatewayDebug(
+      '[WsGateway] subscribeRealtime called',
+      sessionId,
+      'socket state:',
+      this.socket?.readyState
+    )
     this.realtimeSubs.set(sessionId, handlers)
     this.shouldReconnect = true
     this.ensureOpen()
@@ -203,7 +202,7 @@ export class WsGatewaySocketClient {
 
     socket.onopen = () => {
       if (this.socket !== socket) return
-      console.log('[WsGateway] Socket opened, realtimeSubs:', Array.from(this.realtimeSubs.keys()))
+      logWsGatewayDebug('[WsGateway] Socket opened, realtimeSubs:', Array.from(this.realtimeSubs.keys()))
       this.reconnectAttempts = 0
       this.lastSeq = null
       for (const handlers of this.realtimeSubs.values()) {
@@ -216,14 +215,20 @@ export class WsGatewaySocketClient {
 
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
-      try {
-        const parsed = JSON.parse(event.data)
-        if (parsed.type.startsWith('ai_') || parsed.type === 'error') {
-          const rid = parsed.payload?.request_id ?? parsed.request_id ?? '?'
-          console.log(`[WsGateway] RAW incoming: ${parsed.type} req=${rid}`, 'activeReqs:', [...this.aiRequests.keys()])
+      if (isWsGatewayDebugEnabled()) {
+        try {
+          const parsed = JSON.parse(event.data)
+          if (parsed.type.startsWith('ai_') || parsed.type === 'error') {
+            const rid = parsed.payload?.request_id ?? parsed.request_id ?? '?'
+            logWsGatewayDebug(
+              `[WsGateway] RAW incoming: ${parsed.type} req=${rid}`,
+              'activeReqs:',
+              [...this.aiRequests.keys()]
+            )
+          }
+        } catch {
+          // ignore malformed debug payloads
         }
-      } catch {
-        // ignore malformed debug payloads
       }
       this.handleMessage(event.data)
     }
@@ -305,13 +310,13 @@ export class WsGatewaySocketClient {
     if (!envelope) return
 
     if (envelope.type.startsWith('ai_')) {
-      console.log('[WsGateway] ai msg:', envelope.type, 'aiRequests:', [...this.aiRequests.keys()])
+      logWsGatewayDebug('[WsGateway] ai msg:', envelope.type, 'aiRequests:', [...this.aiRequests.keys()])
     }
 
     const payloadObj = isRecord(envelope.payload) ? envelope.payload : null
     const meta = extractMeta(envelope, payloadObj)
     if (!this.acceptSeq(meta.seq)) {
-      console.log('[WsGateway] seq rejected:', meta.seq, 'lastSeq:', this.lastSeq)
+      logWsGatewayDebug('[WsGateway] seq rejected:', meta.seq, 'lastSeq:', this.lastSeq)
       return
     }
 
@@ -319,48 +324,14 @@ export class WsGatewaySocketClient {
       return
     }
 
-    if (envelope.type === 'ai_chunk' && payloadObj) {
-      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
-      const delta = typeof payloadObj.delta === 'string' ? payloadObj.delta : ''
-      if (reqId) this.aiRequests.get(reqId)?.onChunk(delta)
-      return
-    }
-
-    if (envelope.type === 'ai_tool_calls' && payloadObj) {
-      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
-      if (reqId) this.aiRequests.get(reqId)?.onToolCalls?.(payloadObj)
-      return
-    }
-
-    if (envelope.type === 'ai_tool_result' && payloadObj) {
-      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
-      if (reqId) {
-        const toolCallId = typeof payloadObj.tool_call_id === 'string' ? payloadObj.tool_call_id : ''
-        const toolName = typeof payloadObj.tool_name === 'string' ? payloadObj.tool_name : ''
-        const content = typeof payloadObj.content === 'string' ? payloadObj.content : ''
-        const images = Array.isArray(payloadObj.images) ? payloadObj.images : []
-        const tables = Array.isArray(payloadObj.tables) ? payloadObj.tables : []
-        this.aiRequests.get(reqId)?.onToolResult?.(toolCallId, toolName, content, images, tables)
-      }
-      return
-    }
-
-    if (envelope.type === 'ai_done' && payloadObj) {
-      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
-      if (reqId) {
-        this.aiRequests.get(reqId)?.onDone()
-        this.clearAiRequest(reqId)
-      }
-      return
-    }
-
-    if (envelope.type === 'ai_error' && payloadObj) {
-      const reqId = typeof payloadObj.request_id === 'string' ? payloadObj.request_id : null
-      const msg = typeof payloadObj.message === 'string' ? payloadObj.message : 'AI error'
-      if (reqId) {
-        this.aiRequests.get(reqId)?.onError(msg)
-        this.clearAiRequest(reqId)
-      }
+    if (
+      handleAiGatewayMessage({
+        type: envelope.type,
+        payloadObj,
+        aiRequests: this.aiRequests,
+        clearAiRequest: (requestId) => this.clearAiRequest(requestId),
+      })
+    ) {
       return
     }
 

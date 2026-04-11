@@ -1,5 +1,10 @@
 use super::*;
 
+/// Start realtime execution session (optional history warmup)
+#[tracing::instrument(
+    skip(state, req),
+    fields(symbol = %req.symbol, timeframe = %req.timeframe, ir_id = %req.ir_id)
+)]
 pub async fn realtime_start(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStartRequest>,

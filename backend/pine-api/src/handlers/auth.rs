@@ -30,6 +30,7 @@ mod types;
 pub use local::{login, me, register};
 pub use oauth_google::{oauth_google_callback, oauth_google_start};
 pub use refresh::refresh;
+#[allow(unused_imports)]
 pub use types::{
     AuthResponse, LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse, RefreshRequest,
     RegisterRequest,

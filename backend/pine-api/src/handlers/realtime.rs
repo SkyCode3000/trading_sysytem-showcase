@@ -62,11 +62,6 @@ use delta::compute_delta;
 use market_driver::spawn_realtime_market_driver;
 use support::*;
 
-/// Start realtime execution session (optional history warmup)
-#[tracing::instrument(
-    skip(state, req),
-    fields(symbol = %req.symbol, timeframe = %req.timeframe, ir_id = %req.ir_id)
-)]
 mod history;
 mod start;
 mod stream;

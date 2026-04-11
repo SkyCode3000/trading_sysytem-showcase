@@ -4,10 +4,12 @@ import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
 import Slider from '../ui/Slider'
 import Switch from '../ui/Switch'
-import Select from '../ui/Select'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
 import { STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 import { SeriesIcon } from './StyleSeriesIcon'
+import StyleInputValuesSection from './StyleInputValuesSection'
+import StyleObjectSettingsSection from './StyleObjectSettingsSection'
+import StyleOutputValuesSection from './StyleOutputValuesSection'
 import {
   LINE_STYLES,
   SERIES_TYPES,
@@ -340,111 +342,29 @@ export default function StyleTab() {
         </div>
       )}
 
-      {/* Graphic Objects */}
-      <div>
-        <div className={`px-4 py-2 ${sectionLabelClass}`}>
-          Graphic Objects
-        </div>
-        <div className="px-4 py-3 space-y-3">
-          <SettingsCheckbox
-            checked={settings.showLines}
-            onChange={(checked) => setStyleSetting('showLines', checked)}
-            disabled={!hasLineObjects}
-          >
-            Lines
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.showTrades}
-            onChange={(checked) => setStyleSetting('showTrades', checked)}
-            disabled={!hasTradeObjects}
-          >
-            Trades on chart
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.showSignalLabels}
-            onChange={(checked) => setStyleSetting('showSignalLabels', checked)}
-            disabled={!hasLabelObjects}
-          >
-            Signal labels
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.showBoxes}
-            onChange={(checked) => setStyleSetting('showBoxes', checked)}
-            disabled={!hasBoxObjects}
-          >
-            Boxes
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.showTables}
-            onChange={(checked) => setStyleSetting('showTables', checked)}
-            disabled={!hasTableObjects}
-          >
-            Tables
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.showQuantity}
-            onChange={(checked) => setStyleSetting('showQuantity', checked)}
-            disabled={!hasTradeObjects || !settings.showTrades}
-          >
-            Quantity
-          </SettingsCheckbox>
-        </div>
-      </div>
+      <StyleObjectSettingsSection
+        sectionLabelClass={sectionLabelClass}
+        settings={settings}
+        setStyleSetting={setStyleSetting}
+        hasLineObjects={hasLineObjects}
+        hasTradeObjects={hasTradeObjects}
+        hasLabelObjects={hasLabelObjects}
+        hasBoxObjects={hasBoxObjects}
+        hasTableObjects={hasTableObjects}
+      />
 
-      {/* Output Values */}
-      <div>
-        <div className={`px-4 py-2 ${sectionLabelClass}`}>
-          Output Values
-        </div>
-        <div className="px-4 py-3 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] text-[hsl(var(--foreground))]">Precision</span>
-            <Select
-              value={settings.precision}
-              onChange={(e) => setStyleSetting('precision', e.target.value)}
-              className={`${baseInputClass} h-8 w-28 py-0`}
-            >
-              <option value="Default">Default</option>
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-            </Select>
-          </div>
-          <SettingsCheckbox
-            checked={settings.labelsOnPriceScale}
-            onChange={(checked) => setStyleSetting('labelsOnPriceScale', checked)}
-          >
-            Labels on price scale
-          </SettingsCheckbox>
-          <SettingsCheckbox
-            checked={settings.valuesInStatusLine}
-            onChange={(checked) => setStyleSetting('valuesInStatusLine', checked)}
-          >
-            Values in status line
-          </SettingsCheckbox>
-        </div>
-      </div>
+      <StyleOutputValuesSection
+        baseInputClass={baseInputClass}
+        sectionLabelClass={sectionLabelClass}
+        settings={settings}
+        setStyleSetting={setStyleSetting}
+      />
 
-      {/* Input Values */}
-      <div>
-        <div className={`px-4 py-2 ${sectionLabelClass}`}>
-          Input Values
-        </div>
-        <div className="px-4 py-3">
-          <SettingsCheckbox
-            checked={settings.inputsInStatusLine}
-            onChange={(checked) => setStyleSetting('inputsInStatusLine', checked)}
-          >
-            Inputs in status line
-          </SettingsCheckbox>
-        </div>
-      </div>
+      <StyleInputValuesSection
+        sectionLabelClass={sectionLabelClass}
+        settings={settings}
+        setStyleSetting={setStyleSetting}
+      />
     </div>
   )
 }

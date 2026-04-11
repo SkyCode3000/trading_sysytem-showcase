@@ -1,0 +1,95 @@
+import type { UTCTimestamp } from 'lightweight-charts'
+import { FALLBACK_PALETTE } from '../../chart/theme'
+import type { PlotDef, PlotType } from '../../lib/api'
+import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
+
+type PlotPoint = { time: UTCTimestamp; value?: number; color?: string }
+
+export const buildPlotSeriesData = (
+  values: (number | null)[],
+  bars: { time: number }[],
+  offset: number,
+  barIndexOffset: number = 0,
+  showLast?: number | null,
+  plotColors?: (number | null)[]
+): PlotPoint[] => {
+  const { start, end } = clampShowLast(values, showLast)
+  const data: PlotPoint[] = []
+
+  for (let i = start; i < end; i += 1) {
+    const shiftedIndex = i + offset + barIndexOffset
+    if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
+      continue
+    }
+    const time = toTimestamp(bars[shiftedIndex].time)
+    const value = values[i]
+    if (value === null || value === undefined) {
+      data.push({ time })
+    } else {
+      const color = plotColors ? colorFromRgba(plotColors[i]) : undefined
+      data.push(color ? { time, value, color } : { time, value })
+    }
+  }
+
+  return data
+}
+
+export const resolvePlotColor = (plot: PlotDef, index: number): string =>
+  colorFromRgba(plot.color) ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length]
+
+export const resolveHistogramBarWidth = (
+  plotType: PlotType,
+  lineWidth: number,
+  barSpacing: number
+): number => {
+  const base = Math.round(lineWidth * 2 + (plotType === 'Columns' ? 2 : 1))
+  if (!Number.isFinite(barSpacing) || barSpacing <= 0) {
+    return Math.max(1, base)
+  }
+  const maxWidth = Math.max(1, Math.floor(barSpacing))
+  return Math.max(1, Math.min(base, maxWidth))
+}
+
+export const normalizePlotSeries = (
+  plot: PlotDef,
+  values: (number | null)[],
+  bars: { time: number }[],
+  paletteIndex: number,
+  barIndexOffset: number = 0,
+  plotColors?: (number | null)[]
+): {
+  data: PlotPoint[]
+  color: string
+} => {
+  const baseColor = resolvePlotColor(plot, paletteIndex)
+  const rawData = buildPlotSeriesData(
+    values,
+    bars,
+    plot.offset,
+    barIndexOffset,
+    plot.show_last ?? undefined,
+    plotColors
+  )
+
+  return { data: rawData, color: baseColor }
+}
+
+export const alignPlotValues = (
+  plot: PlotDef,
+  values: (number | null)[],
+  barsLength: number,
+  barIndexOffset: number = 0
+): (number | null)[] => {
+  const aligned = new Array<number | null>(barsLength).fill(null)
+  const { start, end } = clampShowLast(values, plot.show_last ?? undefined)
+
+  for (let i = start; i < end; i += 1) {
+    const shiftedIndex = i + plot.offset + barIndexOffset
+    if (shiftedIndex < 0 || shiftedIndex >= barsLength) continue
+    const value = values[i]
+    if (value === null || value === undefined) continue
+    aligned[shiftedIndex] = value
+  }
+
+  return aligned
+}

@@ -14,8 +14,11 @@ mod shared;
 mod web_fetch;
 mod web_search;
 
+#[allow(unused_imports)]
 pub use python::{execute_python, run_python, RunPythonRequest, RunPythonResponse, TableData};
+#[allow(unused_imports)]
 pub use web_fetch::{execute_web_fetch, web_fetch, WebFetchRequest, WebFetchResponse};
+#[allow(unused_imports)]
 pub use web_search::{
     execute_web_search, web_search, SearchResult, WebSearchRequest, WebSearchResponse,
 };

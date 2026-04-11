@@ -1,0 +1,118 @@
+import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
+import { type FillBandData, type FillBandSeriesOptions } from './customSeries'
+import { toLineWidth } from './helpers'
+import { recordChartPerf } from './perf'
+import { resolveLineStyle, resolveLineType } from './plotSeries'
+import { optionKey, priceFormatKeyParts } from './renderOptions'
+import type { AnySeriesApi } from './seriesTypes'
+import type { PlotSeriesState } from './structureTypes'
+import {
+  attachIndicatorGrid,
+  finishPlotBranch,
+  normalizeVisiblePlotSeries,
+  updateIndicatorSeries,
+  type RenderBranchInput,
+} from './renderPlotBranchShared'
+
+type AreaSeriesState = Extract<PlotSeriesState, { kind: 'area' }>
+
+export const renderAreaPlot = ({
+  attachGridLines,
+  attachPriceGridLines,
+  bars,
+  context,
+  indicatorPriceTicks,
+  indicatorSeries,
+  plot,
+  plotStart,
+  seriesState,
+  showPriceScaleLabels,
+  structure,
+}: RenderBranchInput<AreaSeriesState>): AnySeriesApi | null => {
+  const baseValue = plot.histbase ?? 0
+  const areaFillOptions = {
+    color: context.color,
+    fillMode: 'gradient',
+    visible: context.plotVisible,
+    ...context.plotPriceFormatOptions,
+  } as FillBandSeriesOptions
+  const areaFillOptionsKey = optionKey(
+    plot.id,
+    'fill',
+    context.color,
+    areaFillOptions.visible,
+    ...priceFormatKeyParts(context.plotPriceFormat)
+  )
+  if (structure.fillSeriesOptionKeys.get(plot.id) !== areaFillOptionsKey) {
+    seriesState.fillSeries.applyOptions(areaFillOptions)
+    structure.fillSeriesOptionKeys.set(plot.id, areaFillOptionsKey)
+  }
+  const areaLineOptions = {
+    color: context.color,
+    lineWidth: toLineWidth(context.lineWidth),
+    lineStyle: resolveLineStyle(context.lineStyle),
+    lineType: resolveLineType(context.effectivePlotType),
+    priceLineVisible: context.priceLineVisible,
+    lastValueVisible: context.plotVisible && showPriceScaleLabels,
+    visible: context.plotVisible,
+    ...context.plotPriceFormatOptions,
+  }
+  const areaLineOptionsKey = optionKey(
+    plot.id,
+    'line',
+    context.color,
+    areaLineOptions.lineWidth,
+    areaLineOptions.lineStyle,
+    areaLineOptions.lineType,
+    areaLineOptions.priceLineVisible,
+    areaLineOptions.lastValueVisible,
+    areaLineOptions.visible,
+    ...priceFormatKeyParts(context.plotPriceFormat)
+  )
+  if (structure.plotSeriesOptionKeys.get(plot.id) !== areaLineOptionsKey) {
+    seriesState.lineSeries.applyOptions(areaLineOptions)
+    structure.plotSeriesOptionKeys.set(plot.id, areaLineOptionsKey)
+  }
+  if (context.dataChanged) {
+    const t0 =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : 0
+    const data = normalizeVisiblePlotSeries(plot, bars, context)
+    const fillData: FillBandData[] = context.plotVisible
+      ? data.map((point) =>
+          point.value === undefined
+            ? { time: point.time }
+            : {
+                time: point.time,
+                upper: point.value,
+                lower: baseValue,
+              }
+        )
+      : []
+    seriesState.fillSeries.setData(fillData)
+    seriesState.lineSeries.setData(
+      context.plotVisible
+        ? (data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
+        : []
+    )
+    if (t0 > 0) recordChartPerf('render_area_plot_ms', performance.now() - t0)
+  }
+
+  const nextIndicatorSeries = updateIndicatorSeries(
+    structure,
+    context,
+    indicatorSeries,
+    seriesState.lineSeries
+  )
+  attachIndicatorGrid({
+    attachGridLines,
+    attachPriceGridLines,
+    candidate: seriesState.lineSeries,
+    context,
+    indicatorPriceTicks,
+    indicatorSeries: nextIndicatorSeries,
+  })
+  finishPlotBranch(structure, plot, bars, context, plotStart)
+  return nextIndicatorSeries
+}
