@@ -104,9 +104,7 @@ pub(super) async fn ensure_visible_script(
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
     match script {
-        Some(script) if script.script.is_public || script.script.owner_id == auth.id => {
-            Ok(())
-        }
+        Some(script) if script.script.is_public || script.script.owner_id == auth.id => Ok(()),
         _ => Err(error_response_with_code(
             StatusCode::NOT_FOUND,
             ErrorCode::ApiInvalidRequest,

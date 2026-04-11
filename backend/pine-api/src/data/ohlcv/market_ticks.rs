@@ -48,9 +48,8 @@ impl DataProvider {
         let capped_limit = limit.unwrap_or(500).min(1000);
         let cache_ttl = self.inner.cache_config.ticks_ttl_secs;
         let allow_cache = use_cache && cache_ttl > 0;
-        let cache_key = allow_cache.then(|| {
-            Self::ticks_cache_key(symbol.as_str(), start_time, end_time, Some(capped_limit))
-        });
+        let cache_key = allow_cache
+            .then(|| ticks_cache_key(symbol.as_str(), start_time, end_time, Some(capped_limit)));
         if let Some(cache_key) = cache_key.as_ref() {
             if let Some(cached) = self
                 .inner

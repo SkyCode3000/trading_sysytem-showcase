@@ -51,10 +51,7 @@ impl ScriptSourceMetadataRepository {
         Ok(rows.into_iter().map(|row| row.get("external_id")).collect())
     }
 
-    pub async fn upsert(
-        &self,
-        req: ScriptSourceMetadataUpsertRequest,
-    ) -> Result<(), sqlx::Error> {
+    pub async fn upsert(&self, req: ScriptSourceMetadataUpsertRequest) -> Result<(), sqlx::Error> {
         sqlx::query(
             r#"
             INSERT INTO script_source_metadata (

@@ -99,7 +99,7 @@ pub async fn tradingview_run_start(
 
     if script.script.owner_id != auth.id {
         return Err(error_response(ApiError::invalid_request(
-                "Only owned scripts can be executed on original TradingView.",
+            "Only owned scripts can be executed on original TradingView.",
         )));
     }
 

@@ -13,7 +13,7 @@ impl AppState {
         // Create data directory if it doesn't exist
         let data_dir = server_data_dir();
         std::fs::create_dir_all(&data_dir).ok();
-    let _db_path = data_dir.join("scripts.db");
+        let _db_path = data_dir.join("scripts.db");
 
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();

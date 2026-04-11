@@ -11,8 +11,8 @@ mod records;
 mod restart_candidates;
 
 pub use records::{
-    RestartCompileCandidate, StrategyEngineDebugArtifactsUpsertRequest,
-    StrategyEngineDebugDimensionsUpsertRequest, ScriptEngineStatusUpsertRequest,
+    RestartCompileCandidate, ScriptEngineStatusUpsertRequest,
+    StrategyEngineDebugArtifactsUpsertRequest, StrategyEngineDebugDimensionsUpsertRequest,
 };
 
 pub struct ScriptEngineStatusRepository {

@@ -82,7 +82,7 @@ impl OptimizerQueue {
                         stage: Some(if resume.is_some() {
                             "resuming".to_string()
                         } else {
-            "compiling_script".to_string()
+                            "compiling_script".to_string()
                         }),
                         stage_progress: None,
                         stage_current: None,

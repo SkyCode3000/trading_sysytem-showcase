@@ -49,7 +49,7 @@ impl DataProvider {
         } else {
             limit.or(Some(1000))
         };
-        let cache_key = Self::ohlcv_cache_key(
+        let cache_key = ohlcv_cache_key(
             symbol.as_str(),
             &binance_interval,
             start_time,
