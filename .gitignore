@@ -50,6 +50,7 @@ venv/
 /e2e/e2e/.chrome-profile/
 /e2e/e2e/logs/
 /frontend/e2e/test-results/
+/frontend/test-results/
 /frontend/playwright-report/
 
 # ===================
