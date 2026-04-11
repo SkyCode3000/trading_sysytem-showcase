@@ -128,10 +128,9 @@ pub async fn tradingview_search(
         }
 
         for item in payload.items {
-            let item_script_type = item
+            let item_script_type = normalize_tradingview_script_type(item
                 .get("script_type")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+                .and_then(Value::as_str));
             if script_type != "all" && item_script_type != script_type {
                 continue;
             }

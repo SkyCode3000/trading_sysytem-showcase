@@ -25,86 +25,25 @@ import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Modal from '../ui/Modal'
 import Select from '../ui/Select'
+import { TradingViewPreviewImage } from './tradingViewLibrary/TradingViewPreviewImage'
+import {
+  TRADINGVIEW_MAX_PAGES,
+  TRADINGVIEW_PAGE_SIZE,
+  formatCount,
+  formatDate,
+  isCompileCheckActive,
+  type ImportActionMode,
+  type TradingViewScriptType,
+  type TradingViewSortMode,
+} from './tradingViewLibrary/tradingViewLibraryModel'
 
 type TradingViewLibraryWorkspaceProps = {
   onOpenStudio?: () => void
 }
 
-function TradingViewPreviewImage({
-  src,
-  alt,
-  onOpen,
-}: {
-  src?: string | null
-  alt: string
-  onOpen?: (src: string, alt: string) => void
-}) {
-  const [failed, setFailed] = useState(false)
-  const previewUrl = api.tradingviewPreviewUrl(src)
-
-  useEffect(() => {
-    setFailed(false)
-  }, [previewUrl])
-
-  if (!previewUrl || failed) {
-    return (
-      <div className="flex h-full min-h-[132px] items-center justify-center bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.14),transparent_65%)] px-4 text-center text-xs text-muted-foreground">
-        Preview image unavailable
-      </div>
-    )
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen?.(previewUrl, alt)}
-      className="group relative block h-full w-full overflow-hidden text-left"
-      aria-label={`Open enlarged preview for ${alt}`}
-    >
-      <img
-        src={previewUrl}
-        alt={alt}
-        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-[linear-gradient(180deg,transparent,hsl(var(--shadow)/0.72))] px-3 py-2 text-[11px] font-medium text-white/92 opacity-0 transition duration-200 group-hover:opacity-100">
-        <span>Click to enlarge</span>
-        <Eye size={13} />
-      </div>
-    </button>
-  )
-}
-
-const formatCount = (value?: number | null) => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '0'
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}M`
-  if (value >= 1_000) return `${(value / 1_000).toFixed(value >= 10_000 ? 0 : 1)}K`
-  return String(Math.round(value))
-}
-
-const formatDate = (value?: number | null) => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 'n/a'
-  return new Date(value).toLocaleDateString([], {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-const isCompileCheckActive = (status?: string | null) => {
-  const normalized = status?.trim().toLowerCase()
-  return normalized === 'queued' || normalized === 'pending' || normalized === 'running'
-}
-
-type ImportActionMode = 'library' | 'studio'
-
 export default function TradingViewLibraryWorkspace({
   onOpenStudio,
 }: TradingViewLibraryWorkspaceProps) {
-  const TRADINGVIEW_PAGE_SIZE = 24
-  const TRADINGVIEW_MAX_PAGES = 10
   const {
     strategies,
     setStrategies,
@@ -121,10 +60,8 @@ export default function TradingViewLibraryWorkspace({
   )
 
   const [query, setQuery] = useState('strategy')
-  const [scriptType, setScriptType] = useState<'strategy' | 'indicator' | 'library' | 'all'>(
-    'strategy',
-  )
-  const [sortMode, setSortMode] = useState<'default' | 'recent'>('default')
+  const [scriptType, setScriptType] = useState<TradingViewScriptType>('strategy')
+  const [sortMode, setSortMode] = useState<TradingViewSortMode>('default')
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
   const [totalAvailableResults, setTotalAvailableResults] = useState<number | null>(null)
   const [totalAvailablePages, setTotalAvailablePages] = useState<number | null>(null)
@@ -338,7 +275,7 @@ export default function TradingViewLibraryWorkspace({
                   value={scriptType}
                   onChange={(event) =>
                     setScriptType(
-                      event.target.value as 'strategy' | 'indicator' | 'library' | 'all',
+                      event.target.value as TradingViewScriptType,
                     )
                   }
                 >
@@ -354,7 +291,7 @@ export default function TradingViewLibraryWorkspace({
                 </label>
                 <Select
                   value={sortMode}
-                  onChange={(event) => setSortMode(event.target.value as 'default' | 'recent')}
+                  onChange={(event) => setSortMode(event.target.value as TradingViewSortMode)}
                 >
                   <option value="default">Default</option>
                   <option value="recent">Recent</option>
