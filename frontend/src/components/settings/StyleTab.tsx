@@ -6,138 +6,15 @@ import Slider from '../ui/Slider'
 import Switch from '../ui/Switch'
 import Select from '../ui/Select'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
-import { DEFAULT_PLOT_COLOR, STYLE_TAB_PALETTE } from '../../lib/colorPalette'
-
-const SERIES_TYPES = [
-  { id: 'line', label: 'Line' },
-  { id: 'line_breaks', label: 'Line with breaks' },
-  { id: 'step_line', label: 'Step line' },
-  { id: 'step_line_breaks', label: 'Step line with breaks' },
-  { id: 'step_line_diamonds', label: 'Step line with diamonds' },
-  { id: 'histogram', label: 'Histogram' },
-  { id: 'cross', label: 'Cross' },
-  { id: 'area', label: 'Area' },
-  { id: 'area_breaks', label: 'Area with breaks' },
-  { id: 'columns', label: 'Columns' },
-  { id: 'circles', label: 'Circles' },
-] as const
-
-const LINE_STYLES = [
-  { id: 'solid', label: 'Solid' },
-  { id: 'dashed', label: 'Dashed' },
-  { id: 'dotted', label: 'Dotted' },
-] as const
-
-const resolvePlotColor = (plotColor?: number | null) => {
-  if (plotColor === undefined || plotColor === null) return DEFAULT_PLOT_COLOR
-  return `#${(plotColor >>> 0).toString(16).padStart(6, '0')}`
-}
-
-const hexToRgba = (hex: string, opacity: number) => {
-  const normalized = hex.replace('#', '')
-  if (normalized.length !== 6) return hex
-  const r = parseInt(normalized.slice(0, 2), 16)
-  const g = parseInt(normalized.slice(2, 4), 16)
-  const b = parseInt(normalized.slice(4, 6), 16)
-  const alpha = Math.max(0, Math.min(100, opacity)) / 100
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-const linePreviewStyle = (color: string, lineStyle: string) => {
-  if (lineStyle === 'dashed') {
-    return {
-      backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 6px, transparent 6px 10px)`,
-    }
-  }
-  if (lineStyle === 'dotted') {
-    return {
-      backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 2px, transparent 2px 6px)`,
-    }
-  }
-  return { backgroundColor: color }
-}
-
-const SeriesIcon = ({ type }: { type: typeof SERIES_TYPES[number]['id'] }) => {
-  const stroke = 'currentColor'
-  switch (type) {
-    case 'line':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9L6 4l4 3 5-5" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'line_breaks':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9L5 5m2 0l2 2 4-4" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'step_line':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9h4V5h4V3h6" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'step_line_breaks':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9h4V5m2 0h2V3h6" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )
-    case 'step_line_diamonds':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9h4V5h4V3h6" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M5 5l1.5 1.5L8 5l-1.5-1.5L5 5z" fill={stroke} />
-        </svg>
-      )
-    case 'histogram':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <rect x="1" y="6" width="2" height="5" fill={stroke} />
-          <rect x="5" y="4" width="2" height="7" fill={stroke} />
-          <rect x="9" y="2" width="2" height="9" fill={stroke} />
-          <rect x="13" y="5" width="2" height="6" fill={stroke} />
-        </svg>
-      )
-    case 'cross':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M4 6h4M6 4v4M10 3h4M12 1v4" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" />
-        </svg>
-      )
-    case 'area':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9L5 5l3 2 3-4 4 6v2H1V9z" fill={stroke} />
-        </svg>
-      )
-    case 'area_breaks':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <path d="M1 9L4 6l2 2 3-4 6 7v2H1V9z" fill={stroke} />
-        </svg>
-      )
-    case 'columns':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <rect x="1" y="5" width="3" height="6" fill={stroke} />
-          <rect x="6.5" y="3" width="3" height="8" fill={stroke} />
-          <rect x="12" y="4" width="3" height="7" fill={stroke} />
-        </svg>
-      )
-    case 'circles':
-      return (
-        <svg viewBox="0 0 16 12" className="h-3.5 w-4" fill="none">
-          <circle cx="3" cy="8" r="2" fill={stroke} />
-          <circle cx="8" cy="5" r="2" fill={stroke} />
-          <circle cx="13" cy="3" r="2" fill={stroke} />
-        </svg>
-      )
-    default:
-      return null
-  }
-}
+import { STYLE_TAB_PALETTE } from '../../lib/colorPalette'
+import { SeriesIcon } from './StyleSeriesIcon'
+import {
+  LINE_STYLES,
+  SERIES_TYPES,
+  hexToRgba,
+  linePreviewStyle,
+  resolvePlotColor,
+} from './styleTabModel'
 
 export default function StyleTab() {
   const { result, styleSettings, setStyleSetting, plotStyles, setPlotStyle } = useAppStore(

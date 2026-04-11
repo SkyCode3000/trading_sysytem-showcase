@@ -2,9 +2,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
-import { api, GridResult, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../../lib/api'
-import { runBacktest } from '../../lib/backtestRunner'
-import { loadScript, toScriptListItem } from '../../lib/strategyCatalog'
+import { api, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../../lib/api'
 import { useAppStore } from '../../store/appStore'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import { useBotDraftStore } from '../../store/botDraftStore'
@@ -19,11 +17,15 @@ import DateTimePicker from './DateTimePicker'
 import Button from '../../components/ui/Button'
 import useGridOptimizerController from './useGridOptimizerController'
 import useGridOptimizerPresets from './useGridOptimizerPresets'
+import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useStrategyCompileStatus from '../../components/strategyCompile/useStrategyCompileStatus'
-import { normalizeOptimizerResultInputs } from './resultInputNormalizer'
 import { buildActiveScheduleRunById } from './runHelpers'
+import {
+  buildGridOptimizerScopeSummaryRows,
+  formatOptimizerSpaceTopContributors,
+} from './gridOptimizerSummaryModel'
 import {
   SORT_OPTIONS,
   buildSelectOptions,
@@ -31,11 +33,9 @@ import {
   estimateRunSpeed,
   estimateRunningEtaMs,
   formatDateRangeLabel,
-  formatDateTimeDisplay,
   formatDurationMs,
   formatListLabel,
   formatPresetCount,
-  formatScheduleLookbackLabel,
   formatSignedMetric,
   isBooleanInputType,
   optionLabel,
@@ -214,35 +214,20 @@ export default function GridOptimizer({
   }, [controller.gpuModeStatus.disabled, execMode, execModeTouched, setExecModeAuto])
 
   const scopeSummaryRows = useMemo(
-    () => [
-      { label: 'Strategy', value: selection.selectedStrategy?.name ?? 'Not selected' },
-      {
-        label: 'Scope',
-        value: `${selection.selectedSymbols.length} symbols / ${selection.selectedTimeframes.length} timeframes`,
-      },
-      {
-        label: 'Parameters',
-        value: `${controller.preparedOptimizerOverrides.enabled.length} active`,
-        description: `${formatPresetCount(controller.estimatedPresetCount)} preset combinations`,
-      },
-      {
-        label: 'Total jobs',
-        value: formatPresetCount(controller.estimatedTotalJobs),
-        description: 'across symbols/timeframes',
-      },
-      {
-        label: 'Date range',
-        value:
-          selection.optimizerMode === 'schedule'
-            ? formatScheduleLookbackLabel({
-                amount: selection.scheduleLookbackAmount,
-                unit: selection.scheduleLookbackUnit,
-              }) || 'Relative to now'
-            : selection.rangeFrom && selection.rangeTo
-              ? `${formatDateTimeDisplay(selection.rangeFrom)} - ${formatDateTimeDisplay(selection.rangeTo)}`
-              : 'Open range',
-      },
-    ],
+    () =>
+      buildGridOptimizerScopeSummaryRows({
+        selectedStrategyName: selection.selectedStrategy?.name,
+        selectedSymbolsCount: selection.selectedSymbols.length,
+        selectedTimeframesCount: selection.selectedTimeframes.length,
+        activeOverrideCount: controller.preparedOptimizerOverrides.enabled.length,
+        estimatedPresetCount: controller.estimatedPresetCount,
+        estimatedTotalJobs: controller.estimatedTotalJobs,
+        optimizerMode: selection.optimizerMode,
+        rangeFrom: selection.rangeFrom,
+        rangeTo: selection.rangeTo,
+        scheduleLookbackAmount: selection.scheduleLookbackAmount,
+        scheduleLookbackUnit: selection.scheduleLookbackUnit,
+      }),
     [
       controller.estimatedPresetCount,
       controller.estimatedTotalJobs,
@@ -259,10 +244,7 @@ export default function GridOptimizer({
   )
 
   const optimizerSpaceTopContributors = useMemo(
-    () =>
-      controller.optimizerSpaceEstimate.topDimensions
-        .map((item) => `${item.label}: ${formatPresetCount(item.count)}`)
-        .join(' | '),
+    () => formatOptimizerSpaceTopContributors(controller.optimizerSpaceEstimate.topDimensions),
     [controller.optimizerSpaceEstimate.topDimensions]
   )
 
@@ -270,61 +252,19 @@ export default function GridOptimizer({
     controller.preparedOptimizerOverrides.invalidReasons.length > 0 ||
     controller.optimizerSpaceEstimate.exceedsBackendLimit
 
-  const handleOpenResultInStudio = useCallback(
-    async (result: GridResult) => {
-      const strategy = selection.selectedStrategy
-      if (!strategy) return
-      const normalizedInputs = normalizeOptimizerResultInputs(
-        result.inputs,
-        controller.activeRunInputSchema,
-      )
-      const script = await loadScript(strategy.id)
-      setCurrentStrategy(toScriptListItem(script) as typeof currentStrategy)
-      setCode(script.code)
-      setInputValues(normalizedInputs)
-      setSymbol(result.symbol)
-      setTimeframe(result.timeframe)
-      void runBacktest({
-        symbol: result.symbol,
-        timeframe: result.timeframe,
-        inputs: normalizedInputs,
-        code: script.code,
-        historyScope: 'loaded',
-        range: controller.activeRunRequest?.range ?? undefined,
-      })
-      onOpenStudio?.()
-    },
-    [
-      controller.activeRunInputSchema,
-      controller.activeRunRequest?.range,
-      onOpenStudio,
-      selection.selectedStrategy,
-      setCode,
-      setCurrentStrategy,
-      setInputValues,
-      setSymbol,
-      setTimeframe,
-    ]
-  )
-
-  const handleCreateBotFromResult = useCallback(
-    (result: GridResult) => {
-      const strategy = selection.selectedStrategy
-      if (!strategy) return
-      const normalizedInputs = normalizeOptimizerResultInputs(
-        result.inputs,
-        controller.activeRunInputSchema,
-      )
-      setBotDraft({
-        strategyId: strategy.id,
-        symbol: result.symbol,
-        timeframe: result.timeframe,
-        inputs: normalizedInputs,
-      })
-      onCreateBot?.()
-    },
-    [controller.activeRunInputSchema, onCreateBot, selection.selectedStrategy, setBotDraft]
-  )
+  const { handleOpenResultInStudio, handleCreateBotFromResult } = useGridOptimizerResultActions({
+    selectedStrategy: selection.selectedStrategy,
+    activeRunInputSchema: controller.activeRunInputSchema,
+    activeRunRange: controller.activeRunRequest?.range ?? undefined,
+    setCurrentStrategy,
+    setCode,
+    setInputValues,
+    setSymbol,
+    setTimeframe,
+    setBotDraft,
+    onOpenStudio,
+    onCreateBot,
+  })
 
   const handleRepeatRun = useCallback(
     async (run: OptimizerRunSummary) => {

@@ -8,21 +8,16 @@ import Checkbox from '../../components/ui/Checkbox'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import type { DateTimePickerComponent, GpuModeStatus, OptimizerModalMode, ScheduleCadenceKind } from './types'
-
-type RangePresetId = '1w' | '1m' | '3m' | '1y' | 'all'
-type ScheduleLookbackPresetId =
-  | '1h'
-  | '2h'
-  | '3h'
-  | '5h'
-  | '6h'
-  | '12h'
-  | '1d'
-  | '2d'
-  | '3d'
-  | '5d'
-  | '1w'
-  | '1m'
+import { OptionChipButton, TinyMetaBadge } from './GridOptimizerBuilderSetupAtoms'
+import {
+  LOOKBACK_UNIT_OPTIONS,
+  RANGE_PRESETS,
+  SCHEDULE_LOOKBACK_PRESETS,
+  SCHEDULE_WEEKDAYS,
+  formatListPreview,
+  type RangePresetId,
+  type ScheduleLookbackPresetId,
+} from './gridOptimizerBuilderSetupModel'
 
 type SpinEditOptions = {
   min?: number
@@ -84,93 +79,6 @@ type GridOptimizerBuilderSetupPanelProps = {
     options?: SpinEditOptions
   ) => ReactNode
   formatDateInputValue: (value: Date) => string
-}
-
-const RANGE_PRESETS: Array<{ id: RangePresetId; label: string }> = [
-  { id: '1w', label: '1W' },
-  { id: '1m', label: '1M' },
-  { id: '3m', label: '3M' },
-  { id: '1y', label: '1Y' },
-  { id: 'all', label: 'All' },
-]
-
-const SCHEDULE_WEEKDAYS = [
-  { value: 1, label: 'Mon' },
-  { value: 2, label: 'Tue' },
-  { value: 3, label: 'Wed' },
-  { value: 4, label: 'Thu' },
-  { value: 5, label: 'Fri' },
-  { value: 6, label: 'Sat' },
-  { value: 7, label: 'Sun' },
-]
-
-const SCHEDULE_LOOKBACK_PRESETS: Array<{
-  id: ScheduleLookbackPresetId
-  label: string
-  amount: number
-  unit: OptimizerRelativeRangeUnit
-}> = [
-  { id: '1h', label: '1H', amount: 1, unit: 'hour' },
-  { id: '2h', label: '2H', amount: 2, unit: 'hour' },
-  { id: '3h', label: '3H', amount: 3, unit: 'hour' },
-  { id: '5h', label: '5H', amount: 5, unit: 'hour' },
-  { id: '6h', label: '6H', amount: 6, unit: 'hour' },
-  { id: '12h', label: '12H', amount: 12, unit: 'hour' },
-  { id: '1d', label: '1D', amount: 1, unit: 'day' },
-  { id: '2d', label: '2D', amount: 2, unit: 'day' },
-  { id: '3d', label: '3D', amount: 3, unit: 'day' },
-  { id: '5d', label: '5D', amount: 5, unit: 'day' },
-  { id: '1w', label: '1W', amount: 1, unit: 'week' },
-  { id: '1m', label: '1M', amount: 1, unit: 'month' },
-]
-
-const LOOKBACK_UNIT_OPTIONS: Array<{ value: OptimizerRelativeRangeUnit; label: string }> = [
-  { value: 'hour', label: 'Hours' },
-  { value: 'day', label: 'Days' },
-  { value: 'week', label: 'Weeks' },
-  { value: 'month', label: 'Months' },
-]
-
-function OptionChipButton({
-  active,
-  onClick,
-  children,
-  className,
-}: {
-  active: boolean
-  onClick: () => void
-  children: string
-  className?: string
-}) {
-      return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center justify-center rounded-[11px] border px-3 py-1.5 text-xs font-medium transition',
-        active
-          ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.92)] text-[hsl(var(--primary)/0.92)]'
-          : 'border-border/80 bg-[hsl(var(--surface-soft)/0.24)] text-foreground/84 hover:border-primary/22 hover:text-foreground',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function TinyMetaBadge({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2.5 py-1 text-[11px] text-muted-foreground">
-      {children}
-    </span>
-  )
-}
-
-const formatListPreview = (items: string[], maxVisible: number) => {
-  if (items.length === 0) return []
-  if (items.length <= maxVisible) return items
-  return [...items.slice(0, maxVisible), `+${items.length - maxVisible}`]
 }
 
 export default function GridOptimizerBuilderSetupPanel({

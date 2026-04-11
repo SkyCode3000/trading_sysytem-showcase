@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import { BarChart3, ListOrdered } from 'lucide-react'
-import { cn } from '../lib/cn'
 import { runStrategyReportBacktest } from '../lib/reportBacktest'
 import { buildStrategyReportModel, formatRangeLabel, type ReportRangeKey } from '../lib/strategyReport'
 import { mergeSyminfo } from '../lib/syminfo'
@@ -12,25 +10,10 @@ import {
   type StrategyReportSubTab,
 } from '../lib/userSettings'
 import { useAppStore } from '../store/appStore'
-import {
-  LayerChip,
-  PanelCard,
-  SectionTable,
-} from './strategyReport/reportFormatting'
-import {
-  metricTone,
-  toneClassName,
-} from './strategyReport/reportShared'
-import {
-  BenchmarkingCard,
-  DistributionChart,
-  OverviewChart,
-  type OverviewLayers,
-  ProfitStructureChart,
-  WinLossDonut,
-} from './strategyReport/StrategyReportCharts'
+import type { OverviewLayers } from './strategyReport/StrategyReportCharts'
 import StrategyReportTradesTable from './strategyReport/StrategyReportTradesTable'
-import ReportRangeControls from './strategyReport/ReportRangeControls'
+import StrategyReportHeader from './strategyReport/StrategyReportHeader'
+import StrategyReportMetricsView from './strategyReport/StrategyReportMetricsView'
 import {
   buildBenchmarkRows,
   buildCapitalUsageRows,
@@ -46,11 +29,6 @@ import {
   normalizeTimeMs,
   parseDateInputRange,
 } from './strategyReport/reportPanelRange'
-import {
-  METRICS_TABS,
-  activeTabButtonClass,
-  inactiveTabButtonClass,
-} from './strategyReport/reportPanelConfig'
 import { buildFocusedTradeChartRange } from './strategyReport/reportPanelFocus'
 import {
   EMPTY_REPORT_RUN_STATE,
@@ -398,80 +376,27 @@ export default function StrategyReportPanel() {
 
   return (
     <div className="flex h-full flex-col bg-transparent">
-      <div className="border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.54),transparent)] px-4 py-3">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Report
-              </div>
-              <div className="truncate text-[17px] font-semibold text-foreground">{strategyName}</div>
-            </div>
-          </div>
-
-          <ReportRangeControls
-            applyCustomRange={applyCustomRange}
-            applyRangeSelection={applyRangeSelection}
-            customRangeDraft={customRangeDraft}
-            isCustomRangeOpen={isCustomRangeOpen}
-            isRangeMenuOpen={isRangeMenuOpen}
-            openCustomRangeEditor={openCustomRangeEditor}
-            rangeKey={rangeKey}
-            rangeLabel={rangeLabel}
-            rangeMenuRef={rangeMenuRef}
-            reportRunStatusText={reportRunStatusText}
-            runStatusText={runStatusText}
-            setCustomRangeDraft={setCustomRangeDraft}
-            setIsCustomRangeOpen={setIsCustomRangeOpen}
-            setIsRangeMenuOpen={setIsRangeMenuOpen}
-          />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSubTab('metrics')}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-[11px] border px-3 py-1.5 text-[13px] font-medium transition',
-              subTab === 'metrics' ? activeTabButtonClass : inactiveTabButtonClass
-            )}
-          >
-            <BarChart3 size={14} />
-            Metrics
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('trades')}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-[11px] border px-3 py-1.5 text-[13px] font-medium transition',
-              subTab === 'trades' ? activeTabButtonClass : inactiveTabButtonClass
-            )}
-          >
-            <ListOrdered size={14} />
-            List of trades
-          </button>
-
-          {subTab === 'metrics' ? (
-            <>
-              <div className="mx-1 h-4 w-px shrink-0 bg-border/80" />
-              {METRICS_TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setMetricsTab(tab.key)}
-                  className={cn(
-                    'inline-flex items-center rounded-[10px] border px-2.5 py-1 text-[11px] font-medium transition',
-                    metricsTab === tab.key
-                      ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
-                      : 'border-transparent text-muted-foreground hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </>
-          ) : null}
-        </div>
-      </div>
+      <StrategyReportHeader
+        applyCustomRange={applyCustomRange}
+        applyRangeSelection={applyRangeSelection}
+        customRangeDraft={customRangeDraft}
+        isCustomRangeOpen={isCustomRangeOpen}
+        isRangeMenuOpen={isRangeMenuOpen}
+        metricsTab={metricsTab}
+        openCustomRangeEditor={openCustomRangeEditor}
+        rangeKey={rangeKey}
+        rangeLabel={rangeLabel}
+        rangeMenuRef={rangeMenuRef}
+        reportRunStatusText={reportRunStatusText}
+        runStatusText={runStatusText}
+        setCustomRangeDraft={setCustomRangeDraft}
+        setIsCustomRangeOpen={setIsCustomRangeOpen}
+        setIsRangeMenuOpen={setIsRangeMenuOpen}
+        setMetricsTab={setMetricsTab}
+        setSubTab={setSubTab}
+        strategyName={strategyName}
+        subTab={subTab}
+      />
 
       {!report.hasData ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
@@ -480,101 +405,21 @@ export default function StrategyReportPanel() {
           </div>
         </div>
       ) : subTab === 'metrics' ? (
-        <div className="flex-1 overflow-auto px-4 py-3.5">
-          {metricsTab === 'overview' ? (
-            <div className="space-y-3.5">
-              <div className="grid gap-3 xl:grid-cols-5">
-                {summaryCards.map((card) => (
-                  <div key={card.label} className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.26)] px-3.5 py-3">
-                    <div className="text-[11px] font-medium text-muted-foreground">{card.label}</div>
-                    <div className={cn('mt-1.5 text-[1.3rem] font-semibold leading-none', toneClassName[card.tone])}>
-                      {card.value}
-                    </div>
-                    {card.secondary ? <div className="mt-1.5 text-[11px] text-muted-foreground">{card.secondary}</div> : null}
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] p-3.5">
-                <div className="mb-3 flex flex-wrap items-center gap-1.5">
-                  <LayerChip active={chartLayers.equity} label="Equity" accent="text-[hsl(var(--tv-green))]" onClick={() => setChartLayers((prev) => ({ ...prev, equity: !prev.equity }))} />
-                  <LayerChip active={chartLayers.buyHold} label="Buy & hold" accent="text-foreground/70" onClick={() => setChartLayers((prev) => ({ ...prev, buyHold: !prev.buyHold }))} />
-                  <LayerChip active={chartLayers.pnlBars} label="Trades executions" accent="text-[hsl(var(--tv-blue))]" onClick={() => setChartLayers((prev) => ({ ...prev, pnlBars: !prev.pnlBars }))} />
-                  <LayerChip active={chartLayers.drawdown} label="Run-up / Drawdowns" accent="text-[hsl(var(--tv-red))]" onClick={() => setChartLayers((prev) => ({ ...prev, drawdown: !prev.drawdown }))} />
-                </div>
-                <OverviewChart
-                  layers={chartLayers}
-                  times={report.chart.times}
-                  equityPercent={report.chart.equityPercent}
-                  buyHoldPercent={report.chart.buyHoldPercent}
-                  drawdownPercent={report.chart.drawdownPercent}
-                  pnlDeltaPercent={report.chart.pnlDeltaPercent}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {metricsTab === 'performance' ? (
-            <div className="space-y-4">
-              <div className="grid gap-5 xl:grid-cols-2">
-                <PanelCard title="Profit structure">
-                  <ProfitStructureChart
-                    items={[
-                      { label: 'Total profit', value: report.summary.grossProfit, tone: 'profit' },
-                      { label: 'Total loss', value: -report.summary.grossLossAbs, tone: 'loss' },
-                      { label: 'Open P&L', value: report.summary.openPnl, tone: metricTone(report.summary.openPnl) },
-                      { label: 'Commission', value: -report.summary.estimatedCommission, tone: 'loss' },
-                      { label: 'Total P&L', value: report.summary.netProfit, tone: metricTone(report.summary.netProfit) },
-                    ]}
-                  />
-                </PanelCard>
-                <PanelCard title="Benchmarking">
-                  <BenchmarkingCard benchmark={report.benchmark} />
-                </PanelCard>
-              </div>
-              <SectionTable title="Returns" columns={['all', 'long', 'short']} rows={performanceRows} />
-              <SectionTable title="Benchmark comparison" columns={['all']} rows={benchmarkRows} />
-              <SectionTable title="Risk-adjusted performance" columns={['all']} rows={riskRows} />
-            </div>
-          ) : null}
-
-          {metricsTab === 'tradesAnalysis' ? (
-            <div className="space-y-4">
-              <div className="grid gap-5 xl:grid-cols-2">
-                <PanelCard title="P&L distribution">
-                  <DistributionChart
-                    buckets={report.tradeDistribution.buckets}
-                    averageLossPercent={report.tradeDistribution.averageLossPercent}
-                    averageProfitPercent={report.tradeDistribution.averageProfitPercent}
-                  />
-                </PanelCard>
-                <PanelCard title="Win/loss ratio">
-                  <WinLossDonut
-                    wins={report.tradeDistribution.winCount}
-                    losses={report.tradeDistribution.lossCount}
-                    breakeven={report.tradeDistribution.breakevenCount}
-                    total={report.summary.totalTrades}
-                  />
-                </PanelCard>
-              </div>
-              <SectionTable title="Details" columns={['all', 'long', 'short']} rows={tradeDetailRows} />
-            </div>
-          ) : null}
-
-          {metricsTab === 'capital' ? (
-            <div className="space-y-4">
-              <SectionTable title="Capital usage" columns={['all', 'long', 'short']} rows={capitalUsageRows} />
-              <SectionTable title="Margin usage" columns={['all']} rows={marginRows} />
-            </div>
-          ) : null}
-
-          {metricsTab === 'runups' ? (
-            <div className="space-y-4">
-              <SectionTable title="Run-ups" columns={['all']} rows={runupRows} />
-              <SectionTable title="Drawdowns" columns={['all']} rows={drawdownRows} />
-            </div>
-          ) : null}
-        </div>
+        <StrategyReportMetricsView
+          benchmarkRows={benchmarkRows}
+          capitalUsageRows={capitalUsageRows}
+          chartLayers={chartLayers}
+          drawdownRows={drawdownRows}
+          marginRows={marginRows}
+          metricsTab={metricsTab}
+          performanceRows={performanceRows}
+          report={report}
+          riskRows={riskRows}
+          runupRows={runupRows}
+          setChartLayers={setChartLayers}
+          summaryCards={summaryCards}
+          tradeDetailRows={tradeDetailRows}
+        />
       ) : (
         <div className="flex-1 min-h-0 overflow-hidden p-3.5">
           <StrategyReportTradesTable

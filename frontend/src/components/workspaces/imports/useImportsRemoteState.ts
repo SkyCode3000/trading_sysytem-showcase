@@ -1,26 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { shallow } from 'zustand/shallow'
 import {
   api,
-  type StrategyCompileStatus,
   type TradingViewCollectorServiceSnapshot,
   type TradingViewCollectorSnapshot,
   type TradingViewIgnoredAttempt,
   type TradingViewImportedStrategy,
   type TradingViewRunSnapshot,
 } from '../../../lib/api'
-import { useAppEventsStore } from '../../../store/appEventsStore'
 import {
   buildCollectorServiceMessage,
-  collectorBadge,
-  collectorServiceBadge,
   deriveCollectorServiceStatus,
   isActiveCompileStatus,
   isCollectorActive,
   isCollectorConnectivityError,
   isTradingViewRunActive,
-  mergeCompileStatusIntoImport,
-  tradingViewRunBadge,
   upsertIgnoredAttempt,
   upsertImportedStrategy,
   type CollectorRunMode,
@@ -29,16 +22,15 @@ import {
   type CollectorSortMode,
 } from './utils'
 import {
-  buildCollectorServiceControlSummary,
-  buildCollectorServiceSummary,
   buildCollectorStartConfig,
-  buildDebugCaptureSummary,
-  buildDebugGoldenSummary,
-  buildDebugRunSummary,
-  buildRunArtifactView,
   getErrorStatus,
   normalizeImportsCursorMs,
 } from './remoteStateHelpers'
+import { useImportsRemoteDerivedState } from './useImportsRemoteDerivedState'
+import { useImportsRemoteEvents } from './useImportsRemoteEvents'
+import { useImportsRemotePolling } from './useImportsRemotePolling'
+import { useImportsCompileQueueActions } from './useImportsCompileQueueActions'
+import { useTradingViewRunControls } from './useTradingViewRunControls'
 
 type UseImportsRemoteStateArgs = {
   collectorScope: CollectorScope
@@ -57,23 +49,6 @@ export function useImportsRemoteState({
   runSymbol,
   runTimeframe,
 }: UseImportsRemoteStateArgs) {
-  const {
-    lastStrategyCompileUpdate,
-    tradingviewCollectorUpdate,
-    tradingviewRunUpdate,
-    lastTradingViewImportUpsert,
-    lastTradingViewIgnoredAttemptUpsert,
-  } = useAppEventsStore(
-    (state) => ({
-      lastStrategyCompileUpdate: state.lastStrategyCompileUpdate,
-      tradingviewCollectorUpdate: state.lastTradingViewCollectorUpdate,
-      tradingviewRunUpdate: state.lastTradingViewRunUpdate,
-      lastTradingViewImportUpsert: state.lastTradingViewImportUpsert,
-      lastTradingViewIgnoredAttemptUpsert: state.lastTradingViewIgnoredAttemptUpsert,
-    }),
-    shallow,
-  )
-
   const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
   const [importsCursorMs, setImportsCursorMs] = useState<number | null>(null)
   const [importsUpdatesSupported, setImportsUpdatesSupported] = useState(true)
@@ -94,13 +69,7 @@ export function useImportsRemoteState({
   const [collectorServiceCommand, setCollectorServiceCommand] = useState<'start' | 'stop' | null>(
     null,
   )
-  const [queueingIds, setQueueingIds] = useState<Record<string, boolean>>({})
-  const [batchQueueingScope, setBatchQueueingScope] = useState<
-    'incorrect' | 'pending' | 'all' | null
-  >(null)
   const [collectorSubmitting, setCollectorSubmitting] = useState<'start' | 'stop' | null>(null)
-  const [runSubmittingId, setRunSubmittingId] = useState<string | null>(null)
-  const [runStopping, setRunStopping] = useState(false)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
 
   const applyCollectorServiceSnapshot = useCallback(
@@ -381,35 +350,13 @@ export function useImportsRemoteState({
     void refreshCollectorServiceControl({ silent: true })
   }, [refreshCollectorServiceControl])
 
-  useEffect(() => {
-    if (!tradingviewCollectorUpdate) return
-    setCollectorSnapshot(tradingviewCollectorUpdate)
-    markCollectorServiceConnected()
-  }, [markCollectorServiceConnected, tradingviewCollectorUpdate])
-
-  useEffect(() => {
-    if (!tradingviewRunUpdate) return
-    setRunSnapshot(tradingviewRunUpdate)
-  }, [tradingviewRunUpdate])
-
-  useEffect(() => {
-    if (!lastStrategyCompileUpdate) return
-    setImports((current) =>
-      current.map((item) => mergeCompileStatusIntoImport(item, lastStrategyCompileUpdate)),
-    )
-  }, [lastStrategyCompileUpdate])
-
-  useEffect(() => {
-    if (!lastTradingViewImportUpsert) return
-    setImports((current) => upsertImportedStrategy(current, lastTradingViewImportUpsert.item))
-  }, [lastTradingViewImportUpsert])
-
-  useEffect(() => {
-    if (!lastTradingViewIgnoredAttemptUpsert) return
-    setIgnoredAttempts((current) =>
-      upsertIgnoredAttempt(current, lastTradingViewIgnoredAttemptUpsert.item),
-    )
-  }, [lastTradingViewIgnoredAttemptUpsert])
+  useImportsRemoteEvents({
+    markCollectorServiceConnected,
+    setCollectorSnapshot,
+    setIgnoredAttempts,
+    setImports,
+    setRunSnapshot,
+  })
 
   const hasActiveCompiles = useMemo(
     () => imports.some((item) => isActiveCompileStatus(item.engine_last_status)),
@@ -420,88 +367,23 @@ export function useImportsRemoteState({
   const tradingViewRunActive = isTradingViewRunActive(runSnapshot)
   const collectorCanResume = collectorServiceConnected && collectorSnapshot?.status === 'stopped'
 
-  useEffect(() => {
-    if (!hasActiveCompiles && !collectorActive) return
-    const refreshIntervalMs = importsUpdatesSupported ? 60000 : 15000
-    const timer = window.setInterval(() => {
-      void refreshCorpus({ silent: true })
-    }, refreshIntervalMs)
-    return () => window.clearInterval(timer)
-  }, [collectorActive, hasActiveCompiles, importsUpdatesSupported, refreshCorpus])
+  useImportsRemotePolling({
+    collectorActive,
+    collectorServiceStatus,
+    hasActiveCompiles,
+    importsUpdatesSupported,
+    refreshCollectorServiceControl,
+    refreshCollectorStatus,
+    refreshCorpus,
+    refreshRunStatus,
+    tradingViewRunActive,
+  })
 
-  useEffect(() => {
-    if (!collectorActive) return
-    const timer = window.setInterval(() => {
-      void refreshCollectorStatus({ silent: true })
-    }, 2000)
-    return () => window.clearInterval(timer)
-  }, [collectorActive, refreshCollectorStatus])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      void refreshCollectorServiceControl({ silent: true })
-    }, collectorServiceStatus === 'disconnected' ? 5000 : 15000)
-    return () => window.clearInterval(timer)
-  }, [collectorServiceStatus, refreshCollectorServiceControl])
-
-  useEffect(() => {
-    if (!tradingViewRunActive) return
-    const timer = window.setInterval(() => {
-      void refreshRunStatus({ silent: true })
-    }, 1500)
-    return () => window.clearInterval(timer)
-  }, [refreshRunStatus, tradingViewRunActive])
-
-  const applyQueuedStatuses = useCallback((statuses: StrategyCompileStatus[]) => {
-    if (statuses.length === 0) return
-    const byId = new Map(statuses.map((status) => [status.strategy_id, status]))
-    setImports((current) =>
-      current.map((item) => {
-        const status = byId.get(item.strategy_id)
-        return status ? mergeCompileStatusIntoImport(item, status) : item
-      }),
-    )
-  }, [])
-
-  const handleRecheck = useCallback(
-    async (strategyId: string) => {
-      setQueueingIds((current) => ({ ...current, [strategyId]: true }))
-      setWorkspaceError(null)
-      try {
-        const status = await api.queueStrategyCompile(strategyId)
-        applyQueuedStatuses([status])
-      } catch (error) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to queue script recheck.',
-        )
-      } finally {
-        setQueueingIds((current) => {
-          const next = { ...current }
-          delete next[strategyId]
-          return next
-        })
-      }
-    },
-    [applyQueuedStatuses],
-  )
-
-  const handleBatchRecheck = useCallback(
-    async (scope: 'incorrect' | 'pending' | 'all') => {
-      setBatchQueueingScope(scope)
-      setWorkspaceError(null)
-      try {
-        const response = await api.tradingviewRecheckImports({ scope, limit: 500 })
-        applyQueuedStatuses(response.items)
-      } catch (error) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to queue import status refresh.',
-        )
-      } finally {
-        setBatchQueueingScope((current) => (current === scope ? null : current))
-      }
-    },
-    [applyQueuedStatuses],
-  )
+  const { queueingIds, batchQueueingScope, handleRecheck, handleBatchRecheck } =
+    useImportsCompileQueueActions({
+      setImports,
+      setWorkspaceError,
+    })
 
   const handleStartCollectorService = useCallback(async () => {
     setCollectorServiceCommand('start')
@@ -599,74 +481,26 @@ export function useImportsRemoteState({
     }
   }, [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError])
 
-  const handleStartTradingViewRun = useCallback(
-    async (strategyId: string) => {
-      setRunSubmittingId(strategyId)
-      setWorkspaceError(null)
-      try {
-        const response = await api.tradingviewStartRun({
-          strategy_id: strategyId,
-          symbol: runSymbol.trim() || 'BINANCE:SOLUSDT',
-          timeframe: runTimeframe.trim() || '1m',
-          require_auth: true,
-        })
-        setRunSnapshot(response.snapshot)
-      } catch (error) {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to start original TradingView run.',
-        )
-      } finally {
-        setRunSubmittingId((current) => (current === strategyId ? null : current))
-      }
-    },
-    [runSymbol, runTimeframe],
-  )
-
-  const handleStopTradingViewRun = useCallback(async () => {
-    setRunStopping(true)
-    setWorkspaceError(null)
-    try {
-      const response = await api.tradingviewStopRun()
-      setRunSnapshot(response.snapshot)
-    } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to stop original TradingView run.',
-      )
-    } finally {
-      setRunStopping(false)
-    }
-  }, [])
-
-  const collectorBadgeState = collectorBadge(collectorSnapshot)
-  const collectorServiceBadgeState = collectorServiceBadge(
-    collectorServiceStatus,
-    collectorServicePinging,
-  )
-  const collectorLogs = collectorSnapshot?.recent_logs ?? []
-  const collectorCurrentAction =
-    collectorSnapshot?.current_item_name || collectorSnapshot?.last_error || 'Collection is idle.'
-  const collectorServiceSummary = buildCollectorServiceSummary({
-    pinging: collectorServicePinging,
-    status: collectorServiceStatus,
-    checkedAt: collectorServiceCheckedAt,
+  const {
+    runSubmittingId,
+    runStopping,
+    handleStartTradingViewRun,
+    handleStopTradingViewRun,
+  } = useTradingViewRunControls({
+    runSymbol,
+    runTimeframe,
+    setRunSnapshot,
+    setWorkspaceError,
   })
-  const collectorServiceControlSummary =
-    buildCollectorServiceControlSummary(collectorServiceSnapshot)
-  const tradingViewRunBadgeState = tradingViewRunBadge(runSnapshot)
-  const tradingViewRunLogs = runSnapshot?.recent_logs ?? []
-  const tradingViewRunCurrentAction =
-    runSnapshot?.strategy_name || runSnapshot?.last_error || 'Original TradingView run is idle.'
-  const tradingViewGoldenScreenshot = useMemo(
-    () => buildRunArtifactView(runSnapshot, ['screenshot', 'golden_screenshot']),
-    [runSnapshot],
-  )
-  const tradingViewLocalScreenshot = useMemo(
-    () => buildRunArtifactView(runSnapshot, ['local_screenshot']),
-    [runSnapshot],
-  )
-  const debugRunSummary = buildDebugRunSummary(runSnapshot)
-  const debugCaptureSummary = buildDebugCaptureSummary(runSnapshot)
-  const debugGoldenSummary = buildDebugGoldenSummary(runSnapshot)
+
+  const derivedState = useImportsRemoteDerivedState({
+    collectorServiceCheckedAt,
+    collectorServicePinging,
+    collectorServiceSnapshot,
+    collectorServiceStatus,
+    collectorSnapshot,
+    runSnapshot,
+  })
 
   return {
     imports,
@@ -690,22 +524,7 @@ export function useImportsRemoteState({
     collectorActive,
     tradingViewRunActive,
     collectorCanResume,
-    collectorBadgeState,
-    collectorServiceBadgeState,
-    collectorLogs,
-    collectorCurrentAction,
-    collectorServiceSummary,
-    collectorServiceControlSummary,
-    tradingViewRunBadgeState,
-    tradingViewRunLogs,
-    tradingViewRunCurrentAction,
-    tradingViewGoldenScreenshotUrl: tradingViewGoldenScreenshot.url,
-    tradingViewGoldenScreenshotName: tradingViewGoldenScreenshot.name,
-    tradingViewLocalScreenshotUrl: tradingViewLocalScreenshot.url,
-    tradingViewLocalScreenshotName: tradingViewLocalScreenshot.name,
-    debugRunSummary,
-    debugCaptureSummary,
-    debugGoldenSummary,
+    ...derivedState,
     refreshWorkspace,
     pingCollectorService,
     handleRecheck,

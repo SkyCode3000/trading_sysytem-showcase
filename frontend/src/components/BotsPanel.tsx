@@ -2,8 +2,20 @@ import { Bot, MoreHorizontal, Play, Plus, Square } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { shallow } from 'zustand/shallow'
 import type { BotBuilderSeed } from './BotBuilderPanel'
+import { InlineStat, SummaryTile } from './botsPanel/BotsPanelStats'
+import {
+  STATUS_BADGE_CLASS,
+  buildPositionLabel,
+  extractBotSeed,
+  formatCompact,
+  formatNumber,
+  formatRelativeTime,
+  formatSignedNumber,
+  formatStatusLabel,
+  isBotStats,
+} from './botsPanel/botsPanelModel'
 import DeleteBotModal from './DeleteBotModal'
-import type { BotResponse, BotStats } from '../lib/api'
+import type { BotResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { loadScripts } from '../lib/strategyCatalog'
@@ -19,166 +31,6 @@ type BotsPanelProps = {
   onSelectBot: (id: string | null) => void
   onOpenBuilder: () => void
   onDuplicateBot: (seed: BotBuilderSeed) => void
-}
-
-const isBotStats = (value: unknown): value is BotStats => {
-  if (!value || typeof value !== 'object') return false
-  const stats = value as BotStats
-  return (
-    typeof stats.realized_pnl === 'number' &&
-    typeof stats.unrealized_pnl === 'number' &&
-    typeof stats.net_pnl === 'number' &&
-    typeof stats.position_qty === 'number' &&
-    typeof stats.position_avg_price === 'number' &&
-    typeof stats.fees_paid === 'number' &&
-    typeof stats.orders === 'number' &&
-    typeof stats.trades === 'number'
-  )
-}
-
-const STATUS_BADGE_CLASS: Record<string, string> = {
-  running:
-    'border-[hsl(var(--tv-green)/0.32)] bg-[hsl(var(--tv-green)/0.1)] text-[hsl(var(--tv-green))]',
-  starting:
-    'border-[hsl(var(--tv-amber)/0.32)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]',
-  stopped: 'border-border/80 bg-[hsl(var(--surface-soft)/0.42)] text-muted-foreground',
-  error:
-    'border-[hsl(var(--tv-red)/0.32)] bg-[hsl(var(--tv-red)/0.1)] text-[hsl(var(--tv-red))]',
-  failed:
-    'border-[hsl(var(--tv-red)/0.32)] bg-[hsl(var(--tv-red)/0.1)] text-[hsl(var(--tv-red))]',
-}
-
-const formatStatusLabel = (status?: string | null) => {
-  const normalized = status?.toLowerCase()
-  if (!normalized) return 'Unknown'
-  if (normalized === 'running') return 'Running'
-  if (normalized === 'starting') return 'Starting'
-  if (normalized === 'stopped') return 'Stopped'
-  if (normalized === 'error') return 'Error'
-  if (normalized === 'failed') return 'Failed'
-  return status ?? 'Unknown'
-}
-
-const formatSignedNumber = (value?: number | null, digits = 2, suffix = '') => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  const formatted = Math.abs(value).toLocaleString(undefined, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
-  const sign = value > 0 ? '+' : value < 0 ? '-' : ''
-  return `${sign}${formatted}${suffix}`
-}
-
-const formatNumber = (value?: number | null, digits = 2) => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: digits,
-  })
-}
-
-const formatCompact = (value?: number | null) => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  return Intl.NumberFormat(undefined, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value)
-}
-
-const formatRelativeTime = (timestamp?: number | null) => {
-  if (!timestamp || !Number.isFinite(timestamp)) return '--'
-  const diffMs = Date.now() - timestamp
-  if (diffMs < 30_000) return 'now'
-  if (diffMs < 3_600_000) return `${Math.max(1, Math.round(diffMs / 60_000))}m ago`
-  if (diffMs < 86_400_000) return `${Math.max(1, Math.round(diffMs / 3_600_000))}h ago`
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timestamp))
-}
-
-const buildPositionLabel = (stats?: BotStats | null) => {
-  const qty = stats?.position_qty ?? 0
-  if (!Number.isFinite(qty) || Math.abs(qty) < 1e-9) return 'Flat'
-  const side = qty > 0 ? 'Long' : 'Short'
-  const size = formatNumber(Math.abs(qty), 4)
-  const avgPrice = formatNumber(stats?.position_avg_price ?? null, 4)
-  return `${side} ${size} @ ${avgPrice}`
-}
-
-const extractBotSeed = (bot: BotResponse): BotBuilderSeed => {
-  const config = bot.config && typeof bot.config === 'object' ? bot.config : {}
-  const configRecord = config as Record<string, unknown>
-  const inputs =
-    configRecord.inputs && typeof configRecord.inputs === 'object'
-      ? (configRecord.inputs as Record<string, unknown>)
-      : {}
-  const historyLimit =
-    typeof configRecord.history_limit === 'number' && Number.isFinite(configRecord.history_limit)
-      ? configRecord.history_limit
-      : undefined
-
-  return {
-    strategyId: bot.strategy_id ?? null,
-    symbol: bot.symbol,
-    timeframe: bot.timeframe,
-    inputs,
-    historyLimit,
-  }
-}
-
-function InlineStat({
-  label,
-  value,
-  tone,
-}: {
-  label: string
-  value: string
-  tone?: 'positive' | 'negative'
-}) {
-  return (
-    <div className="min-w-0">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </div>
-      <div
-        className={cn(
-          'mt-1 truncate text-[13px] font-semibold text-foreground',
-          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
-          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  )
-}
-
-function SummaryTile({
-  label,
-  value,
-  tone,
-}: {
-  label: string
-  value: string
-  tone?: 'positive' | 'negative'
-}) {
-  return (
-    <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-3">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</div>
-      <div
-        className={cn(
-          'mt-2 text-sm font-semibold text-foreground',
-          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
-          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  )
 }
 
 export default function BotsPanel({

@@ -7,28 +7,10 @@ import {
   type SeriesAttachedParameter,
   type Time,
 } from 'lightweight-charts'
-import { TV_THEME, TV_THEME_FONT } from '../../chart/theme'
-import type {
-  BoxObject,
-  LabelObject,
-  LineFillObject,
-  LineObject,
-  PolylineObject,
-  TableObject,
-} from '../../lib/api'
 import {
-  colorFromRgba,
   isNaF64,
   isNaI64,
-  resolveArrowStyle,
-  resolveLabelPointer,
-  resolveLineStyleCode,
   resolveXloc,
-  resolveYloc,
-  sizeToPx,
-  textAlignFromCode,
-  textFormatStyle,
-  textValignFromCode,
   toTimestamp,
 } from './helpers'
 import type { AnySeriesApi } from './seriesTypes'
@@ -52,6 +34,14 @@ import type {
   RenderPolyline,
   RenderTable,
 } from './objectsTypes'
+import {
+  preparePaneBgcolors,
+  preparePaneBoxes,
+  preparePaneLabels,
+  preparePaneLineFills,
+  preparePaneLines,
+  preparePanePolylines,
+} from './objectsPrepare'
 
 export type { PaneObjectsInput } from './objectsTypes'
 export { computeTableLayout } from './objectTableLayout'
@@ -77,17 +67,17 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
   private cachedTimeTimestamps = new Map<number, number>()
   private cachedBgcolorsSource: (number | null)[] | null = null
   private cachedPreparedBgcolors: (string | null)[] = []
-  private cachedTablesSource: TableObject[] | null = null
+  private cachedTablesSource: PaneObjectsInput['tables'] | null = null
   private cachedTables: RenderTable[] = []
-  private cachedPreparedLinesSource: LineObject[] | null = null
+  private cachedPreparedLinesSource: PaneObjectsInput['lines'] | null = null
   private cachedPreparedLines: PreparedLine[] = []
-  private cachedPreparedLabelsSource: LabelObject[] | null = null
+  private cachedPreparedLabelsSource: PaneObjectsInput['labels'] | null = null
   private cachedPreparedLabels: PreparedLabel[] = []
-  private cachedPreparedBoxesSource: BoxObject[] | null = null
+  private cachedPreparedBoxesSource: PaneObjectsInput['boxes'] | null = null
   private cachedPreparedBoxes: PreparedBox[] = []
-  private cachedPreparedPolylinesSource: PolylineObject[] | null = null
+  private cachedPreparedPolylinesSource: PaneObjectsInput['polylines'] | null = null
   private cachedPreparedPolylines: PreparedPolyline[] = []
-  private cachedPreparedLinefillsSource: LineFillObject[] | null = null
+  private cachedPreparedLinefillsSource: PaneObjectsInput['linefills'] | null = null
   private cachedPreparedLinefills: PreparedLineFill[] = []
   private textMeasureContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
   private readonly renderer = new PaneObjectsRenderer(() => this.renderData)
@@ -220,9 +210,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     }
 
     if (this.cachedBgcolorsSource !== this.input.bgcolors) {
-      this.cachedPreparedBgcolors = this.input.bgcolors.map((color) =>
-        color === null || color === undefined ? null : (colorFromRgba(color) ?? TV_THEME.surface)
-      )
+      this.cachedPreparedBgcolors = preparePaneBgcolors(this.input.bgcolors)
       this.cachedBgcolorsSource = this.input.bgcolors
     }
 
@@ -247,19 +235,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     })
 
     if (this.cachedPreparedLinesSource !== this.input.lines) {
-      this.cachedPreparedLines = this.input.lines.map((line) => {
-        const arrows = resolveArrowStyle(line.style ?? 5)
-        return {
-          source: line,
-          color: colorFromRgba(line.color) ?? TV_THEME.textStrong,
-          width: Math.max(line.width ?? 1, 1),
-          style: resolveLineStyleCode(line.style),
-          arrowStart: arrows.start,
-          arrowEnd: arrows.end,
-          xloc: resolveXloc(line.xloc),
-          extend: line.extend ?? 0,
-        }
-      })
+      this.cachedPreparedLines = preparePaneLines(this.input.lines)
       this.cachedPreparedLinesSource = this.input.lines
     }
 
@@ -309,27 +285,10 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     })
 
     if (this.cachedPreparedLabelsSource !== this.input.labels) {
-      this.cachedPreparedLabels = this.input.labels.map((label) => {
-        const fontSize = sizeToPx(label.size)
-        const fontStyle = textFormatStyle(label.text_formatting)
-        const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
-        const measured = this.measureText(font, label.text ?? '')
-        return {
-          source: label,
-          text: label.text ?? '',
-          bgColor: colorFromRgba(label.color) ?? TV_THEME.up,
-          textColor: colorFromRgba(label.textcolor) ?? TV_THEME.textStrong,
-          font,
-          align: textAlignFromCode(label.textalign),
-          pointer: resolveLabelPointer(label.style),
-          paddingX: 6,
-          paddingY: 4,
-          width: measured.width + 12,
-          height: measured.height + 8,
-          xloc: resolveXloc(label.xloc),
-          yloc: resolveYloc(label.yloc),
-        }
-      })
+      this.cachedPreparedLabels = preparePaneLabels(
+        this.input.labels,
+        (font, text) => this.measureText(font, text),
+      )
       this.cachedPreparedLabelsSource = this.input.labels
     }
 
@@ -430,30 +389,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     })
 
     if (this.cachedPreparedBoxesSource !== this.input.boxes) {
-      this.cachedPreparedBoxes = this.input.boxes.map((box) => {
-        const textSize = sizeToPx(box.text_size)
-        const textStyle = textFormatStyle(box.text_formatting)
-        const font = `${textStyle} ${textSize}px ${TV_THEME_FONT}`
-        return {
-          source: box,
-          fillColor: colorFromRgba(box.bgcolor),
-          borderColor: colorFromRgba(box.border_color),
-          borderWidth: Math.max(box.border_width ?? 1, 0),
-          borderStyle: resolveLineStyleCode(box.border_style),
-          xloc: resolveXloc(box.xloc),
-          extend: box.extend ?? 0,
-          text: box.text
-            ? {
-                text: box.text,
-                color: colorFromRgba(box.text_color) ?? TV_THEME.textStrong,
-                font,
-                align: textAlignFromCode(box.text_halign),
-                baseline: textValignFromCode(box.text_valign),
-                padding: 6,
-              }
-            : undefined,
-        }
-      })
+      this.cachedPreparedBoxes = preparePaneBoxes(this.input.boxes)
       this.cachedPreparedBoxesSource = this.input.boxes
     }
 
@@ -488,15 +424,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     })
 
     if (this.cachedPreparedPolylinesSource !== this.input.polylines) {
-      this.cachedPreparedPolylines = this.input.polylines.map((poly) => ({
-        source: poly,
-        lineColor: colorFromRgba(poly.line_color) ?? TV_THEME.textStrong,
-        lineWidth: Math.max(poly.line_width ?? 1, 1),
-        lineStyle: resolveLineStyleCode(poly.line_style),
-        fillColor: colorFromRgba(poly.fill_color),
-        closed: poly.closed,
-        xloc: resolveXloc(poly.xloc),
-      }))
+      this.cachedPreparedPolylines = preparePanePolylines(this.input.polylines)
       this.cachedPreparedPolylinesSource = this.input.polylines
     }
 
@@ -526,10 +454,7 @@ export class PaneObjectsPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const linefills: RenderLineFill[] = []
     if (lineMap) {
       if (this.cachedPreparedLinefillsSource !== this.input.linefills) {
-        this.cachedPreparedLinefills = this.input.linefills.map((fill) => ({
-          source: fill,
-          color: colorFromRgba(fill.color) ?? TV_THEME.textStrong,
-        }))
+        this.cachedPreparedLinefills = preparePaneLineFills(this.input.linefills)
         this.cachedPreparedLinefillsSource = this.input.linefills
       }
       this.cachedPreparedLinefills.forEach((prepared) => {

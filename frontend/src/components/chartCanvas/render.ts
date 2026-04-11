@@ -1,6 +1,5 @@
 import {
   LineSeries,
-  createSeriesMarkers,
   type LineData,
   type UTCTimestamp,
   type WhitespaceData,
@@ -11,9 +10,7 @@ import {
   buildBarPlotData,
   buildCandles,
   buildCandlePlotData,
-  buildTradeMarkers,
   buildVolume,
-  resolveLineStyle,
 } from './plotSeries'
 import { recordChartPerf } from './perf'
 import {
@@ -29,13 +26,14 @@ import {
   buildPriceFormatOptions,
   resolvePlotPriceFormat,
 } from './priceFormat'
-import { toLineWidth, toTimestamp, colorFromRgba, withAlpha } from './helpers'
+import { toTimestamp, colorFromRgba, withAlpha } from './helpers'
 import { DEFAULT_STYLE_SETTINGS } from '../../store/appStore'
 import type { AnySeriesApi } from './seriesTypes'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { ChartRenderAttachments, ChartRenderContext, ChartRenderResult } from './renderTypes'
 import { buildPaneObjectInputs } from './renderObjectInputs'
 import { renderPlotSeries } from './renderPlots'
+import { renderHorizontalLines, renderTradeMarkers } from './renderAnnotations'
 export type {
   ChartPrimitive,
   ChartRenderAttachments,
@@ -397,76 +395,23 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure.indicatorPaneIndex !== 0 && !overlayEnabled && indicatorSeries
       ? indicatorSeries
       : structure.candleSeries
-  if (
-    structure.hlineSource !== safeResult.hlines ||
-    structure.hlineVisible !== lineObjectsVisible ||
-    structure.hlineShowLabels !== showPriceScaleLabels
-  ) {
-    const t0 =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : 0
-    structure.hlinePriceLines.forEach(({ series, line }) => {
-      series.removePriceLine(line)
-    })
-    structure.hlinePriceLines = []
+  renderHorizontalLines({
+    hlineSeries,
+    lineObjectsVisible,
+    safeResult,
+    showPriceScaleLabels,
+    structure,
+  })
 
-    if (lineObjectsVisible) {
-      safeResult.hlines.forEach((hline) => {
-        const line = hlineSeries.createPriceLine({
-          price: hline.price,
-          color: colorFromRgba(hline.color) ?? TV_THEME.text,
-          lineWidth: toLineWidth(hline.linewidth),
-          lineStyle: resolveLineStyle(hline.linestyle),
-          axisLabelVisible: showPriceScaleLabels,
-          title: showPriceScaleLabels ? hline.title : '',
-        })
-        structure.hlinePriceLines.push({ series: hlineSeries, line })
-      })
-    }
-
-    structure.hlineSource = safeResult.hlines
-    structure.hlineVisible = lineObjectsVisible
-    structure.hlineShowLabels = showPriceScaleLabels
-    if (t0 > 0) recordChartPerf('render_hlines_ms', performance.now() - t0)
-  }
-
-  const tradeMarkersVisible = settings.showTrades
-  if (
-    structure.tradeMarkersSource !== safeResult.trades ||
-    structure.tradeMarkersVisible !== tradeMarkersVisible ||
-    structure.tradeMarkersShowQuantity !== settings.showQuantity
-  ) {
-    const t0 =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : 0
-    if (!tradeMarkersVisible) {
-      if (structure.tradeMarkersPrimitive) {
-        structure.tradeMarkersPrimitive.detach()
-        structure.tradeMarkersPrimitive = null
-      }
-    } else {
-      const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffset, formatPrice, {
-        includeQuantity: settings.showQuantity,
-      })
-      if (markers.length > 0) {
-        if (structure.tradeMarkersPrimitive) {
-          structure.tradeMarkersPrimitive.setMarkers(markers)
-        } else {
-          structure.tradeMarkersPrimitive = createSeriesMarkers(structure.candleSeries, markers)
-        }
-      } else if (structure.tradeMarkersPrimitive) {
-        structure.tradeMarkersPrimitive.detach()
-        structure.tradeMarkersPrimitive = null
-      }
-    }
-
-    structure.tradeMarkersSource = safeResult.trades
-    structure.tradeMarkersVisible = tradeMarkersVisible
-    structure.tradeMarkersShowQuantity = settings.showQuantity
-    if (t0 > 0) recordChartPerf('render_trade_markers_ms', performance.now() - t0)
-  }
+  renderTradeMarkers({
+    barIndexOffset,
+    bars,
+    formatPrice,
+    safeResult,
+    showQuantity: settings.showQuantity,
+    showTrades: settings.showTrades,
+    structure,
+  })
 
   const { mainInput, indicatorInput } = buildPaneObjectInputs({
     bars,
