@@ -16,10 +16,6 @@ pub(super) fn build_initial_compile_status(strategy: &StrategyWithCode) -> Strat
     initial
 }
 
-pub(crate) fn compile_status_or_default(strategy: &StrategyWithCode) -> StrategyCompileStatus {
-    strategy_compile_status_or_default(strategy)
-}
-
 pub(crate) async fn save_owned_strategy_and_queue_compile(
     state: &AppState,
     owner_id: Uuid,

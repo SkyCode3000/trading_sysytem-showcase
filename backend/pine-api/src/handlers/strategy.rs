@@ -37,9 +37,8 @@ mod types;
 
 use artifacts::*;
 pub use compile_flow::resume_interrupted_strategy_compiles;
-use compile_flow::*;
 pub(crate) use compile_flow::{
-    compile_status_or_default, queue_owned_strategy_compile, save_owned_strategy_and_queue_compile,
+    queue_owned_strategy_compile, save_owned_strategy_and_queue_compile,
     save_owned_strategy_without_queue_compile,
 };
 use compile_status::*;

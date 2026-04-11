@@ -1,6 +1,5 @@
 //! Optimizer endpoint DTOs.
 
-use super::*;
 use crate::handlers::gpu::{
     GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, RelativeTimeRange, TimeRange,
 };

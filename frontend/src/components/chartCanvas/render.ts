@@ -6,7 +6,6 @@ import {
   type WhitespaceData,
 } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
-import type { LineFillObject } from '../../lib/api'
 import {
   alignPlotValues,
   buildBarPlotData,
@@ -36,18 +35,17 @@ import {
   PaneObjectsPrimitive,
   collectPanePriceRange,
   hasPaneObjects,
-  type PaneObjectsInput,
 } from './objects'
 import {
   buildPriceFormatOptions,
   resolvePlotPriceFormat,
 } from './priceFormat'
-import { splitByOverlay, splitLinesByPane } from './panes'
 import { toLineWidth, toTimestamp, colorFromRgba, withAlpha } from './helpers'
 import { DEFAULT_STYLE_SETTINGS } from '../../store/appStore'
 import type { AnySeriesApi } from './seriesTypes'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { ChartRenderAttachments, ChartRenderContext, ChartRenderResult } from './renderTypes'
+import { buildPaneObjectInputs } from './renderObjectInputs'
 export type {
   ChartPrimitive,
   ChartRenderAttachments,
@@ -800,162 +798,18 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     if (t0 > 0) recordChartPerf('render_trade_markers_ms', performance.now() - t0)
   }
 
-  const allLines = lineObjectsVisible ? safeResult.lines ?? [] : []
-  const allLabels = settings.showSignalLabels && showIndicator ? safeResult.labels ?? [] : []
-  const allBoxes = settings.showBoxes && showIndicator ? safeResult.boxes ?? [] : []
-  const allPolylines = lineObjectsVisible ? safeResult.polylines ?? [] : []
-  const allLinefills = lineObjectsVisible ? safeResult.linefills ?? [] : []
-  const allTables = settings.showTables && showIndicator ? safeResult.tables ?? [] : []
-  const splitCache = structure.objectPaneSplitCache
-  const objectPaneSplit =
-    splitCache &&
-    splitCache.overlayEnabled === overlayEnabled &&
-    splitCache.lines === allLines &&
-    splitCache.labels === allLabels &&
-    splitCache.boxes === allBoxes &&
-    splitCache.polylines === allPolylines &&
-    splitCache.tables === allTables &&
-    splitCache.linefills === allLinefills
-      ? splitCache
-      : (() => {
-          const { main: mainLines, indicator: indicatorLines, linePane } = splitLinesByPane(
-            allLines,
-            overlayEnabled
-          )
-          const { main: mainLabels, indicator: indicatorLabels } = splitByOverlay(
-            allLabels,
-            overlayEnabled
-          )
-          const { main: mainBoxes, indicator: indicatorBoxes } = splitByOverlay(
-            allBoxes,
-            overlayEnabled
-          )
-          const { main: mainPolylines, indicator: indicatorPolylines } = splitByOverlay(
-            allPolylines,
-            overlayEnabled
-          )
-          const { main: mainTables, indicator: indicatorTables } = splitByOverlay(
-            allTables,
-            overlayEnabled
-          )
-          const mainLinefills: LineFillObject[] = []
-          const indicatorLinefills: LineFillObject[] = []
-          allLinefills.forEach((fill) => {
-            const pane1 = linePane.get(fill.line1)
-            const pane2 = linePane.get(fill.line2)
-            if (!pane1 || pane1 !== pane2) return
-            if (pane1 === 'main') mainLinefills.push(fill)
-            else indicatorLinefills.push(fill)
-          })
-          const next = {
-            overlayEnabled,
-            lines: allLines,
-            labels: allLabels,
-            boxes: allBoxes,
-            polylines: allPolylines,
-            tables: allTables,
-            linefills: allLinefills,
-            mainLines,
-            indicatorLines,
-            linePane,
-            mainLabels,
-            indicatorLabels,
-            mainBoxes,
-            indicatorBoxes,
-            mainPolylines,
-            indicatorPolylines,
-            mainTables,
-            indicatorTables,
-            mainLinefills,
-            indicatorLinefills,
-          }
-          structure.objectPaneSplitCache = next
-          return next
-        })()
-
-  const {
-    mainLines,
-    indicatorLines,
-    mainLabels,
-    indicatorLabels,
-    mainBoxes,
-    indicatorBoxes,
-    mainPolylines,
-    indicatorPolylines,
-    mainTables,
-    indicatorTables,
-    mainLinefills,
-    indicatorLinefills,
-  } = objectPaneSplit
-
-  const mainBgcolors = showIndicator && overlayEnabled ? safeResult.bgcolors ?? [] : []
-  const indicatorBgcolors = showIndicator && !overlayEnabled ? safeResult.bgcolors ?? [] : []
-  const inputCache = structure.objectInputCache
-  const objectInputs =
-    inputCache &&
-    inputCache.bars === bars &&
-    inputCache.barIndexOffset === barIndexOffset &&
-    inputCache.mainBgcolors === mainBgcolors &&
-    inputCache.indicatorBgcolors === indicatorBgcolors &&
-    inputCache.mainLines === mainLines &&
-    inputCache.indicatorLines === indicatorLines &&
-    inputCache.mainLabels === mainLabels &&
-    inputCache.indicatorLabels === indicatorLabels &&
-    inputCache.mainBoxes === mainBoxes &&
-    inputCache.indicatorBoxes === indicatorBoxes &&
-    inputCache.mainPolylines === mainPolylines &&
-    inputCache.indicatorPolylines === indicatorPolylines &&
-    inputCache.mainLinefills === mainLinefills &&
-    inputCache.indicatorLinefills === indicatorLinefills &&
-    inputCache.mainTables === mainTables &&
-    inputCache.indicatorTables === indicatorTables
-      ? inputCache
-      : (() => {
-          const next = {
-            bars,
-            barIndexOffset,
-            mainBgcolors,
-            indicatorBgcolors,
-            mainLines,
-            indicatorLines,
-            mainLabels,
-            indicatorLabels,
-            mainBoxes,
-            indicatorBoxes,
-            mainPolylines,
-            indicatorPolylines,
-            mainLinefills,
-            indicatorLinefills,
-            mainTables,
-            indicatorTables,
-            mainInput: {
-              bars,
-              barIndexOffset,
-              bgcolors: mainBgcolors,
-              lines: mainLines,
-              labels: mainLabels,
-              boxes: mainBoxes,
-              polylines: mainPolylines,
-              linefills: mainLinefills,
-              tables: mainTables,
-            } as PaneObjectsInput,
-            indicatorInput: {
-              bars,
-              barIndexOffset,
-              bgcolors: indicatorBgcolors,
-              lines: indicatorLines,
-              labels: indicatorLabels,
-              boxes: indicatorBoxes,
-              polylines: indicatorPolylines,
-              linefills: indicatorLinefills,
-              tables: indicatorTables,
-            } as PaneObjectsInput,
-          }
-          structure.objectInputCache = next
-          return next
-        })()
-  const { mainInput, indicatorInput } = objectInputs
-
+  const { mainInput, indicatorInput } = buildPaneObjectInputs({
+    bars,
+    barIndexOffset,
+    lineObjectsVisible,
+    overlayEnabled,
+    safeResult,
+    showBoxes: settings.showBoxes,
+    showIndicator,
+    showSignalLabels: settings.showSignalLabels,
+    showTables: settings.showTables,
+    structure,
+  })
   if (hasPaneObjects(mainInput)) {
     const t0 =
       typeof performance !== 'undefined' && typeof performance.now === 'function'

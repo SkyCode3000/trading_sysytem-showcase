@@ -12,7 +12,18 @@ import type {
 import { api } from '../../lib/api'
 import { loadScript } from '../../lib/strategyCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
-import type { GpuModeStatus, NumericParamOverride, OptimizerSelectOption, ParamOverride, QueueTiming } from './types'
+import type { GpuModeStatus, NumericParamOverride, OptimizerSelectOption, ParamOverride } from './types'
+import {
+  buildQueueTimingByRunId,
+  dedupeRunHistory,
+  getAverageCompletedRunMs,
+  isActiveOptimizerStatus,
+  isQueuedOptimizerStatus,
+  isRunningOptimizerStatus,
+  normalizeRunSummaryForDisplay,
+  upsertRunHistoryDetail,
+  upsertRunHistoryUpdate,
+} from './runStatus'
 import {
   BASE_EXEC_MODES,
   buildGpuModeStatus,
@@ -25,43 +36,6 @@ import {
   estimateRunSpeed,
   estimateRunningEtaMs,
 } from './utils'
-
-const isQueuedOptimizerStatus = (status?: string | null) => status === 'queued'
-const isRunningOptimizerStatus = (status?: string | null) => status === 'running'
-const isCancelingOptimizerStatus = (status?: string | null) => status === 'canceling'
-const isActiveOptimizerStatus = (status?: string | null) =>
-  isQueuedOptimizerStatus(status) ||
-  isRunningOptimizerStatus(status) ||
-  isCancelingOptimizerStatus(status)
-
-const normalizeRunSummaryForDisplay = (run: OptimizerRunSummary): OptimizerRunSummary => {
-  if (isQueuedOptimizerStatus(run.status)) {
-    return run
-  }
-  if (isRunningOptimizerStatus(run.status)) {
-    return {
-      ...run,
-      queue_position: null,
-    }
-  }
-  if (isCancelingOptimizerStatus(run.status)) {
-    return {
-      ...run,
-      queue_position: null,
-      eta_ms: null,
-    }
-  }
-  return {
-    ...run,
-    stage: null,
-    stage_progress: null,
-    stage_current: null,
-    stage_total: null,
-    message: null,
-    queue_position: null,
-    eta_ms: null,
-  }
-}
 
 export default function useGridOptimizerController({
   selectedStrategy,
@@ -118,28 +92,6 @@ export default function useGridOptimizerController({
   const [statusClock, setStatusClock] = useState(() => Date.now())
   const [activeRunRequest, setActiveRunRequest] = useState<GridOptimizeRequest | null>(null)
   const [activeRunInputSchema, setActiveRunInputSchema] = useState<InputSchemaItem[]>([])
-
-  const pickUpdatedField = <T,>(source: Record<string, unknown>, key: string, fallback: T) => {
-    return Object.prototype.hasOwnProperty.call(source, key) ? (source[key] as T) : fallback
-  }
-
-  const pickUpdatedTimestamp = (
-    source: Record<string, unknown>,
-    key: string,
-    fallback: number | null | undefined
-  ) => {
-    if (!Object.prototype.hasOwnProperty.call(source, key)) return fallback
-    const value = source[key]
-    return typeof value === 'number' ? value : fallback
-  }
-
-  const dedupeRunHistory = (runs: OptimizerRunSummary[]) => {
-    const unique = new Map<string, OptimizerRunSummary>()
-    for (const run of runs) {
-      if (!unique.has(run.id)) unique.set(run.id, run)
-    }
-    return Array.from(unique.values())
-  }
 
   const loadRuns = useCallback(async () => {
     setIsLoadingRuns(true)
@@ -220,28 +172,11 @@ export default function useGridOptimizerController({
     [gpuModeStatus]
   )
   const activeRunUpdate = useMemo(() => (activeRunId ? optimizerRuns[activeRunId] ?? null : null), [activeRunId, optimizerRuns])
-  const averageCompletedRunMs = useMemo(() => {
-    const durations = runHistory.map((run) => run.execution_time_ms).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
-    if (durations.length === 0) return null
-    return durations.reduce((total, value) => total + value, 0) / durations.length
-  }, [runHistory])
-  const queueTimingByRunId = useMemo(() => {
-    const ordered = [...runHistory].sort((lhs, rhs) => lhs.created_at - rhs.created_at)
-    const running = ordered.find((run) => isRunningOptimizerStatus(run.status))
-    const runningRemainingMs = (running && estimateRunningEtaMs(running, statusClock)) ?? (running ? averageCompletedRunMs : null)
-    const timing = new Map<string, QueueTiming>()
-    let queuedBefore = 0
-    for (const run of ordered) {
-      if (run.status !== 'queued') continue
-      const baseMs = (runningRemainingMs ?? 0) + (averageCompletedRunMs ?? 0) * queuedBefore
-      timing.set(run.id, {
-        position: queuedBefore + (running ? 2 : 1),
-        etaMs: runningRemainingMs != null || averageCompletedRunMs != null ? Math.max(0, baseMs) : null,
-      })
-      queuedBefore += 1
-    }
-    return timing
-  }, [averageCompletedRunMs, runHistory, statusClock])
+  const averageCompletedRunMs = useMemo(() => getAverageCompletedRunMs(runHistory), [runHistory])
+  const queueTimingByRunId = useMemo(
+    () => buildQueueTimingByRunId(runHistory, averageCompletedRunMs, statusClock),
+    [averageCompletedRunMs, runHistory, statusClock],
+  )
   const activeRunSummary = useMemo(() => runHistory.find((run) => run.id === activeRunId) ?? null, [activeRunId, runHistory])
   const activeRunSpeed =
     activeRunSummary && isRunningOptimizerStatus(activeRunSummary.status)
@@ -266,59 +201,7 @@ export default function useGridOptimizerController({
 
   useEffect(() => {
     if (!lastOptimizerUpdate) return
-    setRunHistory((prev) => {
-      const index = prev.findIndex((run) => run.id === lastOptimizerUpdate.run_id)
-      if (index === -1) {
-        return dedupeRunHistory([
-          normalizeRunSummaryForDisplay({
-            id: lastOptimizerUpdate.run_id,
-            trigger_source: lastOptimizerUpdate.trigger_source ?? 'manual',
-            schedule_id: lastOptimizerUpdate.schedule_id ?? null,
-            status: lastOptimizerUpdate.status,
-            stage: lastOptimizerUpdate.stage ?? null,
-            stage_progress: lastOptimizerUpdate.stage_progress ?? null,
-            stage_current: lastOptimizerUpdate.stage_current ?? null,
-            stage_total: lastOptimizerUpdate.stage_total ?? null,
-            message: lastOptimizerUpdate.message ?? null,
-            error: lastOptimizerUpdate.error ?? null,
-            queue_position: lastOptimizerUpdate.queue_position ?? null,
-            eta_ms: lastOptimizerUpdate.eta_ms ?? null,
-            total_configs: lastOptimizerUpdate.total_configs ?? null,
-            processed_configs: lastOptimizerUpdate.processed_configs ?? null,
-            progress: lastOptimizerUpdate.progress ?? null,
-            execution_time_ms: lastOptimizerUpdate.execution_time_ms ?? null,
-            created_at: Date.now(),
-            queued_at: lastOptimizerUpdate.queued_at ?? Date.now(),
-            started_at: lastOptimizerUpdate.started_at ?? null,
-            finished_at: lastOptimizerUpdate.finished_at ?? null,
-          }),
-          ...prev,
-        ])
-      }
-      const next = prev.slice()
-      const existing = next[index]
-      next[index] = normalizeRunSummaryForDisplay({
-        ...existing,
-        trigger_source: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'trigger_source', existing.trigger_source),
-        schedule_id: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'schedule_id', existing.schedule_id ?? null),
-        status: lastOptimizerUpdate.status,
-        stage: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage', existing.stage ?? null),
-        stage_progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_progress', existing.stage_progress ?? null),
-        stage_current: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_current', existing.stage_current ?? null),
-        stage_total: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'stage_total', existing.stage_total ?? null),
-        message: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'message', existing.message ?? null),
-        error: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'error', existing.error ?? null),
-        queue_position: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'queue_position', existing.queue_position ?? null),
-        eta_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'eta_ms', existing.eta_ms ?? null),
-        processed_configs: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'processed_configs', existing.processed_configs),
-        total_configs: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'total_configs', existing.total_configs),
-        progress: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'progress', existing.progress),
-        execution_time_ms: pickUpdatedField(lastOptimizerUpdate as Record<string, unknown>, 'execution_time_ms', existing.execution_time_ms),
-        finished_at: pickUpdatedTimestamp(lastOptimizerUpdate as Record<string, unknown>, 'finished_at', existing.finished_at ?? null),
-        started_at: pickUpdatedTimestamp(lastOptimizerUpdate as Record<string, unknown>, 'started_at', existing.started_at ?? null),
-      })
-      return dedupeRunHistory(next)
-    })
+    setRunHistory((prev) => upsertRunHistoryUpdate(prev, lastOptimizerUpdate))
   }, [lastOptimizerUpdate])
 
   useEffect(() => {
@@ -369,58 +252,7 @@ export default function useGridOptimizerController({
       setRangeFrom(toLocalDateInput(detail.request.range.from))
       setRangeTo(toLocalDateInput(detail.request.range.to))
     }
-    setRunHistory((prev) => {
-      const index = prev.findIndex((run) => run.id === detail.id)
-      if (index === -1) {
-        return dedupeRunHistory([
-          normalizeRunSummaryForDisplay({
-            id: detail.id,
-            name: detail.name ?? null,
-            trigger_source: detail.trigger_source,
-            schedule_id: detail.schedule_id ?? null,
-            status: detail.status,
-            request_summary: detail.request_summary ?? null,
-            result_summary: detail.result_summary ?? null,
-            error: detail.error ?? null,
-            queue_position: detail.queue_position ?? null,
-            eta_ms: detail.eta_ms ?? null,
-            total_configs: detail.total_configs ?? null,
-            processed_configs: detail.processed_configs ?? null,
-            progress: detail.progress ?? null,
-            execution_time_ms: detail.execution_time_ms ?? null,
-            created_at: detail.created_at,
-            queued_at: detail.queued_at,
-            started_at: detail.started_at ?? null,
-            finished_at: detail.finished_at ?? null,
-          }),
-          ...prev,
-        ])
-      }
-      return dedupeRunHistory(
-        prev.map((run) =>
-          run.id === detail.id
-            ? normalizeRunSummaryForDisplay({
-                ...run,
-                name: detail.name ?? run.name,
-                trigger_source: detail.trigger_source ?? run.trigger_source,
-                schedule_id: detail.schedule_id ?? run.schedule_id ?? null,
-                status: detail.status,
-                request_summary: detail.request_summary ?? run.request_summary,
-                result_summary: detail.result_summary ?? run.result_summary,
-                error: detail.error ?? run.error ?? null,
-                queue_position: detail.queue_position ?? run.queue_position ?? null,
-                eta_ms: detail.eta_ms ?? run.eta_ms ?? null,
-                total_configs: detail.total_configs ?? run.total_configs ?? null,
-                processed_configs: detail.processed_configs ?? run.processed_configs ?? null,
-                progress: detail.progress ?? run.progress ?? null,
-                execution_time_ms: detail.execution_time_ms ?? run.execution_time_ms ?? null,
-                started_at: detail.started_at ?? run.started_at ?? null,
-                finished_at: detail.finished_at ?? run.finished_at ?? null,
-              })
-            : run
-        )
-      )
-    })
+    setRunHistory((prev) => upsertRunHistoryDetail(prev, detail))
   }, [setRangeFrom, setRangeTo])
 
   const loadRunDetail = useCallback(async (runId: string) => {

@@ -1,10 +1,26 @@
+import { api } from './api'
 import {
-  ApiClientError,
-  api,
-  type CompileLogEntry,
-  type Diagnostic,
-  type PerformanceSummary,
-} from './api'
+  HISTORY_LIMIT,
+  estimateRangeHistoryLimit,
+  getTimeframeMs,
+  normalizeRange,
+} from './backtestRunnerHistory'
+import type { RunBacktestParams } from './backtestRunnerTypes'
+import {
+  mergeInputValues,
+  mergePerformance,
+  normalizeArray,
+  normalizeRecord,
+  sameFills,
+  sameObjectIds,
+  samePlotDefinitions,
+  samePrimitiveArray,
+  sameSerializedArray,
+} from './backtestRunnerResult'
+import {
+  buildCompileFailureArtifacts,
+  isCanceledRun,
+} from './backtestRunnerErrors'
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
 import { detectPineVersion } from './pineVersion'
 import { normalizeTimeframe } from './timeframe'
@@ -14,65 +30,6 @@ let activeRunId = 0
 let activeRunController: AbortController | null = null
 let queuedBackgroundRun: RunBacktestParams | null = null
 let backgroundReplayScheduled = false
-const HISTORY_LIMIT = 1000
-
-const getTimeframeMs = (tf: string): number => {
-  const num = parseInt(tf) || 1
-  const rawUnit = tf.replace(/\d/g, '')
-  if (rawUnit === 'M') return num * 30 * 24 * 60 * 60 * 1000
-  const unit = rawUnit.toLowerCase()
-  switch (unit) {
-    case 'm': return num * 60 * 1000
-    case 'h': return num * 60 * 60 * 1000
-    case 'd': return num * 24 * 60 * 60 * 1000
-    case 'w': return num * 7 * 24 * 60 * 60 * 1000
-    case 'mo':
-    case 'mon':
-    case 'month':
-    case 'months':
-      return num * 30 * 24 * 60 * 60 * 1000
-    case '': return num * 60 * 1000 // Default to minutes
-    default: return 60 * 1000
-  }
-}
-
-interface RunBacktestParams {
-  symbol?: string
-  timeframe?: string
-  inputs?: Record<string, unknown>
-  range?: { from: number; to: number }
-  engine?: 'cpu' | 'gpu' | 'auto'
-  code?: string
-  startRealtime?: boolean
-  forceCompile?: boolean
-  historyScope?: 'loaded'
-  historyLimit?: number
-  /** If true, API_UNREACHABLE errors are not shown in the global error banner. Used for background history recomputes triggered by scroll. */
-  silent?: boolean
-  /** Background runs must not interrupt an active user-triggered run. */
-  background?: boolean
-}
-
-const normalizeRange = (range?: { from: number; to: number } | null) => {
-  if (!range) return null
-  if (!Number.isFinite(range.from) || !Number.isFinite(range.to)) return null
-  const from = Math.min(range.from, range.to)
-  const to = Math.max(range.from, range.to)
-  return to > from ? { from, to } : null
-}
-
-const estimateRangeHistoryLimit = (
-  timeframe: string,
-  range: { from: number; to: number },
-  fallback: number
-) => {
-  const timeframeMs = getTimeframeMs(timeframe)
-  if (!Number.isFinite(timeframeMs) || timeframeMs <= 0) {
-    return fallback
-  }
-  const estimatedBars = Math.ceil((range.to - range.from) / timeframeMs) + 4
-  return Math.max(100, Math.max(fallback, estimatedBars))
-}
 
 const scheduleQueuedBackgroundRun = () => {
   if (backgroundReplayScheduled) return
@@ -87,167 +44,6 @@ const scheduleQueuedBackgroundRun = () => {
     if (!queuedRun) return
     void runBacktest({ ...queuedRun, background: true })
   })
-}
-
-const EMPTY_LIST: never[] = []
-const EMPTY_MAP = Object.freeze({}) as Record<string, never>
-
-const mergeInputValues = (
-  currentValues: Record<string, unknown>,
-  defaults: Record<string, unknown>
-) => {
-  if (!Object.keys(defaults).length) {
-    const currentKeys = Object.keys(currentValues)
-    if (currentKeys.length > 0) {
-      return currentKeys.reduce<Record<string, unknown>>(
-        (acc, key) => ({ ...acc, [key]: currentValues[key] }),
-        {}
-      )
-    }
-    return {}
-  }
-  if (!Object.keys(currentValues).length) {
-    return defaults
-  }
-  const merged = Object.entries(defaults).reduce<Record<string, unknown>>(
-    (acc, [id, defaultValue]) => {
-      const value = Object.prototype.hasOwnProperty.call(currentValues, id)
-        ? currentValues[id]
-        : defaultValue
-      return { ...acc, [id]: value }
-    },
-    {}
-  )
-  return merged
-}
-
-const normalizeArray = <T>(value?: T[], previous?: T[]): T[] => {
-  if (value && value.length > 0) return value
-  if (previous && previous.length === 0) return previous
-  return EMPTY_LIST as T[]
-}
-
-const normalizeRecord = <T>(
-  value?: Record<string, T>,
-  previous?: Record<string, T>
-): Record<string, T> => {
-  if (value && Object.keys(value).length > 0) return value
-  if (previous && Object.keys(previous).length === 0) return previous
-  return EMPTY_MAP as Record<string, T>
-}
-
-const samePlotDefinitions = (
-  prev: Array<{
-    id: string
-    plot_type?: string
-    linewidth?: number
-    style?: string
-    trackprice?: boolean
-    histbase?: number | null
-    offset?: number
-    show_last?: number | null
-    precision?: number | null
-    force_overlay?: boolean | null
-  }>,
-  next: typeof prev
-) =>
-  prev.length === next.length &&
-  prev.every((item, index) => {
-    const other = next[index]
-    return (
-      item.id === other.id &&
-      item.plot_type === other.plot_type &&
-      item.linewidth === other.linewidth &&
-      item.style === other.style &&
-      item.trackprice === other.trackprice &&
-      (item.histbase ?? null) === (other.histbase ?? null) &&
-      item.offset === other.offset &&
-      (item.show_last ?? null) === (other.show_last ?? null) &&
-      (item.precision ?? null) === (other.precision ?? null) &&
-      (item.force_overlay ?? null) === (other.force_overlay ?? null)
-    )
-  })
-
-const sameFills = (
-  prev: Array<{ plot1_id: string; plot2_id: string; color: number }>,
-  next: typeof prev
-) =>
-  prev.length === next.length &&
-  prev.every((item, index) => {
-    const other = next[index]
-    return (
-      item.plot1_id === other.plot1_id &&
-      item.plot2_id === other.plot2_id &&
-      item.color === other.color
-    )
-  })
-
-const sameObjectIds = (
-  prev: Array<{ id: string | number }>,
-  next: Array<{ id: string | number }>
-) =>
-  prev.length === next.length &&
-  prev.every((item, index) => item.id === next[index]?.id)
-
-const samePrimitiveArray = <T extends string | number | boolean>(
-  prev: T[],
-  next: T[]
-) =>
-  prev.length === next.length &&
-  prev.every((item, index) => item === next[index])
-
-const sameSerializedArray = <T>(prev: T[], next: T[]) =>
-  prev.length === next.length &&
-  prev.every((item, index) => JSON.stringify(item) === JSON.stringify(next[index]))
-
-const mergePerformance = (
-  current?: PerformanceSummary,
-  incoming?: PerformanceSummary
-): PerformanceSummary | undefined => {
-  if (!current && !incoming) return current
-  return {
-    compile: incoming?.compile ?? current?.compile,
-    runtime: incoming?.runtime ?? current?.runtime,
-  }
-}
-
-const isCanceledRun = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error as { code?: string }).code === 'REQUEST_CANCELED'
-
-const buildCompileFailureArtifacts = (error: unknown) => {
-  const message = error instanceof Error ? error.message : 'Unknown error'
-  const diagnostics: Diagnostic[] = []
-  const compileLog: CompileLogEntry[] = []
-
-  if (error instanceof ApiClientError && error.span) {
-    diagnostics.push({
-      severity: 'error',
-      message,
-      line: error.span.line,
-      col: error.span.col,
-    })
-  }
-
-  if (error instanceof ApiClientError && error.trace?.length) {
-    error.trace.forEach((traceLine) => {
-      compileLog.push({
-        level: 'error',
-        message: traceLine,
-      })
-    })
-  }
-
-  if (compileLog.length === 0) {
-    compileLog.push({
-      level: 'error',
-      message,
-    })
-  }
-
-  return { message, diagnostics, compileLog }
 }
 
 export const runBacktest = async (params: RunBacktestParams = {}) => {

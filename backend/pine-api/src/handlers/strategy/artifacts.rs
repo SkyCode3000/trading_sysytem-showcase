@@ -13,11 +13,11 @@ pub(super) fn content_type_for_file(file_name: &str) -> &'static str {
 }
 
 pub(super) struct NativeCudaExportSummary {
-    artifacts: Vec<StrategyCompileArtifact>,
-    exact_ready: bool,
-    exact_error: Option<String>,
-    fast_ready: bool,
-    fast_error: Option<String>,
+    pub(super) artifacts: Vec<StrategyCompileArtifact>,
+    pub(super) exact_ready: bool,
+    pub(super) exact_error: Option<String>,
+    pub(super) fast_ready: bool,
+    pub(super) fast_error: Option<String>,
 }
 
 pub(super) fn build_cuda_artifacts(

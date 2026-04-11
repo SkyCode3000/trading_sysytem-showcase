@@ -7,11 +7,6 @@ mod cache_fallback;
 mod db;
 mod ticks;
 
-use binance::*;
-use cache_fallback::*;
-use db::*;
-use ticks::*;
-
 impl DataProvider {
     /// Get OHLCV data for symbol and timeframe
     /// Fetches from Binance API (real data, no mocks)
