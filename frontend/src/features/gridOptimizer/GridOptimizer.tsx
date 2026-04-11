@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
-import { api, GridResult, type GridOptimizeRequest, type InputSchemaItem, type OptimizerRunSummary, type OptimizerSchedule } from '../../lib/api'
+import { api, GridResult, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../../lib/api'
 import { runBacktest } from '../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../lib/strategyCatalog'
 import { useAppStore } from '../../store/appStore'
@@ -22,6 +22,8 @@ import useGridOptimizerPresets from './useGridOptimizerPresets'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useStrategyCompileStatus from '../../components/strategyCompile/useStrategyCompileStatus'
+import { normalizeOptimizerResultInputs } from './resultInputNormalizer'
+import { buildActiveScheduleRunById } from './runHelpers'
 import {
   SORT_OPTIONS,
   buildSelectOptions,
@@ -48,48 +50,6 @@ interface GridOptimizerProps {
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
-}
-
-const getNumericPrecision = (value: number) => {
-  const text = value.toString()
-  if (text.includes('e-')) {
-    const [, exponent] = text.split('e-')
-    return Number(exponent) || 0
-  }
-  const [, decimals] = text.split('.')
-  return decimals ? decimals.length : 0
-}
-
-const normalizeOptimizerResultInputs = (
-  inputs: Record<string, unknown>,
-  inputSchema: InputSchemaItem[],
-) => {
-  const schemaById = new Map(inputSchema.map((input) => [input.id, input]))
-
-  return Object.fromEntries(
-    Object.entries(inputs).map(([key, value]) => {
-      if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return [key, value]
-      }
-
-      const schema = schemaById.get(key)
-      if (schema?.param_type === 'int') {
-        return [key, Math.round(value)]
-      }
-
-      const stepPrecision =
-        typeof schema?.step === 'number' && Number.isFinite(schema.step)
-          ? getNumericPrecision(schema.step)
-          : 0
-      const defaultPrecision =
-        typeof schema?.default_value === 'number' && Number.isFinite(schema.default_value)
-          ? getNumericPrecision(schema.default_value)
-          : 0
-      const precision = Math.min(6, Math.max(stepPrecision, defaultPrecision, 0))
-
-      return [key, Number(value.toFixed(precision || 6))]
-    }),
-  )
 }
 
 export default function GridOptimizer({
@@ -453,26 +413,10 @@ export default function GridOptimizer({
     setRunModalOpen(true)
   }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
 
-  const activeScheduleRunById = useMemo(() => {
-    const next = new Map<string, OptimizerRunSummary>()
-    const ordered = [...controller.runHistory].sort((lhs, rhs) => {
-      const lhsTs = lhs.started_at ?? lhs.queued_at ?? lhs.created_at
-      const rhsTs = rhs.started_at ?? rhs.queued_at ?? rhs.created_at
-      return rhsTs - lhsTs
-    })
-
-    for (const run of ordered) {
-      if (!run.schedule_id) continue
-      if (run.status !== 'queued' && run.status !== 'running' && run.status !== 'canceling') {
-        continue
-      }
-      if (!next.has(run.schedule_id)) {
-        next.set(run.schedule_id, run)
-      }
-    }
-
-    return next
-  }, [controller.runHistory])
+  const activeScheduleRunById = useMemo(
+    () => buildActiveScheduleRunById(controller.runHistory),
+    [controller.runHistory],
+  )
 
   const closeRunModal = useCallback(() => {
     setPendingRequestDraft(null)

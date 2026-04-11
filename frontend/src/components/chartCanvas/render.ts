@@ -1,19 +1,12 @@
 import {
   LineSeries,
   createSeriesMarkers,
-  type IChartApi,
-  type ISeriesMarkersPluginApi,
-  type ISeriesPrimitiveBase,
   type LineData,
-  type SeriesAttachedParameter,
-  type Time,
   type UTCTimestamp,
   type WhitespaceData,
 } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
-import type { LineFillObject, ScriptMetadata } from '../../lib/api'
-import type { OhlcvBar } from '../../store/appStore'
-import type { SafeResult } from './safeResult'
+import type { LineFillObject } from '../../lib/api'
 import {
   alignPlotValues,
   buildBarPlotData,
@@ -45,63 +38,29 @@ import {
   hasPaneObjects,
   type PaneObjectsInput,
 } from './objects'
-import { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './gridLines'
 import {
   buildPriceFormatOptions,
   resolvePlotPriceFormat,
-  type SeriesPriceFormat,
 } from './priceFormat'
 import { splitByOverlay, splitLinesByPane } from './panes'
 import { toLineWidth, toTimestamp, colorFromRgba, withAlpha } from './helpers'
-import type { ChartStructure } from './structure'
-import type { PlotStyle as PlotStyleOverride, StyleSettings } from '../../store/appStore'
 import { DEFAULT_STYLE_SETTINGS } from '../../store/appStore'
 import type { AnySeriesApi } from './seriesTypes'
-
-export type ChartPrimitive = ISeriesPrimitiveBase<SeriesAttachedParameter<Time>>
-export type PriceLineHandle = ReturnType<AnySeriesApi['createPriceLine']>
-
-export type ChartRenderAttachments = {
-  createdSeries: AnySeriesApi[]
-  primitives: Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>
-  priceLines: Array<{ series: AnySeriesApi; line: PriceLineHandle }>
-  markers: ISeriesMarkersPluginApi<Time> | null
-}
-
-export type ChartRenderContext = {
-  chart: IChartApi
-  structure: ChartStructure
-  bars: OhlcvBar[]
-  safeResult: SafeResult
-  scriptMetadata: ScriptMetadata | null
-  barIndexOffset?: number
-  hideLabels: boolean
-  gridLineTimes?: number[]
-  priceTicks?: number[]
-  indicatorPriceTicks?: number[]
-  indicatorScaleMargins?: { top: number; bottom: number } | null
-  mainPriceFormat: SeriesPriceFormat | null
-  effectiveBarSpacing: number
-  useCustomVertGrid: boolean
-  formatPrice?: (value: number) => string
-  plotStyles?: Record<string, PlotStyleOverride> | null
-  styleSettings?: StyleSettings | null
-  indicatorVisible?: boolean
-}
-
-export type ChartRenderResult = {
-  attachments: ChartRenderAttachments
-  indicatorSeries: AnySeriesApi | null
-}
-
-const optionKey = (...parts: Array<string | number | boolean | null | undefined>) =>
-  parts.map((part) => String(part ?? '')).join('|')
-
-const priceFormatKeyParts = (format: SeriesPriceFormat | null) => [
-  format ? 'price' : null,
-  format?.precision ?? null,
-  format?.minMove ?? null,
-] as const
+import { optionKey, priceFormatKeyParts } from './renderOptions'
+import type { ChartRenderAttachments, ChartRenderContext, ChartRenderResult } from './renderTypes'
+export type {
+  ChartPrimitive,
+  ChartRenderAttachments,
+  ChartRenderContext,
+  ChartRenderResult,
+  PriceLineHandle,
+} from './renderTypes'
+import {
+  attachPriceGridLines as attachPriceGridLinesPrimitive,
+  attachTimeGridLines,
+  type PriceGridPane,
+  type TimeGridPane,
+} from './renderGridPrimitives'
 
 export const renderChartData = (context: ChartRenderContext): ChartRenderResult => {
   const totalStart =
@@ -143,69 +102,28 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   const gridLinesAttached = { main: false, indicator: false, volume: false }
   const priceGridLinesAttached = { main: false, indicator: false }
 
-  const attachGridLines = (
-    series: AnySeriesApi | null,
-    pane: 'main' | 'indicator' | 'volume'
-  ) => {
-    if (!series || gridLinesAttached[pane]) return
-    const source = useCustomVertGrid ? (gridLineTimes ?? []) : null
-    const key =
-      pane === 'main'
-        ? 'mainTimeGridPrimitive'
-        : pane === 'indicator'
-          ? 'indicatorTimeGridPrimitive'
-          : 'volumeTimeGridPrimitive'
-    const current = structure[key]
-    if (!source || source.length === 0) {
-      if (current) {
-        series.detachPrimitive(current)
-        structure[key] = null
-      }
-      gridLinesAttached[pane] = true
-      return
-    }
-    if (structure.timeGridSource !== source || !current) {
-      if (current) {
-        series.detachPrimitive(current)
-      }
-      const primitive = new TimeGridLinesPrimitive(source)
-      series.attachPrimitive(primitive)
-      structure[key] = primitive
-      structure.timeGridSource = source
-    }
-    gridLinesAttached[pane] = true
-  }
+  const attachGridLines = (series: AnySeriesApi | null, pane: TimeGridPane) =>
+    attachTimeGridLines({
+      attached: gridLinesAttached,
+      gridLineTimes,
+      pane,
+      series,
+      structure,
+      useCustomVertGrid,
+    })
 
   const attachPriceGridLines = (
     series: AnySeriesApi | null,
-    pane: 'main' | 'indicator',
-    prices?: number[]
-  ) => {
-    if (!series || priceGridLinesAttached[pane]) return
-    const source = prices && prices.length > 0 ? prices : null
-    const key = pane === 'main' ? 'mainPriceGridPrimitive' : 'indicatorPriceGridPrimitive'
-    const sourceKey = pane === 'main' ? 'mainPriceTicksSource' : 'indicatorPriceTicksSource'
-    const current = structure[key]
-    if (!source) {
-      if (current) {
-        series.detachPrimitive(current)
-        structure[key] = null
-      }
-      structure[sourceKey] = null
-      priceGridLinesAttached[pane] = true
-      return
-    }
-    if (structure[sourceKey] !== source || !current) {
-      if (current) {
-        series.detachPrimitive(current)
-      }
-      const primitive = new PriceGridLinesPrimitive(source)
-      series.attachPrimitive(primitive)
-      structure[key] = primitive
-      structure[sourceKey] = source
-    }
-    priceGridLinesAttached[pane] = true
-  }
+    pane: PriceGridPane,
+    prices?: number[],
+  ) =>
+    attachPriceGridLinesPrimitive({
+      attached: priceGridLinesAttached,
+      pane,
+      prices,
+      series,
+      structure,
+    })
 
   const showSeriesLabels = !hideLabels
   const showPriceScaleLabels = showSeriesLabels && settings.labelsOnPriceScale

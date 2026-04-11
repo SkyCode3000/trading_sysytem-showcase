@@ -1,0 +1,28 @@
+import type { BacktestResult } from './appStore.types'
+
+export const createEmptyBacktestResult = (): BacktestResult => ({
+  runId: '',
+  runHash: '',
+  sourceBarIndexOffset: 0,
+  barsContextLength: 0,
+  syminfo: null,
+  metrics: null,
+  trades: [],
+  equityCurve: [],
+  plots: {},
+  plotColors: {},
+  plotDefinitions: [],
+  hlines: [],
+  fills: [],
+  bgcolors: [],
+  barcolors: [],
+  plotCandles: [],
+  plotBars: [],
+  lines: [],
+  labels: [],
+  boxes: [],
+  tables: [],
+  polylines: [],
+  linefills: [],
+  runtimeLogs: [],
+})

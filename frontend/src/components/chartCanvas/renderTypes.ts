@@ -1,0 +1,48 @@
+import type {
+  IChartApi,
+  ISeriesMarkersPluginApi,
+  ISeriesPrimitiveBase,
+  SeriesAttachedParameter,
+  Time,
+} from 'lightweight-charts'
+import type { ScriptMetadata } from '../../lib/api'
+import type { OhlcvBar, PlotStyle as PlotStyleOverride, StyleSettings } from '../../store/appStore'
+import type { SafeResult } from './safeResult'
+import type { SeriesPriceFormat } from './priceFormat'
+import type { AnySeriesApi } from './seriesTypes'
+import type { ChartStructure } from './structure'
+export type ChartPrimitive = ISeriesPrimitiveBase<SeriesAttachedParameter<Time>>
+export type PriceLineHandle = ReturnType<AnySeriesApi['createPriceLine']>
+
+export type ChartRenderAttachments = {
+  createdSeries: AnySeriesApi[]
+  primitives: Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>
+  priceLines: Array<{ series: AnySeriesApi; line: PriceLineHandle }>
+  markers: ISeriesMarkersPluginApi<Time> | null
+}
+
+export type ChartRenderContext = {
+  chart: IChartApi
+  structure: ChartStructure
+  bars: OhlcvBar[]
+  safeResult: SafeResult
+  scriptMetadata: ScriptMetadata | null
+  barIndexOffset?: number
+  hideLabels: boolean
+  gridLineTimes?: number[]
+  priceTicks?: number[]
+  indicatorPriceTicks?: number[]
+  indicatorScaleMargins?: { top: number; bottom: number } | null
+  mainPriceFormat: SeriesPriceFormat | null
+  effectiveBarSpacing: number
+  useCustomVertGrid: boolean
+  formatPrice?: (value: number) => string
+  plotStyles?: Record<string, PlotStyleOverride> | null
+  styleSettings?: StyleSettings | null
+  indicatorVisible?: boolean
+}
+
+export type ChartRenderResult = {
+  attachments: ChartRenderAttachments
+  indicatorSeries: AnySeriesApi | null
+}

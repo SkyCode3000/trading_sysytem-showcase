@@ -1,16 +1,7 @@
 import { create } from 'zustand'
-import type {
-  CompileLogEntry,
-  Diagnostic,
-  InputSchema,
-  RealtimeDelta,
-  RealtimeSnapshot,
-  ScriptMetadata,
-  Syminfo,
-} from '../lib/api'
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
-import { readUserSettings, updateUserSettings } from '../lib/userSettings'
+import { updateUserSettings } from '../lib/userSettings'
 import type {
   BacktestResult,
   ChartViewRange,
@@ -30,6 +21,15 @@ import {
   mergeBars,
 } from './appStore.realtime'
 import {
+  DEFAULT_AUTO_RECALCULATE_INPUTS,
+  DEFAULT_CODE,
+  DEFAULT_LAST_OPENED_STRATEGY_ID,
+  DEFAULT_SYMBOL,
+  DEFAULT_TIMEFRAME,
+} from './appStore.defaults'
+import { createEmptyBacktestResult } from './appStore.result'
+import type { AppState } from './appStore.state'
+import {
   DEFAULT_PLOT_STYLE,
   DEFAULT_STRATEGY_PROPERTIES,
   DEFAULT_STYLE_SETTINGS,
@@ -40,11 +40,6 @@ import {
   persistStrategySettings,
   readPersistedStrategySettings,
   resolveStrategyInputValues,
-  type PlotStyle,
-  type StrategyProperties,
-  type StrategySettingsSnapshot,
-  type StyleSettings,
-  type VisibilitySettings,
 } from './strategySettings'
 
 export type { BacktestResult, ChartViewRange, EditorDialog, OhlcvBar, SavedScript }
@@ -62,168 +57,6 @@ export type {
   TimeframeRange,
   VisibilitySettings,
 } from './strategySettings'
-
-interface AppState {
-  // Code
-  code: string
-  setCode: (code: string) => void
-  
-  // Symbol/Timeframe
-  symbol: string
-  setSymbol: (symbol: string) => void
-  timeframe: string
-  setTimeframe: (timeframe: string) => void
-  
-  // Data
-  bars: OhlcvBar[]
-  setBars: (bars: OhlcvBar[]) => void
-  prependBars: (bars: OhlcvBar[]) => void
-  appendBars: (bars: OhlcvBar[]) => void
-  updateLastBar: (bar: OhlcvBar) => void
-  applyBarUpdate: (update: { bar: OhlcvBar; confirmedBar?: OhlcvBar | null }) => void
-  barsSymbol: string | null
-  barsTimeframe: string | null
-  setBarsMeta: (symbol: string, timeframe: string) => void
-  
-  // Results
-  result: BacktestResult | null
-  setResult: (result: BacktestResult | null) => void
-  applyRealtimeSnapshot: (snapshot: RealtimeSnapshot) => void
-  applyRealtimeDelta: (delta: RealtimeDelta) => void
-  marketSyminfo: Syminfo | null
-  setMarketSyminfo: (syminfo: Syminfo | null) => void
-
-  // Realtime session
-  realtimeSessionId: string | null
-  setRealtimeSessionId: (id: string | null) => void
-
-  // Backtest engine
-  backtestEngine: 'cpu' | 'gpu' | 'auto'
-  setBacktestEngine: (engine: 'cpu' | 'gpu' | 'auto') => void
-
-  // Inputs schema and values
-  inputsSchema: InputSchema[]
-  setInputsSchema: (schema: InputSchema[]) => void
-  inputValues: Record<string, unknown>
-  setInputValue: (id: string, value: unknown) => void
-  setInputValues: (
-    values:
-      | Record<string, unknown>
-      | ((prev: Record<string, unknown>) => Record<string, unknown>)
-  ) => void
-  autoRecalculateInputs: boolean
-  setAutoRecalculateInputs: (enabled: boolean) => void
-  
-  // Loading state
-  isLoading: boolean
-  setIsLoading: (loading: boolean) => void
-  runMode: 'loaded' | null
-  setRunMode: (mode: 'loaded' | null) => void
-  runStartedAt: number | null
-  setRunStartedAt: (startedAt: number | null) => void
-  runBarsCount: number | null
-  setRunBarsCount: (barsCount: number | null) => void
-
-  // Compile logs and diagnostics
-  compileLog: CompileLogEntry[]
-  setCompileLog: (entries: CompileLogEntry[]) => void
-  compileDiagnostics: Diagnostic[]
-  setCompileDiagnostics: (entries: Diagnostic[]) => void
-
-  // Script metadata
-  scriptMetadata: ScriptMetadata | null
-  setScriptMetadata: (metadata: ScriptMetadata | null) => void
-  
-  // Error
-  error: string | null
-  setError: (error: string | null) => void
-  globalError: string | null
-  setGlobalError: (error: string | null) => void
-
-  // Engine notice
-  engineNotice: string | null
-  setEngineNotice: (notice: string | null) => void
-  
-  // Compiled IR
-  irId: string | null
-  setIrId: (id: string | null) => void
-  lastCompileKey: string | null
-  setLastCompileKey: (key: string | null) => void
-  
-  // Current strategy
-  currentStrategy: SavedScript | null
-  setCurrentStrategy: (strategy: SavedScript | null) => void
-  lastOpenedStrategyId: string | null
-
-  // Editor dialogs
-  activeEditorDialog: EditorDialog | null
-  openEditorDialog: (dialog: EditorDialog) => void
-  closeEditorDialog: () => void
-  
-  // Strategies list
-  strategies: SavedScript[]
-  setStrategies: (strategies: SavedScript[]) => void
-
-  // Chart focus
-  chartViewRange: ChartViewRange | null
-  setChartViewRange: (range: ChartViewRange | null) => void
-
-  // Strategy Settings Panel
-  strategyProperties: StrategyProperties | null
-  setStrategyProperty: <K extends keyof StrategyProperties>(key: K, value: StrategyProperties[K]) => void
-  styleSettings: StyleSettings | null
-  setStyleSetting: <K extends keyof StyleSettings>(key: K, value: StyleSettings[K]) => void
-  visibilitySettings: VisibilitySettings | null
-  setVisibilitySetting: <K extends keyof VisibilitySettings>(key: K, value: VisibilitySettings[K]) => void
-  plotStyles: Record<string, PlotStyle> | null
-  setPlotStyle: (plotId: string, style: Partial<PlotStyle>) => void
-
-  // Strategy Settings snapshots
-  settingsSnapshot: StrategySettingsSnapshot | null
-  snapshotStrategySettings: () => void
-  restoreStrategySettings: () => void
-  applyStrategySettings: () => void
-  resetStrategySettings: () => void
-}
-
-const DEFAULT_CODE = `// Pine Script Strategy
-//@version=5
-strategy("SMA Crossover", overlay=true)
-
-// Inputs
-fast_length = input.int(10, "Fast SMA")
-slow_length = input.int(20, "Slow SMA")
-
-// Calculate SMAs
-fast_sma = ta.sma(close, fast_length)
-slow_sma = ta.sma(close, slow_length)
-
-// Plot
-plot(fast_sma, color=color.blue, title="Fast SMA")
-plot(slow_sma, color=color.red, title="Slow SMA")
-
-// Strategy logic
-if ta.crossover(fast_sma, slow_sma)
-    strategy.entry("Long", strategy.long)
-
-if ta.crossunder(fast_sma, slow_sma)
-    strategy.close("Long")
-`
-
-const savedSettings = readUserSettings()
-const DEFAULT_LAST_OPENED_STRATEGY_ID = savedSettings.lastOpenedStrategyId ?? null
-const DEFAULT_SYMBOL =
-  typeof savedSettings.symbol === 'string' && savedSettings.symbol.trim().length > 0
-    ? savedSettings.symbol.trim()
-    : 'SOLUSDT'
-const DEFAULT_TIMEFRAME =
-  typeof savedSettings.timeframe === 'string' && savedSettings.timeframe.trim().length > 0
-    ? normalizeTimeframe(savedSettings.timeframe)
-    : '5m'
-const DEFAULT_AUTO_RECALCULATE_INPUTS =
-  typeof savedSettings.autoRecalculateInputs === 'boolean'
-    ? savedSettings.autoRecalculateInputs
-    : true
 
 export const useAppStore = create<AppState>((set) => ({
   code: DEFAULT_CODE,
@@ -298,32 +131,7 @@ export const useAppStore = create<AppState>((set) => ({
     })),
   applyRealtimeSnapshot: (snapshot) =>
     set((state) => {
-      const base = state.result ?? {
-        runId: '',
-        runHash: '',
-        sourceBarIndexOffset: 0,
-        barsContextLength: 0,
-        syminfo: null,
-        metrics: null,
-        trades: [],
-        equityCurve: [],
-        plots: {},
-        plotColors: {},
-        plotDefinitions: [],
-        hlines: [],
-        fills: [],
-        bgcolors: [],
-        barcolors: [],
-        plotCandles: [],
-        plotBars: [],
-        lines: [],
-        labels: [],
-        boxes: [],
-        tables: [],
-        polylines: [],
-        linefills: [],
-        runtimeLogs: [],
-      }
+      const base = state.result ?? createEmptyBacktestResult()
       const strategyTrades = mapStrategyTrades(snapshot.strategy_state)
       const metrics =
         snapshot.metrics === undefined ? base.metrics : mapMetrics(snapshot.metrics)
@@ -405,32 +213,7 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   applyRealtimeDelta: (delta) =>
     set((state) => {
-      const base = state.result ?? {
-        runId: '',
-        runHash: '',
-        sourceBarIndexOffset: 0,
-        barsContextLength: 0,
-        syminfo: null,
-        metrics: null,
-        trades: [],
-        equityCurve: [],
-        plots: {},
-        plotColors: {},
-        plotDefinitions: [],
-        hlines: [],
-        fills: [],
-        bgcolors: [],
-        barcolors: [],
-        plotCandles: [],
-        plotBars: [],
-        lines: [],
-        labels: [],
-        boxes: [],
-        tables: [],
-        polylines: [],
-        linefills: [],
-        runtimeLogs: [],
-      }
+      const base = state.result ?? createEmptyBacktestResult()
       let nextPlots = base.plots
       Object.entries(delta.plots || {}).forEach(([id, updates]) => {
         const currentValues = nextPlots[id] ?? []
