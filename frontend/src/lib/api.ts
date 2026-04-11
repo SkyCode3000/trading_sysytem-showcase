@@ -2,15 +2,14 @@ import {
   API_BASE_URL,
   BACKTEST_TIMEOUT_MS,
   client,
-  collectorClient,
   preflightApiHealth,
-  preflightCollectorHealth,
-  toAbsoluteApiUrl,
   type AuthResponse,
   type RequestOptions,
 } from './apiClient'
 import { aiApi } from './api/aiApi'
+import { botApi } from './api/botApi'
 import { optimizerApi } from './api/optimizerApi'
+import { tradingViewApi } from './api/tradingViewApi'
 
 export {
   API_BASE_URL,
@@ -24,8 +23,6 @@ export type {
   AuthResponse,
   RequestOptions,
 } from './apiClient'
-
-const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
 
 export interface CompileResponse {
   ir_id: string
@@ -1097,21 +1094,10 @@ export interface BotPositionActionResponse {
 }
 
 export const api = {
-  tradingviewPreviewUrl(sourceUrl?: string | null): string | null {
-    if (!sourceUrl) return null
-    if (sourceUrl.includes('/v1/tradingview/preview?')) {
-      const separator = sourceUrl.includes('?') ? '&' : '?'
-      return toAbsoluteApiUrl(`${sourceUrl}${separator}v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`)
-    }
-    return `${API_BASE_URL}/v1/tradingview/preview?url=${encodeURIComponent(sourceUrl)}&v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`
-  },
+  ...tradingViewApi,
 
   async health(): Promise<void> {
     await preflightApiHealth()
-  },
-
-  async tradingviewCollectorHealth(options?: RequestOptions): Promise<void> {
-    await preflightCollectorHealth(options)
   },
 
   async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
@@ -1362,158 +1348,6 @@ export const api = {
     return res.data
   },
 
-  async tradingviewSearch(request: {
-    query?: string
-    search_url?: string
-    pages?: number
-    limit?: number
-    script_type?: 'strategy' | 'indicator' | 'library' | 'all'
-    sort?: 'default' | 'recent'
-  }): Promise<TradingViewSearchResponse> {
-    const res = await client.post<TradingViewSearchResponse>('/v1/tradingview/search', request)
-    return res.data
-  },
-
-  async tradingviewImport(request: {
-    detail_url: string
-    search_item?: Record<string, unknown>
-  }): Promise<TradingViewImportResponse> {
-    const res = await client.post<TradingViewImportResponse>('/v1/tradingview/import', request)
-    return res.data
-  },
-
-  async tradingviewListImports(): Promise<TradingViewImportsResponse> {
-    const res = await collectorClient.get<TradingViewImportsResponse>('/v1/tradingview/imports')
-    return res.data
-  },
-
-  async tradingviewListImportUpdates(updatedAfterMs: number): Promise<TradingViewImportsResponse> {
-    const res = await collectorClient.get<TradingViewImportsResponse>(
-      '/v1/tradingview/imports/updates',
-      {
-        params: {
-          updated_after_ms: updatedAfterMs,
-        },
-      },
-    )
-    return res.data
-  },
-
-  async tradingviewListIgnoredAttempts(): Promise<TradingViewIgnoredAttemptsResponse> {
-    const res = await collectorClient.get<TradingViewIgnoredAttemptsResponse>(
-      '/v1/tradingview/ignored'
-    )
-    return res.data
-  },
-
-  async tradingviewFetchImportArtifact(
-    strategyId: string,
-    kind: TradingViewImportArtifactKind
-  ): Promise<{ blob: Blob; fileName: string | null; contentType: string | null }> {
-    const res = await collectorClient.get(
-      `/v1/tradingview/imports/${strategyId}/artifacts/${kind}`,
-      { responseType: 'blob' }
-    )
-    const disposition = typeof res.headers['content-disposition'] === 'string'
-      ? res.headers['content-disposition']
-      : null
-    const fileNameMatch = disposition?.match(/filename="?([^";]+)"?/)
-    return {
-      blob: res.data as Blob,
-      fileName: fileNameMatch?.[1] ?? null,
-      contentType: typeof res.headers['content-type'] === 'string' ? res.headers['content-type'] : null,
-    }
-  },
-
-  async tradingviewCollectorStatus(updatedAfterMs?: number | null): Promise<TradingViewCollectorStatusResponse> {
-    const res = await collectorClient.get<TradingViewCollectorStatusResponse>(
-      '/v1/tradingview/collector/status',
-      updatedAfterMs && Number.isFinite(updatedAfterMs)
-        ? {
-            params: {
-              updated_after_ms: updatedAfterMs,
-            },
-          }
-        : undefined,
-    )
-    return res.data
-  },
-
-  async tradingviewCollectorServiceStatus(): Promise<TradingViewCollectorServiceStatusResponse> {
-    const res = await client.get<TradingViewCollectorServiceStatusResponse>(
-      '/v1/tradingview/collector-service/status'
-    )
-    return res.data
-  },
-
-  async tradingviewRunStatus(): Promise<TradingViewRunStatusResponse> {
-    const res = await client.get<TradingViewRunStatusResponse>('/v1/tradingview/run/status')
-    return res.data
-  },
-
-  async tradingviewStartRun(request: {
-    strategy_id: string
-    symbol?: string
-    timeframe?: string
-    allow_login?: boolean
-    require_auth?: boolean
-  }): Promise<TradingViewRunStatusResponse> {
-    const res = await client.post<TradingViewRunStatusResponse>('/v1/tradingview/run/start', request)
-    return res.data
-  },
-
-  async tradingviewStopRun(): Promise<TradingViewRunStatusResponse> {
-    const res = await client.post<TradingViewRunStatusResponse>('/v1/tradingview/run/stop')
-    return res.data
-  },
-
-  async tradingviewStartCollector(request: Partial<TradingViewCollectorConfig> = {}): Promise<TradingViewCollectorStatusResponse> {
-    const res = await collectorClient.post<TradingViewCollectorStatusResponse>(
-      '/v1/tradingview/collector/start',
-      request
-    )
-    return res.data
-  },
-
-  async tradingviewStartCollectorService(): Promise<TradingViewCollectorServiceStatusResponse> {
-    const res = await client.post<TradingViewCollectorServiceStatusResponse>(
-      '/v1/tradingview/collector-service/start'
-    )
-    return res.data
-  },
-
-  async tradingviewStopCollector(): Promise<TradingViewCollectorStatusResponse> {
-    const res = await collectorClient.post<TradingViewCollectorStatusResponse>(
-      '/v1/tradingview/collector/stop'
-    )
-    return res.data
-  },
-
-  async tradingviewStopCollectorService(): Promise<TradingViewCollectorServiceStatusResponse> {
-    const res = await client.post<TradingViewCollectorServiceStatusResponse>(
-      '/v1/tradingview/collector-service/stop'
-    )
-    return res.data
-  },
-
-  async tradingviewRecheckImports(request: {
-    scope?: 'all' | 'incorrect' | 'pending'
-    limit?: number
-  } = {}): Promise<TradingViewRecheckImportsResponse> {
-    const res = await client.post<TradingViewRecheckImportsResponse>(
-      '/v1/tradingview/imports/recheck',
-      request
-    )
-    return res.data
-  },
-
-  async tradingviewListImportComments(strategyId: string): Promise<TradingViewCommentsResponse> {
-    const res = await client.get<TradingViewCommentsResponse>(
-      `/v1/tradingview/imports/${strategyId}/comments`
-    )
-    return res.data
-  },
-
   // Saved scripts
   async listScripts(): Promise<ScriptSummaryResponse[]> {
     const res = await client.get<ScriptSummaryResponse[]>('/v1/scripts')
@@ -1595,146 +1429,9 @@ export const api = {
 
   ...optimizerApi,
 
-  async listBots(): Promise<BotResponse[]> {
-    const res = await client.get<BotResponse[]>('/v1/bots')
-    return res.data
-  },
+  ...botApi,
+  ...aiApi,
 
-  async createBot(request: {
-    strategy_id?: string | null
-    symbol: string
-    timeframe: string
-    mode?: string
-    config?: Record<string, unknown>
-  }): Promise<BotResponse> {
-    const res = await client.post<BotResponse>('/v1/bots', request)
-    return res.data
-  },
-
-  async startBot(id: string): Promise<void> {
-    await client.post(`/v1/bots/${id}/start`)
-  },
-
-  async stopBot(id: string): Promise<void> {
-    await client.post(`/v1/bots/${id}/stop`)
-  },
-
-  async deleteBot(id: string): Promise<void> {
-    await client.delete(`/v1/bots/${id}`)
-  },
-
-  async listBotOrders(id: string, limit = 100): Promise<BotOrderRecord[]> {
-    const res = await client.get<BotOrderRecord[]>(`/v1/bots/${id}/orders?limit=${limit}`)
-    return res.data
-  },
-
-  async listBotFills(id: string, limit = 100): Promise<BotFillRecord[]> {
-    const res = await client.get<BotFillRecord[]>(`/v1/bots/${id}/fills?limit=${limit}`)
-    return res.data
-  },
-
-  async listBotLogs(id: string, limit = 200, before?: number): Promise<BotLogRecord[]> {
-    const params = new URLSearchParams()
-    params.set('limit', limit.toString())
-    if (before) params.set('before', before.toString())
-    const res = await client.get<BotLogRecord[]>(`/v1/bots/${id}/logs?${params.toString()}`)
-    return res.data
-  },
-
-  async cancelBotOrder(id: string, orderId: string): Promise<BotOrderRecord> {
-    const res = await client.post<BotOrderRecord>(`/v1/bots/${id}/orders/${orderId}/cancel`)
-    return res.data
-  },
-
-  async closeBotPosition(id: string): Promise<BotPositionActionResponse> {
-    const res = await client.post<BotPositionActionResponse>(`/v1/bots/${id}/positions/close`)
-    return res.data
-  },
-
-  // ─── AI ───────────────────────────────────────────────────────────────────
-
-  async getAiSettings(): Promise<AiSettingsResponse> {
-    const res = await client.get<AiSettingsResponse>('/v1/ai/settings')
-    return res.data
-  },
-
-  async updateAiSettings(payload: { openrouter_token?: string; selected_model?: string }): Promise<AiSettingsResponse> {
-    const res = await client.put<AiSettingsResponse>('/v1/ai/settings', payload)
-    return res.data
-  },
-
-  async listAiModels(): Promise<{ data: { id: string; name: string; description?: string; context_length?: number }[] }> {
-    const res = await client.get('/v1/ai/models')
-    return res.data
-  },
-
-  async listConversations(): Promise<AiConversation[]> {
-    const res = await client.get<{ conversations: AiConversation[] }>('/v1/ai/conversations')
-    return res.data.conversations
-  },
-
-  async createConversation(title?: string): Promise<AiConversation> {
-    const res = await client.post<AiConversation>('/v1/ai/conversations', { title: title ?? 'New conversation' })
-    return res.data
-  },
-
-  async updateConversation(id: string, title: string): Promise<AiConversation> {
-    const res = await client.patch<AiConversation>(`/v1/ai/conversations/${id}`, { title })
-    return res.data
-  },
-
-  async deleteConversation(id: string): Promise<void> {
-    await client.delete(`/v1/ai/conversations/${id}`)
-  },
-
-  async listMessages(conversationId: string): Promise<AiMessage[]> {
-    const res = await client.get<{ messages: AiMessage[] }>(`/v1/ai/conversations/${conversationId}/messages`)
-    return res.data.messages
-  },
-
-  async addMessage(conversationId: string, msg: {
-    role: string
-    content: string
-    tool_calls?: unknown
-    tool_call_id?: string
-    name?: string
-  }): Promise<AiMessage> {
-    const res = await client.post<AiMessage>(`/v1/ai/conversations/${conversationId}/messages`, msg)
-    return res.data
-  },
-
-  async aiChat(payload: {
-    conversation_id: string
-    messages: AiChatRequestMessage[]
-    model: string
-    tools?: unknown
-  }): Promise<AiChatResponse> {
-    const res = await client.post<AiChatResponse>('/v1/ai/chat', payload, { timeout: 120000 })
-    return res.data
-  },
-
-  // ─── Sandbox ─────────────────────────────────────────────────────────────
-
-  async runPython(code: string, timeoutSecs = 30): Promise<RunPythonResponse> {
-    const res = await client.post<RunPythonResponse>('/v1/sandbox/run-python', {
-      code,
-      timeout_secs: timeoutSecs,
-    }, { timeout: 90000 })
-    return res.data
-  },
-
-  async webFetch(url: string): Promise<WebFetchResponse> {
-    const res = await client.post<WebFetchResponse>('/v1/sandbox/web-fetch', { url }, { timeout: 20000 })
-    return res.data
-  },
-
-  async webSearch(query: string, numResults = 5): Promise<WebSearchResponse> {
-    const res = await client.post<WebSearchResponse>('/v1/sandbox/web-search', {
-      query,
-      num_results: numResults,
-    }, { timeout: 15000 })
-    return res.data
-  },
 }
 
 export interface ExtractInputsResponse {
