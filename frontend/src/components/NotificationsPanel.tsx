@@ -1,21 +1,25 @@
 import {
   Bell,
-  Bot,
   CheckCheck,
-  Code2,
   ExternalLink,
-  Gauge,
   MessageCircleWarning,
   Send,
-  Settings2,
   Workflow,
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
-import type { NotificationSettingsResponse, UserNotification } from '../lib/api'
 import type { SettingsTab } from './SettingsModal'
 import { useNotificationsStore } from '../store/notificationsStore'
+import { NotificationCard } from './notifications/NotificationCard'
+import { SummaryCard } from './notifications/SummaryCard'
+import {
+  GROUP_DEFINITIONS,
+  TABS,
+  defaultDraft,
+  telegramSourceLabel,
+} from './notifications/notificationSettings'
+import type { SettingsDraft, TabId } from './notifications/notificationTypes'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Switch from './ui/Switch'
@@ -23,295 +27,6 @@ import Switch from './ui/Switch'
 type NotificationsPanelProps = {
   onClose?: () => void
   onOpenSettings?: (tab: SettingsTab) => void
-}
-
-type TabId = 'inbox' | 'channels'
-
-type SettingsDraft = {
-  channels: {
-    in_app_enabled: boolean
-    telegram_enabled: boolean
-    telegram_chat_id: string
-  }
-  groups: {
-    strategy_compile_enabled: boolean
-    optimizer_enabled: boolean
-    bot_status_enabled: boolean
-  }
-  events: {
-    strategy_compile_queued_enabled: boolean
-    strategy_compile_started_enabled: boolean
-    strategy_compile_completed_enabled: boolean
-    strategy_compile_failed_enabled: boolean
-    optimizer_queued_enabled: boolean
-    optimizer_started_enabled: boolean
-    optimizer_canceling_enabled: boolean
-    optimizer_completed_enabled: boolean
-    optimizer_failed_enabled: boolean
-    optimizer_canceled_enabled: boolean
-    bot_running_enabled: boolean
-    bot_stopped_enabled: boolean
-    bot_error_enabled: boolean
-  }
-}
-
-type GroupKey = keyof SettingsDraft['groups']
-type EventKey = keyof SettingsDraft['events']
-
-type GroupDefinition = {
-  id: string
-  title: string
-  description: string
-  icon: typeof Bell
-  groupKey: GroupKey
-  events: Array<{
-    key: EventKey
-    label: string
-    description: string
-  }>
-}
-
-const TABS: { id: TabId; label: string; icon: typeof Bell }[] = [
-  { id: 'inbox', label: 'Inbox', icon: Bell },
-  { id: 'channels', label: 'Delivery', icon: Settings2 },
-]
-
-const GROUP_DEFINITIONS: GroupDefinition[] = [
-  {
-    id: 'strategy_compile',
-    title: 'Script compile',
-    description: 'Saved script compilation and artifact readiness',
-    icon: Code2,
-    groupKey: 'strategy_compile_enabled',
-    events: [
-      {
-        key: 'strategy_compile_queued_enabled',
-        label: 'Queued',
-        description: 'When a saved script is placed into the compile queue',
-      },
-      {
-        key: 'strategy_compile_started_enabled',
-        label: 'Started',
-        description: 'When background compilation actually begins',
-      },
-      {
-        key: 'strategy_compile_completed_enabled',
-        label: 'Completed',
-        description: 'When IR and GPU artifacts finish successfully',
-      },
-      {
-        key: 'strategy_compile_failed_enabled',
-        label: 'Failed',
-        description: 'When compile or artifact export ends with an error',
-      },
-    ],
-  },
-  {
-    id: 'optimizer',
-    title: 'Optimizer',
-    description: 'Queueing, execution and long-running optimizer lifecycle',
-    icon: Gauge,
-    groupKey: 'optimizer_enabled',
-    events: [
-      {
-        key: 'optimizer_queued_enabled',
-        label: 'Queued',
-        description: 'When a run waits for capacity or a scheduled slot',
-      },
-      {
-        key: 'optimizer_started_enabled',
-        label: 'Started',
-        description: 'When the optimizer begins execution',
-      },
-      {
-        key: 'optimizer_canceling_enabled',
-        label: 'Canceling',
-        description: 'When a cancel request was accepted and is being processed',
-      },
-      {
-        key: 'optimizer_completed_enabled',
-        label: 'Completed',
-        description: 'When all configurations finish successfully',
-      },
-      {
-        key: 'optimizer_failed_enabled',
-        label: 'Failed',
-        description: 'When a run ends because of an execution error',
-      },
-      {
-        key: 'optimizer_canceled_enabled',
-        label: 'Canceled',
-        description: 'When the run is fully canceled and closed',
-      },
-    ],
-  },
-  {
-    id: 'bots',
-    title: 'Bots',
-    description: 'Runtime state changes for live and background bots',
-    icon: Bot,
-    groupKey: 'bot_status_enabled',
-    events: [
-      {
-        key: 'bot_running_enabled',
-        label: 'Started',
-        description: 'When a bot loop becomes active',
-      },
-      {
-        key: 'bot_stopped_enabled',
-        label: 'Stopped',
-        description: 'When a bot stops and reports final stats',
-      },
-      {
-        key: 'bot_error_enabled',
-        label: 'Error',
-        description: 'When a bot switches into an error state',
-      },
-    ],
-  },
-]
-
-const CATEGORY_LABELS: Record<string, string> = {
-  strategy_compile: 'Compile',
-  optimizer: 'Optimizer',
-  bot_status: 'Bot',
-}
-
-const defaultDraft = (settings: NotificationSettingsResponse | null): SettingsDraft => ({
-  channels: {
-    in_app_enabled: settings?.channels.in_app_enabled ?? true,
-    telegram_enabled: settings?.channels.telegram_enabled ?? false,
-    telegram_chat_id: settings?.channels.telegram_chat_id ?? '',
-  },
-  groups: {
-    strategy_compile_enabled: settings?.groups.strategy_compile_enabled ?? true,
-    optimizer_enabled: settings?.groups.optimizer_enabled ?? true,
-    bot_status_enabled: settings?.groups.bot_status_enabled ?? true,
-  },
-  events: {
-    strategy_compile_queued_enabled: settings?.events.strategy_compile_queued_enabled ?? false,
-    strategy_compile_started_enabled: settings?.events.strategy_compile_started_enabled ?? false,
-    strategy_compile_completed_enabled:
-      settings?.events.strategy_compile_completed_enabled ?? true,
-    strategy_compile_failed_enabled: settings?.events.strategy_compile_failed_enabled ?? true,
-    optimizer_queued_enabled: settings?.events.optimizer_queued_enabled ?? true,
-    optimizer_started_enabled: settings?.events.optimizer_started_enabled ?? true,
-    optimizer_canceling_enabled: settings?.events.optimizer_canceling_enabled ?? true,
-    optimizer_completed_enabled: settings?.events.optimizer_completed_enabled ?? true,
-    optimizer_failed_enabled: settings?.events.optimizer_failed_enabled ?? true,
-    optimizer_canceled_enabled: settings?.events.optimizer_canceled_enabled ?? true,
-    bot_running_enabled: settings?.events.bot_running_enabled ?? true,
-    bot_stopped_enabled: settings?.events.bot_stopped_enabled ?? true,
-    bot_error_enabled: settings?.events.bot_error_enabled ?? true,
-  },
-})
-
-const formatRelativeTime = (timestamp: number) => {
-  const diffMs = Date.now() - timestamp
-  const diffSec = Math.max(0, Math.round(diffMs / 1000))
-  if (diffSec < 10) return 'just now'
-  if (diffSec < 60) return `${diffSec}s ago`
-  const diffMin = Math.round(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}m ago`
-  const diffHours = Math.round(diffMin / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
-  const diffDays = Math.round(diffHours / 24)
-  if (diffDays < 7) return `${diffDays}d ago`
-  return new Date(timestamp).toLocaleString()
-}
-
-const severityStyles: Record<string, string> = {
-  success:
-    'border-[hsl(var(--tv-green)/0.25)] bg-[hsl(var(--tv-green)/0.08)] text-[hsl(var(--tv-green))]',
-  warning: 'border-amber-400/20 bg-amber-400/10 text-amber-200',
-  error:
-    'border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.08)] text-[hsl(var(--tv-red))]',
-  info: 'border-primary/20 bg-primary/10 text-primary/90',
-}
-
-const telegramSourceLabel = (source: string | undefined) => {
-  if (source === 'personal_bot') return 'Personal bot'
-  if (source === 'workspace_default') return 'Workspace default'
-  return 'Not configured'
-}
-
-function SummaryCard({
-  title,
-  value,
-  detail,
-}: {
-  title: string
-  value: string
-  detail: string
-}) {
-  return (
-    <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {title}
-      </div>
-      <div className="mt-2 text-lg font-semibold text-foreground">{value}</div>
-      <div className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</div>
-    </div>
-  )
-}
-
-function NotificationCard({
-  notification,
-  onRead,
-}: {
-  notification: UserNotification
-  onRead: (id: string) => void
-}) {
-  const unread = !notification.read_at
-  const toneClass = severityStyles[notification.severity] ?? severityStyles.info
-  const categoryLabel = CATEGORY_LABELS[notification.category] ?? notification.category
-
-  return (
-    <div
-      className={`rounded-[18px] border px-4 py-4 transition-colors ${
-        unread
-          ? 'border-border/70 bg-[hsl(var(--surface-soft)/0.34)]'
-          : 'border-border/45 bg-[hsl(var(--surface-soft)/0.16)]'
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <div className="space-y-2">
-          <div
-            className={`inline-flex min-w-[76px] items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${toneClass}`}
-          >
-            {notification.severity}
-          </div>
-          <div className="inline-flex items-center justify-center rounded-full border border-border/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {categoryLabel}
-          </div>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-foreground">
-                {notification.title}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {formatRelativeTime(notification.created_at)}
-              </div>
-            </div>
-            {unread ? (
-              <button
-                type="button"
-                onClick={() => onRead(notification.id)}
-                className="rounded-full border border-primary/20 px-2.5 py-1 text-[11px] font-medium text-primary transition hover:bg-primary/10"
-              >
-                Mark read
-              </button>
-            ) : (
-              <div className="text-[11px] text-muted-foreground">Read</div>
-            )}
-          </div>
-          <div className="mt-2 text-sm leading-6 text-foreground/90">{notification.message}</div>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 export default function NotificationsPanel({
