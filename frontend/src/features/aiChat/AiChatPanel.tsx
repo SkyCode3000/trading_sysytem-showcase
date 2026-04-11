@@ -1,27 +1,26 @@
 import {
-  Bot,
-  Square,
-  Key,
-  Send,
-} from 'lucide-react'
-import {
   useCallback,
   useEffect,
   useRef,
   useState,
 } from 'react'
 import { shallow } from 'zustand/shallow'
-import { api, refreshAccessToken, type AiConversation, type AiChatRequestMessage, type SandboxTableData } from '../../lib/api'
+import { api, refreshAccessToken } from '../../lib/api'
+import type { AiChatRequestMessage, AiConversation, SandboxTableData } from '../../lib/apiTypes'
 import { authTokens } from '../../lib/authTokens'
 import { gatewaySocket } from '../../lib/wsGatewaySocket'
 import { useAppStore } from '../../store/appStore'
-import { runBacktest } from '../../lib/backtestRunner'
-import Textarea from '../../components/ui/Textarea'
+import { ChatComposer } from './ChatComposer'
+import { ChatMessages } from './ChatMessages'
+import { NoTokenWarning } from './ChatStates'
 import { ConversationHeader } from './ConversationHeader'
-import { MessageBubble, PlanView } from './MessageBubble'
-import { ModelSelector } from './ModelSelector'
-import { AI_TOOLS, DEFAULT_MODEL_ID, buildSystemPrompt } from './prompt'
-import type { LocalMessage, OrModel, Plan, PlanStep, ToolCall } from './types'
+import { restoreLocalMessages } from './messageHistory'
+import { AI_TOOLS, buildSystemPrompt } from './prompt'
+import { useAiMenuDismiss } from './useAiMenuDismiss'
+import type { LocalMessage, Plan, ToolCall } from './types'
+import { useAiModelSettings } from './useAiModelSettings'
+import { useChatAutoScroll } from './useChatAutoScroll'
+import { useFrontendToolExecutor } from './useFrontendToolExecutor'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOpenSettings?: () => void; settingsRevision?: number }) {
   const { code, setCode, symbol, timeframe, result } = useAppStore(
@@ -49,21 +48,37 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
   const [loading, setLoading] = useState(false)
   const [convDropdownOpen, setConvDropdownOpen] = useState(false)
   const convDropdownRef = useRef<HTMLDivElement>(null)
-  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_ID)
-  const [modelMenuOpen, setModelMenuOpen] = useState(false)
-  const [orModels, setOrModels] = useState<OrModel[]>([])
-  const [modelsLoading, setModelsLoading] = useState(false)
-  const [modelSearch, setModelSearch] = useState('')
-  const modelMenuRef = useRef<HTMLDivElement>(null)
-  const [hasToken, setHasToken] = useState(false)
   const [wsRequestId, setWsRequestId] = useState<string | null>(null)
   const [currentPlan, setCurrentPlan] = useState<Plan | null>(null)
 
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const wsRequestIdRef = useRef<string | null>(null)
-  const autoScrollRef = useRef(true)
+  const {
+    hasToken,
+    modelMenuOpen,
+    modelMenuRef,
+    modelSearch,
+    models,
+    modelsLoading,
+    selectedModel,
+    loadModels,
+    selectModel,
+    setModelMenuOpen,
+    setModelSearch,
+  } = useAiModelSettings(settingsRevision)
+  const {
+    messagesContainerRef,
+    messagesEndRef,
+    scrollToBottom,
+  } = useChatAutoScroll(messages)
+  useAiMenuDismiss({
+    convDropdownOpen,
+    convDropdownRef,
+    modelMenuOpen,
+    modelMenuRef,
+    setConvDropdownOpen,
+    setModelMenuOpen,
+  })
 
   useEffect(() => {
     wsRequestIdRef.current = wsRequestId
@@ -76,55 +91,6 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       }
     }
   }, [])
-
-  // Close dropdowns on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
-        setModelMenuOpen(false)
-      }
-      if (convDropdownRef.current && !convDropdownRef.current.contains(e.target as Node)) {
-        setConvDropdownOpen(false)
-      }
-    }
-    if (modelMenuOpen || convDropdownOpen) document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [modelMenuOpen, convDropdownOpen])
-
-  const loadOrModels = useCallback(async () => {
-    if (orModels.length > 0) return
-    setModelsLoading(true)
-    try {
-      const res = await api.listAiModels()
-      const sorted = (res.data ?? []).sort((a: OrModel, b: OrModel) =>
-        (a.name ?? a.id).localeCompare(b.name ?? b.id)
-      )
-      setOrModels(sorted)
-    } catch { /* ignore */ }
-    finally { setModelsLoading(false) }
-  }, [orModels.length])
-
-  // Load settings on mount and when settings change
-  useEffect(() => {
-    let cancelled = false
-    api.getAiSettings()
-      .then((s) => {
-        setHasToken(!!s.openrouter_token)
-        if (s.selected_model) {
-          // Validate model id looks like "provider/model-name", not a corrupted value
-          const isValidModel = /^[\w.-]+\/[\w.\-:]+$/.test(s.selected_model)
-          setSelectedModel(isValidModel ? s.selected_model : DEFAULT_MODEL_ID)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHasToken(false)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [settingsRevision])
 
   // Load conversations on mount
   useEffect(() => {
@@ -155,125 +121,23 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       return
     }
     let cancelled = false
-      api.listMessages(activeConvId)
-        .then((msgs) => {
-          if (cancelled) return
-        let restoredPlan: Plan | null = null
-        const nextMessages = msgs.map((m) => {
-          // Decode images/tables stored in tool_calls metadata for tool messages
-          let images: string[] | undefined
-          let tables: SandboxTableData[] | undefined
-          let toolCalls: ToolCall[] | undefined
-          let codePreview: string | undefined
-          const msgName = (m as { name?: string }).name
-          if (m.role === 'tool' && m.tool_calls) {
-            const tc = m.tool_calls as { _images?: string[]; _tables?: SandboxTableData[] }
-            images = tc._images
-            tables = tc._tables
-          } else {
-            toolCalls = m.tool_calls as ToolCall[] | undefined
-          }
-          // Restore codePreview for set_code tool results stored in DB
-          if (m.role === 'tool' && msgName === 'set_code') {
-            try {
-              const parsed = JSON.parse(m.content) as { code?: string }
-              if (parsed.code) codePreview = parsed.code
-            } catch { /* legacy messages without JSON content */ }
-          }
-          // Restore plan for create_plan/update_plan tool results stored in DB
-          let plan: Plan | undefined
-          if (m.role === 'tool' && (msgName === 'create_plan' || msgName === 'update_plan')) {
-            try {
-              const parsed = JSON.parse(m.content) as { _plan?: Plan }
-              if (parsed._plan) {
-                plan = parsed._plan
-                restoredPlan = parsed._plan
-              }
-            } catch { /* legacy */ }
-          }
-          return {
-            id: m.id,
-            role: m.role as LocalMessage['role'],
-            content: m.content,
-            tool_calls: toolCalls,
-            tool_call_id: m.tool_call_id,
-            name: msgName,
-            images,
-            tables,
-            codePreview,
-            plan,
-          }
-        })
-          setMessages(nextMessages)
-          setCurrentPlan(restoredPlan)
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setMessages([])
-            setCurrentPlan(null)
-          }
-        })
+    api.listMessages(activeConvId)
+      .then((msgs) => {
+        if (cancelled) return
+        const { messages: nextMessages, restoredPlan } = restoreLocalMessages(msgs)
+        setMessages(nextMessages)
+        setCurrentPlan(restoredPlan)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMessages([])
+          setCurrentPlan(null)
+        }
+      })
     return () => {
       cancelled = true
     }
   }, [activeConvId])
-
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior })
-  }, [])
-
-  const isNearBottom = useCallback(() => {
-    const c = messagesContainerRef.current
-    if (!c) return true
-    return c.scrollHeight - c.scrollTop - c.clientHeight < 120
-  }, [])
-
-  // Track if user stays near bottom, so we can preserve manual scroll when reading history
-  useEffect(() => {
-    const c = messagesContainerRef.current
-    if (!c) return
-    const updatePinned = () => {
-      autoScrollRef.current = isNearBottom()
-    }
-    updatePinned()
-    c.addEventListener('scroll', updatePinned, { passive: true })
-    return () => c.removeEventListener('scroll', updatePinned)
-  }, [isNearBottom])
-
-  const scrollIfNeeded = useCallback(() => {
-    if (autoScrollRef.current) {
-      scrollToBottom('instant')
-    }
-  }, [scrollToBottom])
-
-  // Auto-scroll when messages change if user is near bottom
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      scrollIfNeeded()
-      requestAnimationFrame(scrollIfNeeded)
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [messages, scrollIfNeeded])
-
-  // Keep scroll at bottom after DOM/content mutations inside the chat area (e.g. monaco/code rendering)
-  useEffect(() => {
-    const c = messagesContainerRef.current
-    if (!c) return
-
-    const observer = new MutationObserver(() => {
-      if (autoScrollRef.current) {
-        requestAnimationFrame(scrollIfNeeded)
-      }
-    })
-    observer.observe(c, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-    })
-
-    return () => observer.disconnect()
-  }, [scrollIfNeeded])
 
   const autoResizeTextarea = useCallback(() => {
     const ta = textareaRef.current
@@ -282,106 +146,13 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
     ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`
   }, [])
 
-  // ─── Frontend-only tool execution ───────────────────────────────────────────
-
-  const executeFrontendTool = useCallback(async (name: string, argsStr: string): Promise<string> => {
-    let args: Record<string, unknown> = {}
-    try { args = JSON.parse(argsStr) } catch { /* ok */ }
-
-    switch (name) {
-      case 'get_current_code':
-        return code || '// No code in editor'
-
-      case 'set_code': {
-        const newCode = args.code as string
-        if (newCode) setCode(newCode)
-        // Return code in content so it can be restored from DB history
-        return JSON.stringify({ status: 'ok', code: newCode ?? '' })
-      }
-
-      case 'run_backtest': {
-        const sym = (args.symbol as string) || symbol
-        const tf = (args.timeframe as string) || timeframe
-        try {
-          // Always pass current code explicitly so we get fresh compile if set_code ran before this
-          const currentCode = useAppStore.getState().code
-          await runBacktest({ symbol: sym, timeframe: tf, historyScope: 'loaded', code: currentCode, forceCompile: true })
-          const r = useAppStore.getState().result
-          const m = r?.metrics
-          if (!r) return 'Backtest complete. No result data available.'
-          if (!m) {
-            const trades = r.trades?.length ?? 0
-            return `Backtest complete. Trades executed: ${trades}. No summary metrics returned — strategy may have 0 trades due to entry conditions not being met on this symbol/timeframe. Consider adjusting entry conditions or trying a different timeframe.`
-          }
-          return `Backtest complete: Net Profit ${m.netProfit?.toFixed(2)}, Return ${m.netProfitPercent?.toFixed(2)}%, Trades ${m.totalTrades}, Win Rate ${(m.winRate ?? 0).toFixed(1)}%, PF ${m.profitFactor?.toFixed(2)}, Max DD ${m.maxDrawdownPercent?.toFixed(2)}%`
-        } catch (e: unknown) {
-          return `Backtest failed: ${e instanceof Error ? e.message : String(e)}`
-        }
-      }
-
-      case 'get_backtest_results': {
-        const r = useAppStore.getState().result
-        if (!r) return 'No backtest results available. Run a backtest first.'
-        const m = r.metrics
-        if (!m) {
-          return JSON.stringify({
-            total_trades: r.trades?.length ?? 0,
-            note: 'metrics unavailable — 0 trades or strategy did not generate entries',
-          }, null, 2)
-        }
-        return JSON.stringify({
-          net_profit: m.netProfit, net_profit_percent: m.netProfitPercent,
-          total_trades: m.totalTrades, winning_trades: m.winningTrades,
-          losing_trades: m.losingTrades, win_rate: m.winRate,
-          profit_factor: m.profitFactor, max_drawdown: m.maxDrawdown,
-          max_drawdown_percent: m.maxDrawdownPercent,
-        }, null, 2)
-      }
-
-      case 'get_trades': {
-        const t = useAppStore.getState().result?.trades
-        if (!t || t.length === 0) return 'No trades available.'
-        return JSON.stringify(t.slice(0, 20), null, 2)
-      }
-
-      case 'create_plan': {
-        const title = (args.title as string) || 'Plan'
-        const rawSteps = (args.steps as { title: string; status?: string }[]) || []
-        const plan: Plan = {
-          title,
-          steps: rawSteps.map((s) => ({
-            title: s.title,
-            status: (s.status as PlanStep['status']) || 'pending',
-          })),
-        }
-        setCurrentPlan(plan)
-        return JSON.stringify({ _plan: plan })
-      }
-
-      case 'update_plan': {
-        const updates = (args.updates as { step_index: number; status: string }[]) || []
-        let updatedPlan: Plan | null = null
-        setCurrentPlan((prev) => {
-          if (!prev) return prev
-          const newSteps = [...prev.steps]
-          for (const u of updates) {
-            if (u.step_index >= 0 && u.step_index < newSteps.length) {
-              newSteps[u.step_index] = { ...newSteps[u.step_index], status: u.status as PlanStep['status'] }
-            }
-          }
-          updatedPlan = { ...prev, steps: newSteps }
-          return updatedPlan
-        })
-        return JSON.stringify({ _plan: updatedPlan })
-      }
-
-      default:
-        return `Unknown tool: ${name}`
-    }
-  }, [code, setCode, symbol, timeframe])
-
-  // ─── Send message ───────────────────────────────────────────────────────────
-
+  const executeFrontendTool = useFrontendToolExecutor({
+    code,
+    setCode,
+    symbol,
+    timeframe,
+    setCurrentPlan,
+  })
   const sendMessage = useCallback(async (userText: string) => {
     if (!userText.trim() || loading) return
     if (!hasToken) { onOpenSettings?.(); return }
@@ -688,111 +459,38 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: { onOp
       {/* Chat area */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* No token warning */}
-          {!hasToken && (
-            <div className="m-3 rounded-[16px] border border-primary/20 bg-primary/5 p-4 text-center">
-              <Key size={20} className="mx-auto mb-2 text-primary/60" />
-              <p className="text-xs font-medium text-foreground">OpenRouter key not set</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Add your API key to start chatting</p>
-              <button
-                type="button"
-                onClick={() => onOpenSettings?.()}
-                className="mt-3 rounded-xl bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] px-4 py-1.5 text-xs font-medium text-primary-foreground"
-              >
-                Configure
-              </button>
-            </div>
-          )}
+          {!hasToken && <NoTokenWarning onConfigure={onOpenSettings} />}
+          <ChatMessages
+            messages={messages}
+            currentPlan={currentPlan}
+            hasToken={hasToken}
+            containerRef={messagesContainerRef}
+            endRef={messagesEndRef}
+            onPromptSelect={(prompt) => void sendMessage(prompt)}
+          />
 
-          {/* Messages */}
-          <div ref={messagesContainerRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-            {/* Persistent plan display */}
-            {currentPlan && messages.length > 0 && (
-              <div className="mb-3">
-                <PlanView plan={currentPlan} />
-              </div>
-            )}
-            {messages.length === 0 && hasToken && (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-primary/20 bg-[linear-gradient(135deg,hsl(var(--primary)/0.2),hsl(var(--tv-blue)/0.15))]">
-                  <Bot size={22} className="text-primary/70" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">What can I help you with?</p>
-                </div>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {[
-                    'Create a simple RSI strategy',
-                    'Analyze BTCUSDT price trends with Python',
-                    'Search for best trading indicators',
-                  ].map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => void sendMessage(prompt)}
-                        className="rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {messages.filter((m) => m.role !== 'system').map((m) => (
-              <MessageBubble key={m.id} msg={m} />
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Input area */}
-          <div className="flex-shrink-0 border-t border-border/40 p-3">
-            <ModelSelector
-              menuRef={modelMenuRef}
-              open={modelMenuOpen}
-              selectedModel={selectedModel}
-              models={orModels}
-              loading={modelsLoading}
-              search={modelSearch}
-              onToggle={() => { setModelMenuOpen((v) => !v); void loadOrModels() }}
-              onSearchChange={setModelSearch}
-              onSelectModel={(modelId) => {
-                setSelectedModel(modelId)
-                setModelMenuOpen(false)
-                setModelSearch('')
-                api.updateAiSettings({ selected_model: modelId }).catch(() => {})
-              }}
-            />
-            <div className="flex items-end gap-2">
-              <Textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => { setInput(e.target.value); autoResizeTextarea() }}
-                onKeyDown={handleKeyDown}
-                placeholder={hasToken ? 'Ask anything… (Enter to send, Shift+Enter for newline)' : 'Configure API key first'}
-                disabled={!hasToken || loading}
-                rows={1}
-                className="min-h-[38px] flex-1 resize-none border-border/70 bg-[hsl(var(--surface-soft)/0.5)] disabled:opacity-50"
-              />
-              {loading ? (
-                <button
-                  type="button"
-                  onClick={handleStop}
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[hsl(var(--tv-red))/40] bg-[hsl(var(--tv-red))/10] text-[hsl(var(--tv-red))] hover:bg-[hsl(var(--tv-red))/20]"
-                >
-                  <Square size={14} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void sendMessage(input)}
-                  disabled={!input.trim() || !hasToken}
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground disabled:opacity-40"
-                >
-                  <Send size={15} />
-                </button>
-              )}
-            </div>
-          </div>
+          <ChatComposer
+            input={input}
+            hasToken={hasToken}
+            loading={loading}
+            textareaRef={textareaRef}
+            modelMenuRef={modelMenuRef}
+            modelMenuOpen={modelMenuOpen}
+            selectedModel={selectedModel}
+            models={models}
+            modelsLoading={modelsLoading}
+            modelSearch={modelSearch}
+            onToggleModelMenu={() => { setModelMenuOpen((value) => !value); void loadModels() }}
+            onModelSearchChange={setModelSearch}
+            onSelectModel={selectModel}
+            onInputChange={(value) => {
+              setInput(value)
+              autoResizeTextarea()
+            }}
+            onKeyDown={handleKeyDown}
+            onStop={handleStop}
+            onSend={() => void sendMessage(input)}
+          />
         </div>
       </div>
 

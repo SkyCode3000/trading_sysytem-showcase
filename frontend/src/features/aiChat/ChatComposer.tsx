@@ -1,0 +1,91 @@
+import type { KeyboardEvent, RefObject } from 'react'
+import { Send, Square } from 'lucide-react'
+import Textarea from '../../components/ui/Textarea'
+import { ModelSelector } from './ModelSelector'
+import type { OrModel } from './types'
+
+interface ChatComposerProps {
+  input: string
+  hasToken: boolean
+  loading: boolean
+  textareaRef: RefObject<HTMLTextAreaElement>
+  modelMenuRef: RefObject<HTMLDivElement>
+  modelMenuOpen: boolean
+  selectedModel: string
+  models: OrModel[]
+  modelsLoading: boolean
+  modelSearch: string
+  onToggleModelMenu: () => void
+  onModelSearchChange: (value: string) => void
+  onSelectModel: (modelId: string) => void
+  onInputChange: (value: string) => void
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+  onStop: () => void
+  onSend: () => void
+}
+
+export function ChatComposer({
+  input,
+  hasToken,
+  loading,
+  textareaRef,
+  modelMenuRef,
+  modelMenuOpen,
+  selectedModel,
+  models,
+  modelsLoading,
+  modelSearch,
+  onToggleModelMenu,
+  onModelSearchChange,
+  onSelectModel,
+  onInputChange,
+  onKeyDown,
+  onStop,
+  onSend,
+}: ChatComposerProps) {
+  return (
+    <div className="flex-shrink-0 border-t border-border/40 p-3">
+      <ModelSelector
+        menuRef={modelMenuRef}
+        open={modelMenuOpen}
+        selectedModel={selectedModel}
+        models={models}
+        loading={modelsLoading}
+        search={modelSearch}
+        onToggle={onToggleModelMenu}
+        onSearchChange={onModelSearchChange}
+        onSelectModel={onSelectModel}
+      />
+      <div className="flex items-end gap-2">
+        <Textarea
+          ref={textareaRef}
+          value={input}
+          onChange={(event) => onInputChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={hasToken ? 'Ask anything... (Enter to send, Shift+Enter for newline)' : 'Configure API key first'}
+          disabled={!hasToken || loading}
+          rows={1}
+          className="min-h-[38px] flex-1 resize-none border-border/70 bg-[hsl(var(--surface-soft)/0.5)] disabled:opacity-50"
+        />
+        {loading ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[hsl(var(--tv-red))/40] bg-[hsl(var(--tv-red))/10] text-[hsl(var(--tv-red))] hover:bg-[hsl(var(--tv-red))/20]"
+          >
+            <Square size={14} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onSend}
+            disabled={!input.trim() || !hasToken}
+            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,hsl(var(--primary)),hsl(var(--tv-blue)))] text-primary-foreground disabled:opacity-40"
+          >
+            <Send size={15} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

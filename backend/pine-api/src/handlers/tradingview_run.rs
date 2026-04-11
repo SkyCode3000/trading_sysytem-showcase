@@ -56,9 +56,13 @@ fn env_flag_enabled(name: &str) -> bool {
     )
 }
 
+mod artifacts;
 mod compare;
+mod snapshots;
 mod types;
+use artifacts::*;
 use compare::*;
+use snapshots::*;
 use types::{
     DebugDimensionCheck, FastCompareSummary, LocalCompareArtifacts, NormalizedComparePayload,
     NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions, TradingViewBarsCapture,
@@ -635,219 +639,6 @@ async fn run_tradingview_strategy_capture(
             }
         }
     }
-}
-
-async fn read_process_stream<T>(
-    state: AppState,
-    owner_id: Uuid,
-    session_id: String,
-    level: &'static str,
-    stream: T,
-) where
-    T: tokio::io::AsyncRead + Unpin,
-{
-    let mut lines = BufReader::new(stream).lines();
-    loop {
-        match lines.next_line().await {
-            Ok(Some(line)) => {
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                update_run_snapshot(&state, owner_id, &session_id, |snapshot| {
-                    append_run_log(snapshot, level, trimmed.to_string());
-                })
-                .await;
-            }
-            Ok(None) => break,
-            Err(error) => {
-                update_run_snapshot(&state, owner_id, &session_id, |snapshot| {
-                    append_run_log(
-                        snapshot,
-                        "error",
-                        format!("Failed to read runner output: {error}"),
-                    );
-                })
-                .await;
-                break;
-            }
-        }
-    }
-}
-
-fn assign_artifacts(
-    snapshot: &mut TradingViewRunSnapshot,
-    session_id: &str,
-    report_path: &Path,
-    bars_path: &Path,
-    logs_path: &Path,
-    trades_path: &Path,
-    screenshot_path: &Path,
-    local_report_path: &Path,
-    local_screenshot_path: &Path,
-) {
-    snapshot.report_path = path_if_exists(report_path);
-    snapshot.local_report_path = path_if_exists(local_report_path);
-    snapshot.bars_json_path = path_if_exists(bars_path);
-    snapshot.logs_csv_path = path_if_exists(logs_path);
-    snapshot.trades_xlsx_path = path_if_exists(trades_path);
-    snapshot.screenshot_path = path_if_exists(screenshot_path);
-    snapshot.golden_screenshot_path = snapshot.screenshot_path.clone();
-    snapshot.local_screenshot_path = path_if_exists(local_screenshot_path);
-
-    let mut artifacts = Vec::new();
-    if let Some(artifact) = build_artifact("report", "application/json", report_path, session_id) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact(
-        "local_report",
-        "application/json",
-        local_report_path,
-        session_id,
-    ) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact("bars", "application/json", bars_path, session_id) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact("logs", "text/csv", logs_path, session_id) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact(
-        "trades",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        trades_path,
-        session_id,
-    ) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact("screenshot", "image/png", screenshot_path, session_id) {
-        artifacts.push(artifact);
-    }
-    if let Some(artifact) = build_artifact(
-        "local_screenshot",
-        "image/png",
-        local_screenshot_path,
-        session_id,
-    ) {
-        artifacts.push(artifact);
-    }
-    snapshot.artifacts = artifacts;
-}
-
-fn build_artifact(
-    kind: &str,
-    content_type: &str,
-    path: &Path,
-    session_id: &str,
-) -> Option<TradingViewRunArtifact> {
-    let metadata = std::fs::metadata(path).ok()?;
-    Some(TradingViewRunArtifact {
-        kind: kind.to_string(),
-        file_name: path.file_name()?.to_string_lossy().to_string(),
-        path: path.display().to_string(),
-        download_url: format!("/v1/tradingview/run/artifacts/{kind}?session_id={session_id}"),
-        content_type: content_type.to_string(),
-        size_bytes: metadata.len(),
-    })
-}
-
-fn path_if_exists(path: &Path) -> Option<String> {
-    path.exists().then(|| path.display().to_string())
-}
-
-fn detect_pine_version(code: &str) -> PineVersion {
-    for raw_line in code.lines().take(8) {
-        let trimmed = raw_line
-            .trim_start_matches('\u{feff}')
-            .trim()
-            .to_ascii_lowercase();
-        let Some(rest) = trimmed.strip_prefix("//@version=") else {
-            continue;
-        };
-        let digits: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
-        return match digits.as_str() {
-            "2" => PineVersion::V2,
-            "3" => PineVersion::V3,
-            "4" => PineVersion::V4,
-            "5" => PineVersion::V5,
-            "6" => PineVersion::V6,
-            _ => PineVersion::V1,
-        };
-    }
-    PineVersion::V1
-}
-
-fn normalize_tv_timestamp_ms(value: i64) -> i64 {
-    if value.abs() < 1_000_000_000_000 {
-        value.saturating_mul(1000)
-    } else {
-        value
-    }
-}
-
-async fn load_captured_bars(path: &Path) -> Result<Vec<BarData>, String> {
-    let raw = tokio::fs::read_to_string(path)
-        .await
-        .map_err(|error| format!("Failed to read captured TradingView bars: {error}"))?;
-    let capture: TradingViewBarsCapture = serde_json::from_str(&raw)
-        .map_err(|error| format!("Failed to parse captured TradingView bars: {error}"))?;
-    let bars = capture
-        .bars
-        .into_iter()
-        .map(|bar| BarData {
-            time: normalize_tv_timestamp_ms(bar.time),
-            open: bar.o,
-            high: bar.h,
-            low: bar.l,
-            close: bar.c,
-            volume: bar.v.unwrap_or(0.0),
-        })
-        .collect::<Vec<_>>();
-    if bars.is_empty() {
-        return Err("Captured TradingView bars file is empty.".to_string());
-    }
-    Ok(bars)
-}
-
-fn read_png_dimensions(path: &Path) -> Result<(u32, u32), String> {
-    let bytes = std::fs::read(path).map_err(|error| {
-        format!(
-            "Failed to read screenshot dimensions from {}: {error}",
-            path.display()
-        )
-    })?;
-    if bytes.len() < 24 {
-        return Err(format!(
-            "Screenshot {} is too small to be a valid PNG.",
-            path.display()
-        ));
-    }
-    const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-    if &bytes[0..8] != PNG_SIGNATURE {
-        return Err(format!("Screenshot {} is not a PNG file.", path.display()));
-    }
-    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
-    if width == 0 || height == 0 {
-        return Err(format!(
-            "Screenshot {} has invalid dimensions.",
-            path.display()
-        ));
-    }
-    Ok((width, height))
-}
-
-async fn load_tv_screenshot_meta(path: &Path) -> Result<Option<TradingViewScreenshotMeta>, String> {
-    if !path.exists() {
-        return Ok(None);
-    }
-    let raw = tokio::fs::read_to_string(path)
-        .await
-        .map_err(|error| format!("Failed to read TradingView run report: {error}"))?;
-    let report: TradingViewRunReportCapture = serde_json::from_str(&raw)
-        .map_err(|error| format!("Failed to parse TradingView run report: {error}"))?;
-    Ok(report.screenshot_meta)
 }
 
 fn build_debug_check(
@@ -1441,43 +1232,6 @@ async fn capture_local_compare_artifacts(
         screenshot_path,
         debug_dimensions,
     })
-}
-
-async fn update_run_snapshot<F>(state: &AppState, owner_id: Uuid, session_id: &str, apply: F)
-where
-    F: FnOnce(&mut TradingViewRunSnapshot),
-{
-    if let Some(snapshot) = state
-        .tradingview_run()
-        .update(owner_id, session_id, apply)
-        .await
-    {
-        emit_run_snapshot(state, owner_id, snapshot);
-    }
-}
-
-async fn finish_run(
-    state: &AppState,
-    owner_id: Uuid,
-    session_id: &str,
-    final_status: &str,
-    message: Option<&str>,
-    error: Option<String>,
-) {
-    if let Some(snapshot) = state
-        .tradingview_run()
-        .finish(owner_id, session_id, final_status, message, error)
-        .await
-    {
-        emit_run_snapshot(state, owner_id, snapshot);
-    }
-}
-
-fn emit_run_snapshot(state: &AppState, owner_id: Uuid, snapshot: TradingViewRunSnapshot) {
-    state.emit_event(AppEvent::new(
-        owner_id,
-        AppEventPayload::TradingViewRunUpdate { snapshot },
-    ));
 }
 
 #[cfg(test)]

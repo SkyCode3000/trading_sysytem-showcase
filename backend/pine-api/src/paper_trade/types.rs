@@ -1,0 +1,325 @@
+use super::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperSide {
+    Buy,
+    Sell,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperOrderType {
+    Market,
+    Limit,
+    Stop,
+    StopLimit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperOrderStatus {
+    New,
+    PartiallyFilled,
+    Filled,
+    Canceled,
+    Rejected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperTimeInForce {
+    Gtc,
+    Ioc,
+    Fok,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperLiquidityRole {
+    Maker,
+    Taker,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperFeeTierSnapshot {
+    pub min_volume: f64,
+    pub maker_fee_bps: f64,
+    pub taker_fee_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperAccount {
+    pub id: String,
+    pub currency: String,
+    pub balance: f64,
+    pub equity: f64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperOrder {
+    pub id: String,
+    pub account_id: String,
+    pub symbol: String,
+    pub side: PaperSide,
+    pub order_type: PaperOrderType,
+    pub status: PaperOrderStatus,
+    pub time_in_force: PaperTimeInForce,
+    pub liquidity_role: PaperLiquidityRole,
+    pub qty: f64,
+    pub price: Option<f64>,
+    pub stop_price: Option<f64>,
+    pub maker_fee_bps: f64,
+    pub taker_fee_bps: f64,
+    pub slippage_bps: f64,
+    #[serde(skip)]
+    pub fee_locked: bool,
+    pub stop_triggered: bool,
+    pub filled_qty: f64,
+    pub avg_fill_price: Option<f64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperPosition {
+    pub account_id: String,
+    pub symbol: String,
+    pub qty: f64,
+    pub avg_price: f64,
+    pub realized_pnl: f64,
+    pub unrealized_pnl: f64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperFill {
+    pub order_id: String,
+    pub account_id: String,
+    pub symbol: String,
+    pub qty: f64,
+    pub price: f64,
+    pub commission: f64,
+    pub timestamp: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperAccountMetrics {
+    pub account_id: String,
+    pub volume_30d: f64,
+    pub maker_volume_30d: f64,
+    pub taker_volume_30d: f64,
+    pub fees_paid_30d: f64,
+    pub trades_30d: u64,
+    pub total_volume: f64,
+    pub total_fees: f64,
+    pub total_trades: u64,
+    pub realized_pnl: f64,
+    pub unrealized_pnl: f64,
+    pub net_pnl: f64,
+    pub fee_tier: PaperFeeTierSnapshot,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperOrderRequest {
+    #[serde(default)]
+    pub account_id: String,
+    pub symbol: String,
+    pub side: PaperSide,
+    pub order_type: PaperOrderType,
+    pub time_in_force: PaperTimeInForce,
+    pub qty: f64,
+    pub price: Option<f64>,
+    pub stop_price: Option<f64>,
+    pub fee_bps: Option<f64>,
+    pub maker_fee_bps: Option<f64>,
+    pub taker_fee_bps: Option<f64>,
+    pub slippage_bps: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SymbolRules {
+    pub mintick: Option<f64>,
+    pub min_qty: Option<f64>,
+    pub max_qty: Option<f64>,
+    pub qty_step: Option<f64>,
+    pub min_notional: Option<f64>,
+}
+
+impl SymbolRules {
+    pub(super) fn validate_price(&self, value: f64) -> bool {
+        if !value.is_finite() || value <= 0.0 {
+            return false;
+        }
+        if let Some(step) = self.mintick {
+            return is_multiple_of_step(value, step);
+        }
+        true
+    }
+
+    pub(super) fn validate_qty(&self, value: f64) -> bool {
+        if !value.is_finite() || value <= 0.0 {
+            return false;
+        }
+        if let Some(step) = self.qty_step {
+            if !is_multiple_of_step(value, step) {
+                return false;
+            }
+        }
+        if let Some(min_qty) = self.min_qty {
+            if value + 1e-12 < min_qty {
+                return false;
+            }
+        }
+        if let Some(max_qty) = self.max_qty {
+            if value - 1e-12 > max_qty {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub(super) fn quantize_fill_qty(&self, value: f64) -> f64 {
+        if let Some(step) = self.qty_step {
+            return round_to_step(value, step, StepRounding::Floor);
+        }
+        value
+    }
+
+    pub(super) fn meets_min_notional(&self, notional: f64) -> bool {
+        if let Some(min_notional) = self.min_notional {
+            return notional + 1e-12 >= min_notional;
+        }
+        true
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct RollingMetricEntry {
+    pub(super) timestamp: i64,
+    pub(super) notional: f64,
+    pub(super) fee: f64,
+    pub(super) role: PaperLiquidityRole,
+}
+
+#[derive(Debug, Default, Clone)]
+pub(super) struct RollingMetrics {
+    pub(super) entries: VecDeque<RollingMetricEntry>,
+    pub(super) volume_30d: f64,
+    pub(super) maker_volume_30d: f64,
+    pub(super) taker_volume_30d: f64,
+    pub(super) fees_30d: f64,
+    pub(super) trades_30d: u64,
+    pub(super) total_volume: f64,
+    pub(super) total_fees: f64,
+    pub(super) total_trades: u64,
+}
+
+impl RollingMetrics {
+    pub(super) fn record(&mut self, entry: RollingMetricEntry, window_ms: i64) {
+        self.total_volume += entry.notional;
+        self.total_fees += entry.fee;
+        self.total_trades = self.total_trades.saturating_add(1);
+        self.volume_30d += entry.notional;
+        self.fees_30d += entry.fee;
+        self.trades_30d = self.trades_30d.saturating_add(1);
+        match entry.role {
+            PaperLiquidityRole::Maker => self.maker_volume_30d += entry.notional,
+            PaperLiquidityRole::Taker => self.taker_volume_30d += entry.notional,
+        }
+        self.entries.push_back(entry);
+        if window_ms > 0 {
+            let now = self.entries.back().map(|item| item.timestamp).unwrap_or(0);
+            self.prune(now, window_ms);
+        }
+    }
+
+    pub(super) fn prune(&mut self, now: i64, window_ms: i64) {
+        if window_ms <= 0 {
+            return;
+        }
+        while let Some(entry) = self.entries.front() {
+            if now.saturating_sub(entry.timestamp) <= window_ms {
+                break;
+            }
+            let entry = self.entries.pop_front().unwrap();
+            self.volume_30d -= entry.notional;
+            self.fees_30d -= entry.fee;
+            self.trades_30d = self.trades_30d.saturating_sub(1);
+            match entry.role {
+                PaperLiquidityRole::Maker => self.maker_volume_30d -= entry.notional,
+                PaperLiquidityRole::Taker => self.taker_volume_30d -= entry.notional,
+            }
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct PaperTradeState {
+    pub(super) accounts: HashMap<String, PaperAccount>,
+    pub(super) orders: HashMap<String, PaperOrder>,
+    pub(super) positions: HashMap<String, PaperPosition>,
+    pub(super) fills: Vec<PaperFill>,
+    pub(super) last_prices: HashMap<String, f64>,
+    pub(super) symbol_rules: HashMap<String, SymbolRules>,
+    pub(super) account_metrics: HashMap<String, RollingMetrics>,
+    pub(super) next_order_id: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct PaperTradeConfig {
+    pub maker_fee_bps: f64,
+    pub taker_fee_bps: f64,
+    pub slippage_bps: f64,
+    pub allow_short: bool,
+    pub fee_tiers: Vec<PaperFeeTier>,
+    pub fee_tier_window_ms: i64,
+}
+
+impl Default for PaperTradeConfig {
+    fn default() -> Self {
+        Self {
+            maker_fee_bps: 10.0,
+            taker_fee_bps: 10.0,
+            slippage_bps: 0.0,
+            allow_short: true,
+            fee_tiers: Vec::new(),
+            fee_tier_window_ms: 30 * 24 * 60 * 60 * 1000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperTradeSnapshot {
+    pub accounts: Vec<PaperAccount>,
+    pub orders: Vec<PaperOrder>,
+    pub positions: Vec<PaperPosition>,
+    pub fills: Vec<PaperFill>,
+    pub metrics: Option<PaperAccountMetrics>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketBar {
+    pub time: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    pub volume: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketTick {
+    pub time: i64,
+    pub price: f64,
+    pub volume: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketUpdate {
+    pub fills: Vec<PaperFill>,
+    pub orders: Vec<PaperOrder>,
+    pub positions: Vec<PaperPosition>,
+    pub accounts: Vec<PaperAccount>,
+}
