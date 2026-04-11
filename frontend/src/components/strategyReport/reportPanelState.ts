@@ -50,7 +50,7 @@ export const buildBacktestRunStatusText = ({
     typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
   return {
     label: `Running backtest on ${scopeLabel}`,
-    meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` • ${barsLabel}` : ''}`,
+    meta: `${elapsedSec.toFixed(1)}s${barsLabel ? ` | ${barsLabel}` : ''}`,
   }
 }
 
@@ -66,7 +66,7 @@ export const buildReportRunStatusText = (
     return {
       tone: 'running',
       label: 'Recalculating report',
-      meta: `${reportRunState.label ?? 'Selected range'} • ${elapsedSec.toFixed(1)}s`,
+      meta: `${reportRunState.label ?? 'Selected range'} | ${elapsedSec.toFixed(1)}s`,
     }
   }
   if (reportRunState.status === 'error' && reportRunState.error) {

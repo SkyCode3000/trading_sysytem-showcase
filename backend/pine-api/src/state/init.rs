@@ -1,0 +1,179 @@
+use super::*;
+
+impl AppState {
+    /// Create new app state
+    pub async fn new(config: &AppConfig) -> anyhow::Result<Self> {
+        Self::new_with_options(config, AppStateInitOptions::default()).await
+    }
+
+    pub async fn new_with_options(
+        config: &AppConfig,
+        options: AppStateInitOptions,
+    ) -> anyhow::Result<Self> {
+        // Create data directory if it doesn't exist
+        let data_dir = server_data_dir();
+        std::fs::create_dir_all(&data_dir).ok();
+        let _db_path = data_dir.join("strategies.db");
+
+        let db = Database::connect(&config.database).await?;
+        let pool = db.pool().clone();
+        let strategy_repo = StrategyRepository::new(pool.clone());
+        let strategy_engine_status_repo = StrategyEngineStatusRepository::new(pool.clone());
+        let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
+        let strategy_source_comment_repo = StrategySourceCommentRepository::new(pool.clone());
+        let tradingview_collector_repo = TradingViewCollectorRepository::new(pool.clone());
+        let tradingview_ignored_attempt_repo =
+            TradingViewIgnoredAttemptRepository::new(pool.clone());
+        let optimizer_grid_preset_repo = OptimizerGridPresetRepository::new(pool.clone());
+        let optimizer_schedule_repo = OptimizerScheduleRepository::new(pool.clone());
+        let optimizer_repo = OptimizerRepository::new(pool.clone());
+        let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
+        let user_repo = UserRepository::new(pool.clone());
+        let session_repo = SessionRepository::new(pool.clone());
+        let auth = AuthService::new(&config.auth);
+        let passwords = PasswordService::default();
+        let cache = Arc::new(CacheStore::new(&config.redis, &config.cache).await);
+        let data_provider = DataProvider::with_config(
+            &config.data,
+            cache.clone(),
+            config.cache.clone(),
+            Some(pool.clone()),
+        );
+        let db_for_partition = db.clone();
+        let partition_config = config.partition.clone();
+
+        let fee_window_ms = config
+            .paper_trade
+            .fee_tier_window_days
+            .saturating_mul(24 * 60 * 60 * 1000);
+        let paper_trade_config = PaperTradeConfig {
+            maker_fee_bps: config.paper_trade.maker_fee_bps,
+            taker_fee_bps: config.paper_trade.taker_fee_bps,
+            slippage_bps: config.paper_trade.slippage_bps,
+            allow_short: config.paper_trade.allow_short,
+            fee_tiers: config.paper_trade.fee_tiers.clone(),
+            fee_tier_window_ms: fee_window_ms as i64,
+        };
+
+        let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
+        let (event_tx, _event_rx) = broadcast::channel(256);
+        let system_monitor = SystemMonitorService::new(Some(250), Some(240));
+        let notification_service = NotificationService::new(config.telegram.clone());
+
+        match optimizer_repo.mark_interrupted_runs_after_restart().await {
+            Ok(count) if count > 0 => {
+                warn!(
+                    "Marked {} interrupted optimizer run(s) as failed after backend restart",
+                    count
+                );
+            }
+            Ok(_) => {}
+            Err(err) => {
+                warn!(
+                    "Failed to reconcile interrupted optimizer runs after backend restart: {}",
+                    err
+                );
+            }
+        }
+
+        let state = Self {
+            inner: Arc::new(AppStateInner {
+                ir_cache: RwLock::new(HashMap::new()),
+                compile_perf_cache: RwLock::new(HashMap::new()),
+                realtime_sessions: RwLock::new(HashMap::new()),
+                market_tick_streams: RwLock::new(HashMap::new()),
+                market_tick_cache: RwLock::new(HashMap::new()),
+                data_provider,
+                cache: cache.clone(),
+                cache_config: config.cache.clone(),
+                auth,
+                passwords,
+                user_repo,
+                session_repo,
+                db,
+                strategy_repo,
+                strategy_engine_status_repo,
+                strategy_source_metadata_repo,
+                strategy_source_comment_repo,
+                tradingview_collector_repo,
+                tradingview_ignored_attempt_repo,
+                optimizer_grid_preset_repo,
+                optimizer_schedule_repo,
+                compiled_ir_repo,
+                bot_manager: BotManager::default(),
+                paper_trade: PaperTradeService::with_config(paper_trade_config),
+                compiler_config: config.compiler.clone(),
+                realtime_config: config.realtime.clone(),
+                oauth_config: config.oauth.clone(),
+                optimizer_queue,
+                event_tx,
+                notification_service,
+                compile_jobs: StrategyCompileJobs::new(),
+                system_monitor,
+                tradingview_collector: TradingViewCollectorManager::new(),
+                tradingview_collector_service: TradingViewCollectorServiceManager::new(config),
+                tradingview_run: TradingViewRunManager::new(),
+            }),
+        };
+
+        if options.start_optimizer_queue {
+            state.optimizer_queue().start(state.clone(), optimizer_rx);
+        } else {
+            drop(optimizer_rx);
+        }
+        if options.start_optimizer_scheduler {
+            start_optimizer_scheduler_loop(state.clone());
+        }
+
+        if options.start_cache_cleanup && config.cache.cleanup_interval_secs > 0 {
+            let cache = cache.clone();
+            let interval_secs = config.cache.cleanup_interval_secs;
+            tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    cache.cleanup().await;
+                }
+            });
+        }
+
+        if options.start_exchange_refresh && config.cache.exchange_info_ttl_secs > 0 {
+            let data_provider = state.inner.data_provider.clone();
+            let interval_secs = config.cache.exchange_info_ttl_secs;
+            tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    let _ = data_provider.get_symbols().await;
+                }
+            });
+        }
+
+        if options.start_partition_maintenance && partition_config.maintenance_interval_secs > 0 {
+            let interval_secs = partition_config.maintenance_interval_secs;
+            let db = db_for_partition.clone();
+            let config = partition_config.clone();
+            tokio::spawn(async move {
+                if let Err(err) = db.run_partition_maintenance(&config).await {
+                    warn!("Partition maintenance failed: {}", err);
+                }
+                let mut interval = tokio::time::interval(Duration::from_secs(interval_secs));
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    interval.tick().await;
+                    if let Err(err) = db.run_partition_maintenance(&config).await {
+                        warn!("Partition maintenance failed: {}", err);
+                    }
+                }
+            });
+        }
+
+        if options.warm_runtime_engine {
+            warm_runtime_engine(&state).await;
+        }
+
+        Ok(state)
+    }
+}

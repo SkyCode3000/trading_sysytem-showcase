@@ -18,8 +18,6 @@ import {
   SectionTable,
 } from './strategyReport/reportFormatting'
 import {
-  formatSignedNumber,
-  formatSignedPercent,
   metricTone,
   toneClassName,
 } from './strategyReport/reportShared'
@@ -50,11 +48,18 @@ import {
   parseDateInputRange,
 } from './strategyReport/reportPanelRange'
 import {
+  METRICS_TABS,
+  activeTabButtonClass,
+  inactiveTabButtonClass,
+} from './strategyReport/reportPanelConfig'
+import { buildFocusedTradeChartRange } from './strategyReport/reportPanelFocus'
+import {
   EMPTY_REPORT_RUN_STATE,
   buildBacktestRunStatusText,
   buildReportRunStatusText,
   type ReportRunState,
 } from './strategyReport/reportPanelState'
+import { buildStrategyReportSummaryCards } from './strategyReport/reportPanelSummary'
 
 const initialStrategyReportSettings = readUserSettings().strategyReport
 
@@ -220,10 +225,6 @@ export default function StrategyReportPanel() {
     () => buildReportRunStatusText(reportRunState, now),
     [now, reportRunState]
   )
-  const profitableTradesSecondary =
-    report.summary.winRate === null
-      ? null
-      : `${report.summary.winningTrades}/${report.summary.totalTrades}`
   const runReportBacktestForSelection = useCallback(
     async (nextRangeKey: ReportRangeKey, nextCustomRange?: { from: number; to: number } | null) => {
       if (!bars.length || !result) {
@@ -377,34 +378,9 @@ export default function StrategyReportPanel() {
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
-      if (!bars.length) return
-      const anchorIndex = entryIndex ?? exitIndex
-      if (anchorIndex === null) return
-      const start = entryIndex !== null && exitIndex !== null ? Math.min(entryIndex, exitIndex) : anchorIndex
-      const end = entryIndex !== null && exitIndex !== null ? Math.max(entryIndex, exitIndex) : anchorIndex
-      const padding = Math.max(8, Math.round((end - start) * 0.2))
-      const fromIndex = Math.max(0, start - padding)
-      const toIndex = Math.min(bars.length - 1, end + padding)
-
-      let minLow = Infinity
-      let maxHigh = -Infinity
-      for (let index = fromIndex; index <= toIndex; index += 1) {
-        const bar = bars[index]
-        if (bar.low < minLow) minLow = bar.low
-        if (bar.high > maxHigh) maxHigh = bar.high
-      }
-
-      const pad = Number.isFinite(minLow) && Number.isFinite(maxHigh) ? (maxHigh - minLow) * 0.08 : 0
-      setChartViewRange({
-        from: bars[fromIndex].time,
-        to: bars[toIndex].time,
-        fromIndex,
-        toIndex,
-        priceRange:
-          Number.isFinite(minLow) && Number.isFinite(maxHigh) && minLow !== maxHigh
-            ? { min: minLow - pad, max: maxHigh + pad }
-            : undefined,
-      })
+      const focusRange = buildFocusedTradeChartRange(bars, entryIndex, exitIndex)
+      if (!focusRange) return
+      setChartViewRange(focusRange)
       setRangeKey('chart')
     },
     [bars, setChartViewRange]
@@ -419,54 +395,7 @@ export default function StrategyReportPanel() {
   const runupRows = useMemo(() => buildRunupRows(report), [report])
   const drawdownRows = useMemo(() => buildDrawdownRows(report), [report])
 
-  const summaryCards = useMemo(
-    () => [
-      {
-        label: 'Total P&L',
-        value: `${formatSignedNumber(report.summary.netProfit)} ${report.currency}`,
-        secondary: formatSignedPercent(report.summary.netProfitPercent),
-        tone: metricTone(report.summary.netProfit),
-      },
-      {
-        label: 'Max equity drawdown',
-        value: `${report.summary.maxDrawdown.toFixed(2)} ${report.currency}`,
-        secondary: formatSignedPercent(-report.summary.maxDrawdownPercent),
-        tone: 'loss' as const,
-      },
-      {
-        label: 'Total trades',
-        value: report.summary.totalTrades.toLocaleString('en-US'),
-        secondary: report.summary.openTradesCount > 0 ? `${report.summary.openTradesCount} open` : null,
-        tone: 'default' as const,
-      },
-      {
-        label: 'Profitable trades',
-        value: report.summary.winRate === null ? '--' : `${report.summary.winRate.toFixed(2)}%`,
-        secondary: profitableTradesSecondary,
-        tone: 'default' as const,
-      },
-      {
-        label: 'Profit factor',
-        value: report.summary.profitFactor === null ? '--' : report.summary.profitFactor.toFixed(3),
-        secondary:
-          report.summary.buyHoldPercent === 0 ? null : `vs buy & hold ${formatSignedPercent(report.summary.buyHoldPercent)}`,
-        tone: 'default' as const,
-      },
-    ],
-    [profitableTradesSecondary, report]
-  )
-
-  const activeTabButtonClass =
-    'border-border/80 bg-[hsl(var(--surface-soft)/0.76)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]'
-  const inactiveTabButtonClass =
-    'border-transparent text-muted-foreground hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground'
-  const metricsTabs: Array<{ key: StrategyReportMetricsTab; label: string }> = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'performance', label: 'Performance' },
-    { key: 'tradesAnalysis', label: 'Trades analysis' },
-    { key: 'capital', label: 'Capital efficiency' },
-    { key: 'runups', label: 'Run-ups' },
-  ]
+  const summaryCards = useMemo(() => buildStrategyReportSummaryCards(report), [report])
 
   return (
     <div className="flex h-full flex-col bg-transparent">
@@ -657,7 +586,7 @@ export default function StrategyReportPanel() {
           {subTab === 'metrics' ? (
             <>
               <div className="mx-1 h-4 w-px shrink-0 bg-border/80" />
-              {metricsTabs.map((tab) => (
+              {METRICS_TABS.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"

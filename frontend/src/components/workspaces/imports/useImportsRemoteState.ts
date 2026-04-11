@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import {
-  API_BASE_URL,
   api,
   type StrategyCompileStatus,
   type TradingViewCollectorServiceSnapshot,
@@ -16,8 +15,6 @@ import {
   collectorBadge,
   collectorServiceBadge,
   deriveCollectorServiceStatus,
-  formatDateTime,
-  formatShortStatus,
   isActiveCompileStatus,
   isCollectorActive,
   isCollectorConnectivityError,
@@ -31,6 +28,17 @@ import {
   type CollectorServiceStatus,
   type CollectorSortMode,
 } from './utils'
+import {
+  buildCollectorServiceControlSummary,
+  buildCollectorServiceSummary,
+  buildCollectorStartConfig,
+  buildDebugCaptureSummary,
+  buildDebugGoldenSummary,
+  buildDebugRunSummary,
+  buildRunArtifactView,
+  getErrorStatus,
+  normalizeImportsCursorMs,
+} from './remoteStateHelpers'
 
 type UseImportsRemoteStateArgs = {
   collectorScope: CollectorScope
@@ -130,18 +138,9 @@ export function useImportsRemoteState({
     [markCollectorServiceDisconnected],
   )
 
-  const getErrorStatus = useCallback((error: unknown): number | null => {
-    if (!error || typeof error !== 'object') return null
-    const maybeStatus = (error as { status?: unknown }).status
-    if (typeof maybeStatus === 'number') return maybeStatus
-    const maybeResponseStatus = (error as { response?: { status?: unknown } }).response?.status
-    return typeof maybeResponseStatus === 'number' ? maybeResponseStatus : null
-  }, [])
-
   const applyImportsResponse = useCallback((items: TradingViewImportedStrategy[], cursorMs?: number) => {
     setImports(items)
-    const nextCursorMs =
-      typeof cursorMs === 'number' && Number.isFinite(cursorMs) ? cursorMs : null
+    const nextCursorMs = normalizeImportsCursorMs(cursorMs)
     setImportsCursorMs(nextCursorMs)
     setImportsUpdatesSupported(nextCursorMs !== null)
   }, [])
@@ -220,10 +219,7 @@ export function useImportsRemoteState({
               )
             }
             setImportsCursorMs(
-              typeof importsResponse.cursor_ms === 'number' &&
-                Number.isFinite(importsResponse.cursor_ms)
-                ? importsResponse.cursor_ms
-                : importsCursorMs,
+              normalizeImportsCursorMs(importsResponse.cursor_ms) ?? importsCursorMs,
             )
           } catch (error) {
             const status = getErrorStatus(error)
@@ -257,7 +253,6 @@ export function useImportsRemoteState({
     },
     [
       ensureCollectorServiceOnline,
-      getErrorStatus,
       importsCursorMs,
       importsUpdatesSupported,
       markCollectorServiceConnected,
@@ -549,22 +544,14 @@ export function useImportsRemoteState({
     try {
       const collectorOnline = await ensureCollectorServiceOnline()
       if (!collectorOnline) return
-      const pages = Math.max(1, Math.min(50, Number.parseInt(pagesPerFeed, 10) || 10))
-      const response = await api.tradingviewStartCollector({
-        include_all_results:
-          collectorScope === 'everything' || collectorScope === 'all-results',
-        include_strategies:
-          collectorScope === 'everything' || collectorScope === 'strategies',
-        include_indicators:
-          collectorScope === 'everything' || collectorScope === 'indicators',
-        include_libraries:
-          collectorScope === 'everything' || collectorScope === 'libraries',
-        include_recent_sort: collectorSortMode !== 'default',
-        include_default_sort: collectorSortMode !== 'recent',
-        queue_compile_after_import: false,
-        pages_per_feed: pages,
-        continuous: collectorRunMode === 'continuous',
-      })
+      const response = await api.tradingviewStartCollector(
+        buildCollectorStartConfig({
+          collectorScope,
+          collectorSortMode,
+          collectorRunMode,
+          pagesPerFeed,
+        }),
+      )
       setCollectorSnapshot(response.snapshot)
       markCollectorServiceConnected()
       void refreshCorpus({ silent: true })
@@ -658,63 +645,28 @@ export function useImportsRemoteState({
   const collectorLogs = collectorSnapshot?.recent_logs ?? []
   const collectorCurrentAction =
     collectorSnapshot?.current_item_name || collectorSnapshot?.last_error || 'Collection is idle.'
-  const collectorServiceSummary = collectorServicePinging
-    ? 'Checking collector daemon...'
-    : collectorServiceStatus === 'connected'
-      ? `daemon online | last ping ${formatDateTime(collectorServiceCheckedAt)}`
-      : collectorServiceStatus === 'disconnected'
-        ? `daemon offline | last ping ${formatDateTime(collectorServiceCheckedAt)}`
-        : 'daemon status unknown'
-  const collectorServiceControlSummary = collectorServiceSnapshot
-    ? collectorServiceSnapshot.launched_by_app
-      ? `launched from main app | pid ${collectorServiceSnapshot.pid ?? 'n/a'}`
-      : collectorServiceSnapshot.reachable
-        ? 'running outside main app'
-        : 'not running'
-    : 'n/a'
+  const collectorServiceSummary = buildCollectorServiceSummary({
+    pinging: collectorServicePinging,
+    status: collectorServiceStatus,
+    checkedAt: collectorServiceCheckedAt,
+  })
+  const collectorServiceControlSummary =
+    buildCollectorServiceControlSummary(collectorServiceSnapshot)
   const tradingViewRunBadgeState = tradingViewRunBadge(runSnapshot)
   const tradingViewRunLogs = runSnapshot?.recent_logs ?? []
   const tradingViewRunCurrentAction =
     runSnapshot?.strategy_name || runSnapshot?.last_error || 'Original TradingView run is idle.'
-  const tradingViewGoldenScreenshotUrl = useMemo(() => {
-    const artifact = runSnapshot?.artifacts.find(
-      (item) => item.kind === 'screenshot' || item.kind === 'golden_screenshot',
-    )
-    if (!artifact) return null
-    const url = new URL(artifact.download_url, API_BASE_URL)
-    if (runSnapshot?.updated_at) {
-      url.searchParams.set('t', String(runSnapshot.updated_at))
-    }
-    return url.toString()
-  }, [runSnapshot])
-  const tradingViewGoldenScreenshotName = useMemo(() => {
-    const artifact = runSnapshot?.artifacts.find(
-      (item) => item.kind === 'screenshot' || item.kind === 'golden_screenshot',
-    )
-    return artifact?.file_name ?? null
-  }, [runSnapshot])
-  const tradingViewLocalScreenshotUrl = useMemo(() => {
-    const artifact = runSnapshot?.artifacts.find((item) => item.kind === 'local_screenshot')
-    if (!artifact) return null
-    const url = new URL(artifact.download_url, API_BASE_URL)
-    if (runSnapshot?.updated_at) {
-      url.searchParams.set('t', String(runSnapshot.updated_at))
-    }
-    return url.toString()
-  }, [runSnapshot])
-  const tradingViewLocalScreenshotName = useMemo(() => {
-    const artifact = runSnapshot?.artifacts.find((item) => item.kind === 'local_screenshot')
-    return artifact?.file_name ?? null
-  }, [runSnapshot])
-  const debugRunSummary = runSnapshot?.strategy_name
-    ? `${runSnapshot.strategy_name} | ${formatShortStatus(runSnapshot.status)}`
-    : 'No active compare run'
-  const debugCaptureSummary = runSnapshot
-    ? `Golden ${runSnapshot.golden_screenshot_path ? 'ready' : 'pending'} | Local ${runSnapshot.local_screenshot_path ? 'ready' : 'pending'}`
-    : 'No screenshot yet'
-  const debugGoldenSummary = runSnapshot
-    ? `TV report ${runSnapshot.report_path ? 'ready' : 'pending'} | Local report ${runSnapshot.local_report_path ? 'ready' : 'pending'}`
-    : 'No golden comparison yet'
+  const tradingViewGoldenScreenshot = useMemo(
+    () => buildRunArtifactView(runSnapshot, ['screenshot', 'golden_screenshot']),
+    [runSnapshot],
+  )
+  const tradingViewLocalScreenshot = useMemo(
+    () => buildRunArtifactView(runSnapshot, ['local_screenshot']),
+    [runSnapshot],
+  )
+  const debugRunSummary = buildDebugRunSummary(runSnapshot)
+  const debugCaptureSummary = buildDebugCaptureSummary(runSnapshot)
+  const debugGoldenSummary = buildDebugGoldenSummary(runSnapshot)
 
   return {
     imports,
@@ -747,10 +699,10 @@ export function useImportsRemoteState({
     tradingViewRunBadgeState,
     tradingViewRunLogs,
     tradingViewRunCurrentAction,
-    tradingViewGoldenScreenshotUrl,
-    tradingViewGoldenScreenshotName,
-    tradingViewLocalScreenshotUrl,
-    tradingViewLocalScreenshotName,
+    tradingViewGoldenScreenshotUrl: tradingViewGoldenScreenshot.url,
+    tradingViewGoldenScreenshotName: tradingViewGoldenScreenshot.name,
+    tradingViewLocalScreenshotUrl: tradingViewLocalScreenshot.url,
+    tradingViewLocalScreenshotName: tradingViewLocalScreenshot.name,
     debugRunSummary,
     debugCaptureSummary,
     debugGoldenSummary,

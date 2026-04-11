@@ -1,0 +1,208 @@
+use super::*;
+
+impl AppState {
+    /// Get data provider
+    pub fn data_provider(&self) -> &DataProvider {
+        &self.inner.data_provider
+    }
+
+    /// Cache store
+    pub fn cache(&self) -> &CacheStore {
+        &self.inner.cache
+    }
+
+    /// Cache configuration
+    pub fn cache_config(&self) -> &CacheConfig {
+        &self.inner.cache_config
+    }
+
+    /// Get database
+    pub fn db(&self) -> &Database {
+        &self.inner.db
+    }
+
+    /// Auth service
+    pub fn auth(&self) -> &AuthService {
+        &self.inner.auth
+    }
+
+    /// Password hashing service
+    pub fn passwords(&self) -> &PasswordService {
+        &self.inner.passwords
+    }
+
+    /// User repository
+    pub fn user_repo(&self) -> &UserRepository {
+        &self.inner.user_repo
+    }
+
+    /// Session repository
+    pub fn session_repo(&self) -> &SessionRepository {
+        &self.inner.session_repo
+    }
+
+    /// Get strategy repository
+    pub fn strategy_repo(&self) -> &StrategyRepository {
+        &self.inner.strategy_repo
+    }
+
+    /// Get imported strategy source metadata repository
+    pub fn strategy_source_metadata_repo(&self) -> &StrategySourceMetadataRepository {
+        &self.inner.strategy_source_metadata_repo
+    }
+
+    /// Get generic strategy engine status repository
+    pub fn strategy_engine_status_repo(&self) -> &StrategyEngineStatusRepository {
+        &self.inner.strategy_engine_status_repo
+    }
+
+    /// Get imported strategy source comment repository
+    pub fn strategy_source_comment_repo(&self) -> &StrategySourceCommentRepository {
+        &self.inner.strategy_source_comment_repo
+    }
+
+    /// Persistent TradingView collector state repository
+    pub fn tradingview_collector_repo(&self) -> &TradingViewCollectorRepository {
+        &self.inner.tradingview_collector_repo
+    }
+
+    pub fn tradingview_ignored_attempt_repo(&self) -> &TradingViewIgnoredAttemptRepository {
+        &self.inner.tradingview_ignored_attempt_repo
+    }
+
+    /// Optimizer preset repository
+    pub fn optimizer_grid_preset_repo(&self) -> &OptimizerGridPresetRepository {
+        &self.inner.optimizer_grid_preset_repo
+    }
+
+    /// Optimizer schedule repository
+    pub fn optimizer_schedule_repo(&self) -> &OptimizerScheduleRepository {
+        &self.inner.optimizer_schedule_repo
+    }
+
+    /// Compiled IR repository
+    pub fn compiled_ir_repo(&self) -> &CompiledIrRepository {
+        &self.inner.compiled_ir_repo
+    }
+
+    /// Bot manager
+    pub fn bot_manager(&self) -> &BotManager {
+        &self.inner.bot_manager
+    }
+
+    /// Get paper trading service
+    pub fn paper_trade(&self) -> &PaperTradeService {
+        &self.inner.paper_trade
+    }
+
+    pub async fn resolve_account_currency(&self, account_id: &str, symbol: &str) -> String {
+        if let Some(account) = self.paper_trade().get_account(account_id).await {
+            let currency = account.currency.trim();
+            if !currency.is_empty() {
+                return currency.to_string();
+            }
+        }
+
+        if let Ok(meta) = self.data_provider().get_symbol_metadata(symbol).await {
+            if let Some(currency) = meta.currency.as_deref().map(str::trim) {
+                if !currency.is_empty() {
+                    return currency.to_string();
+                }
+            }
+        }
+
+        StrategySettings::default().currency
+    }
+
+    /// Get compiler configuration
+    pub fn compiler_config(&self) -> &ApiCompilerConfig {
+        &self.inner.compiler_config
+    }
+
+    /// Get realtime configuration
+    pub fn realtime_config(&self) -> &RealtimeConfig {
+        &self.inner.realtime_config
+    }
+
+    /// OAuth configuration
+    pub fn oauth_config(&self) -> &OAuthConfig {
+        &self.inner.oauth_config
+    }
+
+    /// Optimizer queue
+    pub fn optimizer_queue(&self) -> &OptimizerQueue {
+        &self.inner.optimizer_queue
+    }
+
+    /// App events broadcaster
+    pub fn events(&self) -> broadcast::Sender<AppEvent> {
+        self.inner.event_tx.clone()
+    }
+
+    /// Notification service
+    pub fn notification_service(&self) -> &NotificationService {
+        &self.inner.notification_service
+    }
+
+    /// Strategy compile jobs
+    pub fn compile_jobs(&self) -> &StrategyCompileJobs {
+        &self.inner.compile_jobs
+    }
+
+    /// Shared live system monitor service
+    pub fn system_monitor(&self) -> &SystemMonitorService {
+        &self.inner.system_monitor
+    }
+
+    /// TradingView background collector state manager
+    pub fn tradingview_collector(&self) -> &TradingViewCollectorManager {
+        &self.inner.tradingview_collector
+    }
+
+    pub fn tradingview_collector_service(&self) -> &TradingViewCollectorServiceManager {
+        &self.inner.tradingview_collector_service
+    }
+
+    /// TradingView original-run state manager
+    pub fn tradingview_run(&self) -> &TradingViewRunManager {
+        &self.inner.tradingview_run
+    }
+
+    /// Emit app event
+    pub fn emit_event(&self, event: AppEvent) {
+        let clone = event.clone();
+        let _ = self.inner.event_tx.send(event);
+        self.inner
+            .notification_service
+            .handle_app_event(self.clone(), clone);
+    }
+
+    /// Cleanup expired realtime sessions
+    pub async fn cleanup_realtime_sessions(&self) {
+        let Some(ttl) = self.inner.realtime_config.session_ttl_secs else {
+            return;
+        };
+        let now = Instant::now();
+        let mut sessions = self.inner.realtime_sessions.write().await;
+        let mut expired = Vec::new();
+        sessions.retain(|_, session| {
+            if now.duration_since(session.last_activity).as_secs() <= ttl {
+                true
+            } else {
+                expired.push(session.symbol.clone());
+                false
+            }
+        });
+        drop(sessions);
+        for symbol in expired {
+            self.unsubscribe_market_ticks(&symbol).await;
+        }
+    }
+
+    /// Check if state is ready (for readiness probe)
+    pub async fn is_ready(&self) -> bool {
+        // Try to acquire read lock on cache
+        let _cache = self.inner.ir_cache.read().await;
+        true
+    }
+}

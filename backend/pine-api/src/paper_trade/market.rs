@@ -1,0 +1,352 @@
+use super::*;
+
+impl PaperTradeService {
+    pub async fn process_bar(&self, symbol: &str, bar: PaperMarketBar) -> PaperMarketUpdate {
+        self.process_market(
+            symbol,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.time,
+            Some(bar.volume),
+        )
+        .await
+    }
+
+    pub async fn process_tick(&self, symbol: &str, tick: PaperMarketTick) -> PaperMarketUpdate {
+        self.process_market(
+            symbol,
+            tick.price,
+            tick.price,
+            tick.price,
+            tick.time,
+            Some(tick.volume),
+        )
+        .await
+    }
+
+    pub async fn snapshot(&self) -> PaperTradeSnapshot {
+        let state = self.inner.read().await;
+        PaperTradeSnapshot {
+            accounts: state.accounts.values().cloned().collect(),
+            orders: state.orders.values().cloned().collect(),
+            positions: state.positions.values().cloned().collect(),
+            fills: state.fills.clone(),
+            metrics: None,
+        }
+    }
+
+    async fn process_market(
+        &self,
+        symbol: &str,
+        high: f64,
+        low: f64,
+        last_price: f64,
+        timestamp: i64,
+        volume: Option<f64>,
+    ) -> PaperMarketUpdate {
+        let mut state = self.inner.write().await;
+        let now = unix_now_ms();
+        state.last_prices.insert(symbol.to_string(), last_price);
+        let rules = state.symbol_rules.get(symbol).cloned();
+        let mut remaining_liquidity = volume.unwrap_or(f64::INFINITY);
+
+        let mut updated_orders: HashMap<String, PaperOrder> = HashMap::new();
+        let mut updated_positions: HashMap<String, PaperPosition> = HashMap::new();
+        let mut updated_accounts: HashMap<String, PaperAccount> = HashMap::new();
+        let mut fills: Vec<PaperFill> = Vec::new();
+
+        let order_ids: Vec<String> = state.orders.keys().cloned().collect();
+        for order_id in order_ids {
+            let order_snapshot = match state.orders.get(&order_id).cloned() {
+                Some(order) => order,
+                None => continue,
+            };
+            if order_snapshot.status != PaperOrderStatus::New
+                && order_snapshot.status != PaperOrderStatus::PartiallyFilled
+            {
+                continue;
+            }
+            if order_snapshot.symbol != symbol {
+                continue;
+            }
+            let remaining_qty = order_snapshot.qty - order_snapshot.filled_qty;
+            if remaining_qty <= 0.0 {
+                continue;
+            }
+
+            let (fill_price, should_trigger_stop) =
+                check_fill_price(&order_snapshot, high, low, last_price);
+            let triggered = order_snapshot.stop_triggered || should_trigger_stop;
+
+            if should_trigger_stop {
+                if let Some(order) = state.orders.get_mut(&order_id) {
+                    order.stop_triggered = true;
+                    if order.order_type == PaperOrderType::StopLimit {
+                        order.liquidity_role = resolve_liquidity_role(
+                            order.order_type,
+                            order.side,
+                            order.price,
+                            order.stop_price,
+                            Some(last_price),
+                            true,
+                        );
+                    }
+                    order.updated_at = now;
+                    updated_orders.insert(order.id.clone(), order.clone());
+                }
+            }
+
+            if fill_price.is_none()
+                && matches!(
+                    order_snapshot.time_in_force,
+                    PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                )
+            {
+                let cancel = match order_snapshot.order_type {
+                    PaperOrderType::Market | PaperOrderType::Limit => true,
+                    PaperOrderType::Stop | PaperOrderType::StopLimit => triggered,
+                };
+                if cancel {
+                    if let Some(order) = state.orders.get_mut(&order_id) {
+                        order.status = PaperOrderStatus::Canceled;
+                        order.updated_at = now;
+                        updated_orders.insert(order.id.clone(), order.clone());
+                    }
+                }
+            }
+
+            if let Some(price) = fill_price {
+                if remaining_liquidity <= 0.0 {
+                    if matches!(
+                        order_snapshot.time_in_force,
+                        PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                    ) {
+                        if let Some(order) = state.orders.get_mut(&order_id) {
+                            order.status = PaperOrderStatus::Canceled;
+                            order.updated_at = now;
+                            updated_orders.insert(order.id.clone(), order.clone());
+                        }
+                    }
+                    continue;
+                }
+                let mut fill_qty = remaining_qty.min(remaining_liquidity);
+                if let Some(rules) = &rules {
+                    fill_qty = rules.quantize_fill_qty(fill_qty);
+                }
+                if fill_qty <= 0.0 {
+                    continue;
+                }
+                if order_snapshot.time_in_force == PaperTimeInForce::Fok
+                    && fill_qty + 1e-12 < remaining_qty
+                {
+                    if let Some(order) = state.orders.get_mut(&order_id) {
+                        order.status = PaperOrderStatus::Canceled;
+                        order.updated_at = now;
+                        updated_orders.insert(order.id.clone(), order.clone());
+                    }
+                    continue;
+                }
+
+                let mut liquidity_role = order_snapshot.liquidity_role;
+                if should_trigger_stop && order_snapshot.order_type == PaperOrderType::StopLimit {
+                    liquidity_role = resolve_liquidity_role(
+                        order_snapshot.order_type,
+                        order_snapshot.side,
+                        order_snapshot.price,
+                        order_snapshot.stop_price,
+                        Some(last_price),
+                        true,
+                    );
+                }
+                let (maker_fee_bps, taker_fee_bps) = if order_snapshot.fee_locked {
+                    (order_snapshot.maker_fee_bps, order_snapshot.taker_fee_bps)
+                } else {
+                    let tier = resolve_fee_tier(
+                        &mut state,
+                        &self.config,
+                        &order_snapshot.account_id,
+                        timestamp,
+                    );
+                    (tier.maker_fee_bps, tier.taker_fee_bps)
+                };
+                let fee_rate = match liquidity_role {
+                    PaperLiquidityRole::Maker => maker_fee_bps,
+                    PaperLiquidityRole::Taker => taker_fee_bps,
+                };
+                let slippage = if liquidity_role == PaperLiquidityRole::Taker {
+                    order_snapshot.slippage_bps
+                } else {
+                    0.0
+                };
+
+                let adjusted_price = apply_slippage_with_tick(
+                    price,
+                    order_snapshot.side,
+                    slippage,
+                    rules.as_ref().and_then(|rule| rule.mintick),
+                );
+
+                let account_id = order_snapshot.account_id.clone();
+                let order_symbol = order_snapshot.symbol.clone();
+                let side = order_snapshot.side;
+                let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
+
+                if !self.config.allow_short && side == PaperSide::Sell {
+                    let pos_key = position_key(&account_id, &order_symbol);
+                    let position_qty = state
+                        .positions
+                        .get(&pos_key)
+                        .map(|pos| pos.qty)
+                        .unwrap_or(0.0);
+                    if position_qty + 1e-12 <= 0.0 {
+                        if let Some(order) = state.orders.get_mut(&order_id) {
+                            order.status = PaperOrderStatus::Canceled;
+                            order.updated_at = now;
+                            updated_orders.insert(order.id.clone(), order.clone());
+                        }
+                        continue;
+                    }
+                    if fill_qty > position_qty {
+                        fill_qty = position_qty;
+                        if let Some(rules) = &rules {
+                            fill_qty = rules.quantize_fill_qty(fill_qty);
+                        }
+                    }
+                }
+
+                if let Some(account) = state.accounts.get(&account_id) {
+                    if side == PaperSide::Buy {
+                        let max_affordable =
+                            max_affordable_qty(account.balance, adjusted_price, fee_rate);
+                        if max_affordable + 1e-12 <= 0.0 {
+                            if let Some(order) = state.orders.get_mut(&order_id) {
+                                order.status = PaperOrderStatus::Canceled;
+                                order.updated_at = now;
+                                updated_orders.insert(order.id.clone(), order.clone());
+                            }
+                            continue;
+                        }
+                        if fill_qty > max_affordable {
+                            fill_qty = max_affordable;
+                            if let Some(rules) = &rules {
+                                fill_qty = rules.quantize_fill_qty(fill_qty);
+                            }
+                        }
+                    }
+                }
+
+                if fill_qty <= 0.0 {
+                    continue;
+                }
+
+                if let Some(order) = state.orders.get_mut(&order_id) {
+                    if triggered {
+                        order.stop_triggered = true;
+                    }
+                    if !order.fee_locked {
+                        order.maker_fee_bps = maker_fee_bps;
+                        order.taker_fee_bps = taker_fee_bps;
+                    }
+                    order.liquidity_role = liquidity_role;
+                    let prev_filled = order.filled_qty;
+                    let prev_avg = order.avg_fill_price.unwrap_or(0.0);
+                    let new_filled = prev_filled + fill_qty;
+                    let new_avg = if prev_filled > 0.0 {
+                        (prev_avg * prev_filled + adjusted_price * fill_qty) / new_filled
+                    } else {
+                        adjusted_price
+                    };
+                    order.filled_qty = new_filled;
+                    order.avg_fill_price = Some(new_avg);
+                    if new_filled + 1e-12 >= order.qty {
+                        order.status = PaperOrderStatus::Filled;
+                    } else if order.time_in_force == PaperTimeInForce::Ioc {
+                        order.status = PaperOrderStatus::Canceled;
+                    } else {
+                        order.status = PaperOrderStatus::PartiallyFilled;
+                    }
+                    order.updated_at = now;
+
+                    let fill = PaperFill {
+                        order_id: order.id.clone(),
+                        account_id: order.account_id.clone(),
+                        symbol: order.symbol.clone(),
+                        qty: fill_qty,
+                        price: adjusted_price,
+                        commission,
+                        timestamp,
+                    };
+                    fills.push(fill);
+                    updated_orders.insert(order.id.clone(), order.clone());
+                }
+
+                let notional = adjusted_price * fill_qty;
+                record_metrics(
+                    &mut state,
+                    &self.config,
+                    &account_id,
+                    notional,
+                    commission,
+                    liquidity_role,
+                    timestamp,
+                );
+
+                if let Some(account) = state.accounts.get_mut(&account_id) {
+                    match side {
+                        PaperSide::Buy => {
+                            account.balance -= adjusted_price * fill_qty + commission;
+                        }
+                        PaperSide::Sell => {
+                            account.balance += adjusted_price * fill_qty - commission;
+                        }
+                    }
+                    account.updated_at = now;
+                    updated_accounts.insert(account.id.clone(), account.clone());
+                }
+
+                let pos_key = position_key(&account_id, &order_symbol);
+                let position = state
+                    .positions
+                    .entry(pos_key.clone())
+                    .or_insert(PaperPosition {
+                        account_id: account_id.clone(),
+                        symbol: order_symbol.clone(),
+                        qty: 0.0,
+                        avg_price: 0.0,
+                        realized_pnl: 0.0,
+                        unrealized_pnl: 0.0,
+                        updated_at: now,
+                    });
+                apply_fill_to_position(position, side, fill_qty, adjusted_price);
+                update_unrealized(position, last_price);
+                position.updated_at = now;
+                updated_positions.insert(pos_key, position.clone());
+
+                remaining_liquidity -= fill_qty;
+            }
+        }
+
+        for (key, position) in state.positions.iter_mut() {
+            if position.symbol != symbol {
+                continue;
+            }
+            update_unrealized(position, last_price);
+            position.updated_at = now;
+            updated_positions.insert(key.clone(), position.clone());
+        }
+
+        if !fills.is_empty() {
+            state.fills.extend(fills.iter().cloned());
+        }
+
+        recompute_equity(&mut state, now, &mut updated_accounts);
+
+        PaperMarketUpdate {
+            fills,
+            orders: updated_orders.into_values().collect(),
+            positions: updated_positions.into_values().collect(),
+            accounts: updated_accounts.into_values().collect(),
+        }
+    }
+}

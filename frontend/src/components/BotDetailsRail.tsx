@@ -3,207 +3,36 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import {
   api,
-  BotFillRecord,
-  BotLogRecord,
-  BotOrderRecord,
-  BotResponse,
-  BotStats,
+  type BotFillRecord,
+  type BotLogRecord,
+  type BotOrderRecord,
+  type BotResponse,
 } from '../lib/api'
 import { cn } from '../lib/cn'
 import { loadScripts } from '../lib/strategyCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import {
+  EmptyPanel,
+  KeyValueRow,
+  StatTile,
+  TabButton,
+} from './botDetails/BotDetailsUi'
+import {
+  formatCompact,
+  formatLogContext,
+  formatLogTime,
+  formatNumber,
+  formatSignedNumber,
+  formatStatusLabel,
+  formatTime,
+  logLevelClass,
+  statusBadgeClass,
+  statusDotClass,
+} from './botDetails/botDetailsFormatters'
+import { isBotStats, type BotDetailsTab } from './botDetails/botDetailsTypes'
 import Button from './ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
-
-const isBotStats = (value: unknown): value is BotStats => {
-  if (!value || typeof value !== 'object') return false
-  const stats = value as BotStats
-  return (
-    typeof stats.realized_pnl === 'number' &&
-    typeof stats.unrealized_pnl === 'number' &&
-    typeof stats.net_pnl === 'number' &&
-    typeof stats.position_qty === 'number' &&
-    typeof stats.position_avg_price === 'number' &&
-    typeof stats.fees_paid === 'number' &&
-    typeof stats.orders === 'number' &&
-    typeof stats.trades === 'number'
-  )
-}
-
-type BotDetailsTab = 'overview' | 'orders' | 'fills' | 'logs'
-
-const formatNumber = (value?: number | null, digits = 2) => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: digits,
-  })
-}
-
-const formatSignedNumber = (value?: number | null, digits = 2, suffix = '') => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  const formatted = Math.abs(value).toLocaleString(undefined, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
-  const sign = value > 0 ? '+' : value < 0 ? '-' : ''
-  return `${sign}${formatted}${suffix}`
-}
-
-const formatCompact = (value?: number | null) => {
-  if (value == null || !Number.isFinite(value)) return '--'
-  return Intl.NumberFormat(undefined, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value)
-}
-
-const formatTime = (timestamp?: number | null) => {
-  if (!timestamp || !Number.isFinite(timestamp)) return '--'
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timestamp))
-}
-
-const formatLogTime = (timestamp: number) =>
-  new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(timestamp))
-
-const formatLogContext = (context: Record<string, unknown>) => {
-  const text = JSON.stringify(context)
-  if (!text || text === '{}') return ''
-  return text.length > 160 ? `${text.slice(0, 160)}...` : text
-}
-
-const statusBadgeClass = (status?: string | null) => {
-  const normalized = status?.toLowerCase()
-  if (normalized === 'running') {
-    return 'border-[hsl(var(--tv-green)/0.32)] bg-[hsl(var(--tv-green)/0.1)] text-[hsl(var(--tv-green))]'
-  }
-  if (normalized === 'starting') {
-    return 'border-[hsl(var(--tv-amber)/0.32)] bg-[hsl(var(--tv-amber)/0.1)] text-[hsl(var(--tv-amber))]'
-  }
-  if (normalized === 'error' || normalized === 'failed') {
-    return 'border-[hsl(var(--tv-red)/0.32)] bg-[hsl(var(--tv-red)/0.1)] text-[hsl(var(--tv-red))]'
-  }
-  return 'border-border/75 bg-[hsl(var(--surface-soft)/0.36)] text-muted-foreground'
-}
-
-const statusDotClass = (status?: string | null) => {
-  const normalized = status?.toLowerCase()
-  if (normalized === 'running') return 'bg-[hsl(var(--tv-green))]'
-  if (normalized === 'starting') return 'bg-[hsl(var(--tv-amber))]'
-  if (normalized === 'error' || normalized === 'failed') return 'bg-[hsl(var(--tv-red))]'
-  return 'bg-muted-foreground'
-}
-
-const formatStatusLabel = (status?: string | null) => {
-  const normalized = status?.toLowerCase()
-  if (!normalized) return 'Unknown'
-  if (normalized === 'running') return 'Running'
-  if (normalized === 'starting') return 'Starting'
-  if (normalized === 'stopped') return 'Stopped'
-  if (normalized === 'failed') return 'Failed'
-  if (normalized === 'error') return 'Error'
-  return status ?? 'Unknown'
-}
-
-const logLevelClass = (level: string) => {
-  const normalized = level.toLowerCase()
-  if (normalized === 'error') return 'text-[hsl(var(--tv-red))]'
-  if (normalized === 'warn' || normalized === 'warning') return 'text-[hsl(var(--tv-amber))]'
-  return 'text-[hsl(var(--tv-green))]'
-}
-
-function StatTile({
-  label,
-  value,
-  tone,
-}: {
-  label: string
-  value: string
-  tone?: 'positive' | 'negative'
-}) {
-  return (
-    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-3.5 py-3.5">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
-      <div
-        className={cn(
-          'mt-2 text-[15px] font-semibold text-foreground',
-          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
-          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  )
-}
-
-function KeyValueRow({
-  label,
-  value,
-}: {
-  label: string
-  value: string
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/55 py-2 last:border-b-0">
-      <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
-      <span className="max-w-[62%] truncate text-sm font-medium text-foreground">{value}</span>
-    </div>
-  )
-}
-
-function TabButton({
-  active,
-  icon,
-  label,
-  onClick,
-}: {
-  active: boolean
-  icon: React.ReactNode
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium transition',
-        active
-          ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.8)] text-[hsl(var(--primary)/0.92)]'
-          : 'border-border/75 bg-[hsl(var(--surface-soft)/0.24)] text-muted-foreground hover:border-border hover:text-foreground',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  )
-}
-
-function EmptyPanel({
-  title,
-  subtitle,
-}: {
-  title: string
-  subtitle: string
-}) {
-  return (
-    <div className="rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-10 text-center">
-      <div className="text-sm font-semibold text-foreground">{title}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div>
-    </div>
-  )
-}
 
 export default function BotDetailsRail() {
   const { selectedBotId } = useBotWorkspaceStore(
@@ -517,7 +346,7 @@ export default function BotDetailsRail() {
                       <div className="mt-2 text-sm text-foreground">
                         {botOrders[0].side.toUpperCase()} {formatNumber(botOrders[0].qty, 4)} {botOrders[0].order_type}
                         <div className="mt-1 text-xs text-muted-foreground">
-                          {formatTime(botOrders[0].created_at)} • {botOrders[0].status}
+                          {formatTime(botOrders[0].created_at)} | {botOrders[0].status}
                         </div>
                       </div>
                     ) : (
@@ -531,7 +360,7 @@ export default function BotDetailsRail() {
                       <div className="mt-2 text-sm text-foreground">
                         {formatNumber(botFills[0].qty, 4)} @ {formatNumber(botFills[0].price, 4)}
                         <div className="mt-1 text-xs text-muted-foreground">
-                          {formatTime(botFills[0].timestamp)} • fee {formatNumber(botFills[0].fee, 4)}
+                          {formatTime(botFills[0].timestamp)} | fee {formatNumber(botFills[0].fee, 4)}
                         </div>
                       </div>
                     ) : (
@@ -545,7 +374,7 @@ export default function BotDetailsRail() {
                       <div className="mt-2 text-sm text-foreground">
                         {botLogs[0].message}
                         <div className="mt-1 text-xs text-muted-foreground">
-                          {formatTime(botLogs[0].created_at)} • {botLogs[0].level}
+                          {formatTime(botLogs[0].created_at)} | {botLogs[0].level}
                         </div>
                       </div>
                     ) : (
@@ -583,7 +412,7 @@ export default function BotDetailsRail() {
                             {order.side.toUpperCase()} {formatNumber(order.qty, 4)}
                           </div>
                           <div className="mt-1 text-xs text-muted-foreground">
-                            {order.order_type} • {formatTime(order.created_at)}
+                            {order.order_type} | {formatTime(order.created_at)}
                           </div>
                         </div>
                         <div className="text-right">

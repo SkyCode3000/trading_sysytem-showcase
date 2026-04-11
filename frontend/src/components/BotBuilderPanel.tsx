@@ -14,6 +14,24 @@ import {
   timestampToLocalInputValue,
 } from '../lib/pineInputs'
 import { loadScript, loadScripts, peekCachedScripts } from '../lib/strategyCatalog'
+import {
+  BooleanPills,
+  FieldLabel,
+  InputCard,
+  SummaryChip,
+  SummaryRow,
+} from './botBuilder/BotBuilderUi'
+import {
+  DEFAULT_HISTORY_LIMIT,
+  DEFAULT_SYMBOL,
+  DEFAULT_TIMEFRAME,
+  formatCount,
+  formatTimeframeLabel,
+  normalizeSeedInputs,
+  parseHistoryLimit,
+  pickerButtonClassName,
+} from './botBuilder/botBuilderHelpers'
+import type { BotBuilderSeed } from './botBuilder/botBuilderTypes'
 import ScriptSearchModal from './StrategySearchModal'
 import SymbolSearchModal from './SymbolSearchModal'
 import Button from './ui/Button'
@@ -24,116 +42,12 @@ import Select from './ui/Select'
 import Textarea from './ui/Textarea'
 import { NumericInput } from './settings/SettingsControls'
 
-const DEFAULT_SYMBOL = 'BTCUSDT'
-const DEFAULT_TIMEFRAME = '1h'
-const DEFAULT_HISTORY_LIMIT = 500
-
-export type BotBuilderSeed = {
-  strategyId?: string | null
-  symbol?: string
-  timeframe?: string
-  inputs?: Record<string, unknown>
-  historyLimit?: number
-}
+export type { BotBuilderSeed } from './botBuilder/botBuilderTypes'
 
 type BotBuilderPanelProps = {
   seed?: BotBuilderSeed | null
   onCreated: (bot: BotResponse) => void
   onCancel: () => void
-}
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
-
-const parseHistoryLimit = (seed?: BotBuilderSeed | null) =>
-  isFiniteNumber(seed?.historyLimit) ? Math.max(100, Math.trunc(seed.historyLimit)) : DEFAULT_HISTORY_LIMIT
-
-const normalizeSeedInputs = (seed?: BotBuilderSeed | null) =>
-  seed?.inputs && typeof seed.inputs === 'object' ? seed.inputs : {}
-
-const formatCount = (value: number) => value.toLocaleString(undefined)
-
-const formatTimeframeLabel = (timeframe: string) => timeframe.toUpperCase()
-
-const pickerButtonClassName =
-  'group flex min-h-12 w-full items-center justify-between gap-3 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] px-3.5 py-3 text-left transition hover:border-primary/16 hover:bg-[hsl(var(--surface-soft)/0.7)]'
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-      {children}
-    </div>
-  )
-}
-
-function SummaryChip({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.36)] px-2.5 py-1 text-[11px] text-muted-foreground">
-      <span className="uppercase tracking-[0.12em]">{label}</span>
-      <span className="font-medium text-foreground">{value}</span>
-    </span>
-  )
-}
-
-function InputCard({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] p-3.5">
-      <div className="mb-2.5 text-sm font-medium text-foreground">{label}</div>
-      {children}
-    </div>
-  )
-}
-
-function BooleanPills({
-  value,
-  onChange,
-}: {
-  value: boolean
-  onChange: (nextValue: boolean) => void
-}) {
-  return (
-    <div className="inline-flex items-center gap-1 rounded-[12px] border border-border/75 bg-[hsl(var(--surface-soft)/0.42)] p-1">
-      {[true, false].map((option) => {
-        const selected = value === option
-        return (
-          <button
-            key={String(option)}
-            type="button"
-            onClick={() => onChange(option)}
-            className={cn(
-              'rounded-[9px] px-3 py-1.5 text-[11px] font-medium transition',
-              selected
-                ? 'bg-[hsl(var(--surface)/0.96)] text-[hsl(var(--primary)/0.92)] shadow-[0_0_0_1px_hsl(var(--primary)/0.14)]'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option ? 'True' : 'False'}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function SummaryRow({
-  label,
-  value,
-}: {
-  label: string
-  value: string
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2.5">
-      <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
-      <span className="truncate text-sm font-medium text-foreground">{value}</span>
-    </div>
-  )
 }
 
 export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilderPanelProps) {
