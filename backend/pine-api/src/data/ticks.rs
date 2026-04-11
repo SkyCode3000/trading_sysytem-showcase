@@ -30,9 +30,6 @@ impl AggTrade {
     }
 }
 
-/// Data provider errors
-#[derive(Debug, thiserror::Error)]
-
 pub(super) fn parse_tick_count(raw: &str) -> Option<u64> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {

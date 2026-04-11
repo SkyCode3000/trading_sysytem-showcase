@@ -1,4 +1,12 @@
-use super::*;
+use crate::data::BarData;
+use crate::performance::PerformanceResponse;
+use pine_ir::program::{CommissionType, QtyType, StrategySettings};
+use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
+use pine_runtime::{
+    AlertConditionDef, AlertConditionState, AlertEvent, Box as DrawingBox, Label, Line, LineFill,
+    Polyline, Syminfo, Table,
+};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
 pub struct BacktestRequest {
@@ -223,7 +231,7 @@ pub struct BacktestResponse {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<Label>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub boxes: Vec<Box>,
+    pub boxes: Vec<DrawingBox>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Table>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

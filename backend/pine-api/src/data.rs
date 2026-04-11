@@ -4,16 +4,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
 use tokio::sync::{Mutex, RwLock};
-use tokio::time::sleep;
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, Utc};
-use metrics::{counter, histogram};
 use pine_runtime::data_provider::{
     DividendData, EarningsData, FinancialData, SplitData, TimeSeriesData,
 };
 use pine_runtime::interpreter::Bar;
 use pine_runtime::syminfo::Syminfo;
-use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, QueryBuilder};
 use tracing::warn;
@@ -23,188 +20,23 @@ use crate::config::{CacheConfig, DataConfig};
 
 mod external_series;
 mod file_cache;
+mod support;
 mod symbol_metadata;
 mod ticks;
 mod timeframe;
 
 use external_series::*;
 use file_cache::{cache_root, load_cached_symbols, pick_cached_file, CachedBarsFile};
+use support::*;
 use symbol_metadata::{BinanceBookTicker, BinanceTicker24h, ExchangeInfo, SymbolInfo};
 pub use symbol_metadata::{SymbolMarketStat, SymbolMetadata};
 use ticks::{build_tick_bars, parse_tick_count, AggTrade, BinanceAggTrade};
 use timeframe::{bars_cover_request, normalize_binance_interval, timeframe_millis};
 
-const REALTIME_CACHE_LIMIT: u32 = 5;
+pub(super) const REALTIME_CACHE_LIMIT: u32 = 5;
 const EXCHANGE_SYMBOLS_CACHE_KEY: &str = "binance:exchange_symbols_spot_v1";
 const SYMBOL_MARKET_STATS_CACHE_KEY: &str = "binance:symbol_market_stats_spot_v1";
 const SYMBOL_MARKET_STATS_TTL_SECS: u64 = 15;
-
-fn record_cache_result(dataset: &'static str, layer: &'static str, hit: bool) {
-    let result = if hit { "hit" } else { "miss" };
-    let labels = [("dataset", dataset), ("layer", layer), ("result", result)];
-    counter!("cache_requests_total", &labels).increment(1);
-}
-
-fn record_cache_error(dataset: &'static str, layer: &'static str) {
-    let labels = [("dataset", dataset), ("layer", layer)];
-    counter!("cache_errors_total", &labels).increment(1);
-}
-
-fn record_external_latency(
-    provider: &'static str,
-    endpoint: &'static str,
-    outcome: &'static str,
-    elapsed_secs: f64,
-) {
-    let labels = [
-        ("provider", provider),
-        ("endpoint", endpoint),
-        ("outcome", outcome),
-    ];
-    counter!("external_api_requests_total", &labels).increment(1);
-    histogram!("external_api_latency_seconds", &labels).record(elapsed_secs);
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct CachedBar {
-    time: i64,
-    open: f64,
-    high: f64,
-    low: f64,
-    close: f64,
-    close_time: Option<i64>,
-    volume: f64,
-}
-
-impl From<&Bar> for CachedBar {
-    fn from(bar: &Bar) -> Self {
-        Self {
-            time: bar.time,
-            open: bar.open,
-            high: bar.high,
-            low: bar.low,
-            close: bar.close,
-            close_time: bar.close_time,
-            volume: bar.volume,
-        }
-    }
-}
-
-impl From<CachedBar> for Bar {
-    fn from(bar: CachedBar) -> Self {
-        Bar {
-            time: bar.time,
-            open: bar.open,
-            high: bar.high,
-            low: bar.low,
-            close: bar.close,
-            close_time: bar.close_time,
-            volume: bar.volume,
-        }
-    }
-}
-
-#[derive(Debug, sqlx::FromRow)]
-struct OhlcvRow {
-    time: i64,
-    open: f64,
-    high: f64,
-    low: f64,
-    close: f64,
-    volume: f64,
-}
-
-#[derive(Debug, sqlx::FromRow)]
-struct TickRow {
-    agg_id: i64,
-    time: i64,
-    price: f64,
-    volume: f64,
-}
-
-struct CircuitBreaker {
-    failures: u32,
-    opened_at: Option<Instant>,
-    threshold: u32,
-    cooldown: StdDuration,
-}
-
-impl CircuitBreaker {
-    fn new(threshold: u32, cooldown: StdDuration) -> Self {
-        Self {
-            failures: 0,
-            opened_at: None,
-            threshold: threshold.max(1),
-            cooldown,
-        }
-    }
-
-    fn allow(&mut self) -> bool {
-        if let Some(opened_at) = self.opened_at {
-            if opened_at.elapsed() < self.cooldown {
-                return false;
-            }
-            self.opened_at = None;
-            self.failures = 0;
-        }
-        true
-    }
-
-    fn record_success(&mut self) {
-        self.failures = 0;
-        self.opened_at = None;
-    }
-
-    fn record_failure(&mut self) {
-        self.failures = self.failures.saturating_add(1);
-        if self.failures >= self.threshold {
-            self.opened_at = Some(Instant::now());
-        }
-    }
-}
-
-fn should_use_cache(start_time: Option<i64>, end_time: Option<i64>, limit: Option<u32>) -> bool {
-    if start_time.is_some() || end_time.is_some() {
-        return true;
-    }
-    match limit {
-        Some(limit) => limit > REALTIME_CACHE_LIMIT,
-        None => true,
-    }
-}
-
-fn should_retry_status(status: reqwest::StatusCode) -> bool {
-    status.as_u16() == 429 || status.is_server_error()
-}
-
-fn retry_after_delay(response: &reqwest::Response) -> Option<StdDuration> {
-    let header = response.headers().get(reqwest::header::RETRY_AFTER)?;
-    let value = header.to_str().ok()?.trim();
-    if value.is_empty() {
-        return None;
-    }
-    if let Ok(seconds) = value.parse::<u64>() {
-        return Some(StdDuration::from_secs(seconds.min(60)));
-    }
-    None
-}
-
-async fn sleep_with_backoff(attempt: usize, retry_after: Option<StdDuration>) {
-    if let Some(delay) = retry_after {
-        sleep(delay).await;
-        return;
-    }
-    let base_ms = 200_u64;
-    let max_ms = 2_000_u64;
-    let exp = 1_u64 << attempt.min(6);
-    let mut delay_ms = base_ms.saturating_mul(exp);
-    if delay_ms > max_ms {
-        delay_ms = max_ms;
-    }
-    let jitter_ms = rand::thread_rng().gen_range(0..=100);
-    delay_ms = delay_ms.saturating_add(jitter_ms);
-    sleep(StdDuration::from_millis(delay_ms)).await;
-}
 
 /// Normalize timeframe to Binance-compatible interval format
 pub(crate) fn normalize_binance_symbol(raw: &str) -> String {
@@ -2470,6 +2302,8 @@ impl<'de> Deserialize<'de> for BinanceKline {
         })
     }
 }
+/// Data provider errors
+#[derive(Debug, thiserror::Error)]
 pub enum DataError {
     #[error("Failed to fetch data: {0}")]
     FetchError(String),

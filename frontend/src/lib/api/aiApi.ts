@@ -8,7 +8,7 @@ import type {
   RunPythonResponse,
   WebFetchResponse,
   WebSearchResponse,
-} from '../api'
+} from '../apiTypes'
 
 type AiModelListResponse = {
   data: {

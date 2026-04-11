@@ -5,7 +5,7 @@ import type {
   BotOrderRecord,
   BotPositionActionResponse,
   BotResponse,
-} from '../api'
+} from '../apiTypes'
 
 export const botApi = {
   async listBots(): Promise<BotResponse[]> {

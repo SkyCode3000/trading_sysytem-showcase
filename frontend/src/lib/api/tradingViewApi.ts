@@ -18,7 +18,7 @@ import type {
   TradingViewRecheckImportsResponse,
   TradingViewRunStatusResponse,
   TradingViewSearchResponse,
-} from '../api'
+} from '../apiTypes'
 
 const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
 

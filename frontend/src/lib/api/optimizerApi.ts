@@ -15,7 +15,7 @@ import type {
   OptimizerSchedule,
   OptimizerScheduleListResponse,
   OptimizerScheduleUpsertRequest,
-} from '../api'
+} from '../apiTypes'
 
 export const optimizerApi = {
   async gridOptimize(request: GridOptimizeRequest): Promise<GridOptimizeResponse> {
