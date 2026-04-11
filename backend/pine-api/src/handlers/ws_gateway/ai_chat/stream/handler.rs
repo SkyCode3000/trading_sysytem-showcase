@@ -1,5 +1,7 @@
 use super::super::errors::send_ai_error;
 use super::frontend_tools::is_frontend_tool;
+use super::openrouter::stream_openrouter_round;
+use super::persistence::{save_assistant_message, save_initial_chat_messages, save_tool_message};
 use super::*;
 
 pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
@@ -76,187 +78,36 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 }
             }
 
-            // Save user message only on the first round (not on frontend-tool continuation rounds)
-            if !is_continuation {
-                if let Some(last_user) = messages
-                    .iter()
-                    .rev()
-                    .find(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
-                {
-                    let content = last_user
-                        .get("content")
-                        .and_then(|c| c.as_str())
-                        .unwrap_or("");
-                    if let Err(e) = ai_repo
-                        .add_message(conv_id, user_id, "user", content, None, None, None)
-                        .await
-                    {
-                        tracing::error!("[ai] failed to save user message: {e}");
-                    }
-                }
-            } else {
-                // On continuation rounds, save any trailing tool-role messages sent by the frontend
-                for msg in messages.iter().rev() {
-                    let role = msg.get("role").and_then(|r| r.as_str()).unwrap_or("");
-                    if role != "tool" {
-                        break;
-                    }
-                    let content = msg.get("content").and_then(|c| c.as_str()).unwrap_or("");
-                    let tool_call_id = msg.get("tool_call_id").and_then(|v| v.as_str());
-                    let name = msg.get("name").and_then(|v| v.as_str());
-                    if let Err(e) = ai_repo
-                        .add_message(conv_id, user_id, "tool", content, None, tool_call_id, name)
-                        .await
-                    {
-                        tracing::error!("[ai] failed to save frontend tool message: {e}");
-                    }
-                }
-            }
+            save_initial_chat_messages(&ai_repo, conv_id, user_id, &messages, is_continuation)
+                .await;
 
             let http = Client::new();
             const MAX_ROUNDS: usize = 6;
 
             for _round in 0..MAX_ROUNDS {
                 tracing::info!("[ai] round {_round} start, messages={}", messages.len());
-                // Build request body
-                let mut body = serde_json::json!({
-                    "model": model,
-                    "messages": messages,
-                    "stream": true,
-                });
-                if let Some(ref t) = tools {
-                    body["tools"] = t.clone();
-                    body["tool_choice"] = serde_json::json!("auto");
-                }
-
-                let or_resp = match http
-                    .post("https://openrouter.ai/api/v1/chat/completions")
-                    .bearer_auth(&ai_token)
-                    .header("HTTP-Referer", "https://pine-terminal.app")
-                    .header("X-Title", "Pine Terminal")
-                    .json(&body)
-                    .send()
-                    .await
+                let stream = match stream_openrouter_round(
+                    &http,
+                    &ai_token,
+                    &model,
+                    &messages,
+                    &tools,
+                    &out_tx,
+                    &request_id,
+                )
+                .await
                 {
-                    Ok(r) => r,
-                    Err(e) => {
-                        send_ai_error(&out_tx, &request_id, e.to_string()).await;
+                    Ok(stream) => stream,
+                    Err(message) => {
+                        send_ai_error(&out_tx, &request_id, message).await;
                         return;
                     }
                 };
+                let full_content = stream.full_content;
+                let tool_calls_buf = stream.tool_calls;
 
-                if !or_resp.status().is_success() {
-                    let status = or_resp.status();
-                    let body_text = or_resp.text().await.unwrap_or_default();
-                    send_ai_error(
-                        &out_tx,
-                        &request_id,
-                        format!("OpenRouter {status}: {body_text}"),
-                    )
+                save_assistant_message(&ai_repo, conv_id, user_id, &full_content, &tool_calls_buf)
                     .await;
-                    return;
-                }
-
-                // Stream SSE
-                let mut full_content = String::new();
-                let mut tool_calls_buf: Vec<serde_json::Value> = Vec::new();
-                let mut text_buf = String::new();
-
-                use futures_util::StreamExt;
-                let mut byte_stream = or_resp.bytes_stream();
-                while let Some(chunk) = byte_stream.next().await {
-                    let Ok(bytes) = chunk else { break };
-                    let text = String::from_utf8_lossy(&bytes);
-                    text_buf.push_str(&text);
-                    while let Some(pos) = text_buf.find('\n') {
-                        let line = text_buf[..pos].trim_end_matches('\r').to_string();
-                        text_buf = text_buf[pos + 1..].to_string();
-                        let Some(data) = line.strip_prefix("data: ") else {
-                            continue;
-                        };
-                        let data = data.trim();
-                        if data == "[DONE]" {
-                            continue;
-                        }
-                        let Ok(val) = serde_json::from_str::<serde_json::Value>(data) else {
-                            continue;
-                        };
-                        let Some(delta) = val
-                            .get("choices")
-                            .and_then(|c| c.get(0))
-                            .and_then(|c| c.get("delta"))
-                        else {
-                            continue;
-                        };
-
-                        if let Some(content) = delta.get("content").and_then(|c| c.as_str()) {
-                            if !content.is_empty() {
-                                full_content.push_str(content);
-                                let _ = out_tx.send(OutboundMessage::new(
-                                serde_json::json!({"type": "ai_chunk", "request_id": request_id, "delta": content}),
-                                "ai_chat", "request", None,
-                            )).await;
-                            }
-                        }
-                        if let Some(arr) = delta.get("tool_calls").and_then(|tc| tc.as_array()) {
-                            for item in arr {
-                                let idx = item.get("index").and_then(|i| i.as_u64()).unwrap_or(0)
-                                    as usize;
-                                while tool_calls_buf.len() <= idx {
-                                    tool_calls_buf.push(serde_json::json!({"id":"","type":"function","function":{"name":"","arguments":""}}));
-                                }
-                                if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
-                                    tool_calls_buf[idx]["id"] = serde_json::json!(id);
-                                }
-                                if let Some(fn_obj) = item.get("function") {
-                                    if let Some(name) = fn_obj
-                                        .get("name")
-                                        .and_then(|v| v.as_str())
-                                        .filter(|s| !s.is_empty())
-                                    {
-                                        let cur = tool_calls_buf[idx]["function"]["name"]
-                                            .as_str()
-                                            .unwrap_or("")
-                                            .to_string();
-                                        tool_calls_buf[idx]["function"]["name"] =
-                                            serde_json::json!(format!("{cur}{name}"));
-                                    }
-                                    if let Some(args) =
-                                        fn_obj.get("arguments").and_then(|v| v.as_str())
-                                    {
-                                        let cur = tool_calls_buf[idx]["function"]["arguments"]
-                                            .as_str()
-                                            .unwrap_or("")
-                                            .to_string();
-                                        tool_calls_buf[idx]["function"]["arguments"] =
-                                            serde_json::json!(format!("{cur}{args}"));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Save assistant message
-                let tool_calls_json = if tool_calls_buf.is_empty() {
-                    None
-                } else {
-                    Some(serde_json::json!(tool_calls_buf))
-                };
-                if let Err(e) = ai_repo
-                    .add_message(
-                        conv_id,
-                        user_id,
-                        "assistant",
-                        &full_content,
-                        tool_calls_json.as_ref(),
-                        None,
-                        None,
-                    )
-                    .await
-                {
-                    tracing::error!("[ai] failed to save assistant message: {e}");
-                }
                 let _ = ai_repo.touch_conversation(conv_id).await;
 
                 // No tool calls: streaming is done.
@@ -313,25 +164,10 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
 
                     let (tool_text, images, tables) = execute_tool(&fn_name, &args).await;
 
-                    let metadata = if !images.is_empty() || !tables.is_empty() {
-                        Some(serde_json::json!({"_images": images, "_tables": tables}))
-                    } else {
-                        None
-                    };
-                    if let Err(e) = ai_repo
-                        .add_message(
-                            conv_id,
-                            user_id,
-                            "tool",
-                            &tool_text,
-                            metadata.as_ref(),
-                            Some(&tc_id),
-                            Some(&fn_name),
-                        )
-                        .await
-                    {
-                        tracing::error!("[ai] failed to save tool message {tc_id}: {e}");
-                    }
+                    save_tool_message(
+                        &ai_repo, conv_id, user_id, &tool_text, &images, &tables, &tc_id, &fn_name,
+                    )
+                    .await;
 
                     let _ = out_tx
                         .send(OutboundMessage::new(

@@ -1,7 +1,6 @@
-import type { ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useThemeStore } from '../store/themeStore'
+import { useCallback, useEffect, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
+import { useThemeStore } from '../store/themeStore'
 import type {
   BacktestResult,
   OhlcvBar,
@@ -10,30 +9,28 @@ import type {
   VisibilitySettings,
 } from '../store/appStore'
 import type { ScriptMetadata, Syminfo } from '../lib/api'
-import { normalizeOffsetToBars, normalizeScaleMargins } from './chartCanvas/helpers'
-import { buildSafeResult } from './chartCanvas/safeResult'
-import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
 import { mergeSyminfo } from '../lib/syminfo'
-import { type PaneProportions } from './chartCanvas/panes'
-import { buildStructureKey } from './chartCanvas/structureKey'
 import { buildChartOptions } from './chartCanvas/chartOptions'
-import { useChartInstance } from './chartCanvas/useChartInstance'
-import { type ChartStructure } from './chartCanvas/structure'
-import { type ChartPrimitive, type PriceLineHandle } from './chartCanvas/render'
-import type { LogicalRange } from './chartCanvas/range'
+import { normalizeOffsetToBars, normalizeScaleMargins } from './chartCanvas/helpers'
+import { type PaneProportions } from './chartCanvas/panes'
+import { formatPriceValue, resolveMainPriceFormat } from './chartCanvas/priceFormat'
+import { buildSafeResult } from './chartCanvas/safeResult'
+import { buildStructureKey } from './chartCanvas/structureKey'
 import {
   type ChartPriceRanges,
   type ChartViewRange,
   type HistoryLoadResult,
   type HistoryRequest,
 } from './chartCanvas/types'
+import { renderChartCycle } from './chartCanvas/renderCycle'
+import { useChartCanvasRefs } from './chartCanvas/useChartCanvasRefs'
+import { useChartInstance } from './chartCanvas/useChartInstance'
 import { useChartRangeTracking } from './chartCanvas/useRangeTracking'
-import { useHistoryLoader } from './chartCanvas/useHistoryLoader'
-import { renderChartCycle, type ChartRenderRefs } from './chartCanvas/renderCycle'
-import type { AnySeriesApi } from './chartCanvas/seriesTypes'
-import { resolveIndicatorVisibility } from './chartCanvas/visibility'
 import { useFutureRightReserve } from './chartCanvas/useFutureRightReserve'
+import { useHistoryLoader } from './chartCanvas/useHistoryLoader'
+import { usePageVisibility } from './chartCanvas/usePageVisibility'
 import { useRangeClamp } from './chartCanvas/useRangeClamp'
+import { resolveIndicatorVisibility } from './chartCanvas/visibility'
 
 type ChartCanvasProps = {
   bars: OhlcvBar[]
@@ -89,42 +86,18 @@ export default function ChartCanvas({
   onReady,
 }: ChartCanvasProps) {
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
-  const seriesRef = useRef<AnySeriesApi[]>([])
-  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
-  const primitivesRef = useRef<Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>>([])
-  const structureRef = useRef<ChartStructure | null>(null)
-  const structureKeyRef = useRef<string | null>(null)
-  const persistedRangeRef = useRef<LogicalRange | null>(null)
-  const persistedPriceRangesRef = useRef<ChartPriceRanges | null>(null)
-  const persistedIndicatorPaneIndexRef = useRef<number | null>(null)
-  const autoScrollRef = useRef(true)
-  const suppressRangeTrackingRef = useRef(false)
-  const barsRef = useRef<OhlcvBar[]>(bars)
-  const needsRangeRestoreRef = useRef(false)
-  const needsPriceRangeRestoreRef = useRef(false)
-  const skipRangePersistRef = useRef(false)
-  const priceLinesRef = useRef<Array<{ series: AnySeriesApi; line: PriceLineHandle }>>([])
-  const rangeHoldUntilRef = useRef(0)
-  const historyLoadingRef = useRef(false)
-  const pendingRangeRef = useRef<{ from?: number; to?: number; shift: number } | null>(null)
-  const lastHistoryTimeRef = useRef<number | null>(null)
-  const lastBarTimeRef = useRef<number | null>(null)
-  const shouldFitRef = useRef(true)
-  const prevContextRef = useRef(contextKey)
-  const readyNotifiedRef = useRef(false)
-  const pendingRenderRef = useRef(false)
-  const renderFrameRef = useRef<number | null>(null)
-  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
+  const chartRefs = useChartCanvasRefs({ bars, contextKey })
+  const pageVisible = usePageVisibility()
 
   const safeResult = useMemo(() => buildSafeResult(result), [result])
   const syminfo = useMemo(
     () => mergeSyminfo(marketSyminfo ?? null, result?.syminfo ?? null),
-    [marketSyminfo, result?.syminfo]
+    [marketSyminfo, result?.syminfo],
   )
   const mainPriceFormat = useMemo(() => resolveMainPriceFormat(syminfo, bars), [syminfo, bars])
   const priceLabelFormatter = useMemo(
     () => (value: number) => formatPriceValue(value, mainPriceFormat),
-    [mainPriceFormat]
+    [mainPriceFormat],
   )
   const hasData = bars.length > 0
   const effectiveBarSpacing = viewRange?.barSpacing ?? 6
@@ -142,10 +115,10 @@ export default function ChartCanvas({
   const hasLogicalRange = Boolean(
     Number.isFinite(viewRangeFromIndex) &&
       Number.isFinite(viewRangeToIndex) &&
-      (viewRangeToIndex ?? 0) > (viewRangeFromIndex ?? 0)
+      (viewRangeToIndex ?? 0) > (viewRangeFromIndex ?? 0),
   )
   const useLogicalRange = Boolean(
-    hasLogicalRange || (viewRange && (normalizedLeftOffset !== 0 || normalizedRightOffset !== 0))
+    hasLogicalRange || (viewRange && (normalizedLeftOffset !== 0 || normalizedRightOffset !== 0)),
   )
   const effectiveRightOffset = useLogicalRange
     ? 0
@@ -153,12 +126,12 @@ export default function ChartCanvas({
   const useCustomVertGrid = !hideGrid && Boolean(gridLineTimes && gridLineTimes.length > 0)
   const useCustomHorzGrid = !hideGrid && Boolean(
     (priceTicks && priceTicks.length > 0) ||
-      (indicatorPriceTicks && indicatorPriceTicks.length > 0)
+      (indicatorPriceTicks && indicatorPriceTicks.length > 0),
   )
   const showScales = !hideLabels
   const indicatorVisible = useMemo(
     () => resolveIndicatorVisibility(visibilitySettings, timeframe),
-    [visibilitySettings, timeframe]
+    [visibilitySettings, timeframe],
   )
   const structureKey = useMemo(
     () =>
@@ -169,7 +142,7 @@ export default function ChartCanvas({
         paneProportions,
         plotStyles,
       }),
-    [safeResult, scriptMetadata, showVolume, paneProportions, plotStyles]
+    [safeResult, scriptMetadata, showVolume, paneProportions, plotStyles],
   )
 
   const chartOptions = useMemo(() => {
@@ -200,63 +173,25 @@ export default function ChartCanvas({
   ])
   const { containerRef, chartRef, chartReady } = useChartInstance(chartOptions)
 
-  useEffect(() => {
-    const handleVisibility = () => {
-      setPageVisible(!document.hidden)
-    }
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => document.removeEventListener('visibilitychange', handleVisibility)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (renderFrameRef.current !== null) {
-        window.cancelAnimationFrame(renderFrameRef.current)
-        renderFrameRef.current = null
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    barsRef.current = bars
-  }, [bars])
-
-  useEffect(() => {
-    if (prevContextRef.current !== contextKey) {
-      shouldFitRef.current = true
-      skipRangePersistRef.current = true
-      prevContextRef.current = contextKey
-      pendingRangeRef.current = null
-      lastHistoryTimeRef.current = null
-      lastBarTimeRef.current = null
-      readyNotifiedRef.current = false
-      structureKeyRef.current = null
-      structureRef.current = null
-      persistedRangeRef.current = null
-      persistedPriceRangesRef.current = null
-      persistedIndicatorPaneIndexRef.current = null
-      needsRangeRestoreRef.current = false
-      needsPriceRangeRestoreRef.current = false
-      rangeHoldUntilRef.current = 0
-    }
-  }, [contextKey])
-
-  const applyRangeUpdate = useCallback((action: () => void) => {
-    suppressRangeTrackingRef.current = true
-    action()
-    window.requestAnimationFrame(() => {
-      suppressRangeTrackingRef.current = false
-    })
-  }, [])
+  const applyRangeUpdate = useCallback(
+    (action: () => void) => {
+      chartRefs.suppressRangeTrackingRef.current = true
+      action()
+      window.requestAnimationFrame(() => {
+        chartRefs.suppressRangeTrackingRef.current = false
+      })
+    },
+    [chartRefs],
+  )
 
   useChartRangeTracking({
     chartRef,
     chartReady,
     viewRange,
-    barsRef,
-    persistedRangeRef,
-    autoScrollRef,
-    suppressRangeTrackingRef,
+    barsRef: chartRefs.barsRef,
+    persistedRangeRef: chartRefs.persistedRangeRef,
+    autoScrollRef: chartRefs.autoScrollRef,
+    suppressRangeTrackingRef: chartRefs.suppressRangeTrackingRef,
     futureRightReserve,
   })
 
@@ -264,56 +199,32 @@ export default function ChartCanvas({
     chartRef,
     chartReady,
     viewRange,
-    barsRef,
-    autoScrollRef,
+    barsRef: chartRefs.barsRef,
+    autoScrollRef: chartRefs.autoScrollRef,
     futureRightReserve,
   })
-
-  const renderRefs = useMemo<ChartRenderRefs>(
-    () => ({
-      seriesRef,
-      markersRef,
-      primitivesRef,
-      structureRef,
-      structureKeyRef,
-      priceLinesRef,
-      persistedRangeRef,
-      persistedPriceRangesRef,
-      persistedIndicatorPaneIndexRef,
-      needsRangeRestoreRef,
-      needsPriceRangeRestoreRef,
-      skipRangePersistRef,
-      pendingRangeRef,
-      autoScrollRef,
-      lastBarTimeRef,
-      shouldFitRef,
-      readyNotifiedRef,
-      rangeHoldUntilRef,
-    }),
-    []
-  )
 
   useEffect(() => {
     const chart = chartRef.current
     if (!chart || !chartReady) return
 
-    if (renderFrameRef.current !== null) {
-      window.cancelAnimationFrame(renderFrameRef.current)
-      renderFrameRef.current = null
+    if (chartRefs.renderFrameRef.current !== null) {
+      window.cancelAnimationFrame(chartRefs.renderFrameRef.current)
+      chartRefs.renderFrameRef.current = null
     }
 
     if (!pageVisible) {
-      pendingRenderRef.current = true
+      chartRefs.pendingRenderRef.current = true
       return
     }
 
-    pendingRenderRef.current = false
-    renderFrameRef.current = window.requestAnimationFrame(() => {
-      renderFrameRef.current = null
+    chartRefs.pendingRenderRef.current = false
+    chartRefs.renderFrameRef.current = window.requestAnimationFrame(() => {
+      chartRefs.renderFrameRef.current = null
       const nextChart = chartRef.current
       if (!nextChart) return
       if (!pageVisible) {
-        pendingRenderRef.current = true
+        chartRefs.pendingRenderRef.current = true
         return
       }
 
@@ -350,19 +261,20 @@ export default function ChartCanvas({
         normalizedLeftOffset,
         normalizedRightOffset,
         futureRightReserve,
-        refs: renderRefs,
+        refs: chartRefs,
       })
     })
 
     return () => {
-      if (renderFrameRef.current !== null) {
-        window.cancelAnimationFrame(renderFrameRef.current)
-        renderFrameRef.current = null
+      if (chartRefs.renderFrameRef.current !== null) {
+        window.cancelAnimationFrame(chartRefs.renderFrameRef.current)
+        chartRefs.renderFrameRef.current = null
       }
     }
   }, [
     chartReady,
     chartRef,
+    chartRefs,
     hasData,
     bars,
     safeResult,
@@ -394,7 +306,6 @@ export default function ChartCanvas({
     normalizedLeftOffset,
     normalizedRightOffset,
     futureRightReserve,
-    renderRefs,
     pageVisible,
   ])
 
@@ -403,9 +314,9 @@ export default function ChartCanvas({
     chartReady,
     bars,
     onRequestMoreHistory,
-    historyLoadingRef,
-    pendingRangeRef,
-    lastHistoryTimeRef,
+    historyLoadingRef: chartRefs.historyLoadingRef,
+    pendingRangeRef: chartRefs.pendingRangeRef,
+    lastHistoryTimeRef: chartRefs.lastHistoryTimeRef,
   })
 
   return (

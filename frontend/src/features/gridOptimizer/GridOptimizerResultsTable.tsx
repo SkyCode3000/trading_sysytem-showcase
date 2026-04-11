@@ -1,0 +1,169 @@
+import type { GridResult } from '../../lib/api'
+import {
+  type OptimizerParamColumn,
+  type OptimizerResultsSortKey,
+  type OptimizerResultsSortState,
+  type OptimizerSymbolGroup,
+  type OptimizerTimeframeGroup,
+} from './resultsTree'
+import { formatOptimizerResultCount, formatOptimizerWinRate } from './gridOptimizerResultFormatters'
+import GridOptimizerResultsSummaryMetric from './GridOptimizerResultsSummaryMetric'
+import GridOptimizerTimeframeResultTable from './GridOptimizerTimeframeResultTable'
+
+interface GridOptimizerResultsTableProps {
+  activeRunId: string | null
+  groupedResults: OptimizerSymbolGroup[]
+  expandedSymbols: Set<string>
+  expandedTimeframes: Set<string>
+  paramColumns: OptimizerParamColumn[]
+  sortedRowsByTimeframeKey: Map<string, OptimizerTimeframeGroup['rows']>
+  tableSort: OptimizerResultsSortState
+  onToggleSort: (key: OptimizerResultsSortKey) => void
+  onToggleSymbol: (symbol: string, firstTimeframeKey?: string) => void
+  onToggleTimeframe: (key: string) => void
+  onOpenResultInStudio?: (result: GridResult) => void
+  onCreateBotFromResult?: (result: GridResult) => void
+}
+
+export default function GridOptimizerResultsTable({
+  activeRunId,
+  groupedResults,
+  expandedSymbols,
+  expandedTimeframes,
+  paramColumns,
+  sortedRowsByTimeframeKey,
+  tableSort,
+  onToggleSort,
+  onToggleSymbol,
+  onToggleTimeframe,
+  onOpenResultInStudio,
+  onCreateBotFromResult,
+}: GridOptimizerResultsTableProps) {
+  return (
+    <div className="flex-1 min-h-0 overflow-auto p-3">
+      <div className="min-w-max space-y-3">
+        {groupedResults.map((symbolGroup) => {
+          const symbolExpanded = expandedSymbols.has(symbolGroup.symbol)
+          return (
+            <section
+              key={symbolGroup.symbol}
+              className="overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.1)]"
+            >
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-4 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.22)]"
+                onClick={() => onToggleSymbol(symbolGroup.symbol, symbolGroup.timeframes[0]?.key)}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] text-xs font-semibold text-muted-foreground">
+                    {symbolExpanded ? '-' : '+'}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-foreground">{symbolGroup.symbol}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {formatOptimizerResultCount(symbolGroup.rows.length)} results across{' '}
+                      {formatOptimizerResultCount(symbolGroup.timeframes.length)} timeframes
+                    </div>
+                  </div>
+                </div>
+                <div className="grid shrink-0 grid-cols-3 gap-5">
+                  <GridOptimizerResultsSummaryMetric
+                    label="Best Return"
+                    value={`${symbolGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}
+                    valueClassName={
+                      symbolGroup.bestResult && symbolGroup.bestResult.total_return_pct >= 0
+                        ? 'text-[hsl(var(--tv-green))]'
+                        : 'text-[hsl(var(--tv-red))]'
+                    }
+                  />
+                  <GridOptimizerResultsSummaryMetric
+                    label="Best Sharpe"
+                    value={symbolGroup.bestResult ? symbolGroup.bestResult.sharpe_ratio.toFixed(2) : '--'}
+                  />
+                  <GridOptimizerResultsSummaryMetric
+                    label="Best Win %"
+                    value={symbolGroup.bestResult ? formatOptimizerWinRate(symbolGroup.bestResult.win_rate) : '--'}
+                  />
+                </div>
+              </button>
+
+              {symbolExpanded && (
+                <div className="space-y-3 p-3">
+                  {symbolGroup.timeframes.map((timeframeGroup) => {
+                    const timeframeExpanded = expandedTimeframes.has(timeframeGroup.key)
+                    return (
+                      <section
+                        key={timeframeGroup.key}
+                        className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.12)]"
+                      >
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between gap-4 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--surface-soft)/0.24)]"
+                          onClick={() => onToggleTimeframe(timeframeGroup.key)}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] text-[11px] font-semibold text-muted-foreground">
+                              {timeframeExpanded ? '-' : '+'}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-foreground">
+                                {timeframeGroup.timeframe}
+                              </div>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                {formatOptimizerResultCount(timeframeGroup.rows.length)} scanned configs
+                              </div>
+                            </div>
+                          </div>
+                          <div className="grid shrink-0 grid-cols-3 gap-5">
+                            <GridOptimizerResultsSummaryMetric
+                              label="Best Return"
+                              value={`${timeframeGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}
+                              valueClassName={
+                                timeframeGroup.bestResult && timeframeGroup.bestResult.total_return_pct >= 0
+                                  ? 'text-[hsl(var(--tv-green))]'
+                                  : 'text-[hsl(var(--tv-red))]'
+                              }
+                            />
+                            <GridOptimizerResultsSummaryMetric
+                              label="Drawdown"
+                              value={
+                                timeframeGroup.bestResult
+                                  ? `${timeframeGroup.bestResult.max_drawdown_pct.toFixed(2)}%`
+                                  : '--'
+                              }
+                              valueClassName="text-[hsl(var(--tv-red))]"
+                            />
+                            <GridOptimizerResultsSummaryMetric
+                              label="Profit Factor"
+                              value={
+                                timeframeGroup.bestResult
+                                  ? (timeframeGroup.bestResult.profit_factor ?? 0).toFixed(2)
+                                  : '--'
+                              }
+                            />
+                          </div>
+                        </button>
+
+                        {timeframeExpanded && (
+                          <GridOptimizerTimeframeResultTable
+                            activeRunId={activeRunId}
+                            rows={sortedRowsByTimeframeKey.get(timeframeGroup.key) ?? timeframeGroup.rows}
+                            paramColumns={paramColumns}
+                            tableSort={tableSort}
+                            onToggleSort={onToggleSort}
+                            onOpenResultInStudio={onOpenResultInStudio}
+                            onCreateBotFromResult={onCreateBotFromResult}
+                          />
+                        )}
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

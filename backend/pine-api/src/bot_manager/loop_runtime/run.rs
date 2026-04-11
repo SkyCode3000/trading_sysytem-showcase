@@ -1,7 +1,11 @@
 use super::*;
 
+mod startup_sync;
+mod tick_processing;
 mod ticks;
 
+use startup_sync::sync_initial_strategy_state;
+use tick_processing::process_market_tick;
 use ticks::{accept_market_tick, seed_tick_aggregator, strategy_tick_signature, tick_signature};
 
 pub(in crate::bot_manager) async fn run_bot_loop(
@@ -173,53 +177,11 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     let mut position_state = BotPositionState::default();
     let mut stats = BotRuntimeStats::default();
     if let Some(strategy_state) = interpreter.strategy_state().cloned() {
-        for trade in &strategy_state.open_trades {
-            let side = match trade.direction {
-                TradeDirection::Long => PaperSide::Buy,
-                TradeDirection::Short => PaperSide::Sell,
-            };
-            if let Some((order, update)) = execute_paper_trade(
-                &state,
-                &paper_repo,
-                owner_id,
-                &bot.symbol,
-                side,
-                trade.qty.abs(),
-                trade.entry_price,
-                trade.entry_time,
-            )
-            .await
-            {
-                record_bot_order(
-                    &bot_repo,
-                    bot_id,
-                    &order,
-                    run_id,
-                    &mut bot_orders,
-                    &mut bot_order_ids,
-                    &mut stats,
-                )
-                .await;
-                record_bot_updates(
-                    &bot_repo,
-                    bot_id,
-                    &update,
-                    run_id,
-                    &bot_order_ids,
-                    &mut bot_orders,
-                    &mut position_state,
-                    &mut stats,
-                    startup_price,
-                    startup_time,
-                )
-                .await;
-            }
-        }
-        sync_strategy_state(
+        sync_initial_strategy_state(
             &state,
             &bot_repo,
             &paper_repo,
-            &strategy_state.pending_orders,
+            &strategy_state,
             bot_id,
             &bot.symbol,
             owner_id,
@@ -308,132 +270,28 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                     continue;
                 }
                 let tick_signature = tick_signature(tick.time, tick.price, tick.volume);
-                let strategy_tick_signature =
-                    strategy_tick_signature(execution_mode, tick.time, tick.price, &tick_signature);
-
-                let Some(aggregator) = tick_aggregator.as_mut() else {
-                    continue;
-                };
-                let aggregation = match aggregator.update_tick(tick.time, tick.price, tick.volume) {
-                    Ok(value) => value,
-                    Err(_) => continue,
-                };
-
-                if let Some(mut confirmed) = aggregation.confirmed_bar {
-                    confirmed.close_time = aggregation.confirmed_close_time;
-                    let confirmed_time = confirmed
-                        .close_time
-                        .or(aggregation.confirmed_close_time)
-                        .unwrap_or(confirmed.time);
-                    let confirmed_price = confirmed.close;
-                    interpreter.set_realtime_bar_close_time(aggregation.confirmed_close_time);
-                    let _ = interpreter.process_realtime_bar(confirmed, false, true);
-                    if let Some(strategy_state) = interpreter.strategy_state().cloned() {
-                        sync_strategy_state(
-                            &state,
-                            &bot_repo,
-                            &paper_repo,
-                            &strategy_state.pending_orders,
-                            bot_id,
-                            &bot.symbol,
-                            owner_id,
-                            run_id,
-                            &mut bot_orders,
-                        &mut bot_order_ids,
-                        &mut pending_order_bindings,
-                        &mut position_state,
-                        &mut stats,
-                        confirmed_price,
-                            confirmed_time,
-                        )
-                        .await;
-                    }
-                    last_bar_time = last_bar_time.max(confirmed_time);
-                }
-
-                let should_process_current_bar = match execution_mode {
-                    BotExecutionMode::BarClose => aggregation.is_confirmed,
-                    BotExecutionMode::Intrabar | BotExecutionMode::TickDriven => {
-                        if let Some(signature) = strategy_tick_signature {
-                            if Some(signature.clone()) == last_strategy_tick_signature {
-                                false
-                            } else {
-                                last_strategy_tick_signature = Some(signature);
-                                true
-                            }
-                        } else {
-                            false
-                        }
-                    }
-                };
-                if should_process_current_bar {
-                    let mut bar = aggregation.bar;
-                    if aggregation.is_confirmed {
-                        let close_time = aggregation.bar_close_time.or(Some(tick.time));
-                        bar.close_time = close_time;
-                        interpreter.set_realtime_bar_close_time(close_time);
-                    } else {
-                        interpreter.set_realtime_bar_close_time(None);
-                    }
-                    let _ = interpreter.process_realtime_bar(
-                        bar.clone(),
-                        aggregation.is_new_bar,
-                        aggregation.is_confirmed,
-                    );
-                    if let Some(strategy_state) = interpreter.strategy_state().cloned() {
-                        sync_strategy_state(
-                            &state,
-                            &bot_repo,
-                            &paper_repo,
-                            &strategy_state.pending_orders,
-                            bot_id,
-                            &bot.symbol,
-                            owner_id,
-                            run_id,
-                            &mut bot_orders,
-                            &mut bot_order_ids,
-                            &mut pending_order_bindings,
-                            &mut position_state,
-                            &mut stats,
-                            bar.close,
-                            bar.close_time.unwrap_or(tick.time),
-                        )
-                        .await;
-                    }
-                    last_bar_time = last_bar_time.max(bar.time);
-                }
-
-                let update = state
-                    .paper_trade()
-                    .process_tick(
-                        &bot.symbol,
-                        PaperMarketTick {
-                            time: tick.time,
-                            price: tick.price,
-                            volume: tick.volume,
-                        },
-                    )
-                    .await;
-                let _ = paper_repo.upsert_positions(owner_id, &update.positions).await;
-                let _ = paper_repo.insert_fills(owner_id, &update.fills).await;
-                let _ = paper_repo.upsert_orders(owner_id, &update.orders).await;
-                record_bot_updates(
+                process_market_tick(
+                    &state,
                     &bot_repo,
+                    &paper_repo,
                     bot_id,
-                    &update,
+                    &bot.symbol,
+                    owner_id,
                     run_id,
-                    &bot_order_ids,
+                    execution_mode,
+                    &mut interpreter,
+                    &mut tick_aggregator,
+                    &mut last_strategy_tick_signature,
                     &mut bot_orders,
+                    &mut bot_order_ids,
+                    &mut pending_order_bindings,
                     &mut position_state,
                     &mut stats,
-                    tick.price,
-                    tick.time,
+                    &mut last_bar_time,
+                    tick,
+                    tick_signature,
                 )
                 .await;
-                if let Some(run_id) = run_id {
-                    let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
-                }
-                emit_bot_update(&state, owner_id, bot_id, "running", Some(&stats));
                 continue;
             }
             _ = interval.tick() => continue
