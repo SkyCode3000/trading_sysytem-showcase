@@ -1,47 +1,27 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
-import { api, type GridOptimizeRequest, type OptimizerRunSummary, type OptimizerSchedule } from '../../lib/api'
+import type { OptimizerSchedule } from '../../lib/api'
 import { useAppStore } from '../../store/appStore'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import { useBotDraftStore } from '../../store/botDraftStore'
-import DeleteRunModal from '../../components/DeleteRunModal'
-import DeleteOptimizerScheduleModal from '../../components/DeleteOptimizerScheduleModal'
-import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
 import GridOptimizerResultsPanel from './GridOptimizerResultsPanel'
-import GridOptimizerBuilderPanel from './GridOptimizerBuilderPanel'
-import GridOptimizerSchedulesPanel from './GridOptimizerSchedulesPanel'
-import GridOptimizerSidebar from './GridOptimizerSidebar'
-import DateTimePicker from './DateTimePicker'
-import Button from '../../components/ui/Button'
+import GridOptimizerBuilderHost from './GridOptimizerBuilderHost'
+import GridOptimizerDeleteDialogs from './GridOptimizerDeleteDialogs'
+import GridOptimizerSidebarHost from './GridOptimizerSidebarHost'
 import useGridOptimizerController from './useGridOptimizerController'
 import useGridOptimizerPresets from './useGridOptimizerPresets'
 import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
+import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
 import useStrategyCompileStatus from '../../components/strategyCompile/useStrategyCompileStatus'
 import { buildActiveScheduleRunById } from './runHelpers'
 import {
   buildGridOptimizerScopeSummaryRows,
   formatOptimizerSpaceTopContributors,
 } from './gridOptimizerSummaryModel'
-import {
-  SORT_OPTIONS,
-  buildSelectOptions,
-  computeRunProgressValue,
-  estimateRunSpeed,
-  estimateRunningEtaMs,
-  formatDateRangeLabel,
-  formatDurationMs,
-  formatListLabel,
-  formatPresetCount,
-  formatSignedMetric,
-  isBooleanInputType,
-  optionLabel,
-  optionValueKey,
-  buildParamOverridesFromRequest,
-} from './utils'
+import type { GridOptimizerContentView, GridOptimizerSidebarTab } from './gridOptimizerShellTypes'
 
 interface GridOptimizerProps {
   onClose?: () => void
@@ -88,14 +68,9 @@ export default function GridOptimizer({
     }),
     shallow
   )
-  const [pendingRequestDraft, setPendingRequestDraft] = useState<{
-    strategyId: string
-    request: GridOptimizeRequest
-  } | null>(null)
-  const [repeatingRunId, setRepeatingRunId] = useState<string | null>(null)
   const [deleteScheduleCandidate, setDeleteScheduleCandidate] = useState<OptimizerSchedule | null>(null)
-  const [sidebarTab, setSidebarTab] = useState<'runs' | 'schedules'>('runs')
-  const [contentView, setContentView] = useState<'results' | 'builder'>('results')
+  const [sidebarTab, setSidebarTab] = useState<GridOptimizerSidebarTab>('runs')
+  const [contentView, setContentView] = useState<GridOptimizerContentView>('results')
 
   const selection = useGridOptimizerSelectionMenus({
     strategies,
@@ -176,34 +151,21 @@ export default function GridOptimizer({
     setError: controller.setError,
     lastOptimizerUpdate,
   })
-  const clearPresetSelection = presets.clearPresetSelection
-  const applyRunDraft = selection.applyRunDraft
-  const setRunModalOpen = selection.setIsRunModalOpen
-  const prepareNewRun = controller.prepareNewRun
-  const setOptimizerError = controller.setError
-  const replaceParamOverrides = controller.replaceParamOverrides
-
-  useEffect(() => {
-    if (!pendingRequestDraft) return
-    if (selection.selectedStrategyId !== pendingRequestDraft.strategyId) return
-    if (controller.isLoadingInputs) return
-
-    clearPresetSelection()
-    replaceParamOverrides(
-      buildParamOverridesFromRequest(
-        controller.inputSchema,
-        pendingRequestDraft.request.param_overrides
-      )
-    )
-    setPendingRequestDraft(null)
-  }, [
-    controller.inputSchema,
-    controller.isLoadingInputs,
-    clearPresetSelection,
-    pendingRequestDraft,
-    replaceParamOverrides,
-    selection.selectedStrategyId,
-  ])
+  const {
+    repeatingRunId,
+    clearPendingRequestDraft,
+    handleRepeatRun,
+    handleEditSchedule,
+    handleOpenNewRun,
+    handleOpenNewSchedule,
+  } = useGridOptimizerDraftActions({
+    strategies,
+    selection,
+    controller,
+    presets,
+    setContentView,
+    setSidebarTab,
+  })
 
   useEffect(() => {
     if (execModeTouched) return
@@ -266,107 +228,20 @@ export default function GridOptimizer({
     onCreateBot,
   })
 
-  const handleRepeatRun = useCallback(
-    async (run: OptimizerRunSummary) => {
-      setRepeatingRunId(run.id)
-      prepareNewRun()
-      try {
-        const detail = await api.optimizerGet(run.id)
-        const matchingStrategy =
-          (detail.request.script_id
-            ? strategies.find((strategy) => strategy.id === detail.request.script_id)
-            : undefined) ??
-          (detail.name ? strategies.find((strategy) => strategy.name === detail.name) : undefined)
-
-        if (!matchingStrategy) {
-          throw new Error(
-            'Could not match this run to a saved script. Keep the original script saved before repeating it.'
-          )
-        }
-
-        applyRunDraft({
-          strategyId: matchingStrategy.id,
-          request: detail.request,
-        })
-        clearPresetSelection()
-        selection.resetScheduleDraft('manual')
-        setPendingRequestDraft({
-          strategyId: matchingStrategy.id,
-          request: detail.request,
-        })
-        setContentView('builder')
-        setRunModalOpen(true)
-      } catch (err) {
-        setOptimizerError(err instanceof Error ? err.message : 'Failed to prepare repeated optimizer run')
-      } finally {
-        setRepeatingRunId(null)
-      }
-    },
-    [
-      applyRunDraft,
-      clearPresetSelection,
-      prepareNewRun,
-      selection,
-      setOptimizerError,
-      setRunModalOpen,
-      strategies,
-    ]
-  )
-
-  const handleEditSchedule = useCallback(
-    (schedule: OptimizerSchedule) => {
-      prepareNewRun()
-      clearPresetSelection()
-      applyRunDraft({
-        strategyId: schedule.strategy_id,
-        request: schedule.request,
-      })
-      selection.applyScheduleDraft(schedule)
-      setPendingRequestDraft({
-        strategyId: schedule.strategy_id,
-        request: schedule.request,
-      })
-      setSidebarTab('schedules')
-      setContentView('builder')
-      setRunModalOpen(true)
-    },
-    [applyRunDraft, clearPresetSelection, prepareNewRun, selection, setRunModalOpen]
-  )
-
-  const handleOpenNewRun = useCallback(() => {
-    setPendingRequestDraft(null)
-    prepareNewRun()
-    clearPresetSelection()
-    selection.resetScheduleDraft('manual')
-    setSidebarTab('runs')
-    setContentView('builder')
-    setRunModalOpen(true)
-  }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
-
-  const handleOpenNewSchedule = useCallback(() => {
-    setPendingRequestDraft(null)
-    prepareNewRun()
-    clearPresetSelection()
-    selection.resetScheduleDraft('schedule')
-    setSidebarTab('schedules')
-    setContentView('builder')
-    setRunModalOpen(true)
-  }, [clearPresetSelection, prepareNewRun, selection, setRunModalOpen])
-
   const activeScheduleRunById = useMemo(
     () => buildActiveScheduleRunById(controller.runHistory),
     [controller.runHistory],
   )
 
   const closeRunModal = useCallback(() => {
-    setPendingRequestDraft(null)
+    clearPendingRequestDraft()
     if (embedded) {
       selection.setIsRunModalOpen(false)
       setContentView('results')
       return
     }
     onCloseProp?.()
-  }, [embedded, onCloseProp, selection])
+  }, [clearPendingRequestDraft, embedded, onCloseProp, selection])
 
   const handleSaveScheduleAndClose = useCallback(async () => {
     const saved = await schedules.handleSaveSchedule()
@@ -395,100 +270,20 @@ export default function GridOptimizer({
   )
 
   const runBuilderNode = (
-    <GridOptimizerBuilderPanel
-      open={embedded ? contentView === 'builder' : !embedded || selection.isRunModalOpen}
-      onClose={closeRunModal}
-      presentation={embedded ? 'panel' : 'modal'}
-      showCloseButton
+    <GridOptimizerBuilderHost
+      embedded={embedded}
+      contentView={contentView}
       strategies={strategies}
-      selectedStrategyId={selection.selectedStrategyId}
-      selectedStrategy={selection.selectedStrategy}
-      setSelectedStrategyId={selection.setSelectedStrategyId}
+      selection={selection}
+      controller={controller}
+      presets={presets}
+      schedules={schedules}
       scopeSummaryRows={scopeSummaryRows}
-      optimizerSpaceEstimate={controller.optimizerSpaceEstimate}
       optimizerSpaceTopContributors={optimizerSpaceTopContributors}
-      preparedOptimizerOverrides={controller.preparedOptimizerOverrides}
-      selectedSymbols={selection.selectedSymbols}
-      availableSymbols={selection.availableSymbols}
-      showSymbolModal={selection.showSymbolModal}
-      setShowSymbolModal={selection.setShowSymbolModal}
-      symbolDraft={selection.symbolDraft}
-      handleSelectAllSymbols={selection.handleSelectAllSymbols}
-      handleClearSymbols={selection.handleClearSymbols}
-      toggleDraftSymbol={selection.toggleDraftSymbol}
-      handleConfirmSymbols={selection.handleConfirmSymbols}
-      selectedTimeframes={selection.selectedTimeframes}
-      availableTimeframes={selection.availableTimeframes}
-      setSelectedTimeframes={selection.setSelectedTimeframes}
-      toggleTimeframe={selection.toggleTimeframe}
-      rangeFrom={selection.rangeFrom}
-      setRangeFrom={selection.setRangeFrom}
-      rangeTo={selection.rangeTo}
-      setRangeTo={selection.setRangeTo}
-      showParams={selection.showParams}
-      setShowParams={selection.setShowParams}
-      isLoadingInputs={controller.isLoadingInputs}
-      inputSchema={controller.inputSchema}
-      paramOverrides={controller.paramOverrides}
-      presets={presets.presets}
-      selectedPresetId={presets.selectedPresetId}
-      presetName={presets.presetName}
-      setPresetName={presets.setPresetName}
-      isLoadingPresets={presets.isLoadingPresets}
-      isSavingPreset={presets.isSavingPreset}
-      isDeletingPreset={presets.isDeletingPreset}
-      presetError={presets.presetError}
-      handleSelectPreset={presets.handleSelectPreset}
-      handleStartNewGrid={presets.handleStartNewGrid}
-      handleSavePreset={presets.handleSavePreset}
-      handleDeletePreset={presets.handleDeletePreset}
-      setParamEnabled={controller.setParamEnabled}
-      updateNumericOverride={controller.updateNumericOverride}
-      toggleSelectOption={controller.toggleSelectOption}
-      execModes={controller.execModes}
-      execMode={selection.execMode}
-      setExecMode={selection.setExecMode}
-      gpuModeStatus={controller.gpuModeStatus}
-      topK={selection.topK}
-      setTopK={selection.setTopK}
-      sortBy={selection.sortBy}
-      setSortBy={selection.setSortBy}
-      optimizerMode={selection.optimizerMode}
-      editingScheduleId={selection.editingScheduleId}
-      scheduleName={selection.scheduleName}
-      setScheduleName={selection.setScheduleName}
-      scheduleEnabled={selection.scheduleEnabled}
-      setScheduleEnabled={selection.setScheduleEnabled}
-      scheduleTimezone={selection.scheduleTimezone}
-      scheduleCadenceKind={selection.scheduleCadenceKind}
-      setScheduleCadenceKind={selection.setScheduleCadenceKind}
-      scheduleIntervalMinutes={selection.scheduleIntervalMinutes}
-      setScheduleIntervalMinutes={selection.setScheduleIntervalMinutes}
-      scheduleTimeOfDay={selection.scheduleTimeOfDay}
-      setScheduleTimeOfDay={selection.setScheduleTimeOfDay}
-      scheduleWeekdays={selection.scheduleWeekdays}
-      toggleScheduleWeekday={selection.toggleScheduleWeekday}
-      scheduleLookbackAmount={selection.scheduleLookbackAmount}
-      setScheduleLookbackAmount={selection.setScheduleLookbackAmount}
-      scheduleLookbackUnit={selection.scheduleLookbackUnit}
-      setScheduleLookbackUnit={selection.setScheduleLookbackUnit}
-      handleSaveSchedule={handleSaveScheduleAndClose}
-      isSavingSchedule={schedules.isSavingSchedule}
-      scheduleError={schedules.scheduleError}
-      runStatus={controller.isRunning ? controller.runStatus : null}
-      handleRun={handleRunFromBuilder}
-      isRunning={controller.isRunning}
       isRunBlockedByPreflight={isRunBlockedByPreflight}
-      handleCancel={() => void controller.handleCancel()}
-      error={controller.error}
-      runError={controller.isRunning ? controller.runError : null}
-      DateTimePicker={DateTimePicker}
-      formatPresetCount={formatPresetCount}
-      buildSelectOptions={buildSelectOptions}
-      isBooleanInputType={isBooleanInputType}
-      optionValueKey={optionValueKey}
-      optionLabel={optionLabel}
-      sortOptions={SORT_OPTIONS}
+      onClose={closeRunModal}
+      onSaveSchedule={handleSaveScheduleAndClose}
+      onRun={handleRunFromBuilder}
     />
   )
 
@@ -515,101 +310,30 @@ export default function GridOptimizer({
   )
 
   const historyNode = (
-    <GridOptimizerSidebar
+    <GridOptimizerSidebarHost
       historyPortal={historyPortal}
       activeTab={sidebarTab}
+      contentView={contentView}
+      activeScheduleRunById={activeScheduleRunById}
+      controller={controller}
+      schedules={schedules}
+      repeatingRunId={repeatingRunId}
       onChangeTab={setSidebarTab}
-    >
-      {sidebarTab === 'runs' ? (
-        <GridOptimizerHistoryPanel
-          headerAction={
-            <Button
-              type="button"
-              variant={contentView === 'builder' && sidebarTab === 'runs' ? 'secondary' : 'ghost'}
-              size="sm"
-              className="min-h-9 rounded-[12px] px-3"
-              onClick={handleOpenNewRun}
-            >
-              <Plus size={14} />
-              New
-            </Button>
-          }
-          runHistory={controller.runHistory}
-          isLoadingRuns={controller.isLoadingRuns}
-          activeRunId={controller.activeRunId}
-          statusClock={controller.statusClock}
-          queueTimingByRunId={controller.queueTimingByRunId}
-          onSelectRun={handleSelectRunFromHistory}
-          onCancelRun={(runId) => {
-            controller.setActiveRunId(runId)
-            void controller.handleCancel(runId)
-          }}
-          onDeleteRun={controller.setDeleteCandidate}
-          onRepeatRun={handleRepeatRun}
-          repeatingRunId={repeatingRunId}
-          computeRunProgressValue={computeRunProgressValue}
-          estimateRunSpeed={estimateRunSpeed}
-          estimateRunningEtaMs={estimateRunningEtaMs}
-          formatListLabel={formatListLabel}
-          formatDateRangeLabel={formatDateRangeLabel}
-          formatPresetCount={formatPresetCount}
-          formatDurationMs={formatDurationMs}
-          formatSignedMetric={formatSignedMetric}
-          error={controller.error}
-          runError={controller.runError}
-        />
-      ) : (
-        <GridOptimizerSchedulesPanel
-          headerAction={
-            <Button
-              type="button"
-              variant={contentView === 'builder' && sidebarTab === 'schedules' ? 'secondary' : 'ghost'}
-              size="sm"
-              className="min-h-9 rounded-[12px] px-3"
-              onClick={handleOpenNewSchedule}
-            >
-              <CalendarClock size={14} />
-              New
-            </Button>
-          }
-          schedules={schedules.schedules}
-          isLoadingSchedules={schedules.isLoadingSchedules}
-          runningScheduleId={schedules.runningScheduleId}
-          activeScheduleRunById={activeScheduleRunById}
-          onEditSchedule={handleEditSchedule}
-          onToggleEnabled={(schedule) => void schedules.handleToggleEnabled(schedule)}
-          onRunNow={(schedule) => void schedules.handleRunScheduleNow(schedule)}
-          onDeleteSchedule={setDeleteScheduleCandidate}
-          formatListLabel={formatListLabel}
-          formatDateRangeLabel={formatDateRangeLabel}
-          formatPresetCount={formatPresetCount}
-          formatDurationMs={formatDurationMs}
-        />
-      )}
-    </GridOptimizerSidebar>
-  )
-
-  const deleteRunModal = (
-    <DeleteRunModal
-      deleteCandidate={controller.deleteCandidate}
-      isDeletingRun={controller.isDeletingRun}
-      onClose={() => controller.setDeleteCandidate(null)}
-      onDelete={() => void controller.handleDeleteRun()}
+      onOpenNewRun={handleOpenNewRun}
+      onOpenNewSchedule={handleOpenNewSchedule}
+      onSelectRun={handleSelectRunFromHistory}
+      onRepeatRun={handleRepeatRun}
+      onEditSchedule={handleEditSchedule}
+      onDeleteSchedule={setDeleteScheduleCandidate}
     />
   )
 
-  const deleteScheduleModal = (
-    <DeleteOptimizerScheduleModal
-      schedule={deleteScheduleCandidate}
-      isDeleting={schedules.isDeletingSchedule}
-      onClose={() => setDeleteScheduleCandidate(null)}
-      onDelete={async () => {
-        if (!deleteScheduleCandidate) return
-        const deleted = await schedules.handleDeleteSchedule(deleteScheduleCandidate)
-        if (deleted) {
-          setDeleteScheduleCandidate(null)
-        }
-      }}
+  const deleteDialogs = (
+    <GridOptimizerDeleteDialogs
+      controller={controller}
+      schedules={schedules}
+      deleteScheduleCandidate={deleteScheduleCandidate}
+      setDeleteScheduleCandidate={setDeleteScheduleCandidate}
     />
   )
 
@@ -619,8 +343,7 @@ export default function GridOptimizer({
         {runBuilderNode}
         {resultsNode}
         {historyNode}
-        {deleteRunModal}
-        {deleteScheduleModal}
+        {deleteDialogs}
       </>
     )
   }
@@ -629,8 +352,7 @@ export default function GridOptimizer({
     <div className="flex h-full min-h-0 flex-col gap-4">
       {contentView === 'builder' ? builderNode : resultsNode}
       {historyNode}
-      {deleteRunModal}
-      {deleteScheduleModal}
+      {deleteDialogs}
     </div>
   )
 }

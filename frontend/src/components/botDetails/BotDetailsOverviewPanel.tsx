@@ -1,0 +1,127 @@
+import type { BotFillRecord, BotLogRecord, BotOrderRecord, BotResponse } from '../../lib/api'
+import { KeyValueRow, StatTile } from './BotDetailsUi'
+import {
+  formatCompact,
+  formatNumber,
+  formatSignedNumber,
+  formatTime,
+} from './botDetailsFormatters'
+import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+
+type BotDetailsOverviewPanelProps = {
+  bot: BotResponse
+  strategyName: string
+  orders: BotOrderRecord[]
+  fills: BotFillRecord[]
+  logs: BotLogRecord[]
+}
+
+const pnlTone = (value?: number | null) =>
+  value != null && value > 0 ? 'positive' : value != null && value < 0 ? 'negative' : undefined
+
+export default function BotDetailsOverviewPanel({
+  bot,
+  strategyName,
+  orders,
+  fills,
+  logs,
+}: BotDetailsOverviewPanelProps) {
+  const stats = bot.stats
+  const netPnl = stats?.net_pnl ?? null
+  const unrealizedPnl = stats?.unrealized_pnl ?? null
+  const realizedPnl = stats?.realized_pnl ?? null
+  const lastPrice = stats?.last_price ?? null
+  const positionQty = stats?.position_qty ?? null
+  const avgPrice = stats?.position_avg_price ?? null
+  const positionLabel =
+    positionQty != null && Math.abs(positionQty) > 0
+      ? `${positionQty > 0 ? 'Long' : 'Short'} ${formatNumber(Math.abs(positionQty), 4)}`
+      : 'Flat'
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatTile label="Net PnL" value={formatSignedNumber(netPnl, 2)} tone={pnlTone(netPnl)} />
+        <StatTile
+          label="Unrealized"
+          value={formatSignedNumber(unrealizedPnl, 2)}
+          tone={pnlTone(unrealizedPnl)}
+        />
+        <StatTile label="Position" value={positionLabel} />
+        <StatTile label="Last price" value={formatNumber(lastPrice, 4)} />
+        <StatTile label="Realized" value={formatSignedNumber(realizedPnl, 2)} />
+        <StatTile label="Avg price" value={formatNumber(avgPrice, 4)} />
+        <StatTile label="Fees paid" value={formatNumber(stats?.fees_paid, 2)} />
+        <StatTile
+          label="Trades / Orders"
+          value={`${formatCompact(stats?.trades)} / ${formatCompact(stats?.orders)}`}
+        />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel>
+          <PanelHeader className="px-4 py-3">
+            <PanelTitle className="text-sm">Execution context</PanelTitle>
+          </PanelHeader>
+          <PanelContent className="px-4 py-3">
+            <KeyValueRow label="Strategy" value={strategyName} />
+            <KeyValueRow label="Symbol" value={bot.symbol} />
+            <KeyValueRow label="Timeframe" value={bot.timeframe} />
+            <KeyValueRow label="Mode" value={bot.mode} />
+            <KeyValueRow label="Created" value={formatTime(bot.created_at)} />
+            <KeyValueRow label="Updated" value={formatTime(stats?.last_update ?? bot.updated_at)} />
+          </PanelContent>
+        </Panel>
+
+        <Panel>
+          <PanelHeader className="px-4 py-3">
+            <PanelTitle className="text-sm">Latest activity</PanelTitle>
+          </PanelHeader>
+          <PanelContent className="space-y-3 px-4 py-3">
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-3">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Last order</div>
+              {orders[0] ? (
+                <div className="mt-2 text-sm text-foreground">
+                  {orders[0].side.toUpperCase()} {formatNumber(orders[0].qty, 4)} {orders[0].order_type}
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {formatTime(orders[0].created_at)} | {orders[0].status}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 text-sm text-muted-foreground">No orders yet</div>
+              )}
+            </div>
+
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-3">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Last fill</div>
+              {fills[0] ? (
+                <div className="mt-2 text-sm text-foreground">
+                  {formatNumber(fills[0].qty, 4)} @ {formatNumber(fills[0].price, 4)}
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {formatTime(fills[0].timestamp)} | fee {formatNumber(fills[0].fee, 4)}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 text-sm text-muted-foreground">No fills yet</div>
+              )}
+            </div>
+
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-3">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Last log</div>
+              {logs[0] ? (
+                <div className="mt-2 text-sm text-foreground">
+                  {logs[0].message}
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {formatTime(logs[0].created_at)} | {logs[0].level}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 text-sm text-muted-foreground">No logs yet</div>
+              )}
+            </div>
+          </PanelContent>
+        </Panel>
+      </div>
+    </div>
+  )
+}

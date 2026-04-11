@@ -1,12 +1,10 @@
-import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react'
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { ExternalLink, FileJson, Image as ImageIcon, Play, RefreshCw } from 'lucide-react'
 import type { TradingViewImportArtifactKind, TradingViewRunSnapshot } from '../../../lib/api'
 import Button from '../../ui/Button'
-import Input from '../../ui/Input'
 import {
   IMPORT_ROW_HEIGHT,
   formatDateTime,
-  formatDebugCheckLabel,
   formatCount,
   formatRuntimeMs,
   formatShortStatus,
@@ -18,16 +16,15 @@ import {
   getGoldenCpuParityStatus,
   getImportedDebugNote,
   getPipelineSteps,
-  getPipelineToneClassName,
   getRowToneClassName,
-  normalizeDebugCheckStatus,
   statusBadge,
   type CorpusView,
   type DebugFocusFilter,
   type HealthFilter,
-  type PipelineStepSummary,
   type VisibleCorpusRow,
 } from './utils'
+import { ArtifactButton, CheckCell, MetricCell, StepCell } from './CorpusTableCells'
+import CorpusTableFilters from './CorpusTableFilters'
 
 type VirtualCorpusItem = {
   row: VisibleCorpusRow
@@ -61,32 +58,6 @@ type CorpusTableProps = {
   onOpenImportArtifact: (strategyId: string, kind: TradingViewImportArtifactKind) => void
 }
 
-const corpusOptions: Array<{ value: CorpusView; label: string }> = [
-  { value: 'imported', label: 'Imported' },
-  { value: 'ignored', label: 'Ignored' },
-  { value: 'all', label: 'All' },
-]
-
-const healthOptions: Array<{ value: HealthFilter; label: string }> = [
-  { value: 'all', label: 'All health' },
-  { value: 'needs-debug', label: 'Needs debug' },
-  { value: 'healthy', label: 'Healthy' },
-  { value: 'pending', label: 'Pending' },
-]
-
-const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
-  { value: 'all', label: 'All focus' },
-  { value: 'parser-gap', label: 'Parser gap' },
-  { value: 'ir-gap', label: 'IR gap' },
-  { value: 'gpu-exact-gap', label: 'GPU exact gap' },
-  { value: 'gpu-fast-gap', label: 'GPU fast gap' },
-  { value: 'golden-gap', label: 'Golden/CPU gap' },
-  { value: 'cpu-gpu-exact-gap', label: 'CPU/GPU exact gap' },
-  { value: 'cpu-fast-gap', label: 'CPU/Fast gap' },
-  { value: 'perf-gap', label: 'Perf gap' },
-  { value: 'ready', label: 'Ready' },
-]
-
 const DEBUG_TABLE_GRID =
   'grid min-w-[2190px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_170px_minmax(240px,1fr)_250px] items-center gap-3'
 
@@ -118,61 +89,22 @@ export function CorpusTable({
 }: CorpusTableProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)]">
-      <div className="border-b border-border/70 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={corpusView}
-            onChange={(event) => setCorpusView(event.target.value as CorpusView)}
-            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
-          >
-            {corpusOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={healthFilter}
-            onChange={(event) => setHealthFilter(event.target.value as HealthFilter)}
-            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
-          >
-            {healthOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={focusFilter}
-            onChange={(event) => setFocusFilter(event.target.value as DebugFocusFilter)}
-            className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
-          >
-            {focusOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="min-w-[260px] flex-1"
-            placeholder="Search imported scripts, parity notes, author, or errors"
-          />
-        </div>
-        <div className="mt-2 text-xs text-muted-foreground">
-          {visibleRows.length} row{visibleRows.length === 1 ? '' : 's'} visible
-          {collectorActive ? ' | collector active' : ''}
-          {runSnapshot?.strategy_name
-            ? ` | TV run ${formatShortStatus(runSnapshot.status)} for ${runSnapshot.strategy_name} on ${runSymbol} ${runTimeframe}`
-            : ''}
-        </div>
-        {workspaceError ? (
-          <div className="mt-3 rounded-[18px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-sm text-destructive">
-            {workspaceError}
-          </div>
-        ) : null}
-      </div>
+      <CorpusTableFilters
+        collectorActive={collectorActive}
+        corpusView={corpusView}
+        focusFilter={focusFilter}
+        healthFilter={healthFilter}
+        query={query}
+        runSnapshot={runSnapshot}
+        runSymbol={runSymbol}
+        runTimeframe={runTimeframe}
+        setCorpusView={setCorpusView}
+        setFocusFilter={setFocusFilter}
+        setHealthFilter={setHealthFilter}
+        setQuery={setQuery}
+        visibleRowsCount={visibleRows.length}
+        workspaceError={workspaceError}
+      />
 
       <div className="border-b border-border/70 px-3 py-2">
         <div className={`${DEBUG_TABLE_GRID} text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground`}>
@@ -468,88 +400,5 @@ function IgnoredRow({
         ) : null}
       </div>
     </div>
-  )
-}
-
-function StepCell({ step }: { step: PipelineStepSummary }) {
-  return (
-    <div
-      className={`inline-flex min-w-0 items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium ${getPipelineToneClassName(step.tone)}`}
-      title={step.detail ?? step.label}
-    >
-      <span className="truncate">{step.label}</span>
-    </div>
-  )
-}
-
-function CheckCell({ status, detail }: { status?: string | null; detail?: string | null }) {
-  const normalized = normalizeDebugCheckStatus(status)
-  const tone =
-    normalized === 'pass'
-      ? 'pass'
-      : normalized === 'fail'
-        ? 'fail'
-        : normalized === 'pending'
-          ? 'pending'
-          : normalized === 'warn'
-            ? 'warn'
-            : 'not_run'
-
-  return (
-    <div
-      className={`inline-flex min-w-0 items-center justify-center rounded-full border px-2.5 py-1 text-[11px] font-medium ${getPipelineToneClassName(tone)}`}
-      title={detail ?? formatDebugCheckLabel(status)}
-    >
-      <span className="truncate">{formatDebugCheckLabel(status)}</span>
-    </div>
-  )
-}
-
-function MetricCell({ value }: { value: string }) {
-  return (
-    <div className="truncate text-xs text-muted-foreground" title={value}>
-      {value}
-    </div>
-  )
-}
-
-function ArtifactButton({
-  label,
-  icon,
-  available,
-  busy,
-  title,
-  onClick,
-}: {
-  label: string
-  icon: ReactNode
-  available: boolean
-  busy: boolean
-  title: string
-  onClick: () => void
-}) {
-  if (!available) {
-    return (
-      <span
-        className="inline-flex items-center gap-1 rounded-lg border border-border/60 px-2 py-1 text-[11px] text-muted-foreground/70"
-        title={`${title} not available yet`}
-      >
-        {icon}
-        {label}
-      </span>
-    )
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={busy}
-      className="inline-flex items-center gap-1 rounded-lg border border-border/75 px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-70"
-      title={title}
-    >
-      {busy ? <RefreshCw size={12} className="animate-spin" /> : icon}
-      {label}
-    </button>
   )
 }

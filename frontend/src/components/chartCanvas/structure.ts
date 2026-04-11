@@ -2,195 +2,32 @@ import {
   BarSeries,
   CandlestickSeries,
   HistogramSeries,
-  type ISeriesMarkersPluginApi,
   LineSeries,
-  type IChartApi,
-  type IPriceLine,
-  type Time,
 } from 'lightweight-charts'
-import type {
-  BoxObject,
-  LabelObject,
-  LineFillObject,
-  LineObject,
-  PolylineObject,
-  ScriptMetadata,
-  TableObject,
-} from '../../lib/api'
 import { TV_THEME } from '../../chart/theme'
-import { resolvePaneStretch, type PaneProportions } from './panes'
+import { resolvePaneStretch } from './panes'
 import {
   isAreaPlot,
   isHistogramPlot,
-  lineVisibleForPlot,
-  plotStyleFromLineStyle,
-  resolvePlotTypeOverride,
-  resolvePlotColor,
-  resolveHistogramBarWidth,
-  resolveLineStyle,
-  resolveLineType,
 } from './plotSeries'
-import { toLineWidth, withAlpha } from './helpers'
 import {
   FillBandView,
   HistogramBarsView,
   type HistogramSeriesOptions,
 } from './customSeries'
-import { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './gridLines'
-import { PlotMarkersPrimitive } from './markers'
-import { PaneObjectsPrimitive, type PaneObjectsInput } from './objects'
-import type { SafeResult } from './safeResult'
-import type { PlotStyle as PlotStyleOverride } from '../../store/appStore'
-import {
-  buildPriceFormatOptions,
-  resolvePlotPriceFormat,
-  type SeriesPriceFormat,
-} from './priceFormat'
 import type { AnySeriesApi } from './seriesTypes'
 import { recordChartPerf } from './perf'
+import {
+  buildFillSeriesMeta,
+  buildPlotSeriesMeta,
+} from './structurePlotModel'
+import type {
+  BuildChartStructureInput,
+  BuildChartStructureResult,
+  PlotSeriesState,
+} from './structureTypes'
 
-export type PlotSeriesState =
-  | { kind: 'histogram'; series: AnySeriesApi }
-  | {
-      kind: 'area'
-      fillSeries: AnySeriesApi
-      lineSeries: AnySeriesApi
-    }
-  | { kind: 'line'; series: AnySeriesApi }
-
-export type ChartStructure = {
-  candleSeries: AnySeriesApi
-  volumeSeries: AnySeriesApi | null
-  indicatorSeries: AnySeriesApi | null
-  indicatorPaneIndex: number
-  volumePaneIndex: number | null
-  plotSeries: Map<string, PlotSeriesState>
-  plotBars: Map<string, AnySeriesApi>
-  plotCandles: Map<string, AnySeriesApi>
-  fillSeries: Map<string, AnySeriesApi>
-  mainPaneObjectsPrimitive: PaneObjectsPrimitive | null
-  indicatorPaneObjectsPrimitive: PaneObjectsPrimitive | null
-  indicatorPaneObjectsSeries: AnySeriesApi | null
-  tradeMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
-  tradeMarkersSource: SafeResult['trades'] | null
-  tradeMarkersVisible: boolean
-  tradeMarkersShowQuantity: boolean
-  hlinePriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
-  hlineSource: SafeResult['hlines'] | null
-  hlineVisible: boolean
-  hlineShowLabels: boolean
-  candleBarsSource: readonly unknown[] | null
-  candleBarcolorsSource: readonly unknown[] | null
-  candleShowIndicator: boolean
-  volumeBarsSource: readonly unknown[] | null
-  plotSeriesDataRefs: Map<
-    string,
-    {
-      bars: readonly unknown[] | null
-      values: readonly unknown[] | null
-      colors: readonly unknown[] | null
-      plot: unknown
-      barIndexOffset: number
-      visible: boolean
-      colorKey: string
-      markerShape: string | null
-    }
-  >
-  plotMarkerPrimitives: Map<string, PlotMarkersPrimitive>
-  fillSeriesDataRefs: Map<
-    string,
-    {
-      bars: readonly unknown[] | null
-      plot1: unknown
-      plot2: unknown
-      values1: readonly unknown[] | null
-      values2: readonly unknown[] | null
-      barIndexOffset: number
-      visible: boolean
-    }
-  >
-  candleSeriesOptionsKey: string | null
-  volumeSeriesOptionsKey: string | null
-  plotSeriesOptionKeys: Map<string, string>
-  plotBarsOptionKeys: Map<string, string>
-  plotCandlesOptionKeys: Map<string, string>
-  fillSeriesOptionKeys: Map<string, string>
-  plotDefsSource: SafeResult['plotDefinitions'] | null
-  plotDefMapCache: Map<string, SafeResult['plotDefinitions'][number]>
-  plotIndexByIdCache: Map<string, number>
-  objectPaneSplitCache:
-    | {
-        overlayEnabled: boolean
-        lines: LineObject[]
-        labels: LabelObject[]
-        boxes: BoxObject[]
-        polylines: PolylineObject[]
-        tables: TableObject[]
-        linefills: LineFillObject[]
-        mainLines: LineObject[]
-        indicatorLines: LineObject[]
-        linePane: Map<number, 'main' | 'indicator'>
-        mainLabels: LabelObject[]
-        indicatorLabels: LabelObject[]
-        mainBoxes: BoxObject[]
-        indicatorBoxes: BoxObject[]
-        mainPolylines: PolylineObject[]
-        indicatorPolylines: PolylineObject[]
-        mainTables: TableObject[]
-        indicatorTables: TableObject[]
-        mainLinefills: LineFillObject[]
-        indicatorLinefills: LineFillObject[]
-      }
-    | null
-  objectInputCache:
-    | {
-        bars: readonly unknown[]
-        barIndexOffset: number | undefined
-        mainBgcolors: readonly unknown[]
-        indicatorBgcolors: readonly unknown[]
-        mainLines: LineObject[]
-        indicatorLines: LineObject[]
-        mainLabels: LabelObject[]
-        indicatorLabels: LabelObject[]
-        mainBoxes: BoxObject[]
-        indicatorBoxes: BoxObject[]
-        mainPolylines: PolylineObject[]
-        indicatorPolylines: PolylineObject[]
-        mainLinefills: LineFillObject[]
-        indicatorLinefills: LineFillObject[]
-        mainTables: TableObject[]
-        indicatorTables: TableObject[]
-        mainInput: PaneObjectsInput
-        indicatorInput: PaneObjectsInput
-      }
-    | null
-  mainTimeGridPrimitive: TimeGridLinesPrimitive | null
-  indicatorTimeGridPrimitive: TimeGridLinesPrimitive | null
-  volumeTimeGridPrimitive: TimeGridLinesPrimitive | null
-  mainPriceGridPrimitive: PriceGridLinesPrimitive | null
-  indicatorPriceGridPrimitive: PriceGridLinesPrimitive | null
-  timeGridSource: number[] | null
-  mainPriceTicksSource: number[] | null
-  indicatorPriceTicksSource: number[] | null
-  plotBarsDataRefs: Map<string, { bars: readonly unknown[] | null; plot: unknown; barIndexOffset: number; visible: boolean }>
-  plotCandlesDataRefs: Map<string, { bars: readonly unknown[] | null; plot: unknown; barIndexOffset: number; visible: boolean }>
-}
-
-type BuildChartStructureInput = {
-  chart: IChartApi
-  safeResult: SafeResult
-  scriptMetadata: ScriptMetadata | null
-  showVolume: boolean
-  paneProportions?: PaneProportions
-  effectiveBarSpacing: number
-  mainPriceFormat: SeriesPriceFormat | null
-  plotStyles?: Record<string, PlotStyleOverride> | null
-}
-
-type BuildChartStructureResult = {
-  structure: ChartStructure
-  series: AnySeriesApi[]
-}
+export type { ChartStructure, PlotSeriesState } from './structureTypes'
 
 export const buildChartStructure = ({
   chart,
@@ -265,86 +102,21 @@ export const buildChartStructure = ({
   const plotDefs = safeResult.plotDefinitions || []
   const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
   const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
-  const plotBuildMeta = plotDefs.map((plot, index) => {
-    const plotStyle = plotStyles?.[plot.id]
-    const effectivePlotType = resolvePlotTypeOverride(plot.plot_type, plotStyle?.seriesType)
-    const baseColor = resolvePlotColor(plot, index)
-    const opacity = Math.min(Math.max(plotStyle?.opacity ?? 100, 0), 100) / 100
-    const color = withAlpha(plotStyle?.color ?? baseColor, opacity)
-    const lineWidth = plotStyle?.thickness ?? plot.linewidth
-    const lineStyle = plotStyleFromLineStyle(plotStyle?.lineStyle, plot.style)
-    const targetPaneIndex = plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
-    const plotPriceFormat = resolvePlotPriceFormat(plot, targetPaneIndex, mainPriceFormat)
-    const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
-    const resolvedLineWidth = toLineWidth(lineWidth)
-    const resolvedLineStyle = resolveLineStyle(lineStyle)
-    const resolvedLineType = resolveLineType(effectivePlotType)
-    const resolvedLineVisible = lineVisibleForPlot(effectivePlotType)
-    const histogramOptions = isHistogramPlot(effectivePlotType)
-      ? ({
-          color,
-          baseValue: plot.histbase ?? 0,
-          barWidth: resolveHistogramBarWidth(
-            effectivePlotType,
-            lineWidth,
-            effectiveBarSpacing
-          ),
-          ...plotPriceFormatOptions,
-        } as HistogramSeriesOptions)
-      : null
-    const areaFillOptions = isAreaPlot(effectivePlotType)
-      ? { color, fillMode: 'gradient', ...plotPriceFormatOptions }
-      : null
-    const areaLineOptions = isAreaPlot(effectivePlotType)
-      ? {
-          color,
-          lineWidth: resolvedLineWidth,
-          lineStyle: resolvedLineStyle,
-          lineType: resolvedLineType,
-          ...plotPriceFormatOptions,
-        }
-      : null
-    const lineOptions =
-      !isHistogramPlot(effectivePlotType) && !isAreaPlot(effectivePlotType)
-        ? {
-            color,
-            lineWidth: resolvedLineWidth,
-            lineStyle: resolvedLineStyle,
-            lineType: resolvedLineType,
-            lineVisible: resolvedLineVisible,
-            pointMarkersVisible: false,
-            ...plotPriceFormatOptions,
-          }
-        : null
-    return {
-      plot,
-      effectivePlotType,
-      targetPaneIndex,
-      histogramOptions,
-      areaFillOptions,
-      areaLineOptions,
-      lineOptions,
-    }
+  const plotBuildMeta = buildPlotSeriesMeta({
+    plotDefs,
+    plotStyles,
+    scriptMetadata,
+    indicatorPaneIndex,
+    mainPriceFormat,
+    effectiveBarSpacing,
   })
-  const fillBuildMeta = safeResult.fills
-    .map((fill) => {
-      const plot1 = plotDefMap.get(fill.plot1_id)
-      if (!plot1) return null
-      const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
-      const fillPriceFormat = resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
-      const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
-      return {
-        key: `${fill.plot1_id}:${fill.plot2_id}`,
-        targetPaneIndex,
-        options: { color: TV_THEME.text, fillMode: 'solid', ...fillPriceFormatOptions } as Record<
-          string,
-          unknown
-        >,
-      }
-    })
-    .filter((entry): entry is { key: string; targetPaneIndex: number; options: Record<string, unknown> } =>
-      entry !== null
-    )
+  const fillBuildMeta = buildFillSeriesMeta({
+    fills: safeResult.fills,
+    plotDefMap,
+    scriptMetadata,
+    indicatorPaneIndex,
+    mainPriceFormat,
+  })
   let indicatorSeries: AnySeriesApi | null = null
 
   const plotSeriesStart =

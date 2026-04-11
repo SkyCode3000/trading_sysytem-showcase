@@ -1,12 +1,5 @@
-import type { IChartApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
-import type { MutableRefObject } from 'react'
-import type { ScriptMetadata } from '../../lib/api'
-import type { OhlcvBar, PlotStyle, StyleSettings } from '../../store/appStore'
-import type { PaneProportions } from './panes'
-import type { SafeResult } from './safeResult'
-import type { SeriesPriceFormat } from './priceFormat'
-import { buildChartStructure, type ChartStructure } from './structure'
-import { renderChartData, type ChartPrimitive, type PriceLineHandle } from './render'
+import { buildChartStructure } from './structure'
+import { renderChartData } from './render'
 import { findBarIndexByTime } from './plotSeries'
 import { toTimestamp } from './helpers'
 import {
@@ -21,66 +14,11 @@ import {
   getVisiblePriceRange,
   restorePendingLogicalRange,
 } from './renderCycleRange'
-import type { ChartPriceRanges, ChartViewRange } from './types'
-import type { AnySeriesApi } from './seriesTypes'
+import { clearChartCycle } from './renderCycleCleanup'
+import type { RenderCycleInput } from './renderCycleTypes'
 import { recordChartPerf } from './perf'
 
-export type ChartRenderRefs = {
-  seriesRef: MutableRefObject<AnySeriesApi[]>
-  markersRef: MutableRefObject<ISeriesMarkersPluginApi<Time> | null>
-  primitivesRef: MutableRefObject<Array<{ series: AnySeriesApi; primitive: ChartPrimitive }>>
-  structureRef: MutableRefObject<ChartStructure | null>
-  structureKeyRef: MutableRefObject<string | null>
-  priceLinesRef: MutableRefObject<Array<{ series: AnySeriesApi; line: PriceLineHandle }>>
-  persistedRangeRef: MutableRefObject<LogicalRange | null>
-  persistedPriceRangesRef: MutableRefObject<ChartPriceRanges | null>
-  persistedIndicatorPaneIndexRef: MutableRefObject<number | null>
-  needsRangeRestoreRef: MutableRefObject<boolean>
-  needsPriceRangeRestoreRef: MutableRefObject<boolean>
-  skipRangePersistRef: MutableRefObject<boolean>
-  pendingRangeRef: MutableRefObject<{ from?: number; to?: number; shift: number } | null>
-  autoScrollRef: MutableRefObject<boolean>
-  lastBarTimeRef: MutableRefObject<number | null>
-  shouldFitRef: MutableRefObject<boolean>
-  readyNotifiedRef: MutableRefObject<boolean>
-  rangeHoldUntilRef: MutableRefObject<number>
-}
-
-type RenderCycleInput = {
-  chart: IChartApi
-  hasData: boolean
-  bars: OhlcvBar[]
-  safeResult: SafeResult
-  scriptMetadata: ScriptMetadata | null
-  showVolume: boolean
-  paneProportions?: PaneProportions
-  effectiveBarSpacing: number
-  mainPriceFormat: SeriesPriceFormat | null
-  structureKey: string
-  plotStyles?: Record<string, PlotStyle> | null
-  styleSettings?: StyleSettings | null
-  indicatorVisible?: boolean
-  viewRange?: ChartViewRange
-  priceRanges?: ChartPriceRanges
-  barIndexOffset?: number
-  hideLabels: boolean
-  gridLineTimes?: number[]
-  priceTicks?: number[]
-  indicatorPriceTicks?: number[]
-  normalizedIndicatorScaleMargins?: { top: number; bottom: number } | null
-  useCustomVertGrid: boolean
-  formatPrice: (value: number) => string
-  onReady?: () => void
-  applyRangeUpdate: (action: () => void) => void
-  hasLogicalRange: boolean
-  useLogicalRange: boolean
-  viewRangeFromIndex?: number
-  viewRangeToIndex?: number
-  normalizedLeftOffset: number
-  normalizedRightOffset: number
-  futureRightReserve: number
-  refs: ChartRenderRefs
-}
+export type { ChartRenderRefs, RenderCycleInput } from './renderCycleTypes'
 
 export const renderChartCycle = ({
   chart,
@@ -148,78 +86,8 @@ export const renderChartCycle = ({
   const rangeHoldActive = rangeHoldUntilRef.current > Date.now()
   const minRightIndex = bars.length - 1 + futureRightReserve
 
-  const clearChart = () => {
-    const currentStructure = structureRef.current
-    if (currentStructure) {
-      if (currentStructure.mainTimeGridPrimitive) {
-        currentStructure.candleSeries.detachPrimitive(currentStructure.mainTimeGridPrimitive)
-        currentStructure.mainTimeGridPrimitive = null
-      }
-      if (currentStructure.mainPriceGridPrimitive) {
-        currentStructure.candleSeries.detachPrimitive(currentStructure.mainPriceGridPrimitive)
-        currentStructure.mainPriceGridPrimitive = null
-      }
-      if (currentStructure.indicatorSeries && currentStructure.indicatorTimeGridPrimitive) {
-        currentStructure.indicatorSeries.detachPrimitive(currentStructure.indicatorTimeGridPrimitive)
-        currentStructure.indicatorTimeGridPrimitive = null
-      }
-      if (currentStructure.indicatorSeries && currentStructure.indicatorPriceGridPrimitive) {
-        currentStructure.indicatorSeries.detachPrimitive(currentStructure.indicatorPriceGridPrimitive)
-        currentStructure.indicatorPriceGridPrimitive = null
-      }
-      if (currentStructure.volumeSeries && currentStructure.volumeTimeGridPrimitive) {
-        currentStructure.volumeSeries.detachPrimitive(currentStructure.volumeTimeGridPrimitive)
-        currentStructure.volumeTimeGridPrimitive = null
-      }
-      currentStructure.timeGridSource = null
-      currentStructure.mainPriceTicksSource = null
-      currentStructure.indicatorPriceTicksSource = null
-      currentStructure.hlinePriceLines.forEach(({ series, line }) => {
-        series.removePriceLine(line)
-      })
-      currentStructure.hlinePriceLines = []
-      currentStructure.hlineSource = null
-      currentStructure.plotMarkerPrimitives.forEach((primitive, plotId) => {
-        const state = currentStructure.plotSeries.get(plotId)
-        if (!state) return
-        if (state.kind === 'line') {
-          state.series.detachPrimitive(primitive)
-        }
-      })
-      currentStructure.plotMarkerPrimitives.clear()
-      currentStructure.plotSeriesDataRefs.clear()
-      if (currentStructure.tradeMarkersPrimitive) {
-        currentStructure.tradeMarkersPrimitive.detach()
-        currentStructure.tradeMarkersPrimitive = null
-      }
-      currentStructure.tradeMarkersSource = null
-      currentStructure.tradeMarkersVisible = false
-      currentStructure.tradeMarkersShowQuantity = false
-    }
-
-    primitivesRef.current.forEach(({ series, primitive }) => {
-      series.detachPrimitive(primitive)
-    })
-    primitivesRef.current = []
-
-    markersRef.current = null
-
-    priceLinesRef.current.forEach(({ series, line }) => {
-      series.removePriceLine(line)
-    })
-    priceLinesRef.current = []
-
-    seriesRef.current.forEach((series) => chart.removeSeries(series))
-    seriesRef.current = []
-
-    const panes = chart.panes()
-    for (let i = panes.length - 1; i >= 1; i -= 1) {
-      chart.removePane(i)
-    }
-  }
-
   if (!hasData) {
-    clearChart()
+    clearChartCycle(chart, refs)
     structureRef.current = null
     structureKeyRef.current = null
     return
@@ -265,7 +133,7 @@ export const renderChartCycle = ({
       needsPriceRangeRestoreRef.current = false
     }
 
-    clearChart()
+    clearChartCycle(chart, refs)
 
     const { structure, series } = buildChartStructure({
       chart,

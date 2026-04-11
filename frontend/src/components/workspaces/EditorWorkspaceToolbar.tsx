@@ -3,11 +3,10 @@ import {
   History,
   MoreHorizontal,
   Play,
-  RefreshCw,
   Save,
   Settings2,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
@@ -19,134 +18,17 @@ import StrategyCompileArtifactModal, {
 } from '../strategyCompile/StrategyCompileArtifactModal'
 import useStrategyCompileStatus from '../strategyCompile/useStrategyCompileStatus'
 import Button from '../ui/Button'
-
-const formatCompactTimestamp = (value?: number | null) => {
-  if (!value) return null
-  return new Date(value).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-const stageLabel = (stage?: string | null) => {
-  switch (stage) {
-    case 'queued':
-      return 'Queued'
-    case 'compiling_ir':
-      return 'Compiling IR'
-    case 'persisting_ir':
-      return 'Saving IR'
-    case 'checking_cuda_support':
-      return 'Checking CUDA'
-    case 'prewarming_cuda':
-      return 'Building CUDA kernels'
-    case 'prewarming_cuda_full':
-      return 'Building CUDA full kernel'
-    case 'prewarming_cuda_summary':
-      return 'Building CUDA summary kernel'
-    case 'prewarming_cuda_summary_no_drawdown':
-      return 'Building CUDA summary no-drawdown kernel'
-    case 'finalizing_artifacts':
-      return 'Finalizing artifacts'
-    case 'completed':
-      return 'Completed'
-    case 'failed':
-      return 'Failed'
-    default:
-      return stage ?? 'Idle'
-  }
-}
-
-const toneChipClassName = (tone: 'running' | 'error' | 'warn' | 'ok' | 'muted') => {
-  switch (tone) {
-    case 'running':
-      return 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.88)] text-[hsl(var(--primary)/0.95)]'
-    case 'error':
-      return 'border-[hsl(var(--tv-red)/0.36)] bg-[hsl(var(--tv-red)/0.12)] text-[hsl(var(--tv-red))]'
-    case 'warn':
-      return 'border-[hsl(var(--tv-amber)/0.35)] bg-[hsl(var(--tv-amber)/0.12)] text-[hsl(var(--tv-amber))]'
-    case 'ok':
-      return 'border-border/80 bg-[hsl(var(--surface-soft)/0.72)] text-foreground'
-    default:
-      return 'border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground'
-  }
-}
-
-function ToolbarDivider() {
-  return <div className="mx-1 h-7 w-px shrink-0 bg-border/70" />
-}
-
-function ToolbarGroup({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex items-center gap-2', className)}>{children}</div>
-}
-
-function ToolbarStateChip({
-  tone,
-  label,
-  meta,
-  title,
-  spinning = false,
-}: {
-  tone: 'running' | 'error' | 'warn' | 'ok' | 'muted'
-  label: string
-  meta?: string | null
-  title: string
-  spinning?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        'inline-flex h-[38px] w-[176px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2',
-        toneChipClassName(tone)
-      )}
-      title={title}
-    >
-      {spinning ? <RefreshCw size={13} className="animate-spin" /> : null}
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[11px] font-semibold">{label}</div>
-        {meta ? <div className="truncate text-[10px] text-current/70">{meta}</div> : null}
-      </div>
-    </div>
-  )
-}
-
-function ToolbarToggleButton({
-  icon,
-  label,
-  meta,
-  active,
-  title,
-  onClick,
-}: {
-  icon: ReactNode
-  label: string
-  meta?: string | null
-  active: boolean
-  title: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={cn(
-        'inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition',
-        active
-          ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.95)]'
-          : 'border-border/80 bg-[hsl(var(--surface-soft)/0.68)] text-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.82)]'
-      )}
-    >
-      {icon}
-      <span>{label}</span>
-      {meta ? (
-        <span className="rounded-full border border-current/10 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/78">
-          {meta}
-        </span>
-      ) : null}
-    </button>
-  )
-}
+import {
+  buildToolbarPipelineInfo,
+  buildToolbarStatusInfo,
+} from './editorWorkspace/editorToolbarModel'
+import {
+  ToolbarDivider,
+  ToolbarGroup,
+  ToolbarStateChip,
+  ToolbarToggleButton,
+} from './editorWorkspace/EditorWorkspaceToolbarUi'
+import { toneChipClassName } from './editorWorkspace/editorToolbarClasses'
 
 export default function EditorWorkspaceToolbar({
   isInspectorCollapsed,
@@ -264,126 +146,38 @@ export default function EditorWorkspaceToolbar({
     await runBacktest({ historyScope: 'loaded' })
   }, [])
 
-  const formatCompileAge = (timestamp: number | null) => {
-    if (!timestamp) return 'Idle'
-    const diffMs = Date.now() - timestamp
-    const seconds = Math.floor(diffMs / 1000)
-    if (seconds < 30) return 'just now'
-    if (seconds < 60) return `${seconds}s ago`
-    const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m ago`
-    const hours = Math.floor(minutes / 60)
-    return `${hours}h ago`
-  }
+  const statusInfo = useMemo(
+    () =>
+      buildToolbarStatusInfo({
+        compileDiagnostics,
+        error,
+        isLoading,
+        lastCompileAt,
+        now,
+        runBarsCount,
+        runMode,
+        runStartedAt,
+      }),
+    [compileDiagnostics, error, isLoading, lastCompileAt, now, runBarsCount, runMode, runStartedAt],
+  )
 
-  const statusInfo = useMemo(() => {
-    if (isLoading) {
-      const elapsedSec =
-        typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
-      const barsLabel =
-        typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
-      return {
-        label: `Backtest ${elapsedSec.toFixed(1)}s`,
-        meta: barsLabel ?? null,
-        tone: 'running' as const,
-        title: `Running full backtest on ${runMode === 'loaded' ? 'loaded history' : 'history'}${barsLabel ? ` (${barsLabel})` : ''}`,
-      }
-    }
-    if (error) {
-      return { label: 'Error', meta: null, tone: 'error' as const, title: error }
-    }
-    const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
-    if (errorCount > 0) {
-      return {
-        label: `${errorCount} errors`,
-        meta: null,
-        tone: 'error' as const,
-        title: 'Compilation errors',
-      }
-    }
-    if (!lastCompileAt) {
-      return { label: 'Idle', meta: null, tone: 'ok' as const, title: 'Idle' }
-    }
-    return {
-      label: 'Compiled',
-      meta: formatCompileAge(lastCompileAt),
-      tone: 'ok' as const,
-      title: lastCompileAt ? 'Last compile' : 'Idle',
-    }
-  }, [compileDiagnostics, error, isLoading, lastCompileAt, now, runBarsCount, runMode, runStartedAt])
-
-  const pipelineInfo = useMemo(() => {
-    if (!currentStrategy) {
-      return {
-        tone: 'muted' as const,
-        badge: 'Unsaved',
-        summary: 'Save script to generate artifacts',
-        title: 'Save the current script to start the saved compile pipeline.',
-      }
-    }
-    if (compileStatus.error) {
-      return {
-        tone: 'error' as const,
-        badge: 'Error',
-        summary: 'Pipeline status unavailable',
-        title: compileStatus.error,
-      }
-    }
-    if (compileStatus.isLoading && !compileStatus.status) {
-      return {
-        tone: 'running' as const,
-        badge: 'Loading',
-        summary: 'Checking saved artifacts',
-        title: 'Loading saved script compile status.',
-      }
-    }
-
-    const savedStatus = compileStatus.status
-    if (!savedStatus) {
-      return {
-        tone: 'muted' as const,
-        badge: 'Saved',
-        summary: 'No compile state yet',
-        title: 'No saved compile status is available for this strategy yet.',
-      }
-    }
-
-    const tone =
-      savedStatus.status === 'failed'
-        ? 'error'
-        : savedStatus.status === 'queued' || savedStatus.status === 'running'
-          ? 'running'
-          : savedStatus.cuda_ready
-            ? 'ok'
-            : 'warn'
-    const summaryParts = [
-      stageLabel(savedStatus.stage),
-      savedStatus.cuda_ready ? 'CUDA ready' : savedStatus.cuda_reason ?? 'CUDA pending',
-      compileStatus.artifacts.length > 0 ? `${compileStatus.artifacts.length} artifacts` : null,
-      typeof savedStatus.version === 'number' ? `v${savedStatus.version}` : null,
-      formatCompactTimestamp(savedStatus.updated_at) ? `Updated ${formatCompactTimestamp(savedStatus.updated_at)}` : null,
-    ].filter(Boolean)
-
-    return {
-      tone: tone as 'error' | 'running' | 'ok' | 'warn',
-      badge:
-        savedStatus.status === 'failed'
-          ? 'Failed'
-          : savedStatus.status === 'queued' || savedStatus.status === 'running'
-            ? 'Active'
-            : savedStatus.cuda_ready
-              ? 'Ready'
-              : 'Saved',
-      summary: summaryParts.join(' • '),
-      title: savedStatus.error ?? savedStatus.message ?? stageLabel(savedStatus.stage),
-    }
-  }, [
-    compileStatus.artifacts.length,
-    compileStatus.error,
-    compileStatus.isLoading,
-    compileStatus.status,
-    currentStrategy,
-  ])
+  const pipelineInfo = useMemo(
+    () =>
+      buildToolbarPipelineInfo({
+        artifactsCount: compileStatus.artifacts.length,
+        currentStrategySaved: Boolean(currentStrategy),
+        error: compileStatus.error,
+        isLoading: compileStatus.isLoading,
+        status: compileStatus.status,
+      }),
+    [
+      compileStatus.artifacts.length,
+      compileStatus.error,
+      compileStatus.isLoading,
+      compileStatus.status,
+      currentStrategy,
+    ],
+  )
 
   return (
     <>

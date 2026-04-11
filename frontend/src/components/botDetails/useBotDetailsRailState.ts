@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { shallow } from 'zustand/shallow'
+import {
+  api,
+  type BotFillRecord,
+  type BotLogRecord,
+  type BotOrderRecord,
+  type BotResponse,
+} from '../../lib/api'
+import { loadScripts } from '../../lib/strategyCatalog'
+import { useAppEventsStore } from '../../store/appEventsStore'
+import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
+import { isBotStats, type BotDetailsTab } from './botDetailsTypes'
+
+export function useBotDetailsRailState() {
+  const { selectedBotId } = useBotWorkspaceStore(
+    (state) => ({ selectedBotId: state.selectedBotId }),
+    shallow,
+  )
+  const { lastBotUpdate } = useAppEventsStore(
+    (state) => ({ lastBotUpdate: state.lastBotUpdate }),
+    shallow,
+  )
+
+  const [bots, setBots] = useState<BotResponse[]>([])
+  const [strategyNames, setStrategyNames] = useState<Record<string, string>>({})
+  const [botOrders, setBotOrders] = useState<BotOrderRecord[]>([])
+  const [botFills, setBotFills] = useState<BotFillRecord[]>([])
+  const [botLogs, setBotLogs] = useState<BotLogRecord[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
+  const [isClosingPosition, setIsClosingPosition] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<BotDetailsTab>('overview')
+
+  const loadDetails = useCallback(async (botId: string) => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const [list, orders, fills, logs, strategies] = await Promise.all([
+        api.listBots(),
+        api.listBotOrders(botId),
+        api.listBotFills(botId),
+        api.listBotLogs(botId),
+        loadScripts({ maxAgeMs: 60_000 }).catch(() => []),
+      ])
+      setBots(list)
+      setBotOrders(orders)
+      setBotFills(fills)
+      setBotLogs(logs)
+      setStrategyNames(Object.fromEntries(strategies.map((strategy) => [strategy.id, strategy.name])))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load bot details')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedBotId) {
+      setBots([])
+      setStrategyNames({})
+      setBotOrders([])
+      setBotFills([])
+      setBotLogs([])
+      setError(null)
+      setActiveTab('overview')
+      return
+    }
+    setActiveTab('overview')
+    void loadDetails(selectedBotId)
+  }, [loadDetails, selectedBotId])
+
+  useEffect(() => {
+    if (!lastBotUpdate || !selectedBotId || lastBotUpdate.bot_id !== selectedBotId) return
+    setBots((previous) =>
+      previous.map((bot) =>
+        bot.id === lastBotUpdate.bot_id
+          ? {
+              ...bot,
+              status: lastBotUpdate.status,
+              stats: (isBotStats(lastBotUpdate.stats) ? lastBotUpdate.stats : null) ?? bot.stats,
+              updated_at: lastBotUpdate.updated_at,
+            }
+          : bot,
+      ),
+    )
+  }, [lastBotUpdate, selectedBotId])
+
+  const selectedBot = useMemo(
+    () => bots.find((bot) => bot.id === selectedBotId) ?? null,
+    [bots, selectedBotId],
+  )
+
+  const selectedStrategyName = useMemo(() => {
+    if (!selectedBot?.strategy_id) return 'Detached bot'
+    return strategyNames[selectedBot.strategy_id] ?? 'Saved script'
+  }, [selectedBot, strategyNames])
+
+  const statusNormalized = (selectedBot?.status ?? 'unknown').toLowerCase()
+  const canManagePosition = Boolean(selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0)
+  const canStart = !['running', 'starting'].includes(statusNormalized)
+  const canStop = ['running', 'starting'].includes(statusNormalized)
+
+  const refreshDetails = useCallback(async () => {
+    if (!selectedBotId) return
+    await loadDetails(selectedBotId)
+  }, [loadDetails, selectedBotId])
+
+  const handleStart = useCallback(async () => {
+    if (!selectedBotId) return
+    setError(null)
+    try {
+      await api.startBot(selectedBotId)
+      await loadDetails(selectedBotId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start bot')
+    }
+  }, [loadDetails, selectedBotId])
+
+  const handleStop = useCallback(async () => {
+    if (!selectedBotId) return
+    setError(null)
+    try {
+      await api.stopBot(selectedBotId)
+      await loadDetails(selectedBotId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to stop bot')
+    }
+  }, [loadDetails, selectedBotId])
+
+  const handleClosePosition = useCallback(async () => {
+    if (!selectedBotId) return
+    setIsClosingPosition(true)
+    setError(null)
+    try {
+      await api.closeBotPosition(selectedBotId)
+      await loadDetails(selectedBotId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to close position')
+    } finally {
+      setIsClosingPosition(false)
+    }
+  }, [loadDetails, selectedBotId])
+
+  const handleCancelOrder = useCallback(async (orderId: string) => {
+    if (!selectedBotId) return
+    setCancelingOrderId(orderId)
+    setError(null)
+    try {
+      await api.cancelBotOrder(selectedBotId, orderId)
+      await loadDetails(selectedBotId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel order')
+    } finally {
+      setCancelingOrderId(null)
+    }
+  }, [loadDetails, selectedBotId])
+
+  return {
+    selectedBotId,
+    selectedBot,
+    selectedStrategyName,
+    botOrders,
+    botFills,
+    botLogs,
+    isLoading,
+    cancelingOrderId,
+    isClosingPosition,
+    error,
+    activeTab,
+    setActiveTab,
+    canManagePosition,
+    canStart,
+    canStop,
+    refreshDetails,
+    handleStart,
+    handleStop,
+    handleClosePosition,
+    handleCancelOrder,
+  }
+}

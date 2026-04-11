@@ -26,16 +26,19 @@ import {
 } from './runStatus'
 import {
   BASE_EXEC_MODES,
-  buildGpuModeStatus,
   buildOptimizerOverrides,
   buildOptimizerSpaceEstimate,
   buildDefaultParamOverrides,
-  formatPresetCount,
-  parseDateInput,
   toLocalDateInput,
   estimateRunSpeed,
   estimateRunningEtaMs,
 } from './utils'
+import {
+  buildGridOptimizerRunRequest,
+  buildOptimizerRunHistorySummary,
+  buildOptimizerSizeError,
+  resolveControllerGpuModeStatus,
+} from './gridOptimizerControllerModel'
 
 export default function useGridOptimizerController({
   selectedStrategy,
@@ -113,53 +116,16 @@ export default function useGridOptimizerController({
     if (!selectedStrategy) return buildOptimizerSpaceEstimate([], 0, 0)
     return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
   }, [preparedOptimizerOverrides.enabled, selectedStrategy, selectedSymbols.length, selectedTimeframes.length])
-  const gpuModeStatus = useMemo<GpuModeStatus>(() => {
-    if (!selectedStrategy) {
-      return {
-        disabled: true,
-        summary: 'Select a saved script to prepare CUDA',
-        details: ['GPU optimization is available only for saved scripts with a completed background compile pipeline.'],
-      }
-    }
-    if (isStrategyCompileLoading && !strategyCompileStatus) {
-      return {
-        disabled: true,
-        summary: 'Loading compile status...',
-        details: ['The frontend is waiting for the backend compile pipeline state for the selected strategy.'],
-      }
-    }
-    if (strategyCompileError) {
-      return {
-        disabled: true,
-        summary: 'Compile status request failed',
-        details: [strategyCompileError],
-      }
-    }
-    if (!strategyCompileStatus || strategyCompileStatus.status === 'not_started') {
-      return {
-        disabled: true,
-        summary: 'CUDA kernel has not been prepared yet',
-        details: ['The saved script has not finished the background compile pipeline yet.'],
-      }
-    }
-    if (strategyCompileStatus.status === 'queued' || strategyCompileStatus.status === 'running') {
-      return {
-        disabled: true,
-        summary: `CUDA preparation in progress: ${strategyCompileStatus.stage}`,
-        details: [
-          strategyCompileStatus.message ?? 'The backend is still compiling IR and building CUDA kernels for this strategy.',
-        ],
-      }
-    }
-    if (strategyCompileStatus.cuda_ready) {
-      return {
-        disabled: false,
-        summary: 'CUDA kernel is ready for optimizer runs',
-        details: ['The backend finished the compile pipeline and exported CUDA kernels for this strategy version.'],
-      }
-    }
-    return buildGpuModeStatus(strategyCompileStatus.cuda_reason ?? strategyCompileStatus.error ?? 'CUDA kernel is not ready for this strategy version')
-  }, [isStrategyCompileLoading, selectedStrategy, strategyCompileError, strategyCompileStatus])
+  const gpuModeStatus = useMemo<GpuModeStatus>(
+    () =>
+      resolveControllerGpuModeStatus({
+        selectedStrategy,
+        isStrategyCompileLoading,
+        strategyCompileStatus,
+        strategyCompileError,
+      }),
+    [isStrategyCompileLoading, selectedStrategy, strategyCompileError, strategyCompileStatus]
+  )
   const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
   const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
   const execModes = useMemo(
@@ -348,8 +314,7 @@ export default function useGridOptimizerController({
       return false
     }
     if (optimizerSpaceEstimate.exceedsBackendLimit) {
-      const topContributors = optimizerSpaceEstimate.topDimensions.map((item) => `${item.id}=${formatPresetCount(item.count)}`).join(', ')
-      setError(`Optimizer request is too large before launch: estimated ${formatPresetCount(optimizerSpaceEstimate.inputCombinations)} input combinations x ${formatPresetCount(optimizerSpaceEstimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(optimizerSpaceEstimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`)
+      setError(buildOptimizerSizeError(optimizerSpaceEstimate))
       return false
     }
     setIsRunning(true)
@@ -358,21 +323,19 @@ export default function useGridOptimizerController({
     setRunError(null)
     try {
       const script = await loadScript(selectedStrategy.id)
-      const from = parseDateInput(rangeFrom)
-      const to = parseDateInput(rangeTo)
-      const range = from && to ? { from, to } : undefined
-      const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
-      const runRequest: GridOptimizeRequest = {
-        script_id: selectedStrategy.id,
+      const runRequest = buildGridOptimizerRunRequest({
+        selectedStrategy,
         code: script.code,
-        symbols: selectedSymbols,
-        timeframes: selectedTimeframes,
-        range,
-        param_overrides: preparedOptimizerOverrides.overrides,
-        top_k: topK,
-        sort_by: sortBy,
-        execution_mode: effectiveExecMode,
-      }
+        selectedSymbols,
+        selectedTimeframes,
+        rangeFrom,
+        rangeTo,
+        preparedOptimizerOverrides,
+        topK,
+        sortBy,
+        execMode,
+        execModes,
+      })
       const response = await api.optimizerRun({ name: selectedStrategy.name, ...runRequest })
       setActiveRunId(response.run_id)
       setActiveRunRequest(runRequest)
@@ -380,34 +343,12 @@ export default function useGridOptimizerController({
       setRunStatus(response.status)
       setRunHistory((prev) =>
         dedupeRunHistory([
-          {
-            id: response.run_id,
-            name: selectedStrategy.name,
-            trigger_source: 'manual',
-            schedule_id: null,
-            status: response.status,
-            request_summary: {
-              symbols: selectedSymbols,
-              timeframes: selectedTimeframes,
-              range: range ?? null,
-              execution_mode: effectiveExecMode,
-              sort_by: sortBy,
-              top_k: topK,
-              param_count: preparedOptimizerOverrides.enabled.length,
-            },
-            result_summary: null,
-            error: null,
-            queue_position: null,
-            eta_ms: null,
-            created_at: Date.now(),
-            queued_at: response.queued_at,
-            total_configs: null,
-            processed_configs: 0,
-            progress: 0,
-            execution_time_ms: null,
-            started_at: null,
-            finished_at: null,
-          },
+          buildOptimizerRunHistorySummary({
+            response,
+            selectedStrategy,
+            request: runRequest,
+            enabledParamCount: preparedOptimizerOverrides.enabled.length,
+          }),
           ...prev,
         ])
       )
