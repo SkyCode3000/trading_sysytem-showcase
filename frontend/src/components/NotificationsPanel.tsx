@@ -1,28 +1,12 @@
-import {
-  Bell,
-  CheckCheck,
-  ExternalLink,
-  MessageCircleWarning,
-  Send,
-  Workflow,
-  X,
-} from 'lucide-react'
+import { Bell, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import type { SettingsTab } from './SettingsModal'
 import { useNotificationsStore } from '../store/notificationsStore'
-import { NotificationCard } from './notifications/NotificationCard'
-import { SummaryCard } from './notifications/SummaryCard'
-import {
-  GROUP_DEFINITIONS,
-  TABS,
-  defaultDraft,
-  telegramSourceLabel,
-} from './notifications/notificationSettings'
+import NotificationsDeliveryPanel from './notifications/NotificationsDeliveryPanel'
+import NotificationsInbox from './notifications/NotificationsInbox'
+import { TABS, defaultDraft } from './notifications/notificationSettings'
 import type { SettingsDraft, TabId } from './notifications/notificationTypes'
-import Button from './ui/Button'
-import Input from './ui/Input'
-import Switch from './ui/Switch'
 
 type NotificationsPanelProps = {
   onClose?: () => void
@@ -62,7 +46,7 @@ export default function NotificationsPanel({
       saveSettings: state.saveSettings,
       sendTestTelegram: state.sendTestTelegram,
     }),
-    shallow
+    shallow,
   )
   const [draft, setDraft] = useState<SettingsDraft>(() => defaultDraft(settings))
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -75,16 +59,10 @@ export default function NotificationsPanel({
   const telegramReady = Boolean(
     settings?.channels.telegram_available &&
       draft.channels.telegram_enabled &&
-      draft.channels.telegram_chat_id.trim().length > 0
+      draft.channels.telegram_chat_id.trim().length > 0,
   )
-  const enabledEventCount = useMemo(
-    () => Object.values(draft.events).filter(Boolean).length,
-    [draft.events]
-  )
-  const enabledGroupCount = useMemo(
-    () => Object.values(draft.groups).filter(Boolean).length,
-    [draft.groups]
-  )
+  const enabledEventCount = useMemo(() => Object.values(draft.events).filter(Boolean).length, [draft.events])
+  const enabledGroupCount = useMemo(() => Object.values(draft.groups).filter(Boolean).length, [draft.groups])
   const statsLabel = useMemo(() => {
     if (!notifications.length) return 'No notifications yet'
     return `${notifications.length} total`
@@ -126,9 +104,7 @@ export default function NotificationsPanel({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold text-foreground">Notifications</div>
-          <div className="text-[11px] text-muted-foreground">
-            {hasUnread ? `${unreadCount} unread` : statsLabel}
-          </div>
+          <div className="text-[11px] text-muted-foreground">{hasUnread ? `${unreadCount} unread` : statsLabel}</div>
         </div>
         <button
           type="button"
@@ -187,292 +163,27 @@ export default function NotificationsPanel({
         ) : null}
 
         {activeTab === 'inbox' ? (
-          <>
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-[16px] border border-border/50 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-3">
-              <div>
-                <div className="text-sm font-semibold text-foreground">Activity inbox</div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  Compile, optimizer and bot events land here after delivery rules are applied.
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void markAllRead()}
-                disabled={!hasUnread}
-              >
-                <CheckCheck size={14} />
-                Mark all read
-              </Button>
-            </div>
-
-            {isLoading && notifications.length === 0 ? (
-              <div className="rounded-[18px] border border-border/50 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5 text-sm text-muted-foreground">
-                Loading notifications...
-              </div>
-            ) : notifications.length === 0 ? (
-              <div className="rounded-[18px] border border-dashed border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-5 py-8 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--tv-blue)/0.1))] text-primary">
-                  <MessageCircleWarning size={18} />
-                </div>
-                <div className="mt-3 text-sm font-semibold text-foreground">Inbox is empty</div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  New alerts will appear here once matching events occur.
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {notifications.map((notification) => (
-                  <NotificationCard
-                    key={notification.id}
-                    notification={notification}
-                    onRead={(id) => void markRead(id)}
-                  />
-                ))}
-              </div>
-            )}
-          </>
+          <NotificationsInbox
+            notifications={notifications}
+            isLoading={isLoading}
+            hasUnread={hasUnread}
+            onMarkAllRead={() => void markAllRead()}
+            onMarkRead={(id) => void markRead(id)}
+          />
         ) : (
-          <div className="space-y-4">
-            <section className="rounded-[18px] border border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--surface)/0.95))] p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-foreground">Delivery control center</div>
-                  <div className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Route long-running workflow events to the in-app inbox and Telegram with
-                    precise per-event controls.
-                  </div>
-                </div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/90">
-                  <Workflow size={12} />
-                  {enabledEventCount} active events
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-3 md:grid-cols-3">
-                <SummaryCard
-                  title="In-app"
-                  value={draft.channels.in_app_enabled ? 'Enabled' : 'Muted'}
-                  detail="Controls inbox creation and unread badge updates."
-                />
-                <SummaryCard
-                  title="Telegram"
-                  value={draft.channels.telegram_enabled ? 'Enabled' : 'Disabled'}
-                  detail={telegramSourceLabel(settings?.channels.telegram_source)}
-                />
-                <SummaryCard
-                  title="Groups"
-                  value={`${enabledGroupCount} / ${GROUP_DEFINITIONS.length}`}
-                  detail="High-level switches for compile, optimizer and bots."
-                />
-              </div>
-            </section>
-
-            <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
-              <div className="text-sm font-semibold text-foreground">Channels</div>
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">In-app inbox</div>
-                      <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                        Saves notifications in Pine and updates the bell unread badge.
-                      </div>
-                    </div>
-                    <Switch
-                      checked={draft.channels.in_app_enabled}
-                      onChange={(checked) =>
-                        setDraft((current) => ({
-                          ...current,
-                          channels: { ...current.channels, in_app_enabled: checked },
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">Telegram</div>
-                      <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                        Sends alerts outside the app using your personal bot or workspace fallback.
-                      </div>
-                    </div>
-                    <Switch
-                      checked={draft.channels.telegram_enabled}
-                      onChange={(checked) =>
-                        setDraft((current) => ({
-                          ...current,
-                          channels: { ...current.channels, telegram_enabled: checked },
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-foreground">Telegram routing</div>
-                  <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Bot token is configured in general settings. This panel only decides where
-                    messages should be delivered.
-                  </div>
-                </div>
-                <div className="inline-flex items-center rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  {telegramSourceLabel(settings?.channels.telegram_source)}
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-foreground">
-                    Chat ID
-                  </label>
-                  <Input
-                    value={draft.channels.telegram_chat_id}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        channels: {
-                          ...current.channels,
-                          telegram_chat_id: event.target.value,
-                        },
-                      }))
-                    }
-                    placeholder="e.g. 123456789"
-                    disabled={!settings?.channels.telegram_available}
-                  />
-                  <div className="mt-2 text-xs leading-5 text-muted-foreground">
-                    Enter the user or channel chat ID that should receive notifications.
-                  </div>
-                </div>
-
-                {!settings?.channels.telegram_available ? (
-                  <div className="rounded-[14px] border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-                    Configure a Telegram bot token in Settings → Telegram, or ask for a workspace
-                    default bot on the backend.
-                  </div>
-                ) : null}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {onOpenSettings ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onOpenSettings('telegram')}
-                    >
-                      <ExternalLink size={14} />
-                      Open Telegram settings
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void handleSendTest()}
-                    disabled={!telegramReady || isTestingTelegram}
-                  >
-                    <Send size={14} />
-                    {isTestingTelegram ? 'Sending...' : 'Send test'}
-                  </Button>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
-              <div className="text-sm font-semibold text-foreground">Event groups</div>
-              <div className="mt-4 space-y-4">
-                {GROUP_DEFINITIONS.map((group) => {
-                  const Icon = group.icon
-                  const groupEnabled = draft.groups[group.groupKey]
-                  return (
-                    <div
-                      key={group.id}
-                      className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-[12px] border border-border/60 bg-[hsl(var(--surface-soft)/0.34)] text-primary/90">
-                            <Icon size={16} />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-foreground">
-                              {group.title}
-                            </div>
-                            <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                              {group.description}
-                            </div>
-                          </div>
-                        </div>
-                        <Switch
-                          checked={groupEnabled}
-                          onChange={(checked) =>
-                            setDraft((current) => ({
-                              ...current,
-                              groups: { ...current.groups, [group.groupKey]: checked },
-                            }))
-                          }
-                        />
-                      </div>
-
-                      <div className="mt-4 grid gap-3 md:grid-cols-2">
-                        {group.events.map((event) => (
-                          <div
-                            key={event.key}
-                            className={`rounded-[14px] border px-3 py-3 transition-opacity ${
-                              groupEnabled
-                                ? 'border-border/55 bg-[hsl(var(--surface-soft)/0.18)]'
-                                : 'border-border/40 bg-[hsl(var(--surface-soft)/0.12)] opacity-60'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <div className="text-sm font-medium text-foreground">
-                                  {event.label}
-                                </div>
-                                <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                                  {event.description}
-                                </div>
-                              </div>
-                              <Switch
-                                checked={draft.events[event.key]}
-                                disabled={!groupEnabled}
-                                onChange={(checked) =>
-                                  setDraft((current) => ({
-                                    ...current,
-                                    events: { ...current.events, [event.key]: checked },
-                                  }))
-                                }
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-
-            <div className="sticky bottom-0 z-10 -mx-3 mt-2 border-t border-border/40 bg-[linear-gradient(180deg,hsl(var(--surface)/0.78),hsl(var(--surface)/0.98))] px-3 py-3 backdrop-blur-xl">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-muted-foreground">
-                  {enabledEventCount} event types currently enabled across {enabledGroupCount} groups.
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => void handleSave()}
-                  disabled={isSavingSettings}
-                >
-                  {isSavingSettings ? 'Saving...' : 'Save delivery rules'}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <NotificationsDeliveryPanel
+            draft={draft}
+            setDraft={setDraft}
+            settings={settings}
+            enabledEventCount={enabledEventCount}
+            enabledGroupCount={enabledGroupCount}
+            telegramReady={telegramReady}
+            isTestingTelegram={isTestingTelegram}
+            isSavingSettings={isSavingSettings}
+            onOpenSettings={onOpenSettings}
+            onSendTest={() => void handleSendTest()}
+            onSave={() => void handleSave()}
+          />
         )}
       </div>
     </div>

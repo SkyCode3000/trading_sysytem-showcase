@@ -1,0 +1,231 @@
+import { useMemo, type Dispatch, type SetStateAction } from 'react'
+import type { OptimizerRelativeRangeUnit } from '../../lib/api'
+import { cn } from '../../lib/cn'
+import Button from '../../components/ui/Button'
+import Select from '../../components/ui/Select'
+import type { DateTimePickerComponent, OptimizerModalMode } from './types'
+import { OptionChipButton, TinyMetaBadge } from './GridOptimizerBuilderSetupAtoms'
+import {
+  LOOKBACK_UNIT_OPTIONS,
+  RANGE_PRESETS,
+  SCHEDULE_LOOKBACK_PRESETS,
+  formatListPreview,
+  type RangePresetId,
+  type ScheduleLookbackPresetId,
+} from './gridOptimizerBuilderSetupModel'
+import {
+  builderFieldLabelClass,
+  builderSectionClass,
+  type SpinEditRenderer,
+} from './gridOptimizerBuilderSetupShared'
+
+type GridOptimizerScopeSetupPanelProps = {
+  optimizerMode: OptimizerModalMode
+  selectedSymbols: string[]
+  setShowSymbolModal: Dispatch<SetStateAction<boolean>>
+  selectedTimeframes: string[]
+  availableTimeframes: string[]
+  setSelectedTimeframes: Dispatch<SetStateAction<string[]>>
+  toggleTimeframe: (timeframe: string) => void
+  rangeFrom: string
+  setRangeFrom: (value: string) => void
+  rangeTo: string
+  setRangeTo: (value: string) => void
+  scheduleLookbackAmount: number
+  setScheduleLookbackAmount: Dispatch<SetStateAction<number>>
+  scheduleLookbackUnit: OptimizerRelativeRangeUnit
+  setScheduleLookbackUnit: Dispatch<SetStateAction<OptimizerRelativeRangeUnit>>
+  DateTimePicker: DateTimePickerComponent
+  renderSpinEdit: SpinEditRenderer
+  formatDateInputValue: (value: Date) => string
+}
+
+export default function GridOptimizerScopeSetupPanel({
+  optimizerMode,
+  selectedSymbols,
+  setShowSymbolModal,
+  selectedTimeframes,
+  availableTimeframes,
+  setSelectedTimeframes,
+  toggleTimeframe,
+  rangeFrom,
+  setRangeFrom,
+  rangeTo,
+  setRangeTo,
+  scheduleLookbackAmount,
+  setScheduleLookbackAmount,
+  scheduleLookbackUnit,
+  setScheduleLookbackUnit,
+  DateTimePicker,
+  renderSpinEdit,
+  formatDateInputValue,
+}: GridOptimizerScopeSetupPanelProps) {
+  const symbolPreview = useMemo(() => formatListPreview(selectedSymbols, 4), [selectedSymbols])
+
+  const activeScheduleLookbackPreset = SCHEDULE_LOOKBACK_PRESETS.find(
+    (preset) => preset.amount === scheduleLookbackAmount && preset.unit === scheduleLookbackUnit,
+  )?.id
+
+  const applyScheduleLookbackPreset = (presetId: ScheduleLookbackPresetId) => {
+    const preset = SCHEDULE_LOOKBACK_PRESETS.find((item) => item.id === presetId)
+    if (!preset) return
+    setScheduleLookbackAmount(preset.amount)
+    setScheduleLookbackUnit(preset.unit)
+  }
+
+  const applyRangePreset = (presetId: RangePresetId) => {
+    if (presetId === 'all') {
+      setRangeFrom('')
+      setRangeTo('')
+      return
+    }
+
+    const to = new Date()
+    to.setSeconds(0, 0)
+    const from = new Date(to)
+
+    if (presetId === '1w') {
+      from.setDate(from.getDate() - 7)
+    } else if (presetId === '1m') {
+      from.setMonth(from.getMonth() - 1)
+    } else if (presetId === '3m') {
+      from.setMonth(from.getMonth() - 3)
+    } else if (presetId === '1y') {
+      from.setFullYear(from.getFullYear() - 1)
+    }
+
+    setRangeFrom(formatDateInputValue(from))
+    setRangeTo(formatDateInputValue(to))
+  }
+
+  return (
+    <section className={cn(builderSectionClass, 'space-y-3')}>
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,0.88fr)_minmax(340px,1.12fr)]">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <label className={builderFieldLabelClass}>Symbols</label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-[12px] px-3"
+              onClick={() => setShowSymbolModal(true)}
+            >
+              Select
+            </Button>
+          </div>
+          <div className="flex min-h-[34px] flex-wrap items-center gap-2">
+            {symbolPreview.length === 0 ? (
+              <span className="text-xs text-muted-foreground">No symbols selected</span>
+            ) : (
+              symbolPreview.map((symbol) => <TinyMetaBadge key={symbol}>{symbol}</TinyMetaBadge>)
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <label className={builderFieldLabelClass}>Timeframes</label>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedTimeframes(availableTimeframes)}
+                className="text-[11px] font-medium text-foreground transition hover:text-primary"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedTimeframes([])}
+                className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {availableTimeframes.map((timeframe) => (
+              <OptionChipButton
+                key={timeframe}
+                active={selectedTimeframes.includes(timeframe)}
+                onClick={() => toggleTimeframe(timeframe)}
+              >
+                {timeframe}
+              </OptionChipButton>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-3 border-t border-border/55 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className={builderFieldLabelClass}>{optimizerMode === 'schedule' ? 'Scan depth' : 'Date range'}</label>
+          <div className="flex flex-wrap items-center gap-2">
+            {optimizerMode === 'schedule'
+              ? SCHEDULE_LOOKBACK_PRESETS.map((preset) => (
+                  <OptionChipButton
+                    key={preset.id}
+                    onClick={() => applyScheduleLookbackPreset(preset.id)}
+                    active={activeScheduleLookbackPreset === preset.id}
+                    className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
+                  >
+                    {preset.label}
+                  </OptionChipButton>
+                ))
+              : RANGE_PRESETS.map((preset) => (
+                  <OptionChipButton
+                    key={preset.id}
+                    onClick={() => applyRangePreset(preset.id)}
+                    active={false}
+                    className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
+                  >
+                    {preset.label}
+                  </OptionChipButton>
+                ))}
+          </div>
+        </div>
+
+        {optimizerMode === 'schedule' ? (
+          <div className="space-y-2.5">
+            <div className="grid gap-3 lg:grid-cols-[132px_180px]">
+              <div className="space-y-2">
+                <label className={builderFieldLabelClass}>Depth</label>
+                {renderSpinEdit(
+                  scheduleLookbackAmount,
+                  (next) => setScheduleLookbackAmount(Math.max(1, Math.trunc(next))),
+                  {
+                    min: 1,
+                    step: 1,
+                    fallbackValue: 1,
+                    className: 'h-10 w-full',
+                    align: 'right',
+                  },
+                )}
+              </div>
+              <div className="space-y-2">
+                <label className={builderFieldLabelClass}>Unit</label>
+                <Select
+                  value={scheduleLookbackUnit}
+                  onChange={(event) => setScheduleLookbackUnit(event.target.value as OptimizerRelativeRangeUnit)}
+                  className="h-10"
+                >
+                  {LOOKBACK_UNIT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <div className="text-xs text-muted-foreground">Each scheduled launch scans backward from the current time.</div>
+          </div>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            <DateTimePicker value={rangeFrom} onChange={setRangeFrom} prefixLabel="From" placeholder="Start date & time" />
+            <DateTimePicker value={rangeTo} onChange={setRangeTo} prefixLabel="To" placeholder="End date & time" />
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

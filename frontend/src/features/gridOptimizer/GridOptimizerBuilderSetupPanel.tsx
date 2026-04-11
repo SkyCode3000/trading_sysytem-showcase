@@ -1,34 +1,10 @@
-import { ChevronRight } from 'lucide-react'
-import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import type { OptimizerExecutionMode, OptimizerRelativeRangeUnit } from '../../lib/api'
-import { cn } from '../../lib/cn'
-import ScriptSearchModal from '../../components/StrategySearchModal'
-import Button from '../../components/ui/Button'
-import Checkbox from '../../components/ui/Checkbox'
-import Input from '../../components/ui/Input'
-import Select from '../../components/ui/Select'
+import GridOptimizerExecutionSetupPanel from './GridOptimizerExecutionSetupPanel'
+import GridOptimizerScheduleSetupPanel from './GridOptimizerScheduleSetupPanel'
+import GridOptimizerScopeSetupPanel from './GridOptimizerScopeSetupPanel'
 import type { DateTimePickerComponent, GpuModeStatus, OptimizerModalMode, ScheduleCadenceKind } from './types'
-import { OptionChipButton, TinyMetaBadge } from './GridOptimizerBuilderSetupAtoms'
-import {
-  LOOKBACK_UNIT_OPTIONS,
-  RANGE_PRESETS,
-  SCHEDULE_LOOKBACK_PRESETS,
-  SCHEDULE_WEEKDAYS,
-  formatListPreview,
-  type RangePresetId,
-  type ScheduleLookbackPresetId,
-} from './gridOptimizerBuilderSetupModel'
-
-type SpinEditOptions = {
-  min?: number
-  max?: number
-  step?: number
-  fallbackValue?: number
-  className?: string
-  align?: 'left' | 'center' | 'right'
-}
-
-type StrategyOption = { id: string; name: string }
+import type { SpinEditRenderer, StrategyOption } from './gridOptimizerBuilderSetupShared'
 
 type GridOptimizerBuilderSetupPanelProps = {
   strategies: StrategyOption[]
@@ -73,11 +49,7 @@ type GridOptimizerBuilderSetupPanelProps = {
   scheduleLookbackUnit: OptimizerRelativeRangeUnit
   setScheduleLookbackUnit: Dispatch<SetStateAction<OptimizerRelativeRangeUnit>>
   DateTimePicker: DateTimePickerComponent
-  renderSpinEdit: (
-    value: number,
-    onChange: (next: number) => void,
-    options?: SpinEditOptions
-  ) => ReactNode
+  renderSpinEdit: SpinEditRenderer
   formatDateInputValue: (value: Date) => string
 }
 
@@ -127,360 +99,66 @@ export default function GridOptimizerBuilderSetupPanel({
   renderSpinEdit,
   formatDateInputValue,
 }: GridOptimizerBuilderSetupPanelProps) {
-  const [showStrategyModal, setShowStrategyModal] = useState(false)
-  const fieldLabelClass = 'block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
-  const sectionClass =
-    'rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-3.5'
-
-  const symbolPreview = useMemo(() => formatListPreview(selectedSymbols, 4), [selectedSymbols])
-
-  const activeScheduleLookbackPreset = SCHEDULE_LOOKBACK_PRESETS.find(
-    (preset) => preset.amount === scheduleLookbackAmount && preset.unit === scheduleLookbackUnit,
-  )?.id
-
-  const applyScheduleLookbackPreset = (presetId: ScheduleLookbackPresetId) => {
-    const preset = SCHEDULE_LOOKBACK_PRESETS.find((item) => item.id === presetId)
-    if (!preset) return
-    setScheduleLookbackAmount(preset.amount)
-    setScheduleLookbackUnit(preset.unit)
-  }
-
-  const applyRangePreset = (presetId: RangePresetId) => {
-    if (presetId === 'all') {
-      setRangeFrom('')
-      setRangeTo('')
-      return
-    }
-
-    const to = new Date()
-    to.setSeconds(0, 0)
-    const from = new Date(to)
-
-    if (presetId === '1w') {
-      from.setDate(from.getDate() - 7)
-    } else if (presetId === '1m') {
-      from.setMonth(from.getMonth() - 1)
-    } else if (presetId === '3m') {
-      from.setMonth(from.getMonth() - 3)
-    } else if (presetId === '1y') {
-      from.setFullYear(from.getFullYear() - 1)
-    }
-
-    setRangeFrom(formatDateInputValue(from))
-    setRangeTo(formatDateInputValue(to))
-  }
-
   return (
     <>
       <div className="grid shrink-0 gap-3 xl:grid-cols-[minmax(360px,0.84fr)_minmax(0,1.16fr)]">
-        <section className={cn(sectionClass, 'space-y-3')}>
-          <div className="space-y-2">
-            <label className={fieldLabelClass}>Script</label>
-            <button
-              type="button"
-              onClick={() => setShowStrategyModal(true)}
-              className="flex h-11 w-full items-center justify-between gap-4 rounded-[14px] border border-border/75 bg-[hsl(var(--surface-soft)/0.14)] px-4 text-left transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.22)]"
-            >
-              <div className="min-w-0 truncate text-sm font-semibold text-foreground">
-                {selectedStrategy?.name ?? 'Select script'}
-              </div>
-              <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
-            </button>
-          </div>
+        <GridOptimizerExecutionSetupPanel
+          strategies={strategies}
+          selectedStrategyId={selectedStrategyId}
+          selectedStrategy={selectedStrategy}
+          setSelectedStrategyId={setSelectedStrategyId}
+          execModes={execModes}
+          execMode={execMode}
+          setExecMode={setExecMode}
+          gpuModeStatus={gpuModeStatus}
+          topK={topK}
+          setTopK={setTopK}
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          sortOptions={sortOptions}
+          renderSpinEdit={renderSpinEdit}
+        />
 
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_112px_164px] sm:items-end">
-            <div className="space-y-2">
-              <label className={fieldLabelClass}>Execution mode</label>
-              <Select
-                value={execMode}
-                onChange={(event) => setExecMode(event.target.value as OptimizerExecutionMode)}
-                className="h-10"
-              >
-                {execModes.map((mode) => (
-                  <option key={mode.value} value={mode.value} disabled={mode.disabled}>
-                    {mode.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label className={fieldLabelClass}>Top K</label>
-              {renderSpinEdit(topK, (next) => setTopK(Math.max(1, Math.trunc(next))), {
-                min: 1,
-                step: 1,
-                fallbackValue: 20,
-                className: 'h-10 w-full',
-                align: 'right',
-              })}
-            </div>
-
-            <div className="space-y-2">
-              <label className={fieldLabelClass}>Sort by</label>
-              <Select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="h-10">
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-
-          {gpuModeStatus.disabled ? (
-            <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.08)] px-3 py-2 text-xs text-muted-foreground">
-              <span className="font-semibold uppercase tracking-[0.12em] text-foreground/78">GPU status</span>
-              <span className="ml-2">{gpuModeStatus.summary}</span>
-            </div>
-          ) : null}
-        </section>
-
-        <section className={cn(sectionClass, 'space-y-3')}>
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,0.88fr)_minmax(340px,1.12fr)]">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <label className={fieldLabelClass}>Symbols</label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 rounded-[12px] px-3"
-                  onClick={() => setShowSymbolModal(true)}
-                >
-                  Select
-                </Button>
-              </div>
-              <div className="flex min-h-[34px] flex-wrap items-center gap-2">
-                {symbolPreview.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">No symbols selected</span>
-                ) : (
-                  symbolPreview.map((symbol) => <TinyMetaBadge key={symbol}>{symbol}</TinyMetaBadge>)
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <label className={fieldLabelClass}>Timeframes</label>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTimeframes(availableTimeframes)}
-                    className="text-[11px] font-medium text-foreground transition hover:text-primary"
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTimeframes([])}
-                    className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {availableTimeframes.map((timeframe) => (
-                  <OptionChipButton
-                    key={timeframe}
-                    active={selectedTimeframes.includes(timeframe)}
-                    onClick={() => toggleTimeframe(timeframe)}
-                  >
-                    {timeframe}
-                  </OptionChipButton>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3 border-t border-border/55 pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className={fieldLabelClass}>{optimizerMode === 'schedule' ? 'Scan depth' : 'Date range'}</label>
-              <div className="flex flex-wrap items-center gap-2">
-                {optimizerMode === 'schedule'
-                  ? SCHEDULE_LOOKBACK_PRESETS.map((preset) => (
-                      <OptionChipButton
-                        key={preset.id}
-                        onClick={() => applyScheduleLookbackPreset(preset.id)}
-                        active={activeScheduleLookbackPreset === preset.id}
-                        className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
-                      >
-                        {preset.label}
-                      </OptionChipButton>
-                    ))
-                  : RANGE_PRESETS.map((preset) => (
-                      <OptionChipButton
-                        key={preset.id}
-                        onClick={() => applyRangePreset(preset.id)}
-                        active={false}
-                        className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
-                      >
-                        {preset.label}
-                      </OptionChipButton>
-                    ))}
-              </div>
-            </div>
-
-            {optimizerMode === 'schedule' ? (
-              <div className="space-y-2.5">
-                <div className="grid gap-3 lg:grid-cols-[132px_180px]">
-                  <div className="space-y-2">
-                    <label className={fieldLabelClass}>Depth</label>
-                    {renderSpinEdit(
-                      scheduleLookbackAmount,
-                      (next) => setScheduleLookbackAmount(Math.max(1, Math.trunc(next))),
-                      {
-                        min: 1,
-                        step: 1,
-                        fallbackValue: 1,
-                        className: 'h-10 w-full',
-                        align: 'right',
-                      },
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <label className={fieldLabelClass}>Unit</label>
-                    <Select
-                      value={scheduleLookbackUnit}
-                      onChange={(event) => setScheduleLookbackUnit(event.target.value as OptimizerRelativeRangeUnit)}
-                      className="h-10"
-                    >
-                      {LOOKBACK_UNIT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Each scheduled launch scans backward from the current time.
-                </div>
-              </div>
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
-                <DateTimePicker
-                  value={rangeFrom}
-                  onChange={setRangeFrom}
-                  prefixLabel="From"
-                  placeholder="Start date & time"
-                />
-                <DateTimePicker
-                  value={rangeTo}
-                  onChange={setRangeTo}
-                  prefixLabel="To"
-                  placeholder="End date & time"
-                />
-              </div>
-            )}
-          </div>
-        </section>
+        <GridOptimizerScopeSetupPanel
+          optimizerMode={optimizerMode}
+          selectedSymbols={selectedSymbols}
+          setShowSymbolModal={setShowSymbolModal}
+          selectedTimeframes={selectedTimeframes}
+          availableTimeframes={availableTimeframes}
+          setSelectedTimeframes={setSelectedTimeframes}
+          toggleTimeframe={toggleTimeframe}
+          rangeFrom={rangeFrom}
+          setRangeFrom={setRangeFrom}
+          rangeTo={rangeTo}
+          setRangeTo={setRangeTo}
+          scheduleLookbackAmount={scheduleLookbackAmount}
+          setScheduleLookbackAmount={setScheduleLookbackAmount}
+          scheduleLookbackUnit={scheduleLookbackUnit}
+          setScheduleLookbackUnit={setScheduleLookbackUnit}
+          DateTimePicker={DateTimePicker}
+          renderSpinEdit={renderSpinEdit}
+          formatDateInputValue={formatDateInputValue}
+        />
       </div>
 
       {optimizerMode === 'schedule' ? (
-        <section className={cn(sectionClass, 'mt-3 space-y-3')}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Scheduler
-            </div>
-            <Checkbox
-              checked={scheduleEnabled}
-              onChange={setScheduleEnabled}
-              label="Enabled"
-              className="items-center"
-              labelClassName="text-sm font-medium leading-none"
-            />
-          </div>
-
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_180px]">
-            <div className="space-y-2">
-              <label className={fieldLabelClass}>Schedule name</label>
-              <Input
-                value={scheduleName}
-                onChange={(event) => setScheduleName(event.target.value)}
-                placeholder="Regular optimizer scan"
-                className="h-10"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className={fieldLabelClass}>Cadence</label>
-              <Select
-                value={scheduleCadenceKind}
-                onChange={(event) => setScheduleCadenceKind(event.target.value as ScheduleCadenceKind)}
-                className="h-10"
-              >
-                <option value="interval">Every interval</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-              </Select>
-            </div>
-          </div>
-
-          {scheduleCadenceKind === 'interval' ? (
-            <div className="grid gap-3 xl:grid-cols-[180px_minmax(0,1fr)] xl:items-end">
-              <div className="space-y-2">
-                <label className={fieldLabelClass}>Every (minutes)</label>
-                {renderSpinEdit(
-                  scheduleIntervalMinutes,
-                  (next) => setScheduleIntervalMinutes(Math.max(5, Math.trunc(next))),
-                  {
-                    min: 5,
-                    step: 5,
-                    fallbackValue: 240,
-                    className: 'h-10 w-full',
-                    align: 'right',
-                  },
-                )}
-              </div>
-              <div className="pb-1 text-xs text-muted-foreground">
-                Uses timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid gap-3 xl:grid-cols-[180px_minmax(0,1fr)] xl:items-end">
-                <div className="space-y-2">
-                  <label className={fieldLabelClass}>At time</label>
-                  <Input
-                    type="time"
-                    value={scheduleTimeOfDay}
-                    onChange={(event) => setScheduleTimeOfDay(event.target.value)}
-                    className="h-10"
-                  />
-                </div>
-                <div className="pb-1 text-xs text-muted-foreground">
-                  Triggers in timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
-                </div>
-              </div>
-
-              {scheduleCadenceKind === 'weekly' ? (
-                <div className="space-y-2">
-                  <label className={fieldLabelClass}>Weekdays</label>
-                  <div className="flex flex-wrap gap-2">
-                    {SCHEDULE_WEEKDAYS.map((weekday) => (
-                      <OptionChipButton
-                        key={weekday.value}
-                        active={scheduleWeekdays.includes(weekday.value)}
-                        onClick={() => toggleScheduleWeekday(weekday.value)}
-                      >
-                        {weekday.label}
-                      </OptionChipButton>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </section>
+        <GridOptimizerScheduleSetupPanel
+          scheduleName={scheduleName}
+          setScheduleName={setScheduleName}
+          scheduleEnabled={scheduleEnabled}
+          setScheduleEnabled={setScheduleEnabled}
+          scheduleTimezone={scheduleTimezone}
+          scheduleCadenceKind={scheduleCadenceKind}
+          setScheduleCadenceKind={setScheduleCadenceKind}
+          scheduleIntervalMinutes={scheduleIntervalMinutes}
+          setScheduleIntervalMinutes={setScheduleIntervalMinutes}
+          scheduleTimeOfDay={scheduleTimeOfDay}
+          setScheduleTimeOfDay={setScheduleTimeOfDay}
+          scheduleWeekdays={scheduleWeekdays}
+          toggleScheduleWeekday={toggleScheduleWeekday}
+          renderSpinEdit={renderSpinEdit}
+        />
       ) : null}
-
-          <ScriptSearchModal
-        open={showStrategyModal}
-        strategies={strategies}
-        activeStrategyId={selectedStrategyId}
-        onSelect={setSelectedStrategyId}
-        onClose={() => setShowStrategyModal(false)}
-      />
     </>
   )
 }

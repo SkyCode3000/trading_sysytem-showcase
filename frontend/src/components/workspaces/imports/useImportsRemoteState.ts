@@ -1,28 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   api,
-  type TradingViewCollectorServiceSnapshot,
   type TradingViewCollectorSnapshot,
   type TradingViewIgnoredAttempt,
   type TradingViewImportedStrategy,
   type TradingViewRunSnapshot,
 } from '../../../lib/api'
 import {
-  buildCollectorServiceMessage,
-  deriveCollectorServiceStatus,
   isActiveCompileStatus,
   isCollectorActive,
-  isCollectorConnectivityError,
   isTradingViewRunActive,
   upsertIgnoredAttempt,
   upsertImportedStrategy,
   type CollectorRunMode,
   type CollectorScope,
-  type CollectorServiceStatus,
   type CollectorSortMode,
 } from './utils'
 import {
-  buildCollectorStartConfig,
   getErrorStatus,
   normalizeImportsCursorMs,
 } from './remoteStateHelpers'
@@ -32,6 +26,8 @@ import { useImportsRemotePolling } from './useImportsRemotePolling'
 import { useImportsCompileQueueActions } from './useImportsCompileQueueActions'
 import { useTradingViewRunControls } from './useTradingViewRunControls'
 import { useCollectorServiceCommands } from './useCollectorServiceCommands'
+import { useCollectorServiceState } from './useCollectorServiceState'
+import { useTradingViewCollectorControls } from './useTradingViewCollectorControls'
 
 type UseImportsRemoteStateArgs = {
   collectorScope: CollectorScope
@@ -60,50 +56,20 @@ export function useImportsRemoteState({
   const [runSnapshot, setRunSnapshot] = useState<TradingViewRunSnapshot | null>(null)
   const [loading, setLoading] = useState(false)
   const [collectorLoading, setCollectorLoading] = useState(false)
-  const [collectorServiceSnapshot, setCollectorServiceSnapshot] =
-    useState<TradingViewCollectorServiceSnapshot | null>(null)
-  const [collectorServiceStatus, setCollectorServiceStatus] =
-    useState<CollectorServiceStatus>('unknown')
-  const [collectorServiceCheckedAt, setCollectorServiceCheckedAt] = useState<number | null>(null)
-  const [collectorServiceMessage, setCollectorServiceMessage] = useState<string | null>(null)
-  const [collectorServicePinging, setCollectorServicePinging] = useState(false)
-  const [collectorSubmitting, setCollectorSubmitting] = useState<'start' | 'stop' | null>(null)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
-
-  const applyCollectorServiceSnapshot = useCallback(
-    (snapshot: TradingViewCollectorServiceSnapshot) => {
-      setCollectorServiceSnapshot(snapshot)
-      setCollectorServiceStatus(deriveCollectorServiceStatus(snapshot))
-      setCollectorServiceCheckedAt(Date.now())
-      setCollectorServiceMessage(snapshot.last_error ?? null)
-    },
-    [],
-  )
-
-  const markCollectorServiceConnected = useCallback(() => {
-    setCollectorServiceStatus('connected')
-    setCollectorServiceCheckedAt(Date.now())
-    setCollectorServiceMessage(null)
-  }, [])
-
-  const markCollectorServiceDisconnected = useCallback((error?: unknown) => {
-    setCollectorServiceStatus('disconnected')
-    setCollectorServiceCheckedAt(Date.now())
-    setCollectorServiceMessage(buildCollectorServiceMessage(error))
-  }, [])
-
-  const reportCollectorServiceError = useCallback(
-    (error: unknown) => {
-      if (isCollectorConnectivityError(error)) {
-        markCollectorServiceDisconnected(error)
-        return
-      }
-      setCollectorServiceStatus('connected')
-      setCollectorServiceCheckedAt(Date.now())
-      setCollectorServiceMessage(buildCollectorServiceMessage(error))
-    },
-    [markCollectorServiceDisconnected],
-  )
+  const {
+    collectorServiceSnapshot,
+    collectorServiceStatus,
+    collectorServiceCheckedAt,
+    collectorServiceMessage,
+    collectorServicePinging,
+    applyCollectorServiceSnapshot,
+    markCollectorServiceConnected,
+    reportCollectorServiceError,
+    pingCollectorService,
+    refreshCollectorServiceControl,
+    ensureCollectorServiceOnline,
+  } = useCollectorServiceState()
 
   const applyImportsResponse = useCallback((items: TradingViewImportedStrategy[], cursorMs?: number) => {
     setImports(items)
@@ -111,59 +77,6 @@ export function useImportsRemoteState({
     setImportsCursorMs(nextCursorMs)
     setImportsUpdatesSupported(nextCursorMs !== null)
   }, [])
-
-  const pingCollectorService = useCallback(
-    async (options?: { silent?: boolean }) => {
-      if (!options?.silent) {
-        setCollectorServicePinging(true)
-      }
-      try {
-        await api.tradingviewCollectorHealth()
-        markCollectorServiceConnected()
-        return true
-      } catch (error) {
-        markCollectorServiceDisconnected(error)
-        return false
-      } finally {
-        if (!options?.silent) {
-          setCollectorServicePinging(false)
-        }
-      }
-    },
-    [markCollectorServiceConnected, markCollectorServiceDisconnected],
-  )
-
-  const refreshCollectorServiceControl = useCallback(
-    async (options?: { silent?: boolean }) => {
-      if (!options?.silent) {
-        setCollectorServicePinging(true)
-      }
-      try {
-        const response = await api.tradingviewCollectorServiceStatus()
-        applyCollectorServiceSnapshot(response.snapshot)
-        return response.snapshot
-      } catch (error) {
-        markCollectorServiceDisconnected(error)
-        return null
-      } finally {
-        if (!options?.silent) {
-          setCollectorServicePinging(false)
-        }
-      }
-    },
-    [applyCollectorServiceSnapshot, markCollectorServiceDisconnected],
-  )
-
-  const ensureCollectorServiceOnline = useCallback(
-    async (options?: { silent?: boolean }) => {
-      if (collectorServiceStatus === 'connected') return true
-      if (options?.silent && collectorServiceStatus === 'disconnected') return false
-      const snapshot = await refreshCollectorServiceControl(options)
-      if (snapshot?.reachable) return true
-      return pingCollectorService(options)
-    },
-    [collectorServiceStatus, pingCollectorService, refreshCollectorServiceControl],
-  )
 
   const refreshCorpus = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -395,66 +308,22 @@ export function useImportsRemoteState({
     setWorkspaceError,
   })
 
-  const handleStartCollector = useCallback(async () => {
-    setCollectorSubmitting('start')
-    setWorkspaceError(null)
-    try {
-      const collectorOnline = await ensureCollectorServiceOnline()
-      if (!collectorOnline) return
-      const response = await api.tradingviewStartCollector(
-        buildCollectorStartConfig({
-          collectorScope,
-          collectorSortMode,
-          collectorRunMode,
-          pagesPerFeed,
-        }),
-      )
-      setCollectorSnapshot(response.snapshot)
-      markCollectorServiceConnected()
-      void refreshCorpus({ silent: true })
-    } catch (error) {
-      if (isCollectorConnectivityError(error)) {
-        reportCollectorServiceError(error)
-      } else {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to start TradingView collector.',
-        )
-      }
-    } finally {
-      setCollectorSubmitting((current) => (current === 'start' ? null : current))
-    }
-  }, [
-    collectorRunMode,
+  const {
+    collectorSubmitting,
+    handleStartCollector,
+    handleStopCollector,
+  } = useTradingViewCollectorControls({
     collectorScope,
     collectorSortMode,
+    collectorRunMode,
+    pagesPerFeed,
     ensureCollectorServiceOnline,
     markCollectorServiceConnected,
-    pagesPerFeed,
     refreshCorpus,
     reportCollectorServiceError,
-  ])
-
-  const handleStopCollector = useCallback(async () => {
-    setCollectorSubmitting('stop')
-    setWorkspaceError(null)
-    try {
-      const collectorOnline = await ensureCollectorServiceOnline()
-      if (!collectorOnline) return
-      const response = await api.tradingviewStopCollector()
-      setCollectorSnapshot(response.snapshot)
-      markCollectorServiceConnected()
-    } catch (error) {
-      if (isCollectorConnectivityError(error)) {
-        reportCollectorServiceError(error)
-      } else {
-        setWorkspaceError(
-          error instanceof Error ? error.message : 'Failed to stop TradingView collector.',
-        )
-      }
-    } finally {
-      setCollectorSubmitting((current) => (current === 'stop' ? null : current))
-    }
-  }, [ensureCollectorServiceOnline, markCollectorServiceConnected, reportCollectorServiceError])
+    setCollectorSnapshot,
+    setWorkspaceError,
+  })
 
   const {
     runSubmittingId,

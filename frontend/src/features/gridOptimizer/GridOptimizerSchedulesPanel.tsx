@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   CalendarClock,
   Loader2,
@@ -12,6 +12,7 @@ import {
 import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
+import { useScheduleActionsMenu } from './useScheduleActionsMenu'
 
 interface GridOptimizerSchedulesPanelProps {
   headerAction?: ReactNode
@@ -54,11 +55,10 @@ const formatCadence = (schedule: OptimizerSchedule) => {
   }
   const time = `${String(schedule.cadence.hour).padStart(2, '0')}:${String(schedule.cadence.minute).padStart(2, '0')}`
   if (schedule.cadence.type === 'daily') {
-    return `Daily · ${time}`
+    return `Daily - ${time}`
   }
-  return `${schedule.cadence.weekdays.map((value) => WEEKDAY_LABELS[value] ?? value).join(', ')} · ${time}`
+  return `${schedule.cadence.weekdays.map((value) => WEEKDAY_LABELS[value] ?? value).join(', ')} - ${time}`
 }
-
 const formatNextRun = (value?: number | null) => {
   if (!value) return 'Paused'
   return new Intl.DateTimeFormat(undefined, {
@@ -127,67 +127,8 @@ export default function GridOptimizerSchedulesPanel({
   formatPresetCount,
   formatDurationMs,
 }: GridOptimizerSchedulesPanelProps) {
-  const [menuScheduleId, setMenuScheduleId] = useState<string | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const triggerRefs = useRef(new Map<string, HTMLButtonElement>())
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
-
-  const updateMenuPosition = useCallback((scheduleId: string) => {
-    const trigger = triggerRefs.current.get(scheduleId)
-    if (!trigger) return
-    const rect = trigger.getBoundingClientRect()
-    const margin = 8
-    const menuWidth = 176
-    let left = rect.right - menuWidth
-    if (left < margin) left = margin
-    if (left + menuWidth > window.innerWidth - margin) {
-      left = Math.max(margin, window.innerWidth - margin - menuWidth)
-    }
-
-    let top = rect.bottom + 8
-    const estimatedHeight = 172
-    if (top + estimatedHeight > window.innerHeight - margin) {
-      top = Math.max(margin, rect.top - estimatedHeight - 8)
-    }
-
-    setMenuPosition({ top, left })
-  }, [])
-
-  useEffect(() => {
-    if (!menuScheduleId) return undefined
-    const handlePointerDown = (event: MouseEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return
-      const trigger = triggerRefs.current.get(menuScheduleId)
-      if (trigger?.contains(event.target as Node)) return
-      setMenuScheduleId(null)
-    }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuScheduleId(null)
-    }
-    const handleReposition = () => updateMenuPosition(menuScheduleId)
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    window.addEventListener('resize', handleReposition)
-    window.addEventListener('scroll', handleReposition, true)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-      window.removeEventListener('resize', handleReposition)
-      window.removeEventListener('scroll', handleReposition, true)
-    }
-  }, [menuScheduleId, updateMenuPosition])
-
-  useLayoutEffect(() => {
-    if (!menuScheduleId) return
-    updateMenuPosition(menuScheduleId)
-  }, [menuScheduleId, schedules, updateMenuPosition])
-
-  useEffect(() => {
-    if (schedules.length === 0 && menuScheduleId) {
-      setMenuScheduleId(null)
-      setMenuPosition(null)
-    }
-  }, [menuScheduleId, schedules.length])
+  const { menuScheduleId, menuRef, triggerRefs, menuPosition, toggleMenu, closeMenu } =
+    useScheduleActionsMenu(schedules)
 
   const panel = (
     <Panel
@@ -277,16 +218,7 @@ export default function GridOptimizerSchedulesPanel({
                         if (node) triggerRefs.current.set(schedule.id, node)
                         else triggerRefs.current.delete(schedule.id)
                       }}
-                      onClick={() => {
-                        setMenuScheduleId((prev) => {
-                          if (prev === schedule.id) {
-                            setMenuPosition(null)
-                            return null
-                          }
-                          window.setTimeout(() => updateMenuPosition(schedule.id), 0)
-                          return schedule.id
-                        })
-                      }}
+                      onClick={() => toggleMenu(schedule.id)}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
                     >
                       {isRunningNow ? <Loader2 size={15} className="animate-spin" /> : <MoreHorizontal size={15} />}
@@ -427,8 +359,7 @@ export default function GridOptimizerSchedulesPanel({
             <button
               type="button"
               onClick={() => {
-                setMenuScheduleId(null)
-                setMenuPosition(null)
+                closeMenu()
                 onEditSchedule(activeMenuSchedule)
               }}
               className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
@@ -439,8 +370,7 @@ export default function GridOptimizerSchedulesPanel({
             <button
               type="button"
               onClick={() => {
-                setMenuScheduleId(null)
-                setMenuPosition(null)
+                closeMenu()
                 onRunNow(activeMenuSchedule)
               }}
               className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
@@ -451,8 +381,7 @@ export default function GridOptimizerSchedulesPanel({
             <button
               type="button"
               onClick={() => {
-                setMenuScheduleId(null)
-                setMenuPosition(null)
+                closeMenu()
                 onToggleEnabled(activeMenuSchedule)
               }}
               className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
@@ -463,8 +392,7 @@ export default function GridOptimizerSchedulesPanel({
             <button
               type="button"
               onClick={() => {
-                setMenuScheduleId(null)
-                setMenuPosition(null)
+                closeMenu()
                 onDeleteSchedule(activeMenuSchedule)
               }}
               className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
