@@ -1,5 +1,5 @@
 export const CATEGORY_LABELS: Record<string, string> = {
-  strategy_compile: 'Compile',
+  script_compile: 'Compile',
   optimizer: 'Optimizer',
   bot_status: 'Bot',
 }

@@ -1,6 +1,6 @@
-export type StrategyHistoryEntry = {
+export type ScriptHistoryEntry = {
   id: string
-  strategyId: string | null
+  scriptId: string | null
   name: string
   version?: number | null
   createdAt: number
@@ -10,13 +10,13 @@ export type StrategyHistoryEntry = {
 const STORAGE_KEY = 'pine_editor_history_v1'
 const MAX_ENTRIES = 50
 
-const buildKey = (strategyId: string | null, name?: string | null) => {
-  if (strategyId) return `strategy:${strategyId}`
+const buildKey = (scriptId: string | null, name?: string | null) => {
+  if (scriptId) return `script:${scriptId}`
   const safeName = (name || 'unsaved').trim().toLowerCase().replace(/\s+/g, '-')
   return `draft:${safeName || 'unsaved'}`
 }
 
-const readStore = (): Record<string, StrategyHistoryEntry[]> => {
+const readStore = (): Record<string, ScriptHistoryEntry[]> => {
   if (typeof window === 'undefined') return {}
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -28,33 +28,33 @@ const readStore = (): Record<string, StrategyHistoryEntry[]> => {
   }
 }
 
-const writeStore = (store: Record<string, StrategyHistoryEntry[]>) => {
+const writeStore = (store: Record<string, ScriptHistoryEntry[]>) => {
   if (typeof window === 'undefined') return
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
 }
 
 const createId = () => `hist_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 
-export const listHistoryEntries = (strategyId: string | null, name?: string | null) => {
+export const listHistoryEntries = (scriptId: string | null, name?: string | null) => {
   const store = readStore()
-  return store[buildKey(strategyId, name)] ?? []
+  return store[buildKey(scriptId, name)] ?? []
 }
 
 export const addHistoryEntry = (entry: {
-  strategyId: string | null
+  scriptId: string | null
   name: string
   version?: number | null
   code: string
 }) => {
   const store = readStore()
-  const key = buildKey(entry.strategyId, entry.name)
+  const key = buildKey(entry.scriptId, entry.name)
   const current = store[key] ?? []
   const last = current[0]
   if (last && last.code === entry.code) return current
 
-  const nextEntry: StrategyHistoryEntry = {
+  const nextEntry: ScriptHistoryEntry = {
     id: createId(),
-    strategyId: entry.strategyId,
+    scriptId: entry.scriptId,
     name: entry.name,
     version: entry.version ?? null,
     createdAt: Date.now(),
@@ -66,7 +66,7 @@ export const addHistoryEntry = (entry: {
   return next
 }
 
-export const buildHistoryLabel = (entry: StrategyHistoryEntry) => {
+export const buildHistoryLabel = (entry: ScriptHistoryEntry) => {
   const date = new Date(entry.createdAt)
   const stamp = `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`
   const versionLabel = entry.version ? `v${entry.version}` : 'draft'

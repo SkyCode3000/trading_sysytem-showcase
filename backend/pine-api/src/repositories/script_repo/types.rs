@@ -1,0 +1,38 @@
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct ScriptRecord {
+    pub id: Uuid,
+    pub owner_id: Uuid,
+    pub name: String,
+    pub kind: String,
+    pub is_public: bool,
+    pub current_version: i32,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ScriptWithCode {
+    pub script: ScriptRecord,
+    pub code: String,
+    pub version: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct SavedScriptSummary {
+    pub script: ScriptRecord,
+    pub version: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct ScriptSaveRequest {
+    pub id: Uuid,
+    pub owner_id: Uuid,
+    pub name: String,
+    pub kind: String,
+    pub is_public: bool,
+    pub code: String,
+    pub inputs_schema: serde_json::Value,
+}

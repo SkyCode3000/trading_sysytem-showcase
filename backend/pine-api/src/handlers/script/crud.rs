@@ -1,0 +1,69 @@
+use super::ids::{parse_script_id, script_not_found};
+use super::types::{normalize_kind, SaveScriptRequest};
+use super::*;
+
+/// Get saved script by ID.
+pub async fn get_script(
+    State(state): State<AppState>,
+    auth: OptionalAuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let script_id = parse_script_id(&id)?;
+    let script = state
+        .script_repo()
+        .get(script_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    match script {
+        Some(script) if visible_to(&auth, &script) => Ok(Json(ScriptResponse::from(script))),
+        _ => Err(script_not_found(&id)),
+    }
+}
+
+/// Save or update saved script.
+pub async fn save_script(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<SaveScriptRequest>,
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let script_id = match req.id {
+        Some(id) => parse_script_id(&id)?,
+        None => Uuid::new_v4(),
+    };
+    let save_req = ScriptSaveRequest {
+        id: script_id,
+        owner_id: auth.id,
+        name: req.name,
+        kind: normalize_kind(req.kind),
+        is_public: req.is_public.unwrap_or(true),
+        code: req.code,
+        inputs_schema: req.inputs_schema.unwrap_or_else(|| serde_json::json!({})),
+    };
+
+    let (script, _initial_status) = save_owned_script_and_queue_compile(&state, auth.id, save_req)
+        .await
+        .map_err(error_response)?;
+
+    Ok(Json(ScriptResponse::from(script)))
+}
+
+/// Delete saved script.
+pub async fn delete_script(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    let script_id = parse_script_id(&id)?;
+    let deleted = state
+        .script_repo()
+        .delete_owned(script_id, auth.id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+
+    if deleted {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(script_not_found(&id))
+    }
+}

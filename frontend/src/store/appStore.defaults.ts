@@ -25,7 +25,7 @@ if ta.crossunder(fast_sma, slow_sma)
 `
 
 const savedSettings = readUserSettings()
-export const DEFAULT_LAST_OPENED_STRATEGY_ID = savedSettings.lastOpenedStrategyId ?? null
+export const DEFAULT_LAST_OPENED_SCRIPT_ID = savedSettings.lastOpenedScriptId ?? null
 export const DEFAULT_SYMBOL =
   typeof savedSettings.symbol === 'string' && savedSettings.symbol.trim().length > 0
     ? savedSettings.symbol.trim()

@@ -17,9 +17,9 @@ export interface TradingViewRunSnapshot {
   session_id: string
   status: 'idle' | 'running' | 'stopping' | 'stopped' | 'completed' | 'failed' | string
   stop_requested: boolean
-  strategy_id?: string | null
-  strategy_name?: string | null
-  strategy_kind?: string | null
+  script_id?: string | null
+  script_name?: string | null
+  script_kind?: string | null
   symbol: string
   timeframe: string
   stage: string

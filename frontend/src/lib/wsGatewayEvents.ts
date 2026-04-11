@@ -2,7 +2,7 @@ import type {
   BotUpdateEvent,
   NotificationCreatedEvent,
   OptimizerUpdateEvent,
-  StrategyCompileUpdateEvent,
+  ScriptCompileUpdateEvent,
   TradingViewCollectorUpdateEvent,
   TradingViewIgnoredAttemptUpsertedEvent,
   TradingViewImportUpsertedEvent,
@@ -22,12 +22,12 @@ export const buildOptimizerUpdateEvent = (
   ...meta,
 })
 
-export const buildStrategyCompileUpdateEvent = (
+export const buildScriptCompileUpdateEvent = (
   payload: Record<string, unknown>,
   meta: GatewayEventMeta
-): StrategyCompileUpdateEvent => ({
-  ...(payload as Omit<StrategyCompileUpdateEvent, 'type'>),
-  type: 'strategy_compile_update',
+): ScriptCompileUpdateEvent => ({
+  ...(payload as Omit<ScriptCompileUpdateEvent, 'type'>),
+  type: 'script_compile_update',
   ...meta,
 })
 

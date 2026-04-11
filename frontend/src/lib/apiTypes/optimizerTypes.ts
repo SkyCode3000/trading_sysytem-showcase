@@ -132,7 +132,7 @@ export interface OptimizerRunDetailResponse {
 
 export interface OptimizerGridPreset {
   id: string
-  strategy_id: string
+  script_id: string
   name: string
   param_overrides: Record<string, OptimizerGridPresetParamOverride>
   scope: OptimizerGridPresetScope
@@ -161,7 +161,7 @@ export type OptimizerScheduleCadence =
 
 export interface OptimizerSchedule {
   id: string
-  strategy_id: string
+  script_id: string
   name: string
   enabled: boolean
   timezone: string
@@ -180,7 +180,7 @@ export interface OptimizerScheduleListResponse {
 }
 
 export interface OptimizerScheduleUpsertRequest {
-  strategy_id: string
+  script_id: string
   name: string
   enabled: boolean
   timezone: string

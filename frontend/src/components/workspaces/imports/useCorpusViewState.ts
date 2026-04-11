@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { TradingViewIgnoredAttempt, TradingViewImportedStrategy } from '../../../lib/api'
+import type { TradingViewIgnoredAttempt, TradingViewImportedScript } from '../../../lib/api'
 import {
   IMPORT_ROW_HEIGHT,
   VIRTUAL_OVERSCAN,
@@ -19,7 +19,7 @@ import {
 } from './utils'
 
 type UseCorpusViewStateArgs = {
-  imports: TradingViewImportedStrategy[]
+  imports: TradingViewImportedScript[]
   ignoredAttempts: TradingViewIgnoredAttempt[]
   corpusView: CorpusView
   healthFilter: HealthFilter
@@ -30,7 +30,7 @@ type UseCorpusViewStateArgs = {
 }
 
 type PreparedImportRow = {
-  item: TradingViewImportedStrategy
+  item: TradingViewImportedScript
   haystack: string
   row: VisibleCorpusRow
 }
@@ -41,10 +41,10 @@ type PreparedIgnoredRow = {
   row: VisibleCorpusRow
 }
 
-const buildImportHaystack = (item: TradingViewImportedStrategy) =>
+const buildImportHaystack = (item: TradingViewImportedScript) =>
   [
     item.remote_name,
-    item.strategy_name,
+    item.script_name,
     item.author_username ?? '',
     item.description ?? '',
     item.engine_last_message ?? '',
@@ -60,7 +60,7 @@ const buildImportHaystack = (item: TradingViewImportedStrategy) =>
     item.cpu_gpu_exact_parity_message ?? '',
     item.cpu_gpu_fast_parity_summary ?? '',
     item.cpu_gpu_fast_parity_message ?? '',
-    item.strategy_kind,
+    item.script_kind,
   ]
     .join(' ')
     .toLowerCase()
@@ -78,7 +78,7 @@ const buildIgnoredHaystack = (item: TradingViewIgnoredAttempt) =>
     .join(' ')
     .toLowerCase()
 
-const importSortTime = (item: TradingViewImportedStrategy) =>
+const importSortTime = (item: TradingViewImportedScript) =>
   item.engine_last_failure_at ??
   item.metadata_updated_at ??
   item.source_updated_at ??
@@ -107,7 +107,7 @@ export function useCorpusViewState({
       haystack: buildImportHaystack(item),
       row: {
         kind: 'imported' as const,
-        key: `import:${item.strategy_id}`,
+        key: `import:${item.script_id}`,
         sortTime: importSortTime(item),
         item,
       },

@@ -15,7 +15,7 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 
 #[derive(Debug, Deserialize)]
 pub struct OptimizerGridPresetsQuery {
-    pub strategy_id: String,
+    pub script_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,7 +35,7 @@ pub struct OptimizerGridPresetScope {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateOptimizerGridPresetRequest {
-    pub strategy_id: String,
+    pub script_id: String,
     pub name: String,
     pub param_overrides: Value,
     pub scope: OptimizerGridPresetScope,
@@ -51,7 +51,7 @@ pub struct UpdateOptimizerGridPresetRequest {
 #[derive(Debug, Serialize)]
 pub struct OptimizerGridPresetResponse {
     pub id: String,
-    pub strategy_id: String,
+    pub script_id: String,
     pub name: String,
     pub param_overrides: Value,
     pub scope: OptimizerGridPresetScope,
@@ -147,25 +147,25 @@ fn ensure_scope_shape(
     Ok(())
 }
 
-async fn ensure_visible_strategy(
+async fn ensure_visible_script(
     state: &AppState,
     auth: &AuthUser,
-    strategy_id: Uuid,
+    script_id: Uuid,
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
-    let strategy = state
-        .strategy_repo()
-        .get(strategy_id)
+    let script = state
+        .script_repo()
+        .get(script_id)
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
-    match strategy {
-        Some(strategy) if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id => {
+    match script {
+        Some(script) if script.script.is_public || script.script.owner_id == auth.id => {
             Ok(())
         }
         _ => Err(error_response_with_code(
             StatusCode::NOT_FOUND,
             ErrorCode::ApiInvalidRequest,
-            format!("Strategy {strategy_id} not found"),
+            format!("Script {script_id} not found"),
             ErrorMetadata::default(),
         )),
     }
@@ -176,7 +176,7 @@ fn to_response(
 ) -> OptimizerGridPresetResponse {
     OptimizerGridPresetResponse {
         id: record.id.to_string(),
-        strategy_id: record.strategy_id.to_string(),
+        script_id: record.script_id.to_string(),
         name: record.name,
         param_overrides: record.param_overrides,
         scope: serde_json::from_value(record.scope).unwrap_or(OptimizerGridPresetScope {
@@ -198,12 +198,12 @@ pub async fn optimizer_list_presets(
     auth: AuthUser,
     Query(query): Query<OptimizerGridPresetsQuery>,
 ) -> Result<Json<OptimizerGridPresetListResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let strategy_id = parse_uuid(&query.strategy_id, "strategy_id")?;
-    ensure_visible_strategy(&state, &auth, strategy_id).await?;
+    let script_id = parse_uuid(&query.script_id, "script_id")?;
+    ensure_visible_script(&state, &auth, script_id).await?;
 
     let presets = state
         .optimizer_grid_preset_repo()
-        .list_for_strategy(auth.id, strategy_id)
+        .list_for_script(auth.id, script_id)
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
@@ -217,8 +217,8 @@ pub async fn optimizer_create_preset(
     auth: AuthUser,
     Json(body): Json<CreateOptimizerGridPresetRequest>,
 ) -> Result<Json<OptimizerGridPresetResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let strategy_id = parse_uuid(&body.strategy_id, "strategy_id")?;
-    ensure_visible_strategy(&state, &auth, strategy_id).await?;
+    let script_id = parse_uuid(&body.script_id, "script_id")?;
+    ensure_visible_script(&state, &auth, script_id).await?;
     let name = normalize_name(&body.name)?;
     ensure_param_overrides_shape(&body.param_overrides)?;
     ensure_scope_shape(&body.scope)?;
@@ -229,7 +229,7 @@ pub async fn optimizer_create_preset(
         .optimizer_grid_preset_repo()
         .create(
             auth.id,
-            strategy_id,
+            script_id,
             &name,
             &body.param_overrides,
             &scope_json,
@@ -262,7 +262,7 @@ pub async fn optimizer_update_preset(
         ));
     };
 
-    ensure_visible_strategy(&state, &auth, existing.strategy_id).await?;
+    ensure_visible_script(&state, &auth, existing.script_id).await?;
     let name = normalize_name(&body.name)?;
     ensure_param_overrides_shape(&body.param_overrides)?;
     ensure_scope_shape(&body.scope)?;

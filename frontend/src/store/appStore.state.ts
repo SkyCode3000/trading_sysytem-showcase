@@ -108,19 +108,19 @@ export interface AppState {
   lastCompileKey: string | null
   setLastCompileKey: (key: string | null) => void
   
-  // Current strategy
-  currentStrategy: SavedScript | null
-  setCurrentStrategy: (strategy: SavedScript | null) => void
-  lastOpenedStrategyId: string | null
+  // Current saved script
+  currentScript: SavedScript | null
+  setCurrentScript: (script: SavedScript | null) => void
+  lastOpenedScriptId: string | null
 
   // Editor dialogs
   activeEditorDialog: EditorDialog | null
   openEditorDialog: (dialog: EditorDialog) => void
   closeEditorDialog: () => void
   
-  // Strategies list
-  strategies: SavedScript[]
-  setStrategies: (strategies: SavedScript[]) => void
+  // Saved scripts list
+  scripts: SavedScript[]
+  setScripts: (scripts: SavedScript[]) => void
 
   // Chart focus
   chartViewRange: ChartViewRange | null

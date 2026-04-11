@@ -39,7 +39,7 @@ export default function TradingViewLibraryWorkspace({
     loadedPages,
     loadingImports,
     loadingMore,
-    openStrategyInStudio,
+    openScriptInStudio,
     query,
     refreshImports,
     scriptType,
@@ -62,7 +62,7 @@ export default function TradingViewLibraryWorkspace({
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
               TradingView Importer
             </div>
-            <h2 className="mt-2 text-2xl font-semibold text-foreground">Public strategy library</h2>
+            <h2 className="mt-2 text-2xl font-semibold text-foreground">Public script library</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               Search public TradingView scripts and import them into Studio.
             </p>
@@ -187,7 +187,7 @@ export default function TradingViewLibraryWorkspace({
                     </>
                   ) : (
                     <>
-                      <div className="text-lg font-semibold text-foreground">No strategies loaded yet</div>
+                      <div className="text-lg font-semibold text-foreground">No scripts loaded yet</div>
                       <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                         Run a search to load public TradingView scripts.
                       </div>
@@ -200,7 +200,7 @@ export default function TradingViewLibraryWorkspace({
                 {searchResults.map((item) => {
                   const importedItem = importsByExternalId.get(item.external_id) ?? null
                   const isImported = Boolean(importedItem)
-                  const importedStrategyId = importedItem?.strategy_id ?? null
+                  const importedScriptId = importedItem?.script_id ?? null
                   const isImporting = importingState?.externalId === item.external_id
                   const importMode = isImporting ? importingState?.mode ?? null : null
                   const isChecking = isCompileCheckActive(importedItem?.engine_last_status)
@@ -315,8 +315,8 @@ export default function TradingViewLibraryWorkspace({
                               variant="primary"
                               size="sm"
                               onClick={() =>
-                                importedStrategyId
-                                  ? void openStrategyInStudio(importedStrategyId)
+                                importedScriptId
+                                  ? void openScriptInStudio(importedScriptId)
                                   : void handleImport(item, 'studio')
                               }
                               disabled={isImporting}

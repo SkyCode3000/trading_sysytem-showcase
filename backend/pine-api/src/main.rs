@@ -51,6 +51,7 @@ const BIN_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 enum CliAction {
     Run,
+    MigrateOnly,
     ExitSuccess,
     ExitFailure(i32),
 }
@@ -76,7 +77,9 @@ Usage:
 
 Options:
   -h, --help       Print help and exit
-  -V, --version    Print version and exit"
+  -V, --version    Print version and exit
+      --migrate-only
+                  Run database migrations and exit"
     );
 }
 
@@ -91,7 +94,9 @@ Usage:
 
 Options:
   -h, --help       Print help and exit
-  -V, --version    Print version and exit"
+  -V, --version    Print version and exit
+      --migrate-only
+                  Run database migrations and exit"
     );
 }
 
@@ -108,6 +113,7 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
                 println!("{BIN_NAME} {BIN_VERSION}");
                 return CliAction::ExitSuccess;
             }
+            "--migrate-only" => return CliAction::MigrateOnly,
             other => unexpected.push(other.to_owned()),
         }
     }
@@ -124,11 +130,12 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    match handle_cli_args(std::env::args_os()) {
-        CliAction::Run => {}
+    let action = match handle_cli_args(std::env::args_os()) {
+        CliAction::Run => CliAction::Run,
+        CliAction::MigrateOnly => CliAction::MigrateOnly,
         CliAction::ExitSuccess => return Ok(()),
         CliAction::ExitFailure(code) => std::process::exit(code),
-    }
+    };
 
     windows_console::maybe_hide_console_window();
 
@@ -150,10 +157,16 @@ async fn main() -> anyhow::Result<()> {
         "Pine API starting"
     );
 
+    if matches!(action, CliAction::MigrateOnly) {
+        let _db = db::Database::connect(&config.database).await?;
+        tracing::info!("Database migrations completed; exiting because --migrate-only was requested");
+        return Ok(());
+    }
+
     // Create app state
     let state = AppState::new(&config).await?;
     if !env_flag_enabled("PINE_SKIP_RESUME_COMPILES") {
-        handlers::resume_interrupted_strategy_compiles(state.clone()).await;
+        handlers::resume_interrupted_script_compiles(state.clone()).await;
     }
     if env_flag_enabled("PINE_ENABLE_EMBEDDED_TRADINGVIEW_COLLECTOR")
         && !env_flag_enabled("PINE_SKIP_RESUME_TRADINGVIEW_COLLECTOR")
@@ -239,25 +252,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/bots/:id/fills", get(handlers::list_bot_fills))
         .route("/v1/bots/:id/positions/close", post(handlers::close_bot_position))
         // Saved script CRUD
-        .route("/v1/strategies", get(handlers::list_strategies))
-        .route("/v1/strategies", post(handlers::save_strategy))
-        .route("/v1/strategies/:id", get(handlers::get_strategy))
-        .route("/v1/strategies/:id", axum::routing::delete(handlers::delete_strategy))
         .route("/v1/scripts", get(handlers::list_scripts))
         .route("/v1/scripts", post(handlers::save_script))
         .route("/v1/scripts/:id", get(handlers::get_script))
         .route("/v1/scripts/:id", axum::routing::delete(handlers::delete_script))
         .route(
-            "/v1/strategies/:id/compile",
-            get(handlers::get_strategy_compile_status).post(handlers::queue_strategy_compile),
-        )
-        .route(
             "/v1/scripts/:id/compile",
             get(handlers::get_script_compile_status).post(handlers::queue_script_compile),
-        )
-        .route(
-            "/v1/strategies/:id/artifacts/:artifact_id",
-            get(handlers::download_strategy_artifact),
         )
         .route(
             "/v1/scripts/:id/artifacts/:artifact_id",
@@ -307,11 +308,11 @@ async fn main() -> anyhow::Result<()> {
             post(handlers::recheck_tradingview_imports),
         )
         .route(
-            "/v1/tradingview/imports/:strategy_id/comments",
+            "/v1/tradingview/imports/:script_id/comments",
             get(handlers::list_tradingview_import_comments),
         )
         .route(
-            "/v1/tradingview/imports/:strategy_id/artifacts/:kind",
+            "/v1/tradingview/imports/:script_id/artifacts/:kind",
             get(handlers::download_tradingview_import_artifact),
         )
         .route("/v1/tradingview/preview", get(handlers::tradingview_preview))

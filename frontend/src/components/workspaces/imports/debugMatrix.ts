@@ -1,4 +1,4 @@
-import type { TradingViewImportedStrategy } from '../../../lib/api'
+import type { TradingViewImportedScript } from '../../../lib/api'
 import {
   normalizeDebugCheckStatus,
   normalizeProviderMessage,
@@ -11,13 +11,13 @@ import type {
   PipelineStepTone,
 } from './types'
 
-export const isHealthy = (item: TradingViewImportedStrategy) =>
+export const isHealthy = (item: TradingViewImportedScript) =>
   item.engine_last_status === 'completed' && !item.engine_debug_required
 
-export const isPending = (item: TradingViewImportedStrategy) =>
+export const isPending = (item: TradingViewImportedScript) =>
   !item.engine_last_status || (!item.engine_debug_required && item.engine_last_status !== 'completed')
 
-export const getHealthFilterMatch = (item: TradingViewImportedStrategy, filter: HealthFilter) => {
+export const getHealthFilterMatch = (item: TradingViewImportedScript, filter: HealthFilter) => {
   if (filter === 'all') return true
   if (filter === 'needs-debug') return item.engine_debug_required
   if (filter === 'healthy') return isHealthy(item)
@@ -25,7 +25,7 @@ export const getHealthFilterMatch = (item: TradingViewImportedStrategy, filter: 
 }
 
 export const getDebugFocusMatch = (
-  item: TradingViewImportedStrategy,
+  item: TradingViewImportedScript,
   filter: DebugFocusFilter,
 ) => {
   const matrix = getImportedDebugMatrix(item)
@@ -103,7 +103,7 @@ const buildPipelineStep = (
 })
 
 const extractKernelOutcome = (
-  item: TradingViewImportedStrategy,
+  item: TradingViewImportedScript,
   kernel: 'exact' | 'fast',
 ): string | null => {
   const combined = normalizeProviderMessage(
@@ -115,7 +115,7 @@ const extractKernelOutcome = (
 
 const isKernelReady = (value?: string | null) => /^ready\b/i.test(value?.trim() ?? '')
 
-export const getPipelineSteps = (item: TradingViewImportedStrategy) => {
+export const getPipelineSteps = (item: TradingViewImportedScript) => {
   const status = item.engine_last_status?.trim().toLowerCase() ?? ''
   const stage = item.engine_last_stage?.trim().toLowerCase() ?? ''
   const stageRank = compileStageRank(stage)
@@ -193,7 +193,7 @@ export const getPipelineSteps = (item: TradingViewImportedStrategy) => {
   return { parser, ir, exact, fast }
 }
 
-export const getImportedDebugMatrix = (item: TradingViewImportedStrategy): ImportedDebugMatrix => ({
+export const getImportedDebugMatrix = (item: TradingViewImportedScript): ImportedDebugMatrix => ({
   ...getPipelineSteps(item),
   goldenCpuStatus: normalizeDebugCheckStatus(getGoldenCpuParityStatus(item)),
   cpuGpuExactStatus: normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item)),
@@ -206,7 +206,7 @@ export const isActualDebugGap = (value?: string | null) => {
   return normalized !== 'pass' && normalized !== 'not_run'
 }
 
-export const isReadyForOneToOne = (item: TradingViewImportedStrategy) => {
+export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
   const matrix = getImportedDebugMatrix(item)
   return (
     !item.engine_debug_required &&
@@ -236,7 +236,7 @@ export const getPipelineToneClassName = (tone: PipelineStepTone) => {
   }
 }
 
-export const getRowToneClassName = (item: TradingViewImportedStrategy) => {
+export const getRowToneClassName = (item: TradingViewImportedScript) => {
   const matrix = getImportedDebugMatrix(item)
   if (matrix.parser.tone === 'fail' || matrix.ir.tone === 'fail') {
     return 'border-[hsl(var(--tv-red)/0.28)] bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
@@ -259,7 +259,7 @@ export const getRowToneClassName = (item: TradingViewImportedStrategy) => {
   return 'border-[hsl(var(--tv-green)/0.22)] bg-[linear-gradient(90deg,hsl(var(--tv-green)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
 }
 
-export const getImportedDebugNote = (item: TradingViewImportedStrategy) =>
+export const getImportedDebugNote = (item: TradingViewImportedScript) =>
   normalizeProviderMessage(
     item.engine_last_error ??
       item.engine_last_message ??
@@ -272,29 +272,29 @@ export const getImportedDebugNote = (item: TradingViewImportedStrategy) =>
       'No debug notes yet.',
   )
 
-export const getGoldenCpuParityStatus = (item: TradingViewImportedStrategy) =>
+export const getGoldenCpuParityStatus = (item: TradingViewImportedScript) =>
   item.tv_parity_status
 
-export const getGoldenCpuParityDetail = (item: TradingViewImportedStrategy) =>
+export const getGoldenCpuParityDetail = (item: TradingViewImportedScript) =>
   item.tv_parity_message ?? item.tv_parity_summary ?? item.tv_parity_target ?? null
 
-export const getCpuGpuExactParityStatus = (item: TradingViewImportedStrategy) =>
+export const getCpuGpuExactParityStatus = (item: TradingViewImportedScript) =>
   item.cpu_gpu_exact_parity_status ?? item.cpu_gpu_parity_status
 
-export const getCpuGpuExactParityDetail = (item: TradingViewImportedStrategy) =>
+export const getCpuGpuExactParityDetail = (item: TradingViewImportedScript) =>
   item.cpu_gpu_exact_parity_message ??
   item.cpu_gpu_exact_parity_summary ??
   item.cpu_gpu_parity_message ??
   item.cpu_gpu_parity_summary ??
   null
 
-export const getCpuGpuFastParityStatus = (item: TradingViewImportedStrategy) =>
+export const getCpuGpuFastParityStatus = (item: TradingViewImportedScript) =>
   item.cpu_gpu_fast_parity_status
 
-export const getCpuGpuFastParityDetail = (item: TradingViewImportedStrategy) =>
+export const getCpuGpuFastParityDetail = (item: TradingViewImportedScript) =>
   item.cpu_gpu_fast_parity_message ?? item.cpu_gpu_fast_parity_summary ?? null
 
-const itemSortRank = (item: TradingViewImportedStrategy) => {
+const itemSortRank = (item: TradingViewImportedScript) => {
   const matrix = getImportedDebugMatrix(item)
   if (matrix.parser.tone === 'fail') return 0
   if (matrix.ir.tone === 'fail') return 1
@@ -309,7 +309,7 @@ const itemSortRank = (item: TradingViewImportedStrategy) => {
   return 10
 }
 
-export const compareImports = (left: TradingViewImportedStrategy, right: TradingViewImportedStrategy) => {
+export const compareImports = (left: TradingViewImportedScript, right: TradingViewImportedScript) => {
   const rankDelta = itemSortRank(left) - itemSortRank(right)
   if (rankDelta !== 0) return rankDelta
 

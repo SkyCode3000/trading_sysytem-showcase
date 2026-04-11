@@ -13,14 +13,14 @@ impl AppState {
         // Create data directory if it doesn't exist
         let data_dir = server_data_dir();
         std::fs::create_dir_all(&data_dir).ok();
-        let _db_path = data_dir.join("strategies.db");
+    let _db_path = data_dir.join("scripts.db");
 
         let db = Database::connect(&config.database).await?;
         let pool = db.pool().clone();
-        let strategy_repo = StrategyRepository::new(pool.clone());
-        let strategy_engine_status_repo = StrategyEngineStatusRepository::new(pool.clone());
-        let strategy_source_metadata_repo = StrategySourceMetadataRepository::new(pool.clone());
-        let strategy_source_comment_repo = StrategySourceCommentRepository::new(pool.clone());
+        let script_repo = ScriptRepository::new(pool.clone());
+        let script_engine_status_repo = ScriptEngineStatusRepository::new(pool.clone());
+        let script_source_metadata_repo = ScriptSourceMetadataRepository::new(pool.clone());
+        let script_source_comment_repo = ScriptSourceCommentRepository::new(pool.clone());
         let tradingview_collector_repo = TradingViewCollectorRepository::new(pool.clone());
         let tradingview_ignored_attempt_repo =
             TradingViewIgnoredAttemptRepository::new(pool.clone());
@@ -91,10 +91,10 @@ impl AppState {
                 user_repo,
                 session_repo,
                 db,
-                strategy_repo,
-                strategy_engine_status_repo,
-                strategy_source_metadata_repo,
-                strategy_source_comment_repo,
+                script_repo,
+                script_engine_status_repo,
+                script_source_metadata_repo,
+                script_source_comment_repo,
                 tradingview_collector_repo,
                 tradingview_ignored_attempt_repo,
                 optimizer_grid_preset_repo,
@@ -108,7 +108,7 @@ impl AppState {
                 optimizer_queue,
                 event_tx,
                 notification_service,
-                compile_jobs: StrategyCompileJobs::new(),
+                compile_jobs: ScriptCompileJobs::new(),
                 system_monitor,
                 tradingview_collector: TradingViewCollectorManager::new(),
                 tradingview_collector_service: TradingViewCollectorServiceManager::new(config),

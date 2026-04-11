@@ -20,7 +20,7 @@ import {
 import {
   DEFAULT_AUTO_RECALCULATE_INPUTS,
   DEFAULT_CODE,
-  DEFAULT_LAST_OPENED_STRATEGY_ID,
+  DEFAULT_LAST_OPENED_SCRIPT_ID,
   DEFAULT_SYMBOL,
   DEFAULT_TIMEFRAME,
 } from './appStore.defaults'
@@ -41,7 +41,7 @@ import {
   mergeStyleSettingPatch,
   mergeVisibilitySettingPatch,
   persistStrategySettingsPatch,
-  resolveCurrentStrategyPatch,
+  resolveCurrentScriptPatch,
   resolveInputsSchemaPatch,
   restoreStrategySettingsPatch,
 } from './appStore.strategySettingsState'
@@ -193,19 +193,19 @@ export const useAppStore = create<AppState>((set) => ({
   lastCompileKey: null,
   setLastCompileKey: (lastCompileKey) => set({ lastCompileKey }),
   
-  currentStrategy: null,
-  setCurrentStrategy: (currentStrategy) => {
-    updateUserSettings({ lastOpenedStrategyId: currentStrategy?.id ?? null })
-    set(resolveCurrentStrategyPatch(currentStrategy))
+  currentScript: null,
+  setCurrentScript: (currentScript) => {
+    updateUserSettings({ lastOpenedScriptId: currentScript?.id ?? null })
+    set(resolveCurrentScriptPatch(currentScript))
   },
-  lastOpenedStrategyId: DEFAULT_LAST_OPENED_STRATEGY_ID,
+  lastOpenedScriptId: DEFAULT_LAST_OPENED_SCRIPT_ID,
 
   activeEditorDialog: null,
   openEditorDialog: (activeEditorDialog) => set({ activeEditorDialog }),
   closeEditorDialog: () => set({ activeEditorDialog: null }),
   
-  strategies: [],
-  setStrategies: (strategies) => set({ strategies }),
+  scripts: [],
+  setScripts: (scripts) => set({ scripts }),
 
   chartViewRange: null,
   setChartViewRange: (chartViewRange) => set({ chartViewRange }),
@@ -252,7 +252,7 @@ export const useAppStore = create<AppState>((set) => ({
   applyStrategySettings: () =>
     set((state) => {
       const settingsSnapshot = buildStrategySettingsSnapshot(state)
-      persistStrategySettings(state.currentStrategy?.id ?? null, settingsSnapshot)
+      persistStrategySettings(state.currentScript?.id ?? null, settingsSnapshot)
       return { settingsSnapshot }
     }),
   resetStrategySettings: () =>

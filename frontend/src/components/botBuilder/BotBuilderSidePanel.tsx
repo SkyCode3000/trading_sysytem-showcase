@@ -23,8 +23,8 @@ type BotBuilderSidePanelProps = {
   onOpenSymbolModal: () => void
   setHistoryLimit: (value: number) => void
   setTimeframe: (value: string) => void
-  strategyId: string | null
-  strategyName: string | null
+  scriptId: string | null
+  scriptName: string | null
   symbol: string
   timeframe: string
   timeframeOptions: string[]
@@ -42,8 +42,8 @@ export function BotBuilderSidePanel({
   onOpenSymbolModal,
   setHistoryLimit,
   setTimeframe,
-  strategyId,
-  strategyName,
+  scriptId,
+  scriptName,
   symbol,
   timeframe,
   timeframeOptions,
@@ -119,7 +119,7 @@ export function BotBuilderSidePanel({
           <PanelTitle className="text-sm">Ready to create</PanelTitle>
         </PanelHeader>
         <PanelContent className="space-y-3 px-4 py-4">
-          <SummaryRow label="Strategy" value={strategyName ?? 'Not selected'} />
+          <SummaryRow label="Script" value={scriptName ?? 'Not selected'} />
           <SummaryRow label="Market" value={`${symbol} / ${formatTimeframeLabel(timeframe)}`} />
           <SummaryRow label="Warmup" value={`${formatCount(historyLimit)} bars`} />
           <SummaryRow label="Inputs" value={formatCount(inputCount)} />
@@ -150,7 +150,7 @@ export function BotBuilderSidePanel({
             </Button>
             <Button
               onClick={onCreate}
-              disabled={isCreating || !strategyId || isLoadingSetup || isLoadingInputs}
+              disabled={isCreating || !scriptId || isLoadingSetup || isLoadingInputs}
               variant="primary"
               size="md"
               className="min-w-[144px] whitespace-nowrap"

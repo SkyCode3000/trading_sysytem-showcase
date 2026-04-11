@@ -101,7 +101,7 @@ export const extractBotSeed = (bot: BotResponse): BotBuilderSeed => {
       : undefined
 
   return {
-    strategyId: bot.strategy_id ?? null,
+    scriptId: bot.script_id ?? null,
     symbol: bot.symbol,
     timeframe: bot.timeframe,
     inputs,

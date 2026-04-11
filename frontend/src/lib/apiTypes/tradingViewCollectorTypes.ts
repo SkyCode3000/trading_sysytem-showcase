@@ -1,5 +1,5 @@
 import type { TradingViewIgnoredAttempt } from './tradingViewIgnoredTypes'
-import type { TradingViewImportedStrategy } from './tradingViewImportTypes'
+import type { TradingViewImportedScript } from './tradingViewImportTypes'
 
 export interface TradingViewCollectorConfig {
   include_all_results: boolean
@@ -56,7 +56,7 @@ export interface TradingViewCollectorSnapshot {
 export interface TradingViewCollectorStatusResponse {
   snapshot: TradingViewCollectorSnapshot
   cursor_ms?: number
-  import_updates?: TradingViewImportedStrategy[]
+  import_updates?: TradingViewImportedScript[]
   ignored_updates?: TradingViewIgnoredAttempt[]
 }
 

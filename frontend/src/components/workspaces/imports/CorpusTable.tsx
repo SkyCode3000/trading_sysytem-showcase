@@ -52,10 +52,10 @@ type CorpusTableProps = {
   runSnapshot: TradingViewRunSnapshot | null
   runSymbol: string
   runTimeframe: string
-  onRecheck: (strategyId: string) => void
-  onOpenStrategyInStudio: (strategyId: string) => void
-  onStartTradingViewRun: (strategyId: string) => void
-  onOpenImportArtifact: (strategyId: string, kind: TradingViewImportArtifactKind) => void
+  onRecheck: (scriptId: string) => void
+  onOpenScriptInStudio: (scriptId: string) => void
+  onStartTradingViewRun: (scriptId: string) => void
+  onOpenImportArtifact: (scriptId: string, kind: TradingViewImportArtifactKind) => void
 }
 
 const DEBUG_TABLE_GRID =
@@ -83,7 +83,7 @@ export function CorpusTable({
   runSymbol,
   runTimeframe,
   onRecheck,
-  onOpenStrategyInStudio,
+  onOpenScriptInStudio,
   onStartTradingViewRun,
   onOpenImportArtifact,
 }: CorpusTableProps) {
@@ -149,7 +149,7 @@ export function CorpusTable({
                     runSubmittingId={runSubmittingId}
                     runSnapshot={runSnapshot}
                     onRecheck={onRecheck}
-                    onOpenStrategyInStudio={onOpenStrategyInStudio}
+                    onOpenScriptInStudio={onOpenScriptInStudio}
                     onStartTradingViewRun={onStartTradingViewRun}
                     onOpenImportArtifact={onOpenImportArtifact}
                   />
@@ -173,7 +173,7 @@ function ImportedRow({
   runSubmittingId,
   runSnapshot,
   onRecheck,
-  onOpenStrategyInStudio,
+  onOpenScriptInStudio,
   onStartTradingViewRun,
   onOpenImportArtifact,
 }: {
@@ -183,10 +183,10 @@ function ImportedRow({
   queueingIds: Record<string, boolean>
   runSubmittingId: string | null
   runSnapshot: TradingViewRunSnapshot | null
-  onRecheck: (strategyId: string) => void
-  onOpenStrategyInStudio: (strategyId: string) => void
-  onStartTradingViewRun: (strategyId: string) => void
-  onOpenImportArtifact: (strategyId: string, kind: TradingViewImportArtifactKind) => void
+  onRecheck: (scriptId: string) => void
+  onOpenScriptInStudio: (scriptId: string) => void
+  onStartTradingViewRun: (scriptId: string) => void
+  onOpenImportArtifact: (scriptId: string, kind: TradingViewImportArtifactKind) => void
 }) {
   const item = row.item
   const badge = statusBadge(item)
@@ -194,11 +194,11 @@ function ImportedRow({
   const steps = getPipelineSteps(item)
   const note = getImportedDebugNote(item)
   const tvRunBusy =
-    runSubmittingId === item.strategy_id ||
-    (runSnapshot?.status === 'running' && runSnapshot.strategy_id === item.strategy_id)
-  const screenshotBusy = openingArtifactKey === `${item.strategy_id}:screenshot`
-  const localScreenshotBusy = openingArtifactKey === `${item.strategy_id}:local_screenshot`
-  const reportBusy = openingArtifactKey === `${item.strategy_id}:report`
+    runSubmittingId === item.script_id ||
+    (runSnapshot?.status === 'running' && runSnapshot.script_id === item.script_id)
+  const screenshotBusy = openingArtifactKey === `${item.script_id}:screenshot`
+  const localScreenshotBusy = openingArtifactKey === `${item.script_id}:local_screenshot`
+  const reportBusy = openingArtifactKey === `${item.script_id}:report`
   const rowToneClassName = getRowToneClassName(item)
 
   return (
@@ -218,10 +218,10 @@ function ImportedRow({
 
       <div className="min-w-0">
         <div className="truncate text-sm font-semibold text-foreground">
-          {item.strategy_name || item.remote_name}
+          {item.script_name || item.remote_name}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-          <span>{item.strategy_kind}</span>
+          <span>{item.script_kind}</span>
           <span>{item.author_username ?? 'unknown author'}</span>
           <span>{formatCount(item.likes_count)} likes</span>
           <span>{formatCount(item.comments_count)} comments</span>
@@ -255,7 +255,7 @@ function ImportedRow({
 
       <div className="min-w-0 text-xs text-muted-foreground">
         <div>{formatDateTime(item.metadata_updated_at)}</div>
-        <div className="mt-0.5 truncate">v{item.strategy_version}</div>
+        <div className="mt-0.5 truncate">v{item.script_version}</div>
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -265,7 +265,7 @@ function ImportedRow({
           available={Boolean(item.golden_screenshot_artifact_url)}
           busy={screenshotBusy}
           title="Open persisted TradingView screenshot"
-          onClick={() => onOpenImportArtifact(item.strategy_id, 'screenshot')}
+          onClick={() => onOpenImportArtifact(item.script_id, 'screenshot')}
         />
         <ArtifactButton
           label="Local"
@@ -273,7 +273,7 @@ function ImportedRow({
           available={Boolean(item.local_screenshot_artifact_url)}
           busy={localScreenshotBusy}
           title="Open persisted local screenshot"
-          onClick={() => onOpenImportArtifact(item.strategy_id, 'local_screenshot')}
+          onClick={() => onOpenImportArtifact(item.script_id, 'local_screenshot')}
         />
         <ArtifactButton
           label="JSON"
@@ -281,7 +281,7 @@ function ImportedRow({
           available={Boolean(item.golden_report_artifact_url)}
           busy={reportBusy}
           title="Open persisted TradingView JSON report"
-          onClick={() => onOpenImportArtifact(item.strategy_id, 'report')}
+          onClick={() => onOpenImportArtifact(item.script_id, 'report')}
         />
       </div>
 
@@ -308,26 +308,26 @@ function ImportedRow({
         <Button
           size="sm"
           variant="secondary"
-          disabled={openingId === item.strategy_id}
-          onClick={() => onOpenStrategyInStudio(item.strategy_id)}
+          disabled={openingId === item.script_id}
+          onClick={() => onOpenScriptInStudio(item.script_id)}
         >
-          {openingId === item.strategy_id ? <RefreshCw size={14} className="animate-spin" /> : null}
+          {openingId === item.script_id ? <RefreshCw size={14} className="animate-spin" /> : null}
           Studio
         </Button>
         <Button
           size="sm"
           variant="outline"
-          disabled={Boolean(queueingIds[item.strategy_id])}
-          onClick={() => onRecheck(item.strategy_id)}
+          disabled={Boolean(queueingIds[item.script_id])}
+          onClick={() => onRecheck(item.script_id)}
         >
-          {queueingIds[item.strategy_id] ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          {queueingIds[item.script_id] ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
           Recheck
         </Button>
         <Button
           size="sm"
           variant="primary"
           disabled={tvRunBusy}
-          onClick={() => onStartTradingViewRun(item.strategy_id)}
+          onClick={() => onStartTradingViewRun(item.script_id)}
         >
           {tvRunBusy ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
           TV

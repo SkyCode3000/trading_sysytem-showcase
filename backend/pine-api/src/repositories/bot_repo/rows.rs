@@ -7,7 +7,7 @@ pub(super) fn row_to_bot(row: sqlx::postgres::PgRow) -> Result<BotRecord, sqlx::
     Ok(BotRecord {
         id: row.get("id"),
         owner_id: row.get("owner_id"),
-        strategy_id: row.get("strategy_id"),
+        script_id: row.get("script_id"),
         status: row.get("status"),
         symbol: row.get("symbol"),
         timeframe: row.get("timeframe"),

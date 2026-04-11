@@ -81,11 +81,11 @@ export const tradingViewApi = {
   },
 
   async tradingviewFetchImportArtifact(
-    strategyId: string,
+    scriptId: string,
     kind: TradingViewImportArtifactKind
   ): Promise<{ blob: Blob; fileName: string | null; contentType: string | null }> {
     const res = await collectorClient.get(
-      `/v1/tradingview/imports/${strategyId}/artifacts/${kind}`,
+      `/v1/tradingview/imports/${scriptId}/artifacts/${kind}`,
       { responseType: 'blob' }
     )
     const disposition = typeof res.headers['content-disposition'] === 'string'
@@ -126,7 +126,7 @@ export const tradingViewApi = {
   },
 
   async tradingviewStartRun(request: {
-    strategy_id: string
+    script_id: string
     symbol?: string
     timeframe?: string
     allow_login?: boolean
@@ -181,9 +181,9 @@ export const tradingViewApi = {
     return res.data
   },
 
-  async tradingviewListImportComments(strategyId: string): Promise<TradingViewCommentsResponse> {
+  async tradingviewListImportComments(scriptId: string): Promise<TradingViewCommentsResponse> {
     const res = await client.get<TradingViewCommentsResponse>(
-      `/v1/tradingview/imports/${strategyId}/comments`
+      `/v1/tradingview/imports/${scriptId}/comments`
     )
     return res.data
   },

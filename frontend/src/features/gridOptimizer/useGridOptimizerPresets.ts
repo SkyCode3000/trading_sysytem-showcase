@@ -15,13 +15,13 @@ import {
 } from './presets'
 import type { ParamOverride } from './types'
 
-type StrategyOption = {
+type ScriptOption = {
   id: string
   name: string
 }
 
 export default function useGridOptimizerPresets({
-  selectedStrategy,
+  selectedScript,
   inputSchema,
   paramOverrides,
   replaceParamOverrides,
@@ -47,7 +47,7 @@ export default function useGridOptimizerPresets({
   sortBy,
   setSortBy,
 }: {
-  selectedStrategy: StrategyOption | null
+  selectedScript: ScriptOption | null
   inputSchema: InputSchemaItem[]
   paramOverrides: Record<string, ParamOverride>
   replaceParamOverrides: (next: Record<string, ParamOverride>) => void
@@ -88,7 +88,7 @@ export default function useGridOptimizerPresets({
   )
 
   const loadPresets = useCallback(async () => {
-    if (!selectedStrategy) {
+    if (!selectedScript) {
       setPresets([])
       setSelectedPresetId(null)
       setPresetName('')
@@ -98,7 +98,7 @@ export default function useGridOptimizerPresets({
     setIsLoadingPresets(true)
     setPresetError(null)
     try {
-      const response = await api.optimizerListPresets(selectedStrategy.id)
+      const response = await api.optimizerListPresets(selectedScript.id)
       setPresets(response.presets)
       setSelectedPresetId(null)
       setPresetName(buildNextPresetName(response.presets))
@@ -110,7 +110,7 @@ export default function useGridOptimizerPresets({
     } finally {
       setIsLoadingPresets(false)
     }
-  }, [selectedStrategy])
+  }, [selectedScript])
 
   useEffect(() => {
     void loadPresets()
@@ -166,8 +166,8 @@ export default function useGridOptimizerPresets({
 
   const handleSavePreset = useCallback(
     async (mode: 'update' | 'create') => {
-      if (!selectedStrategy) {
-        setPresetError('Select a strategy before saving a grid')
+      if (!selectedScript) {
+        setPresetError('Select a script before saving a grid')
         return
       }
       if (inputSchema.length === 0) {
@@ -202,7 +202,7 @@ export default function useGridOptimizerPresets({
           mode === 'update' && selectedPresetId
             ? await api.optimizerUpdatePreset(selectedPresetId, payload)
             : await api.optimizerCreatePreset({
-                strategy_id: selectedStrategy.id,
+                script_id: selectedScript.id,
                 ...payload,
               })
 
@@ -230,7 +230,7 @@ export default function useGridOptimizerPresets({
       scheduleLookbackAmount,
       scheduleLookbackUnit,
       selectedPresetId,
-      selectedStrategy,
+      selectedScript,
       selectedSymbols,
       selectedTimeframes,
       sortBy,

@@ -9,15 +9,15 @@ export type SettingsDraft = {
     telegram_chat_id: string
   }
   groups: {
-    strategy_compile_enabled: boolean
+    script_compile_enabled: boolean
     optimizer_enabled: boolean
     bot_status_enabled: boolean
   }
   events: {
-    strategy_compile_queued_enabled: boolean
-    strategy_compile_started_enabled: boolean
-    strategy_compile_completed_enabled: boolean
-    strategy_compile_failed_enabled: boolean
+    script_compile_queued_enabled: boolean
+    script_compile_started_enabled: boolean
+    script_compile_completed_enabled: boolean
+    script_compile_failed_enabled: boolean
     optimizer_queued_enabled: boolean
     optimizer_started_enabled: boolean
     optimizer_canceling_enabled: boolean

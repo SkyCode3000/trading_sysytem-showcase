@@ -9,29 +9,29 @@ export const TABS: { id: TabId; label: string; icon: typeof Bell }[] = [
 
 export const GROUP_DEFINITIONS: GroupDefinition[] = [
   {
-    id: 'strategy_compile',
+    id: 'script_compile',
     title: 'Script compile',
     description: 'Saved script compilation and artifact readiness',
     icon: Code2,
-    groupKey: 'strategy_compile_enabled',
+    groupKey: 'script_compile_enabled',
     events: [
       {
-        key: 'strategy_compile_queued_enabled',
+        key: 'script_compile_queued_enabled',
         label: 'Queued',
         description: 'When a saved script is placed into the compile queue',
       },
       {
-        key: 'strategy_compile_started_enabled',
+        key: 'script_compile_started_enabled',
         label: 'Started',
         description: 'When background compilation actually begins',
       },
       {
-        key: 'strategy_compile_completed_enabled',
+        key: 'script_compile_completed_enabled',
         label: 'Completed',
         description: 'When IR and GPU artifacts finish successfully',
       },
       {
-        key: 'strategy_compile_failed_enabled',
+        key: 'script_compile_failed_enabled',
         label: 'Failed',
         description: 'When compile or artifact export ends with an error',
       },
@@ -109,16 +109,16 @@ export const defaultDraft = (settings: NotificationSettingsResponse | null): Set
     telegram_chat_id: settings?.channels.telegram_chat_id ?? '',
   },
   groups: {
-    strategy_compile_enabled: settings?.groups.strategy_compile_enabled ?? true,
+    script_compile_enabled: settings?.groups.script_compile_enabled ?? true,
     optimizer_enabled: settings?.groups.optimizer_enabled ?? true,
     bot_status_enabled: settings?.groups.bot_status_enabled ?? true,
   },
   events: {
-    strategy_compile_queued_enabled: settings?.events.strategy_compile_queued_enabled ?? false,
-    strategy_compile_started_enabled: settings?.events.strategy_compile_started_enabled ?? false,
-    strategy_compile_completed_enabled:
-      settings?.events.strategy_compile_completed_enabled ?? true,
-    strategy_compile_failed_enabled: settings?.events.strategy_compile_failed_enabled ?? true,
+    script_compile_queued_enabled: settings?.events.script_compile_queued_enabled ?? false,
+    script_compile_started_enabled: settings?.events.script_compile_started_enabled ?? false,
+    script_compile_completed_enabled:
+      settings?.events.script_compile_completed_enabled ?? true,
+    script_compile_failed_enabled: settings?.events.script_compile_failed_enabled ?? true,
     optimizer_queued_enabled: settings?.events.optimizer_queued_enabled ?? true,
     optimizer_started_enabled: settings?.events.optimizer_started_enabled ?? true,
     optimizer_canceling_enabled: settings?.events.optimizer_canceling_enabled ?? true,

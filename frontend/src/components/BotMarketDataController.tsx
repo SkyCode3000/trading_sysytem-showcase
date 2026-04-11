@@ -144,10 +144,10 @@ export default function BotMarketDataController() {
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
 
-        if (!bot.strategy_id) {
+        if (!bot.script_id) {
           return
         }
-        const strategy = await api.getScript(bot.strategy_id)
+        const strategy = await api.getScript(bot.script_id)
         if (stoppedRef.current) return
         const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
         setScriptMetadata(compileRes.script_metadata ?? null)

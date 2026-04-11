@@ -1,5 +1,5 @@
 export type BotBuilderSeed = {
-  strategyId?: string | null
+  scriptId?: string | null
   symbol?: string
   timeframe?: string
   inputs?: Record<string, unknown>

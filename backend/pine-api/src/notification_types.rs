@@ -24,13 +24,13 @@ pub struct NotificationPreferences {
     pub in_app_enabled: bool,
     pub telegram_enabled: bool,
     pub telegram_chat_id: Option<String>,
-    pub strategy_compile_enabled: bool,
+    pub script_compile_enabled: bool,
     pub optimizer_enabled: bool,
     pub bot_status_enabled: bool,
-    pub strategy_compile_queued_enabled: bool,
-    pub strategy_compile_started_enabled: bool,
-    pub strategy_compile_completed_enabled: bool,
-    pub strategy_compile_failed_enabled: bool,
+    pub script_compile_queued_enabled: bool,
+    pub script_compile_started_enabled: bool,
+    pub script_compile_completed_enabled: bool,
+    pub script_compile_failed_enabled: bool,
     pub optimizer_queued_enabled: bool,
     pub optimizer_started_enabled: bool,
     pub optimizer_canceling_enabled: bool,
@@ -48,13 +48,13 @@ impl Default for NotificationPreferences {
             in_app_enabled: true,
             telegram_enabled: false,
             telegram_chat_id: None,
-            strategy_compile_enabled: true,
+            script_compile_enabled: true,
             optimizer_enabled: true,
             bot_status_enabled: true,
-            strategy_compile_queued_enabled: false,
-            strategy_compile_started_enabled: false,
-            strategy_compile_completed_enabled: true,
-            strategy_compile_failed_enabled: true,
+            script_compile_queued_enabled: false,
+            script_compile_started_enabled: false,
+            script_compile_completed_enabled: true,
+            script_compile_failed_enabled: true,
             optimizer_queued_enabled: true,
             optimizer_started_enabled: true,
             optimizer_canceling_enabled: true,
@@ -79,17 +79,17 @@ pub struct NotificationChannelSettingsResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationGroupSettingsResponse {
-    pub strategy_compile_enabled: bool,
+    pub script_compile_enabled: bool,
     pub optimizer_enabled: bool,
     pub bot_status_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationEventSettingsResponse {
-    pub strategy_compile_queued_enabled: bool,
-    pub strategy_compile_started_enabled: bool,
-    pub strategy_compile_completed_enabled: bool,
-    pub strategy_compile_failed_enabled: bool,
+    pub script_compile_queued_enabled: bool,
+    pub script_compile_started_enabled: bool,
+    pub script_compile_completed_enabled: bool,
+    pub script_compile_failed_enabled: bool,
     pub optimizer_queued_enabled: bool,
     pub optimizer_started_enabled: bool,
     pub optimizer_canceling_enabled: bool,
@@ -123,15 +123,15 @@ impl NotificationSettingsResponse {
                 telegram_source: telegram_source.into(),
             },
             groups: NotificationGroupSettingsResponse {
-                strategy_compile_enabled: preferences.strategy_compile_enabled,
+                script_compile_enabled: preferences.script_compile_enabled,
                 optimizer_enabled: preferences.optimizer_enabled,
                 bot_status_enabled: preferences.bot_status_enabled,
             },
             events: NotificationEventSettingsResponse {
-                strategy_compile_queued_enabled: preferences.strategy_compile_queued_enabled,
-                strategy_compile_started_enabled: preferences.strategy_compile_started_enabled,
-                strategy_compile_completed_enabled: preferences.strategy_compile_completed_enabled,
-                strategy_compile_failed_enabled: preferences.strategy_compile_failed_enabled,
+                script_compile_queued_enabled: preferences.script_compile_queued_enabled,
+                script_compile_started_enabled: preferences.script_compile_started_enabled,
+                script_compile_completed_enabled: preferences.script_compile_completed_enabled,
+                script_compile_failed_enabled: preferences.script_compile_failed_enabled,
                 optimizer_queued_enabled: preferences.optimizer_queued_enabled,
                 optimizer_started_enabled: preferences.optimizer_started_enabled,
                 optimizer_canceling_enabled: preferences.optimizer_canceling_enabled,
@@ -187,15 +187,15 @@ pub fn parse_notification_preferences(settings: &Value) -> NotificationPreferenc
     let channels = nested_object(notifications, "channels");
     let groups = nested_object(notifications, "groups");
     let events = nested_object(notifications, "events");
-    let strategy_compile_events = nested_object(events, "strategy_compile");
+    let script_compile_events = nested_object(events, "script_compile");
     let optimizer_events = nested_object(events, "optimizer");
     let bot_events = nested_object(events, "bot_status");
 
     let defaults = NotificationPreferences::default();
 
-    let strategy_compile_enabled = bool_value(groups, "strategy_compile_enabled")
-        .or_else(|| bool_value(events, "strategy_compile"))
-        .unwrap_or(defaults.strategy_compile_enabled);
+    let script_compile_enabled = bool_value(groups, "script_compile_enabled")
+        .or_else(|| bool_value(events, "script_compile"))
+        .unwrap_or(defaults.script_compile_enabled);
     let optimizer_enabled = bool_value(groups, "optimizer_enabled")
         .or_else(|| bool_value(events, "optimizer"))
         .unwrap_or(defaults.optimizer_enabled);
@@ -215,28 +215,28 @@ pub fn parse_notification_preferences(settings: &Value) -> NotificationPreferenc
                 .and_then(|value| value.get("telegram_chat_id"))
                 .or_else(|| notifications.and_then(|value| value.get("telegram_chat_id"))),
         ),
-        strategy_compile_enabled,
+        script_compile_enabled,
         optimizer_enabled,
         bot_status_enabled,
-        strategy_compile_queued_enabled: event_enabled(
-            bool_value(strategy_compile_events, "queued"),
-            strategy_compile_enabled,
-            defaults.strategy_compile_queued_enabled,
+        script_compile_queued_enabled: event_enabled(
+            bool_value(script_compile_events, "queued"),
+            script_compile_enabled,
+            defaults.script_compile_queued_enabled,
         ),
-        strategy_compile_started_enabled: event_enabled(
-            bool_value(strategy_compile_events, "started"),
-            strategy_compile_enabled,
-            defaults.strategy_compile_started_enabled,
+        script_compile_started_enabled: event_enabled(
+            bool_value(script_compile_events, "started"),
+            script_compile_enabled,
+            defaults.script_compile_started_enabled,
         ),
-        strategy_compile_completed_enabled: event_enabled(
-            bool_value(strategy_compile_events, "completed"),
-            strategy_compile_enabled,
-            defaults.strategy_compile_completed_enabled,
+        script_compile_completed_enabled: event_enabled(
+            bool_value(script_compile_events, "completed"),
+            script_compile_enabled,
+            defaults.script_compile_completed_enabled,
         ),
-        strategy_compile_failed_enabled: event_enabled(
-            bool_value(strategy_compile_events, "failed"),
-            strategy_compile_enabled,
-            defaults.strategy_compile_failed_enabled,
+        script_compile_failed_enabled: event_enabled(
+            bool_value(script_compile_events, "failed"),
+            script_compile_enabled,
+            defaults.script_compile_failed_enabled,
         ),
         optimizer_queued_enabled: event_enabled(
             bool_value(optimizer_events, "queued"),
@@ -300,16 +300,16 @@ pub fn merge_notification_preferences(
                 "telegram_chat_id": preferences.telegram_chat_id,
             },
             "groups": {
-                "strategy_compile_enabled": preferences.strategy_compile_enabled,
+                "script_compile_enabled": preferences.script_compile_enabled,
                 "optimizer_enabled": preferences.optimizer_enabled,
                 "bot_status_enabled": preferences.bot_status_enabled,
             },
             "events": {
-                "strategy_compile": {
-                    "queued": preferences.strategy_compile_queued_enabled,
-                    "started": preferences.strategy_compile_started_enabled,
-                    "completed": preferences.strategy_compile_completed_enabled,
-                    "failed": preferences.strategy_compile_failed_enabled,
+                "script_compile": {
+                    "queued": preferences.script_compile_queued_enabled,
+                    "started": preferences.script_compile_started_enabled,
+                    "completed": preferences.script_compile_completed_enabled,
+                    "failed": preferences.script_compile_failed_enabled,
                 },
                 "optimizer": {
                     "queued": preferences.optimizer_queued_enabled,

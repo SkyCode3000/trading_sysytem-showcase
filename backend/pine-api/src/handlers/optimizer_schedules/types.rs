@@ -19,7 +19,7 @@ pub enum OptimizerScheduleCadence {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateOptimizerScheduleRequest {
-    pub strategy_id: String,
+    pub script_id: String,
     pub name: String,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -30,7 +30,7 @@ pub struct CreateOptimizerScheduleRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateOptimizerScheduleRequest {
-    pub strategy_id: String,
+    pub script_id: String,
     pub name: String,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -42,7 +42,7 @@ pub struct UpdateOptimizerScheduleRequest {
 #[derive(Debug, Serialize)]
 pub struct OptimizerScheduleResponse {
     pub id: String,
-    pub strategy_id: String,
+    pub script_id: String,
     pub name: String,
     pub enabled: bool,
     pub timezone: String,

@@ -18,12 +18,12 @@ export function useTradingViewRunControls({
   const [runStopping, setRunStopping] = useState(false)
 
   const handleStartTradingViewRun = useCallback(
-    async (strategyId: string) => {
-      setRunSubmittingId(strategyId)
+    async (scriptId: string) => {
+      setRunSubmittingId(scriptId)
       setWorkspaceError(null)
       try {
         const response = await api.tradingviewStartRun({
-          strategy_id: strategyId,
+          script_id: scriptId,
           symbol: runSymbol.trim() || 'BINANCE:SOLUSDT',
           timeframe: runTimeframe.trim() || '1m',
           require_auth: true,
@@ -34,7 +34,7 @@ export function useTradingViewRunControls({
           error instanceof Error ? error.message : 'Failed to start original TradingView run.',
         )
       } finally {
-        setRunSubmittingId((current) => (current === strategyId ? null : current))
+        setRunSubmittingId((current) => (current === scriptId ? null : current))
       }
     },
     [runSymbol, runTimeframe, setRunSnapshot, setWorkspaceError],

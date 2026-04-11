@@ -77,7 +77,7 @@ export default function NotificationsPanel({
         telegram_chat_id: draft.channels.telegram_chat_id.trim() || null,
       },
       groups: {
-        strategy_compile_enabled: draft.groups.strategy_compile_enabled,
+        script_compile_enabled: draft.groups.script_compile_enabled,
         optimizer_enabled: draft.groups.optimizer_enabled,
         bot_status_enabled: draft.groups.bot_status_enabled,
       },

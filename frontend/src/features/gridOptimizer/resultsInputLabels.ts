@@ -147,9 +147,9 @@ export const buildOptimizerParamColumns = (
   inputSchema: InputSchemaItem[],
   request?: GridOptimizeRequest | null,
   results: GridResult[] = [],
-  strategyCode?: string | null,
+  scriptCode?: string | null,
 ) => {
-  const inferredTitles = inferOptimizerInputTitlesFromCode(strategyCode)
+  const inferredTitles = inferOptimizerInputTitlesFromCode(scriptCode)
   const requestedIds = Object.keys(request?.param_overrides ?? {})
   const fallbackIds =
     requestedIds.length > 0

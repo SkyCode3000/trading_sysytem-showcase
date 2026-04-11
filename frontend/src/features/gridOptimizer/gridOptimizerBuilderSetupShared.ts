@@ -15,7 +15,7 @@ export type SpinEditRenderer = (
   options?: SpinEditOptions,
 ) => ReactNode
 
-export type StrategyOption = { id: string; name: string }
+export type ScriptOption = { id: string; name: string }
 
 export const builderFieldLabelClass =
   'block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground'

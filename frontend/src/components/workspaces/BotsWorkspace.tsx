@@ -32,7 +32,7 @@ export default function BotsWorkspace() {
   useEffect(() => {
     if (!draft) return
     setBuilderSeed({
-      strategyId: draft.strategyId,
+      scriptId: draft.scriptId,
       symbol: draft.symbol,
       timeframe: draft.timeframe,
       inputs: draft.inputs,

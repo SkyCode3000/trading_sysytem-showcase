@@ -14,7 +14,7 @@ import type { BotDetailsTab } from './botDetailsTypes'
 
 type BotDetailsHeaderProps = {
   bot: BotResponse
-  strategyName: string
+  scriptName: string
   activeTab: BotDetailsTab
   canManagePosition: boolean
   canStart: boolean
@@ -36,7 +36,7 @@ const tabs: Array<{ id: BotDetailsTab; label: string; icon: ReactNode }> = [
 
 export default function BotDetailsHeader({
   bot,
-  strategyName,
+  scriptName,
   activeTab,
   canManagePosition,
   canStart,
@@ -68,7 +68,7 @@ export default function BotDetailsHeader({
             </span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <span>{strategyName}</span>
+            <span>{scriptName}</span>
             <span className="inline-flex items-center gap-2">
               <span className={cn('h-2 w-2 rounded-full', statusDotClass(bot.status))} />
               Updated {formatTime(stats?.last_update ?? bot.updated_at)}

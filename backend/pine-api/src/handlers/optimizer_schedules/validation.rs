@@ -92,25 +92,25 @@ pub(super) fn validate_cadence(
     Ok(())
 }
 
-pub(super) async fn ensure_visible_strategy(
+pub(super) async fn ensure_visible_script(
     state: &AppState,
     auth: &AuthUser,
-    strategy_id: Uuid,
+    script_id: Uuid,
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
-    let strategy = state
-        .strategy_repo()
-        .get(strategy_id)
+    let script = state
+        .script_repo()
+        .get(script_id)
         .await
         .map_err(|e| error_response(crate::error::ApiError::internal(e.to_string())))?;
 
-    match strategy {
-        Some(strategy) if strategy.strategy.is_public || strategy.strategy.owner_id == auth.id => {
+    match script {
+        Some(script) if script.script.is_public || script.script.owner_id == auth.id => {
             Ok(())
         }
         _ => Err(error_response_with_code(
             StatusCode::NOT_FOUND,
             ErrorCode::ApiInvalidRequest,
-            format!("Strategy {strategy_id} not found"),
+            format!("Script {script_id} not found"),
             ErrorMetadata::default(),
         )),
     }

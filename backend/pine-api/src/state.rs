@@ -22,7 +22,7 @@ use crate::auth::AuthService;
 use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
 use crate::collector_service::TradingViewCollectorServiceManager;
-use crate::compile_jobs::StrategyCompileJobs;
+use crate::compile_jobs::ScriptCompileJobs;
 use crate::compiler_cache::compile_cached;
 use crate::config::{
     AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
@@ -43,10 +43,10 @@ use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetReposito
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
 use crate::repositories::session_repo::SessionRepository;
-use crate::repositories::strategy_engine_status_repo::StrategyEngineStatusRepository;
-use crate::repositories::strategy_repo::StrategyRepository;
-use crate::repositories::strategy_source_comment_repo::StrategySourceCommentRepository;
-use crate::repositories::strategy_source_metadata_repo::StrategySourceMetadataRepository;
+use crate::repositories::script_engine_status_repo::ScriptEngineStatusRepository;
+use crate::repositories::script_repo::ScriptRepository;
+use crate::repositories::script_source_comment_repo::ScriptSourceCommentRepository;
+use crate::repositories::script_source_metadata_repo::ScriptSourceMetadataRepository;
 use crate::repositories::tradingview_collector_repo::TradingViewCollectorRepository;
 use crate::repositories::tradingview_ignored_attempt_repo::TradingViewIgnoredAttemptRepository;
 use crate::repositories::user_repo::UserRepository;
@@ -195,14 +195,14 @@ struct AppStateInner {
     session_repo: SessionRepository,
     /// Database
     db: Database,
-    /// Strategy repository
-    strategy_repo: StrategyRepository,
+    /// Script repository
+    script_repo: ScriptRepository,
     /// Generic engine diagnostics and latest compile pipeline state
-    strategy_engine_status_repo: StrategyEngineStatusRepository,
-    /// External source metadata for imported strategies
-    strategy_source_metadata_repo: StrategySourceMetadataRepository,
-    /// Imported comments for external strategy sources
-    strategy_source_comment_repo: StrategySourceCommentRepository,
+    script_engine_status_repo: ScriptEngineStatusRepository,
+    /// External source metadata for imported scripts
+    script_source_metadata_repo: ScriptSourceMetadataRepository,
+    /// Imported comments for external script sources
+    script_source_comment_repo: ScriptSourceCommentRepository,
     /// Persistent TradingView collector snapshot storage
     tradingview_collector_repo: TradingViewCollectorRepository,
     /// Persistent list of provider-side ignored scripts encountered during collection
@@ -229,8 +229,8 @@ struct AppStateInner {
     event_tx: broadcast::Sender<AppEvent>,
     /// Notification generation and delivery service
     notification_service: NotificationService,
-    /// Strategy compile job state
-    compile_jobs: StrategyCompileJobs,
+    /// Script compile job state
+    compile_jobs: ScriptCompileJobs,
     /// Live system monitor sampler and broadcaster
     system_monitor: SystemMonitorService,
     /// TradingView background collector runtime state

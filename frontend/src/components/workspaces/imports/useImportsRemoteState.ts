@@ -3,7 +3,7 @@ import {
   api,
   type TradingViewCollectorSnapshot,
   type TradingViewIgnoredAttempt,
-  type TradingViewImportedStrategy,
+  type TradingViewImportedScript,
   type TradingViewRunSnapshot,
 } from '../../../lib/api'
 import {
@@ -46,7 +46,7 @@ export function useImportsRemoteState({
   runSymbol,
   runTimeframe,
 }: UseImportsRemoteStateArgs) {
-  const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
+  const [imports, setImports] = useState<TradingViewImportedScript[]>([])
   const [importsCursorMs, setImportsCursorMs] = useState<number | null>(null)
   const [importsUpdatesSupported, setImportsUpdatesSupported] = useState(true)
   const [ignoredAttempts, setIgnoredAttempts] = useState<TradingViewIgnoredAttempt[]>([])
@@ -71,7 +71,7 @@ export function useImportsRemoteState({
     ensureCollectorServiceOnline,
   } = useCollectorServiceState()
 
-  const applyImportsResponse = useCallback((items: TradingViewImportedStrategy[], cursorMs?: number) => {
+  const applyImportsResponse = useCallback((items: TradingViewImportedScript[], cursorMs?: number) => {
     setImports(items)
     const nextCursorMs = normalizeImportsCursorMs(cursorMs)
     setImportsCursorMs(nextCursorMs)

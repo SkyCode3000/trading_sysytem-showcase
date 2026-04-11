@@ -1,5 +1,4 @@
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
-const LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY = 'pine_terminal_last_opened_strategy_v1'
 
 export type WorkspaceTab = 'editor' | 'optimizer' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
@@ -35,7 +34,7 @@ export type UserSettings = {
   symbol?: string
   timeframe?: string
   autoRecalculateInputs?: boolean
-  lastOpenedStrategyId?: string | null
+  lastOpenedScriptId?: string | null
   appUi?: {
     activeWorkspace?: WorkspaceTab
     auxPanel?: AuxPanel
@@ -56,7 +55,7 @@ export type UserSettings = {
     metricsTab?: StrategyReportMetricsTab
   }
   optimizerWorkspace?: {
-    lastOpenedStrategyId?: string | null
+    lastOpenedScriptId?: string | null
   }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
@@ -70,7 +69,7 @@ export type UserSettings = {
   }
   botsWorkspace?: {
     selectedBotId?: string | null
-    lastOpenedStrategyId?: string | null
+    lastOpenedScriptId?: string | null
     view?: BotsWorkspaceView
   }
 }
@@ -186,7 +185,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
 
   const optimizerWorkspace = isPlainObject(value.optimizerWorkspace)
     ? {
-        lastOpenedStrategyId: asNullableString(value.optimizerWorkspace.lastOpenedStrategyId),
+        lastOpenedScriptId: asNullableString(value.optimizerWorkspace.lastOpenedScriptId),
       }
     : undefined
 
@@ -206,7 +205,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
           value.botsWorkspace.selectedBotId === null
             ? null
             : asTrimmedString(value.botsWorkspace.selectedBotId),
-        lastOpenedStrategyId: asNullableString(value.botsWorkspace.lastOpenedStrategyId),
+        lastOpenedScriptId: asNullableString(value.botsWorkspace.lastOpenedScriptId),
         view: asBotsWorkspaceView(value.botsWorkspace.view),
       }
     : undefined
@@ -215,7 +214,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     symbol: asTrimmedString(value.symbol),
     timeframe: asTrimmedString(value.timeframe),
     autoRecalculateInputs: asBoolean(value.autoRecalculateInputs),
-    lastOpenedStrategyId: asNullableString(value.lastOpenedStrategyId),
+    lastOpenedScriptId: asNullableString(value.lastOpenedScriptId),
     appUi,
     editorWorkspace,
     strategyReport,
@@ -254,17 +253,7 @@ export const readUserSettings = (): UserSettings => {
   if (typeof window === 'undefined') return {}
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
-    const parsed = raw ? sanitizeUserSettings(JSON.parse(raw)) : {}
-    if (parsed.lastOpenedStrategyId !== undefined) {
-      return parsed
-    }
-    const legacyLastOpenedStrategyId = asNullableString(
-      window.localStorage.getItem(LEGACY_LAST_OPENED_STRATEGY_STORAGE_KEY)
-    )
-    return {
-      ...parsed,
-      lastOpenedStrategyId: legacyLastOpenedStrategyId,
-    }
+    return raw ? sanitizeUserSettings(JSON.parse(raw)) : {}
   } catch {
     return {}
   }

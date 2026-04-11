@@ -17,7 +17,7 @@ import {
 type GridOptimizerBuilderHostProps = {
   embedded?: boolean
   contentView: GridOptimizerContentView
-  strategies: Array<{ id: string; name: string }>
+  scripts: Array<{ id: string; name: string }>
   selection: ReturnType<typeof useGridOptimizerSelectionMenus>
   controller: ReturnType<typeof useGridOptimizerController>
   presets: ReturnType<typeof useGridOptimizerPresets>
@@ -33,7 +33,7 @@ type GridOptimizerBuilderHostProps = {
 export default function GridOptimizerBuilderHost({
   embedded,
   contentView,
-  strategies,
+  scripts,
   selection,
   controller,
   presets,
@@ -51,10 +51,10 @@ export default function GridOptimizerBuilderHost({
       onClose={onClose}
       presentation={embedded ? 'panel' : 'modal'}
       showCloseButton
-      strategies={strategies}
-      selectedStrategyId={selection.selectedStrategyId}
-      selectedStrategy={selection.selectedStrategy}
-      setSelectedStrategyId={selection.setSelectedStrategyId}
+      scripts={scripts}
+      selectedScriptId={selection.selectedScriptId}
+      selectedScript={selection.selectedScript}
+      setSelectedScriptId={selection.setSelectedScriptId}
       scopeSummaryRows={scopeSummaryRows}
       optimizerSpaceEstimate={controller.optimizerSpaceEstimate}
       optimizerSpaceTopContributors={optimizerSpaceTopContributors}

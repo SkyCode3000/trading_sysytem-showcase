@@ -6,44 +6,24 @@ use std::time::Duration;
 use anyhow::{anyhow, Context};
 use chrono::Utc;
 use reqwest::Client;
-use serde::{Deserialize, Serialize};
-use sysinfo::{Pid, Signal, System};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 
 use crate::config::AppConfig;
 use crate::paths::{repo_root_dir, tradingview_collector_service_state_path};
 
+mod binary;
+mod process;
+mod types;
+
+use binary::resolve_collector_binary_path;
+use process::{apply_no_window, is_pid_running, kill_pid, loopback_host};
+pub use types::TradingViewCollectorServiceSnapshot;
+use types::{ManagedCollectorProcess, PersistedCollectorProcess};
+
 const DEFAULT_COLLECTOR_PORT: u16 = 509;
 const HEALTHCHECK_TIMEOUT_MS: u64 = 2_500;
 const STARTUP_WAIT_MS: u64 = 10_000;
-
-#[derive(Debug)]
-struct ManagedCollectorProcess {
-    child: Child,
-    pid: u32,
-    started_at: i64,
-    executable_path: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct PersistedCollectorProcess {
-    pid: u32,
-    started_at: i64,
-    executable_path: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct TradingViewCollectorServiceSnapshot {
-    pub state: String,
-    pub reachable: bool,
-    pub launched_by_app: bool,
-    pub pid: Option<u32>,
-    pub started_at: Option<i64>,
-    pub service_url: String,
-    pub executable_path: Option<String>,
-    pub last_error: Option<String>,
-}
 
 #[derive(Debug)]
 pub struct TradingViewCollectorServiceManager {
@@ -302,79 +282,3 @@ impl TradingViewCollectorServiceManager {
             .ok_or_else(|| anyhow!("pine-tv-collector binary was not found after build"))
     }
 }
-
-fn resolve_collector_binary_path() -> Option<PathBuf> {
-    if let Ok(path) = std::env::var("PINE_TV_COLLECTOR_BIN") {
-        let candidate = PathBuf::from(path);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    let executable_name = if cfg!(windows) {
-        "pine-tv-collector.exe"
-    } else {
-        "pine-tv-collector"
-    };
-
-    let mut candidates = Vec::new();
-
-    if let Ok(current_exe) = std::env::current_exe() {
-        if let Some(parent) = current_exe.parent() {
-            candidates.push(parent.join(executable_name));
-        }
-    }
-
-    if let Some(repo_root) = repo_root_dir() {
-        candidates.push(
-            repo_root
-                .join("backend")
-                .join("target")
-                .join("debug")
-                .join(executable_name),
-        );
-        candidates.push(
-            repo_root
-                .join("backend")
-                .join("target")
-                .join("release")
-                .join(executable_name),
-        );
-    }
-
-    candidates.into_iter().find(|candidate| candidate.is_file())
-}
-
-fn loopback_host(value: &str) -> String {
-    match value.trim() {
-        "" | "0.0.0.0" | "::" | "[::]" => "127.0.0.1".to_string(),
-        other => other.to_string(),
-    }
-}
-
-fn is_pid_running(pid: u32) -> bool {
-    let system = System::new_all();
-    system.process(Pid::from_u32(pid)).is_some()
-}
-
-fn kill_pid(pid: u32) -> anyhow::Result<()> {
-    let system = System::new_all();
-    let process = system
-        .process(Pid::from_u32(pid))
-        .ok_or_else(|| anyhow!("Collector process {} is no longer running", pid))?;
-
-    if process.kill_with(Signal::Kill).unwrap_or(false) || process.kill() {
-        return Ok(());
-    }
-
-    Err(anyhow!("OS refused to terminate collector process {}", pid))
-}
-
-#[cfg(windows)]
-fn apply_no_window(command: &mut Command) {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn apply_no_window(_command: &mut Command) {}

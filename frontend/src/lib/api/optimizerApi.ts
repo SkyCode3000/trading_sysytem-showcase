@@ -28,15 +28,15 @@ export const optimizerApi = {
     return res.data
   },
 
-  async optimizerListPresets(strategyId: string): Promise<OptimizerGridPresetListResponse> {
+  async optimizerListPresets(scriptId: string): Promise<OptimizerGridPresetListResponse> {
     const res = await client.get<OptimizerGridPresetListResponse>(
-      `/v1/optimizer/presets?strategy_id=${encodeURIComponent(strategyId)}`
+      `/v1/optimizer/presets?script_id=${encodeURIComponent(scriptId)}`
     )
     return res.data
   },
 
   async optimizerCreatePreset(request: {
-    strategy_id: string
+    script_id: string
     name: string
     param_overrides: Record<string, OptimizerGridPresetParamOverride>
     scope: OptimizerGridPresetScope

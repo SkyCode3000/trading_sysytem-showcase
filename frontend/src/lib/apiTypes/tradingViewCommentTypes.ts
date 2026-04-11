@@ -1,5 +1,5 @@
 export interface TradingViewStoredComment {
-  strategy_id: string
+  script_id: string
   provider: string
   comment_id: number
   parent_comment_id?: number | null
@@ -21,7 +21,7 @@ export interface TradingViewStoredComment {
 }
 
 export interface TradingViewCommentsResponse {
-  strategy_id: string
+  script_id: string
   total_comments: number
   items: TradingViewStoredComment[]
 }

@@ -7,7 +7,7 @@ use uuid::Uuid;
 pub struct OptimizerScheduleRecord {
     pub id: Uuid,
     pub user_id: Uuid,
-    pub strategy_id: Uuid,
+    pub script_id: Uuid,
     pub name: String,
     pub enabled: bool,
     pub timezone: String,
@@ -35,7 +35,7 @@ impl OptimizerScheduleRepository {
     ) -> Result<Vec<OptimizerScheduleRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerScheduleRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+            SELECT id, user_id, script_id, name, enabled, timezone, cadence, request,
                    next_run_at, last_run_at, last_error, created_at, updated_at
             FROM optimizer_schedules
             WHERE user_id = $1
@@ -54,7 +54,7 @@ impl OptimizerScheduleRepository {
     ) -> Result<Option<OptimizerScheduleRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerScheduleRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+            SELECT id, user_id, script_id, name, enabled, timezone, cadence, request,
                    next_run_at, last_run_at, last_error, created_at, updated_at
             FROM optimizer_schedules
             WHERE user_id = $1 AND id = $2
@@ -69,7 +69,7 @@ impl OptimizerScheduleRepository {
     pub async fn create(
         &self,
         user_id: Uuid,
-        strategy_id: Uuid,
+        script_id: Uuid,
         name: &str,
         enabled: bool,
         timezone: &str,
@@ -82,17 +82,17 @@ impl OptimizerScheduleRepository {
         sqlx::query_as::<_, OptimizerScheduleRecord>(
             r#"
             INSERT INTO optimizer_schedules (
-                id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+                id, user_id, script_id, name, enabled, timezone, cadence, request,
                 next_run_at, last_run_at, last_error, created_at, updated_at
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, NULL, $10, $10)
-            RETURNING id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+            RETURNING id, user_id, script_id, name, enabled, timezone, cadence, request,
                       next_run_at, last_run_at, last_error, created_at, updated_at
             "#,
         )
         .bind(id)
         .bind(user_id)
-        .bind(strategy_id)
+        .bind(script_id)
         .bind(name)
         .bind(enabled)
         .bind(timezone)
@@ -108,7 +108,7 @@ impl OptimizerScheduleRepository {
         &self,
         user_id: Uuid,
         schedule_id: Uuid,
-        strategy_id: Uuid,
+        script_id: Uuid,
         name: &str,
         enabled: bool,
         timezone: &str,
@@ -120,7 +120,7 @@ impl OptimizerScheduleRepository {
         sqlx::query_as::<_, OptimizerScheduleRecord>(
             r#"
             UPDATE optimizer_schedules
-            SET strategy_id = $3,
+            SET script_id = $3,
                 name = $4,
                 enabled = $5,
                 timezone = $6,
@@ -130,13 +130,13 @@ impl OptimizerScheduleRepository {
                 last_error = NULL,
                 updated_at = $10
             WHERE user_id = $1 AND id = $2
-            RETURNING id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+            RETURNING id, user_id, script_id, name, enabled, timezone, cadence, request,
                       next_run_at, last_run_at, last_error, created_at, updated_at
             "#,
         )
         .bind(user_id)
         .bind(schedule_id)
-        .bind(strategy_id)
+        .bind(script_id)
         .bind(name)
         .bind(enabled)
         .bind(timezone)
@@ -171,7 +171,7 @@ impl OptimizerScheduleRepository {
         let limit = limit.max(1).min(128);
         sqlx::query_as::<_, OptimizerScheduleRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, enabled, timezone, cadence, request,
+            SELECT id, user_id, script_id, name, enabled, timezone, cadence, request,
                    next_run_at, last_run_at, last_error, created_at, updated_at
             FROM optimizer_schedules
             WHERE enabled = TRUE

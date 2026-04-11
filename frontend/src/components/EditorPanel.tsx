@@ -8,7 +8,7 @@ import {
   toScriptListItem,
   toScriptListItems,
   upsertCachedScript,
-} from '../lib/strategyCatalog'
+} from '../lib/scriptCatalog'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
@@ -22,7 +22,7 @@ import { registerPineMonarchLanguage } from './editor/pineMonarchLanguage'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
-import ScriptSearchModal from './StrategySearchModal'
+import ScriptSearchModal from './ScriptSearchModal'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
@@ -35,10 +35,10 @@ export default function EditorPanel() {
     compileDiagnostics,
     scriptMetadata,
     setGlobalError,
-    currentStrategy,
-    setCurrentStrategy,
-    strategies,
-    setStrategies,
+    currentScript,
+    setCurrentScript,
+    scripts,
+    setScripts,
     activeEditorDialog,
     closeEditorDialog,
   } = useAppStore(
@@ -48,10 +48,10 @@ export default function EditorPanel() {
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
       setGlobalError: state.setGlobalError,
-      currentStrategy: state.currentStrategy,
-      setCurrentStrategy: state.setCurrentStrategy,
-      strategies: state.strategies,
-      setStrategies: state.setStrategies,
+      currentScript: state.currentScript,
+      setCurrentScript: state.setCurrentScript,
+      scripts: state.scripts,
+      setScripts: state.setScripts,
       activeEditorDialog: state.activeEditorDialog,
       closeEditorDialog: state.closeEditorDialog,
     }),
@@ -63,7 +63,7 @@ export default function EditorPanel() {
   const runRef = useRef<() => void>(() => {})
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const languageFeaturesCleanupRef = useRef<(() => void) | null>(null)
-  const [strategyName, setStrategyName] = useState('')
+  const [scriptName, setScriptName] = useState('')
   
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -117,18 +117,18 @@ export default function EditorPanel() {
 
   useEffect(() => {
     if (activeEditorDialog === 'save') {
-      setStrategyName(currentStrategy?.name || '')
+      setScriptName(currentScript?.name || '')
     }
-  }, [activeEditorDialog, currentStrategy?.name])
+  }, [activeEditorDialog, currentScript?.name])
 
   const handleSave = async () => {
-    const name = strategyName || currentStrategy?.name || 'Untitled Script'
+    const name = scriptName || currentScript?.name || 'Untitled Script'
     try {
-      const saved = await api.saveScript(name, code, currentStrategy?.id)
-      setCurrentStrategy(toScriptListItem(saved))
-      setStrategies(toScriptListItems(upsertCachedScript(saved)))
+      const saved = await api.saveScript(name, code, currentScript?.id)
+      setCurrentScript(toScriptListItem(saved))
+      setScripts(toScriptListItems(upsertCachedScript(saved)))
       addHistoryEntry({
-        strategyId: saved.id,
+        scriptId: saved.id,
         name: saved.name,
         version: saved.version,
         code: saved.code,
@@ -139,18 +139,18 @@ export default function EditorPanel() {
     }
   }
 
-  const handleLoad = async (script: (typeof strategies)[0]) => {
+  const handleLoad = async (script: (typeof scripts)[0]) => {
     try {
       if (script.code) {
         setCode(script.code)
-        setCurrentStrategy(script)
+        setCurrentScript(script)
         closeEditorDialog()
         return
       }
 
       const loaded = await loadScript(script.id)
-      setStrategies(toScriptListItems(upsertCachedScript(loaded)))
-      setCurrentStrategy(toScriptListItem(loaded))
+      setScripts(toScriptListItems(upsertCachedScript(loaded)))
+      setCurrentScript(toScriptListItem(loaded))
       setCode(loaded.code)
       closeEditorDialog()
     } catch (err) {
@@ -158,16 +158,16 @@ export default function EditorPanel() {
     }
   }
 
-  const handleSelectSavedStrategy = (strategyId: string) => {
-    const strategy = strategies.find((item) => item.id === strategyId)
-    if (strategy) {
-      void handleLoad(strategy)
+  const handleSelectSavedScript = (scriptId: string) => {
+    const script = scripts.find((item) => item.id === scriptId)
+    if (script) {
+      void handleLoad(script)
       return
     }
-    void loadScript(strategyId)
+    void loadScript(scriptId)
       .then((loaded) => {
-        setStrategies(toScriptListItems(upsertCachedScript(loaded)))
-        setCurrentStrategy(toScriptListItem(loaded))
+        setScripts(toScriptListItems(upsertCachedScript(loaded)))
+        setCurrentScript(toScriptListItem(loaded))
         setCode(loaded.code)
         closeEditorDialog()
       })
@@ -246,17 +246,17 @@ export default function EditorPanel() {
       <Modal
         open={activeEditorDialog === 'save'}
         onClose={closeEditorDialog}
-        ariaLabelledBy="save-strategy-title"
+        ariaLabelledBy="save-script-title"
         panelClassName="p-4 w-80"
       >
-        <h3 id="save-strategy-title" className="font-bold mb-4">
-          Save Strategy
+        <h3 id="save-script-title" className="font-bold mb-4">
+          Save Script
         </h3>
         <Input
           type="text"
-          value={strategyName}
-          onChange={(e) => setStrategyName(e.target.value)}
-          placeholder="Strategy name"
+          value={scriptName}
+          onChange={(e) => setScriptName(e.target.value)}
+          placeholder="Script name"
           className="mb-4"
           autoFocus
         />
@@ -272,11 +272,11 @@ export default function EditorPanel() {
 
               <ScriptSearchModal
                 open={activeEditorDialog === 'load'}
-                strategies={strategies}
-                activeStrategyId={currentStrategy?.id ?? null}
-        onSelect={handleSelectSavedStrategy}
+                scripts={scripts}
+                activeScriptId={currentScript?.id ?? null}
+        onSelect={handleSelectSavedScript}
         onClose={closeEditorDialog}
-        title="Open strategy"
+        title="Open script"
       />
 
       <Suspense fallback={null}>
@@ -285,8 +285,8 @@ export default function EditorPanel() {
           onClose={closeEditorDialog}
           monacoTheme={monacoTheme}
           currentCode={code}
-          currentStrategyId={currentStrategy?.id}
-          currentStrategyName={currentStrategy?.name}
+          currentScriptId={currentScript?.id}
+          currentScriptName={currentScript?.name}
           scriptTitle={scriptMetadata?.title}
         />
       </Suspense>

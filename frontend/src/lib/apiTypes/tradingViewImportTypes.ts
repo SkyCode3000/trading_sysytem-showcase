@@ -1,13 +1,13 @@
 import type { ScriptResponse } from './scriptTypes'
-import type { StrategyCompileStatus } from './strategyCompileTypes'
+import type { ScriptCompileStatus } from './scriptCompileTypes'
 
-export interface TradingViewImportedStrategy {
-  strategy_id: string
-  strategy_name: string
-  strategy_kind: string
-  strategy_version: number
-  strategy_created_at: number
-  strategy_updated_at: number
+export interface TradingViewImportedScript {
+  script_id: string
+  script_name: string
+  script_kind: string
+  script_version: number
+  script_created_at: number
+  script_updated_at: number
   provider: string
   remote_name: string
   external_id: string
@@ -84,19 +84,19 @@ export type TradingViewImportArtifactKind =
   | 'local_screenshot'
 
 export interface TradingViewImportResponse {
-  strategy: ScriptResponse
-  source_metadata: TradingViewImportedStrategy
+  script: ScriptResponse
+  source_metadata: TradingViewImportedScript
   queued_compile: boolean
 }
 
 export interface TradingViewImportUpsertEvent {
-  item: TradingViewImportedStrategy
+  item: TradingViewImportedScript
   queued_compile: boolean
   outcome: 'created' | 'updated' | 'unchanged' | string
 }
 
 export interface TradingViewImportsResponse {
-  items: TradingViewImportedStrategy[]
+  items: TradingViewImportedScript[]
   cursor_ms: number
 }
 
@@ -104,5 +104,5 @@ export interface TradingViewRecheckImportsResponse {
   scope: 'all' | 'incorrect' | 'pending' | string
   total_candidates: number
   queued_count: number
-  items: StrategyCompileStatus[]
+  items: ScriptCompileStatus[]
 }

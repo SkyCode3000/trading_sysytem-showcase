@@ -18,7 +18,7 @@ import DeleteBotModal from './DeleteBotModal'
 import type { BotResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
-import { loadScriptsByIds } from '../lib/strategyCatalog'
+import { loadScriptsByIds } from '../lib/scriptCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import Button from './ui/Button'
 import IconButton from './ui/IconButton'
@@ -47,7 +47,7 @@ export default function BotsPanel({
   )
 
   const [bots, setBots] = useState<BotResponse[]>([])
-  const [strategyNames, setStrategyNames] = useState<Record<string, string>>({})
+  const [scriptNames, setScriptNames] = useState<Record<string, string>>({})
   const [isLoading, setIsLoading] = useState(true)
   const [isMutatingBotId, setIsMutatingBotId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,13 +61,13 @@ export default function BotsPanel({
       setIsLoading(true)
       try {
         const botList = await api.listBots()
-        const strategyIds = botList
-          .map((bot) => bot.strategy_id)
-          .filter((strategyId): strategyId is string => Boolean(strategyId))
-        const strategyList = await loadScriptsByIds(strategyIds).catch(() => [])
+        const scriptIds = botList
+          .map((bot) => bot.script_id)
+          .filter((scriptId): scriptId is string => Boolean(scriptId))
+        const scriptList = await loadScriptsByIds(scriptIds).catch(() => [])
 
         setBots(botList)
-        setStrategyNames(Object.fromEntries(strategyList.map((strategy) => [strategy.id, strategy.name])))
+        setScriptNames(Object.fromEntries(scriptList.map((script) => [script.id, script.name])))
         setError(null)
 
         if (selectedBotId && !botList.some((bot) => bot.id === selectedBotId)) {
@@ -228,7 +228,7 @@ export default function BotsPanel({
             <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-[20px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.16)] px-6 text-center">
               <div className="text-base font-semibold text-foreground">No bots yet</div>
               <div className="mt-2 max-w-xs text-sm text-muted-foreground">
-                Open the builder on the right and wire a strategy, market and warmup context for live execution.
+                Open the builder on the right and wire a script, market and warmup context for live execution.
               </div>
               <Button className="mt-4 rounded-full" onClick={onOpenBuilder}>
                 <Plus size={14} />
@@ -242,7 +242,7 @@ export default function BotsPanel({
                 const isSelected = selectedBotId === bot.id && !builderActive
                 const isRunning = status === 'running' || status === 'starting'
                 const statusClass = STATUS_BADGE_CLASS[status] ?? STATUS_BADGE_CLASS.stopped
-  const strategyName = bot.strategy_id ? strategyNames[bot.strategy_id] ?? 'Saved script' : 'Detached bot'
+                const scriptName = bot.script_id ? scriptNames[bot.script_id] ?? 'Saved script' : 'Detached bot'
                 const stats = bot.stats
                 const netPnl = stats?.net_pnl ?? null
                 const unrealizedPnl = stats?.unrealized_pnl ?? null
@@ -287,7 +287,7 @@ export default function BotsPanel({
                               {formatStatusLabel(bot.status)}
                             </span>
                           </div>
-                          <div className="mt-2 truncate text-sm text-foreground/88">{strategyName}</div>
+                          <div className="mt-2 truncate text-sm text-foreground/88">{scriptName}</div>
                         </div>
 
                         <div className="flex items-start gap-2">

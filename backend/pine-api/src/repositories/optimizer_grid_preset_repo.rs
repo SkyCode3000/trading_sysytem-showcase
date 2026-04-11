@@ -7,7 +7,7 @@ use uuid::Uuid;
 pub struct OptimizerGridPresetRecord {
     pub id: Uuid,
     pub user_id: Uuid,
-    pub strategy_id: Uuid,
+    pub script_id: Uuid,
     pub name: String,
     pub param_overrides: Value,
     pub scope: Value,
@@ -24,21 +24,21 @@ impl OptimizerGridPresetRepository {
         Self { pool }
     }
 
-    pub async fn list_for_strategy(
+    pub async fn list_for_script(
         &self,
         user_id: Uuid,
-        strategy_id: Uuid,
+        script_id: Uuid,
     ) -> Result<Vec<OptimizerGridPresetRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
+            SELECT id, user_id, script_id, name, param_overrides, scope, created_at, updated_at
             FROM optimizer_grid_presets
-            WHERE user_id = $1 AND strategy_id = $2
+            WHERE user_id = $1 AND script_id = $2
             ORDER BY updated_at DESC, created_at DESC
             "#,
         )
         .bind(user_id)
-        .bind(strategy_id)
+        .bind(script_id)
         .fetch_all(&self.pool)
         .await
     }
@@ -50,7 +50,7 @@ impl OptimizerGridPresetRepository {
     ) -> Result<Option<OptimizerGridPresetRecord>, sqlx::Error> {
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
-            SELECT id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
+            SELECT id, user_id, script_id, name, param_overrides, scope, created_at, updated_at
             FROM optimizer_grid_presets
             WHERE user_id = $1 AND id = $2
             "#,
@@ -64,7 +64,7 @@ impl OptimizerGridPresetRepository {
     pub async fn create(
         &self,
         user_id: Uuid,
-        strategy_id: Uuid,
+        script_id: Uuid,
         name: &str,
         param_overrides: &Value,
         scope: &Value,
@@ -74,15 +74,15 @@ impl OptimizerGridPresetRepository {
         sqlx::query_as::<_, OptimizerGridPresetRecord>(
             r#"
             INSERT INTO optimizer_grid_presets (
-                id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
+                id, user_id, script_id, name, param_overrides, scope, created_at, updated_at
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-            RETURNING id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
+            RETURNING id, user_id, script_id, name, param_overrides, scope, created_at, updated_at
             "#,
         )
         .bind(id)
         .bind(user_id)
-        .bind(strategy_id)
+        .bind(script_id)
         .bind(name)
         .bind(param_overrides)
         .bind(scope)
@@ -108,7 +108,7 @@ impl OptimizerGridPresetRepository {
                 scope = $5,
                 updated_at = $6
             WHERE user_id = $1 AND id = $2
-            RETURNING id, user_id, strategy_id, name, param_overrides, scope, created_at, updated_at
+            RETURNING id, user_id, script_id, name, param_overrides, scope, created_at, updated_at
             "#,
         )
         .bind(user_id)

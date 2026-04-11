@@ -23,7 +23,7 @@ use crate::paper_trade::{
 };
 use crate::realtime_support::TickAggregator;
 use crate::repositories::{
-    bot_repo::BotRepository, paper_repo::PaperRepository, strategy_repo::StrategyRepository,
+    bot_repo::BotRepository, paper_repo::PaperRepository, script_repo::ScriptRepository,
 };
 use crate::state::AppState;
 

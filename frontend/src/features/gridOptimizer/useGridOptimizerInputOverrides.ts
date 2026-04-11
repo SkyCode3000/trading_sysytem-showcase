@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { InputSchemaItem } from '../../lib/api'
 import { api } from '../../lib/api'
-import { loadScript } from '../../lib/strategyCatalog'
+import { loadScript } from '../../lib/scriptCatalog'
 import type { NumericParamOverride, OptimizerSelectOption, ParamOverride } from './types'
 import {
   buildDefaultParamOverrides,
   buildOptimizerOverrides,
 } from './utils'
 
-type StrategySelection = {
+type ScriptSelection = {
   id: string
   name: string
 }
 
 type UseGridOptimizerInputOverridesOptions = {
-  selectedStrategy: StrategySelection | null
+  selectedScript: ScriptSelection | null
   setError: (error: string | null) => void
 }
 
 export default function useGridOptimizerInputOverrides({
-  selectedStrategy,
+  selectedScript,
   setError,
 }: UseGridOptimizerInputOverridesOptions) {
   const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
@@ -32,7 +32,7 @@ export default function useGridOptimizerInputOverrides({
   )
 
   const loadInputs = useCallback(async () => {
-    if (!selectedStrategy) {
+    if (!selectedScript) {
       setInputSchema([])
       setParamOverrides({})
       setError('Select a saved script to extract inputs')
@@ -43,19 +43,19 @@ export default function useGridOptimizerInputOverrides({
     setInputSchema([])
     setParamOverrides({})
     try {
-      const script = await loadScript(selectedStrategy.id)
+      const script = await loadScript(selectedScript.id)
       const response = await api.extractInputs(script.code)
       setInputSchema(response.inputs)
       setParamOverrides(buildDefaultParamOverrides(response.inputs))
       if (!response.is_strategy) {
-        setError('Warning: This script is not a strategy. Grid optimization requires strategy.entry/exit calls.')
+        setError('Warning: This script is not a script. Grid optimization requires script.entry/exit calls.')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to extract inputs')
     } finally {
       setIsLoadingInputs(false)
     }
-  }, [selectedStrategy, setError])
+  }, [selectedScript, setError])
 
   useEffect(() => { loadInputs() }, [loadInputs])
 

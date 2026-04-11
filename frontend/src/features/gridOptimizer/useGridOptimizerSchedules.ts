@@ -8,7 +8,7 @@ import type {
   ParamRangeOverride,
 } from '../../lib/api'
 import { api } from '../../lib/api'
-import { loadScript } from '../../lib/strategyCatalog'
+import { loadScript } from '../../lib/scriptCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 
 const parseTimeOfDay = (value: string) => {
@@ -22,7 +22,7 @@ const parseTimeOfDay = (value: string) => {
 }
 
 export default function useGridOptimizerSchedules({
-  selectedStrategy,
+  selectedScript,
   selectedSymbols,
   selectedTimeframes,
   execMode,
@@ -43,7 +43,7 @@ export default function useGridOptimizerSchedules({
   setError,
   lastOptimizerUpdate,
 }: {
-  selectedStrategy: { id: string; name: string } | null
+  selectedScript: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   execMode: OptimizerExecutionMode
@@ -133,7 +133,7 @@ export default function useGridOptimizerSchedules({
   }, [scheduleCadenceKind, scheduleIntervalMinutes, scheduleTimeOfDay, scheduleWeekdays])
 
   const buildRequest = useCallback(async (): Promise<GridOptimizeRequest | null> => {
-    if (!selectedStrategy) {
+    if (!selectedScript) {
       setScheduleError('Select a saved script before saving a schedule')
       return null
     }
@@ -151,10 +151,10 @@ export default function useGridOptimizerSchedules({
     }
 
     const lookbackAmount = Math.max(1, Math.trunc(scheduleLookbackAmount))
-    const script = await loadScript(selectedStrategy.id)
+    const script = await loadScript(selectedScript.id)
 
     return {
-      script_id: selectedStrategy.id,
+      script_id: selectedScript.id,
       code: script.code,
       symbols: selectedSymbols,
       timeframes: selectedTimeframes,
@@ -172,7 +172,7 @@ export default function useGridOptimizerSchedules({
     preparedOptimizerOverrides.overrides,
     scheduleLookbackAmount,
     scheduleLookbackUnit,
-    selectedStrategy,
+    selectedScript,
     selectedSymbols,
     selectedTimeframes,
     sortBy,
@@ -181,7 +181,7 @@ export default function useGridOptimizerSchedules({
 
   const handleSaveSchedule = useCallback(async () => {
     const request = await buildRequest()
-    if (!request || !selectedStrategy) return
+    if (!request || !selectedScript) return
     const trimmedName = scheduleName.trim()
     if (!trimmedName) {
       setScheduleError('Schedule name cannot be empty')
@@ -193,7 +193,7 @@ export default function useGridOptimizerSchedules({
     setError(null)
     try {
       const payload = {
-        strategy_id: selectedStrategy.id,
+        script_id: selectedScript.id,
         name: trimmedName,
         enabled: scheduleEnabled,
         timezone: scheduleTimezone,
@@ -224,7 +224,7 @@ export default function useGridOptimizerSchedules({
     scheduleEnabled,
     scheduleName,
     scheduleTimezone,
-    selectedStrategy,
+    selectedScript,
     setEditingScheduleId,
     setError,
   ])
@@ -267,7 +267,7 @@ export default function useGridOptimizerSchedules({
     setScheduleError(null)
     try {
       const updated = await api.optimizerUpdateSchedule(schedule.id, {
-        strategy_id: schedule.strategy_id,
+        script_id: schedule.script_id,
         name: schedule.name,
         enabled: !schedule.enabled,
         timezone: schedule.timezone,

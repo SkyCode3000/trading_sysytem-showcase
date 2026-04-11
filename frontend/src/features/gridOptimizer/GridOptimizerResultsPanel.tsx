@@ -21,7 +21,7 @@ interface GridOptimizerResultsPanelProps {
   activeRunId: string | null
   activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
-  strategyCode?: string | null
+  scriptCode?: string | null
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
 }
@@ -34,14 +34,14 @@ export default function GridOptimizerResultsPanel({
   activeRunId,
   activeRunRequest,
   activeRunInputSchema,
-  strategyCode,
+  scriptCode,
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsPanelProps) {
   const shouldShow = results.length > 0 || Boolean(resultsPortal)
   const paramColumns = useMemo(
-    () => buildOptimizerParamColumns(activeRunInputSchema, activeRunRequest, results, strategyCode),
-    [activeRunInputSchema, activeRunRequest, results, strategyCode],
+    () => buildOptimizerParamColumns(activeRunInputSchema, activeRunRequest, results, scriptCode),
+    [activeRunInputSchema, activeRunRequest, results, scriptCode],
   )
   const groupedResults = useMemo(
     () => groupOptimizerResults(results, activeRunRequest?.sort_by),

@@ -4,7 +4,7 @@ export type {
 } from './tradingViewSearchTypes'
 export type {
   TradingViewImportArtifactKind,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
   TradingViewImportResponse,
   TradingViewImportsResponse,
   TradingViewImportUpsertEvent,

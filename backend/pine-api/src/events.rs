@@ -18,10 +18,10 @@ impl AppEvent {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type")]
 pub enum AppEventPayload {
-    #[serde(rename = "strategy_compile_update")]
-    StrategyCompileUpdate {
-        strategy_id: String,
-        strategy_name: String,
+    #[serde(rename = "script_compile_update")]
+    ScriptCompileUpdate {
+        script_id: String,
+        script_name: String,
         version: i32,
         job_id: String,
         status: String,
@@ -39,7 +39,7 @@ pub enum AppEventPayload {
         updated_at: i64,
         started_at: Option<i64>,
         finished_at: Option<i64>,
-        artifacts: Vec<crate::compile_jobs::StrategyCompileArtifact>,
+        artifacts: Vec<crate::compile_jobs::ScriptCompileArtifact>,
     },
     #[serde(rename = "optimizer_update")]
     OptimizerUpdate {
@@ -86,7 +86,7 @@ pub enum AppEventPayload {
     },
     #[serde(rename = "tradingview_import_upserted")]
     TradingViewImportUpserted {
-        item: crate::handlers::TradingViewImportedStrategy,
+        item: crate::handlers::TradingViewImportedScript,
         queued_compile: bool,
         outcome: String,
     },

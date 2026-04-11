@@ -3,7 +3,7 @@ import { shallow } from 'zustand/shallow'
 import type {
   TradingViewCollectorSnapshot,
   TradingViewIgnoredAttempt,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
   TradingViewRunSnapshot,
 } from '../../../lib/api'
 import { useAppEventsStore } from '../../../store/appEventsStore'
@@ -17,7 +17,7 @@ type UseImportsRemoteEventsArgs = {
   markCollectorServiceConnected: () => void
   setCollectorSnapshot: Dispatch<SetStateAction<TradingViewCollectorSnapshot | null>>
   setIgnoredAttempts: Dispatch<SetStateAction<TradingViewIgnoredAttempt[]>>
-  setImports: Dispatch<SetStateAction<TradingViewImportedStrategy[]>>
+  setImports: Dispatch<SetStateAction<TradingViewImportedScript[]>>
   setRunSnapshot: Dispatch<SetStateAction<TradingViewRunSnapshot | null>>
 }
 
@@ -29,14 +29,14 @@ export function useImportsRemoteEvents({
   setRunSnapshot,
 }: UseImportsRemoteEventsArgs) {
   const {
-    lastStrategyCompileUpdate,
+    lastScriptCompileUpdate,
     tradingviewCollectorUpdate,
     tradingviewRunUpdate,
     lastTradingViewImportUpsert,
     lastTradingViewIgnoredAttemptUpsert,
   } = useAppEventsStore(
     (state) => ({
-      lastStrategyCompileUpdate: state.lastStrategyCompileUpdate,
+      lastScriptCompileUpdate: state.lastScriptCompileUpdate,
       tradingviewCollectorUpdate: state.lastTradingViewCollectorUpdate,
       tradingviewRunUpdate: state.lastTradingViewRunUpdate,
       lastTradingViewImportUpsert: state.lastTradingViewImportUpsert,
@@ -57,11 +57,11 @@ export function useImportsRemoteEvents({
   }, [setRunSnapshot, tradingviewRunUpdate])
 
   useEffect(() => {
-    if (!lastStrategyCompileUpdate) return
+    if (!lastScriptCompileUpdate) return
     setImports((current) =>
-      current.map((item) => mergeCompileStatusIntoImport(item, lastStrategyCompileUpdate)),
+      current.map((item) => mergeCompileStatusIntoImport(item, lastScriptCompileUpdate)),
     )
-  }, [lastStrategyCompileUpdate, setImports])
+  }, [lastScriptCompileUpdate, setImports])
 
   useEffect(() => {
     if (!lastTradingViewImportUpsert) return

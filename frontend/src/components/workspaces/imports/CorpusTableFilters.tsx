@@ -113,8 +113,8 @@ export default function CorpusTableFilters({
       <div className="mt-2 text-xs text-muted-foreground">
         {visibleRowsCount} row{visibleRowsCount === 1 ? '' : 's'} visible
         {collectorActive ? ' | collector active' : ''}
-        {runSnapshot?.strategy_name
-          ? ` | TV run ${formatShortStatus(runSnapshot.status)} for ${runSnapshot.strategy_name} on ${runSymbol} ${runTimeframe}`
+        {runSnapshot?.script_name
+          ? ` | TV run ${formatShortStatus(runSnapshot.status)} for ${runSnapshot.script_name} on ${runSymbol} ${runTimeframe}`
           : ''}
       </div>
       {workspaceError ? (

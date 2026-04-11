@@ -39,17 +39,17 @@ pub struct UpdateNotificationChannelsRequest {
 
 #[derive(Debug, Deserialize, Default)]
 pub struct UpdateNotificationGroupsRequest {
-    pub strategy_compile_enabled: Option<bool>,
+    pub script_compile_enabled: Option<bool>,
     pub optimizer_enabled: Option<bool>,
     pub bot_status_enabled: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Default)]
 pub struct UpdateNotificationEventsRequest {
-    pub strategy_compile_queued_enabled: Option<bool>,
-    pub strategy_compile_started_enabled: Option<bool>,
-    pub strategy_compile_completed_enabled: Option<bool>,
-    pub strategy_compile_failed_enabled: Option<bool>,
+    pub script_compile_queued_enabled: Option<bool>,
+    pub script_compile_started_enabled: Option<bool>,
+    pub script_compile_completed_enabled: Option<bool>,
+    pub script_compile_failed_enabled: Option<bool>,
     pub optimizer_queued_enabled: Option<bool>,
     pub optimizer_started_enabled: Option<bool>,
     pub optimizer_canceling_enabled: Option<bool>,
@@ -144,8 +144,8 @@ pub async fn update_notification_settings(
     }
 
     if let Some(groups) = req.groups {
-        if let Some(value) = groups.strategy_compile_enabled {
-            preferences.strategy_compile_enabled = value;
+        if let Some(value) = groups.script_compile_enabled {
+            preferences.script_compile_enabled = value;
         }
         if let Some(value) = groups.optimizer_enabled {
             preferences.optimizer_enabled = value;
@@ -156,17 +156,17 @@ pub async fn update_notification_settings(
     }
 
     if let Some(events) = req.events {
-        if let Some(value) = events.strategy_compile_queued_enabled {
-            preferences.strategy_compile_queued_enabled = value;
+        if let Some(value) = events.script_compile_queued_enabled {
+            preferences.script_compile_queued_enabled = value;
         }
-        if let Some(value) = events.strategy_compile_started_enabled {
-            preferences.strategy_compile_started_enabled = value;
+        if let Some(value) = events.script_compile_started_enabled {
+            preferences.script_compile_started_enabled = value;
         }
-        if let Some(value) = events.strategy_compile_completed_enabled {
-            preferences.strategy_compile_completed_enabled = value;
+        if let Some(value) = events.script_compile_completed_enabled {
+            preferences.script_compile_completed_enabled = value;
         }
-        if let Some(value) = events.strategy_compile_failed_enabled {
-            preferences.strategy_compile_failed_enabled = value;
+        if let Some(value) = events.script_compile_failed_enabled {
+            preferences.script_compile_failed_enabled = value;
         }
         if let Some(value) = events.optimizer_queued_enabled {
             preferences.optimizer_queued_enabled = value;

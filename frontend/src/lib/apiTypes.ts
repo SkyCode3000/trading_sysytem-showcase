@@ -24,7 +24,6 @@ export type {
 export type {
   ScriptResponse,
   ScriptSummaryResponse,
-  StrategyResponse,
 } from './apiTypes/scriptTypes'
 export type {
   TradingViewCollectorConfig,
@@ -39,7 +38,7 @@ export type {
   TradingViewIgnoredAttemptsResponse,
   TradingViewImportArtifactKind,
   TradingViewImportResponse,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
   TradingViewImportUpsertEvent,
   TradingViewImportsResponse,
   TradingViewRecheckImportsResponse,
@@ -52,9 +51,9 @@ export type {
   TradingViewStoredComment,
 } from './apiTypes/tradingViewTypes'
 export type {
-  StrategyCompileArtifact,
-  StrategyCompileStatus,
-} from './apiTypes/strategyCompileTypes'
+  ScriptCompileArtifact,
+  ScriptCompileStatus,
+} from './apiTypes/scriptCompileTypes'
 export type {
   BotFillRecord,
   BotLogRecord,

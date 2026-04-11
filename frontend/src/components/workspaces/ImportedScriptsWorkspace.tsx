@@ -145,7 +145,7 @@ export default function ImportedScriptsWorkspace({
       viewportHeight,
     },
   )
-  const { openingId, openStrategyInStudio } = useImportedStudioActions({
+  const { openingId, openScriptInStudio } = useImportedStudioActions({
     onOpenStudio,
     setWorkspaceError,
   })
@@ -155,8 +155,8 @@ export default function ImportedScriptsWorkspace({
 
   const openNextIssue = useCallback(() => {
     if (!nextIssue) return
-    void openStrategyInStudio(nextIssue.strategy_id)
-  }, [nextIssue, openStrategyInStudio])
+    void openScriptInStudio(nextIssue.script_id)
+  }, [nextIssue, openScriptInStudio])
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
@@ -255,10 +255,10 @@ export default function ImportedScriptsWorkspace({
             runSnapshot={runSnapshot}
             runSymbol={runSymbol}
             runTimeframe={runTimeframe}
-            onRecheck={(strategyId) => void handleRecheck(strategyId)}
-            onOpenStrategyInStudio={(strategyId) => void openStrategyInStudio(strategyId)}
-            onStartTradingViewRun={(strategyId) => void handleStartTradingViewRun(strategyId)}
-            onOpenImportArtifact={(strategyId, kind) => void openImportArtifact(strategyId, kind)}
+            onRecheck={(scriptId) => void handleRecheck(scriptId)}
+            onOpenScriptInStudio={(scriptId) => void openScriptInStudio(scriptId)}
+            onStartTradingViewRun={(scriptId) => void handleStartTradingViewRun(scriptId)}
+            onOpenImportArtifact={(scriptId, kind) => void openImportArtifact(scriptId, kind)}
           />
         ) : null}
       </div>

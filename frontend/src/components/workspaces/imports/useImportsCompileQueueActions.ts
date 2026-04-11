@@ -1,15 +1,15 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   api,
-  type StrategyCompileStatus,
-  type TradingViewImportedStrategy,
+  type ScriptCompileStatus,
+  type TradingViewImportedScript,
 } from '../../../lib/api'
 import { mergeCompileStatusIntoImport } from './utils'
 
 type BatchRecheckScope = 'incorrect' | 'pending' | 'all'
 
 type UseImportsCompileQueueActionsOptions = {
-  setImports: Dispatch<SetStateAction<TradingViewImportedStrategy[]>>
+  setImports: Dispatch<SetStateAction<TradingViewImportedScript[]>>
   setWorkspaceError: (message: string | null) => void
 }
 
@@ -21,12 +21,12 @@ export function useImportsCompileQueueActions({
   const [batchQueueingScope, setBatchQueueingScope] = useState<BatchRecheckScope | null>(null)
 
   const applyQueuedStatuses = useCallback(
-    (statuses: StrategyCompileStatus[]) => {
+    (statuses: ScriptCompileStatus[]) => {
       if (statuses.length === 0) return
-      const byId = new Map(statuses.map((status) => [status.strategy_id, status]))
+      const byId = new Map(statuses.map((status) => [status.script_id, status]))
       setImports((current) =>
         current.map((item) => {
-          const status = byId.get(item.strategy_id)
+          const status = byId.get(item.script_id)
           return status ? mergeCompileStatusIntoImport(item, status) : item
         }),
       )
@@ -35,11 +35,11 @@ export function useImportsCompileQueueActions({
   )
 
   const handleRecheck = useCallback(
-    async (strategyId: string) => {
-      setQueueingIds((current) => ({ ...current, [strategyId]: true }))
+    async (scriptId: string) => {
+      setQueueingIds((current) => ({ ...current, [scriptId]: true }))
       setWorkspaceError(null)
       try {
-        const status = await api.queueStrategyCompile(strategyId)
+        const status = await api.queueScriptCompile(scriptId)
         applyQueuedStatuses([status])
       } catch (error) {
         setWorkspaceError(
@@ -48,7 +48,7 @@ export function useImportsCompileQueueActions({
       } finally {
         setQueueingIds((current) => {
           const next = { ...current }
-          delete next[strategyId]
+          delete next[scriptId]
           return next
         })
       }

@@ -12,7 +12,7 @@ export type GridOptimizerScopeSummaryRow = {
 }
 
 type BuildScopeSummaryRowsOptions = {
-  selectedStrategyName?: string | null
+  selectedScriptName?: string | null
   selectedSymbolsCount: number
   selectedTimeframesCount: number
   activeOverrideCount: number
@@ -26,7 +26,7 @@ type BuildScopeSummaryRowsOptions = {
 }
 
 export const buildGridOptimizerScopeSummaryRows = ({
-  selectedStrategyName,
+  selectedScriptName,
   selectedSymbolsCount,
   selectedTimeframesCount,
   activeOverrideCount,
@@ -38,7 +38,7 @@ export const buildGridOptimizerScopeSummaryRows = ({
   scheduleLookbackAmount,
   scheduleLookbackUnit,
 }: BuildScopeSummaryRowsOptions): GridOptimizerScopeSummaryRow[] => [
-  { label: 'Strategy', value: selectedStrategyName ?? 'Not selected' },
+  { label: 'Script', value: selectedScriptName ?? 'Not selected' },
   {
     label: 'Scope',
     value: `${selectedSymbolsCount} symbols / ${selectedTimeframesCount} timeframes`,

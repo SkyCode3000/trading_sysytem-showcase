@@ -1,0 +1,110 @@
+use super::ids::parse_script_id;
+use super::types::ScriptListQuery;
+use super::*;
+use std::collections::HashSet;
+
+const SCRIPT_LIST_DEFAULT_LIMIT: i64 = 200;
+const SCRIPT_LIST_MAX_LIMIT: i64 = 500;
+
+fn script_list_search_term(query: &ScriptListQuery) -> Option<String> {
+    query
+        .q
+        .as_deref()
+        .or(query.query.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn script_list_limit(value: Option<i64>) -> i64 {
+    value
+        .unwrap_or(SCRIPT_LIST_DEFAULT_LIMIT)
+        .clamp(1, SCRIPT_LIST_MAX_LIMIT)
+}
+
+fn script_list_offset(value: Option<i64>) -> i64 {
+    value.unwrap_or(0).max(0)
+}
+
+fn script_list_is_windowed(query: &ScriptListQuery) -> bool {
+    query.limit.is_some()
+        || query.offset.is_some()
+        || query
+            .ids
+            .as_deref()
+            .is_some_and(|ids| !ids.trim().is_empty())
+        || script_list_search_term(query).is_some()
+}
+
+fn parse_script_list_ids(
+    raw: Option<&str>,
+) -> Result<Vec<Uuid>, (StatusCode, Json<ErrorResponse>)> {
+    let Some(raw) = raw else {
+        return Ok(Vec::new());
+    };
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(parse_script_id)
+        .collect()
+}
+
+/// List all saved scripts without loading their full source code.
+pub async fn list_scripts(
+    State(state): State<AppState>,
+    auth: OptionalAuthUser,
+    Query(query): Query<ScriptListQuery>,
+) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let ids = parse_script_list_ids(query.ids.as_deref())?;
+    if !ids.is_empty() {
+        let items = state
+            .script_repo()
+            .list_visible_summaries_by_ids(auth.id, &ids)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        return Ok(Json(
+            items.into_iter().map(ScriptSummaryResponse::from).collect(),
+        ));
+    }
+
+    if script_list_is_windowed(&query) {
+        let search = script_list_search_term(&query);
+        let items = state
+            .script_repo()
+            .list_visible_summaries(
+                auth.id,
+                search.as_deref(),
+                script_list_limit(query.limit),
+                script_list_offset(query.offset),
+            )
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        return Ok(Json(
+            items.into_iter().map(ScriptSummaryResponse::from).collect(),
+        ));
+    }
+
+    let mut scripts = state
+        .script_repo()
+        .list_public_summaries()
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    if let Some(owner_id) = auth.id {
+        let mut owned = state
+            .script_repo()
+            .list_owned_summaries(owner_id)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        scripts.append(&mut owned);
+    }
+
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for item in scripts {
+        if seen.insert(item.script.id) {
+            out.push(ScriptSummaryResponse::from(item));
+        }
+    }
+
+    Ok(Json(out))
+}

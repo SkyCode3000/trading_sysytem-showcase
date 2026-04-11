@@ -60,7 +60,7 @@ export default function StrategyReportPanel() {
     bars,
     chartViewRange,
     code,
-    currentStrategy,
+    currentScript,
     inputValues,
     irId,
     isLoading,
@@ -79,7 +79,7 @@ export default function StrategyReportPanel() {
       bars: state.bars,
       chartViewRange: state.chartViewRange,
       code: state.code,
-      currentStrategy: state.currentStrategy,
+      currentScript: state.currentScript,
       inputValues: state.inputValues,
       irId: state.irId,
       isLoading: state.isLoading,
@@ -179,7 +179,7 @@ export default function StrategyReportPanel() {
   )
 
   const rangeLabel = useMemo(() => formatRangeLabel(report.range), [report.range])
-  const strategyName = currentStrategy?.name || 'Script Report'
+  const scriptName = currentScript?.name || 'Script Report'
   const runStatusText = useMemo(
     () =>
       buildBacktestRunStatusText({
@@ -259,7 +259,7 @@ export default function StrategyReportPanel() {
         setIsRangeMenuOpen={setIsRangeMenuOpen}
         setMetricsTab={setMetricsTab}
         setSubTab={setSubTab}
-        strategyName={strategyName}
+        scriptName={scriptName}
         subTab={subTab}
       />
 

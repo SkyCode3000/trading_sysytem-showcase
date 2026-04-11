@@ -1,22 +1,22 @@
 import { useCallback } from 'react'
 import type { GridOptimizeRequest, GridResult, InputSchemaItem } from '../../lib/api'
 import { runBacktest } from '../../lib/backtestRunner'
-import { loadScript, toScriptListItem } from '../../lib/strategyCatalog'
+import { loadScript, toScriptListItem } from '../../lib/scriptCatalog'
 import type { SavedScript } from '../../store/appStore'
 import { normalizeOptimizerResultInputs } from './resultInputNormalizer'
 
 type BotDraft = {
-  strategyId: string
+  scriptId: string
   symbol: string
   timeframe: string
   inputs: Record<string, unknown>
 }
 
 type UseGridOptimizerResultActionsOptions = {
-  selectedStrategy: { id: string } | null
+  selectedScript: { id: string } | null
   activeRunInputSchema: InputSchemaItem[]
   activeRunRange?: GridOptimizeRequest['range']
-  setCurrentStrategy: (strategy: SavedScript | null) => void
+  setCurrentScript: (script: SavedScript | null) => void
   setCode: (code: string) => void
   setInputValues: (values: Record<string, unknown>) => void
   setSymbol: (symbol: string) => void
@@ -27,10 +27,10 @@ type UseGridOptimizerResultActionsOptions = {
 }
 
 export default function useGridOptimizerResultActions({
-  selectedStrategy,
+  selectedScript,
   activeRunInputSchema,
   activeRunRange,
-  setCurrentStrategy,
+  setCurrentScript,
   setCode,
   setInputValues,
   setSymbol,
@@ -41,10 +41,10 @@ export default function useGridOptimizerResultActions({
 }: UseGridOptimizerResultActionsOptions) {
   const handleOpenResultInStudio = useCallback(
     async (result: GridResult) => {
-      if (!selectedStrategy) return
+      if (!selectedScript) return
       const normalizedInputs = normalizeOptimizerResultInputs(result.inputs, activeRunInputSchema)
-      const script = await loadScript(selectedStrategy.id)
-      setCurrentStrategy(toScriptListItem(script))
+      const script = await loadScript(selectedScript.id)
+      setCurrentScript(toScriptListItem(script))
       setCode(script.code)
       setInputValues(normalizedInputs)
       setSymbol(result.symbol)
@@ -63,9 +63,9 @@ export default function useGridOptimizerResultActions({
       activeRunInputSchema,
       activeRunRange,
       onOpenStudio,
-      selectedStrategy,
+      selectedScript,
       setCode,
-      setCurrentStrategy,
+      setCurrentScript,
       setInputValues,
       setSymbol,
       setTimeframe,
@@ -74,17 +74,17 @@ export default function useGridOptimizerResultActions({
 
   const handleCreateBotFromResult = useCallback(
     (result: GridResult) => {
-      if (!selectedStrategy) return
+      if (!selectedScript) return
       const normalizedInputs = normalizeOptimizerResultInputs(result.inputs, activeRunInputSchema)
       setBotDraft({
-        strategyId: selectedStrategy.id,
+        scriptId: selectedScript.id,
         symbol: result.symbol,
         timeframe: result.timeframe,
         inputs: normalizedInputs,
       })
       onCreateBot?.()
     },
-    [activeRunInputSchema, onCreateBot, selectedStrategy, setBotDraft],
+    [activeRunInputSchema, onCreateBot, selectedScript, setBotDraft],
   )
 
   return {

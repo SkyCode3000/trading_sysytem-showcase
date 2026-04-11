@@ -1,13 +1,13 @@
 import { AlertTriangle, CheckCircle2, Wrench } from 'lucide-react'
 import type {
   TradingViewCollectorSnapshot,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
   TradingViewRunSnapshot,
 } from '../../../lib/api'
 import { isHealthy } from './debugMatrix'
 import type { CollectorServiceStatus } from './types'
 
-export const statusBadge = (item: TradingViewImportedStrategy) => {
+export const statusBadge = (item: TradingViewImportedScript) => {
   if (item.engine_debug_required) {
     return {
       label: 'Incorrect',

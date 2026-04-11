@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import type {
   GridResult,
-  StrategyCompileArtifact,
+  ScriptCompileArtifact,
   TradingViewCollectorSnapshot,
   TradingViewIgnoredAttempt,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
   TradingViewRunSnapshot,
 } from '../lib/api'
 
@@ -38,9 +38,9 @@ export type BotUpdate = {
   updated_at: number
 }
 
-export type StrategyCompileUpdate = {
-  strategy_id: string
-  strategy_name: string
+export type ScriptCompileUpdate = {
+  script_id: string
+  script_name: string
   version: number
   job_id: string
   status: string
@@ -58,12 +58,12 @@ export type StrategyCompileUpdate = {
   updated_at: number
   started_at?: number | null
   finished_at?: number | null
-  artifacts: StrategyCompileArtifact[]
+  artifacts: ScriptCompileArtifact[]
 }
 
 type AppEventsState = {
-  strategyCompiles: Record<string, StrategyCompileUpdate>
-  lastStrategyCompileUpdate: StrategyCompileUpdate | null
+  scriptCompiles: Record<string, ScriptCompileUpdate>
+  lastScriptCompileUpdate: ScriptCompileUpdate | null
   optimizerRuns: Record<string, OptimizerRunUpdate>
   lastOptimizerUpdate: OptimizerRunUpdate | null
   botUpdates: Record<string, BotUpdate>
@@ -73,20 +73,20 @@ type AppEventsState = {
   tradingviewRun: TradingViewRunSnapshot | null
   lastTradingViewRunUpdate: TradingViewRunSnapshot | null
   lastTradingViewImportUpsert: {
-    item: TradingViewImportedStrategy
+    item: TradingViewImportedScript
     queued_compile: boolean
     outcome: string
   } | null
   lastTradingViewIgnoredAttemptUpsert: {
     item: TradingViewIgnoredAttempt
   } | null
-  applyStrategyCompileUpdate: (update: StrategyCompileUpdate) => void
+  applyScriptCompileUpdate: (update: ScriptCompileUpdate) => void
   applyOptimizerUpdate: (update: OptimizerRunUpdate) => void
   applyBotUpdate: (update: BotUpdate) => void
   applyTradingViewCollectorUpdate: (snapshot: TradingViewCollectorSnapshot) => void
   applyTradingViewRunUpdate: (snapshot: TradingViewRunSnapshot) => void
   applyTradingViewImportUpsert: (update: {
-    item: TradingViewImportedStrategy
+    item: TradingViewImportedScript
     queued_compile: boolean
     outcome: string
   }) => void
@@ -96,8 +96,8 @@ type AppEventsState = {
 }
 
 export const useAppEventsStore = create<AppEventsState>((set) => ({
-  strategyCompiles: {},
-  lastStrategyCompileUpdate: null,
+  scriptCompiles: {},
+  lastScriptCompileUpdate: null,
   optimizerRuns: {},
   lastOptimizerUpdate: null,
   botUpdates: {},
@@ -108,13 +108,13 @@ export const useAppEventsStore = create<AppEventsState>((set) => ({
   lastTradingViewRunUpdate: null,
   lastTradingViewImportUpsert: null,
   lastTradingViewIgnoredAttemptUpsert: null,
-  applyStrategyCompileUpdate: (update) =>
+  applyScriptCompileUpdate: (update) =>
     set((state) => ({
-      strategyCompiles: {
-        ...state.strategyCompiles,
-        [update.strategy_id]: { ...state.strategyCompiles[update.strategy_id], ...update },
+      scriptCompiles: {
+        ...state.scriptCompiles,
+        [update.script_id]: { ...state.scriptCompiles[update.script_id], ...update },
       },
-      lastStrategyCompileUpdate: update,
+      lastScriptCompileUpdate: update,
     })),
   applyOptimizerUpdate: (update) =>
     set((state) => ({

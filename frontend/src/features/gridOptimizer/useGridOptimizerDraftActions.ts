@@ -12,12 +12,12 @@ import type {
 } from './gridOptimizerShellTypes'
 
 type PendingRequestDraft = {
-  strategyId: string
+  scriptId: string
   request: GridOptimizeRequest
 }
 
 type UseGridOptimizerDraftActionsInput = {
-  strategies: Array<{ id: string; name: string }>
+  scripts: Array<{ id: string; name: string }>
   selection: ReturnType<typeof useGridOptimizerSelectionMenus>
   controller: ReturnType<typeof useGridOptimizerController>
   presets: ReturnType<typeof useGridOptimizerPresets>
@@ -26,7 +26,7 @@ type UseGridOptimizerDraftActionsInput = {
 }
 
 export default function useGridOptimizerDraftActions({
-  strategies,
+  scripts,
   selection,
   controller,
   presets,
@@ -38,7 +38,7 @@ export default function useGridOptimizerDraftActions({
 
   useEffect(() => {
     if (!pendingRequestDraft) return
-    if (selection.selectedStrategyId !== pendingRequestDraft.strategyId) return
+    if (selection.selectedScriptId !== pendingRequestDraft.scriptId) return
     if (controller.isLoadingInputs) return
 
     presets.clearPresetSelection()
@@ -53,7 +53,7 @@ export default function useGridOptimizerDraftActions({
     controller,
     pendingRequestDraft,
     presets,
-    selection.selectedStrategyId,
+    selection.selectedScriptId,
   ])
 
   const clearPendingRequestDraft = useCallback(() => {
@@ -72,26 +72,26 @@ export default function useGridOptimizerDraftActions({
       controller.prepareNewRun()
       try {
         const detail = await api.optimizerGet(run.id)
-        const matchingStrategy =
+        const matchingScript =
           (detail.request.script_id
-            ? strategies.find((strategy) => strategy.id === detail.request.script_id)
+            ? scripts.find((script) => script.id === detail.request.script_id)
             : undefined) ??
-          (detail.name ? strategies.find((strategy) => strategy.name === detail.name) : undefined)
+          (detail.name ? scripts.find((script) => script.name === detail.name) : undefined)
 
-        if (!matchingStrategy) {
+        if (!matchingScript) {
           throw new Error(
             'Could not match this run to a saved script. Keep the original script saved before repeating it.'
           )
         }
 
         selection.applyRunDraft({
-          strategyId: matchingStrategy.id,
+          scriptId: matchingScript.id,
           request: detail.request,
         })
         presets.clearPresetSelection()
         selection.resetScheduleDraft('manual')
         setPendingRequestDraft({
-          strategyId: matchingStrategy.id,
+          scriptId: matchingScript.id,
           request: detail.request,
         })
         openBuilder('runs')
@@ -101,7 +101,7 @@ export default function useGridOptimizerDraftActions({
         setRepeatingRunId(null)
       }
     },
-    [controller, openBuilder, presets, selection, strategies]
+    [controller, openBuilder, presets, selection, scripts]
   )
 
   const handleEditSchedule = useCallback(
@@ -109,12 +109,12 @@ export default function useGridOptimizerDraftActions({
       controller.prepareNewRun()
       presets.clearPresetSelection()
       selection.applyRunDraft({
-        strategyId: schedule.strategy_id,
+        scriptId: schedule.script_id,
         request: schedule.request,
       })
       selection.applyScheduleDraft(schedule)
       setPendingRequestDraft({
-        strategyId: schedule.strategy_id,
+        scriptId: schedule.script_id,
         request: schedule.request,
       })
       openBuilder('schedules')

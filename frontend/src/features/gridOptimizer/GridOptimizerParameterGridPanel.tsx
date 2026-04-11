@@ -254,7 +254,7 @@ export default function GridOptimizerParameterGridPanel({
 
                   {isReadonly ? (
                     <div className="mt-3 text-xs text-muted-foreground/90">
-                      Uses the strategy-defined value and is not included in the scan.
+                      Uses the script-defined value and is not included in the scan.
                     </div>
                   ) : null}
 

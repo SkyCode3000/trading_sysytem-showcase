@@ -15,7 +15,7 @@ import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
-import useStrategyCompileStatus from '../../components/strategyCompile/useStrategyCompileStatus'
+import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
 import { buildActiveScheduleRunById } from './runHelpers'
 import {
   buildGridOptimizerScopeSummaryRows,
@@ -41,16 +41,16 @@ export default function GridOptimizer({
   historyPortal,
 }: GridOptimizerProps) {
   const {
-    strategies,
-    setCurrentStrategy,
+    scripts,
+    setCurrentScript,
     setCode,
     setSymbol,
     setTimeframe,
     setInputValues,
   } = useAppStore(
     (state) => ({
-      strategies: state.strategies,
-      setCurrentStrategy: state.setCurrentStrategy,
+      scripts: state.scripts,
+      setCurrentScript: state.setCurrentScript,
       setCode: state.setCode,
       setSymbol: state.setSymbol,
       setTimeframe: state.setTimeframe,
@@ -71,9 +71,9 @@ export default function GridOptimizer({
   const [contentView, setContentView] = useState<GridOptimizerContentView>('results')
 
   const selection = useGridOptimizerSelectionMenus({
-    strategies,
+    scripts,
   })
-  const compileStatus = useStrategyCompileStatus(selection.selectedStrategy, { autoQueue: false })
+  const compileStatus = useScriptCompileStatus(selection.selectedScript, { autoQueue: false })
   const {
     execMode,
     execModeTouched,
@@ -81,7 +81,7 @@ export default function GridOptimizer({
   } = selection
 
   const controller = useGridOptimizerController({
-    selectedStrategy: selection.selectedStrategy,
+    selectedScript: selection.selectedScript,
     selectedSymbols: selection.selectedSymbols,
     selectedTimeframes: selection.selectedTimeframes,
     rangeFrom: selection.rangeFrom,
@@ -95,12 +95,12 @@ export default function GridOptimizer({
     setIsRunModalOpen: selection.setIsRunModalOpen,
     optimizerRuns,
     lastOptimizerUpdate,
-    strategyCompileStatus: compileStatus.status,
-    isStrategyCompileLoading: compileStatus.isLoading,
-    strategyCompileError: compileStatus.error,
+    scriptCompileStatus: compileStatus.status,
+    isScriptCompileLoading: compileStatus.isLoading,
+    scriptCompileError: compileStatus.error,
   })
   const presets = useGridOptimizerPresets({
-    selectedStrategy: selection.selectedStrategy,
+    selectedScript: selection.selectedScript,
     inputSchema: controller.inputSchema,
     paramOverrides: controller.paramOverrides,
     replaceParamOverrides: controller.replaceParamOverrides,
@@ -127,7 +127,7 @@ export default function GridOptimizer({
     setSortBy: selection.setSortBy,
   })
   const schedules = useGridOptimizerSchedules({
-    selectedStrategy: selection.selectedStrategy,
+    selectedScript: selection.selectedScript,
     selectedSymbols: selection.selectedSymbols,
     selectedTimeframes: selection.selectedTimeframes,
     execMode: selection.execMode,
@@ -156,7 +156,7 @@ export default function GridOptimizer({
     handleOpenNewRun,
     handleOpenNewSchedule,
   } = useGridOptimizerDraftActions({
-    strategies,
+    scripts,
     selection,
     controller,
     presets,
@@ -175,7 +175,7 @@ export default function GridOptimizer({
   const scopeSummaryRows = useMemo(
     () =>
       buildGridOptimizerScopeSummaryRows({
-        selectedStrategyName: selection.selectedStrategy?.name,
+        selectedScriptName: selection.selectedScript?.name,
         selectedSymbolsCount: selection.selectedSymbols.length,
         selectedTimeframesCount: selection.selectedTimeframes.length,
         activeOverrideCount: controller.preparedOptimizerOverrides.enabled.length,
@@ -196,7 +196,7 @@ export default function GridOptimizer({
       selection.rangeTo,
       selection.scheduleLookbackAmount,
       selection.scheduleLookbackUnit,
-      selection.selectedStrategy,
+      selection.selectedScript,
       selection.selectedSymbols.length,
       selection.selectedTimeframes.length,
     ]
@@ -212,10 +212,10 @@ export default function GridOptimizer({
     controller.optimizerSpaceEstimate.exceedsBackendLimit
 
   const { handleOpenResultInStudio, handleCreateBotFromResult } = useGridOptimizerResultActions({
-    selectedStrategy: selection.selectedStrategy,
+    selectedScript: selection.selectedScript,
     activeRunInputSchema: controller.activeRunInputSchema,
     activeRunRange: controller.activeRunRequest?.range ?? undefined,
-    setCurrentStrategy,
+    setCurrentScript,
     setCode,
     setInputValues,
     setSymbol,
@@ -270,7 +270,7 @@ export default function GridOptimizer({
     <GridOptimizerBuilderHost
       embedded={embedded}
       contentView={contentView}
-      strategies={strategies}
+      scripts={scripts}
       selection={selection}
       controller={controller}
       presets={presets}
@@ -300,7 +300,7 @@ export default function GridOptimizer({
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
-      strategyCode={controller.activeRunRequest?.code ?? null}
+      scriptCode={controller.activeRunRequest?.code ?? null}
       onOpenResultInStudio={handleOpenResultInStudio}
       onCreateBotFromResult={handleCreateBotFromResult}
     />

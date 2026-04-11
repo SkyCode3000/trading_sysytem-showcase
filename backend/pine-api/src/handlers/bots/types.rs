@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateBotRequest {
-    pub strategy_id: Option<String>,
+    pub script_id: Option<String>,
     pub symbol: String,
     pub timeframe: String,
     pub mode: Option<String>,
@@ -13,7 +13,7 @@ pub struct CreateBotRequest {
 #[derive(Debug, Serialize)]
 pub struct BotResponse {
     pub id: String,
-    pub strategy_id: Option<String>,
+    pub script_id: Option<String>,
     pub status: String,
     pub symbol: String,
     pub timeframe: String,
@@ -28,7 +28,7 @@ impl BotResponse {
     pub(super) fn from_record(bot: BotRecord, stats: Option<serde_json::Value>) -> Self {
         Self {
             id: bot.id.to_string(),
-            strategy_id: bot.strategy_id.map(|id| id.to_string()),
+            script_id: bot.script_id.map(|id| id.to_string()),
             status: bot.status,
             symbol: bot.symbol,
             timeframe: bot.timeframe,

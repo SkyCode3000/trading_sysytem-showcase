@@ -6,7 +6,7 @@ use uuid::Uuid;
 pub struct BotRecord {
     pub id: Uuid,
     pub owner_id: Uuid,
-    pub strategy_id: Option<Uuid>,
+    pub script_id: Option<Uuid>,
     pub status: String,
     pub symbol: String,
     pub timeframe: String,

@@ -34,7 +34,7 @@ use crate::data::BarData;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::{server_data_dir, tradingview_direct_runner_dir};
-use crate::repositories::strategy_engine_status_repo::{
+use crate::repositories::script_engine_status_repo::{
     StrategyEngineDebugArtifactsUpsertRequest, StrategyEngineDebugDimensionsUpsertRequest,
 };
 use crate::state::AppState;
@@ -88,18 +88,18 @@ pub async fn tradingview_run_start(
     State(state): State<AppState>,
     Json(req): Json<TradingViewRunStartRequest>,
 ) -> Result<Json<TradingViewRunStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let strategy_id = Uuid::parse_str(req.strategy_id.trim())
-        .map_err(|_| error_response(ApiError::invalid_request("Invalid strategy_id.")))?;
-    let strategy = state
-        .strategy_repo()
-        .get(strategy_id)
+    let script_id = Uuid::parse_str(req.script_id.trim())
+        .map_err(|_| error_response(ApiError::invalid_request("Invalid script_id.")))?;
+    let script = state
+        .script_repo()
+        .get(script_id)
         .await
         .map_err(|error| error_response(ApiError::internal(error.to_string())))?
-        .ok_or_else(|| error_response(ApiError::invalid_request("Strategy not found.")))?;
+        .ok_or_else(|| error_response(ApiError::invalid_request("Script not found.")))?;
 
-    if strategy.strategy.owner_id != auth.id {
+    if script.script.owner_id != auth.id {
         return Err(error_response(ApiError::invalid_request(
-            "Only owned strategies can be executed on original TradingView.",
+                "Only owned scripts can be executed on original TradingView.",
         )));
     }
 
@@ -122,9 +122,9 @@ pub async fn tradingview_run_start(
         .try_start(
             auth.id,
             TradingViewRunStartConfig {
-                strategy_id: strategy.strategy.id.to_string(),
-                strategy_name: strategy.strategy.name.clone(),
-                strategy_kind: strategy.strategy.kind.clone(),
+                script_id: script.script.id.to_string(),
+                script_name: script.script.name.clone(),
+                script_kind: script.script.kind.clone(),
                 symbol: symbol.clone(),
                 timeframe: timeframe.clone(),
                 require_auth,
@@ -139,9 +139,9 @@ pub async fn tradingview_run_start(
                 Json(ErrorResponse {
                     error: "run_already_active".to_string(),
                     message: format!(
-                        "TradingView run is already active for strategy {}.",
+                        "TradingView run is already active for script {}.",
                         snapshot
-                            .strategy_name
+                            .script_name
                             .unwrap_or_else(|| "unknown".to_string())
                     ),
                     span: None,
@@ -158,9 +158,9 @@ pub async fn tradingview_run_start(
         state.clone(),
         owner_id,
         session_id,
-        strategy.strategy.id,
-        strategy.strategy.name.clone(),
-        strategy.code,
+        script.script.id,
+        script.script.name.clone(),
+        script.code,
         symbol,
         timeframe,
         require_auth,

@@ -157,7 +157,7 @@ function App() {
           <div className="section-kicker mb-3">Booting workspace</div>
           <div className="text-lg font-semibold text-foreground">Loading trading terminal...</div>
           <div className="mt-2 text-sm text-muted-foreground">
-            Preparing strategies, theme and market context.
+            Preparing scripts, theme and market context.
           </div>
         </div>
       </div>

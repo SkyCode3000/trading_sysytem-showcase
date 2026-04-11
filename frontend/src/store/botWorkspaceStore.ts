@@ -7,24 +7,24 @@ import {
 
 interface BotWorkspaceState {
   selectedBotId: string | null
-  lastOpenedStrategyId: string | null
+  lastOpenedScriptId: string | null
   view: BotsWorkspaceView
   setSelectedBotId: (id: string | null) => void
-  setLastOpenedStrategyId: (id: string | null) => void
+  setLastOpenedScriptId: (id: string | null) => void
   setView: (view: BotsWorkspaceView) => void
 }
 
 const initialSettings = readUserSettings()
 const initialSelectedBotId = initialSettings.botsWorkspace?.selectedBotId ?? null
-const initialLastOpenedStrategyId =
-  initialSettings.botsWorkspace?.lastOpenedStrategyId ??
-  initialSettings.lastOpenedStrategyId ??
+const initialLastOpenedScriptId =
+  initialSettings.botsWorkspace?.lastOpenedScriptId ??
+  initialSettings.lastOpenedScriptId ??
   null
 const initialView = initialSettings.botsWorkspace?.view ?? 'monitor'
 
 export const useBotWorkspaceStore = create<BotWorkspaceState>((set) => ({
   selectedBotId: initialSelectedBotId,
-  lastOpenedStrategyId: initialLastOpenedStrategyId,
+  lastOpenedScriptId: initialLastOpenedScriptId,
   view: initialView,
   setSelectedBotId: (selectedBotId) => {
     updateUserSettings({
@@ -34,13 +34,13 @@ export const useBotWorkspaceStore = create<BotWorkspaceState>((set) => ({
     })
     set({ selectedBotId })
   },
-  setLastOpenedStrategyId: (lastOpenedStrategyId) => {
+  setLastOpenedScriptId: (lastOpenedScriptId) => {
     updateUserSettings({
       botsWorkspace: {
-        lastOpenedStrategyId,
+        lastOpenedScriptId,
       },
     })
-    set({ lastOpenedStrategyId })
+    set({ lastOpenedScriptId })
   },
   setView: (view) => {
     updateUserSettings({

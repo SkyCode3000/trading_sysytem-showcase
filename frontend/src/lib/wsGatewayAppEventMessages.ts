@@ -3,7 +3,7 @@ import {
   buildBotUpdateEvent,
   buildNotificationCreatedEvent,
   buildOptimizerUpdateEvent,
-  buildStrategyCompileUpdateEvent,
+  buildScriptCompileUpdateEvent,
   buildTradingViewCollectorUpdateEvent,
   buildTradingViewIgnoredAttemptUpsertedEvent,
   buildTradingViewImportUpsertedEvent,
@@ -28,8 +28,8 @@ export const handleAppEventGatewayMessage = ({
     return true
   }
 
-  if (type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
-    appEvents?.handlers.onEvent(buildStrategyCompileUpdateEvent(payloadObj, meta))
+  if (type === 'script_compile_update' && payloadObj && typeof payloadObj.script_id === 'string') {
+    appEvents?.handlers.onEvent(buildScriptCompileUpdateEvent(payloadObj, meta))
     return true
   }
 

@@ -35,7 +35,7 @@ use response::to_response;
 use timing::{compute_next_schedule_run_at, materialize_schedule_request};
 pub use types::*;
 use validation::{
-    ensure_visible_strategy, normalize_name, parse_timezone, parse_uuid, summarize_request,
+    ensure_visible_script, normalize_name, parse_timezone, parse_uuid, summarize_request,
     validate_cadence, validate_lookback,
 };
 
@@ -62,8 +62,8 @@ pub async fn optimizer_create_schedule(
     auth: AuthUser,
     Json(body): Json<CreateOptimizerScheduleRequest>,
 ) -> Result<Json<OptimizerScheduleResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let strategy_id = parse_uuid(&body.strategy_id, "strategy_id")?;
-    ensure_visible_strategy(&state, &auth, strategy_id).await?;
+    let script_id = parse_uuid(&body.script_id, "script_id")?;
+    ensure_visible_script(&state, &auth, script_id).await?;
     let name = normalize_name(&body.name)?;
     let timezone = body.timezone.trim().to_string();
     let _tz = parse_timezone(&timezone)?;
@@ -94,7 +94,7 @@ pub async fn optimizer_create_schedule(
         .optimizer_schedule_repo()
         .create(
             auth.id,
-            strategy_id,
+            script_id,
             &name,
             body.enabled,
             &timezone,
@@ -115,8 +115,8 @@ pub async fn optimizer_update_schedule(
     Json(body): Json<UpdateOptimizerScheduleRequest>,
 ) -> Result<Json<OptimizerScheduleResponse>, (StatusCode, Json<ErrorResponse>)> {
     let schedule_id = parse_uuid(&id, "schedule id")?;
-    let strategy_id = parse_uuid(&body.strategy_id, "strategy_id")?;
-    ensure_visible_strategy(&state, &auth, strategy_id).await?;
+    let script_id = parse_uuid(&body.script_id, "script_id")?;
+    ensure_visible_script(&state, &auth, script_id).await?;
     let name = normalize_name(&body.name)?;
     let timezone = body.timezone.trim().to_string();
     let _tz = parse_timezone(&timezone)?;
@@ -148,7 +148,7 @@ pub async fn optimizer_update_schedule(
         .update(
             auth.id,
             schedule_id,
-            strategy_id,
+            script_id,
             &name,
             body.enabled,
             &timezone,

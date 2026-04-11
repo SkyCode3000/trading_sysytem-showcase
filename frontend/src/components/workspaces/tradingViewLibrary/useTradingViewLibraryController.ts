@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import {
   api,
-  type TradingViewImportedStrategy,
+  type TradingViewImportedScript,
   type TradingViewSearchItem,
 } from '../../../lib/api'
 import {
@@ -10,7 +10,7 @@ import {
   toScriptListItem,
   toScriptListItems,
   upsertCachedScript,
-} from '../../../lib/strategyCatalog'
+} from '../../../lib/scriptCatalog'
 import { useAppStore } from '../../../store/appStore'
 import {
   TRADINGVIEW_MAX_PAGES,
@@ -29,15 +29,15 @@ export function useTradingViewLibraryController({
   onOpenStudio,
 }: UseTradingViewLibraryControllerArgs) {
   const {
-    strategies,
-    setStrategies,
-    setCurrentStrategy,
+    scripts,
+    setScripts,
+    setCurrentScript,
     setCode,
   } = useAppStore(
     (state) => ({
-      strategies: state.strategies,
-      setStrategies: state.setStrategies,
-      setCurrentStrategy: state.setCurrentStrategy,
+      scripts: state.scripts,
+      setScripts: state.setScripts,
+      setCurrentScript: state.setCurrentScript,
       setCode: state.setCode,
     }),
     shallow,
@@ -49,7 +49,7 @@ export function useTradingViewLibraryController({
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
   const [totalAvailableResults, setTotalAvailableResults] = useState<number | null>(null)
   const [totalAvailablePages, setTotalAvailablePages] = useState<number | null>(null)
-  const [imports, setImports] = useState<TradingViewImportedStrategy[]>([])
+  const [imports, setImports] = useState<TradingViewImportedScript[]>([])
   const [searching, setSearching] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadedPages, setLoadedPages] = useState(0)
@@ -117,7 +117,7 @@ export function useTradingViewLibraryController({
       setSearchInitialized(true)
     } catch (error) {
       setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to search TradingView strategies.',
+        error instanceof Error ? error.message : 'Failed to search TradingView scripts.',
       )
       setSearchInitialized(true)
     } finally {
@@ -138,31 +138,31 @@ export function useTradingViewLibraryController({
     void runSearch()
   }, [runSearch, searchInitialized])
 
-  const openStrategyInStudio = useCallback(
-    async (strategyId: string) => {
-      const cached = strategies.find((strategy) => strategy.id === strategyId)
+  const openScriptInStudio = useCallback(
+    async (scriptId: string) => {
+      const cached = scripts.find((script) => script.id === scriptId)
       if (cached?.code) {
-        setCurrentStrategy(cached)
+        setCurrentScript(cached)
         setCode(cached.code)
         onOpenStudio?.()
         return
       }
 
-      const script = await loadScript(strategyId)
-      setStrategies(toScriptListItems(upsertCachedScript(script)))
-      setCurrentStrategy(toScriptListItem(script))
+      const script = await loadScript(scriptId)
+      setScripts(toScriptListItems(upsertCachedScript(script)))
+      setCurrentScript(toScriptListItem(script))
       setCode(script.code)
       onOpenStudio?.()
     },
-    [onOpenStudio, setCode, setCurrentStrategy, setStrategies, strategies],
+    [onOpenStudio, scripts, setCode, setCurrentScript, setScripts],
   )
 
   const waitForImportCheck = useCallback(
-    async (strategyId: string, externalId: string) => {
+    async (scriptId: string, externalId: string) => {
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const items = await fetchImports()
         const imported =
-          items.find((candidate) => candidate.strategy_id === strategyId) ??
+          items.find((candidate) => candidate.script_id === scriptId) ??
           items.find((candidate) => candidate.external_id === externalId)
 
         if (imported && !isCompileCheckActive(imported.engine_last_status)) {
@@ -188,16 +188,16 @@ export function useTradingViewLibraryController({
           detail_url: item.detail_url,
           search_item: item.raw_search_item,
         })
-        setStrategies(toScriptListItems(upsertCachedScript(response.strategy)))
+        setScripts(toScriptListItems(upsertCachedScript(response.script)))
 
         await fetchImports()
 
         if (response.queued_compile) {
-          await waitForImportCheck(response.strategy.id, item.external_id)
+          await waitForImportCheck(response.script.id, item.external_id)
         }
 
         if (mode === 'studio') {
-          await openStrategyInStudio(response.strategy.id)
+          await openScriptInStudio(response.script.id)
         }
       } catch (error) {
         setWorkspaceError(
@@ -207,7 +207,7 @@ export function useTradingViewLibraryController({
         setImportingState(null)
       }
     },
-    [fetchImports, openStrategyInStudio, setStrategies, waitForImportCheck],
+    [fetchImports, openScriptInStudio, setScripts, waitForImportCheck],
   )
 
   const handleSearchSubmit = useCallback(
@@ -233,7 +233,7 @@ export function useTradingViewLibraryController({
     loadedPages,
     loadingImports,
     loadingMore,
-    openStrategyInStudio,
+    openScriptInStudio,
     query,
     refreshImports,
     scriptType,

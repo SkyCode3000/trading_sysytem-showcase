@@ -11,5 +11,3 @@ export interface ScriptSummaryResponse {
 export interface ScriptResponse extends ScriptSummaryResponse {
   code: string
 }
-
-export type StrategyResponse = ScriptResponse

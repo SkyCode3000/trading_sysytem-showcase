@@ -13,10 +13,10 @@ import { cn } from '../../lib/cn'
 import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
 import { useThemeStore } from '../../store/themeStore'
-import StrategyCompileArtifactModal, {
-  type StrategyCompileArtifactItem,
-} from '../strategyCompile/StrategyCompileArtifactModal'
-import useStrategyCompileStatus from '../strategyCompile/useStrategyCompileStatus'
+import ScriptCompileArtifactModal, {
+  type ScriptCompileArtifactItem,
+} from '../scriptCompile/ScriptCompileArtifactModal'
+import useScriptCompileStatus from '../scriptCompile/useScriptCompileStatus'
 import Button from '../ui/Button'
 import {
   buildToolbarPipelineInfo,
@@ -40,7 +40,7 @@ export default function EditorWorkspaceToolbar({
   const {
     compileDiagnostics,
     error,
-    currentStrategy,
+    currentScript,
     openEditorDialog,
     isLoading,
     lastCompileKey,
@@ -51,7 +51,7 @@ export default function EditorWorkspaceToolbar({
     (state) => ({
       compileDiagnostics: state.compileDiagnostics,
       error: state.error,
-      currentStrategy: state.currentStrategy,
+      currentScript: state.currentScript,
       openEditorDialog: state.openEditorDialog,
       isLoading: state.isLoading,
       lastCompileKey: state.lastCompileKey,
@@ -63,14 +63,14 @@ export default function EditorWorkspaceToolbar({
   )
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
-  const [selectedArtifact, setSelectedArtifact] = useState<StrategyCompileArtifactItem | null>(null)
+  const [selectedArtifact, setSelectedArtifact] = useState<ScriptCompileArtifactItem | null>(null)
   const [isArtifactsMenuOpen, setIsArtifactsMenuOpen] = useState(false)
   const [artifactsMenuPosition, setArtifactsMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const artifactsMenuRef = useRef<HTMLDivElement | null>(null)
   const artifactsButtonRef = useRef<HTMLButtonElement | null>(null)
-  const compileStatus = useStrategyCompileStatus(
-    currentStrategy ? { id: currentStrategy.id, name: currentStrategy.name } : null
+  const compileStatus = useScriptCompileStatus(
+    currentScript ? { id: currentScript.id, name: currentScript.name } : null
   )
 
   const monacoTheme =
@@ -165,7 +165,7 @@ export default function EditorWorkspaceToolbar({
     () =>
       buildToolbarPipelineInfo({
         artifactsCount: compileStatus.artifacts.length,
-        currentStrategySaved: Boolean(currentStrategy),
+        currentScriptSaved: Boolean(currentScript),
         error: compileStatus.error,
         isLoading: compileStatus.isLoading,
         status: compileStatus.status,
@@ -175,7 +175,7 @@ export default function EditorWorkspaceToolbar({
       compileStatus.error,
       compileStatus.isLoading,
       compileStatus.status,
-      currentStrategy,
+      currentScript,
     ],
   )
 
@@ -312,7 +312,7 @@ export default function EditorWorkspaceToolbar({
         </div>
       </div>
 
-      <StrategyCompileArtifactModal
+      <ScriptCompileArtifactModal
         artifact={selectedArtifact}
         open={selectedArtifact !== null}
         onClose={() => setSelectedArtifact(null)}

@@ -19,7 +19,7 @@ export const BASE_EXEC_MODES = [
   }, {
     value: 'gpu_full_parity' as const satisfies OptimizerExecutionMode,
     label: 'GPU Full Parity',
-    description: 'Exact native GPU strategy runtime with full parity semantics',
+    description: 'Exact native GPU script runtime with full parity semantics',
     disabled: false,
   }, {
     value: 'cpu' as const satisfies OptimizerExecutionMode,

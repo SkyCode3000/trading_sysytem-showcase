@@ -3,14 +3,14 @@ import Button from '../../components/ui/Button'
 import GridOptimizerLaunchReviewPanel from './GridOptimizerLaunchReviewPanel'
 import type { OptimizerModalMode, OptimizerPreparedOverrides, OptimizerSpaceEstimate } from './types'
 
-type StrategyOption = { id: string; name: string }
+type ScriptOption = { id: string; name: string }
 type ScopeSummaryRow = { label: string; value: string; description?: string }
 
 type GridOptimizerBuilderLaunchPanelProps = {
   optimizerMode: OptimizerModalMode
   presentation: 'modal' | 'panel'
   editingScheduleId: string | null
-  selectedStrategy: StrategyOption | null
+  selectedScript: ScriptOption | null
   scopeSummaryRows: ScopeSummaryRow[]
   optimizerSpaceEstimate: Pick<
     OptimizerSpaceEstimate,
@@ -34,7 +34,7 @@ export default function GridOptimizerBuilderLaunchPanel({
   optimizerMode,
   presentation,
   editingScheduleId,
-  selectedStrategy,
+  selectedScript,
   scopeSummaryRows,
   optimizerSpaceEstimate,
   preparedOptimizerOverrides,
@@ -50,7 +50,7 @@ export default function GridOptimizerBuilderLaunchPanel({
   handleRun,
   handleCancel,
 }: GridOptimizerBuilderLaunchPanelProps) {
-  const compactScopeRows = scopeSummaryRows.filter((row) => row.label !== 'Strategy' && row.label !== 'Total jobs')
+  const compactScopeRows = scopeSummaryRows.filter((row) => row.label !== 'script' && row.label !== 'Total jobs')
 
   const compactSummaryStrip =
     compactScopeRows.length > 0 ? (
@@ -105,8 +105,8 @@ export default function GridOptimizerBuilderLaunchPanel({
         }}
         disabled={
           optimizerMode === 'schedule'
-            ? isSavingSchedule || !selectedStrategy || isRunBlockedByPreflight
-            : isRunning || !selectedStrategy || isRunBlockedByPreflight
+            ? isSavingSchedule || !selectedScript || isRunBlockedByPreflight
+            : isRunning || !selectedScript || isRunBlockedByPreflight
         }
         variant="primary"
         size="md"

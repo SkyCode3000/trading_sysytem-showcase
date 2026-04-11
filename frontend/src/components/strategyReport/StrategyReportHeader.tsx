@@ -38,7 +38,7 @@ type StrategyReportHeaderProps = {
   setIsRangeMenuOpen: Dispatch<SetStateAction<boolean>>
   setMetricsTab: Dispatch<SetStateAction<StrategyReportMetricsTab>>
   setSubTab: Dispatch<SetStateAction<StrategyReportSubTab>>
-  strategyName: string
+  scriptName: string
   subTab: StrategyReportSubTab
 }
 
@@ -60,7 +60,7 @@ export default function StrategyReportHeader({
   setIsRangeMenuOpen,
   setMetricsTab,
   setSubTab,
-  strategyName,
+  scriptName,
   subTab,
 }: StrategyReportHeaderProps) {
   return (
@@ -71,7 +71,7 @@ export default function StrategyReportHeader({
             <div className="rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Report
             </div>
-            <div className="truncate text-[17px] font-semibold text-foreground">{strategyName}</div>
+            <div className="truncate text-[17px] font-semibold text-foreground">{scriptName}</div>
           </div>
         </div>
 

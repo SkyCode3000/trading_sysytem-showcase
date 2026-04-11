@@ -42,23 +42,23 @@ impl AppState {
     }
 
     /// Get strategy repository
-    pub fn strategy_repo(&self) -> &StrategyRepository {
-        &self.inner.strategy_repo
+    pub fn script_repo(&self) -> &ScriptRepository {
+        &self.inner.script_repo
     }
 
     /// Get imported strategy source metadata repository
-    pub fn strategy_source_metadata_repo(&self) -> &StrategySourceMetadataRepository {
-        &self.inner.strategy_source_metadata_repo
+    pub fn script_source_metadata_repo(&self) -> &ScriptSourceMetadataRepository {
+        &self.inner.script_source_metadata_repo
     }
 
     /// Get generic strategy engine status repository
-    pub fn strategy_engine_status_repo(&self) -> &StrategyEngineStatusRepository {
-        &self.inner.strategy_engine_status_repo
+    pub fn script_engine_status_repo(&self) -> &ScriptEngineStatusRepository {
+        &self.inner.script_engine_status_repo
     }
 
     /// Get imported strategy source comment repository
-    pub fn strategy_source_comment_repo(&self) -> &StrategySourceCommentRepository {
-        &self.inner.strategy_source_comment_repo
+    pub fn script_source_comment_repo(&self) -> &ScriptSourceCommentRepository {
+        &self.inner.script_source_comment_repo
     }
 
     /// Persistent TradingView collector state repository
@@ -144,8 +144,8 @@ impl AppState {
         &self.inner.notification_service
     }
 
-    /// Strategy compile jobs
-    pub fn compile_jobs(&self) -> &StrategyCompileJobs {
+    /// Script compile jobs
+    pub fn compile_jobs(&self) -> &ScriptCompileJobs {
         &self.inner.compile_jobs
     }
 

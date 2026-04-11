@@ -18,10 +18,10 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     onClose,
     presentation = 'modal',
     showCloseButton = true,
-    strategies,
-    selectedStrategyId,
-    selectedStrategy,
-    setSelectedStrategyId,
+    scripts,
+    selectedScriptId,
+    selectedScript,
+    setSelectedScriptId,
     scopeSummaryRows,
     optimizerSpaceEstimate,
     preparedOptimizerOverrides,
@@ -142,7 +142,7 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
       optimizerMode={optimizerMode}
       presentation={presentation}
       editingScheduleId={editingScheduleId}
-      selectedStrategy={selectedStrategy}
+      selectedScript={selectedScript}
       scopeSummaryRows={scopeSummaryRows}
       optimizerSpaceEstimate={optimizerSpaceEstimate}
       preparedOptimizerOverrides={preparedOptimizerOverrides}
@@ -233,10 +233,10 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
       >
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-hidden">
           <GridOptimizerBuilderSetupPanel
-            strategies={strategies}
-            selectedStrategyId={selectedStrategyId}
-            selectedStrategy={selectedStrategy}
-            setSelectedStrategyId={setSelectedStrategyId}
+            scripts={scripts}
+            selectedScriptId={selectedScriptId}
+            selectedScript={selectedScript}
+            setSelectedScriptId={setSelectedScriptId}
             execModes={execModes}
             execMode={execMode}
             setExecMode={setExecMode}

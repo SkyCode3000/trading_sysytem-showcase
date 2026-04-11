@@ -6,7 +6,7 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StrategyCompileArtifact {
+pub struct ScriptCompileArtifact {
     pub id: String,
     pub label: String,
     pub kind: String,
@@ -34,10 +34,10 @@ pub struct StrategyCompileArtifact {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StrategyCompileStatus {
+pub struct ScriptCompileStatus {
     pub job_id: String,
-    pub strategy_id: String,
-    pub strategy_name: String,
+    pub script_id: String,
+    pub script_name: String,
     pub version: i32,
     pub status: String,
     pub stage: String,
@@ -57,7 +57,7 @@ pub struct StrategyCompileStatus {
     pub cuda_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cuda_fast_reason: Option<String>,
-    pub artifacts: Vec<StrategyCompileArtifact>,
+    pub artifacts: Vec<ScriptCompileArtifact>,
     pub created_at: i64,
     pub updated_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -69,33 +69,33 @@ pub struct StrategyCompileStatus {
 }
 
 #[derive(Clone, Default)]
-pub struct StrategyCompileJobs {
-    inner: Arc<RwLock<HashMap<Uuid, StrategyCompileStatus>>>,
+pub struct ScriptCompileJobs {
+    inner: Arc<RwLock<HashMap<Uuid, ScriptCompileStatus>>>,
 }
 
-impl StrategyCompileJobs {
+impl ScriptCompileJobs {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub async fn get(&self, strategy_id: Uuid) -> Option<StrategyCompileStatus> {
-        self.inner.read().await.get(&strategy_id).cloned()
+    pub async fn get(&self, script_id: Uuid) -> Option<ScriptCompileStatus> {
+        self.inner.read().await.get(&script_id).cloned()
     }
 
-    pub async fn replace(&self, strategy_id: Uuid, status: StrategyCompileStatus) {
-        self.inner.write().await.insert(strategy_id, status);
+    pub async fn replace(&self, script_id: Uuid, status: ScriptCompileStatus) {
+        self.inner.write().await.insert(script_id, status);
     }
 
     pub async fn replace_if_current(
         &self,
-        strategy_id: Uuid,
+        script_id: Uuid,
         job_id: &str,
-        status: StrategyCompileStatus,
+        status: ScriptCompileStatus,
     ) -> bool {
         let mut guard = self.inner.write().await;
-        match guard.get(&strategy_id) {
+        match guard.get(&script_id) {
             Some(current) if current.job_id == job_id => {
-                guard.insert(strategy_id, status);
+                guard.insert(script_id, status);
                 true
             }
             _ => false,

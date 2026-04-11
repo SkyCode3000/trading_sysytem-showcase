@@ -1,0 +1,286 @@
+//! Script repository backed by Postgres
+
+use chrono::Utc;
+use sqlx::{postgres::PgPool, Row};
+use uuid::Uuid;
+
+mod checksum;
+mod row_mapping;
+mod types;
+
+use checksum::compute_checksum;
+use row_mapping::{row_to_saved_script_summary, row_to_script_with_code};
+#[allow(unused_imports)]
+pub use types::{SavedScriptSummary, ScriptRecord, ScriptSaveRequest, ScriptWithCode};
+
+pub struct ScriptRepository {
+    pool: PgPool,
+}
+
+impl ScriptRepository {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn list_public_summaries(&self) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE s.is_public = true
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_public(&self) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.is_public = true
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_script_with_code).collect()
+    }
+
+    pub async fn list_owned_summaries(
+        &self,
+        owner_id: Uuid,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE s.owner_id = $1
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_visible_summaries(
+        &self,
+        owner_id: Option<Uuid>,
+        query: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
+            ORDER BY s.updated_at DESC
+            LIMIT $3 OFFSET $4
+            "#,
+        )
+        .bind(owner_id)
+        .bind(query)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_visible_summaries_by_ids(
+        &self,
+        owner_id: Option<Uuid>,
+        ids: &[Uuid],
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND s.id = ANY($2::uuid[])
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .bind(ids.to_vec())
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_owned(&self, owner_id: Uuid) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.owner_id = $1
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_script_with_code).collect()
+    }
+
+    pub async fn get(&self, id: Uuid) -> Result<Option<ScriptWithCode>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.id = $1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_script_with_code).transpose()?)
+    }
+
+    pub async fn save(&self, req: ScriptSaveRequest) -> Result<ScriptWithCode, sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        let now = Utc::now();
+        let checksum = compute_checksum(&req.code);
+
+        let owner_row = sqlx::query(
+            r#"
+            SELECT owner_id, current_version
+            FROM scripts
+            WHERE id = $1
+            "#,
+        )
+        .bind(req.id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let next_version = if let Some(row) = owner_row {
+            let owner_id: Uuid = row.get("owner_id");
+            if owner_id != req.owner_id {
+                return Err(sqlx::Error::RowNotFound);
+            }
+            let current_version: i32 = row.get("current_version");
+            sqlx::query(
+                r#"
+                UPDATE scripts
+                SET name = $2,
+                    kind = $3,
+                    is_public = $4,
+                    current_version = $5,
+                    updated_at = $6
+                WHERE id = $1
+                "#,
+            )
+            .bind(req.id)
+            .bind(&req.name)
+            .bind(&req.kind)
+            .bind(req.is_public)
+            .bind(current_version + 1)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
+            current_version + 1
+        } else {
+            sqlx::query(
+                r#"
+                INSERT INTO scripts
+                  (id, owner_id, name, kind, is_public, current_version, created_at, updated_at)
+                VALUES
+                  ($1, $2, $3, $4, $5, 1, $6, $6)
+                "#,
+            )
+            .bind(req.id)
+            .bind(req.owner_id)
+            .bind(&req.name)
+            .bind(&req.kind)
+            .bind(req.is_public)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
+            1
+        };
+
+        sqlx::query(
+            r#"
+            INSERT INTO script_versions
+              (id, script_id, version, code, checksum, inputs_schema, created_at)
+            VALUES
+              ($1, $2, $3, $4, $5, $6, $7)
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(req.id)
+        .bind(next_version)
+        .bind(&req.code)
+        .bind(checksum)
+        .bind(req.inputs_schema)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+
+        let row = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.id = $1
+            "#,
+        )
+        .bind(req.id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+
+        row_to_script_with_code(row)
+    }
+
+    pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query("DELETE FROM scripts WHERE id = $1")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn delete_owned(&self, id: Uuid, owner_id: Uuid) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query("DELETE FROM scripts WHERE id = $1 AND owner_id = $2")
+            .bind(id)
+            .bind(owner_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+}

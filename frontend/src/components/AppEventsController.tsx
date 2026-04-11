@@ -10,7 +10,7 @@ import { shallow } from 'zustand/shallow'
 export default function AppEventsController() {
   const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
   const {
-    applyStrategyCompileUpdate,
+    applyScriptCompileUpdate,
     applyOptimizerUpdate,
     applyBotUpdate,
     applyTradingViewCollectorUpdate,
@@ -19,7 +19,7 @@ export default function AppEventsController() {
     applyTradingViewIgnoredAttemptUpsert,
   } = useAppEventsStore(
     (state) => ({
-      applyStrategyCompileUpdate: state.applyStrategyCompileUpdate,
+      applyScriptCompileUpdate: state.applyScriptCompileUpdate,
       applyOptimizerUpdate: state.applyOptimizerUpdate,
       applyBotUpdate: state.applyBotUpdate,
       applyTradingViewCollectorUpdate: state.applyTradingViewCollectorUpdate,
@@ -42,8 +42,8 @@ export default function AppEventsController() {
     }
     gatewaySocket.subscribeAppEvents(() => authTokens.getAccessToken(), {
       onEvent: (event: AppEvent) => {
-        if (event.type === 'strategy_compile_update') {
-          applyStrategyCompileUpdate(event)
+        if (event.type === 'script_compile_update') {
+          applyScriptCompileUpdate(event)
           return
         }
         if (event.type === 'optimizer_update') {
@@ -86,7 +86,7 @@ export default function AppEventsController() {
     }
   }, [
     user,
-    applyStrategyCompileUpdate,
+    applyScriptCompileUpdate,
     applyOptimizerUpdate,
     applyBotUpdate,
     applyTradingViewCollectorUpdate,

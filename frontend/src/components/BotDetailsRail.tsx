@@ -25,7 +25,7 @@ export default function BotDetailsRail() {
     <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[24px]">
       <BotDetailsHeader
         bot={details.selectedBot}
-        strategyName={details.selectedStrategyName}
+        scriptName={details.selectedScriptName}
         activeTab={details.activeTab}
         canManagePosition={details.canManagePosition}
         canStart={details.canStart}
@@ -48,7 +48,7 @@ export default function BotDetailsRail() {
         {details.activeTab === 'overview' ? (
           <BotDetailsOverviewPanel
             bot={details.selectedBot}
-            strategyName={details.selectedStrategyName}
+            scriptName={details.selectedScriptName}
             orders={details.botOrders}
             fills={details.botFills}
             logs={details.botLogs}

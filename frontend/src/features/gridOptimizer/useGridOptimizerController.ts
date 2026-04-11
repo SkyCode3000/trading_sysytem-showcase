@@ -7,10 +7,10 @@ import type {
   OptimizerExecutionMode,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
-  StrategyCompileStatus,
+  ScriptCompileStatus,
 } from '../../lib/api'
 import { api } from '../../lib/api'
-import { loadScript } from '../../lib/strategyCatalog'
+import { loadScript } from '../../lib/scriptCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
 import {
@@ -35,7 +35,7 @@ import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
 import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
 
 export default function useGridOptimizerController({
-  selectedStrategy,
+  selectedScript,
   selectedSymbols,
   selectedTimeframes,
   rangeFrom,
@@ -49,11 +49,11 @@ export default function useGridOptimizerController({
   setIsRunModalOpen,
   optimizerRuns,
   lastOptimizerUpdate,
-  strategyCompileStatus,
-  isStrategyCompileLoading,
-  strategyCompileError,
+  scriptCompileStatus,
+  isScriptCompileLoading,
+  scriptCompileError,
 }: {
-  selectedStrategy: { id: string; name: string } | null
+  selectedScript: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   rangeFrom: string
@@ -67,9 +67,9 @@ export default function useGridOptimizerController({
   setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
   optimizerRuns: Record<string, OptimizerRunUpdate>
   lastOptimizerUpdate: OptimizerRunUpdate | null
-  strategyCompileStatus: StrategyCompileStatus | null
-  isStrategyCompileLoading: boolean
-  strategyCompileError: string | null
+  scriptCompileStatus: ScriptCompileStatus | null
+  isScriptCompileLoading: boolean
+  scriptCompileError: string | null
 }) {
   const [results, setResults] = useState<GridResult[]>([])
   const [totalConfigs, setTotalConfigs] = useState(0)
@@ -95,7 +95,7 @@ export default function useGridOptimizerController({
     toggleSelectOption,
     updateNumericOverride,
   } = useGridOptimizerInputOverrides({
-    selectedStrategy,
+    selectedScript,
     setError,
   })
   const {
@@ -108,21 +108,21 @@ export default function useGridOptimizerController({
     setError,
   })
   const optimizerSpaceEstimate = useMemo(() => {
-    if (!selectedStrategy) return buildOptimizerSpaceEstimate([], 0, 0)
+    if (!selectedScript) return buildOptimizerSpaceEstimate([], 0, 0)
     return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
-  }, [preparedOptimizerOverrides.enabled, selectedStrategy, selectedSymbols.length, selectedTimeframes.length])
+  }, [preparedOptimizerOverrides.enabled, selectedScript, selectedSymbols.length, selectedTimeframes.length])
   const gpuModeStatus = useMemo<GpuModeStatus>(
     () =>
       resolveControllerGpuModeStatus({
-        selectedStrategy,
-        isStrategyCompileLoading,
-        strategyCompileStatus,
-        strategyCompileError,
+        selectedScript,
+        isScriptCompileLoading,
+        scriptCompileStatus,
+        scriptCompileError,
       }),
-    [isStrategyCompileLoading, selectedStrategy, strategyCompileError, strategyCompileStatus]
+    [isScriptCompileLoading, selectedScript, scriptCompileError, scriptCompileStatus]
   )
-  const estimatedPresetCount = selectedStrategy ? optimizerSpaceEstimate.inputCombinations : 0n
-  const estimatedTotalJobs = selectedStrategy ? optimizerSpaceEstimate.totalConfigs : 0n
+  const estimatedPresetCount = selectedScript ? optimizerSpaceEstimate.inputCombinations : 0n
+  const estimatedTotalJobs = selectedScript ? optimizerSpaceEstimate.totalConfigs : 0n
   const execModes = useMemo(
     () =>
       BASE_EXEC_MODES.map((mode) =>
@@ -198,7 +198,7 @@ export default function useGridOptimizerController({
 
   const handleRun = useCallback(async () => {
     const validationError = validateGridOptimizerRunStart({
-      selectedStrategy,
+      selectedScript,
       selectedSymbols,
       selectedTimeframes,
       preparedOptimizerOverrides,
@@ -208,16 +208,16 @@ export default function useGridOptimizerController({
       setError(validationError)
       return false
     }
-    if (!selectedStrategy) return false
-    const runStrategy = selectedStrategy
+    if (!selectedScript) return false
+    const runScript = selectedScript
     setIsRunning(true)
     setError(null)
     setResults([])
     setRunError(null)
     try {
-      const script = await loadScript(runStrategy.id)
+      const script = await loadScript(runScript.id)
       const runRequest = buildGridOptimizerRunRequest({
-        selectedStrategy: runStrategy,
+        selectedScript: runScript,
         code: script.code,
         selectedSymbols,
         selectedTimeframes,
@@ -229,7 +229,7 @@ export default function useGridOptimizerController({
         execMode,
         execModes,
       })
-      const response = await api.optimizerRun({ name: runStrategy.name, ...runRequest })
+      const response = await api.optimizerRun({ name: runScript.name, ...runRequest })
       setActiveRunId(response.run_id)
       setActiveRunRequest(runRequest)
       setActiveRunInputSchema(inputSchema)
@@ -238,7 +238,7 @@ export default function useGridOptimizerController({
         dedupeRunHistory([
           buildOptimizerRunHistorySummary({
             response,
-            selectedStrategy: runStrategy,
+            selectedScript: runScript,
             request: runRequest,
             enabledParamCount: preparedOptimizerOverrides.enabled.length,
           }),
@@ -252,7 +252,7 @@ export default function useGridOptimizerController({
       setIsRunning(false)
       return false
     }
-  }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedStrategy, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
+  }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedScript, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return

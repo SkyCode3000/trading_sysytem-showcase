@@ -16,7 +16,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     mut command_rx: mpsc::Receiver<BotCommand>,
 ) {
     let bot_repo = BotRepository::new(state.db().pool().clone());
-    let strategy_repo = StrategyRepository::new(state.db().pool().clone());
+    let script_repo = ScriptRepository::new(state.db().pool().clone());
     let paper_repo = PaperRepository::new(state.db().pool().clone());
 
     let bot = match bot_repo.get(bot_id).await.ok().flatten() {
@@ -24,13 +24,13 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         _ => return,
     };
 
-    let Some(strategy_id) = bot.strategy_id else {
+    let Some(script_id) = bot.script_id else {
         let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
         emit_bot_update(&state, owner_id, bot_id, "error", None);
         return;
     };
-    let strategy = match strategy_repo.get(strategy_id).await.ok().flatten() {
-        Some(strategy) => strategy,
+    let saved_script = match script_repo.get(script_id).await.ok().flatten() {
+        Some(saved_script) => saved_script,
         None => {
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
             emit_bot_update(&state, owner_id, bot_id, "error", None);
@@ -80,12 +80,12 @@ pub(in crate::bot_manager) async fn run_bot_loop(
             "symbol": bot.symbol,
             "timeframe": bot.timeframe,
             "mode": bot.mode,
-            "strategy_id": strategy_id,
+            "script_id": script_id,
         }),
     )
     .await;
 
-    let compiled = match compile_cached(&state, &strategy.code, &compiler_config).await {
+    let compiled = match compile_cached(&state, &saved_script.code, &compiler_config).await {
         Ok(output) => {
             log_bot_event(
                 &bot_repo,

@@ -97,7 +97,7 @@ export function DebugRunPanel({
           <DetailCard
             label="Current strategy"
             value={tradingViewRunCurrentAction}
-            subtle={!runSnapshot?.strategy_name}
+            subtle={!runSnapshot?.script_name}
           />
           <DetailCard
             label="Target"
@@ -128,7 +128,7 @@ export function DebugRunPanel({
             value={debugGoldenSummary}
             subtle={!runSnapshot?.report_path && !runSnapshot?.local_report_path}
           />
-          <DetailCard label="Run session" value={debugRunSummary} subtle={!runSnapshot?.strategy_name} />
+          <DetailCard label="Run session" value={debugRunSummary} subtle={!runSnapshot?.script_name} />
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">

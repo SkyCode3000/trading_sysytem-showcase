@@ -5,7 +5,7 @@ impl BotRepository {
     pub async fn create(
         &self,
         owner_id: Uuid,
-        strategy_id: Option<Uuid>,
+        script_id: Option<Uuid>,
         symbol: &str,
         timeframe: &str,
         mode: &str,
@@ -15,13 +15,13 @@ impl BotRepository {
         let now = Utc::now();
         sqlx::query(
             r#"
-            INSERT INTO bots (id, owner_id, strategy_id, status, symbol, timeframe, mode, config, created_at, updated_at)
+            INSERT INTO bots (id, owner_id, script_id, status, symbol, timeframe, mode, config, created_at, updated_at)
             VALUES ($1, $2, $3, 'stopped', $4, $5, $6, $7, $8, $8)
             "#,
         )
         .bind(id)
         .bind(owner_id)
-        .bind(strategy_id)
+        .bind(script_id)
         .bind(symbol)
         .bind(timeframe)
         .bind(mode)
@@ -33,7 +33,7 @@ impl BotRepository {
         Ok(BotRecord {
             id,
             owner_id,
-            strategy_id,
+            script_id,
             status: "stopped".to_string(),
             symbol: symbol.to_string(),
             timeframe: timeframe.to_string(),
@@ -47,7 +47,7 @@ impl BotRepository {
     pub async fn list_owned(&self, owner_id: Uuid) -> Result<Vec<BotRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
-            SELECT id, owner_id, strategy_id, status, symbol, timeframe, mode, config, created_at, updated_at
+            SELECT id, owner_id, script_id, status, symbol, timeframe, mode, config, created_at, updated_at
             FROM bots
             WHERE owner_id = $1
             ORDER BY updated_at DESC
@@ -63,7 +63,7 @@ impl BotRepository {
     pub async fn get(&self, id: Uuid) -> Result<Option<BotRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, owner_id, strategy_id, status, symbol, timeframe, mode, config, created_at, updated_at
+            SELECT id, owner_id, script_id, status, symbol, timeframe, mode, config, created_at, updated_at
             FROM bots
             WHERE id = $1
             "#,

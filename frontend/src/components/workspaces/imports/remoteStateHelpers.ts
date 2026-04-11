@@ -100,8 +100,8 @@ export const buildRunArtifactView = (
 }
 
 export const buildDebugRunSummary = (snapshot: TradingViewRunSnapshot | null) =>
-  snapshot?.strategy_name
-    ? `${snapshot.strategy_name} | ${formatShortStatus(snapshot.status)}`
+  snapshot?.script_name
+    ? `${snapshot.script_name} | ${formatShortStatus(snapshot.status)}`
     : 'No active compare run'
 
 export const buildDebugCaptureSummary = (snapshot: TradingViewRunSnapshot | null) =>

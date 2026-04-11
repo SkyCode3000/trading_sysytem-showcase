@@ -2,146 +2,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-const MAX_LOG_ENTRIES: usize = 32;
+mod logs;
+mod types;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(default)]
-pub struct TradingViewCollectorConfig {
-    pub include_all_results: bool,
-    pub include_strategies: bool,
-    pub include_indicators: bool,
-    pub include_libraries: bool,
-    pub include_recent_sort: bool,
-    pub include_default_sort: bool,
-    pub queue_compile_after_import: bool,
-    pub pages_per_feed: u32,
-    pub continuous: bool,
-    pub request_delay_ms: u64,
-    pub cycle_delay_ms: u64,
-}
-
-impl Default for TradingViewCollectorConfig {
-    fn default() -> Self {
-        Self {
-            include_all_results: true,
-            include_strategies: true,
-            include_indicators: true,
-            include_libraries: true,
-            include_recent_sort: true,
-            include_default_sort: true,
-            queue_compile_after_import: false,
-            pages_per_feed: 10,
-            continuous: true,
-            request_delay_ms: 350,
-            cycle_delay_ms: 4_000,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TradingViewCollectorLogEntry {
-    pub timestamp: i64,
-    pub level: String,
-    pub message: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TradingViewCollectorFeedCursor {
-    pub query: String,
-    pub script_type: String,
-    pub sort: String,
-    pub next_page: u32,
-    pub next_url: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TradingViewCollectorSnapshot {
-    pub session_id: String,
-    pub status: String,
-    pub stop_requested: bool,
-    pub config: TradingViewCollectorConfig,
-    pub cycle_index: u64,
-    pub feeds_started: u64,
-    pub feeds_completed: u64,
-    pub pages_scanned: u64,
-    pub results_seen: u64,
-    pub imported_count: u64,
-    pub updated_count: u64,
-    pub queued_compile_count: u64,
-    pub skipped_existing_count: u64,
-    pub duplicate_count: u64,
-    pub ignored_count: u64,
-    pub failed_import_count: u64,
-    pub current_phase: String,
-    pub current_query: Option<String>,
-    pub current_script_type: Option<String>,
-    pub current_sort: Option<String>,
-    pub current_page: Option<u32>,
-    pub current_url: Option<String>,
-    pub current_item_name: Option<String>,
-    pub current_item_kind: Option<String>,
-    pub feed_cursors: Vec<TradingViewCollectorFeedCursor>,
-    pub started_at: Option<i64>,
-    pub updated_at: i64,
-    pub last_persisted_at: Option<i64>,
-    pub finished_at: Option<i64>,
-    pub last_error: Option<String>,
-    pub recent_logs: Vec<TradingViewCollectorLogEntry>,
-}
-
-impl Default for TradingViewCollectorSnapshot {
-    fn default() -> Self {
-        Self::idle()
-    }
-}
-
-impl TradingViewCollectorSnapshot {
-    pub fn idle() -> Self {
-        let now = Utc::now().timestamp_millis();
-        Self {
-            session_id: Uuid::new_v4().to_string(),
-            status: "idle".to_string(),
-            stop_requested: false,
-            config: TradingViewCollectorConfig::default(),
-            cycle_index: 0,
-            feeds_started: 0,
-            feeds_completed: 0,
-            pages_scanned: 0,
-            results_seen: 0,
-            imported_count: 0,
-            updated_count: 0,
-            queued_compile_count: 0,
-            skipped_existing_count: 0,
-            duplicate_count: 0,
-            ignored_count: 0,
-            failed_import_count: 0,
-            current_phase: "idle".to_string(),
-            current_query: None,
-            current_script_type: None,
-            current_sort: None,
-            current_page: None,
-            current_url: None,
-            current_item_name: None,
-            current_item_kind: None,
-            feed_cursors: Vec::new(),
-            started_at: None,
-            updated_at: now,
-            last_persisted_at: None,
-            finished_at: None,
-            last_error: None,
-            recent_logs: Vec::new(),
-        }
-    }
-
-    pub fn is_active(&self) -> bool {
-        matches!(self.status.as_str(), "running" | "stopping")
-    }
-}
+pub use logs::append_log;
+use logs::truncate_logs;
+pub use types::{
+    TradingViewCollectorConfig, TradingViewCollectorFeedCursor, TradingViewCollectorLogEntry,
+    TradingViewCollectorSnapshot,
+};
 
 #[derive(Clone, Default)]
 pub struct TradingViewCollectorManager {
@@ -312,25 +184,4 @@ impl TradingViewCollectorManager {
         snapshot.last_persisted_at = Some(persisted_at);
         Some(snapshot.clone())
     }
-}
-
-pub fn append_log(
-    snapshot: &mut TradingViewCollectorSnapshot,
-    level: &str,
-    message: impl Into<String>,
-) {
-    snapshot.recent_logs.push(TradingViewCollectorLogEntry {
-        timestamp: Utc::now().timestamp_millis(),
-        level: level.to_string(),
-        message: message.into(),
-    });
-    truncate_logs(snapshot);
-}
-
-fn truncate_logs(snapshot: &mut TradingViewCollectorSnapshot) {
-    if snapshot.recent_logs.len() <= MAX_LOG_ENTRIES {
-        return;
-    }
-    let drop_count = snapshot.recent_logs.len() - MAX_LOG_ENTRIES;
-    snapshot.recent_logs.drain(0..drop_count);
 }

@@ -70,7 +70,7 @@ export function useImportsRemoteDerivedState({
     tradingViewLocalScreenshotUrl: tradingViewLocalScreenshot.url,
     tradingViewRunBadgeState: tradingViewRunBadge(runSnapshot),
     tradingViewRunCurrentAction:
-      runSnapshot?.strategy_name || runSnapshot?.last_error || 'Original TradingView run is idle.',
+      runSnapshot?.script_name || runSnapshot?.last_error || 'Original TradingView run is idle.',
     tradingViewRunLogs: runSnapshot?.recent_logs ?? [],
   }
 }

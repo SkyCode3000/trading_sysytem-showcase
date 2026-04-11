@@ -1,6 +1,6 @@
 export interface BotResponse {
   id: string
-  strategy_id?: string | null
+  script_id?: string | null
   status: string
   symbol: string
   timeframe: string

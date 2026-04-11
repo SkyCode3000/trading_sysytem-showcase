@@ -32,10 +32,10 @@ export type OptimizerUpdateEvent = {
   server_time?: number
 }
 
-export type StrategyCompileUpdateEvent = {
-  type: 'strategy_compile_update'
-  strategy_id: string
-  strategy_name: string
+export type ScriptCompileUpdateEvent = {
+  type: 'script_compile_update'
+  script_id: string
+  script_name: string
   version: number
   job_id: string
   status: string
@@ -122,7 +122,7 @@ export type TradingViewIgnoredAttemptUpsertedEvent = {
 }
 
 export type AppEvent =
-  | StrategyCompileUpdateEvent
+  | ScriptCompileUpdateEvent
   | OptimizerUpdateEvent
   | BotUpdateEvent
   | NotificationCreatedEvent
@@ -197,10 +197,10 @@ const parseEvent = (payload: string): AppEvent | null => {
         ...meta,
       }
     }
-    if (envelope.type === 'strategy_compile_update' && payloadObj && typeof payloadObj.strategy_id === 'string') {
+    if (envelope.type === 'script_compile_update' && payloadObj && typeof payloadObj.script_id === 'string') {
       return {
-        ...(payloadObj as Omit<StrategyCompileUpdateEvent, 'type'>),
-        type: 'strategy_compile_update',
+        ...(payloadObj as Omit<ScriptCompileUpdateEvent, 'type'>),
+        type: 'script_compile_update',
         ...meta,
       }
     }

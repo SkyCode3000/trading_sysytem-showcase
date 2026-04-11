@@ -6,12 +6,12 @@ pub async fn create_bot(
     Json(req): Json<CreateBotRequest>,
 ) -> Result<Json<BotResponse>, (StatusCode, Json<ErrorResponse>)> {
     let mode = req.mode.unwrap_or_else(|| "strategy".to_string());
-    let strategy_id = match req.strategy_id {
+    let script_id = match req.script_id {
         Some(id) => Some(Uuid::parse_str(&id).map_err(|_| {
             error_response_with_code(
                 StatusCode::BAD_REQUEST,
                 ErrorCode::ApiInvalidRequest,
-                "Invalid strategy id".to_string(),
+                "Invalid script id".to_string(),
                 ErrorMetadata::default(),
             )
         })?),
@@ -22,7 +22,7 @@ pub async fn create_bot(
     let bot = repo
         .create(
             auth.id,
-            strategy_id,
+            script_id,
             &req.symbol,
             &req.timeframe,
             &mode,

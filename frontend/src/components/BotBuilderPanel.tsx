@@ -8,7 +8,7 @@ import {
   loadScripts,
   loadScriptsByIds,
   peekCachedScripts,
-} from '../lib/strategyCatalog'
+} from '../lib/scriptCatalog'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { BotBuilderInputsPanel } from './botBuilder/BotBuilderInputsPanel'
 import { BotBuilderSidePanel } from './botBuilder/BotBuilderSidePanel'
@@ -20,13 +20,13 @@ import {
   pickerButtonClassName,
 } from './botBuilder/botBuilderHelpers'
 import type { BotBuilderSeed } from './botBuilder/botBuilderTypes'
-import ScriptSearchModal from './StrategySearchModal'
+import ScriptSearchModal from './ScriptSearchModal'
 import SymbolSearchModal from './SymbolSearchModal'
 import Button from './ui/Button'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
 export type { BotBuilderSeed } from './botBuilder/botBuilderTypes'
-const BOT_BUILDER_STRATEGY_LIMIT = 200
+const BOT_BUILDER_SCRIPT_LIMIT = 200
 
 type BotBuilderPanelProps = {
   seed?: BotBuilderSeed | null
@@ -36,20 +36,20 @@ type BotBuilderPanelProps = {
 
 export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilderPanelProps) {
   const {
-    lastOpenedStrategyId,
-    setLastOpenedStrategyId,
+    lastOpenedScriptId,
+    setLastOpenedScriptId,
   } = useBotWorkspaceStore((state) => ({
-    lastOpenedStrategyId: state.lastOpenedStrategyId,
-    setLastOpenedStrategyId: state.setLastOpenedStrategyId,
+    lastOpenedScriptId: state.lastOpenedScriptId,
+    setLastOpenedScriptId: state.setLastOpenedScriptId,
   }))
-  const initialLastOpenedStrategyIdRef = useRef(lastOpenedStrategyId)
-  const [strategies, setStrategies] = useState<ScriptSummaryResponse[]>(() => peekCachedScripts() ?? [])
+  const initialLastOpenedScriptIdRef = useRef(lastOpenedScriptId)
+  const [scripts, setScripts] = useState<ScriptSummaryResponse[]>(() => peekCachedScripts() ?? [])
   const [symbols, setSymbols] = useState<string[]>([])
   const [availableInputTimeframes, setAvailableInputTimeframes] = useState<string[]>(
     () => peekCachedTimeframes() ?? [],
   )
-  const [strategyId, setStrategyId] = useState<string | null>(
-    seed?.strategyId ?? initialLastOpenedStrategyIdRef.current ?? null
+  const [scriptId, setScriptId] = useState<string | null>(
+    seed?.scriptId ?? initialLastOpenedScriptIdRef.current ?? null
   )
   const [symbol, setSymbol] = useState<string>(seed?.symbol ?? DEFAULT_SYMBOL)
   const [timeframe, setTimeframe] = useState<string>(seed?.timeframe ?? DEFAULT_TIMEFRAME)
@@ -60,15 +60,15 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
   const [isLoadingInputs, setIsLoadingInputs] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showStrategyModal, setShowStrategyModal] = useState(false)
+  const [showScriptModal, setShowScriptModal] = useState(false)
   const [showSymbolModal, setShowSymbolModal] = useState(false)
 
   const seedInputsRef = useRef<Record<string, unknown>>(normalizeSeedInputs(seed))
-  const seedStrategyIdRef = useRef<string | null>(seed?.strategyId ?? null)
+  const seedScriptIdRef = useRef<string | null>(seed?.scriptId ?? null)
 
-  const selectedStrategy = useMemo(
-    () => strategies.find((strategy) => strategy.id === strategyId) ?? null,
-    [strategies, strategyId],
+  const selectedScript = useMemo(
+    () => scripts.find((script) => script.id === scriptId) ?? null,
+    [scripts, scriptId],
   )
 
   const timeframeOptions = useMemo(
@@ -85,41 +85,41 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     const loadSetup = async () => {
       setIsLoadingSetup(true)
       try {
-        const [loadedStrategies, symbolsRes, timeframesRes] = await Promise.all([
-          loadScripts({ maxAgeMs: 60_000, limit: BOT_BUILDER_STRATEGY_LIMIT }),
+        const [loadedScripts, symbolsRes, timeframesRes] = await Promise.all([
+          loadScripts({ maxAgeMs: 60_000, limit: BOT_BUILDER_SCRIPT_LIMIT }),
           loadSymbols({ maxAgeMs: 60_000 }),
           loadTimeframes({ maxAgeMs: 60_000 }).catch(() => peekCachedTimeframes() ?? []),
         ])
-        const preferredStrategyId = seedStrategyIdRef.current ?? initialLastOpenedStrategyIdRef.current
-        const restoredStrategies =
-          preferredStrategyId && !loadedStrategies.some((strategy) => strategy.id === preferredStrategyId)
-            ? await loadScriptsByIds([preferredStrategyId]).catch(() => [])
+        const preferredScriptId = seedScriptIdRef.current ?? initialLastOpenedScriptIdRef.current
+        const restoredScripts =
+          preferredScriptId && !loadedScripts.some((script) => script.id === preferredScriptId)
+            ? await loadScriptsByIds([preferredScriptId]).catch(() => [])
             : []
-        const strategiesRes = [
-          ...restoredStrategies,
-          ...loadedStrategies.filter(
-            (strategy) => !restoredStrategies.some((restored) => restored.id === strategy.id),
+        const scriptsRes = [
+          ...restoredScripts,
+          ...loadedScripts.filter(
+            (script) => !restoredScripts.some((restored) => restored.id === script.id),
           ),
         ]
 
         if (cancelled) return
 
-        setStrategies(strategiesRes)
+        setScripts(scriptsRes)
         setSymbols(symbolsRes)
         setAvailableInputTimeframes(timeframesRes)
 
-        setStrategyId((current) => {
-          if (current && strategiesRes.some((strategy) => strategy.id === current)) {
+        setScriptId((current) => {
+          if (current && scriptsRes.some((script) => script.id === current)) {
             return current
           }
-          const initialLastOpenedStrategyId = initialLastOpenedStrategyIdRef.current
+          const initialLastOpenedScriptId = initialLastOpenedScriptIdRef.current
           if (
-            initialLastOpenedStrategyId &&
-            strategiesRes.some((strategy) => strategy.id === initialLastOpenedStrategyId)
+            initialLastOpenedScriptId &&
+            scriptsRes.some((script) => script.id === initialLastOpenedScriptId)
           ) {
-            return initialLastOpenedStrategyId
+            return initialLastOpenedScriptId
           }
-          return strategiesRes[0]?.id ?? null
+          return scriptsRes[0]?.id ?? null
         })
 
         if (symbolsRes.length > 0) {
@@ -147,15 +147,15 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
   }, [])
 
   useEffect(() => {
-    if (!strategyId) return
-    setLastOpenedStrategyId(strategyId)
-  }, [setLastOpenedStrategyId, strategyId])
+    if (!scriptId) return
+    setLastOpenedScriptId(scriptId)
+  }, [setLastOpenedScriptId, scriptId])
 
   useEffect(() => {
     let cancelled = false
 
     const loadInputs = async () => {
-      if (!selectedStrategy) {
+      if (!selectedScript) {
         setInputSchema([])
         setInputValues({})
         return
@@ -165,19 +165,19 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       setError(null)
 
       try {
-        const script = await loadScript(selectedStrategy.id)
+        const script = await loadScript(selectedScript.id)
         const response = await api.extractInputs(script.code)
         if (cancelled) return
 
         setInputSchema(response.inputs)
         const defaults = Object.fromEntries(response.inputs.map((input) => [input.id, input.default_value]))
         const nextValues =
-          selectedStrategy.id === seedStrategyIdRef.current
+          selectedScript.id === seedScriptIdRef.current
             ? { ...defaults, ...seedInputsRef.current }
             : defaults
 
         seedInputsRef.current = {}
-        seedStrategyIdRef.current = null
+        seedScriptIdRef.current = null
         setInputValues(nextValues)
 
         if (!response.is_strategy) {
@@ -198,15 +198,15 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     return () => {
       cancelled = true
     }
-  }, [selectedStrategy])
+  }, [selectedScript])
 
   const updateInputValue = (id: string, value: unknown) => {
     setInputValues((previous) => ({ ...previous, [id]: value }))
   }
 
   const handleCreate = async () => {
-    if (!strategyId) {
-      setError('Select a strategy first.')
+    if (!scriptId) {
+      setError('Select a script first.')
       return
     }
 
@@ -214,7 +214,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     setError(null)
     try {
       const bot = await api.createBot({
-        strategy_id: strategyId,
+        script_id: scriptId,
         symbol,
         timeframe,
         mode: 'strategy',
@@ -255,15 +255,15 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                 <PanelContent className="px-4 py-4">
                   <button
                     type="button"
-                    onClick={() => setShowStrategyModal(true)}
+                    onClick={() => setShowScriptModal(true)}
                     className={pickerButtonClassName}
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-foreground">
-                        {selectedStrategy?.name ?? 'Select script'}
+                        {selectedScript?.name ?? 'Select script'}
                       </div>
                       <div className="mt-1 truncate text-xs text-muted-foreground">
-                        {selectedStrategy ? 'Saved script' : 'Choose the script that drives this bot'}
+                        {selectedScript ? 'Saved script' : 'Choose the script that drives this bot'}
                       </div>
                     </div>
                     <ChevronRight size={15} className="text-muted-foreground transition group-hover:text-foreground" />
@@ -294,8 +294,8 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
               onOpenSymbolModal={() => setShowSymbolModal(true)}
               setHistoryLimit={setHistoryLimit}
               setTimeframe={setTimeframe}
-              strategyId={strategyId}
-              strategyName={selectedStrategy?.name ?? null}
+              scriptId={scriptId}
+              scriptName={selectedScript?.name ?? null}
               symbol={symbol}
               timeframe={timeframe}
               timeframeOptions={timeframeOptions}
@@ -305,18 +305,18 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       </div>
 
       <ScriptSearchModal
-        open={showStrategyModal}
-        strategies={strategies}
-        activeStrategyId={strategyId}
-        onSelect={(nextStrategyId, strategy) => {
-          if (strategy) {
-            setStrategies((current) =>
-              current.some((item) => item.id === strategy.id)
+        open={showScriptModal}
+        scripts={scripts}
+        activeScriptId={scriptId}
+        onSelect={(nextScriptId, script) => {
+          if (script) {
+            setScripts((current) =>
+              current.some((item) => item.id === script.id)
                 ? current
                 : [
                     {
-                      id: strategy.id,
-                      name: strategy.name,
+                      id: script.id,
+                      name: script.name,
                       kind: 'strategy',
                       is_public: true,
                       version: 0,
@@ -327,10 +327,10 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                   ]
             )
           }
-          setStrategyId(nextStrategyId)
-          setShowStrategyModal(false)
+          setScriptId(nextScriptId)
+          setShowScriptModal(false)
         }}
-        onClose={() => setShowStrategyModal(false)}
+        onClose={() => setShowScriptModal(false)}
         title="Script source"
       />
 

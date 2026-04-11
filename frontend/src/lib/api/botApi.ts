@@ -14,7 +14,7 @@ export const botApi = {
   },
 
   async createBot(request: {
-    strategy_id?: string | null
+    script_id?: string | null
     symbol: string
     timeframe: string
     mode?: string

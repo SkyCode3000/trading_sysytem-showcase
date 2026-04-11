@@ -58,8 +58,8 @@ export const formatStageLabel = (stage?: string | null) => {
   switch (stage) {
     case 'resuming':
       return 'Restoring checkpoint'
-    case 'compiling_strategy':
-      return 'Preparing strategy'
+    case 'compiling_script':
+      return 'Preparing script'
     case 'building_parameter_grid':
       return 'Building parameter grid'
     case 'loading_market_data':

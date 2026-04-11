@@ -1,6 +1,6 @@
 import type {
   TradingViewIgnoredAttempt,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
 } from '../../../lib/api'
 
 export type ImportsWorkspaceTab = 'debug' | 'collector'
@@ -27,7 +27,7 @@ export type CollectorSortMode = 'both' | 'recent' | 'default'
 export type CollectorRunMode = 'continuous' | 'single'
 export type CollectorServiceStatus = 'unknown' | 'connected' | 'disconnected'
 export type VisibleCorpusRow =
-  | { kind: 'imported'; key: string; sortTime: number; item: TradingViewImportedStrategy }
+  | { kind: 'imported'; key: string; sortTime: number; item: TradingViewImportedScript }
   | { kind: 'ignored'; key: string; sortTime: number; item: TradingViewIgnoredAttempt }
 
 export type PipelineStepTone = 'pass' | 'fail' | 'pending' | 'not_run' | 'warn'

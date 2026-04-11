@@ -2,21 +2,21 @@ import { ChevronRight } from 'lucide-react'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { OptimizerExecutionMode } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import ScriptSearchModal from '../../components/StrategySearchModal'
+import ScriptSearchModal from '../../components/ScriptSearchModal'
 import Select from '../../components/ui/Select'
 import type { GpuModeStatus } from './types'
 import {
   builderFieldLabelClass,
   builderSectionClass,
   type SpinEditRenderer,
-  type StrategyOption,
+  type ScriptOption,
 } from './gridOptimizerBuilderSetupShared'
 
 type GridOptimizerExecutionSetupPanelProps = {
-  strategies: StrategyOption[]
-  selectedStrategyId: string | null
-  selectedStrategy: StrategyOption | null
-  setSelectedStrategyId: (strategyId: string) => void
+  scripts: ScriptOption[]
+  selectedScriptId: string | null
+  selectedScript: ScriptOption | null
+  setSelectedScriptId: (scriptId: string) => void
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
@@ -30,10 +30,10 @@ type GridOptimizerExecutionSetupPanelProps = {
 }
 
 export default function GridOptimizerExecutionSetupPanel({
-  strategies,
-  selectedStrategyId,
-  selectedStrategy,
-  setSelectedStrategyId,
+  scripts,
+  selectedScriptId,
+  selectedScript,
+  setSelectedScriptId,
   execModes,
   execMode,
   setExecMode,
@@ -45,7 +45,7 @@ export default function GridOptimizerExecutionSetupPanel({
   sortOptions,
   renderSpinEdit,
 }: GridOptimizerExecutionSetupPanelProps) {
-  const [showStrategyModal, setShowStrategyModal] = useState(false)
+  const [showScriptModal, setshowScriptModal] = useState(false)
 
   return (
     <>
@@ -54,11 +54,11 @@ export default function GridOptimizerExecutionSetupPanel({
           <label className={builderFieldLabelClass}>Script</label>
           <button
             type="button"
-            onClick={() => setShowStrategyModal(true)}
+            onClick={() => setshowScriptModal(true)}
             className="flex h-11 w-full items-center justify-between gap-4 rounded-[14px] border border-border/75 bg-[hsl(var(--surface-soft)/0.14)] px-4 text-left transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.22)]"
           >
             <div className="min-w-0 truncate text-sm font-semibold text-foreground">
-              {selectedStrategy?.name ?? 'Select script'}
+              {selectedScript?.name ?? 'Select script'}
             </div>
             <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
           </button>
@@ -112,11 +112,11 @@ export default function GridOptimizerExecutionSetupPanel({
       </section>
 
       <ScriptSearchModal
-        open={showStrategyModal}
-        strategies={strategies}
-        activeStrategyId={selectedStrategyId}
-        onSelect={setSelectedStrategyId}
-        onClose={() => setShowStrategyModal(false)}
+        open={showScriptModal}
+        scripts={scripts}
+        activeScriptId={selectedScriptId}
+        onSelect={setSelectedScriptId}
+        onClose={() => setshowScriptModal(false)}
       />
     </>
   )

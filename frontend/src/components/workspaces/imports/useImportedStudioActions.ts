@@ -5,7 +5,7 @@ import {
   toScriptListItem,
   toScriptListItems,
   upsertCachedScript,
-} from '../../../lib/strategyCatalog'
+} from '../../../lib/scriptCatalog'
 import { useAppStore } from '../../../store/appStore'
 
 export function useImportedStudioActions(options: {
@@ -13,33 +13,33 @@ export function useImportedStudioActions(options: {
   setWorkspaceError: (value: string | null) => void
 }) {
   const { onOpenStudio, setWorkspaceError } = options
-  const { strategies, setStrategies, setCurrentStrategy, setCode } = useAppStore(
+  const { scripts, setScripts, setCurrentScript, setCode } = useAppStore(
     (state) => ({
-      strategies: state.strategies,
-      setStrategies: state.setStrategies,
-      setCurrentStrategy: state.setCurrentStrategy,
+      scripts: state.scripts,
+      setScripts: state.setScripts,
+      setCurrentScript: state.setCurrentScript,
       setCode: state.setCode,
     }),
     shallow,
   )
   const [openingId, setOpeningId] = useState<string | null>(null)
 
-  const openStrategyInStudio = useCallback(
-    async (strategyId: string) => {
-      setOpeningId(strategyId)
+  const openScriptInStudio = useCallback(
+    async (scriptId: string) => {
+      setOpeningId(scriptId)
       setWorkspaceError(null)
       try {
-        const cached = strategies.find((strategy) => strategy.id === strategyId)
+        const cached = scripts.find((script) => script.id === scriptId)
         if (cached?.code) {
-          setCurrentStrategy(cached)
+          setCurrentScript(cached)
           setCode(cached.code)
           onOpenStudio?.()
           return
         }
 
-        const script = await loadScript(strategyId)
-        setStrategies(toScriptListItems(upsertCachedScript(script)))
-        setCurrentStrategy(toScriptListItem(script))
+        const script = await loadScript(scriptId)
+        setScripts(toScriptListItems(upsertCachedScript(script)))
+        setCurrentScript(toScriptListItem(script))
         setCode(script.code)
         onOpenStudio?.()
       } catch (error) {
@@ -47,14 +47,14 @@ export function useImportedStudioActions(options: {
           error instanceof Error ? error.message : 'Failed to open imported script.',
         )
       } finally {
-        setOpeningId((current) => (current === strategyId ? null : current))
+        setOpeningId((current) => (current === scriptId ? null : current))
       }
     },
-    [onOpenStudio, setCode, setCurrentStrategy, setStrategies, setWorkspaceError, strategies],
+    [onOpenStudio, scripts, setCode, setCurrentScript, setScripts, setWorkspaceError],
   )
 
   return {
     openingId,
-    openStrategyInStudio,
+    openScriptInStudio,
   }
 }

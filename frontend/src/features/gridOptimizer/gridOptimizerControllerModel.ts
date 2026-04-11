@@ -3,7 +3,7 @@ import type {
   OptimizerExecutionMode,
   OptimizerRunResponse,
   OptimizerRunSummary,
-  StrategyCompileStatus,
+  ScriptCompileStatus,
 } from '../../lib/api'
 import type {
   GpuModeStatus,
@@ -16,70 +16,70 @@ import {
   parseDateInput,
 } from './utils'
 
-type StrategySelection = {
+type ScriptSelection = {
   id: string
   name: string
 }
 
 export const resolveControllerGpuModeStatus = ({
-  selectedStrategy,
-  isStrategyCompileLoading,
-  strategyCompileStatus,
-  strategyCompileError,
+  selectedScript,
+  isScriptCompileLoading,
+  scriptCompileStatus,
+  scriptCompileError,
 }: {
-  selectedStrategy: StrategySelection | null
-  isStrategyCompileLoading: boolean
-  strategyCompileStatus: StrategyCompileStatus | null
-  strategyCompileError: string | null
+  selectedScript: ScriptSelection | null
+  isScriptCompileLoading: boolean
+  scriptCompileStatus: ScriptCompileStatus | null
+  scriptCompileError: string | null
 }): GpuModeStatus => {
-  if (!selectedStrategy) {
+  if (!selectedScript) {
     return {
       disabled: true,
       summary: 'Select a saved script to prepare CUDA',
       details: ['GPU optimization is available only for saved scripts with a completed background compile pipeline.'],
     }
   }
-  if (isStrategyCompileLoading && !strategyCompileStatus) {
+  if (isScriptCompileLoading && !scriptCompileStatus) {
     return {
       disabled: true,
       summary: 'Loading compile status...',
-      details: ['The frontend is waiting for the backend compile pipeline state for the selected strategy.'],
+      details: ['The frontend is waiting for the backend compile pipeline state for the selected script.'],
     }
   }
-  if (strategyCompileError) {
+  if (scriptCompileError) {
     return {
       disabled: true,
       summary: 'Compile status request failed',
-      details: [strategyCompileError],
+      details: [scriptCompileError],
     }
   }
-  if (!strategyCompileStatus || strategyCompileStatus.status === 'not_started') {
+  if (!scriptCompileStatus || scriptCompileStatus.status === 'not_started') {
     return {
       disabled: true,
       summary: 'CUDA kernel has not been prepared yet',
       details: ['The saved script has not finished the background compile pipeline yet.'],
     }
   }
-  if (strategyCompileStatus.status === 'queued' || strategyCompileStatus.status === 'running') {
+  if (scriptCompileStatus.status === 'queued' || scriptCompileStatus.status === 'running') {
     return {
       disabled: true,
-      summary: `CUDA preparation in progress: ${strategyCompileStatus.stage}`,
+      summary: `CUDA preparation in progress: ${scriptCompileStatus.stage}`,
       details: [
-        strategyCompileStatus.message ?? 'The backend is still compiling IR and building CUDA kernels for this strategy.',
+        scriptCompileStatus.message ?? 'The backend is still compiling IR and building CUDA kernels for this script.',
       ],
     }
   }
-  if (strategyCompileStatus.cuda_ready) {
+  if (scriptCompileStatus.cuda_ready) {
     return {
       disabled: false,
       summary: 'CUDA kernel is ready for optimizer runs',
-      details: ['The backend finished the compile pipeline and exported CUDA kernels for this strategy version.'],
+      details: ['The backend finished the compile pipeline and exported CUDA kernels for this script version.'],
     }
   }
   return buildGpuModeStatus(
-    strategyCompileStatus.cuda_reason ??
-      strategyCompileStatus.error ??
-      'CUDA kernel is not ready for this strategy version'
+    scriptCompileStatus.cuda_reason ??
+      scriptCompileStatus.error ??
+      'CUDA kernel is not ready for this script version'
   )
 }
 
@@ -92,19 +92,19 @@ export const buildOptimizerSizeError = (estimate: OptimizerSpaceEstimate) => {
 }
 
 export const validateGridOptimizerRunStart = ({
-  selectedStrategy,
+  selectedScript,
   selectedSymbols,
   selectedTimeframes,
   preparedOptimizerOverrides,
   optimizerSpaceEstimate,
 }: {
-  selectedStrategy: StrategySelection | null
+  selectedScript: ScriptSelection | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   preparedOptimizerOverrides: OptimizerPreparedOverrides
   optimizerSpaceEstimate: OptimizerSpaceEstimate
 }) => {
-  if (!selectedStrategy) {
+  if (!selectedScript) {
     return 'Select a saved script to run optimization'
   }
   if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
@@ -123,7 +123,7 @@ export const validateGridOptimizerRunStart = ({
 }
 
 export const buildGridOptimizerRunRequest = ({
-  selectedStrategy,
+  selectedScript,
   code,
   selectedSymbols,
   selectedTimeframes,
@@ -135,7 +135,7 @@ export const buildGridOptimizerRunRequest = ({
   execMode,
   execModes,
 }: {
-  selectedStrategy: StrategySelection
+  selectedScript: ScriptSelection
   code: string
   selectedSymbols: string[]
   selectedTimeframes: string[]
@@ -153,7 +153,7 @@ export const buildGridOptimizerRunRequest = ({
   const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
   return {
-    script_id: selectedStrategy.id,
+    script_id: selectedScript.id,
     code,
     symbols: selectedSymbols,
     timeframes: selectedTimeframes,
@@ -167,17 +167,17 @@ export const buildGridOptimizerRunRequest = ({
 
 export const buildOptimizerRunHistorySummary = ({
   response,
-  selectedStrategy,
+  selectedScript,
   request,
   enabledParamCount,
 }: {
   response: OptimizerRunResponse
-  selectedStrategy: StrategySelection
+  selectedScript: ScriptSelection
   request: GridOptimizeRequest
   enabledParamCount: number
 }): OptimizerRunSummary => ({
   id: response.run_id,
-  name: selectedStrategy.name,
+  name: selectedScript.name,
   trigger_source: 'manual',
   schedule_id: null,
   status: response.status,

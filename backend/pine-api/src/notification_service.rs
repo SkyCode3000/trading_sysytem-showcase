@@ -49,8 +49,8 @@ struct NotificationDraft {
 }
 
 struct CompileNotificationContext<'a> {
-    strategy_id: &'a str,
-    strategy_name: &'a str,
+    script_id: &'a str,
+    script_name: &'a str,
     version: i32,
     job_id: &'a str,
     status: &'a str,
@@ -118,7 +118,7 @@ impl NotificationService {
 
     pub fn should_process(&self, event: &AppEvent) -> bool {
         match &event.payload {
-            AppEventPayload::StrategyCompileUpdate { status, .. } => {
+            AppEventPayload::ScriptCompileUpdate { status, .. } => {
                 matches!(
                     status.as_str(),
                     "queued" | "running" | "completed" | "failed"
@@ -185,9 +185,9 @@ impl NotificationService {
         }
 
         let draft = match &event.payload {
-            AppEventPayload::StrategyCompileUpdate {
-                strategy_id,
-                strategy_name,
+            AppEventPayload::ScriptCompileUpdate {
+                script_id,
+                script_name,
                 version,
                 job_id,
                 status,
@@ -200,8 +200,8 @@ impl NotificationService {
             } => self.build_compile_draft(
                 &preferences,
                 CompileNotificationContext {
-                    strategy_id,
-                    strategy_name,
+                    script_id,
+                    script_name,
                     version: *version,
                     job_id,
                     status,

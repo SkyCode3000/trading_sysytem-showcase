@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   buildHistoryLabel,
   listHistoryEntries,
-  type StrategyHistoryEntry,
+  type ScriptHistoryEntry,
 } from '../lib/editorHistory'
 import Button from './ui/Button'
 import Modal from './ui/Modal'
@@ -14,8 +14,8 @@ type EditorHistoryModalProps = {
   onClose: () => void
   monacoTheme: string
   currentCode: string
-  currentStrategyId?: string | null
-  currentStrategyName?: string | null
+  currentScriptId?: string | null
+  currentScriptName?: string | null
   scriptTitle?: string | null
 }
 
@@ -24,29 +24,29 @@ export default function EditorHistoryModal({
   onClose,
   monacoTheme,
   currentCode,
-  currentStrategyId,
-  currentStrategyName,
+  currentScriptId,
+  currentScriptName,
   scriptTitle,
 }: EditorHistoryModalProps) {
-  const [historyEntries, setHistoryEntries] = useState<StrategyHistoryEntry[]>([])
+  const [historyEntries, setHistoryEntries] = useState<ScriptHistoryEntry[]>([])
   const [historyFromId, setHistoryFromId] = useState('current')
   const [historyToId, setHistoryToId] = useState('current')
 
   useEffect(() => {
     if (!open) return
     const entries = listHistoryEntries(
-      currentStrategyId ?? null,
-      currentStrategyName ?? scriptTitle ?? 'Unsaved'
+      currentScriptId ?? null,
+      currentScriptName ?? scriptTitle ?? 'Unsaved'
     )
     setHistoryEntries(entries)
     const defaultTo = entries[0]?.id ?? 'current'
     setHistoryFromId('current')
     setHistoryToId(defaultTo)
-  }, [open, currentStrategyId, currentStrategyName, scriptTitle])
+  }, [open, currentScriptId, currentScriptName, scriptTitle])
 
   const historyOptions = useMemo(() => {
-    const currentLabel = currentStrategyName
-      ? `Current (${currentStrategyName})`
+    const currentLabel = currentScriptName
+      ? `Current (${currentScriptName})`
       : 'Current (unsaved)'
     const currentEntry = { id: 'current', label: currentLabel, code: currentCode }
     const saved = historyEntries.map((entry) => ({
@@ -55,7 +55,7 @@ export default function EditorHistoryModal({
       code: entry.code,
     }))
     return [currentEntry, ...saved]
-  }, [currentCode, currentStrategyName, historyEntries])
+  }, [currentCode, currentScriptName, historyEntries])
 
   const historyLookup = useMemo(
     () => new Map(historyOptions.map((entry) => [entry.id, entry])),
@@ -74,7 +74,7 @@ export default function EditorHistoryModal({
       <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
         <div>
           <h3 id="history-title" className="font-bold">
-            Strategy history
+            Script history
           </h3>
         </div>
         <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ export default function EditorHistoryModal({
 
       {historyEntries.length === 0 ? (
         <div className="text-sm text-muted-foreground">
-          No saved versions yet. Save the strategy to start building history.
+          No saved versions yet. Save the script to start building history.
         </div>
       ) : (
         <div className="h-[420px] border border-border rounded overflow-hidden">

@@ -3,14 +3,14 @@ import { create } from 'zustand'
 interface BotDraftState {
   draft:
     | {
-        strategyId: string
+        scriptId: string
         symbol: string
         timeframe: string
         inputs: Record<string, unknown>
       }
     | null
   setDraft: (draft: {
-    strategyId: string
+    scriptId: string
     symbol: string
     timeframe: string
     inputs: Record<string, unknown>

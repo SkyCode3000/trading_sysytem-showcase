@@ -1,14 +1,14 @@
 import type {
-  StrategyCompileStatus,
+  ScriptCompileStatus,
   TradingViewIgnoredAttempt,
-  TradingViewImportedStrategy,
+  TradingViewImportedScript,
 } from '../../../lib/api'
 
 export const mergeCompileStatusIntoImport = (
-  item: TradingViewImportedStrategy,
-  status: StrategyCompileStatus,
-): TradingViewImportedStrategy => {
-  if (item.strategy_id !== status.strategy_id) return item
+  item: TradingViewImportedScript,
+  status: ScriptCompileStatus,
+): TradingViewImportedScript => {
+  if (item.script_id !== status.script_id) return item
   const failed = status.status === 'failed'
   return {
     ...item,
@@ -22,10 +22,10 @@ export const mergeCompileStatusIntoImport = (
 }
 
 export const upsertImportedStrategy = (
-  current: TradingViewImportedStrategy[],
-  incoming: TradingViewImportedStrategy,
+  current: TradingViewImportedScript[],
+  incoming: TradingViewImportedScript,
 ) => {
-  const index = current.findIndex((item) => item.strategy_id === incoming.strategy_id)
+  const index = current.findIndex((item) => item.script_id === incoming.script_id)
   if (index === -1) {
     return [incoming, ...current]
   }

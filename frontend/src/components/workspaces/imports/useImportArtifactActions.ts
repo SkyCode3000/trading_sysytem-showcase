@@ -11,13 +11,13 @@ export function useImportArtifactActions({
   const [openingArtifactKey, setOpeningArtifactKey] = useState<string | null>(null)
 
   const openImportArtifact = async (
-    strategyId: string,
+    scriptId: string,
     kind: TradingViewImportArtifactKind,
   ) => {
-    const actionKey = `${strategyId}:${kind}`
+    const actionKey = `${scriptId}:${kind}`
     setOpeningArtifactKey(actionKey)
     try {
-      const { blob, fileName } = await api.tradingviewFetchImportArtifact(strategyId, kind)
+      const { blob, fileName } = await api.tradingviewFetchImportArtifact(scriptId, kind)
       const url = URL.createObjectURL(blob)
       const popup = window.open(url, '_blank', 'noopener,noreferrer')
 
@@ -26,7 +26,7 @@ export function useImportArtifactActions({
         anchor.href = url
         anchor.target = '_blank'
         anchor.rel = 'noreferrer'
-        anchor.download = fileName ?? `${strategyId}-${kind}`
+        anchor.download = fileName ?? `${scriptId}-${kind}`
         document.body.appendChild(anchor)
         anchor.click()
         anchor.remove()
@@ -38,7 +38,7 @@ export function useImportArtifactActions({
       const message =
         error instanceof Error
           ? error.message
-          : `Failed to open ${kind} artifact for ${strategyId}.`
+          : `Failed to open ${kind} artifact for ${scriptId}.`
       setWorkspaceError(message)
     } finally {
       setOpeningArtifactKey((current) => (current === actionKey ? null : current))

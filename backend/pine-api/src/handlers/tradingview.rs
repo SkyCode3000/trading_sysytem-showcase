@@ -12,22 +12,22 @@ use std::{collections::HashSet, io::ErrorKind, path::Path as FsPath, time::Durat
 use uuid::Uuid;
 
 use super::common::{error_response, ErrorResponse};
-use super::strategy::{
-    queue_owned_strategy_compile, save_owned_strategy_and_queue_compile,
-    save_owned_strategy_without_queue_compile, StrategyResponse,
+use super::script::{
+    queue_owned_script_compile, save_owned_script_and_queue_compile,
+    save_owned_script_without_queue_compile, ScriptResponse,
 };
 use crate::auth::AuthUser;
 use crate::collector_service::TradingViewCollectorServiceSnapshot;
-use crate::compile_jobs::StrategyCompileStatus;
+use crate::compile_jobs::ScriptCompileStatus;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::tradingview_preview_cache_dir;
-use crate::repositories::strategy_repo::StrategySaveRequest;
-use crate::repositories::strategy_source_comment_repo::{
-    StrategySourceCommentSummary, StrategySourceCommentUpsertRequest,
+use crate::repositories::script_repo::ScriptSaveRequest;
+use crate::repositories::script_source_comment_repo::{
+    ScriptSourceCommentSummary, ScriptSourceCommentUpsertRequest,
 };
-use crate::repositories::strategy_source_metadata_repo::{
-    StrategySourceMetadataSummary, StrategySourceMetadataUpsertRequest,
+use crate::repositories::script_source_metadata_repo::{
+    ScriptSourceMetadataSummary, ScriptSourceMetadataUpsertRequest,
 };
 use crate::repositories::tradingview_ignored_attempt_repo::{
     TradingViewIgnoredAttemptSummary, TradingViewIgnoredAttemptUpsertRequest,
@@ -88,7 +88,7 @@ pub use search_endpoints::tradingview_search;
 pub use snapshots::resume_tradingview_collectors;
 use snapshots::{
     emit_collector_snapshot, finish_collector, ignored_attempt_from_summary,
-    imported_strategy_from_summary, is_ignorable_tradingview_error,
+    imported_script_from_summary, is_ignorable_tradingview_error,
     should_resume_collector_from_snapshot, tradingview_import_outcome_label,
     update_collector_snapshot,
 };
@@ -101,14 +101,14 @@ pub use types::{
     TradingViewCollectorServiceStatusResponse, TradingViewCollectorStartRequest,
     TradingViewCollectorStatusQuery, TradingViewCollectorStatusResponse,
     TradingViewCommentsResponse, TradingViewIgnoredAttempt, TradingViewIgnoredAttemptsResponse,
-    TradingViewImportRequest, TradingViewImportResponse, TradingViewImportedStrategy,
+    TradingViewImportRequest, TradingViewImportResponse, TradingViewImportedScript,
     TradingViewImportsResponse, TradingViewImportsUpdatesQuery, TradingViewPreviewRequest,
     TradingViewRecheckImportsRequest, TradingViewRecheckImportsResponse, TradingViewSearchItem,
     TradingViewSearchRequest, TradingViewSearchResponse, TradingViewStoredComment,
 };
 
 fn import_artifact_path_and_content_type(
-    metadata: &StrategySourceMetadataSummary,
+    metadata: &ScriptSourceMetadataSummary,
     kind: &str,
 ) -> Option<(String, &'static str)> {
     let normalized = kind.trim().to_ascii_lowercase();

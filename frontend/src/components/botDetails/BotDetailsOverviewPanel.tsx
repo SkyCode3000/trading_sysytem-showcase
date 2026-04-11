@@ -10,7 +10,7 @@ import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 
 type BotDetailsOverviewPanelProps = {
   bot: BotResponse
-  strategyName: string
+  scriptName: string
   orders: BotOrderRecord[]
   fills: BotFillRecord[]
   logs: BotLogRecord[]
@@ -21,7 +21,7 @@ const pnlTone = (value?: number | null) =>
 
 export default function BotDetailsOverviewPanel({
   bot,
-  strategyName,
+  scriptName,
   orders,
   fills,
   logs,
@@ -64,7 +64,7 @@ export default function BotDetailsOverviewPanel({
             <PanelTitle className="text-sm">Execution context</PanelTitle>
           </PanelHeader>
           <PanelContent className="px-4 py-3">
-            <KeyValueRow label="Strategy" value={strategyName} />
+            <KeyValueRow label="Script" value={scriptName} />
             <KeyValueRow label="Symbol" value={bot.symbol} />
             <KeyValueRow label="Timeframe" value={bot.timeframe} />
             <KeyValueRow label="Mode" value={bot.mode} />

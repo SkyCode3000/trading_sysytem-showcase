@@ -4,13 +4,13 @@ import GridOptimizerExecutionSetupPanel from './GridOptimizerExecutionSetupPanel
 import GridOptimizerScheduleSetupPanel from './GridOptimizerScheduleSetupPanel'
 import GridOptimizerScopeSetupPanel from './GridOptimizerScopeSetupPanel'
 import type { DateTimePickerComponent, GpuModeStatus, OptimizerModalMode, ScheduleCadenceKind } from './types'
-import type { SpinEditRenderer, StrategyOption } from './gridOptimizerBuilderSetupShared'
+import type { SpinEditRenderer, ScriptOption } from './gridOptimizerBuilderSetupShared'
 
 type GridOptimizerBuilderSetupPanelProps = {
-  strategies: StrategyOption[]
-  selectedStrategyId: string | null
-  selectedStrategy: StrategyOption | null
-  setSelectedStrategyId: (strategyId: string) => void
+  scripts: ScriptOption[]
+  selectedScriptId: string | null
+  selectedScript: ScriptOption | null
+  setSelectedScriptId: (scriptId: string) => void
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
@@ -54,10 +54,10 @@ type GridOptimizerBuilderSetupPanelProps = {
 }
 
 export default function GridOptimizerBuilderSetupPanel({
-  strategies,
-  selectedStrategyId,
-  selectedStrategy,
-  setSelectedStrategyId,
+  scripts,
+  selectedScriptId,
+  selectedScript,
+  setSelectedScriptId,
   execModes,
   execMode,
   setExecMode,
@@ -103,10 +103,10 @@ export default function GridOptimizerBuilderSetupPanel({
     <>
       <div className="grid shrink-0 gap-3 xl:grid-cols-[minmax(360px,0.84fr)_minmax(0,1.16fr)]">
         <GridOptimizerExecutionSetupPanel
-          strategies={strategies}
-          selectedStrategyId={selectedStrategyId}
-          selectedStrategy={selectedStrategy}
-          setSelectedStrategyId={setSelectedStrategyId}
+          scripts={scripts}
+          selectedScriptId={selectedScriptId}
+          selectedScript={selectedScript}
+          setSelectedScriptId={setSelectedScriptId}
           execModes={execModes}
           execMode={execMode}
           setExecMode={setExecMode}

@@ -7,7 +7,7 @@ import {
   type BotOrderRecord,
   type BotResponse,
 } from '../../lib/api'
-import { loadScriptsByIds } from '../../lib/strategyCatalog'
+import { loadScriptsByIds } from '../../lib/scriptCatalog'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 import { isBotStats, type BotDetailsTab } from './botDetailsTypes'
@@ -23,7 +23,7 @@ export function useBotDetailsRailState() {
   )
 
   const [bots, setBots] = useState<BotResponse[]>([])
-  const [strategyNames, setStrategyNames] = useState<Record<string, string>>({})
+  const [scriptNames, setScriptNames] = useState<Record<string, string>>({})
   const [botOrders, setBotOrders] = useState<BotOrderRecord[]>([])
   const [botFills, setBotFills] = useState<BotFillRecord[]>([])
   const [botLogs, setBotLogs] = useState<BotLogRecord[]>([])
@@ -43,15 +43,15 @@ export function useBotDetailsRailState() {
         api.listBotFills(botId),
         api.listBotLogs(botId),
       ])
-      const strategyIds = list
-        .map((bot) => bot.strategy_id)
-        .filter((strategyId): strategyId is string => Boolean(strategyId))
-      const strategies = await loadScriptsByIds(strategyIds).catch(() => [])
+      const scriptIds = list
+        .map((bot) => bot.script_id)
+        .filter((scriptId): scriptId is string => Boolean(scriptId))
+      const scripts = await loadScriptsByIds(scriptIds).catch(() => [])
       setBots(list)
       setBotOrders(orders)
       setBotFills(fills)
       setBotLogs(logs)
-      setStrategyNames(Object.fromEntries(strategies.map((strategy) => [strategy.id, strategy.name])))
+      setScriptNames(Object.fromEntries(scripts.map((script) => [script.id, script.name])))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bot details')
     } finally {
@@ -62,7 +62,7 @@ export function useBotDetailsRailState() {
   useEffect(() => {
     if (!selectedBotId) {
       setBots([])
-      setStrategyNames({})
+      setScriptNames({})
       setBotOrders([])
       setBotFills([])
       setBotLogs([])
@@ -95,10 +95,10 @@ export function useBotDetailsRailState() {
     [bots, selectedBotId],
   )
 
-  const selectedStrategyName = useMemo(() => {
-    if (!selectedBot?.strategy_id) return 'Detached bot'
-    return strategyNames[selectedBot.strategy_id] ?? 'Saved script'
-  }, [selectedBot, strategyNames])
+  const selectedScriptName = useMemo(() => {
+    if (!selectedBot?.script_id) return 'Detached bot'
+    return scriptNames[selectedBot.script_id] ?? 'Saved script'
+  }, [selectedBot, scriptNames])
 
   const statusNormalized = (selectedBot?.status ?? 'unknown').toLowerCase()
   const canManagePosition = Boolean(selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0)
@@ -163,7 +163,7 @@ export function useBotDetailsRailState() {
   return {
     selectedBotId,
     selectedBot,
-    selectedStrategyName,
+    selectedScriptName,
     botOrders,
     botFills,
     botLogs,

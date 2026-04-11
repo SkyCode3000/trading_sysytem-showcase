@@ -130,18 +130,18 @@ type SavedCompileStatus = {
 
 export const buildToolbarPipelineInfo = ({
   artifactsCount,
-  currentStrategySaved,
+  currentScriptSaved,
   error,
   isLoading,
   status,
 }: {
   artifactsCount: number
-  currentStrategySaved: boolean
+  currentScriptSaved: boolean
   error: string | null
   isLoading: boolean
   status: SavedCompileStatus | null
 }): ToolbarPipelineInfo => {
-  if (!currentStrategySaved) {
+  if (!currentScriptSaved) {
     return {
       tone: 'muted',
       badge: 'Unsaved',

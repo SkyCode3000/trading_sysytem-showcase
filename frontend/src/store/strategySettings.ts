@@ -175,10 +175,10 @@ const readStrategySettingsStorage = (): StrategySettingsStorage => {
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!isPlainObject(parsed)) return {}
-    return Object.entries(parsed).reduce<StrategySettingsStorage>((acc, [strategyId, value]) => {
+    return Object.entries(parsed).reduce<StrategySettingsStorage>((acc, [scriptId, value]) => {
       if (!isPlainObject(value)) return acc
       const snapshot = value as Record<string, unknown>
-      acc[strategyId] = {
+      acc[scriptId] = {
         inputValues: isPlainObject(snapshot.inputValues) ? { ...snapshot.inputValues } : {},
         strategyProperties: {
           ...DEFAULT_STRATEGY_PROPERTIES,
@@ -220,10 +220,10 @@ const writeStrategySettingsStorage = (storage: StrategySettingsStorage) => {
   }
 }
 
-export const readPersistedStrategySettings = (strategyId: string | null) => {
-  if (!strategyId) return null
+export const readPersistedStrategySettings = (scriptId: string | null) => {
+  if (!scriptId) return null
   const storage = readStrategySettingsStorage()
-  return storage[strategyId] ? cloneStrategySettingsSnapshot(storage[strategyId]) : null
+  return storage[scriptId] ? cloneStrategySettingsSnapshot(storage[scriptId]) : null
 }
 
 export const buildStrategySettingsSnapshot = (state: {
@@ -253,12 +253,12 @@ export const buildStrategySettingsSnapshot = (state: {
 }
 
 export const persistStrategySettings = (
-  strategyId: string | null,
+  scriptId: string | null,
   snapshot: StrategySettingsSnapshot
 ) => {
-  if (!strategyId) return
+  if (!scriptId) return
   const storage = readStrategySettingsStorage()
-  storage[strategyId] = cloneStrategySettingsSnapshot(snapshot)
+  storage[scriptId] = cloneStrategySettingsSnapshot(snapshot)
   writeStrategySettingsStorage(storage)
 }
 

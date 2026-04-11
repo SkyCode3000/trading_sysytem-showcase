@@ -8,7 +8,7 @@ import {
   peekCachedScripts,
   toScriptListItem,
   toScriptListItems,
-} from '../lib/strategyCatalog'
+} from '../lib/scriptCatalog'
 import { useAppStore } from '../store/appStore'
 import { useNotificationsStore } from '../store/notificationsStore'
 import { useThemeStore } from '../store/themeStore'
@@ -32,7 +32,7 @@ const WORKSPACE_TABS = [
   { id: 'optimizer', label: 'Lab', icon: Gauge },
   { id: 'bots', label: 'Bots', icon: Bot },
 ] as const
-const STARTUP_STRATEGY_LIMIT = 200
+const STARTUP_SCRIPT_LIMIT = 200
 
 export default function Header({
   activeTab,
@@ -47,20 +47,20 @@ export default function Header({
     symbol,
     timeframe,
     code,
-    currentStrategy,
-    setCurrentStrategy,
+    currentScript,
+    setCurrentScript,
     setCode,
-    setStrategies,
+    setScripts,
     scriptMetadata,
   } = useAppStore(
     (state) => ({
       symbol: state.symbol,
       timeframe: state.timeframe,
       code: state.code,
-      currentStrategy: state.currentStrategy,
-      setCurrentStrategy: state.setCurrentStrategy,
+      currentScript: state.currentScript,
+      setCurrentScript: state.setCurrentScript,
       setCode: state.setCode,
-      setStrategies: state.setStrategies,
+      setScripts: state.setScripts,
       scriptMetadata: state.scriptMetadata,
     }),
     shallow
@@ -81,18 +81,18 @@ export default function Header({
   )
   const prevSymbol = useRef(symbol)
   const prevTimeframe = useRef(timeframe)
-  const prevStrategyId = useRef(currentStrategy?.id ?? null)
+  const prevScriptId = useRef(currentScript?.id ?? null)
   const hasAutoRun = useRef(false)
-  const [strategiesReady, setStrategiesReady] = useState(false)
+  const [scriptsReady, setScriptsReady] = useState(false)
 
-  // Reset autoRun flag when a different strategy is loaded (not on manual code edits)
+  // Reset autorun when a different saved script is loaded, but not on manual code edits.
   useEffect(() => {
-    const newId = currentStrategy?.id ?? null
-    if (newId !== prevStrategyId.current) {
-      prevStrategyId.current = newId
+    const newId = currentScript?.id ?? null
+    if (newId !== prevScriptId.current) {
+      prevScriptId.current = newId
       hasAutoRun.current = false
     }
-  }, [currentStrategy])
+  }, [currentScript])
 
   useEffect(() => {
     if (activeTab !== 'editor') return
@@ -108,7 +108,7 @@ export default function Header({
     const timeframeChanged = prevTimeframe.current !== timeframe
     const shouldRun = !hasAutoRun.current || symbolChanged || timeframeChanged
 
-    if (!strategiesReady || !shouldRun || !code) return
+    if (!scriptsReady || !shouldRun || !code) return
 
     const timer = window.setTimeout(() => {
       hasAutoRun.current = true
@@ -123,21 +123,21 @@ export default function Header({
     }, 180)
 
     return () => window.clearTimeout(timer)
-  }, [activeTab, strategiesReady, symbol, timeframe, code])
+  }, [activeTab, scriptsReady, symbol, timeframe, code])
 
   useEffect(() => {
     let cancelled = false
     const applyScripts = (list: ReturnType<typeof toScriptListItems>) => {
-      setStrategies(list)
+      setScripts(list)
     }
 
     const restoreLastOpenedScript = async () => {
       const latestState = useAppStore.getState()
-      if (latestState.currentStrategy || !latestState.lastOpenedStrategyId) return
+      if (latestState.currentScript || !latestState.lastOpenedScriptId) return
 
-      const script = await loadScript(latestState.lastOpenedStrategyId)
+      const script = await loadScript(latestState.lastOpenedScriptId)
       if (cancelled) return
-      setCurrentStrategy(toScriptListItem(script))
+      setCurrentScript(toScriptListItem(script))
       setCode(script.code)
     }
 
@@ -146,12 +146,12 @@ export default function Header({
       const items = toScriptListItems(cached)
       applyScripts(items)
       void restoreLastOpenedScript()
-      setStrategiesReady(true)
+      setScriptsReady(true)
     } else {
-      setStrategiesReady(false)
+      setScriptsReady(false)
     }
 
-    void loadScripts({ maxAgeMs: 60 * 1000, limit: STARTUP_STRATEGY_LIMIT })
+    void loadScripts({ maxAgeMs: 60 * 1000, limit: STARTUP_SCRIPT_LIMIT })
       .then((list) => {
         if (cancelled) return
         const items = toScriptListItems(list)
@@ -161,14 +161,14 @@ export default function Header({
       .catch(() => {})
       .finally(() => {
         if (!cancelled) {
-          setStrategiesReady(true)
+          setScriptsReady(true)
         }
       })
 
     return () => {
       cancelled = true
     }
-  }, [setCode, setCurrentStrategy, setStrategies])
+  }, [setCode, setCurrentScript, setScripts])
 
   return (
     <header className="border-b border-white/5 px-4 py-2 backdrop-blur-xl">

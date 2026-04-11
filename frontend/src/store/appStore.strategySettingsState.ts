@@ -37,7 +37,7 @@ export const persistStrategySettingsPatch = (
   patch: StrategySettingsPatch,
 ) => {
   persistStrategySettings(
-    state.currentStrategy?.id ?? null,
+    state.currentScript?.id ?? null,
     buildStrategySettingsSnapshot({ ...state, ...patch }),
   )
 }
@@ -46,7 +46,7 @@ export const resolveInputsSchemaPatch = (
   state: AppState,
   inputsSchema: InputSchema[],
 ): Pick<AppState, 'inputsSchema' | 'inputValues' | 'strategyProperties' | 'styleSettings' | 'visibilitySettings' | 'plotStyles'> => {
-  const persisted = readPersistedStrategySettings(state.currentStrategy?.id ?? null)
+  const persisted = readPersistedStrategySettings(state.currentScript?.id ?? null)
   const inputValues = resolveStrategyInputValues(
     inputsSchema,
     state.inputValues,
@@ -70,22 +70,22 @@ export const resolveInputsSchemaPatch = (
   }
 }
 
-export const resolveCurrentStrategyPatch = (
-  currentStrategy: SavedScript | null,
+export const resolveCurrentScriptPatch = (
+  currentScript: SavedScript | null,
 ): Pick<
   AppState,
-  | 'currentStrategy'
-  | 'lastOpenedStrategyId'
+  | 'currentScript'
+  | 'lastOpenedScriptId'
   | 'inputValues'
   | 'strategyProperties'
   | 'styleSettings'
   | 'visibilitySettings'
   | 'plotStyles'
 > => {
-  const persisted = readPersistedStrategySettings(currentStrategy?.id ?? null)
+  const persisted = readPersistedStrategySettings(currentScript?.id ?? null)
   return {
-    currentStrategy,
-    lastOpenedStrategyId: currentStrategy?.id ?? null,
+    currentScript,
+    lastOpenedScriptId: currentScript?.id ?? null,
     inputValues: persisted?.inputValues ? { ...persisted.inputValues } : {},
     strategyProperties: persisted?.strategyProperties ? { ...persisted.strategyProperties } : null,
     styleSettings: persisted?.styleSettings ? { ...persisted.styleSettings } : null,

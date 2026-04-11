@@ -9,7 +9,7 @@ pub(super) fn to_response(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     Ok(OptimizerScheduleResponse {
         id: record.id.to_string(),
-        strategy_id: record.strategy_id.to_string(),
+        script_id: record.script_id.to_string(),
         name: record.name,
         enabled: record.enabled,
         timezone: record.timezone,

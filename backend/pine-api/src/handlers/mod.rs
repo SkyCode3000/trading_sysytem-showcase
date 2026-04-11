@@ -3,11 +3,11 @@
 //! This module contains all HTTP handlers split by domain:
 //! - `health` - Liveness and readiness probes
 //! - `compile` - Pine Script compilation
-//! - `backtest` - Strategy backtesting
+//! - `backtest` - Script backtesting
 //! - `realtime` - Realtime execution sessions
 //! - `data` - OHLCV data access
 //! - `gpu` - GPU-accelerated operations
-//! - `strategy` - Saved script CRUD operations and compile pipeline endpoints
+//! - `script` - Saved script CRUD operations and compile pipeline endpoints
 
 mod ai;
 mod ai_contract;
@@ -30,7 +30,7 @@ mod profile;
 mod realtime;
 mod render;
 mod sandbox;
-mod strategy;
+mod script;
 mod telegram;
 mod tradingview;
 mod tradingview_run;
@@ -61,7 +61,7 @@ pub use profile::*;
 pub use realtime::*;
 pub use render::*;
 pub use sandbox::*;
-pub use strategy::*;
+pub use script::*;
 pub use telegram::*;
 pub use tradingview::*;
 pub use tradingview_run::*;
