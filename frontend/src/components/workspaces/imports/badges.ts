@@ -1,13 +1,21 @@
-import { AlertTriangle, CheckCircle2, Wrench } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Library, Wrench } from 'lucide-react'
 import type {
   TradingViewCollectorSnapshot,
   TradingViewImportedScript,
   TradingViewRunSnapshot,
 } from '../../../lib/api'
-import { isHealthy } from './debugMatrix'
+import { isHealthy, isMissingLibrarySource } from './debugMatrix'
 import type { CollectorServiceStatus } from './types'
 
 export const statusBadge = (item: TradingViewImportedScript) => {
+  if (isMissingLibrarySource(item)) {
+    return {
+      label: 'Missing library',
+      className:
+        'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.1)] text-[hsl(var(--primary))]',
+      icon: Library,
+    }
+  }
   if (item.engine_debug_required) {
     return {
       label: 'Incorrect',

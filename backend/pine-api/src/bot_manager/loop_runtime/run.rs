@@ -62,6 +62,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         dynamic_requests: false,
         max_lookback: state.compiler_config().max_lookback as u32,
         library_paths: state.compiler_config().library_paths.clone(),
+        library_sources: Default::default(),
         source_path: None,
     };
 

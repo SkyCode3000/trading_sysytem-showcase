@@ -29,14 +29,47 @@ impl ScriptSourceMetadataRepository {
         Ok(row.map(|row| row.get("id")))
     }
 
-    pub async fn list_owned_external_ids_by_provider(
+    pub async fn find_owned_script_id_by_provider_external_identity(
         &self,
         owner_id: Uuid,
         provider: &str,
-    ) -> Result<Vec<String>, sqlx::Error> {
+        external_id: &str,
+        script_type: &str,
+        version_maj: i32,
+    ) -> Result<Option<Uuid>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT s.id
+            FROM script_source_metadata m
+            JOIN scripts s ON s.id = m.script_id
+            WHERE s.owner_id = $1
+              AND m.provider = $2
+              AND m.external_id = $3
+              AND lower(coalesce(m.script_type, '')) = lower($4)
+              AND m.version_maj = $5
+            ORDER BY m.updated_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(owner_id)
+        .bind(provider)
+        .bind(external_id)
+        .bind(script_type)
+        .bind(version_maj)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| row.get("id")))
+    }
+
+    pub async fn list_owned_import_identities_by_provider(
+        &self,
+        owner_id: Uuid,
+        provider: &str,
+    ) -> Result<Vec<ProviderImportIdentity>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
-            SELECT m.external_id
+            SELECT m.external_id, m.script_type, m.version_maj
             FROM script_source_metadata m
             JOIN scripts s ON s.id = m.script_id
             WHERE s.owner_id = $1
@@ -48,7 +81,14 @@ impl ScriptSourceMetadataRepository {
         .fetch_all(&self.pool)
         .await?;
 
-        Ok(rows.into_iter().map(|row| row.get("external_id")).collect())
+        Ok(rows
+            .into_iter()
+            .map(|row| ProviderImportIdentity {
+                external_id: row.get("external_id"),
+                script_type: row.get("script_type"),
+                version_maj: row.get("version_maj"),
+            })
+            .collect())
     }
 
     pub async fn upsert(&self, req: ScriptSourceMetadataUpsertRequest) -> Result<(), sqlx::Error> {

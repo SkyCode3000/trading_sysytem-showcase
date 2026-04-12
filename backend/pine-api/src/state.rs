@@ -6,7 +6,7 @@ use std::sync::{
     Arc,
 };
 use std::time::{Duration, Instant};
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{broadcast, RwLock, Semaphore};
 use tracing::warn;
 
 use pine_compiler::CompilePerformance;
@@ -231,6 +231,8 @@ struct AppStateInner {
     notification_service: NotificationService,
     /// Script compile job state
     compile_jobs: ScriptCompileJobs,
+    /// Bounded executor permits for saved-script compile/recheck jobs.
+    compile_job_semaphore: Arc<Semaphore>,
     /// Live system monitor sampler and broadcaster
     system_monitor: SystemMonitorService,
     /// TradingView background collector runtime state

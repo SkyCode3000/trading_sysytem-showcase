@@ -9,9 +9,13 @@ mod row_mapping;
 mod types;
 
 use checksum::compute_checksum;
-use row_mapping::{row_to_saved_script_summary, row_to_script_with_code};
+use row_mapping::{
+    row_to_library_source_match, row_to_saved_script_summary, row_to_script_with_code,
+};
 #[allow(unused_imports)]
-pub use types::{SavedScriptSummary, ScriptRecord, ScriptSaveRequest, ScriptWithCode};
+pub use types::{
+    LibrarySourceMatch, SavedScriptSummary, ScriptRecord, ScriptSaveRequest, ScriptWithCode,
+};
 
 pub struct ScriptRepository {
     pool: PgPool,
@@ -166,6 +170,41 @@ impl ScriptRepository {
         .await?;
 
         Ok(row.map(row_to_script_with_code).transpose()?)
+    }
+
+    pub async fn find_tradingview_library_source(
+        &self,
+        author_username: &str,
+        library_name: &str,
+        version_maj: Option<i32>,
+    ) -> Result<Option<LibrarySourceMatch>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT s.id, s.name, m.author_username, m.version_maj, v.code
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            JOIN script_source_metadata m
+              ON m.script_id = s.id
+            WHERE s.kind = 'library'
+              AND m.provider = 'tradingview'
+              AND lower(m.author_username) = lower($1)
+              AND (
+                    lower(s.name) = lower($2)
+                 OR lower(m.remote_name) = lower($2)
+              )
+              AND m.version_maj = $3::int
+            ORDER BY s.updated_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(author_username)
+        .bind(library_name)
+        .bind(version_maj)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_library_source_match).transpose()?)
     }
 
     pub async fn save(&self, req: ScriptSaveRequest) -> Result<ScriptWithCode, sqlx::Error> {

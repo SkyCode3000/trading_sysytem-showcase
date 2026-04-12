@@ -109,6 +109,7 @@ impl AppState {
                 event_tx,
                 notification_service,
                 compile_jobs: ScriptCompileJobs::new(),
+                compile_job_semaphore: Arc::new(Semaphore::new(default_compile_job_concurrency())),
                 system_monitor,
                 tradingview_collector: TradingViewCollectorManager::new(),
                 tradingview_collector_service: TradingViewCollectorServiceManager::new(config),
@@ -176,4 +177,17 @@ impl AppState {
 
         Ok(state)
     }
+}
+
+fn default_compile_job_concurrency() -> usize {
+    std::env::var("PINE_COMPILE_JOB_CONCURRENCY")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|value| value.get() / 2)
+                .unwrap_or(4)
+                .clamp(2, 6)
+        })
 }

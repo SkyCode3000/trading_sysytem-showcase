@@ -172,7 +172,9 @@ export const tradingViewApi = {
 
   async tradingviewRecheckImports(request: {
     scope?: 'all' | 'incorrect' | 'pending'
+    script_type?: 'strategy' | 'indicator' | 'library' | 'all'
     limit?: number
+    concurrency?: number
   } = {}): Promise<TradingViewRecheckImportsResponse> {
     const res = await client.post<TradingViewRecheckImportsResponse>(
       '/v1/tradingview/imports/recheck',

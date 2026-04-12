@@ -5,6 +5,7 @@ import {
   type TradingViewImportedScript,
 } from '../../../lib/api'
 import { mergeCompileStatusIntoImport } from './utils'
+import type { ScriptKindFilter } from './types'
 
 type BatchRecheckScope = 'incorrect' | 'pending' | 'all'
 
@@ -57,11 +58,16 @@ export function useImportsCompileQueueActions({
   )
 
   const handleBatchRecheck = useCallback(
-    async (scope: BatchRecheckScope) => {
+    async (scope: BatchRecheckScope, scriptType: ScriptKindFilter = 'all') => {
       setBatchQueueingScope(scope)
       setWorkspaceError(null)
       try {
-        const response = await api.tradingviewRecheckImports({ scope, limit: 500 })
+        const response = await api.tradingviewRecheckImports({
+          scope,
+          script_type: scriptType,
+          limit: 500,
+          concurrency: 32,
+        })
         applyQueuedStatuses(response.items)
       } catch (error) {
         setWorkspaceError(

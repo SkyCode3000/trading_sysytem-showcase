@@ -46,9 +46,18 @@ impl ScriptEngineStatusRepository {
                 last_finished_at = EXCLUDED.last_finished_at,
                 last_status_updated_at = EXCLUDED.last_status_updated_at,
                 last_success_at = COALESCE(EXCLUDED.last_success_at, script_engine_status.last_success_at),
-                last_failure_at = COALESCE(EXCLUDED.last_failure_at, script_engine_status.last_failure_at),
-                last_failure_stage = COALESCE(EXCLUDED.last_failure_stage, script_engine_status.last_failure_stage),
-                last_failure_error = COALESCE(EXCLUDED.last_failure_error, script_engine_status.last_failure_error),
+                last_failure_at = CASE
+                    WHEN EXCLUDED.engine_debug_required THEN COALESCE(EXCLUDED.last_failure_at, script_engine_status.last_failure_at)
+                    ELSE NULL
+                END,
+                last_failure_stage = CASE
+                    WHEN EXCLUDED.engine_debug_required THEN COALESCE(EXCLUDED.last_failure_stage, script_engine_status.last_failure_stage)
+                    ELSE NULL
+                END,
+                last_failure_error = CASE
+                    WHEN EXCLUDED.engine_debug_required THEN COALESCE(EXCLUDED.last_failure_error, script_engine_status.last_failure_error)
+                    ELSE NULL
+                END,
                 failure_count = script_engine_status.failure_count + $17,
                 engine_debug_required = CASE
                     WHEN EXCLUDED.last_status IN ('completed', 'failed') THEN EXCLUDED.engine_debug_required

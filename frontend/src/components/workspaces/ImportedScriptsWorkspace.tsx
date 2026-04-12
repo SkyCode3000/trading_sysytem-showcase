@@ -23,6 +23,7 @@ import {
   type DebugFocusFilter,
   type HealthFilter,
   type ImportsWorkspaceTab,
+  type ScriptKindFilter,
 } from './imports/utils'
 
 type ImportedScriptsWorkspaceProps = {
@@ -37,6 +38,7 @@ export default function ImportedScriptsWorkspace({
   const [activeTab, setActiveTab] = useState<ImportsWorkspaceTab>('debug')
   const [query, setQuery] = useState('')
   const [corpusView, setCorpusView] = useState<CorpusView>('imported')
+  const [scriptKindFilter, setScriptKindFilter] = useState<ScriptKindFilter>('strategy')
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all')
   const [focusFilter, setFocusFilter] = useState<DebugFocusFilter>('all')
   const [collectorScope, setCollectorScope] = useState<CollectorScope>('everything')
@@ -131,13 +133,14 @@ export default function ImportedScriptsWorkspace({
     if (!viewport) return
     viewport.scrollTop = 0
     setScrollTop(0)
-  }, [corpusView, deferredQuery, focusFilter, healthFilter])
+  }, [corpusView, deferredQuery, focusFilter, healthFilter, scriptKindFilter])
 
   const { visibleRows, importsStats, nextIssue, virtualItems } = useCorpusViewState(
     {
       imports,
       ignoredAttempts,
       corpusView,
+      scriptKindFilter,
       healthFilter,
       focusFilter,
       deferredQuery,
@@ -167,9 +170,9 @@ export default function ImportedScriptsWorkspace({
           batchQueueingScope={batchQueueingScope}
           hasNextIssue={nextIssue !== null}
           onReload={() => void refreshWorkspace()}
-          onRecheckIncorrect={() => void handleBatchRecheck('incorrect')}
-          onVerifyPending={() => void handleBatchRecheck('pending')}
-          onRecheckAll={() => void handleBatchRecheck('all')}
+          onRecheckIncorrect={() => void handleBatchRecheck('incorrect', scriptKindFilter)}
+          onVerifyPending={() => void handleBatchRecheck('pending', scriptKindFilter)}
+          onRecheckAll={() => void handleBatchRecheck('all', scriptKindFilter)}
           onOpenNextIssue={openNextIssue}
           onOpenLibrary={onOpenLibrary}
           activeTab={activeTab}
@@ -240,6 +243,8 @@ export default function ImportedScriptsWorkspace({
             collectorActive={collectorActive}
             corpusView={corpusView}
             setCorpusView={setCorpusView}
+            scriptKindFilter={scriptKindFilter}
+            setScriptKindFilter={setScriptKindFilter}
             healthFilter={healthFilter}
             setHealthFilter={setHealthFilter}
             focusFilter={focusFilter}

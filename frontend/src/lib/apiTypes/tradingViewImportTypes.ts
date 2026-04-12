@@ -102,7 +102,9 @@ export interface TradingViewImportsResponse {
 
 export interface TradingViewRecheckImportsResponse {
   scope: 'all' | 'incorrect' | 'pending' | string
+  script_type: 'strategy' | 'indicator' | 'library' | 'all' | string
   total_candidates: number
   queued_count: number
+  concurrency: number
   items: ScriptCompileStatus[]
 }

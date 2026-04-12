@@ -149,6 +149,10 @@ impl AppState {
         &self.inner.compile_jobs
     }
 
+    pub(crate) fn compile_job_semaphore(&self) -> Arc<Semaphore> {
+        self.inner.compile_job_semaphore.clone()
+    }
+
     /// Shared live system monitor service
     pub fn system_monitor(&self) -> &SystemMonitorService {
         &self.inner.system_monitor

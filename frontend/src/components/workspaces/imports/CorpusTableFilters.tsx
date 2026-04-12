@@ -6,6 +6,7 @@ import {
   type CorpusView,
   type DebugFocusFilter,
   type HealthFilter,
+  type ScriptKindFilter,
 } from './utils'
 
 const corpusOptions: Array<{ value: CorpusView; label: string }> = [
@@ -19,6 +20,13 @@ const healthOptions: Array<{ value: HealthFilter; label: string }> = [
   { value: 'needs-debug', label: 'Needs debug' },
   { value: 'healthy', label: 'Healthy' },
   { value: 'pending', label: 'Pending' },
+]
+
+const scriptKindOptions: Array<{ value: ScriptKindFilter; label: string }> = [
+  { value: 'all', label: 'All types' },
+  { value: 'strategy', label: 'Strategies' },
+  { value: 'indicator', label: 'Indicators' },
+  { value: 'library', label: 'Libraries' },
 ]
 
 const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
@@ -37,6 +45,7 @@ const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
 type CorpusTableFiltersProps = {
   collectorActive: boolean
   corpusView: CorpusView
+  scriptKindFilter: ScriptKindFilter
   focusFilter: DebugFocusFilter
   healthFilter: HealthFilter
   query: string
@@ -44,6 +53,7 @@ type CorpusTableFiltersProps = {
   runSymbol: string
   runTimeframe: string
   setCorpusView: Dispatch<SetStateAction<CorpusView>>
+  setScriptKindFilter: Dispatch<SetStateAction<ScriptKindFilter>>
   setFocusFilter: Dispatch<SetStateAction<DebugFocusFilter>>
   setHealthFilter: Dispatch<SetStateAction<HealthFilter>>
   setQuery: Dispatch<SetStateAction<string>>
@@ -54,6 +64,7 @@ type CorpusTableFiltersProps = {
 export default function CorpusTableFilters({
   collectorActive,
   corpusView,
+  scriptKindFilter,
   focusFilter,
   healthFilter,
   query,
@@ -61,6 +72,7 @@ export default function CorpusTableFilters({
   runSymbol,
   runTimeframe,
   setCorpusView,
+  setScriptKindFilter,
   setFocusFilter,
   setHealthFilter,
   setQuery,
@@ -87,6 +99,17 @@ export default function CorpusTableFilters({
           className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
         >
           {healthOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={scriptKindFilter}
+          onChange={(event) => setScriptKindFilter(event.target.value as ScriptKindFilter)}
+          className="rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.58)] px-3 py-2 text-sm text-foreground"
+        >
+          {scriptKindOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

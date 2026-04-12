@@ -5,7 +5,9 @@ mod row_mapping;
 mod types;
 mod write_queries;
 
-pub use types::{ScriptSourceMetadataSummary, ScriptSourceMetadataUpsertRequest};
+pub use types::{
+    ProviderImportIdentity, ScriptSourceMetadataSummary, ScriptSourceMetadataUpsertRequest,
+};
 
 pub struct ScriptSourceMetadataRepository {
     pool: PgPool,

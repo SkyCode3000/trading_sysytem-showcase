@@ -216,6 +216,7 @@ pub async fn compile_handler(
         dynamic_requests,
         max_lookback: state.compiler_config().max_lookback as u32,
         library_paths,
+        library_sources: Default::default(),
         source_path,
     };
 

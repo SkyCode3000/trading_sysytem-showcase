@@ -3,6 +3,13 @@ use serde_json::Value;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
+pub struct ProviderImportIdentity {
+    pub external_id: String,
+    pub script_type: Option<String>,
+    pub version_maj: Option<i32>,
+}
+
+#[derive(Debug, Clone)]
 pub struct ScriptSourceMetadataUpsertRequest {
     pub script_id: Uuid,
     pub provider: String,

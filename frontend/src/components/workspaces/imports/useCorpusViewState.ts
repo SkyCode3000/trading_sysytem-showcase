@@ -15,6 +15,7 @@ import {
   type CorpusView,
   type DebugFocusFilter,
   type HealthFilter,
+  type ScriptKindFilter,
   type VisibleCorpusRow,
 } from './utils'
 
@@ -22,6 +23,7 @@ type UseCorpusViewStateArgs = {
   imports: TradingViewImportedScript[]
   ignoredAttempts: TradingViewIgnoredAttempt[]
   corpusView: CorpusView
+  scriptKindFilter: ScriptKindFilter
   healthFilter: HealthFilter
   focusFilter: DebugFocusFilter
   deferredQuery: string
@@ -85,10 +87,35 @@ const importSortTime = (item: TradingViewImportedScript) =>
   item.source_created_at ??
   0
 
+const normalizeKind = (value?: string | null): ScriptKindFilter | null => {
+  switch (value?.trim().toLowerCase()) {
+    case 'strategies':
+    case 'strategy':
+      return 'strategy'
+    case 'indicators':
+    case 'indicator':
+    case 'studies':
+    case 'study':
+      return 'indicator'
+    case 'libraries':
+    case 'library':
+      return 'library'
+    default:
+      return null
+  }
+}
+
+const importMatchesKind = (item: TradingViewImportedScript, filter: ScriptKindFilter) =>
+  filter === 'all' || normalizeKind(item.script_kind ?? item.script_type) === filter
+
+const ignoredMatchesKind = (item: TradingViewIgnoredAttempt, filter: ScriptKindFilter) =>
+  filter === 'all' || normalizeKind(item.script_type ?? item.last_feed_script_type) === filter
+
 export function useCorpusViewState({
   imports,
   ignoredAttempts,
   corpusView,
+  scriptKindFilter,
   healthFilter,
   focusFilter,
   deferredQuery,
@@ -101,7 +128,9 @@ export function useCorpusViewState({
     importsStats,
     nextIssue,
   } = useMemo(() => {
-    const nextSortedImports = [...imports].sort(compareImports)
+    const nextSortedImports = [...imports]
+      .filter((item) => importMatchesKind(item, scriptKindFilter))
+      .sort(compareImports)
     const prepared = nextSortedImports.map<PreparedImportRow>((item) => ({
       item,
       haystack: buildImportHaystack(item),
@@ -158,21 +187,24 @@ export function useCorpusViewState({
       },
       nextIssue: nextSortedImports.find((item) => item.engine_debug_required || isPending(item)) ?? null,
     }
-  }, [ignoredAttempts.length, imports])
+  }, [ignoredAttempts.length, imports, scriptKindFilter])
 
   const preparedIgnoredAttempts = useMemo(
     () =>
-      [...ignoredAttempts].sort(compareIgnoredAttempts).map<PreparedIgnoredRow>((item) => ({
-        item,
-        haystack: buildIgnoredHaystack(item),
-        row: {
-          kind: 'ignored' as const,
-          key: `ignored:${item.external_id}`,
-          sortTime: item.last_seen_at,
+      [...ignoredAttempts]
+        .filter((item) => ignoredMatchesKind(item, scriptKindFilter))
+        .sort(compareIgnoredAttempts)
+        .map<PreparedIgnoredRow>((item) => ({
           item,
-        },
-      })),
-    [ignoredAttempts],
+          haystack: buildIgnoredHaystack(item),
+          row: {
+            kind: 'ignored' as const,
+            key: `ignored:${item.external_id}`,
+            sortTime: item.last_seen_at,
+            item,
+          },
+        })),
+    [ignoredAttempts, scriptKindFilter],
   )
 
   const visibleRows = useMemo<VisibleCorpusRow[]>(() => {

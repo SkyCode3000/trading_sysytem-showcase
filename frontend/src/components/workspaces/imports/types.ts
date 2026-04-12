@@ -17,6 +17,7 @@ export type DebugFocusFilter =
   | 'perf-gap'
   | 'ready'
 export type CorpusView = 'imported' | 'ignored' | 'all'
+export type ScriptKindFilter = 'all' | 'strategy' | 'indicator' | 'library'
 export type CollectorScope =
   | 'everything'
   | 'strategies'

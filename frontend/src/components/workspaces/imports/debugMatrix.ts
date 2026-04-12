@@ -14,8 +14,15 @@ import type {
 export const isHealthy = (item: TradingViewImportedScript) =>
   item.engine_last_status === 'completed' && !item.engine_debug_required
 
+export const isMissingLibrarySource = (item: TradingViewImportedScript) =>
+  item.engine_last_status === 'failed' &&
+  /Library source not found/i.test(
+    normalizeProviderMessage(item.engine_last_error ?? item.engine_last_message ?? ''),
+  )
+
 export const isPending = (item: TradingViewImportedScript) =>
-  !item.engine_last_status || (!item.engine_debug_required && item.engine_last_status !== 'completed')
+  !isMissingLibrarySource(item) &&
+  (!item.engine_last_status || (!item.engine_debug_required && item.engine_last_status !== 'completed'))
 
 export const getHealthFilterMatch = (item: TradingViewImportedScript, filter: HealthFilter) => {
   if (filter === 'all') return true
@@ -137,6 +144,7 @@ export const getPipelineSteps = (item: TradingViewImportedScript) => {
       return buildPipelineStep('pending')
     }
     if (failed) {
+      if (isMissingLibrarySource(item)) return buildPipelineStep('warn', detail)
       if (stageRank <= 1 || /lexer error|parse error|unexpected token|unexpected character|expected /i.test(detail)) {
         return buildPipelineStep('fail', detail)
       }
@@ -241,6 +249,9 @@ export const getRowToneClassName = (item: TradingViewImportedScript) => {
   if (matrix.parser.tone === 'fail' || matrix.ir.tone === 'fail') {
     return 'border-[hsl(var(--tv-red)/0.28)] bg-[linear-gradient(90deg,hsl(var(--tv-red)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
   }
+  if (isMissingLibrarySource(item)) {
+    return 'border-[hsl(var(--primary)/0.24)] bg-[linear-gradient(90deg,hsl(var(--primary)/0.08),hsl(var(--surface-soft)/0.28)_24%)]'
+  }
   if (
     matrix.exact.tone === 'fail' ||
     matrix.fast.tone === 'fail' ||
@@ -305,8 +316,9 @@ const itemSortRank = (item: TradingViewImportedScript) => {
   if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 6
   if (isActualDebugGap(matrix.perfStatus)) return 7
   if (item.engine_debug_required) return 8
-  if (isPending(item)) return 9
-  return 10
+  if (isMissingLibrarySource(item)) return 9
+  if (isPending(item)) return 10
+  return 11
 }
 
 export const compareImports = (left: TradingViewImportedScript, right: TradingViewImportedScript) => {

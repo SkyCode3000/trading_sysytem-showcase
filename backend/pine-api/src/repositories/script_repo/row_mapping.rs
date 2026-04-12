@@ -1,4 +1,4 @@
-use super::types::{SavedScriptSummary, ScriptRecord, ScriptWithCode};
+use super::types::{LibrarySourceMatch, SavedScriptSummary, ScriptRecord, ScriptWithCode};
 use sqlx::Row;
 
 fn row_to_script_record(row: &sqlx::postgres::PgRow) -> ScriptRecord {
@@ -32,5 +32,17 @@ pub(super) fn row_to_script_with_code(
         script,
         code,
         version,
+    })
+}
+
+pub(super) fn row_to_library_source_match(
+    row: sqlx::postgres::PgRow,
+) -> Result<LibrarySourceMatch, sqlx::Error> {
+    Ok(LibrarySourceMatch {
+        script_id: row.get("id"),
+        author_username: row.get("author_username"),
+        library_name: row.get("name"),
+        version_maj: row.get("version_maj"),
+        code: row.get("code"),
     })
 }

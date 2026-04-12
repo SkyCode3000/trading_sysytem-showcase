@@ -17,6 +17,11 @@ pub(in crate::handlers::script) fn spawn_script_compile_task(
     let state_for_task = state.clone();
     let script_for_task = script.clone();
     tokio::spawn(async move {
+        let _compile_job_permit = match state_for_task.compile_job_semaphore().acquire_owned().await
+        {
+            Ok(permit) => permit,
+            Err(_) => return,
+        };
         let script_id = script_for_task.script.id;
         let version = script_for_task.version;
         let mut status = initial_for_task.clone();

@@ -33,6 +33,7 @@ pub(super) async fn warm_runtime_engine(state: &AppState) {
         dynamic_requests: false,
         max_lookback: compiler.max_lookback as u32,
         library_paths: compiler.library_paths.clone(),
+        library_sources: Default::default(),
         source_path: None,
     };
 

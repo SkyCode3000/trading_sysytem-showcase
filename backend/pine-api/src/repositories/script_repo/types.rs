@@ -27,6 +27,15 @@ pub struct SavedScriptSummary {
 }
 
 #[derive(Debug, Clone)]
+pub struct LibrarySourceMatch {
+    pub script_id: Uuid,
+    pub author_username: String,
+    pub library_name: String,
+    pub version_maj: Option<i32>,
+    pub code: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct ScriptSaveRequest {
     pub id: Uuid,
     pub owner_id: Uuid,

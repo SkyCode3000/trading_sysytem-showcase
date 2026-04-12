@@ -28,7 +28,7 @@ pub(in crate::handlers::script) fn compile_kernel_summary(status: &ScriptCompile
 
 fn compile_status_needs_engine_debug(status: &ScriptCompileStatus) -> bool {
     if status.status == "failed" {
-        return true;
+        return !compile_status_is_expected_non_engine_failure(status);
     }
 
     status.status == "completed"
@@ -39,9 +39,34 @@ fn compile_status_needs_engine_debug(status: &ScriptCompileStatus) -> bool {
             || !status.cuda_fast_ready)
 }
 
+fn compile_status_is_expected_non_engine_failure(status: &ScriptCompileStatus) -> bool {
+    compile_status_is_missing_library_source(status)
+        || compile_status_is_unsupported_external_data(status)
+}
+
+fn compile_status_is_missing_library_source(status: &ScriptCompileStatus) -> bool {
+    status
+        .error
+        .iter()
+        .chain(status.message.iter())
+        .any(|message| message.contains("Library source not found"))
+}
+
+fn compile_status_is_unsupported_external_data(status: &ScriptCompileStatus) -> bool {
+    status
+        .error
+        .iter()
+        .chain(status.message.iter())
+        .any(|message| {
+            message.contains("Unsupported TradingView legacy earnings field `updatetime`")
+                || message.contains("Undefined symbol: updatetime")
+        })
+}
+
 fn compile_failure_stage(status: &ScriptCompileStatus) -> Option<String> {
     if status.status == "failed" {
-        return Some(status.stage.clone());
+        return (!compile_status_is_expected_non_engine_failure(status))
+            .then(|| status.stage.clone());
     }
     if compile_status_needs_engine_debug(status) {
         return Some("native_codegen".to_string());
@@ -51,6 +76,9 @@ fn compile_failure_stage(status: &ScriptCompileStatus) -> Option<String> {
 
 fn compile_failure_message(status: &ScriptCompileStatus) -> Option<String> {
     if status.status == "failed" {
+        if compile_status_is_expected_non_engine_failure(status) {
+            return None;
+        }
         return status.error.clone().or_else(|| status.message.clone());
     }
     if compile_status_needs_engine_debug(status) {

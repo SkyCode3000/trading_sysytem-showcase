@@ -21,6 +21,7 @@ import {
   type CorpusView,
   type DebugFocusFilter,
   type HealthFilter,
+  type ScriptKindFilter,
   type VisibleCorpusRow,
 } from './utils'
 import { ArtifactButton, CheckCell, MetricCell, StepCell } from './CorpusTableCells'
@@ -37,6 +38,8 @@ type CorpusTableProps = {
   collectorActive: boolean
   corpusView: CorpusView
   setCorpusView: Dispatch<SetStateAction<CorpusView>>
+  scriptKindFilter: ScriptKindFilter
+  setScriptKindFilter: Dispatch<SetStateAction<ScriptKindFilter>>
   healthFilter: HealthFilter
   setHealthFilter: Dispatch<SetStateAction<HealthFilter>>
   focusFilter: DebugFocusFilter
@@ -67,6 +70,8 @@ export function CorpusTable({
   collectorActive,
   corpusView,
   setCorpusView,
+  scriptKindFilter,
+  setScriptKindFilter,
   healthFilter,
   setHealthFilter,
   focusFilter,
@@ -92,6 +97,7 @@ export function CorpusTable({
       <CorpusTableFilters
         collectorActive={collectorActive}
         corpusView={corpusView}
+        scriptKindFilter={scriptKindFilter}
         focusFilter={focusFilter}
         healthFilter={healthFilter}
         query={query}
@@ -99,6 +105,7 @@ export function CorpusTable({
         runSymbol={runSymbol}
         runTimeframe={runTimeframe}
         setCorpusView={setCorpusView}
+        setScriptKindFilter={setScriptKindFilter}
         setFocusFilter={setFocusFilter}
         setHealthFilter={setHealthFilter}
         setQuery={setQuery}
