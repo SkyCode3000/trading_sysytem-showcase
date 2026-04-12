@@ -66,27 +66,11 @@ fn compile_cuda_gap_is_expected(ready: bool, reason: Option<&str>) -> bool {
 }
 
 fn compile_status_is_expected_non_engine_failure(status: &ScriptCompileStatus) -> bool {
-    compile_status_is_missing_library_source(status)
-        || compile_status_is_unsupported_external_data(status)
-}
-
-fn compile_status_is_missing_library_source(status: &ScriptCompileStatus) -> bool {
     status
         .error
         .iter()
         .chain(status.message.iter())
         .any(|message| message.contains("Library source not found"))
-}
-
-fn compile_status_is_unsupported_external_data(status: &ScriptCompileStatus) -> bool {
-    status
-        .error
-        .iter()
-        .chain(status.message.iter())
-        .any(|message| {
-            message.contains("Unsupported TradingView legacy earnings field `updatetime`")
-                || message.contains("Undefined symbol: updatetime")
-        })
 }
 
 fn compile_failure_stage(status: &ScriptCompileStatus) -> Option<String> {
@@ -257,5 +241,18 @@ mod tests {
         assert!(!compile_status_needs_engine_debug(&status));
         assert_eq!(compile_failure_stage(&status), None);
         assert_eq!(compile_failure_message(&status), None);
+    }
+
+    #[test]
+    fn unsupported_feature_failure_requires_engine_debug() {
+        let mut status = compile_status("failed");
+        status.error = Some("Undefined symbol: some_new_tv_feature".to_string());
+
+        assert!(compile_status_needs_engine_debug(&status));
+        assert_eq!(compile_failure_stage(&status).as_deref(), Some("failed"));
+        assert_eq!(
+            compile_failure_message(&status).as_deref(),
+            Some("Undefined symbol: some_new_tv_feature")
+        );
     }
 }
