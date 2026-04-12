@@ -39,7 +39,10 @@ impl ScriptEngineStatusRepository {
                 last_status = EXCLUDED.last_status,
                 last_stage = EXCLUDED.last_stage,
                 last_message = EXCLUDED.last_message,
-                last_error = EXCLUDED.last_error,
+                last_error = CASE
+                    WHEN EXCLUDED.last_status = 'completed' AND NOT EXCLUDED.engine_debug_required THEN NULL
+                    ELSE EXCLUDED.last_error
+                END,
                 last_ir_id = EXCLUDED.last_ir_id,
                 last_ir_hash = EXCLUDED.last_ir_hash,
                 last_started_at = EXCLUDED.last_started_at,
