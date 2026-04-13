@@ -27,6 +27,7 @@ mod run_hash_tests {
             strategy_settings: None,
             execution_model: None,
             realtime: false,
+            external_data: None,
             output: None,
         }
     }
@@ -48,6 +49,21 @@ mod run_hash_tests {
         let fee_hash = build_run_hash(&with_fee, &program, "cpu");
 
         assert_ne!(base_hash, fee_hash);
+    }
+
+    #[test]
+    fn run_hash_changes_when_external_data_mode_changes() {
+        let program = sample_program();
+        let base = sample_request();
+        let without_external_data = BacktestRequest {
+            external_data: Some(false),
+            ..sample_request()
+        };
+
+        let base_hash = build_run_hash(&base, &program, "cpu");
+        let no_external_hash = build_run_hash(&without_external_data, &program, "cpu");
+
+        assert_ne!(base_hash, no_external_hash);
     }
 }
 

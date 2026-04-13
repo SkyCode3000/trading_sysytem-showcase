@@ -1,4 +1,5 @@
 use crate::performance::PerformanceStageResponse;
+use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 use pine_runtime::{interpreter::Bar, Syminfo};
 
 use super::projection::{project_metrics, project_trades};
@@ -45,9 +46,12 @@ pub(super) async fn run_cpu_backtest(
     api_stages.push(elapsed_stage("interpreter_new", stage_started));
 
     let stage_started = Instant::now();
-    interpreter.set_data_provider(Arc::new(RuntimeDataProvider::new(
-        state.data_provider().clone(),
-    )));
+    let data_provider: Arc<dyn RuntimeDataProviderTrait> = if req.use_external_data() {
+        Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
+    } else {
+        Arc::new(NoOpDataProvider)
+    };
+    interpreter.set_data_provider(data_provider);
     api_stages.push(elapsed_stage("interpreter_provider", stage_started));
 
     let stage_started = Instant::now();

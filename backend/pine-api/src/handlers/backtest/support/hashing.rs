@@ -113,6 +113,11 @@ pub(crate) fn build_run_hash(
     } else {
         b"historical".as_slice()
     });
+    hasher.update(if req.use_external_data() {
+        b"external-data:on".as_slice()
+    } else {
+        b"external-data:off".as_slice()
+    });
     hex::encode(hasher.finalize())
 }
 
