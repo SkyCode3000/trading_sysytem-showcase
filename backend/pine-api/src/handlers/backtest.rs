@@ -34,9 +34,9 @@ use support::{
 };
 pub use support::{build_syminfo, json_to_ir_value};
 pub use types::{
-    BacktestOutputOptions, BacktestRequest, BacktestResponse, EngineCompatRequest,
-    EngineCompatResponse, ExecutionModel, MetricsResponse, StrategySettingsPatch, TimeRange,
-    TradeResponse,
+    BacktestExternalBars, BacktestOutputOptions, BacktestRequest, BacktestResponse,
+    EngineCompatRequest, EngineCompatResponse, ExecutionModel, MetricsResponse,
+    StrategySettingsPatch, TimeRange, TradeResponse,
 };
 
 // ============ Handlers ============

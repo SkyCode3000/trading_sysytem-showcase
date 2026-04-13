@@ -65,11 +65,14 @@ pub(super) async fn run_cuda_backtest_if_requested(
         ));
     }
 
-    let runtime_provider: Arc<dyn RuntimeDataProviderTrait> = if req.use_external_data() {
-        Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
-    } else {
-        Arc::new(NoOpDataProvider)
-    };
+    let runtime_provider: Arc<dyn RuntimeDataProviderTrait> =
+        if let Some(provider) = FrozenExternalBarsProvider::from_request(req) {
+            Arc::new(provider)
+        } else if req.use_external_data() {
+            Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
+        } else {
+            Arc::new(NoOpDataProvider)
+        };
     let cuda_context = pine_gpu::CudaRuntimeContext {
         syminfo: Some(syminfo.clone()),
         deterministic_numeric: true,

@@ -87,6 +87,21 @@ pub(crate) fn build_run_hash(
             hasher.update(last.time.to_le_bytes());
         }
     }
+    if let Some(series) = &req.external_bars {
+        for item in series {
+            hasher.update(item.symbol.as_bytes());
+            hasher.update(item.timeframe.as_bytes());
+            hasher.update((item.bars.len() as u64).to_le_bytes());
+            for bar in &item.bars {
+                hasher.update(bar.time.to_le_bytes());
+                hasher.update(bar.open.to_bits().to_le_bytes());
+                hasher.update(bar.high.to_bits().to_le_bytes());
+                hasher.update(bar.low.to_bits().to_le_bytes());
+                hasher.update(bar.close.to_bits().to_le_bytes());
+                hasher.update(bar.volume.to_bits().to_le_bytes());
+            }
+        }
+    }
     if let Some(inputs) = &req.inputs {
         hasher.update(canonical_json(inputs).as_bytes());
     }

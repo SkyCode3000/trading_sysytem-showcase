@@ -32,6 +32,8 @@ pub struct BacktestRequest {
     #[serde(default)]
     pub external_data: Option<bool>,
     #[serde(default)]
+    pub external_bars: Option<Vec<BacktestExternalBars>>,
+    #[serde(default)]
     pub output: Option<BacktestOutputOptions>,
 }
 
@@ -39,6 +41,13 @@ impl BacktestRequest {
     pub(crate) fn use_external_data(&self) -> bool {
         self.external_data.unwrap_or(true)
     }
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct BacktestExternalBars {
+    pub symbol: String,
+    pub timeframe: String,
+    pub bars: Vec<BarData>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, Default)]

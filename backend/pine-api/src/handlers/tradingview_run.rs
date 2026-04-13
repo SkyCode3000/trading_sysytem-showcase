@@ -22,8 +22,8 @@ use tokio::process::Command;
 use uuid::Uuid;
 
 use super::backtest::{
-    build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
-    BacktestResponse, MetricsResponse,
+    build_run_hash, execute_backtest_response, BacktestExternalBars, BacktestOutputOptions,
+    BacktestRequest, BacktestResponse, MetricsResponse,
 };
 use super::common::{error_response, ErrorResponse};
 use super::compile::build_script_metadata;
@@ -73,8 +73,8 @@ use snapshots::*;
 use types::{
     DebugDimensionCheck, FastCompareSummary, LocalCompareArtifacts, NormalizedComparePayload,
     NormalizedLogEntry, NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions,
-    TradingViewBarsCapture, TradingViewGoldenRunReport, TradingViewRunReportCapture,
-    TradingViewScreenshotMeta,
+    TradingViewBarsCapture, TradingViewExternalBarsCapture, TradingViewGoldenRunReport,
+    TradingViewRunReportCapture, TradingViewScreenshotMeta,
 };
 pub use types::{
     TradingViewRunArtifactQuery, TradingViewRunStartRequest, TradingViewRunStatusResponse,

@@ -46,11 +46,14 @@ pub(super) async fn run_cpu_backtest(
     api_stages.push(elapsed_stage("interpreter_new", stage_started));
 
     let stage_started = Instant::now();
-    let data_provider: Arc<dyn RuntimeDataProviderTrait> = if req.use_external_data() {
-        Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
-    } else {
-        Arc::new(NoOpDataProvider)
-    };
+    let data_provider: Arc<dyn RuntimeDataProviderTrait> =
+        if let Some(provider) = FrozenExternalBarsProvider::from_request(req) {
+            Arc::new(provider)
+        } else if req.use_external_data() {
+            Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
+        } else {
+            Arc::new(NoOpDataProvider)
+        };
     interpreter.set_data_provider(data_provider);
     api_stages.push(elapsed_stage("interpreter_provider", stage_started));
 

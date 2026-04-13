@@ -3,8 +3,9 @@ use super::*;
 
 #[cfg(test)]
 mod run_hash_tests {
-    use super::super::super::types::{ExecutionModel, TimeRange};
+    use super::super::super::types::{BacktestExternalBars, ExecutionModel, TimeRange};
     use super::{build_run_hash, BacktestRequest};
+    use crate::data::BarData;
     use pine_ir::program::{IrProgram, PineVersion};
 
     fn sample_program() -> IrProgram {
@@ -28,6 +29,7 @@ mod run_hash_tests {
             execution_model: None,
             realtime: false,
             external_data: None,
+            external_bars: None,
             output: None,
         }
     }
@@ -64,6 +66,45 @@ mod run_hash_tests {
         let no_external_hash = build_run_hash(&without_external_data, &program, "cpu");
 
         assert_ne!(base_hash, no_external_hash);
+    }
+
+    #[test]
+    fn run_hash_changes_when_external_bars_change() {
+        let program = sample_program();
+        let base = sample_request();
+        let with_external_bars = BacktestRequest {
+            external_bars: Some(vec![BacktestExternalBars {
+                symbol: "BINANCE:BTCUSDT".to_string(),
+                timeframe: "1".to_string(),
+                bars: vec![BarData {
+                    time: 1_700_000_000_000,
+                    open: 10.0,
+                    high: 12.0,
+                    low: 9.0,
+                    close: 11.0,
+                    volume: 100.0,
+                }],
+            }]),
+            ..sample_request()
+        };
+        let changed_external_bars = BacktestRequest {
+            external_bars: Some(vec![BacktestExternalBars {
+                symbol: "BINANCE:BTCUSDT".to_string(),
+                timeframe: "1".to_string(),
+                bars: vec![BarData {
+                    close: 11.5,
+                    ..with_external_bars.external_bars.as_ref().unwrap()[0].bars[0].clone()
+                }],
+            }]),
+            ..sample_request()
+        };
+
+        let base_hash = build_run_hash(&base, &program, "cpu");
+        let external_hash = build_run_hash(&with_external_bars, &program, "cpu");
+        let changed_hash = build_run_hash(&changed_external_bars, &program, "cpu");
+
+        assert_ne!(base_hash, external_hash);
+        assert_ne!(external_hash, changed_hash);
     }
 }
 
