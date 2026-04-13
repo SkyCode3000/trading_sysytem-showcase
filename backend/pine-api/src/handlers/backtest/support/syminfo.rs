@@ -51,6 +51,7 @@ pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMeta
         mintick: metadata.and_then(|meta| meta.mintick),
         pricescale: metadata.and_then(|meta| meta.pricescale),
         minmove: metadata.and_then(|meta| meta.minmove),
+        mincontract: metadata.and_then(|meta| meta.qty_step.or(meta.min_qty)),
         pointvalue: None,
         period: Some(timeframe.to_string()),
         ..Syminfo::default()
