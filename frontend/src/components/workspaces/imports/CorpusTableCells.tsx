@@ -25,10 +25,12 @@ export function CheckCell({ status, detail }: { status?: string | null; detail?:
       ? 'pass'
       : normalized === 'fail'
         ? 'fail'
-        : normalized === 'pending'
-          ? 'pending'
-          : normalized === 'warn'
-            ? 'warn'
+      : normalized === 'pending'
+        ? 'pending'
+        : normalized === 'warn'
+          ? 'warn'
+          : normalized === 'not_comparable'
+            ? 'not_run'
             : 'not_run'
 
   return (

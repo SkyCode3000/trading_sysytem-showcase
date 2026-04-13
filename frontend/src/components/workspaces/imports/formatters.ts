@@ -51,6 +51,9 @@ export const normalizeDebugCheckStatus = (value?: string | null) => {
   if (normalized === 'running') return 'pending'
   if (normalized === 'pending') return 'pending'
   if (normalized === 'not_run') return 'not_run'
+  if (normalized === 'not_comparable') return 'not_comparable'
+  if (normalized === 'not_applicable') return 'not_comparable'
+  if (normalized === 'skipped') return 'not_comparable'
   return normalized
 }
 
@@ -102,6 +105,7 @@ export const formatDebugCheckLabel = (value?: string | null) => {
   if (status === 'fail') return 'mismatch'
   if (status === 'warn') return 'warning'
   if (status === 'pending') return 'pending'
+  if (status === 'not_comparable') return 'not comparable'
   if (status === 'not_run') return 'not run'
   return formatShortStatus(status)
 }

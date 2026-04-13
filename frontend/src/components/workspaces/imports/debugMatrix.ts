@@ -217,7 +217,7 @@ export const getImportedDebugMatrix = (item: TradingViewImportedScript): Importe
 
 export const isActualDebugGap = (value?: string | null) => {
   const normalized = normalizeDebugCheckStatus(value)
-  return normalized !== 'pass' && normalized !== 'not_run'
+  return normalized !== 'pass' && normalized !== 'not_run' && normalized !== 'not_comparable'
 }
 
 export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
@@ -232,7 +232,9 @@ export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
     (matrix.xlsxStatus === 'pass' || matrix.xlsxStatus === 'not_run') &&
     (matrix.logsStatus === 'pass' || matrix.logsStatus === 'not_run') &&
     (matrix.cpuGpuExactStatus === 'pass' || matrix.cpuGpuExactStatus === 'not_run') &&
-    (matrix.cpuGpuFastStatus === 'pass' || matrix.cpuGpuFastStatus === 'not_run') &&
+    (matrix.cpuGpuFastStatus === 'pass' ||
+      matrix.cpuGpuFastStatus === 'not_run' ||
+      matrix.cpuGpuFastStatus === 'not_comparable') &&
     (matrix.perfStatus === 'pass' || matrix.perfStatus === 'not_run')
   )
 }
