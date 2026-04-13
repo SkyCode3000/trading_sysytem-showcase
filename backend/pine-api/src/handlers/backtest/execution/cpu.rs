@@ -123,6 +123,11 @@ pub(super) async fn run_cpu_backtest(
         } else {
             Vec::new()
         },
+        log_entries: if include_logs {
+            result.log_entries
+        } else {
+            Vec::new()
+        },
         lines: result.lines,
         labels: result.labels,
         boxes: result.boxes,

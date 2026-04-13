@@ -49,6 +49,10 @@ export const getDebugFocusMatch = (
       return matrix.fast.tone !== 'pass'
     case 'golden-gap':
       return isActualDebugGap(matrix.goldenCpuStatus)
+    case 'xlsx-gap':
+      return isActualDebugGap(matrix.xlsxStatus)
+    case 'logs-gap':
+      return isActualDebugGap(matrix.logsStatus)
     case 'cpu-gpu-exact-gap':
       return isActualDebugGap(matrix.cpuGpuExactStatus)
     case 'cpu-fast-gap':
@@ -204,6 +208,8 @@ export const getPipelineSteps = (item: TradingViewImportedScript) => {
 export const getImportedDebugMatrix = (item: TradingViewImportedScript): ImportedDebugMatrix => ({
   ...getPipelineSteps(item),
   goldenCpuStatus: normalizeDebugCheckStatus(getGoldenCpuParityStatus(item)),
+  xlsxStatus: normalizeDebugCheckStatus(getXlsxParityStatus(item)),
+  logsStatus: normalizeDebugCheckStatus(getLogsParityStatus(item)),
   cpuGpuExactStatus: normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item)),
   cpuGpuFastStatus: normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item)),
   perfStatus: normalizeDebugCheckStatus(item.performance_status),
@@ -223,6 +229,8 @@ export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
     (matrix.exact.tone === 'pass' || matrix.exact.tone === 'not_run') &&
     (matrix.fast.tone === 'pass' || matrix.fast.tone === 'not_run') &&
     (matrix.goldenCpuStatus === 'pass' || matrix.goldenCpuStatus === 'not_run') &&
+    (matrix.xlsxStatus === 'pass' || matrix.xlsxStatus === 'not_run') &&
+    (matrix.logsStatus === 'pass' || matrix.logsStatus === 'not_run') &&
     (matrix.cpuGpuExactStatus === 'pass' || matrix.cpuGpuExactStatus === 'not_run') &&
     (matrix.cpuGpuFastStatus === 'pass' || matrix.cpuGpuFastStatus === 'not_run') &&
     (matrix.perfStatus === 'pass' || matrix.perfStatus === 'not_run')
@@ -256,6 +264,8 @@ export const getRowToneClassName = (item: TradingViewImportedScript) => {
     matrix.exact.tone === 'fail' ||
     matrix.fast.tone === 'fail' ||
     isActualDebugGap(matrix.goldenCpuStatus) ||
+    isActualDebugGap(matrix.xlsxStatus) ||
+    isActualDebugGap(matrix.logsStatus) ||
     isActualDebugGap(matrix.cpuGpuExactStatus) ||
     isActualDebugGap(matrix.cpuGpuFastStatus)
   ) {
@@ -277,6 +287,8 @@ export const getImportedDebugNote = (item: TradingViewImportedScript) =>
       item.cpu_gpu_fast_parity_message ??
       item.cpu_gpu_exact_parity_message ??
       item.cpu_gpu_parity_message ??
+      item.logs_parity_message ??
+      item.xlsx_parity_message ??
       item.tv_parity_message ??
       item.performance_message ??
       item.description ??
@@ -288,6 +300,18 @@ export const getGoldenCpuParityStatus = (item: TradingViewImportedScript) =>
 
 export const getGoldenCpuParityDetail = (item: TradingViewImportedScript) =>
   item.tv_parity_message ?? item.tv_parity_summary ?? item.tv_parity_target ?? null
+
+export const getXlsxParityStatus = (item: TradingViewImportedScript) =>
+  item.xlsx_parity_status
+
+export const getXlsxParityDetail = (item: TradingViewImportedScript) =>
+  item.xlsx_parity_message ?? item.xlsx_parity_summary ?? item.xlsx_parity_target ?? null
+
+export const getLogsParityStatus = (item: TradingViewImportedScript) =>
+  item.logs_parity_status
+
+export const getLogsParityDetail = (item: TradingViewImportedScript) =>
+  item.logs_parity_message ?? item.logs_parity_summary ?? item.logs_parity_target ?? null
 
 export const getCpuGpuExactParityStatus = (item: TradingViewImportedScript) =>
   item.cpu_gpu_exact_parity_status ?? item.cpu_gpu_parity_status
@@ -312,13 +336,15 @@ const itemSortRank = (item: TradingViewImportedScript) => {
   if (matrix.exact.tone === 'fail') return 2
   if (matrix.fast.tone === 'fail') return 3
   if (isActualDebugGap(matrix.goldenCpuStatus)) return 4
-  if (isActualDebugGap(matrix.cpuGpuExactStatus)) return 5
-  if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 6
-  if (isActualDebugGap(matrix.perfStatus)) return 7
-  if (item.engine_debug_required) return 8
-  if (isMissingLibrarySource(item)) return 9
-  if (isPending(item)) return 10
-  return 11
+  if (isActualDebugGap(matrix.xlsxStatus)) return 5
+  if (isActualDebugGap(matrix.logsStatus)) return 6
+  if (isActualDebugGap(matrix.cpuGpuExactStatus)) return 7
+  if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 8
+  if (isActualDebugGap(matrix.perfStatus)) return 9
+  if (item.engine_debug_required) return 10
+  if (isMissingLibrarySource(item)) return 11
+  if (isPending(item)) return 12
+  return 13
 }
 
 export const compareImports = (left: TradingViewImportedScript, right: TradingViewImportedScript) => {

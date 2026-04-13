@@ -4,7 +4,7 @@ use pine_ir::program::{CommissionType, QtyType, StrategySettings};
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box as DrawingBox, Label, Line, LineFill,
-    Polyline, Syminfo, Table,
+    LogEntry, Polyline, Syminfo, Table,
 };
 use serde::{Deserialize, Serialize};
 
@@ -226,6 +226,8 @@ pub struct BacktestResponse {
     pub plot_definitions: Vec<PlotDef>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub logs: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub log_entries: Vec<LogEntry>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

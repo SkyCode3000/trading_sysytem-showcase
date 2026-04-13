@@ -12,6 +12,8 @@ export type DebugFocusFilter =
   | 'gpu-exact-gap'
   | 'gpu-fast-gap'
   | 'golden-gap'
+  | 'xlsx-gap'
+  | 'logs-gap'
   | 'cpu-gpu-exact-gap'
   | 'cpu-fast-gap'
   | 'perf-gap'
@@ -45,6 +47,8 @@ export type ImportedDebugMatrix = {
   exact: PipelineStepSummary
   fast: PipelineStepSummary
   goldenCpuStatus: string
+  xlsxStatus: string
+  logsStatus: string
   cpuGpuExactStatus: string
   cpuGpuFastStatus: string
   perfStatus: string

@@ -32,6 +32,16 @@ pub fn tradingview_collector_service_state_path() -> PathBuf {
     server_data_dir().join("tradingview-collector-service.json")
 }
 
+pub fn tradingview_golden_corpus_dir() -> PathBuf {
+    std::env::var("PINE_TV_GOLDEN_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| {
+            repo_root_dir()
+                .map(|root| root.join("workspaces").join("tradingview_goldens"))
+                .unwrap_or_else(|| server_data_dir().join("tradingview-goldens"))
+        })
+}
+
 pub fn repo_root_dir() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(current) = std::env::current_dir() {

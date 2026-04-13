@@ -43,16 +43,16 @@ use crate::tradingview_runner::{
 };
 
 const DEFAULT_RUN_SYMBOL: &str = "BINANCE:SOLUSDT";
-const DEFAULT_RUN_TIMEFRAME: &str = "1m";
+const DEFAULT_RUN_TIMEFRAME: &str = "1w";
 const RUN_NAME: &str = "capture";
 
-fn env_flag_enabled(name: &str) -> bool {
+fn env_flag_disabled(name: &str) -> bool {
     matches!(
         std::env::var(name)
             .ok()
             .as_deref()
             .map(|value| value.trim().to_ascii_lowercase()),
-        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+        Some(value) if matches!(value.as_str(), "0" | "false" | "no" | "off")
     )
 }
 
@@ -63,18 +63,46 @@ mod local_compare;
 mod snapshots;
 mod types;
 use artifacts::*;
-use capture::run_tradingview_strategy_capture;
+use capture::{
+    load_latest_golden_capture_fixture, run_tradingview_golden_fixture_replay,
+    run_tradingview_strategy_capture,
+};
 use compare::*;
 use local_compare::*;
 use snapshots::*;
 use types::{
     DebugDimensionCheck, FastCompareSummary, LocalCompareArtifacts, NormalizedComparePayload,
-    NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions, TradingViewBarsCapture,
-    TradingViewGoldenRunReport, TradingViewRunReportCapture, TradingViewScreenshotMeta,
+    NormalizedLogEntry, NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions,
+    TradingViewBarsCapture, TradingViewGoldenRunReport, TradingViewRunReportCapture,
+    TradingViewScreenshotMeta,
 };
 pub use types::{
     TradingViewRunArtifactQuery, TradingViewRunStartRequest, TradingViewRunStatusResponse,
 };
+
+#[derive(Debug, Clone)]
+pub struct TradingViewRunJobRequest {
+    pub script_id: Uuid,
+    pub symbol: Option<String>,
+    pub timeframe: Option<String>,
+    pub allow_login: bool,
+    pub require_auth: bool,
+    pub force_capture: bool,
+    pub max_symbol_attempts: Option<usize>,
+}
+
+#[derive(Debug, Clone)]
+pub enum TradingViewRunJobStartError {
+    Api(ApiError),
+    AlreadyActive(TradingViewRunSnapshot),
+}
+
+impl From<ApiError> for TradingViewRunJobStartError {
+    fn from(error: ApiError) -> Self {
+        Self::Api(error)
+    }
+}
+
 pub async fn tradingview_run_status(
     auth: AuthUser,
     State(state): State<AppState>,
@@ -90,37 +118,90 @@ pub async fn tradingview_run_start(
 ) -> Result<Json<TradingViewRunStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
     let script_id = Uuid::parse_str(req.script_id.trim())
         .map_err(|_| error_response(ApiError::invalid_request("Invalid script_id.")))?;
+    let job_req = TradingViewRunJobRequest {
+        script_id,
+        symbol: req.symbol,
+        timeframe: req.timeframe,
+        allow_login: req.allow_login.unwrap_or(false),
+        require_auth: req.require_auth.unwrap_or(true),
+        force_capture: req.force_capture.unwrap_or(false),
+        max_symbol_attempts: req.max_symbol_attempts,
+    };
+
+    match start_tradingview_run_job(state, auth.id, job_req).await {
+        Ok(snapshot) => Ok(Json(TradingViewRunStatusResponse { snapshot })),
+        Err(TradingViewRunJobStartError::Api(error)) => Err(error_response(error)),
+        Err(TradingViewRunJobStartError::AlreadyActive(snapshot)) => Err((
+            StatusCode::CONFLICT,
+            Json(ErrorResponse {
+                error: "run_already_active".to_string(),
+                message: format!(
+                    "TradingView run is already active for script {}.",
+                    snapshot
+                        .script_name
+                        .unwrap_or_else(|| "unknown".to_string())
+                ),
+                span: None,
+                trace: Vec::new(),
+            }),
+        )),
+    }
+}
+
+pub async fn start_tradingview_run_job(
+    state: AppState,
+    owner_id: Uuid,
+    req: TradingViewRunJobRequest,
+) -> Result<TradingViewRunSnapshot, TradingViewRunJobStartError> {
     let script = state
         .script_repo()
-        .get(script_id)
+        .get(req.script_id)
         .await
-        .map_err(|error| error_response(ApiError::internal(error.to_string())))?
-        .ok_or_else(|| error_response(ApiError::invalid_request("Script not found.")))?;
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::invalid_request("Script not found."))?;
 
-    if script.script.owner_id != auth.id {
-        return Err(error_response(ApiError::invalid_request(
+    if script.script.owner_id != owner_id {
+        return Err(ApiError::invalid_request(
             "Only owned scripts can be executed on original TradingView.",
-        )));
+        )
+        .into());
     }
 
+    let requested_symbol = req
+        .symbol
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
     let symbol = req
         .symbol
         .unwrap_or_else(|| DEFAULT_RUN_SYMBOL.to_string())
         .trim()
         .to_string();
+    let symbol = if symbol.is_empty() {
+        DEFAULT_RUN_SYMBOL.to_string()
+    } else {
+        symbol
+    };
     let timeframe = req
         .timeframe
         .unwrap_or_else(|| DEFAULT_RUN_TIMEFRAME.to_string())
         .trim()
         .to_string();
-    let allow_login = req.allow_login.unwrap_or(false);
-    let require_auth = req.require_auth.unwrap_or(true);
+    let timeframe = if timeframe.is_empty() {
+        DEFAULT_RUN_TIMEFRAME.to_string()
+    } else {
+        timeframe
+    };
+    let allow_login = req.allow_login;
+    let require_auth = req.require_auth;
+    let force_capture = req.force_capture;
     let headless = !allow_login;
 
     let (snapshot, stop_rx) = state
         .tradingview_run()
         .try_start(
-            auth.id,
+            owner_id,
             TradingViewRunStartConfig {
                 script_id: script.script.id.to_string(),
                 script_name: script.script.name.clone(),
@@ -133,43 +214,55 @@ pub async fn tradingview_run_start(
             },
         )
         .await
-        .map_err(|snapshot| {
-            (
-                StatusCode::CONFLICT,
-                Json(ErrorResponse {
-                    error: "run_already_active".to_string(),
-                    message: format!(
-                        "TradingView run is already active for script {}.",
-                        snapshot
-                            .script_name
-                            .unwrap_or_else(|| "unknown".to_string())
-                    ),
-                    span: None,
-                    trace: Vec::new(),
-                }),
-            )
-        })?;
+        .map_err(TradingViewRunJobStartError::AlreadyActive)?;
 
-    emit_run_snapshot(&state, auth.id, snapshot.clone());
+    emit_run_snapshot(&state, owner_id, snapshot.clone());
 
     let session_id = snapshot.session_id.clone();
-    let owner_id = auth.id;
-    tokio::spawn(run_tradingview_strategy_capture(
-        state.clone(),
-        owner_id,
-        session_id,
-        script.script.id,
-        script.script.name.clone(),
-        script.code,
-        symbol,
-        timeframe,
-        require_auth,
-        allow_login,
-        headless,
-        stop_rx,
-    ));
+    let golden_fixture = if force_capture {
+        None
+    } else {
+        load_latest_golden_capture_fixture(
+            &state,
+            script.script.id,
+            script.version,
+            requested_symbol.as_deref(),
+            &timeframe,
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    };
 
-    Ok(Json(TradingViewRunStatusResponse { snapshot }))
+    if let Some(fixture) = golden_fixture {
+        tokio::spawn(run_tradingview_golden_fixture_replay(
+            state.clone(),
+            owner_id,
+            session_id,
+            script.script.id,
+            script.script.name.clone(),
+            script.code,
+            fixture,
+        ));
+    } else {
+        tokio::spawn(run_tradingview_strategy_capture(
+            state.clone(),
+            owner_id,
+            session_id,
+            script.script.id,
+            script.version,
+            script.script.name.clone(),
+            script.code,
+            symbol,
+            timeframe,
+            require_auth,
+            allow_login,
+            headless,
+            stop_rx,
+            req.max_symbol_attempts,
+        ));
+    }
+
+    Ok(snapshot)
 }
 
 pub async fn tradingview_run_stop(

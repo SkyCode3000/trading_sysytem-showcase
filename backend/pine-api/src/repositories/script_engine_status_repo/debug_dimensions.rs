@@ -18,6 +18,18 @@ impl ScriptEngineStatusRepository {
                 tv_parity_target,
                 tv_parity_checked_at,
                 tv_parity_metrics,
+                xlsx_parity_status,
+                xlsx_parity_summary,
+                xlsx_parity_message,
+                xlsx_parity_target,
+                xlsx_parity_checked_at,
+                xlsx_parity_metrics,
+                logs_parity_status,
+                logs_parity_summary,
+                logs_parity_message,
+                logs_parity_target,
+                logs_parity_checked_at,
+                logs_parity_metrics,
                 cpu_gpu_parity_status,
                 cpu_gpu_parity_summary,
                 cpu_gpu_parity_message,
@@ -78,6 +90,18 @@ impl ScriptEngineStatusRepository {
                 $29,
                 $30,
                 $31,
+                $32,
+                $33,
+                $34,
+                $35,
+                $36,
+                $37,
+                $38,
+                $39,
+                $40,
+                $41,
+                $42,
+                $43,
                 now(),
                 now()
             )
@@ -88,6 +112,18 @@ impl ScriptEngineStatusRepository {
                 tv_parity_target = EXCLUDED.tv_parity_target,
                 tv_parity_checked_at = EXCLUDED.tv_parity_checked_at,
                 tv_parity_metrics = EXCLUDED.tv_parity_metrics,
+                xlsx_parity_status = EXCLUDED.xlsx_parity_status,
+                xlsx_parity_summary = EXCLUDED.xlsx_parity_summary,
+                xlsx_parity_message = EXCLUDED.xlsx_parity_message,
+                xlsx_parity_target = EXCLUDED.xlsx_parity_target,
+                xlsx_parity_checked_at = EXCLUDED.xlsx_parity_checked_at,
+                xlsx_parity_metrics = EXCLUDED.xlsx_parity_metrics,
+                logs_parity_status = EXCLUDED.logs_parity_status,
+                logs_parity_summary = EXCLUDED.logs_parity_summary,
+                logs_parity_message = EXCLUDED.logs_parity_message,
+                logs_parity_target = EXCLUDED.logs_parity_target,
+                logs_parity_checked_at = EXCLUDED.logs_parity_checked_at,
+                logs_parity_metrics = EXCLUDED.logs_parity_metrics,
                 cpu_gpu_parity_status = EXCLUDED.cpu_gpu_parity_status,
                 cpu_gpu_parity_summary = EXCLUDED.cpu_gpu_parity_summary,
                 cpu_gpu_parity_message = EXCLUDED.cpu_gpu_parity_message,
@@ -126,6 +162,18 @@ impl ScriptEngineStatusRepository {
         .bind(req.tv_parity_target)
         .bind(req.tv_parity_checked_at)
         .bind(req.tv_parity_metrics)
+        .bind(req.xlsx_parity_status)
+        .bind(req.xlsx_parity_summary)
+        .bind(req.xlsx_parity_message)
+        .bind(req.xlsx_parity_target)
+        .bind(req.xlsx_parity_checked_at)
+        .bind(req.xlsx_parity_metrics)
+        .bind(req.logs_parity_status)
+        .bind(req.logs_parity_summary)
+        .bind(req.logs_parity_message)
+        .bind(req.logs_parity_target)
+        .bind(req.logs_parity_checked_at)
+        .bind(req.logs_parity_metrics)
         .bind(req.cpu_gpu_parity_status)
         .bind(req.cpu_gpu_parity_summary)
         .bind(req.cpu_gpu_parity_message)

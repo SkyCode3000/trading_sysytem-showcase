@@ -165,6 +165,7 @@ async fn build_cuda_backtest_response(
         plot_bars: Vec::new(),
         plot_definitions: cuda_result.plot_definitions,
         logs: Vec::new(),
+        log_entries: Vec::new(),
         lines: Vec::new(),
         labels: Vec::new(),
         boxes: Vec::new(),

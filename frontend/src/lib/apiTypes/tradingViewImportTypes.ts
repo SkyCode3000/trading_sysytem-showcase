@@ -39,6 +39,18 @@ export interface TradingViewImportedScript {
   tv_parity_target?: string | null
   tv_parity_checked_at?: number | null
   tv_parity_metrics?: Record<string, unknown> | null
+  xlsx_parity_status?: string | null
+  xlsx_parity_summary?: string | null
+  xlsx_parity_message?: string | null
+  xlsx_parity_target?: string | null
+  xlsx_parity_checked_at?: number | null
+  xlsx_parity_metrics?: Record<string, unknown> | null
+  logs_parity_status?: string | null
+  logs_parity_summary?: string | null
+  logs_parity_message?: string | null
+  logs_parity_target?: string | null
+  logs_parity_checked_at?: number | null
+  logs_parity_metrics?: Record<string, unknown> | null
   cpu_gpu_parity_status?: string | null
   cpu_gpu_parity_summary?: string | null
   cpu_gpu_parity_message?: string | null

@@ -75,7 +75,7 @@ export function DebugRunPanel({
               onChange={(event) => setRunTimeframe(event.target.value)}
               size="sm"
               className="w-[100px]"
-              placeholder="1m"
+              placeholder="1w"
             />
             <Button
               variant="danger"

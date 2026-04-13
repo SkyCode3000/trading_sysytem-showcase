@@ -75,7 +75,7 @@ impl TradingViewRunSnapshot {
             script_name: None,
             script_kind: None,
             symbol: "BINANCE:SOLUSDT".to_string(),
-            timeframe: "1m".to_string(),
+            timeframe: "1w".to_string(),
             stage: "idle".to_string(),
             require_auth: true,
             allow_login: false,

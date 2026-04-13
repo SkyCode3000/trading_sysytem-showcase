@@ -25,7 +25,7 @@ export function useTradingViewRunControls({
         const response = await api.tradingviewStartRun({
           script_id: scriptId,
           symbol: runSymbol.trim() || 'BINANCE:SOLUSDT',
-          timeframe: runTimeframe.trim() || '1m',
+          timeframe: runTimeframe.trim() || '1w',
           require_auth: true,
         })
         setRunSnapshot(response.snapshot)

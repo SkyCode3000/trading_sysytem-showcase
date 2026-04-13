@@ -46,7 +46,7 @@ export default function ImportedScriptsWorkspace({
   const [collectorRunMode, setCollectorRunMode] = useState<CollectorRunMode>('continuous')
   const [pagesPerFeed, setPagesPerFeed] = useState('10')
   const [runSymbol, setRunSymbol] = useState('BINANCE:SOLUSDT')
-  const [runTimeframe, setRunTimeframe] = useState('1m')
+  const [runTimeframe, setRunTimeframe] = useState('1w')
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(600)
   const listViewportRef = useRef<HTMLDivElement | null>(null)

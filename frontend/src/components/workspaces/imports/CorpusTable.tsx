@@ -14,6 +14,10 @@ import {
   getCpuGpuFastParityStatus,
   getGoldenCpuParityDetail,
   getGoldenCpuParityStatus,
+  getLogsParityDetail,
+  getLogsParityStatus,
+  getXlsxParityDetail,
+  getXlsxParityStatus,
   getImportedDebugNote,
   getPipelineSteps,
   getRowToneClassName,
@@ -62,7 +66,7 @@ type CorpusTableProps = {
 }
 
 const DEBUG_TABLE_GRID =
-  'grid min-w-[2190px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_170px_minmax(240px,1fr)_250px] items-center gap-3'
+  'grid min-w-[2420px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_170px_minmax(240px,1fr)_250px] items-center gap-3'
 
 export function CorpusTable({
   visibleRows,
@@ -122,6 +126,8 @@ export function CorpusTable({
           <span>GPU exact</span>
           <span>GPU fast</span>
           <span>Golden/CPU</span>
+          <span>XLSX/CPU</span>
+          <span>Logs/CPU</span>
           <span>CPU/GPU exact</span>
           <span>CPU/Fast GPU</span>
           <span>Perf</span>
@@ -136,7 +142,7 @@ export function CorpusTable({
       </div>
 
       <div ref={listViewportRef} className="min-h-0 flex-1 overflow-auto px-3 py-2">
-        <div className="min-w-[1880px]">
+        <div className="min-w-[2420px]">
           <div
             className="relative"
             style={{ height: `${Math.max(visibleRows.length * IMPORT_ROW_HEIGHT, virtualItems.length * IMPORT_ROW_HEIGHT)}px` }}
@@ -243,6 +249,14 @@ function ImportedRow({
       <CheckCell
         status={getGoldenCpuParityStatus(item)}
         detail={getGoldenCpuParityDetail(item)}
+      />
+      <CheckCell
+        status={getXlsxParityStatus(item)}
+        detail={getXlsxParityDetail(item)}
+      />
+      <CheckCell
+        status={getLogsParityStatus(item)}
+        detail={getLogsParityDetail(item)}
       />
       <CheckCell
         status={getCpuGpuExactParityStatus(item)}

@@ -131,6 +131,8 @@ export const tradingViewApi = {
     timeframe?: string
     allow_login?: boolean
     require_auth?: boolean
+    force_capture?: boolean
+    max_symbol_attempts?: number
   }): Promise<TradingViewRunStatusResponse> {
     const res = await client.post<TradingViewRunStatusResponse>('/v1/tradingview/run/start', request)
     return res.data
