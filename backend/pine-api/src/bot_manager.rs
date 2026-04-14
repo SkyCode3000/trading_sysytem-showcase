@@ -192,6 +192,8 @@ mod tests {
             qty,
             qty_value: qty,
             qty_type: pine_ir::program::QtyType::Contracts,
+            qty_account_to_symbol_rate: 1.0,
+            defer_initial_qty_conversion: false,
             order_type,
             placed_bar: 1,
             placement_position_direction: None,

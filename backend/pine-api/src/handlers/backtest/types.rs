@@ -89,7 +89,7 @@ pub struct ExecutionModel {
     pub fee_bps: Option<f64>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone, Default)]
 pub struct StrategySettingsPatch {
     #[serde(default)]
     pub initial_capital: Option<f64>,
@@ -110,6 +110,8 @@ pub struct StrategySettingsPatch {
     #[serde(default)]
     pub process_orders_on_close: Option<bool>,
     #[serde(default)]
+    pub close_entries_rule: Option<String>,
+    #[serde(default)]
     pub calc_on_every_tick: Option<bool>,
     #[serde(default)]
     pub calc_on_order_fills: Option<bool>,
@@ -120,6 +122,8 @@ pub struct StrategySettingsPatch {
     #[serde(default)]
     pub margin_short: Option<f64>,
     #[serde(default)]
+    pub risk_free_rate: Option<f64>,
+    #[serde(default)]
     pub use_bar_magnifier: Option<bool>,
     #[serde(default)]
     pub fill_orders_on_standard_ohlc: Option<bool>,
@@ -128,7 +132,7 @@ pub struct StrategySettingsPatch {
 impl StrategySettingsPatch {
     fn parse_qty_type(value: &str) -> Option<QtyType> {
         match value.trim().to_lowercase().as_str() {
-            "contracts" | "contract" | "quantity" => Some(QtyType::Contracts),
+            "contracts" | "contract" | "quantity" | "fixed" => Some(QtyType::Contracts),
             "percent" | "%" | "percent_of_equity" => Some(QtyType::PercentOfEquity),
             "cash" | "currency" => Some(QtyType::Cash),
             _ => None,
@@ -151,8 +155,13 @@ impl StrategySettingsPatch {
             settings.initial_capital = value;
         }
         if let Some(value) = self.currency.as_ref() {
-            if !value.is_empty() {
-                settings.currency = value.clone();
+            let value = value.trim();
+            if !value.is_empty()
+                && !value.eq_ignore_ascii_case("none")
+                && !value.eq_ignore_ascii_case("default")
+            {
+                settings.currency = value.to_string();
+                settings.currency_explicit = true;
             }
         }
         if let Some(value) = self.default_qty_value {
@@ -180,6 +189,12 @@ impl StrategySettingsPatch {
         if let Some(value) = self.process_orders_on_close {
             settings.process_orders_on_close = value;
         }
+        if let Some(value) = self.close_entries_rule.as_ref() {
+            let value = value.trim();
+            if !value.is_empty() {
+                settings.close_entries_rule = Some(value.to_string());
+            }
+        }
         if let Some(value) = self.calc_on_every_tick {
             settings.calc_on_every_tick = value;
         }
@@ -194,6 +209,9 @@ impl StrategySettingsPatch {
         }
         if let Some(value) = self.margin_short {
             settings.margin_short = if value > 0.0 { Some(value) } else { None };
+        }
+        if let Some(value) = self.risk_free_rate {
+            settings.risk_free_rate = value.is_finite().then_some(value);
         }
         if let Some(value) = self.use_bar_magnifier {
             settings.use_bar_magnifier = value;

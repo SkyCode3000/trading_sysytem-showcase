@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use super::backtest::{
     build_run_hash, execute_backtest_response, BacktestExternalBars, BacktestOutputOptions,
-    BacktestRequest, BacktestResponse, MetricsResponse,
+    BacktestRequest, BacktestResponse, MetricsResponse, StrategySettingsPatch,
 };
 use super::common::{error_response, ErrorResponse};
 use super::compile::build_script_metadata;
@@ -74,7 +74,7 @@ use types::{
     DebugDimensionCheck, FastCompareSummary, LocalCompareArtifacts, NormalizedComparePayload,
     NormalizedLogEntry, NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions,
     TradingViewBarsCapture, TradingViewExternalBarsCapture, TradingViewGoldenRunReport,
-    TradingViewRunReportCapture, TradingViewScreenshotMeta,
+    TradingViewGoldenTrade, TradingViewRunReportCapture, TradingViewScreenshotMeta,
 };
 pub use types::{
     TradingViewRunArtifactQuery, TradingViewRunStartRequest, TradingViewRunStatusResponse,
