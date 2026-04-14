@@ -12,6 +12,11 @@ impl ScriptEngineStatusRepository {
                 last_status,
                 last_status_updated_at,
                 engine_debug_required,
+                tv_golden_status,
+                tv_golden_reason,
+                tv_golden_runtime_message_code,
+                tv_golden_runtime_message,
+                tv_golden_checked_at,
                 last_tv_run_session_id,
                 last_tv_run_report_path,
                 last_tv_run_local_report_path,
@@ -36,10 +41,20 @@ impl ScriptEngineStatusRepository {
                 $7,
                 $8,
                 $9,
+                $10,
+                $11,
+                $12,
+                $13,
+                $14,
                 now(),
                 now()
             )
             ON CONFLICT (script_id) DO UPDATE SET
+                tv_golden_status = EXCLUDED.tv_golden_status,
+                tv_golden_reason = EXCLUDED.tv_golden_reason,
+                tv_golden_runtime_message_code = EXCLUDED.tv_golden_runtime_message_code,
+                tv_golden_runtime_message = EXCLUDED.tv_golden_runtime_message,
+                tv_golden_checked_at = EXCLUDED.tv_golden_checked_at,
                 last_tv_run_session_id = EXCLUDED.last_tv_run_session_id,
                 last_tv_run_report_path = EXCLUDED.last_tv_run_report_path,
                 last_tv_run_local_report_path = EXCLUDED.last_tv_run_local_report_path,
@@ -52,6 +67,11 @@ impl ScriptEngineStatusRepository {
             "#,
         )
         .bind(req.script_id)
+        .bind(req.tv_golden_status)
+        .bind(req.tv_golden_reason)
+        .bind(req.tv_golden_runtime_message_code)
+        .bind(req.tv_golden_runtime_message)
+        .bind(req.tv_golden_checked_at)
         .bind(req.last_tv_run_session_id)
         .bind(req.last_tv_run_report_path)
         .bind(req.last_tv_run_local_report_path)

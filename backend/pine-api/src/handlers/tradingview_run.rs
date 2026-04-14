@@ -88,6 +88,7 @@ pub struct TradingViewRunJobRequest {
     pub allow_login: bool,
     pub require_auth: bool,
     pub force_capture: bool,
+    pub capture_only: bool,
     pub max_symbol_attempts: Option<usize>,
 }
 
@@ -125,6 +126,7 @@ pub async fn tradingview_run_start(
         allow_login: req.allow_login.unwrap_or(false),
         require_auth: req.require_auth.unwrap_or(true),
         force_capture: req.force_capture.unwrap_or(false),
+        capture_only: req.capture_only.unwrap_or(false),
         max_symbol_attempts: req.max_symbol_attempts,
     };
 
@@ -259,6 +261,7 @@ pub async fn start_tradingview_run_job(
             headless,
             stop_rx,
             req.max_symbol_attempts,
+            req.capture_only,
         ));
     }
 

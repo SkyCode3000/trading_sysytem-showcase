@@ -78,6 +78,11 @@ pub struct StrategyEngineDebugDimensionsUpsertRequest {
 #[derive(Debug, Clone)]
 pub struct StrategyEngineDebugArtifactsUpsertRequest {
     pub script_id: Uuid,
+    pub tv_golden_status: Option<String>,
+    pub tv_golden_reason: Option<String>,
+    pub tv_golden_runtime_message_code: Option<String>,
+    pub tv_golden_runtime_message: Option<String>,
+    pub tv_golden_checked_at: Option<DateTime<Utc>>,
     pub last_tv_run_session_id: Option<String>,
     pub last_tv_run_report_path: Option<String>,
     pub last_tv_run_local_report_path: Option<String>,

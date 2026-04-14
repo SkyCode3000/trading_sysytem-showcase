@@ -292,6 +292,9 @@ export const getImportedDebugNote = (item: TradingViewImportedScript) =>
       item.logs_parity_message ??
       item.xlsx_parity_message ??
       item.tv_parity_message ??
+      item.tv_golden_reason ??
+      item.tv_golden_runtime_message ??
+      item.tv_golden_runtime_message_code ??
       item.performance_message ??
       item.description ??
       'No debug notes yet.',

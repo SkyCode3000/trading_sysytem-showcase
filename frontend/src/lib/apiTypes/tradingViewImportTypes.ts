@@ -74,6 +74,11 @@ export interface TradingViewImportedScript {
   cpu_runtime_ms?: number | null
   gpu_exact_runtime_ms?: number | null
   gpu_fast_runtime_ms?: number | null
+  tv_golden_status?: string | null
+  tv_golden_reason?: string | null
+  tv_golden_runtime_message_code?: string | null
+  tv_golden_runtime_message?: string | null
+  tv_golden_checked_at?: number | null
   last_tv_run_session_id?: string | null
   golden_screenshot_artifact_url?: string | null
   local_screenshot_artifact_url?: string | null
