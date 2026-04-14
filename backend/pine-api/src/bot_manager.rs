@@ -199,6 +199,7 @@ mod tests {
             placement_position_direction: None,
             placement_entry_count: 0,
             from_entry: from_entry.to_string(),
+            entry_lifecycle: from_entry.is_empty(),
             oca_name: None,
             oca_type: pine_runtime::strategy::OcaType::None,
             comment: None,

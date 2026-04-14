@@ -19,6 +19,7 @@ pub(crate) async fn execute_backtest_response(
     mut program: IrProgram,
     include_alerts: bool,
     include_logs: bool,
+    syminfo_override: Option<pine_runtime::Syminfo>,
     run_id: String,
     run_hash: String,
 ) -> Result<BacktestResponse, ApiError> {
@@ -36,7 +37,13 @@ pub(crate) async fn execute_backtest_response(
     api_stages.push(elapsed_stage("bars_sort", stage_started));
 
     let stage_started = Instant::now();
-    let syminfo = load_backtest_syminfo(state, req, &bars).await;
+    let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
+    if let Some(mut override_syminfo) = syminfo_override {
+        if override_syminfo.mincontract.is_some() {
+            syminfo.mincontract = override_syminfo.mincontract.take();
+        }
+        syminfo.merge_missing(override_syminfo);
+    }
     let mintick = syminfo.resolve_mintick();
     api_stages.push(elapsed_stage("metadata", stage_started));
 

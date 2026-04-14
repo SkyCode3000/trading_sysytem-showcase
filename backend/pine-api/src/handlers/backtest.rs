@@ -119,6 +119,7 @@ pub async fn backtest(
         program,
         include_alerts,
         include_logs,
+        None,
         run_id,
         run_hash,
     )
