@@ -86,6 +86,7 @@ pub(super) fn row_to_summary(row: sqlx::postgres::PgRow) -> ScriptSourceMetadata
         last_tv_run_bars_path: row.get("last_tv_run_bars_path"),
         last_tv_run_logs_path: row.get("last_tv_run_logs_path"),
         last_tv_run_trades_path: row.get("last_tv_run_trades_path"),
+        last_tv_run_table_data_path: row.get("last_tv_run_table_data_path"),
         last_tv_run_golden_screenshot_path: row.get("last_tv_run_golden_screenshot_path"),
         last_tv_run_local_screenshot_path: row.get("last_tv_run_local_screenshot_path"),
         metadata_created_at: row.get("metadata_created_at"),

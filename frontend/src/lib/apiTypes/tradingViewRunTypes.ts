@@ -32,6 +32,7 @@ export interface TradingViewRunSnapshot {
   bars_json_path?: string | null
   logs_csv_path?: string | null
   trades_xlsx_path?: string | null
+  table_data_csv_path?: string | null
   screenshot_path?: string | null
   golden_screenshot_path?: string | null
   local_screenshot_path?: string | null

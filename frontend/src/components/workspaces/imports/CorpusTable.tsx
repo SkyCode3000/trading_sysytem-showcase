@@ -212,6 +212,7 @@ function ImportedRow({
   const screenshotBusy = openingArtifactKey === `${item.script_id}:screenshot`
   const localScreenshotBusy = openingArtifactKey === `${item.script_id}:local_screenshot`
   const reportBusy = openingArtifactKey === `${item.script_id}:report`
+  const tableDataBusy = openingArtifactKey === `${item.script_id}:table_data`
   const rowToneClassName = getRowToneClassName(item)
 
   return (
@@ -303,6 +304,14 @@ function ImportedRow({
           busy={reportBusy}
           title="Open persisted TradingView JSON report"
           onClick={() => onOpenImportArtifact(item.script_id, 'report')}
+        />
+        <ArtifactButton
+          label="Table"
+          icon={<FileJson size={12} />}
+          available={Boolean(item.table_data_artifact_url)}
+          busy={tableDataBusy}
+          title="Open persisted TradingView table data CSV"
+          onClick={() => onOpenImportArtifact(item.script_id, 'table_data')}
         />
       </div>
 

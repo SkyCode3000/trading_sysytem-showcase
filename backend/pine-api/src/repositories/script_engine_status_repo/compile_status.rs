@@ -182,6 +182,7 @@ impl ScriptEngineStatusRepository {
                 last_tv_run_bars_path = NULL,
                 last_tv_run_logs_path = NULL,
                 last_tv_run_trades_path = NULL,
+                last_tv_run_table_data_path = NULL,
                 last_tv_run_golden_screenshot_path = NULL,
                 last_tv_run_local_screenshot_path = NULL,
                 engine_debug_required = FALSE,

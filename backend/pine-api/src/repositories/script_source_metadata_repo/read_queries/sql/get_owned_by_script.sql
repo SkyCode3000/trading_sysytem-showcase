@@ -107,6 +107,7 @@ SELECT
     es.last_tv_run_bars_path,
     es.last_tv_run_logs_path,
     es.last_tv_run_trades_path,
+    es.last_tv_run_table_data_path,
     es.last_tv_run_golden_screenshot_path,
     es.last_tv_run_local_screenshot_path,
     m.created_at AS metadata_created_at,

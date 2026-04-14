@@ -86,6 +86,7 @@ export interface TradingViewImportedScript {
   local_report_artifact_url?: string | null
   bars_artifact_url?: string | null
   trades_artifact_url?: string | null
+  table_data_artifact_url?: string | null
   logs_artifact_url?: string | null
   metadata_created_at: number
   metadata_updated_at: number
@@ -97,6 +98,7 @@ export type TradingViewImportArtifactKind =
   | 'bars'
   | 'logs'
   | 'trades'
+  | 'table_data'
   | 'screenshot'
   | 'local_screenshot'
 

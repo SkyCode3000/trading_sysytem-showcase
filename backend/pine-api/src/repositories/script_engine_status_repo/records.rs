@@ -89,6 +89,7 @@ pub struct StrategyEngineDebugArtifactsUpsertRequest {
     pub last_tv_run_bars_path: Option<String>,
     pub last_tv_run_logs_path: Option<String>,
     pub last_tv_run_trades_path: Option<String>,
+    pub last_tv_run_table_data_path: Option<String>,
     pub last_tv_run_golden_screenshot_path: Option<String>,
     pub last_tv_run_local_screenshot_path: Option<String>,
 }

@@ -133,6 +133,10 @@ fn import_artifact_path_and_content_type(
             metadata.last_tv_run_trades_path.as_deref(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ),
+        "table_data" => (
+            metadata.last_tv_run_table_data_path.as_deref(),
+            "text/csv; charset=utf-8",
+        ),
         "screenshot" => (
             metadata.last_tv_run_golden_screenshot_path.as_deref(),
             "image/png",
