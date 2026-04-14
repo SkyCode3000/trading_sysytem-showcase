@@ -96,6 +96,9 @@ Desktop.ini
 # ===================
 /coverage/
 *.lcov
+/tests/results/golden_logs_files.txt
+/tests/results/log.txt
+/tests/results/test_results_1to1_filtered.json
 
 # ===================
 # Build artifacts
