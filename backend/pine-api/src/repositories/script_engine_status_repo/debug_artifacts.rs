@@ -24,6 +24,7 @@ impl ScriptEngineStatusRepository {
                 last_tv_run_logs_path,
                 last_tv_run_trades_path,
                 last_tv_run_table_data_path,
+                last_tv_run_local_table_data_path,
                 last_tv_run_golden_screenshot_path,
                 last_tv_run_local_screenshot_path,
                 created_at,
@@ -48,6 +49,7 @@ impl ScriptEngineStatusRepository {
                 $13,
                 $14,
                 $15,
+                $16,
                 now(),
                 now()
             )
@@ -64,6 +66,7 @@ impl ScriptEngineStatusRepository {
                 last_tv_run_logs_path = EXCLUDED.last_tv_run_logs_path,
                 last_tv_run_trades_path = EXCLUDED.last_tv_run_trades_path,
                 last_tv_run_table_data_path = EXCLUDED.last_tv_run_table_data_path,
+                last_tv_run_local_table_data_path = EXCLUDED.last_tv_run_local_table_data_path,
                 last_tv_run_golden_screenshot_path = EXCLUDED.last_tv_run_golden_screenshot_path,
                 last_tv_run_local_screenshot_path = EXCLUDED.last_tv_run_local_screenshot_path,
                 updated_at = now()
@@ -82,6 +85,7 @@ impl ScriptEngineStatusRepository {
         .bind(req.last_tv_run_logs_path)
         .bind(req.last_tv_run_trades_path)
         .bind(req.last_tv_run_table_data_path)
+        .bind(req.last_tv_run_local_table_data_path)
         .bind(req.last_tv_run_golden_screenshot_path)
         .bind(req.last_tv_run_local_screenshot_path)
         .execute(&self.pool)

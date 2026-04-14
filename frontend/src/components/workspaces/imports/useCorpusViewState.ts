@@ -58,6 +58,8 @@ const buildImportHaystack = (item: TradingViewImportedScript) =>
     item.xlsx_parity_message ?? '',
     item.logs_parity_summary ?? '',
     item.logs_parity_message ?? '',
+    item.table_parity_summary ?? '',
+    item.table_parity_message ?? '',
     item.performance_summary ?? '',
     item.performance_message ?? '',
     item.cpu_gpu_parity_summary ?? '',
@@ -160,6 +162,7 @@ export function useCorpusViewState({
         if (isActualDebugGap(matrix.goldenCpuStatus)) acc.goldenGap += 1
         if (isActualDebugGap(matrix.xlsxStatus)) acc.xlsxGap += 1
         if (isActualDebugGap(matrix.logsStatus)) acc.logsGap += 1
+        if (isActualDebugGap(matrix.tableStatus)) acc.tableGap += 1
         if (isActualDebugGap(matrix.cpuGpuExactStatus)) acc.cpuGpuExactGap += 1
         if (isActualDebugGap(matrix.cpuGpuFastStatus)) acc.cpuFastGap += 1
         if (isActualDebugGap(matrix.perfStatus)) acc.perfGap += 1
@@ -178,6 +181,7 @@ export function useCorpusViewState({
         goldenGap: 0,
         xlsxGap: 0,
         logsGap: 0,
+        tableGap: 0,
         cpuGpuExactGap: 0,
         cpuFastGap: 0,
         perfGap: 0,

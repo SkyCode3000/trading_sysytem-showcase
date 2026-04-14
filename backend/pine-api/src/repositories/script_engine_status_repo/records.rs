@@ -76,6 +76,19 @@ pub struct StrategyEngineDebugDimensionsUpsertRequest {
 }
 
 #[derive(Debug, Clone)]
+pub struct StrategyEngineTableParityUpsertRequest {
+    pub script_id: Uuid,
+    pub table_parity_status: Option<String>,
+    pub table_parity_summary: Option<String>,
+    pub table_parity_message: Option<String>,
+    pub table_parity_target: Option<String>,
+    pub table_parity_checked_at: Option<DateTime<Utc>>,
+    pub table_parity_metrics: Option<Value>,
+    pub last_tv_run_local_table_data_path: Option<String>,
+    pub engine_debug_required: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct StrategyEngineDebugArtifactsUpsertRequest {
     pub script_id: Uuid,
     pub tv_golden_status: Option<String>,
@@ -90,6 +103,7 @@ pub struct StrategyEngineDebugArtifactsUpsertRequest {
     pub last_tv_run_logs_path: Option<String>,
     pub last_tv_run_trades_path: Option<String>,
     pub last_tv_run_table_data_path: Option<String>,
+    pub last_tv_run_local_table_data_path: Option<String>,
     pub last_tv_run_golden_screenshot_path: Option<String>,
     pub last_tv_run_local_screenshot_path: Option<String>,
 }

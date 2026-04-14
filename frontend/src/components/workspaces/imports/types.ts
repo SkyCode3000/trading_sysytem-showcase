@@ -14,6 +14,7 @@ export type DebugFocusFilter =
   | 'golden-gap'
   | 'xlsx-gap'
   | 'logs-gap'
+  | 'table-gap'
   | 'cpu-gpu-exact-gap'
   | 'cpu-fast-gap'
   | 'perf-gap'
@@ -49,6 +50,7 @@ export type ImportedDebugMatrix = {
   goldenCpuStatus: string
   xlsxStatus: string
   logsStatus: string
+  tableStatus: string
   cpuGpuExactStatus: string
   cpuGpuFastStatus: string
   perfStatus: string

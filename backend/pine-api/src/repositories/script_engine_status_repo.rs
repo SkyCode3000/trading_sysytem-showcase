@@ -9,10 +9,12 @@ mod debug_artifacts;
 mod debug_dimensions;
 mod records;
 mod restart_candidates;
+mod table_parity;
 
 pub use records::{
     RestartCompileCandidate, ScriptEngineStatusUpsertRequest,
     StrategyEngineDebugArtifactsUpsertRequest, StrategyEngineDebugDimensionsUpsertRequest,
+    StrategyEngineTableParityUpsertRequest,
 };
 
 pub struct ScriptEngineStatusRepository {

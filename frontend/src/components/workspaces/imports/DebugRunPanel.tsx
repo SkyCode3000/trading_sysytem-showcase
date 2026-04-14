@@ -136,6 +136,7 @@ export function DebugRunPanel({
           <CompactStat label="Logs" value={runSnapshot?.logs_csv_path ? 'ready' : 'pending'} />
           <CompactStat label="Trades" value={runSnapshot?.trades_xlsx_path ? 'ready' : 'pending'} />
           <CompactStat label="Table" value={runSnapshot?.table_data_csv_path ? 'ready' : 'pending'} />
+          <CompactStat label="Local table" value={runSnapshot?.local_table_data_csv_path ? 'ready' : 'pending'} />
           <CompactStat label="Golden" value={runSnapshot?.golden_screenshot_path ? 'ready' : 'pending'} />
           <CompactStat label="Local" value={runSnapshot?.local_screenshot_path ? 'ready' : 'pending'} />
           <CompactStat label="Local report" value={runSnapshot?.local_report_path ? 'ready' : 'pending'} />

@@ -16,6 +16,8 @@ import {
   getGoldenCpuParityStatus,
   getLogsParityDetail,
   getLogsParityStatus,
+  getTableParityDetail,
+  getTableParityStatus,
   getXlsxParityDetail,
   getXlsxParityStatus,
   getImportedDebugNote,
@@ -66,7 +68,7 @@ type CorpusTableProps = {
 }
 
 const DEBUG_TABLE_GRID =
-  'grid min-w-[2420px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_170px_minmax(240px,1fr)_250px] items-center gap-3'
+  'grid min-w-[2560px] grid-cols-[110px_320px_88px_88px_112px_112px_112px_112px_112px_112px_112px_112px_96px_88px_96px_96px_140px_190px_minmax(240px,1fr)_250px] items-center gap-3'
 
 export function CorpusTable({
   visibleRows,
@@ -128,6 +130,7 @@ export function CorpusTable({
           <span>Golden/CPU</span>
           <span>XLSX/CPU</span>
           <span>Logs/CPU</span>
+          <span>Table/CPU</span>
           <span>CPU/GPU exact</span>
           <span>CPU/Fast GPU</span>
           <span>Perf</span>
@@ -142,7 +145,7 @@ export function CorpusTable({
       </div>
 
       <div ref={listViewportRef} className="min-h-0 flex-1 overflow-auto px-3 py-2">
-        <div className="min-w-[2420px]">
+        <div className="min-w-[2560px]">
           <div
             className="relative"
             style={{ height: `${Math.max(visibleRows.length * IMPORT_ROW_HEIGHT, virtualItems.length * IMPORT_ROW_HEIGHT)}px` }}
@@ -213,6 +216,7 @@ function ImportedRow({
   const localScreenshotBusy = openingArtifactKey === `${item.script_id}:local_screenshot`
   const reportBusy = openingArtifactKey === `${item.script_id}:report`
   const tableDataBusy = openingArtifactKey === `${item.script_id}:table_data`
+  const localTableDataBusy = openingArtifactKey === `${item.script_id}:local_table_data`
   const rowToneClassName = getRowToneClassName(item)
 
   return (
@@ -258,6 +262,10 @@ function ImportedRow({
       <CheckCell
         status={getLogsParityStatus(item)}
         detail={getLogsParityDetail(item)}
+      />
+      <CheckCell
+        status={getTableParityStatus(item)}
+        detail={getTableParityDetail(item)}
       />
       <CheckCell
         status={getCpuGpuExactParityStatus(item)}
@@ -312,6 +320,14 @@ function ImportedRow({
           busy={tableDataBusy}
           title="Open persisted TradingView table data CSV"
           onClick={() => onOpenImportArtifact(item.script_id, 'table_data')}
+        />
+        <ArtifactButton
+          label="Local table"
+          icon={<FileJson size={12} />}
+          available={Boolean(item.local_table_data_artifact_url)}
+          busy={localTableDataBusy}
+          title="Open persisted local table data CSV"
+          onClick={() => onOpenImportArtifact(item.script_id, 'local_table_data')}
         />
       </div>
 

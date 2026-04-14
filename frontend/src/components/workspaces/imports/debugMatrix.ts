@@ -53,6 +53,8 @@ export const getDebugFocusMatch = (
       return isActualDebugGap(matrix.xlsxStatus)
     case 'logs-gap':
       return isActualDebugGap(matrix.logsStatus)
+    case 'table-gap':
+      return isActualDebugGap(matrix.tableStatus)
     case 'cpu-gpu-exact-gap':
       return isActualDebugGap(matrix.cpuGpuExactStatus)
     case 'cpu-fast-gap':
@@ -210,6 +212,7 @@ export const getImportedDebugMatrix = (item: TradingViewImportedScript): Importe
   goldenCpuStatus: normalizeDebugCheckStatus(getGoldenCpuParityStatus(item)),
   xlsxStatus: normalizeDebugCheckStatus(getXlsxParityStatus(item)),
   logsStatus: normalizeDebugCheckStatus(getLogsParityStatus(item)),
+  tableStatus: normalizeDebugCheckStatus(getTableParityStatus(item)),
   cpuGpuExactStatus: normalizeDebugCheckStatus(getCpuGpuExactParityStatus(item)),
   cpuGpuFastStatus: normalizeDebugCheckStatus(getCpuGpuFastParityStatus(item)),
   perfStatus: normalizeDebugCheckStatus(item.performance_status),
@@ -231,6 +234,7 @@ export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
     (matrix.goldenCpuStatus === 'pass' || matrix.goldenCpuStatus === 'not_run') &&
     (matrix.xlsxStatus === 'pass' || matrix.xlsxStatus === 'not_run') &&
     (matrix.logsStatus === 'pass' || matrix.logsStatus === 'not_run') &&
+    (matrix.tableStatus === 'pass' || matrix.tableStatus === 'not_run') &&
     (matrix.cpuGpuExactStatus === 'pass' || matrix.cpuGpuExactStatus === 'not_run') &&
     (matrix.cpuGpuFastStatus === 'pass' ||
       matrix.cpuGpuFastStatus === 'not_run' ||
@@ -268,6 +272,7 @@ export const getRowToneClassName = (item: TradingViewImportedScript) => {
     isActualDebugGap(matrix.goldenCpuStatus) ||
     isActualDebugGap(matrix.xlsxStatus) ||
     isActualDebugGap(matrix.logsStatus) ||
+    isActualDebugGap(matrix.tableStatus) ||
     isActualDebugGap(matrix.cpuGpuExactStatus) ||
     isActualDebugGap(matrix.cpuGpuFastStatus)
   ) {
@@ -290,6 +295,7 @@ export const getImportedDebugNote = (item: TradingViewImportedScript) =>
       item.cpu_gpu_exact_parity_message ??
       item.cpu_gpu_parity_message ??
       item.logs_parity_message ??
+      item.table_parity_message ??
       item.xlsx_parity_message ??
       item.tv_parity_message ??
       item.tv_golden_reason ??
@@ -318,6 +324,12 @@ export const getLogsParityStatus = (item: TradingViewImportedScript) =>
 export const getLogsParityDetail = (item: TradingViewImportedScript) =>
   item.logs_parity_message ?? item.logs_parity_summary ?? item.logs_parity_target ?? null
 
+export const getTableParityStatus = (item: TradingViewImportedScript) =>
+  item.table_parity_status
+
+export const getTableParityDetail = (item: TradingViewImportedScript) =>
+  item.table_parity_message ?? item.table_parity_summary ?? item.table_parity_target ?? null
+
 export const getCpuGpuExactParityStatus = (item: TradingViewImportedScript) =>
   item.cpu_gpu_exact_parity_status ?? item.cpu_gpu_parity_status
 
@@ -343,13 +355,14 @@ const itemSortRank = (item: TradingViewImportedScript) => {
   if (isActualDebugGap(matrix.goldenCpuStatus)) return 4
   if (isActualDebugGap(matrix.xlsxStatus)) return 5
   if (isActualDebugGap(matrix.logsStatus)) return 6
-  if (isActualDebugGap(matrix.cpuGpuExactStatus)) return 7
-  if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 8
-  if (isActualDebugGap(matrix.perfStatus)) return 9
-  if (item.engine_debug_required) return 10
-  if (isMissingLibrarySource(item)) return 11
-  if (isPending(item)) return 12
-  return 13
+  if (isActualDebugGap(matrix.tableStatus)) return 7
+  if (isActualDebugGap(matrix.cpuGpuExactStatus)) return 8
+  if (isActualDebugGap(matrix.cpuGpuFastStatus)) return 9
+  if (isActualDebugGap(matrix.perfStatus)) return 10
+  if (item.engine_debug_required) return 11
+  if (isMissingLibrarySource(item)) return 12
+  if (isPending(item)) return 13
+  return 14
 }
 
 export const compareImports = (left: TradingViewImportedScript, right: TradingViewImportedScript) => {

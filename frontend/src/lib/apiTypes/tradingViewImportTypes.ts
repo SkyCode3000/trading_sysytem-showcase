@@ -51,6 +51,12 @@ export interface TradingViewImportedScript {
   logs_parity_target?: string | null
   logs_parity_checked_at?: number | null
   logs_parity_metrics?: Record<string, unknown> | null
+  table_parity_status?: string | null
+  table_parity_summary?: string | null
+  table_parity_message?: string | null
+  table_parity_target?: string | null
+  table_parity_checked_at?: number | null
+  table_parity_metrics?: Record<string, unknown> | null
   cpu_gpu_parity_status?: string | null
   cpu_gpu_parity_summary?: string | null
   cpu_gpu_parity_message?: string | null
@@ -87,6 +93,7 @@ export interface TradingViewImportedScript {
   bars_artifact_url?: string | null
   trades_artifact_url?: string | null
   table_data_artifact_url?: string | null
+  local_table_data_artifact_url?: string | null
   logs_artifact_url?: string | null
   metadata_created_at: number
   metadata_updated_at: number
@@ -99,6 +106,7 @@ export type TradingViewImportArtifactKind =
   | 'logs'
   | 'trades'
   | 'table_data'
+  | 'local_table_data'
   | 'screenshot'
   | 'local_screenshot'
 

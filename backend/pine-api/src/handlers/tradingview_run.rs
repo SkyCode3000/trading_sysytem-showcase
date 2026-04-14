@@ -35,7 +35,8 @@ use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paths::{server_data_dir, tradingview_direct_runner_dir};
 use crate::repositories::script_engine_status_repo::{
-    StrategyEngineDebugArtifactsUpsertRequest, StrategyEngineDebugDimensionsUpsertRequest,
+    ScriptEngineStatusUpsertRequest, StrategyEngineDebugArtifactsUpsertRequest,
+    StrategyEngineDebugDimensionsUpsertRequest, StrategyEngineTableParityUpsertRequest,
 };
 use crate::state::AppState;
 use crate::tradingview_runner::{

@@ -38,6 +38,7 @@ const focusOptions: Array<{ value: DebugFocusFilter; label: string }> = [
   { value: 'golden-gap', label: 'Golden/CPU gap' },
   { value: 'xlsx-gap', label: 'XLSX/CPU gap' },
   { value: 'logs-gap', label: 'Logs/CPU gap' },
+  { value: 'table-gap', label: 'Table/CPU gap' },
   { value: 'cpu-gpu-exact-gap', label: 'CPU/GPU exact gap' },
   { value: 'cpu-fast-gap', label: 'CPU/Fast gap' },
   { value: 'perf-gap', label: 'Perf gap' },

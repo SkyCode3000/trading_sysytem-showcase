@@ -30,6 +30,7 @@ type ImportsHeaderProps = {
     goldenGap: number
     xlsxGap: number
     logsGap: number
+    tableGap: number
     cpuGpuExactGap: number
     cpuFastGap: number
     perfGap: number
@@ -146,6 +147,7 @@ export function ImportsHeader({
           <CompactStat label="Golden/CPU gap" value={String(importsStats.goldenGap)} tone="danger" />
           <CompactStat label="XLSX/CPU gap" value={String(importsStats.xlsxGap)} tone="danger" />
           <CompactStat label="Logs/CPU gap" value={String(importsStats.logsGap)} tone="danger" />
+          <CompactStat label="Table/CPU gap" value={String(importsStats.tableGap)} tone="danger" />
           <CompactStat
             label="CPU/GPU exact gap"
             value={String(importsStats.cpuGpuExactGap)}
