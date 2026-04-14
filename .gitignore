@@ -167,6 +167,7 @@ test_output.txt
 /deploy/ubuntu/.artifacts/
 /target_cargo/
 /target_cargo_optimizer_ir_gpu5/
+/target_tvcheck/
 /tmp/
 /build_check.txt
 /runtime_logs*.txt
