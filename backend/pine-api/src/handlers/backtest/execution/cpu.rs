@@ -118,6 +118,7 @@ pub(super) async fn run_cpu_backtest(
         equity_curve: result.equity_curve,
         plots: result.plots,
         table_plots: result.table_plots,
+        table_plot_order: result.table_plot_order,
         plot_colors: result.plot_colors,
         hlines: result.hlines,
         fills: result.fills,
