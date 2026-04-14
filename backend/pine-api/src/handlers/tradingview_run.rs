@@ -89,6 +89,7 @@ pub struct TradingViewRunJobRequest {
     pub allow_login: bool,
     pub require_auth: bool,
     pub force_capture: bool,
+    pub replay_only: bool,
     pub capture_only: bool,
     pub max_symbol_attempts: Option<usize>,
 }
@@ -127,6 +128,7 @@ pub async fn tradingview_run_start(
         allow_login: req.allow_login.unwrap_or(false),
         require_auth: req.require_auth.unwrap_or(true),
         force_capture: req.force_capture.unwrap_or(false),
+        replay_only: false,
         capture_only: req.capture_only.unwrap_or(false),
         max_symbol_attempts: req.max_symbol_attempts,
     };
@@ -199,6 +201,7 @@ pub async fn start_tradingview_run_job(
     let allow_login = req.allow_login;
     let require_auth = req.require_auth;
     let force_capture = req.force_capture;
+    let replay_only = req.replay_only;
     let headless = !allow_login;
 
     let start_config = TradingViewRunStartConfig {
@@ -225,6 +228,13 @@ pub async fn start_tradingview_run_job(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
     };
+
+    if replay_only && golden_fixture.is_none() {
+        return Err(ApiError::invalid_request(
+            "No usable stored TradingView golden fixture found for replay-only run.",
+        )
+        .into());
+    }
 
     if let Some(fixture) = golden_fixture {
         let snapshot = state
