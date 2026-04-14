@@ -117,6 +117,7 @@ pub(super) async fn run_cpu_backtest(
         trades,
         equity_curve: result.equity_curve,
         plots: result.plots,
+        table_plots: result.table_plots,
         plot_colors: result.plot_colors,
         hlines: result.hlines,
         fills: result.fills,

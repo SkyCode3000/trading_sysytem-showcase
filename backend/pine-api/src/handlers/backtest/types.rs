@@ -243,6 +243,8 @@ pub struct BacktestResponse {
     pub trades: Vec<TradeResponse>,
     pub equity_curve: Vec<f64>,
     pub plots: std::collections::HashMap<String, Vec<Option<f64>>>,
+    #[serde(skip_serializing)]
+    pub table_plots: std::collections::HashMap<String, Vec<Option<f64>>>,
     #[serde(skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub plot_colors: std::collections::HashMap<String, Vec<Option<u32>>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

@@ -164,6 +164,7 @@ async fn build_cuda_backtest_response(
         trades,
         equity_curve: cuda_result.equity_curve,
         plots: cuda_result.plots,
+        table_plots: std::collections::HashMap::new(),
         plot_colors: cuda_result.plot_colors,
         hlines: Vec::new(),
         fills: Vec::new(),
