@@ -201,27 +201,17 @@ pub async fn start_tradingview_run_job(
     let force_capture = req.force_capture;
     let headless = !allow_login;
 
-    let (snapshot, stop_rx) = state
-        .tradingview_run()
-        .try_start(
-            owner_id,
-            TradingViewRunStartConfig {
-                script_id: script.script.id.to_string(),
-                script_name: script.script.name.clone(),
-                script_kind: script.script.kind.clone(),
-                symbol: symbol.clone(),
-                timeframe: timeframe.clone(),
-                require_auth,
-                allow_login,
-                headless,
-            },
-        )
-        .await
-        .map_err(TradingViewRunJobStartError::AlreadyActive)?;
+    let start_config = TradingViewRunStartConfig {
+        script_id: script.script.id.to_string(),
+        script_name: script.script.name.clone(),
+        script_kind: script.script.kind.clone(),
+        symbol: symbol.clone(),
+        timeframe: timeframe.clone(),
+        require_auth,
+        allow_login,
+        headless,
+    };
 
-    emit_run_snapshot(&state, owner_id, snapshot.clone());
-
-    let session_id = snapshot.session_id.clone();
     let golden_fixture = if force_capture {
         None
     } else {
@@ -237,16 +227,35 @@ pub async fn start_tradingview_run_job(
     };
 
     if let Some(fixture) = golden_fixture {
+        let snapshot = state
+            .tradingview_run()
+            .start_nonexclusive(
+                owner_id,
+                start_config,
+                "Stored TradingView golden fixture replay queued; no TradingView request will be made.",
+            )
+            .await;
+        emit_run_snapshot_if_visible(&state, owner_id, snapshot.clone()).await;
+
         tokio::spawn(run_tradingview_golden_fixture_replay(
             state.clone(),
             owner_id,
-            session_id,
+            snapshot.session_id.clone(),
             script.script.id,
             script.script.name.clone(),
             script.code,
             fixture,
         ));
+        Ok(snapshot)
     } else {
+        let (snapshot, stop_rx) = state
+            .tradingview_run()
+            .try_start(owner_id, start_config)
+            .await
+            .map_err(TradingViewRunJobStartError::AlreadyActive)?;
+
+        emit_run_snapshot(&state, owner_id, snapshot.clone());
+        let session_id = snapshot.session_id.clone();
         tokio::spawn(run_tradingview_strategy_capture(
             state.clone(),
             owner_id,
@@ -264,9 +273,8 @@ pub async fn start_tradingview_run_job(
             req.max_symbol_attempts,
             req.capture_only,
         ));
+        Ok(snapshot)
     }
-
-    Ok(snapshot)
 }
 
 pub async fn tradingview_run_stop(
