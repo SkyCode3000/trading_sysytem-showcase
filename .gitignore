@@ -98,6 +98,7 @@ Desktop.ini
 *.lcov
 /tests/results/golden_logs_files.txt
 /tests/results/log.txt
+/tests/results/parity_*.json
 /tests/results/test_results_1to1_filtered.json
 /tests/results/strategy_golden_results_*.json
 /tests/results/strategy_golden_log_*.txt
