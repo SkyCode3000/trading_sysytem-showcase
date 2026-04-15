@@ -170,6 +170,7 @@ test_output.txt
 /target_cargo/
 /target_cargo_optimizer_ir_gpu5/
 /target_tvcheck/
+/backend/target_tvjobs/
 /tmp/
 /build_check.txt
 /runtime_logs*.txt
