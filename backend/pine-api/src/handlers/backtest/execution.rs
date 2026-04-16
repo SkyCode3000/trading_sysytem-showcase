@@ -39,6 +39,15 @@ pub(crate) async fn execute_backtest_response(
     let stage_started = Instant::now();
     let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
     if let Some(mut override_syminfo) = syminfo_override {
+        if override_syminfo.mintick.is_some() {
+            syminfo.mintick = override_syminfo.mintick.take();
+        }
+        if override_syminfo.pricescale.is_some() {
+            syminfo.pricescale = override_syminfo.pricescale.take();
+        }
+        if override_syminfo.minmove.is_some() {
+            syminfo.minmove = override_syminfo.minmove.take();
+        }
         if override_syminfo.mincontract.is_some() {
             syminfo.mincontract = override_syminfo.mincontract.take();
         }
