@@ -147,8 +147,56 @@ impl ScriptEngineStatusRepository {
                 cpu_runtime_ms = EXCLUDED.cpu_runtime_ms,
                 gpu_exact_runtime_ms = EXCLUDED.gpu_exact_runtime_ms,
                 gpu_fast_runtime_ms = EXCLUDED.gpu_fast_runtime_ms,
+                last_status = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status = 'failed'
+                    THEN 'completed'
+                    ELSE script_engine_status.last_status
+                END,
+                last_stage = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status = 'failed'
+                    THEN 'local_compare'
+                    ELSE script_engine_status.last_stage
+                END,
+                last_error = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status NOT IN ('queued', 'running')
+                    THEN NULL
+                    ELSE script_engine_status.last_error
+                END,
+                last_success_at = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status NOT IN ('queued', 'running')
+                    THEN COALESCE(script_engine_status.last_success_at, now())
+                    ELSE script_engine_status.last_success_at
+                END,
+                last_failure_at = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status NOT IN ('queued', 'running')
+                    THEN NULL
+                    ELSE script_engine_status.last_failure_at
+                END,
+                last_failure_stage = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status NOT IN ('queued', 'running')
+                    THEN NULL
+                    ELSE script_engine_status.last_failure_stage
+                END,
+                last_failure_error = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status NOT IN ('queued', 'running')
+                    THEN NULL
+                    ELSE script_engine_status.last_failure_error
+                END,
+                last_status_updated_at = CASE
+                    WHEN NOT EXCLUDED.engine_debug_required
+                        AND script_engine_status.last_status = 'failed'
+                    THEN now()
+                    ELSE script_engine_status.last_status_updated_at
+                END,
                 engine_debug_required = CASE
-                    WHEN script_engine_status.last_status IN ('queued', 'running', 'failed') THEN TRUE
+                    WHEN script_engine_status.last_status IN ('queued', 'running') THEN TRUE
                     ELSE EXCLUDED.engine_debug_required
                 END,
                 updated_at = now()
