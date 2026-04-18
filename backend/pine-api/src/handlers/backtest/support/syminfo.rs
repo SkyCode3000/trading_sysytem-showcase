@@ -52,7 +52,7 @@ pub fn build_syminfo(symbol: &str, timeframe: &str, metadata: Option<&SymbolMeta
         pricescale: metadata.and_then(|meta| meta.pricescale),
         minmove: metadata.and_then(|meta| meta.minmove),
         mincontract: metadata.and_then(|meta| meta.qty_step.or(meta.min_qty)),
-        pointvalue: None,
+        pointvalue: Some(1.0),
         period: Some(timeframe.to_string()),
         ..Syminfo::default()
     }
@@ -82,5 +82,16 @@ pub(in crate::handlers::backtest) fn trade_percent_of_notional(
         (amount / notional) * 100.0
     } else {
         0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_syminfo_sets_crypto_pointvalue() {
+        let info = build_syminfo("BINANCE:SOLUSDT", "1w", None);
+        assert_eq!(info.pointvalue, Some(1.0));
     }
 }

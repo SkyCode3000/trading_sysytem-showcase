@@ -77,6 +77,7 @@ impl RuntimeDataProvider {
         info.pricescale = meta.pricescale;
         info.minmove = meta.minmove;
         info.mincontract = meta.qty_step.or(meta.min_qty);
+        info.pointvalue = Some(1.0);
         if let (Some(base), Some(quote)) = (meta.basecurrency, meta.currency) {
             info.description = Some(format!("{base} / {quote}"));
             info.symbol_type = Some("crypto".to_string());
