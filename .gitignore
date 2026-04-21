@@ -139,6 +139,9 @@ test_output.txt
 /tools/tmp_*.txt
 /tools/tmp/
 /.tmp/nsight_compute_*/
+/.tmp/
+/output/
+/tests/results/test_results_1to1.json
 
 # ===================
 # Root-level temporary scripts
