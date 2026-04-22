@@ -7,6 +7,7 @@ import {
 } from '../../../lib/api'
 import {
   loadScript,
+  type SavedScriptListItem,
   toScriptListItem,
   toScriptListItems,
   upsertCachedScript,
@@ -66,6 +67,26 @@ export function useTradingViewLibraryController({
     () => new Map(imports.map((item) => [item.external_id, item])),
     [imports],
   )
+
+  const upsertImportedItem = useCallback((item: TradingViewImportedScript) => {
+    setImports((current) => {
+      const index = current.findIndex((candidate) => candidate.script_id === item.script_id)
+      if (index >= 0) {
+        const next = [...current]
+        next[index] = item
+        return next
+      }
+
+      const externalIndex = current.findIndex((candidate) => candidate.external_id === item.external_id)
+      if (externalIndex >= 0) {
+        const next = [...current]
+        next[externalIndex] = item
+        return next
+      }
+
+      return [item, ...current]
+    })
+  }, [])
 
   const fetchImports = useCallback(async () => {
     const response = await api.tradingviewListImports()
@@ -157,6 +178,17 @@ export function useTradingViewLibraryController({
     [onOpenStudio, scripts, setCode, setCurrentScript, setScripts],
   )
 
+  const openLoadedScriptInStudio = useCallback(
+    (script: SavedScriptListItem) => {
+      setCurrentScript(script)
+      if (script.code) {
+        setCode(script.code)
+      }
+      onOpenStudio?.()
+    },
+    [onOpenStudio, setCode, setCurrentScript],
+  )
+
   const waitForImportCheck = useCallback(
     async (scriptId: string, externalId: string) => {
       for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -189,15 +221,16 @@ export function useTradingViewLibraryController({
           search_item: item.raw_search_item,
         })
         setScripts(toScriptListItems(upsertCachedScript(response.script)))
-
-        await fetchImports()
+        upsertImportedItem(response.source_metadata)
 
         if (response.queued_compile) {
-          await waitForImportCheck(response.script.id, item.external_id)
+          void waitForImportCheck(response.script.id, item.external_id).catch(() => {})
+        } else {
+          void fetchImports().catch(() => {})
         }
 
         if (mode === 'studio') {
-          await openScriptInStudio(response.script.id)
+          openLoadedScriptInStudio(toScriptListItem(response.script))
         }
       } catch (error) {
         setWorkspaceError(
@@ -207,7 +240,7 @@ export function useTradingViewLibraryController({
         setImportingState(null)
       }
     },
-    [fetchImports, openScriptInStudio, setScripts, waitForImportCheck],
+    [fetchImports, openLoadedScriptInStudio, setScripts, upsertImportedItem, waitForImportCheck],
   )
 
   const handleSearchSubmit = useCallback(
