@@ -58,7 +58,7 @@ impl DataProvider {
         );
         let use_cache = should_use_cache(start_time, end_time, effective_limit);
         let historical = start_time.is_some() || end_time.is_some();
-        let cache_ttl = self.inner.cache_config.ohlcv_ttl_secs;
+        let cache_ttl = self.inner.cache_config.ohlcv_cache_ttl_secs(historical);
 
         if cache_ttl > 0 {
             if let Some(cached) = self
