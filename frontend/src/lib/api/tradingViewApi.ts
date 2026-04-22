@@ -1,11 +1,11 @@
 import {
   API_BASE_URL,
   client,
-  collectorClient,
   preflightCollectorHealth,
   toAbsoluteApiUrl,
   type RequestOptions,
 } from '../apiClient'
+import { collectorClient } from '../apiClient'
 import type {
   TradingViewCollectorConfig,
   TradingViewCollectorServiceStatusResponse,
@@ -57,12 +57,12 @@ export const tradingViewApi = {
   },
 
   async tradingviewListImports(): Promise<TradingViewImportsResponse> {
-    const res = await collectorClient.get<TradingViewImportsResponse>('/v1/tradingview/imports')
+    const res = await client.get<TradingViewImportsResponse>('/v1/tradingview/imports')
     return res.data
   },
 
   async tradingviewListImportUpdates(updatedAfterMs: number): Promise<TradingViewImportsResponse> {
-    const res = await collectorClient.get<TradingViewImportsResponse>(
+    const res = await client.get<TradingViewImportsResponse>(
       '/v1/tradingview/imports/updates',
       {
         params: {
@@ -74,7 +74,7 @@ export const tradingViewApi = {
   },
 
   async tradingviewListIgnoredAttempts(): Promise<TradingViewIgnoredAttemptsResponse> {
-    const res = await collectorClient.get<TradingViewIgnoredAttemptsResponse>(
+    const res = await client.get<TradingViewIgnoredAttemptsResponse>(
       '/v1/tradingview/ignored'
     )
     return res.data
@@ -84,7 +84,7 @@ export const tradingViewApi = {
     scriptId: string,
     kind: TradingViewImportArtifactKind
   ): Promise<{ blob: Blob; fileName: string | null; contentType: string | null }> {
-    const res = await collectorClient.get(
+    const res = await client.get(
       `/v1/tradingview/imports/${scriptId}/artifacts/${kind}`,
       { responseType: 'blob' }
     )

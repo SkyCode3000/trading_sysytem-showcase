@@ -9,6 +9,7 @@ import {
 import {
   isActiveCompileStatus,
   isCollectorActive,
+  isCollectorConnectivityError,
   isTradingViewRunActive,
   upsertIgnoredAttempt,
   upsertImportedStrategy,
@@ -78,6 +79,18 @@ export function useImportsRemoteState({
     setImportsUpdatesSupported(nextCursorMs !== null)
   }, [])
 
+  const reportCorpusRequestError = useCallback(
+    (error: unknown, fallbackMessage: string, options?: { silent?: boolean }) => {
+      if (isCollectorConnectivityError(error)) {
+        reportCollectorServiceError(error)
+        return
+      }
+      if (options?.silent) return
+      setWorkspaceError(error instanceof Error ? error.message : fallbackMessage)
+    },
+    [reportCollectorServiceError],
+  )
+
   const refreshCorpus = useCallback(
     async (options?: { silent?: boolean }) => {
       if (!options?.silent) {
@@ -85,8 +98,6 @@ export function useImportsRemoteState({
         setWorkspaceError(null)
       }
       try {
-        const collectorOnline = await ensureCollectorServiceOnline(options)
-        if (!collectorOnline) return
         if (options?.silent && importsUpdatesSupported && importsCursorMs !== null) {
           try {
             const importsResponse = await api.tradingviewListImportUpdates(importsCursorMs)
@@ -122,9 +133,12 @@ export function useImportsRemoteState({
           applyImportsResponse(importsResponse.items, importsResponse.cursor_ms)
           setIgnoredAttempts(ignoredResponse.items)
         }
-        markCollectorServiceConnected()
       } catch (error) {
-        reportCollectorServiceError(error)
+        reportCorpusRequestError(
+          error,
+          'Failed to load imported TradingView scripts.',
+          options,
+        )
       } finally {
         if (!options?.silent) {
           setLoading(false)
@@ -132,12 +146,10 @@ export function useImportsRemoteState({
       }
     },
     [
-      ensureCollectorServiceOnline,
       importsCursorMs,
       importsUpdatesSupported,
-      markCollectorServiceConnected,
       applyImportsResponse,
-      reportCollectorServiceError,
+      reportCorpusRequestError,
     ],
   )
 
@@ -206,39 +218,44 @@ export function useImportsRemoteState({
     setWorkspaceError(null)
     try {
       const serviceSnapshot = await refreshCollectorServiceControl({ silent: true })
-      const collectorOnline = serviceSnapshot?.reachable ?? false
-      const runResult = await Promise.allSettled([api.tradingviewRunStatus()])
+      const [importsResult, ignoredResult, runResult] = await Promise.allSettled([
+        api.tradingviewListImports(),
+        api.tradingviewListIgnoredAttempts(),
+        api.tradingviewRunStatus(),
+      ])
 
-      if (collectorOnline) {
-        const [importsResult, ignoredResult, collectorResult] = await Promise.allSettled([
-          api.tradingviewListImports(),
-          api.tradingviewListIgnoredAttempts(),
-          api.tradingviewCollectorStatus(),
-        ])
-
-        if (importsResult.status === 'fulfilled') {
-          applyImportsResponse(importsResult.value.items, importsResult.value.cursor_ms)
-        }
-        if (ignoredResult.status === 'fulfilled') {
-          setIgnoredAttempts(ignoredResult.value.items)
-        }
-        if (collectorResult.status === 'fulfilled') {
-          setCollectorSnapshot(collectorResult.value.snapshot)
-        }
-
-        const collectorFailure = [importsResult, ignoredResult, collectorResult].find(
-          (result): result is PromiseRejectedResult => result.status === 'rejected',
-        )?.reason
-
-        if (collectorFailure) {
-          reportCollectorServiceError(collectorFailure)
-        } else {
-          markCollectorServiceConnected()
-        }
+      if (importsResult.status === 'fulfilled') {
+        applyImportsResponse(importsResult.value.items, importsResult.value.cursor_ms)
+      } else {
+        reportCorpusRequestError(
+          importsResult.reason,
+          'Failed to load imported TradingView scripts.',
+        )
       }
 
-      if (runResult[0].status === 'fulfilled') {
-        setRunSnapshot(runResult[0].value.snapshot)
+      if (ignoredResult.status === 'fulfilled') {
+        setIgnoredAttempts(ignoredResult.value.items)
+      } else {
+        reportCorpusRequestError(
+          ignoredResult.reason,
+          'Failed to load ignored TradingView import attempts.',
+        )
+      }
+
+      if (serviceSnapshot?.reachable) {
+        try {
+          const collectorResponse = await api.tradingviewCollectorStatus()
+          setCollectorSnapshot(collectorResponse.snapshot)
+          markCollectorServiceConnected()
+        } catch (error) {
+          reportCollectorServiceError(error)
+        }
+      } else {
+        setCollectorSnapshot(null)
+      }
+
+      if (runResult.status === 'fulfilled') {
+        setRunSnapshot(runResult.value.snapshot)
       } else {
         setRunSnapshot(null)
       }
@@ -250,6 +267,7 @@ export function useImportsRemoteState({
     applyImportsResponse,
     markCollectorServiceConnected,
     refreshCollectorServiceControl,
+    reportCorpusRequestError,
     reportCollectorServiceError,
   ])
 
