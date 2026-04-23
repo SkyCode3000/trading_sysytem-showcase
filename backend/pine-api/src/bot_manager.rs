@@ -200,6 +200,10 @@ mod tests {
             placement_position_direction: None,
             placement_entry_count: 0,
             from_entry: from_entry.to_string(),
+            target_entry_id: None,
+            target_entry_bar: None,
+            target_entry_time: None,
+            target_trade_instance_id: None,
             entry_lifecycle: from_entry.is_empty(),
             oca_name: None,
             oca_type: pine_runtime::strategy::OcaType::None,
@@ -207,6 +211,7 @@ mod tests {
             alert_message: None,
             disable_alert: false,
             immediate: false,
+            defer_same_bar_fill: false,
             trailing: None,
         }
     }
