@@ -212,6 +212,7 @@ mod tests {
             disable_alert: false,
             immediate: false,
             defer_same_bar_fill: false,
+            placed_after_explicit_market_close: false,
             trailing: None,
         }
     }

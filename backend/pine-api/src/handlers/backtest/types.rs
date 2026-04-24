@@ -153,6 +153,7 @@ impl StrategySettingsPatch {
     pub fn apply_to(&self, settings: &mut StrategySettings) {
         if let Some(value) = self.initial_capital {
             settings.initial_capital = value;
+            settings.initial_capital_explicit = true;
         }
         if let Some(value) = self.currency.as_ref() {
             let value = value.trim();
