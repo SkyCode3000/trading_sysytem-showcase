@@ -39,6 +39,21 @@ export const formatTradeDateTime = (time?: number | null) => {
 
 export const formatCompactNumber = (value: number) => COMPACT_NUMBER_FORMATTER.format(value)
 
+const buildTradeRowKey = (trade: Trade, index: number) =>
+  [
+    trade.id,
+    trade.entryId,
+    trade.exitId,
+    trade.entryTime,
+    trade.exitTime,
+    trade.entryPrice,
+    trade.exitPrice,
+    trade.qty,
+    index,
+  ]
+    .map((value) => (value === undefined || value === null || value === '' ? 'na' : String(value)))
+    .join(':')
+
 const findBarIndexByTime = (series: OhlcvBar[], time?: number | null) => {
   if (!series.length || !Number.isFinite(time)) return null
   const target = Number(time)
@@ -117,7 +132,7 @@ export const buildTradeRows = (bars: OhlcvBar[], trades: Trade[]): TradeTableRow
     const entryIndex = entryTimeMs !== null ? findBarIndexByTime(bars, entryTimeMs) : null
     const exitIndex = exitTimeMs !== null ? findBarIndexByTime(bars, exitTimeMs) : null
     const sortTime = exitTimeMs ?? entryTimeMs ?? 0
-    const key = trade.id || `${trade.entryTime}:${trade.exitTime}:${trade.entryPrice}:${index}`
+    const key = buildTradeRowKey(trade, index)
     const { mfe, mae } = resolveTradeExcursions(bars, trade, entryIndex, exitIndex)
     return {
       key,
