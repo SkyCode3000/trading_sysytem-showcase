@@ -47,6 +47,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
     requested_engine: &str,
     run_id: &str,
     run_hash: &str,
+    include_visuals: bool,
     api_stages: &mut Vec<PerformanceStageResponse>,
 ) -> Result<CudaBacktestAttempt, ApiError> {
     if !matches!(requested_engine, "gpu" | "cuda" | "auto") {
@@ -109,6 +110,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
                 mintick,
                 run_id,
                 run_hash,
+                include_visuals,
                 api_stages,
             )
             .await;
@@ -127,6 +129,7 @@ async fn build_cuda_backtest_response(
     mintick: Option<f64>,
     run_id: &str,
     run_hash: &str,
+    include_visuals: bool,
     api_stages: &mut Vec<PerformanceStageResponse>,
 ) -> BacktestResponse {
     let metrics = cuda_result.metrics.map(project_metrics);
@@ -163,17 +166,29 @@ async fn build_cuda_backtest_response(
         metrics,
         trades,
         equity_curve: cuda_result.equity_curve,
-        plots: cuda_result.plots,
+        plots: if include_visuals {
+            cuda_result.plots
+        } else {
+            std::collections::HashMap::new()
+        },
         table_plots: std::collections::HashMap::new(),
         table_plot_order: Vec::new(),
-        plot_colors: cuda_result.plot_colors,
+        plot_colors: if include_visuals {
+            cuda_result.plot_colors
+        } else {
+            std::collections::HashMap::new()
+        },
         hlines: Vec::new(),
         fills: Vec::new(),
         bgcolors: Vec::new(),
         barcolors: Vec::new(),
         plot_candles: Vec::new(),
         plot_bars: Vec::new(),
-        plot_definitions: cuda_result.plot_definitions,
+        plot_definitions: if include_visuals {
+            cuda_result.plot_definitions
+        } else {
+            Vec::new()
+        },
         logs: Vec::new(),
         log_entries: Vec::new(),
         lines: Vec::new(),

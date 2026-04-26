@@ -1,6 +1,9 @@
 use crate::performance::PerformanceStageResponse;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
-use pine_runtime::{interpreter::Bar, Syminfo};
+use pine_runtime::{
+    interpreter::{Bar, ExecutionOutputPolicy},
+    Syminfo,
+};
 
 use super::projection::{project_metrics, project_trades};
 use super::*;
@@ -15,6 +18,7 @@ pub(super) async fn run_cpu_backtest(
     mintick: Option<f64>,
     include_alerts: bool,
     include_logs: bool,
+    include_visuals: bool,
     run_id: String,
     run_hash: String,
     engine_attempted: Option<String>,
@@ -63,6 +67,9 @@ pub(super) async fn run_cpu_backtest(
         interpreter.set_bar_index_offset(offset);
     }
     interpreter.set_logs_enabled(include_logs);
+    if !include_visuals && !include_alerts {
+        interpreter.set_output_policy(ExecutionOutputPolicy::MetricsOnly);
+    }
     api_stages.push(elapsed_stage("interpreter_syminfo", stage_started));
 
     let stage_started = Instant::now();
@@ -116,17 +123,61 @@ pub(super) async fn run_cpu_backtest(
         metrics,
         trades,
         equity_curve: result.equity_curve,
-        plots: result.plots,
-        table_plots: result.table_plots,
-        table_plot_order: result.table_plot_order,
-        plot_colors: result.plot_colors,
-        hlines: result.hlines,
-        fills: result.fills,
-        bgcolors: result.bgcolors,
-        barcolors: result.barcolors,
-        plot_candles: result.plot_candles,
-        plot_bars: result.plot_bars,
-        plot_definitions: result.plot_definitions,
+        plots: if include_visuals {
+            result.plots
+        } else {
+            std::collections::HashMap::new()
+        },
+        table_plots: if include_visuals {
+            result.table_plots
+        } else {
+            std::collections::HashMap::new()
+        },
+        table_plot_order: if include_visuals {
+            result.table_plot_order
+        } else {
+            Vec::new()
+        },
+        plot_colors: if include_visuals {
+            result.plot_colors
+        } else {
+            std::collections::HashMap::new()
+        },
+        hlines: if include_visuals {
+            result.hlines
+        } else {
+            Vec::new()
+        },
+        fills: if include_visuals {
+            result.fills
+        } else {
+            Vec::new()
+        },
+        bgcolors: if include_visuals {
+            result.bgcolors
+        } else {
+            Vec::new()
+        },
+        barcolors: if include_visuals {
+            result.barcolors
+        } else {
+            Vec::new()
+        },
+        plot_candles: if include_visuals {
+            result.plot_candles
+        } else {
+            Vec::new()
+        },
+        plot_bars: if include_visuals {
+            result.plot_bars
+        } else {
+            Vec::new()
+        },
+        plot_definitions: if include_visuals {
+            result.plot_definitions
+        } else {
+            Vec::new()
+        },
         logs: if include_logs {
             result.logs
         } else {
@@ -137,12 +188,36 @@ pub(super) async fn run_cpu_backtest(
         } else {
             Vec::new()
         },
-        lines: result.lines,
-        labels: result.labels,
-        boxes: result.boxes,
-        tables: result.tables,
-        polylines: result.polylines,
-        linefills: result.linefills,
+        lines: if include_visuals {
+            result.lines
+        } else {
+            Vec::new()
+        },
+        labels: if include_visuals {
+            result.labels
+        } else {
+            Vec::new()
+        },
+        boxes: if include_visuals {
+            result.boxes
+        } else {
+            Vec::new()
+        },
+        tables: if include_visuals {
+            result.tables
+        } else {
+            Vec::new()
+        },
+        polylines: if include_visuals {
+            result.polylines
+        } else {
+            Vec::new()
+        },
+        linefills: if include_visuals {
+            result.linefills
+        } else {
+            Vec::new()
+        },
         alerts: if include_alerts {
             result.alerts
         } else {

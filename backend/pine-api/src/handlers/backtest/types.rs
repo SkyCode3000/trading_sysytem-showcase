@@ -50,12 +50,52 @@ pub struct BacktestExternalBars {
     pub bars: Vec<BarData>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone, Default)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct BacktestOutputOptions {
     #[serde(default)]
     pub include_alerts: bool,
     #[serde(default)]
     pub include_logs: bool,
+    #[serde(default = "default_true")]
+    pub include_visuals: bool,
+}
+
+impl Default for BacktestOutputOptions {
+    fn default() -> Self {
+        Self {
+            include_alerts: false,
+            include_logs: false,
+            include_visuals: true,
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[cfg(test)]
+mod output_options_tests {
+    use super::*;
+
+    #[test]
+    fn output_options_default_to_visuals_enabled() {
+        let options: BacktestOutputOptions =
+            serde_json::from_value(serde_json::json!({})).expect("output options should parse");
+
+        assert!(!options.include_alerts);
+        assert!(!options.include_logs);
+        assert!(options.include_visuals);
+    }
+
+    #[test]
+    fn output_options_can_disable_visuals() {
+        let options: BacktestOutputOptions =
+            serde_json::from_value(serde_json::json!({ "include_visuals": false }))
+                .expect("output options should parse");
+
+        assert!(!options.include_visuals);
+    }
 }
 
 #[derive(Debug, Deserialize)]

@@ -62,6 +62,11 @@ pub async fn backtest(
         .as_ref()
         .map(|options| options.include_logs)
         .unwrap_or(false);
+    let include_visuals = req
+        .output
+        .as_ref()
+        .map(|options| options.include_visuals)
+        .unwrap_or(true);
 
     let mut api_stages = Vec::new();
 
@@ -119,6 +124,7 @@ pub async fn backtest(
         program,
         include_alerts,
         include_logs,
+        include_visuals,
         None,
         run_id,
         run_hash,

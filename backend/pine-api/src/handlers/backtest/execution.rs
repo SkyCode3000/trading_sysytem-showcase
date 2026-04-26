@@ -19,6 +19,7 @@ pub(crate) async fn execute_backtest_response(
     mut program: IrProgram,
     include_alerts: bool,
     include_logs: bool,
+    include_visuals: bool,
     syminfo_override: Option<pine_runtime::Syminfo>,
     run_id: String,
     run_hash: String,
@@ -66,6 +67,7 @@ pub(crate) async fn execute_backtest_response(
         &requested_engine,
         &run_id,
         &run_hash,
+        include_visuals,
         &mut api_stages,
     )
     .await?;
@@ -82,6 +84,7 @@ pub(crate) async fn execute_backtest_response(
         mintick,
         include_alerts,
         include_logs,
+        include_visuals,
         run_id,
         run_hash,
         cuda_attempt.engine_attempted,
