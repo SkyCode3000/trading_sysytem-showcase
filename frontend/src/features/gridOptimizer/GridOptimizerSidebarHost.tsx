@@ -80,6 +80,7 @@ export default function GridOptimizerSidebarHost({
           statusClock={controller.statusClock}
           queueTimingByRunId={controller.queueTimingByRunId}
           onSelectRun={(runId) => void onSelectRun(runId)}
+          onOpenNewRun={onOpenNewRun}
           onCancelRun={(runId) => {
             controller.setActiveRunId(runId)
             void controller.handleCancel(runId)

@@ -18,7 +18,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 219 24% 18%;
     --ring: 220 9% 84%;
-    --radius: 0.875rem;
+    --radius: 0.5rem;
     --shadow: 220 58% 4%;
     --surface: 222 34% 8%;
     --surface-strong: 221 32% 10%;
@@ -59,7 +59,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 219 24% 18%;
     --ring: 220 9% 84%;
-    --radius: 0.875rem;
+    --radius: 0.5rem;
     --shadow: 220 58% 4%;
     --surface: 222 34% 8%;
     --surface-strong: 221 32% 10%;
@@ -100,7 +100,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 210 16% 85%;
     --ring: 221 83% 53%;
-    --radius: 0.875rem;
+    --radius: 0.5rem;
     --shadow: 220 20% 65%;
     --surface: 0 0% 100%;
     --surface-strong: 210 20% 98%;
@@ -137,7 +137,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 220 16% 20%;
     --ring: 45 100% 50%;
-    --radius: 0.875rem;
+    --radius: 0.5rem;
     --shadow: 220 40% 4%;
     --surface: 220 18% 12%;
     --surface-strong: 220 18% 14%;
@@ -174,12 +174,9 @@
   body {
     @apply bg-background text-foreground;
     font-family: 'Aptos', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    background:
-      radial-gradient(circle at top left, hsl(var(--page-glow-left) / var(--page-glow-left-alpha)), transparent 24%),
-      radial-gradient(circle at top right, hsl(var(--page-glow-right) / var(--page-glow-right-alpha)), transparent 20%),
-      linear-gradient(180deg, hsl(var(--background)), hsl(var(--page-gradient-end)));
+    background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--page-gradient-end)));
     background-attachment: fixed;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -189,7 +186,7 @@
   h3,
   h4 {
     font-family: 'Aptos', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
 
   button:focus-visible {
@@ -224,28 +221,26 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background:
-      linear-gradient(180deg, hsl(0 0% 100% / 0.03), transparent 18%),
-      radial-gradient(circle at 50% 0%, hsl(var(--surface-glow) / var(--page-shell-glow-alpha)), transparent 34%);
+    background: linear-gradient(180deg, hsl(0 0% 100% / 0.018), transparent 22%);
     z-index: -1;
   }
 
   .shell-panel {
-    border: 1px solid hsl(var(--border) / 0.92);
-    background: linear-gradient(180deg, hsl(var(--surface-soft) / 0.14), hsl(var(--surface) / 0.99));
+    border: 1px solid hsl(var(--border) / 0.84);
+    background: hsl(var(--surface) / 0.98);
     box-shadow:
-      0 14px 34px hsl(var(--shadow) / 0.26),
-      inset 0 1px 0 hsl(0 0% 100% / 0.05);
-    backdrop-filter: blur(18px);
+      0 10px 24px hsl(var(--shadow) / 0.18),
+      inset 0 1px 0 hsl(0 0% 100% / 0.035);
+    backdrop-filter: blur(12px);
   }
 
   .shell-panel-soft {
-    border: 1px solid hsl(var(--border) / 0.72);
-    background: linear-gradient(180deg, hsl(var(--surface-soft) / 0.1), hsl(var(--surface) / 0.97));
+    border: 1px solid hsl(var(--border) / 0.68);
+    background: hsl(var(--surface) / 0.94);
     box-shadow:
-      0 10px 26px hsl(var(--shadow) / 0.2),
-      inset 0 1px 0 hsl(0 0% 100% / 0.05);
-    backdrop-filter: blur(14px);
+      0 6px 18px hsl(var(--shadow) / 0.14),
+      inset 0 1px 0 hsl(0 0% 100% / 0.035);
+    backdrop-filter: blur(10px);
   }
 
   .section-kicker {

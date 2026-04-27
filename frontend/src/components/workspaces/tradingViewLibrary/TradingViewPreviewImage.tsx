@@ -22,7 +22,7 @@ export function TradingViewPreviewImage({
 
   if (!previewUrl || failed) {
     return (
-      <div className="flex h-full min-h-[132px] items-center justify-center bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.14),transparent_65%)] px-4 text-center text-xs text-muted-foreground">
+      <div className="flex h-full min-h-[132px] items-center justify-center bg-[hsl(var(--surface-soft)/0.2)] px-4 text-center text-xs text-muted-foreground">
         Preview image unavailable
       </div>
     )

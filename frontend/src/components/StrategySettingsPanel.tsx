@@ -42,12 +42,12 @@ export default function StrategySettingsPanel() {
   return (
     <div className="h-full flex flex-col bg-transparent text-[hsl(var(--foreground))]">
       <div className="px-5 pt-3">
-        <div className="flex flex-wrap gap-2 rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] p-1.5">
+        <div className="flex flex-wrap gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-1.5">
           {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`rounded-2xl border px-3 py-2 text-[13px] font-medium transition-all ${
+              className={`rounded-md border px-3 py-2 text-[13px] font-medium transition-all ${
                 activeTab === tab.id
                   ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)] shadow-[0_10px_24px_hsl(var(--shadow)/0.14)]'
                   : 'border-transparent bg-transparent text-[hsl(var(--muted-foreground))] hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.72)] hover:text-[hsl(var(--foreground))]'

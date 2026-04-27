@@ -10,11 +10,11 @@ export default function BotDetailsRail() {
 
   if (!details.selectedBotId || !details.selectedBot) {
     return (
-      <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-[24px] p-6 text-center">
+      <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-lg p-6 text-center">
         <div>
           <div className="text-lg font-semibold text-foreground">No bot selected</div>
           <div className="mt-1 text-sm text-muted-foreground">
-            Pick a bot from the list to inspect runtime, orders, fills and logs.
+            Select a bot to inspect runtime, orders, fills and logs.
           </div>
         </div>
       </div>
@@ -22,7 +22,7 @@ export default function BotDetailsRail() {
   }
 
   return (
-    <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-[24px]">
+    <div className="shell-panel-soft flex h-full flex-col overflow-hidden rounded-lg">
       <BotDetailsHeader
         bot={details.selectedBot}
         scriptName={details.selectedScriptName}

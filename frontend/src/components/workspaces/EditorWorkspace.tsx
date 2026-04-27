@@ -277,7 +277,7 @@ export default function EditorWorkspace() {
               isCompactWorkspace ? 'min-h-[420px] w-full flex-none' : 'flex-shrink-0'
             )}
           >
-            <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-[28px]">
+            <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-lg">
               <Suspense fallback={<PanelFallback label="Editor" />}>
                 <EditorPanel />
               </Suspense>
@@ -288,7 +288,7 @@ export default function EditorWorkspace() {
                 <ResizeHandle direction="row" onMouseDown={startConsoleDrag} />
                 <div
                   style={{ height: consoleHeight }}
-                  className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]"
+                  className="shell-panel flex-shrink-0 overflow-hidden rounded-lg"
                 >
                   <Suspense fallback={<PanelFallback label="Pine Console" />}>
                     <ConsolePanel embedded onHide={() => setIsConsoleVisible(false)} />
@@ -300,7 +300,7 @@ export default function EditorWorkspace() {
                 <button
                   type="button"
                   onClick={() => setIsConsoleVisible(true)}
-                  className="shell-panel-soft flex w-full items-center justify-between rounded-[20px] px-3 py-2 text-left transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
+                  className="shell-panel-soft flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
                   title="Show Pine console below editor"
                 >
                   <span className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -321,7 +321,7 @@ export default function EditorWorkspace() {
             hidden={isCompactWorkspace}
           />
 
-          <div className={cn('shell-panel flex min-w-0 overflow-hidden rounded-[28px]', isCompactWorkspace ? 'min-h-[360px] flex-none' : 'flex-1')}>
+          <div className={cn('shell-panel flex min-w-0 overflow-hidden rounded-lg', isCompactWorkspace ? 'min-h-[360px] flex-none' : 'flex-1')}>
             <Suspense fallback={<PanelFallback label="Chart" />}>
               <ChartPanel showToolbar />
             </Suspense>
@@ -336,7 +336,7 @@ export default function EditorWorkspace() {
           {!isInspectorCollapsed && (
             <div
               style={{ width: settingsWidth }}
-              className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]"
+              className="shell-panel flex-shrink-0 overflow-hidden rounded-lg"
             >
               <Suspense fallback={<PanelFallback label="Settings" />}>
                 <StrategySettingsPanel />
@@ -354,7 +354,7 @@ export default function EditorWorkspace() {
         <div
           style={isCompactWorkspace ? undefined : { height: bottomHeight }}
           className={cn(
-            'shell-panel flex-shrink-0 overflow-hidden rounded-[28px]',
+            'shell-panel flex-shrink-0 overflow-hidden rounded-lg',
             isCompactWorkspace && 'min-h-[360px]'
           )}
         >

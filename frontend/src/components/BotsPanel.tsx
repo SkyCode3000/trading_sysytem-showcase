@@ -72,6 +72,8 @@ export default function BotsPanel({
 
         if (selectedBotId && !botList.some((bot) => bot.id === selectedBotId)) {
           onSelectBot(null)
+        } else if (!builderActive && !selectedBotId && botList.length === 1) {
+          onSelectBot(botList[0].id)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load bots')
@@ -79,7 +81,7 @@ export default function BotsPanel({
         setIsLoading(false)
       }
     },
-    [onSelectBot, selectedBotId],
+    [builderActive, onSelectBot, selectedBotId],
   )
 
   useEffect(() => {
@@ -225,12 +227,15 @@ export default function BotsPanel({
           {isLoading && bots.length === 0 ? (
             <PanelContent className="px-0 py-6 text-sm text-muted-foreground">Loading bots...</PanelContent>
           ) : bots.length === 0 ? (
-            <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-[20px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.16)] px-6 text-center">
+            <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-6 text-center">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] text-[hsl(var(--primary)/0.92)]">
+                <Bot size={18} />
+              </div>
               <div className="text-base font-semibold text-foreground">No bots yet</div>
               <div className="mt-2 max-w-xs text-sm text-muted-foreground">
-                Open the builder on the right and wire a script, market and warmup context for live execution.
+                Create a bot from a tested script, then monitor chart, orders, fills and logs from this workspace.
               </div>
-              <Button className="mt-4 rounded-full" onClick={onOpenBuilder}>
+              <Button className="mt-4 rounded-lg" onClick={onOpenBuilder}>
                 <Plus size={14} />
                 Create Bot
               </Button>
@@ -258,7 +263,7 @@ export default function BotsPanel({
                   <div
                     key={bot.id}
                     className={cn(
-                      'relative overflow-visible rounded-[20px] border transition-all',
+                      'relative overflow-visible rounded-lg border transition-all',
                       isSelected
                         ? 'border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--surface-soft)/0.26)] shadow-[0_12px_28px_hsl(var(--shadow)/0.18)]'
                         : 'border-border/70 bg-[hsl(var(--surface-soft)/0.16)] hover:border-[hsl(var(--primary)/0.16)] hover:bg-[hsl(var(--surface-soft)/0.22)]',

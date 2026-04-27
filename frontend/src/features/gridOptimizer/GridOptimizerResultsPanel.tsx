@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Gauge, Play } from 'lucide-react'
 import type { GridOptimizeRequest, GridResult, InputSchemaItem } from '../../lib/api'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
+import Button from '../../components/ui/Button'
 import { formatOptimizerResultCount } from './gridOptimizerResultFormatters'
 import GridOptimizerResultsTable from './GridOptimizerResultsTable'
 import {
@@ -22,6 +24,7 @@ interface GridOptimizerResultsPanelProps {
   activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
   scriptCode?: string | null
+  onOpenNewRun?: () => void
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
 }
@@ -35,6 +38,7 @@ export default function GridOptimizerResultsPanel({
   activeRunRequest,
   activeRunInputSchema,
   scriptCode,
+  onOpenNewRun,
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsPanelProps) {
@@ -169,7 +173,25 @@ export default function GridOptimizerResultsPanel({
           onCreateBotFromResult={onCreateBotFromResult}
         />
       ) : (
-        <PanelContent className="text-sm text-muted-foreground">No results yet.</PanelContent>
+        <PanelContent className="flex min-h-[360px] items-center justify-center text-center">
+          <div className="max-w-md">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-[hsl(var(--primary)/0.92)]">
+              <Gauge size={18} />
+            </div>
+            <div className="mt-4 text-base font-semibold text-foreground">
+              Build an optimization run
+            </div>
+            <div className="mt-2 text-sm leading-6 text-muted-foreground">
+              Choose a saved script, market scope and parameter grid. Results will appear here with the best configurations ready to open in Studio or convert into bots.
+            </div>
+            {onOpenNewRun ? (
+              <Button className="mt-5 rounded-lg" onClick={onOpenNewRun}>
+                <Play size={14} fill="currentColor" />
+                Configure run
+              </Button>
+            ) : null}
+          </div>
+        </PanelContent>
       )}
     </Panel>
   )

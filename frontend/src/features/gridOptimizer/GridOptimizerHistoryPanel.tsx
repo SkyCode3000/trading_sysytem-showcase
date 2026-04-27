@@ -1,9 +1,10 @@
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
-import { History } from 'lucide-react'
+import { History, Plus } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
+import Button from '../../components/ui/Button'
 import type { QueueTiming } from './gridOptimizerHistoryModel'
 import GridOptimizerHistoryRunCard from './GridOptimizerHistoryRunCard'
 import { useRunActionsMenu } from './useRunActionsMenu'
@@ -17,6 +18,7 @@ interface GridOptimizerHistoryPanelProps {
   statusClock: number
   queueTimingByRunId: Map<string, QueueTiming>
   onSelectRun: (runId: string) => void
+  onOpenNewRun?: () => void
   onCancelRun: (runId: string) => void
   onDeleteRun: (run: OptimizerRunSummary) => void
   onRepeatRun: (run: OptimizerRunSummary) => void
@@ -45,6 +47,7 @@ export default function GridOptimizerHistoryPanel({
   statusClock,
   queueTimingByRunId,
   onSelectRun,
+  onOpenNewRun,
   onCancelRun,
   onDeleteRun,
   onRepeatRun,
@@ -89,7 +92,23 @@ export default function GridOptimizerHistoryPanel({
       )}
 
       {runHistory.length === 0 ? (
-        <PanelContent className="text-sm text-muted-foreground">No runs yet.</PanelContent>
+        <PanelContent className="flex min-h-[220px] items-center justify-center text-center">
+          <div className="max-w-xs">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground">
+              <History size={16} />
+            </div>
+            <div className="mt-3 text-sm font-semibold text-foreground">No optimizer runs</div>
+            <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              Start with a focused scan, then compare results here over time.
+            </div>
+            {onOpenNewRun ? (
+              <Button variant="secondary" size="sm" className="mt-4 rounded-lg" onClick={onOpenNewRun}>
+                <Plus size={14} />
+                New run
+              </Button>
+            ) : null}
+          </div>
+        </PanelContent>
       ) : (
         <div className="flex-1 min-h-0 space-y-2 overflow-auto px-4 pb-4">
           {runHistory.map((run) => (

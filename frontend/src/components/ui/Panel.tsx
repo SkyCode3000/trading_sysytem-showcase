@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn'
 
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('shell-panel overflow-hidden rounded-[20px]', className)} {...props} />
+    <div className={cn('shell-panel overflow-hidden rounded-lg', className)} {...props} />
   )
 }
 
@@ -11,7 +11,7 @@ export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),transparent)] px-5 py-4',
+        'flex items-center justify-between gap-3 border-b border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-5 py-4',
         className
       )}
       {...props}

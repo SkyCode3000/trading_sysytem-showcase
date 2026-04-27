@@ -44,9 +44,9 @@ export default function SettingsModal({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="shell-panel flex h-[680px] max-h-[88vh] w-full max-w-[1040px] overflow-hidden rounded-[28px] shadow-[0_30px_90px_hsl(var(--shadow)/0.34)]">
-        <aside className="flex w-[280px] flex-shrink-0 flex-col border-r border-border/40 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.36),hsl(var(--surface)/0.98))] p-5">
-          <div className="mb-6 rounded-[20px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
+      <div className="shell-panel flex h-[680px] max-h-[88vh] w-full max-w-[1040px] overflow-hidden rounded-lg shadow-[0_20px_60px_hsl(var(--shadow)/0.28)]">
+        <aside className="flex w-[280px] flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.14)] p-5">
+          <div className="mb-6 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.035)]">
             <h2 className="text-lg font-semibold text-foreground">Settings</h2>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
               Workspace preferences, integrations and delivery.
@@ -63,7 +63,7 @@ export default function SettingsModal({
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-[18px] border px-3.5 py-3 text-left transition-all',
+                    'flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-all',
                     isActive
                       ? 'border-primary/24 bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--tv-blue)/0.09))] text-foreground shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]'
                       : 'border-transparent text-muted-foreground hover:border-border/60 hover:bg-[hsl(var(--surface-soft)/0.46)] hover:text-foreground'
@@ -71,7 +71,7 @@ export default function SettingsModal({
                 >
                   <span
                     className={cn(
-                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border',
+                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border',
                       isActive
                         ? 'border-primary/18 bg-[hsl(var(--primary)/0.12)] text-primary'
                         : 'border-border/60 bg-[hsl(var(--surface-soft)/0.26)] text-muted-foreground'

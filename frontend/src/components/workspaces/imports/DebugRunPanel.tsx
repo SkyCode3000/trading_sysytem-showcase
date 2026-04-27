@@ -48,7 +48,7 @@ export function DebugRunPanel({
 }: DebugRunPanelProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-      <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+      <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div
@@ -163,7 +163,7 @@ export function DebugRunPanel({
         </div>
 
         <div className="mt-4 grid gap-3 xl:grid-cols-2">
-          <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Golden screenshot
@@ -195,7 +195,7 @@ export function DebugRunPanel({
             </div>
           </div>
 
-          <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-3">
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Local screenshot
@@ -229,7 +229,7 @@ export function DebugRunPanel({
         </div>
       </div>
 
-      <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+      <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Live TV run log

@@ -78,7 +78,7 @@ export default function BotsWorkspace() {
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className={contentGridClassName}>
-        <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">
+        <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
           <BotsPanel
             selectedBotId={selectedBotId}
             builderActive={isBuilderVisible}
@@ -90,7 +90,7 @@ export default function BotsWorkspace() {
         </div>
 
         {isBuilderVisible ? (
-          <div className="shell-panel min-h-0 overflow-hidden rounded-[28px]">
+          <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
             <BotBuilderPanel
               key={builderKey}
               seed={builderSeed}
@@ -100,7 +100,7 @@ export default function BotsWorkspace() {
           </div>
         ) : (
           <>
-            <div className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
+            <div className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
               <div className="border-b border-border/70 px-5 py-4">
                 <h2 className="text-2xl font-semibold text-foreground">
                   {selectedBotId ? 'Bot monitoring' : 'Bots'}

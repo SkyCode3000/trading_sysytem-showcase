@@ -111,7 +111,7 @@ export default function GridOptimizerHistoryRunCard({
         }
       }}
       className={cn(
-        'relative w-full rounded-[20px] border px-3.5 py-3 text-left transition',
+        'relative w-full rounded-lg border px-3.5 py-3 text-left transition',
         run.id === activeRunId
           ? 'border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.2)] shadow-[0_10px_20px_hsl(var(--shadow)/0.08)]'
           : 'border-border/65 bg-[hsl(var(--surface-soft)/0.12)] hover:border-[hsl(var(--primary)/0.14)] hover:bg-[hsl(var(--surface-soft)/0.16)]'

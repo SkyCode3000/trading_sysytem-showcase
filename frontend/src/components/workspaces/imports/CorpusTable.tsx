@@ -99,7 +99,7 @@ export function CorpusTable({
   onOpenImportArtifact,
 }: CorpusTableProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.2)]">
       <CorpusTableFilters
         collectorActive={collectorActive}
         corpusView={corpusView}

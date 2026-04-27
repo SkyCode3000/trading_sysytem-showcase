@@ -11,7 +11,7 @@ export function StatTile({
   tone?: 'positive' | 'negative'
 }) {
   return (
-    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-3.5 py-3.5">
+    <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-3.5 py-3.5">
       <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
       <div
         className={cn(
@@ -57,7 +57,7 @@ export function TabButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium transition',
+        'inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[11px] font-medium transition',
         active
           ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.8)] text-[hsl(var(--primary)/0.92)]'
           : 'border-border/75 bg-[hsl(var(--surface-soft)/0.24)] text-muted-foreground hover:border-border hover:text-foreground',
@@ -77,7 +77,7 @@ export function EmptyPanel({
   subtitle: string
 }) {
   return (
-    <div className="rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-10 text-center">
+    <div className="rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-10 text-center">
       <div className="text-sm font-semibold text-foreground">{title}</div>
       <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div>
     </div>

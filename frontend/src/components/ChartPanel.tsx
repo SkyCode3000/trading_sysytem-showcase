@@ -158,7 +158,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
   }, [setSymbol, showSymbolModal, symbol])
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-[hsl(var(--chart-bg))]">
+    <div className="relative h-full w-full overflow-hidden rounded-lg bg-[hsl(var(--chart-bg))]">
       {showToolbar && (
         <ChartPanelToolbar
           symbol={symbol}

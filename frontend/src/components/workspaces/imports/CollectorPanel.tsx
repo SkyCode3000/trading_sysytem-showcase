@@ -86,7 +86,7 @@ export function CollectorPanel({
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1.25fr_0.95fr]">
-      <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+      <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div
@@ -355,7 +355,7 @@ export function CollectorPanel({
         </div>
       </div>
 
-      <div className="rounded-[24px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-4">
+      <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Live collector log

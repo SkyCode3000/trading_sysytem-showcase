@@ -184,7 +184,7 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
       className={cn(
         'flex flex-col overflow-hidden',
         presentation === 'modal'
-          ? 'shell-panel max-h-[92vh] rounded-[20px]'
+          ? 'shell-panel max-h-[92vh] rounded-lg'
           : 'h-full min-h-0 bg-transparent',
       )}
     >

@@ -54,8 +54,8 @@ export function ImportsHeader({
   importsStats,
 }: ImportsHeaderProps) {
   return (
-    <section className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
-      <div className="flex min-w-0 flex-col gap-4 bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.14),transparent_42%),linear-gradient(180deg,hsl(var(--surface-soft)/0.48),transparent)] px-5 py-4">
+    <section className="shell-panel flex-shrink-0 overflow-hidden rounded-lg">
+      <div className="flex min-w-0 flex-col gap-4 bg-[hsl(var(--surface-soft)/0.2)] px-5 py-4">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 max-w-3xl">
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">

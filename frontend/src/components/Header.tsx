@@ -256,7 +256,7 @@ export default function Header({
 
   return (
     <header className="border-b border-white/5 px-3 py-2 backdrop-blur-xl sm:px-4">
-      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-[18px] px-3 py-3 sm:px-4 xl:flex-nowrap">
+      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-lg px-3 py-3 sm:px-4 xl:flex-nowrap">
         <div className="flex min-w-[180px] flex-1 items-center gap-3 xl:flex-none">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_8px_18px_hsl(var(--shadow)/0.18)]">
             <BarChart2 size={18} />
@@ -311,7 +311,7 @@ export default function Header({
               <ChevronDown size={13} className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')} />
             </button>
             {openNavMenu === 'import' ? (
-              <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_18px_38px_hsl(var(--shadow)/0.34)]">
+              <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
                 <button
                   type="button"
                   onClick={() => handleWorkspaceChange(IMPORT_WORKSPACE.id)}
@@ -350,7 +350,7 @@ export default function Header({
                 <ChevronDown size={13} className={cn('transition-transform', openNavMenu === 'debug' && 'rotate-180')} />
               </button>
               {openNavMenu === 'debug' ? (
-                <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_18px_38px_hsl(var(--shadow)/0.34)]">
+                <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
                   <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Internal tools
                   </div>

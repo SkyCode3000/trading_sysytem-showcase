@@ -182,7 +182,7 @@ export default function EditorWorkspaceToolbar({
   return (
     <>
       <div className="mb-3 px-1">
-        <div className="shell-panel-soft overflow-visible rounded-[18px] px-3 py-3 lg:overflow-x-auto lg:px-4">
+        <div className="shell-panel-soft overflow-visible rounded-lg px-3 py-3 lg:overflow-x-auto lg:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2 lg:min-w-max lg:flex-nowrap lg:gap-3">
             <ToolbarGroup className="flex-wrap">
               <Button
@@ -323,7 +323,7 @@ export default function EditorWorkspaceToolbar({
         ? createPortal(
             <div
               ref={artifactsMenuRef}
-              className="fixed z-[120] w-64 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]"
+              className="fixed z-[120] w-64 rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]"
               style={{
                 top: artifactsMenuPosition.top,
                 left: artifactsMenuPosition.left,

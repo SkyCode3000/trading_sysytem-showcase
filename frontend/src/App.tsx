@@ -140,7 +140,7 @@ function App() {
         <MarketDataController />
         <Header activeTab="editor" onTabChange={() => {}} />
         <div className="flex-1 min-h-0 px-4 pb-4">
-          <div className="shell-panel h-full overflow-hidden rounded-[28px]">
+          <div className="shell-panel h-full overflow-hidden rounded-lg">
             <Suspense fallback={<WorkspaceFallback />}>
               <ChartPanel />
             </Suspense>
@@ -153,7 +153,7 @@ function App() {
   if (!isReady) {
     return (
       <div className="app-shell h-screen w-screen flex items-center justify-center px-6">
-        <div className="shell-panel rounded-[28px] px-8 py-6 text-center">
+        <div className="shell-panel rounded-lg px-8 py-6 text-center">
           <div className="section-kicker mb-3">Booting workspace</div>
           <div className="text-lg font-semibold text-foreground">Loading trading terminal...</div>
           <div className="mt-2 text-sm text-muted-foreground">

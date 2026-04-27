@@ -57,8 +57,8 @@ export default function TradingViewLibraryWorkspace({
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
-          <div className="border-b border-border/70 bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.18),transparent_52%),linear-gradient(180deg,hsl(var(--surface-soft)/0.62),transparent)] px-5 py-5">
+        <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
+          <div className="border-b border-border/70 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5">
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
               TradingView Importer
             </div>
@@ -139,14 +139,14 @@ export default function TradingViewLibraryWorkspace({
             </div>
 
             {workspaceError ? (
-              <div className="rounded-[20px] border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-destructive">
+              <div className="rounded-lg border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-destructive">
                 {workspaceError}
               </div>
             ) : null}
           </form>
         </section>
 
-        <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-[28px]">
+        <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.36),transparent)] px-5 py-4">
             <div>
               <div className="text-base font-semibold text-foreground">Search results</div>
@@ -171,7 +171,7 @@ export default function TradingViewLibraryWorkspace({
 
           <div className="flex-1 overflow-y-auto px-5 py-5">
             {searchResults.length === 0 ? (
-              <div className="flex h-full min-h-[320px] items-center justify-center rounded-[24px] border border-dashed border-border/80 bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.12),transparent_60%)] px-6 text-center">
+              <div className="flex h-full min-h-[320px] items-center justify-center rounded-lg border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.12)] px-6 text-center">
                 <div>
                   {searching ? (
                     <>
@@ -208,10 +208,10 @@ export default function TradingViewLibraryWorkspace({
                   return (
                     <article
                       key={item.external_id}
-                      className="overflow-hidden rounded-[24px] border border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.58),transparent)]"
+                      className="overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]"
                     >
                       <div className="grid gap-4 p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-                        <div className="min-h-[188px] overflow-hidden rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] lg:h-full lg:min-h-[220px]">
+                        <div className="min-h-[188px] overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] lg:h-full lg:min-h-[220px]">
                           <TradingViewPreviewImage
                             src={item.preview_image_url}
                             alt={item.name}
@@ -373,7 +373,7 @@ export default function TradingViewLibraryWorkspace({
         onClose={() => setPreviewLightbox(null)}
         ariaLabel={previewLightbox ? `Preview for ${previewLightbox.alt}` : 'TradingView preview'}
         overlayClassName="bg-[hsl(var(--shadow)/0.82)] p-4"
-        panelClassName="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-[28px] border border-border/70 bg-[hsl(var(--surface)/0.96)]"
+        panelClassName="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.96)]"
       >
         {previewLightbox ? (
           <div className="flex max-h-[92vh] flex-col">
@@ -388,11 +388,11 @@ export default function TradingViewLibraryWorkspace({
                 Close
               </Button>
             </div>
-            <div className="flex-1 overflow-auto bg-[radial-gradient(circle_at_top,hsl(var(--primary)/0.12),transparent_58%)] p-4">
+            <div className="flex-1 overflow-auto bg-[hsl(var(--background)/0.28)] p-4">
               <img
                 src={previewLightbox.src}
                 alt={previewLightbox.alt}
-                className="mx-auto block max-h-[78vh] w-auto max-w-full rounded-[20px] border border-border/60 object-contain shadow-[0_24px_60px_hsl(var(--shadow)/0.36)]"
+                className="mx-auto block max-h-[78vh] w-auto max-w-full rounded-lg border border-border/60 object-contain shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]"
                 referrerPolicy="no-referrer"
               />
             </div>
