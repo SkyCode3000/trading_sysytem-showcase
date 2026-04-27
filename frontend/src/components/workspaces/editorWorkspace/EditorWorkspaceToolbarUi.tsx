@@ -5,7 +5,7 @@ import type { ToolbarTone } from './editorToolbarModel'
 import { toneChipClassName } from './editorToolbarClasses'
 
 export function ToolbarDivider() {
-  return <div className="mx-1 h-7 w-px shrink-0 bg-border/70" />
+  return <div className="mx-1 hidden h-7 w-px shrink-0 bg-border/70 lg:block" />
 }
 
 export function ToolbarGroup({ children, className }: { children: ReactNode; className?: string }) {

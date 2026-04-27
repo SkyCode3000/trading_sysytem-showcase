@@ -182,9 +182,9 @@ export default function EditorWorkspaceToolbar({
   return (
     <>
       <div className="mb-3 px-1">
-        <div className="shell-panel-soft overflow-x-auto rounded-[18px] px-4 py-3">
-          <div className="flex min-w-max items-center gap-3">
-            <ToolbarGroup>
+        <div className="shell-panel-soft overflow-visible rounded-[18px] px-3 py-3 lg:overflow-x-auto lg:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:min-w-max lg:flex-nowrap lg:gap-3">
+            <ToolbarGroup className="flex-wrap">
               <Button
                 variant="secondary"
                 size="sm"
@@ -219,7 +219,7 @@ export default function EditorWorkspaceToolbar({
 
             <ToolbarDivider />
 
-            <ToolbarGroup>
+            <ToolbarGroup className="flex-wrap">
               <Button
                 onClick={handleCompileAndRun}
                 disabled={isLoading}
@@ -256,7 +256,7 @@ export default function EditorWorkspaceToolbar({
 
             <ToolbarDivider />
 
-            <ToolbarGroup className="min-w-[330px]">
+            <ToolbarGroup className="min-w-0 flex-wrap sm:min-w-[330px]">
               <div
                 className="inline-flex min-h-[38px] min-w-[260px] items-center gap-3 rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.7)] px-3 py-2"
                 title={pipelineInfo.title}

@@ -60,6 +60,7 @@ const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value)
 
 export default function EditorWorkspace() {
   const MOBILE_INSPECTOR_BREAKPOINT = 1360
+  const COMPACT_WORKSPACE_BREAKPOINT = 960
   const [editorWidth, setEditorWidth] = useState(() => {
     if (typeof initialEditorWorkspaceSettings?.editorWidth === 'number') {
       return clampEditorWidth(initialEditorWorkspaceSettings.editorWidth)
@@ -94,6 +95,9 @@ export default function EditorWorkspace() {
     () => initialEditorWorkspaceSettings?.isInspectorCollapsed ?? false
   )
   const [isInspectorForcedCollapsed, setIsInspectorForcedCollapsed] = useState(false)
+  const [isCompactWorkspace, setIsCompactWorkspace] = useState(() =>
+    typeof window === 'undefined' ? false : window.innerWidth <= COMPACT_WORKSPACE_BREAKPOINT
+  )
   const isDraggingEditor = useRef(false)
   const isDraggingSettings = useRef(false)
   const isDraggingBottom = useRef(false)
@@ -139,7 +143,9 @@ export default function EditorWorkspace() {
     if (typeof window === 'undefined') return
 
     const syncInspectorLayout = () => {
-      setIsInspectorForcedCollapsed(window.innerWidth <= MOBILE_INSPECTOR_BREAKPOINT)
+      const compact = window.innerWidth <= COMPACT_WORKSPACE_BREAKPOINT
+      setIsCompactWorkspace(compact)
+      setIsInspectorForcedCollapsed(compact || window.innerWidth <= MOBILE_INSPECTOR_BREAKPOINT)
       setEditorWidth((prev) => clampEditorWidth(prev))
       setSettingsWidth((prev) => clampSettingsWidth(prev))
       setBottomHeight((prev) => clampBottomHeight(prev))
@@ -149,7 +155,7 @@ export default function EditorWorkspace() {
     syncInspectorLayout()
     window.addEventListener('resize', syncInspectorLayout)
     return () => window.removeEventListener('resize', syncInspectorLayout)
-  }, [MOBILE_INSPECTOR_BREAKPOINT])
+  }, [COMPACT_WORKSPACE_BREAKPOINT, MOBILE_INSPECTOR_BREAKPOINT])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -256,15 +262,21 @@ export default function EditorWorkspace() {
   }, [handleMouseMove, handleMouseUp])
 
   return (
-    <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="flex h-full flex-col overflow-hidden">
+    <main className={cn('flex-1 px-3 pb-3 sm:px-4 sm:pb-4', isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
+      <div className={cn('flex flex-col', isCompactWorkspace ? 'min-h-full gap-3 overflow-visible' : 'h-full overflow-hidden')}>
         <EditorWorkspaceToolbar
           isInspectorCollapsed={isInspectorCollapsed}
           onToggleInspector={() => setIsInspectorCollapsedPreference((prev) => !prev)}
         />
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div style={{ width: editorWidth }} className="flex min-w-0 flex-shrink-0 flex-col overflow-hidden">
+        <div className={cn('flex min-h-0 flex-1 overflow-hidden', isCompactWorkspace && 'min-h-0 flex-col gap-3 overflow-visible')}>
+          <div
+            style={isCompactWorkspace ? undefined : { width: editorWidth }}
+            className={cn(
+              'flex min-w-0 flex-col overflow-hidden',
+              isCompactWorkspace ? 'min-h-[420px] w-full flex-none' : 'flex-shrink-0'
+            )}
+          >
             <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-[28px]">
               <Suspense fallback={<PanelFallback label="Editor" />}>
                 <EditorPanel />
@@ -303,9 +315,13 @@ export default function EditorWorkspace() {
             )}
           </div>
 
-          <ResizeHandle direction="col" onMouseDown={() => startDrag('editor')} />
+          <ResizeHandle
+            direction="col"
+            onMouseDown={() => startDrag('editor')}
+            hidden={isCompactWorkspace}
+          />
 
-          <div className="shell-panel flex min-w-0 flex-1 overflow-hidden rounded-[28px]">
+          <div className={cn('shell-panel flex min-w-0 overflow-hidden rounded-[28px]', isCompactWorkspace ? 'min-h-[360px] flex-none' : 'flex-1')}>
             <Suspense fallback={<PanelFallback label="Chart" />}>
               <ChartPanel showToolbar />
             </Suspense>
@@ -314,7 +330,7 @@ export default function EditorWorkspace() {
           <ResizeHandle
             direction="col"
             onMouseDown={() => startDrag('settings')}
-            hidden={isInspectorCollapsed}
+            hidden={isInspectorCollapsed || isCompactWorkspace}
           />
 
           {!isInspectorCollapsed && (
@@ -329,9 +345,19 @@ export default function EditorWorkspace() {
           )}
         </div>
 
-        <ResizeHandle direction="row" onMouseDown={() => startDrag('bottom')} />
+        <ResizeHandle
+          direction="row"
+          onMouseDown={() => startDrag('bottom')}
+          hidden={isCompactWorkspace}
+        />
 
-        <div style={{ height: bottomHeight }} className="shell-panel flex-shrink-0 overflow-hidden rounded-[28px]">
+        <div
+          style={isCompactWorkspace ? undefined : { height: bottomHeight }}
+          className={cn(
+            'shell-panel flex-shrink-0 overflow-hidden rounded-[28px]',
+            isCompactWorkspace && 'min-h-[360px]'
+          )}
+        >
         <Suspense fallback={<PanelFallback label="Script Report" />}>
             <StrategyReportPanel />
           </Suspense>
