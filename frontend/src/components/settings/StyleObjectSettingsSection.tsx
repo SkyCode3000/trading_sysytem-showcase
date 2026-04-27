@@ -25,7 +25,7 @@ export default function StyleObjectSettingsSection({
   return (
     <div>
       <div className={`px-4 py-2 ${sectionLabelClass}`}>Graphic Objects</div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5 px-4 py-3">
+      <div className="grid grid-cols-2 gap-2.5 px-4 py-3" data-testid="style-graphic-objects-grid">
         <SettingsCheckbox
           checked={settings.showLines}
           onChange={(checked) => setStyleSetting('showLines', checked)}

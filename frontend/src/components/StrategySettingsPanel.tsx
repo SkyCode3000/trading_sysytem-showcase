@@ -40,8 +40,11 @@ export default function StrategySettingsPanel() {
   }, [snapshotStrategySettings, inputsSchema])
 
   return (
-    <div className="h-full flex flex-col bg-transparent text-[hsl(var(--foreground))]">
-      <div className="px-5 pt-3">
+    <div
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-transparent text-[hsl(var(--foreground))]"
+      data-testid="strategy-settings-panel"
+    >
+      <div className="shrink-0 px-5 pt-3">
         <div className="flex flex-wrap gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-1.5">
           {TABS.map((tab) => (
             <button
@@ -59,14 +62,17 @@ export default function StrategySettingsPanel() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-1 pt-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-1 pt-3">
         {activeTab === 'inputs' && <InputsTab />}
         {activeTab === 'properties' && <PropertiesTab />}
         {activeTab === 'style' && <StyleTab />}
         {activeTab === 'performance' && <PerformanceTab />}
       </div>
 
-      <div className="flex items-center justify-between border-t border-border/70 px-5 py-4">
+      <div
+        className="flex shrink-0 items-center justify-between border-t border-border/70 px-5 py-4"
+        data-testid="strategy-settings-footer"
+      >
         <Button type="button" onClick={() => resetStrategySettings()} variant="outline" size="sm">
           Defaults
           <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">

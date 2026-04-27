@@ -38,7 +38,7 @@ export default function StyleOutputValuesSection({
             <option value="8">8</option>
           </Select>
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <SettingsCheckbox
             checked={settings.labelsOnPriceScale}
             onChange={(checked) => setStyleSetting('labelsOnPriceScale', checked)}
