@@ -1,4 +1,4 @@
-import { Check, Clock3, Layers3, Search, SlidersHorizontal, X, Zap } from 'lucide-react'
+import { Check, Clock3, FolderInput, Layers3, Search, SlidersHorizontal, X, Zap } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type ScriptCompileStatus } from '../lib/api'
 import { cn } from '../lib/cn'
@@ -19,6 +19,9 @@ import Modal from './ui/Modal'
 type ScriptOption = {
   id: string
   name: string
+  kind?: string | null
+  isPublic?: boolean
+  is_public?: boolean
 }
 
 type ScriptSearchModalProps = {
@@ -27,11 +30,34 @@ type ScriptSearchModalProps = {
   activeScriptId: string | null
   onSelect: (scriptId: string, script?: ScriptOption) => void
   onClose: () => void
+  onOpenLibrary?: () => void
   title?: string
 }
 
+type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
+type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
+
 const SCRIPT_SEARCH_LIMIT = 80
 const COMPILE_DIAGNOSTICS_LIMIT = 30
+const SCRIPT_KIND_FILTERS = [
+  { id: 'all', label: 'All', resultLabel: 'scripts' },
+  { id: 'strategy', label: 'Strategies', resultLabel: 'strategies' },
+  { id: 'indicator', label: 'Indicators', resultLabel: 'indicators' },
+  { id: 'library', label: 'Libraries', resultLabel: 'libraries' },
+] satisfies Array<{ id: ScriptKindFilter; label: string; resultLabel: string }>
+
+const SCRIPT_KIND_LABELS: Record<ScriptKind, string> = {
+  strategy: 'Strategy',
+  indicator: 'Indicator',
+  library: 'Library',
+  other: 'Script',
+}
+
+const normalizeScriptKind = (kind: string | null | undefined): ScriptKind => {
+  const value = kind?.trim().toLowerCase()
+  if (value === 'strategy' || value === 'indicator' || value === 'library') return value
+  return 'other'
+}
 
 export default function ScriptSearchModal({
   open,
@@ -39,6 +65,7 @@ export default function ScriptSearchModal({
   activeScriptId,
   onSelect,
   onClose,
+  onOpenLibrary,
   title = 'Script source',
 }: ScriptSearchModalProps) {
   const liveScriptCompiles = useAppEventsStore((state) => state.scriptCompiles)
@@ -52,6 +79,7 @@ export default function ScriptSearchModal({
   const [compileStatusLoading, setCompileStatusLoading] = useState(false)
   const [compileStatusError, setCompileStatusError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<ScriptSelectorViewMode>('compact')
+  const [kindFilter, setKindFilter] = useState<ScriptKindFilter>('all')
   const inputRef = useRef<HTMLInputElement | null>(null)
   const deferredQuery = useDeferredValue(query)
   const normalizedQuery = deferredQuery.trim().toLowerCase()
@@ -59,6 +87,7 @@ export default function ScriptSearchModal({
   useEffect(() => {
     if (!open) return
     setQuery('')
+    setKindFilter('all')
     const recentIds = readRecentScriptIds()
     setRecentScriptIds(recentIds)
     setViewMode(readSelectorViewMode())
@@ -141,10 +170,28 @@ export default function ScriptSearchModal({
     return Array.from(byId.values())
   }, [isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts])
 
+  const kindCounts = useMemo(() => {
+    const counts: Record<ScriptKindFilter, number> = {
+      all: scriptOptions.length,
+      strategy: 0,
+      indicator: 0,
+      library: 0,
+    }
+    for (const script of scriptOptions) {
+      const scriptKind = normalizeScriptKind(script.kind)
+      if (scriptKind === 'strategy' || scriptKind === 'indicator' || scriptKind === 'library') {
+        counts[scriptKind] += 1
+      }
+    }
+    return counts
+  }, [scriptOptions])
+
   const visibleScripts = useMemo(() => {
     const filtered = scriptOptions.filter((script) => {
-      if (!normalizedQuery) return true
-      return script.name.toLowerCase().includes(normalizedQuery)
+      const matchesQuery = !normalizedQuery || script.name.toLowerCase().includes(normalizedQuery)
+      const matchesKind =
+        kindFilter === 'all' || normalizeScriptKind(script.kind) === kindFilter
+      return matchesQuery && matchesKind
     })
 
     return filtered.sort((left, right) => {
@@ -158,7 +205,10 @@ export default function ScriptSearchModal({
 
       return left.name.localeCompare(right.name)
     })
-  }, [activeScriptId, normalizedQuery, recentRank, scriptOptions])
+  }, [activeScriptId, kindFilter, normalizedQuery, recentRank, scriptOptions])
+
+  const resultLabel =
+    SCRIPT_KIND_FILTERS.find((filter) => filter.id === kindFilter)?.resultLabel ?? 'scripts'
 
   const diagnosticScripts = useMemo(
     () => (viewMode === 'diagnostics' ? visibleScripts.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
@@ -254,6 +304,11 @@ export default function ScriptSearchModal({
     writeSelectorViewMode(nextMode)
   }
 
+  const handleOpenLibrary = () => {
+    onOpenLibrary?.()
+    onClose()
+  }
+
   return (
     <Modal
       open={open}
@@ -288,6 +343,16 @@ export default function ScriptSearchModal({
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-2.5 py-1 text-[11px] text-muted-foreground">
               {scripts.length} saved scripts
             </div>
+            {onOpenLibrary ? (
+              <button
+                type="button"
+                onClick={handleOpenLibrary}
+                className="hidden h-9 items-center gap-2 rounded-lg border border-border/75 bg-[hsl(var(--surface-soft)/0.34)] px-3 text-xs font-semibold text-foreground/88 transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.52)] hover:text-foreground md:inline-flex"
+              >
+                <FolderInput size={14} />
+                Import Library
+              </button>
+            ) : null}
             <IconButton
               icon={<X size={15} />}
               onClick={onClose}
@@ -324,6 +389,35 @@ export default function ScriptSearchModal({
             ) : null}
           </div>
 
+          <div
+            className="grid gap-2 sm:grid-cols-4"
+            role="group"
+            aria-label="Filter scripts by type"
+          >
+            {SCRIPT_KIND_FILTERS.map((filter) => {
+              const isActive = filter.id === kindFilter
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => setKindFilter(filter.id)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
+                    isActive
+                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                  )}
+                >
+                  <span className="truncate">{filter.label}</span>
+                  <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
+                    {kindCounts[filter.id]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
           {recentScripts.length > 0 && !normalizedQuery ? (
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
               <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
@@ -354,7 +448,7 @@ export default function ScriptSearchModal({
             <span>
               {isLoadingScripts
                 ? 'Loading scripts...'
-                : `${visibleScripts.length} scripts${scriptLoadError ? ' (cached)' : ''}`}
+                : `${visibleScripts.length} ${resultLabel}${scriptLoadError ? ' (cached)' : ''}`}
             </span>
             {compileStatusLoading ? <span>Syncing compile diagnostics...</span> : null}
           </div>
@@ -365,7 +459,17 @@ export default function ScriptSearchModal({
                 <div className="flex h-full min-h-[240px] items-center justify-center px-6 text-center">
                   <div>
                     <div className="text-sm font-medium text-foreground">No matching scripts</div>
-                    <div className="mt-1 text-xs text-muted-foreground">Try another script name.</div>
+                    <div className="mt-1 text-xs text-muted-foreground">Try another name or type filter.</div>
+                    {onOpenLibrary ? (
+                      <button
+                        type="button"
+                        onClick={handleOpenLibrary}
+                        className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.64)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--surface-soft)/0.82)]"
+                      >
+                        <FolderInput size={14} />
+                        Open Import Library
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ) : (
@@ -373,6 +477,7 @@ export default function ScriptSearchModal({
                   {visibleScripts.map((script) => {
                     const isCurrent = script.id === activeScriptId
                     const isRecent = !isCurrent && recentRank.has(script.id)
+                    const scriptKind = normalizeScriptKind(script.kind)
                     const compileSnapshot = buildCompileSnapshot(
                       compileStatusById[script.id] ?? null,
                       compileStatusLoading,
@@ -395,6 +500,9 @@ export default function ScriptSearchModal({
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-sm font-semibold text-foreground">{script.name}</span>
+                            <span className="rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                              {SCRIPT_KIND_LABELS[scriptKind]}
+                            </span>
                             {isCurrent ? (
                               <span className="rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
                                 Current

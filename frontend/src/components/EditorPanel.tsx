@@ -28,7 +28,11 @@ const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
 
 loader.config({ paths: { vs: '/monaco/vs' } })
 
-export default function EditorPanel() {
+type EditorPanelProps = {
+  onOpenLibrary?: () => void
+}
+
+export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
   const {
     code,
     setCode,
@@ -270,12 +274,13 @@ export default function EditorPanel() {
         </div>
       </Modal>
 
-              <ScriptSearchModal
-                open={activeEditorDialog === 'load'}
-                scripts={scripts}
-                activeScriptId={currentScript?.id ?? null}
+      <ScriptSearchModal
+        open={activeEditorDialog === 'load'}
+        scripts={scripts}
+        activeScriptId={currentScript?.id ?? null}
         onSelect={handleSelectSavedScript}
         onClose={closeEditorDialog}
+        onOpenLibrary={onOpenLibrary}
         title="Open script"
       />
 

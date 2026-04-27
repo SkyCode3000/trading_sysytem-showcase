@@ -58,7 +58,11 @@ const clampSettingsWidth = (value: number) => Math.max(300, Math.min(420, value)
 const clampBottomHeight = (value: number) => Math.max(240, Math.min(getMaxBottomHeight(), value))
 const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value))
 
-export default function EditorWorkspace() {
+type EditorWorkspaceProps = {
+  onOpenLibrary?: () => void
+}
+
+export default function EditorWorkspace({ onOpenLibrary }: EditorWorkspaceProps) {
   const MOBILE_INSPECTOR_BREAKPOINT = 1360
   const COMPACT_WORKSPACE_BREAKPOINT = 960
   const [editorWidth, setEditorWidth] = useState(() => {
@@ -279,7 +283,7 @@ export default function EditorWorkspace() {
           >
             <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-lg">
               <Suspense fallback={<PanelFallback label="Editor" />}>
-                <EditorPanel />
+                <EditorPanel onOpenLibrary={onOpenLibrary} />
               </Suspense>
             </div>
 

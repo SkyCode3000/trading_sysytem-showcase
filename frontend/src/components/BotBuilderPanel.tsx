@@ -317,8 +317,8 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                     {
                       id: script.id,
                       name: script.name,
-                      kind: 'strategy',
-                      is_public: true,
+                      kind: script.kind ?? 'strategy',
+                      is_public: script.is_public ?? script.isPublic ?? true,
                       version: 0,
                       created_at: 0,
                       updated_at: 0,
