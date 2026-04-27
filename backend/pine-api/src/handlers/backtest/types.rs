@@ -8,7 +8,7 @@ use pine_runtime::{
 };
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BacktestRequest {
     pub ir_id: String,
     pub symbol: String,
@@ -43,14 +43,14 @@ impl BacktestRequest {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BacktestExternalBars {
     pub symbol: String,
     pub timeframe: String,
     pub bars: Vec<BarData>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BacktestOutputOptions {
     #[serde(default)]
     pub include_alerts: bool,
@@ -113,13 +113,13 @@ pub struct EngineCompatResponse {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TimeRange {
     pub from: i64,
     pub to: i64,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ExecutionModel {
     #[serde(default)]
     pub fill: Option<String>,
@@ -263,7 +263,7 @@ impl StrategySettingsPatch {
     }
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct BacktestResponse {
     pub run_id: String,
     pub run_hash: String,
@@ -284,53 +284,53 @@ pub struct BacktestResponse {
     pub trades: Vec<TradeResponse>,
     pub equity_curve: Vec<f64>,
     pub plots: std::collections::HashMap<String, Vec<Option<f64>>>,
-    #[serde(skip_serializing)]
+    #[serde(default, skip_serializing)]
     pub table_plots: std::collections::HashMap<String, Vec<Option<f64>>>,
-    #[serde(skip_serializing)]
+    #[serde(default, skip_serializing)]
     pub table_plot_order: Vec<String>,
-    #[serde(skip_serializing_if = "std::collections::HashMap::is_empty")]
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub plot_colors: std::collections::HashMap<String, Vec<Option<u32>>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hlines: Vec<HlineDef>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fills: Vec<FillDef>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bgcolors: Vec<Option<u32>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub barcolors: Vec<Option<u32>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plot_candles: Vec<CandlePlot>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plot_bars: Vec<BarPlot>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plot_definitions: Vec<PlotDef>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub logs: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub log_entries: Vec<LogEntry>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<Label>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boxes: Vec<DrawingBox>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<Table>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub polylines: Vec<Polyline>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linefills: Vec<LineFill>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alerts: Vec<AlertEvent>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alert_definitions: Vec<AlertConditionDef>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alert_conditions: Vec<AlertConditionState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub performance: Option<PerformanceResponse>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct MetricsResponse {
     pub net_profit: f64,
     pub net_profit_percent: f64,
@@ -346,7 +346,7 @@ pub struct MetricsResponse {
     pub sharpe_ratio: f64,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct TradeResponse {
     pub entry_bar: usize,
     pub entry_time: i64,

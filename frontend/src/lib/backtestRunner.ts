@@ -134,6 +134,13 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       effectiveInputs = params.inputs
     }
 
+    const scriptKind = (useAppStore.getState().scriptMetadata?.kind || '').toLowerCase()
+    if (scriptKind === 'library') {
+      state.setEngineNotice('Pine libraries are compile-only.')
+      state.setResult(null)
+      return true
+    }
+
     if (backtestEngine !== 'cpu' && effectiveIrId) {
       try {
         const compat = await api.engineCompat(effectiveIrId, backtestEngine)

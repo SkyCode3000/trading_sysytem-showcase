@@ -1,6 +1,6 @@
 //! Performance response helpers.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 use pine_compiler::CompilePerformance;
@@ -14,13 +14,13 @@ fn duration_to_ms(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct PerformanceStageResponse {
     pub name: String,
     pub duration_ms: f64,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CompileCountsResponse {
     pub tokens: usize,
     pub inputs: usize,
@@ -28,7 +28,7 @@ pub struct CompileCountsResponse {
     pub functions: usize,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CompilePerformanceResponse {
     pub total_ms: f64,
     pub stages: Vec<PerformanceStageResponse>,
@@ -36,7 +36,7 @@ pub struct CompilePerformanceResponse {
     pub from_cache: bool,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct RuntimePerformanceResponse {
     pub total_ms: f64,
     pub setup_ms: f64,
@@ -100,7 +100,7 @@ pub struct RuntimePerformanceResponse {
     pub api_overhead_ms: f64,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct PerformanceResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compile: Option<CompilePerformanceResponse>,

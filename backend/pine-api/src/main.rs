@@ -47,8 +47,27 @@ const BIN_VERSION: &str = env!("CARGO_PKG_VERSION");
 enum CliAction {
     Run,
     MigrateOnly,
+    BacktestWorker,
     ExitSuccess,
     ExitFailure(i32),
+}
+
+fn run_backtest_worker_on_large_stack() -> anyhow::Result<()> {
+    const BACKTEST_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let handle = std::thread::Builder::new()
+        .name("pine-backtest-worker".to_string())
+        .stack_size(BACKTEST_WORKER_STACK_SIZE)
+        .spawn(|| -> anyhow::Result<()> {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_stack_size(BACKTEST_WORKER_STACK_SIZE)
+                .enable_all()
+                .build()?;
+            runtime.block_on(handlers::run_backtest_worker_stdio())
+        })?;
+    handle
+        .join()
+        .map_err(|_| anyhow::anyhow!("backtest worker thread panicked"))?
 }
 
 fn env_flag_enabled(name: &str) -> bool {
@@ -72,7 +91,7 @@ Usage:
 
 Options:
   -h, --help       Print help and exit
-  -V, --version    Print version and exit
+      -V, --version    Print version and exit
       --migrate-only
                   Run database migrations and exit"
     );
@@ -89,7 +108,7 @@ Usage:
 
 Options:
   -h, --help       Print help and exit
-  -V, --version    Print version and exit
+      -V, --version    Print version and exit
       --migrate-only
                   Run database migrations and exit"
     );
@@ -109,6 +128,7 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
                 return CliAction::ExitSuccess;
             }
             "--migrate-only" => return CliAction::MigrateOnly,
+            "--backtest-worker" => return CliAction::BacktestWorker,
             other => unexpected.push(other.to_owned()),
         }
     }
@@ -128,11 +148,20 @@ async fn main() -> anyhow::Result<()> {
     let action = match handle_cli_args(std::env::args_os()) {
         CliAction::Run => CliAction::Run,
         CliAction::MigrateOnly => CliAction::MigrateOnly,
+        CliAction::BacktestWorker => CliAction::BacktestWorker,
         CliAction::ExitSuccess => return Ok(()),
         CliAction::ExitFailure(code) => std::process::exit(code),
     };
 
     windows_console::maybe_hide_console_window();
+
+    if matches!(action, CliAction::BacktestWorker) {
+        return run_backtest_worker_on_large_stack();
+    }
+
+    if std::env::var_os("PINE_BACKTEST_ISOLATE").is_none() {
+        std::env::set_var("PINE_BACKTEST_ISOLATE", "1");
+    }
 
     // Load configuration
     let config = AppConfig::from_env();

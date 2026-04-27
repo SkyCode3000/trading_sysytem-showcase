@@ -251,6 +251,7 @@ pub struct AppStateInitOptions {
     pub start_exchange_refresh: bool,
     pub start_partition_maintenance: bool,
     pub warm_runtime_engine: bool,
+    pub reconcile_optimizer_runs: bool,
 }
 
 impl Default for AppStateInitOptions {
@@ -262,6 +263,7 @@ impl Default for AppStateInitOptions {
             start_exchange_refresh: true,
             start_partition_maintenance: true,
             warm_runtime_engine: true,
+            reconcile_optimizer_runs: true,
         }
     }
 }
@@ -275,6 +277,7 @@ impl AppStateInitOptions {
             start_exchange_refresh: false,
             start_partition_maintenance: false,
             warm_runtime_engine: false,
+            reconcile_optimizer_runs: false,
         }
     }
 }

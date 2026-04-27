@@ -60,6 +60,8 @@ pub struct CompileLogEntry {
 
 #[derive(Debug, Serialize)]
 pub struct ScriptMetadata {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     pub title: Option<String>,
     pub shorttitle: Option<String>,
     pub overlay: bool,
@@ -137,6 +139,7 @@ fn build_inputs_schema(program: &IrProgram) -> Vec<InputSchema> {
 
 pub(crate) fn build_script_metadata(program: &IrProgram) -> ScriptMetadata {
     ScriptMetadata {
+        kind: program.metadata.script_kind.clone(),
         title: program.metadata.title.clone(),
         shorttitle: program.metadata.shorttitle.clone(),
         overlay: program.metadata.overlay,

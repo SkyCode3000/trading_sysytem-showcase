@@ -1,15 +1,259 @@
 use crate::performance::PerformanceStageResponse;
+use axum::http::StatusCode;
+use pine_ir::ErrorCode;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 use pine_runtime::{
     interpreter::{Bar, ExecutionOutputPolicy},
     Syminfo,
 };
+use serde::{Deserialize, Serialize};
+use std::{process::Stdio, time::Duration};
+use tokio::io::AsyncWriteExt;
+use tokio::process::Command;
 
 use super::projection::{project_metrics, project_trades};
 use super::*;
 
+const BACKTEST_WORKER_CHILD_ENV: &str = "PINE_BACKTEST_WORKER_CHILD";
+const BACKTEST_ISOLATE_ENV: &str = "PINE_BACKTEST_ISOLATE";
+const BACKTEST_WORKER_TIMEOUT_SECS_ENV: &str = "PINE_BACKTEST_WORKER_TIMEOUT_SECS";
+const DEFAULT_BACKTEST_WORKER_TIMEOUT_SECS: u64 = 300;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct CpuBacktestWorkerInput {
+    pub req: BacktestRequest,
+    pub program: IrProgram,
+    pub bars: Vec<Bar>,
+    pub syminfo: Syminfo,
+    pub mintick: Option<f64>,
+    pub include_alerts: bool,
+    pub include_logs: bool,
+    pub include_visuals: bool,
+    pub run_id: String,
+    pub run_hash: String,
+    pub engine_attempted: Option<String>,
+    pub engine_fallback_reason: Option<String>,
+    pub api_stages: Vec<PerformanceStageResponse>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub(crate) enum CpuBacktestWorkerOutput {
+    Ok { response: BacktestResponse },
+    Err { status_code: u16, message: String },
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn run_cpu_backtest(
+    state: &AppState,
+    req: &BacktestRequest,
+    program: IrProgram,
+    bars: &[Bar],
+    syminfo: Syminfo,
+    mintick: Option<f64>,
+    include_alerts: bool,
+    include_logs: bool,
+    include_visuals: bool,
+    run_id: String,
+    run_hash: String,
+    engine_attempted: Option<String>,
+    engine_fallback_reason: Option<String>,
+    api_stages: Vec<PerformanceStageResponse>,
+) -> Result<BacktestResponse, ApiError> {
+    if should_run_in_worker() {
+        return run_cpu_backtest_in_worker(
+            req,
+            program,
+            bars,
+            syminfo,
+            mintick,
+            include_alerts,
+            include_logs,
+            include_visuals,
+            run_id,
+            run_hash,
+            engine_attempted,
+            engine_fallback_reason,
+            api_stages,
+        )
+        .await;
+    }
+
+    run_cpu_backtest_inline(
+        state,
+        req,
+        program,
+        bars,
+        syminfo,
+        mintick,
+        include_alerts,
+        include_logs,
+        include_visuals,
+        run_id,
+        run_hash,
+        engine_attempted,
+        engine_fallback_reason,
+        api_stages,
+    )
+    .await
+}
+
+fn should_run_in_worker() -> bool {
+    if std::env::var_os(BACKTEST_WORKER_CHILD_ENV).is_some() {
+        return false;
+    }
+    matches!(
+        std::env::var(BACKTEST_ISOLATE_ENV)
+            .ok()
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_ascii_lowercase),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
+pub(crate) async fn run_cpu_backtest_worker(
+    state: &AppState,
+    input: CpuBacktestWorkerInput,
+) -> Result<BacktestResponse, ApiError> {
+    run_cpu_backtest_inline(
+        state,
+        &input.req,
+        input.program,
+        &input.bars,
+        input.syminfo,
+        input.mintick,
+        input.include_alerts,
+        input.include_logs,
+        input.include_visuals,
+        input.run_id,
+        input.run_hash,
+        input.engine_attempted,
+        input.engine_fallback_reason,
+        input.api_stages,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_cpu_backtest_in_worker(
+    req: &BacktestRequest,
+    program: IrProgram,
+    bars: &[Bar],
+    syminfo: Syminfo,
+    mintick: Option<f64>,
+    include_alerts: bool,
+    include_logs: bool,
+    include_visuals: bool,
+    run_id: String,
+    run_hash: String,
+    engine_attempted: Option<String>,
+    engine_fallback_reason: Option<String>,
+    api_stages: Vec<PerformanceStageResponse>,
+) -> Result<BacktestResponse, ApiError> {
+    let input = CpuBacktestWorkerInput {
+        req: req.clone(),
+        program,
+        bars: bars.to_vec(),
+        syminfo,
+        mintick,
+        include_alerts,
+        include_logs,
+        include_visuals,
+        run_id,
+        run_hash,
+        engine_attempted,
+        engine_fallback_reason,
+        api_stages,
+    };
+    let payload = serde_json::to_vec(&input)
+        .map_err(|error| ApiError::internal(format!("serialize backtest worker input: {error}")))?;
+    let current_exe = std::env::current_exe().map_err(|error| {
+        ApiError::internal(format!("resolve backtest worker executable: {error}"))
+    })?;
+
+    let mut child = Command::new(current_exe)
+        .arg("--backtest-worker")
+        .env(BACKTEST_WORKER_CHILD_ENV, "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| ApiError::internal(format!("spawn backtest worker: {error}")))?;
+
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| ApiError::internal("backtest worker stdin unavailable"))?;
+    stdin
+        .write_all(&payload)
+        .await
+        .map_err(|error| ApiError::internal(format!("write backtest worker input: {error}")))?;
+    drop(stdin);
+
+    let timeout_secs = std::env::var(BACKTEST_WORKER_TIMEOUT_SECS_ENV)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_BACKTEST_WORKER_TIMEOUT_SECS);
+    let output = tokio::time::timeout(Duration::from_secs(timeout_secs), child.wait_with_output())
+        .await
+        .map_err(|_| ApiError::execution_error("Backtest worker timed out"))?
+        .map_err(|error| ApiError::internal(format!("wait for backtest worker: {error}")))?;
+
+    if !output.status.success() {
+        return Err(ApiError::execution_error(format!(
+            "Backtest worker crashed or exited with status {}. {}",
+            output.status,
+            trim_process_text(&output.stderr)
+        )));
+    }
+
+    let envelope: CpuBacktestWorkerOutput =
+        serde_json::from_slice(&output.stdout).map_err(|error| {
+            ApiError::internal(format!(
+                "decode backtest worker response: {error}. stdout='{}' stderr='{}'",
+                trim_process_text(&output.stdout),
+                trim_process_text(&output.stderr)
+            ))
+        })?;
+    match envelope {
+        CpuBacktestWorkerOutput::Ok { response } => Ok(response),
+        CpuBacktestWorkerOutput::Err {
+            status_code,
+            message,
+        } => {
+            let status =
+                StatusCode::from_u16(status_code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            let code = if status == StatusCode::BAD_REQUEST {
+                ErrorCode::ApiInvalidRequest
+            } else {
+                ErrorCode::ApiExecution
+            };
+            Err(ApiError::new(
+                status,
+                code,
+                message,
+                pine_ir::ErrorMetadata::default(),
+            ))
+        }
+    }
+}
+
+fn trim_process_text(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let trimmed = text.trim();
+    const LIMIT: usize = 1200;
+    if trimmed.chars().count() <= LIMIT {
+        trimmed.to_string()
+    } else {
+        format!("{}...", trimmed.chars().take(LIMIT).collect::<String>())
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_cpu_backtest_inline(
     state: &AppState,
     req: &BacktestRequest,
     program: IrProgram,

@@ -6,20 +6,21 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use std::{sync::Arc, time::Instant};
+use std::{io::Read, sync::Arc, time::Instant};
 use uuid::Uuid;
 
 use pine_runtime::interpreter::{Bar, Interpreter};
 
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
+use crate::config::AppConfig;
 use crate::data::SymbolMetadata;
 use crate::error::ApiError;
 use crate::performance::{
     compile_performance_response, runtime_performance_response, PerformanceResponse,
 };
 use crate::runtime_provider::RuntimeDataProvider;
-use crate::state::AppState;
+use crate::state::{AppState, AppStateInitOptions};
 use pine_ir::{ErrorCode, ErrorMetadata, IrProgram};
 
 mod execution;
@@ -40,6 +41,24 @@ pub use types::{
 };
 
 // ============ Handlers ============
+
+pub async fn run_backtest_worker_stdio() -> anyhow::Result<()> {
+    let mut input_bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut input_bytes)?;
+    let input: execution::CpuBacktestWorkerInput = serde_json::from_slice(&input_bytes)?;
+    let config = AppConfig::from_env();
+    let state =
+        AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
+    let output = match execution::run_cpu_backtest_worker(&state, input).await {
+        Ok(response) => execution::CpuBacktestWorkerOutput::Ok { response },
+        Err(error) => execution::CpuBacktestWorkerOutput::Err {
+            status_code: error.status.as_u16(),
+            message: error.message,
+        },
+    };
+    serde_json::to_writer(std::io::stdout(), &output)?;
+    Ok(())
+}
 
 /// Run backtest
 pub async fn backtest(
@@ -86,6 +105,12 @@ pub async fn backtest(
         "Program loaded: {} instructions",
         program.instructions.len()
     ));
+
+    if program.is_library() {
+        return Err(error_response(ApiError::invalid_request(
+            "Pine library scripts cannot be backtested.",
+        )));
+    }
 
     if let Some(patch) = &req.strategy_settings {
         if let Some(settings) = program.metadata.strategy.as_mut() {

@@ -22,6 +22,9 @@ fn env_flag_enabled(name: &str) -> bool {
 }
 
 pub(super) async fn warm_runtime_engine(state: &AppState) {
+    if !env_flag_enabled("PINE_ENABLE_RUNTIME_WARMUP") {
+        return;
+    }
     if env_flag_enabled("PINE_SKIP_RUNTIME_WARMUP") {
         return;
     }

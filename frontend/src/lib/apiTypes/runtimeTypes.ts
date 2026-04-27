@@ -83,6 +83,7 @@ export interface CompileLogEntry {
 }
 
 export interface ScriptMetadata {
+  kind?: 'strategy' | 'indicator' | 'library' | string | null
   title?: string | null
   shorttitle?: string | null
   overlay: boolean

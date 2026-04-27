@@ -9,6 +9,7 @@ mod projection;
 
 use bars::{load_request_bars, sort_bars_if_needed};
 use cpu::run_cpu_backtest;
+pub(crate) use cpu::{run_cpu_backtest_worker, CpuBacktestWorkerInput, CpuBacktestWorkerOutput};
 use cuda::run_cuda_backtest_if_requested;
 use external_provider::FrozenExternalBarsProvider;
 use metadata::load_backtest_syminfo;

@@ -60,19 +60,21 @@ impl AppState {
         let system_monitor = SystemMonitorService::new(Some(250), Some(240));
         let notification_service = NotificationService::new(config.telegram.clone());
 
-        match optimizer_repo.mark_interrupted_runs_after_restart().await {
-            Ok(count) if count > 0 => {
-                warn!(
-                    "Marked {} interrupted optimizer run(s) as failed after backend restart",
-                    count
-                );
-            }
-            Ok(_) => {}
-            Err(err) => {
-                warn!(
-                    "Failed to reconcile interrupted optimizer runs after backend restart: {}",
-                    err
-                );
+        if options.reconcile_optimizer_runs {
+            match optimizer_repo.mark_interrupted_runs_after_restart().await {
+                Ok(count) if count > 0 => {
+                    warn!(
+                        "Marked {} interrupted optimizer run(s) as failed after backend restart",
+                        count
+                    );
+                }
+                Ok(_) => {}
+                Err(err) => {
+                    warn!(
+                        "Failed to reconcile interrupted optimizer runs after backend restart: {}",
+                        err
+                    );
+                }
             }
         }
 
