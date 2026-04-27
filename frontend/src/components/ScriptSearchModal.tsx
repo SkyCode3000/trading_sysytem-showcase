@@ -37,7 +37,7 @@ type ScriptSearchModalProps = {
 type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
 type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
 
-const SCRIPT_SEARCH_LIMIT = 80
+const SCRIPT_SEARCH_LIMIT = 200
 const COMPILE_DIAGNOSTICS_LIMIT = 30
 const SCRIPT_KIND_FILTERS = [
   { id: 'all', label: 'All', resultLabel: 'scripts' },
@@ -101,10 +101,14 @@ export default function ScriptSearchModal({
     const timer = window.setTimeout(() => {
       setIsLoadingScripts(true)
       setScriptLoadError(null)
-      void searchScripts({
-        query: normalizedQuery || undefined,
-        limit: SCRIPT_SEARCH_LIMIT,
-      })
+      void searchScripts(
+        normalizedQuery
+          ? {
+              query: normalizedQuery,
+              limit: SCRIPT_SEARCH_LIMIT,
+            }
+          : undefined,
+      )
         .then((items) => {
           if (!cancelled) {
             setRemoteScripts(items)
@@ -159,7 +163,7 @@ export default function ScriptSearchModal({
     const source =
       remoteScripts.length > 0 || normalizedQuery || isLoadingScripts
         ? remoteScripts
-        : scripts.slice(0, SCRIPT_SEARCH_LIMIT)
+        : scripts
     const byId = new Map<string, ScriptOption>()
     for (const script of source) {
       byId.set(script.id, script)
@@ -209,6 +213,7 @@ export default function ScriptSearchModal({
 
   const resultLabel =
     SCRIPT_KIND_FILTERS.find((filter) => filter.id === kindFilter)?.resultLabel ?? 'scripts'
+  const catalogCount = normalizedQuery ? scripts.length : Math.max(scripts.length, scriptOptions.length)
 
   const diagnosticScripts = useMemo(
     () => (viewMode === 'diagnostics' ? visibleScripts.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
@@ -341,7 +346,7 @@ export default function ScriptSearchModal({
               ))}
             </div>
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-2.5 py-1 text-[11px] text-muted-foreground">
-              {scripts.length} saved scripts
+              {catalogCount} saved scripts
             </div>
             {onOpenLibrary ? (
               <button
