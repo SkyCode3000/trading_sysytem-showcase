@@ -1,6 +1,7 @@
 //! Bot runtime manager
 
 use std::collections::{HashMap, HashSet};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,10 +12,12 @@ use pine_runtime::interpreter::{Bar, Interpreter};
 use pine_runtime::strategy::{OrderType as StrategyOrderType, PendingOrder, TradeDirection};
 use pine_runtime::syminfo::Syminfo;
 use serde_json::json;
+use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot, Mutex};
 use uuid::Uuid;
 
 use crate::compiler_cache::compile_cached;
+use crate::config::AppConfig;
 use crate::data::SymbolMetadata;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::paper_trade::{
@@ -25,7 +28,8 @@ use crate::realtime_support::TickAggregator;
 use crate::repositories::{
     bot_repo::BotRepository, paper_repo::PaperRepository, script_repo::ScriptRepository,
 };
-use crate::state::AppState;
+use crate::runtime_safety;
+use crate::state::{AppState, AppStateInitOptions};
 
 mod commands;
 mod loop_runtime;
@@ -41,9 +45,17 @@ use paper_sync::*;
 use sync::*;
 use types::*;
 
-struct BotHandle {
-    stop: oneshot::Sender<()>,
-    command_tx: mpsc::Sender<BotCommand>,
+const BOT_WORKER_CHILD_ENV: &str = "PINE_BOT_WORKER_CHILD";
+const BOT_ISOLATE_ENV: &str = "PINE_BOT_ISOLATE";
+
+enum BotHandle {
+    Inline {
+        stop: oneshot::Sender<()>,
+        command_tx: mpsc::Sender<BotCommand>,
+    },
+    Process {
+        child: Child,
+    },
 }
 
 #[derive(Clone, Default)]
@@ -76,8 +88,23 @@ impl BotManager {
         owner_id: Uuid,
     ) -> anyhow::Result<()> {
         let mut map = self.inner.lock().await;
+        prune_finished_processes(&mut map);
         if map.contains_key(&bot_id) {
             return Ok(());
+        }
+        if should_run_bot_in_worker() {
+            let child = spawn_bot_worker(bot_id, owner_id).await?;
+            map.insert(bot_id, BotHandle::Process { child });
+            return Ok(());
+        }
+        if !runtime_safety::inline_bots_allowed() {
+            anyhow::bail!(
+                "{}",
+                runtime_safety::inline_runtime_disabled_message(
+                    "Bot Pine execution",
+                    runtime_safety::ALLOW_INLINE_BOTS_ENV,
+                )
+            );
         }
         let (stop_tx, stop_rx) = oneshot::channel();
         let (command_tx, command_rx) = mpsc::channel(16);
@@ -90,7 +117,7 @@ impl BotManager {
         });
         map.insert(
             bot_id,
-            BotHandle {
+            BotHandle::Inline {
                 stop: stop_tx,
                 command_tx,
             },
@@ -101,19 +128,36 @@ impl BotManager {
     pub async fn stop_bot(&self, bot_id: Uuid) {
         let mut map = self.inner.lock().await;
         if let Some(handle) = map.remove(&bot_id) {
-            let _ = handle.stop.send(());
+            match handle {
+                BotHandle::Inline { stop, .. } => {
+                    let _ = stop.send(());
+                }
+                BotHandle::Process { mut child } => {
+                    let _ = child.kill().await;
+                }
+            }
         }
     }
 
     pub async fn is_running(&self, bot_id: Uuid) -> bool {
-        let map = self.inner.lock().await;
+        let mut map = self.inner.lock().await;
+        prune_finished_processes(&mut map);
         map.contains_key(&bot_id)
+    }
+
+    pub async fn can_accept_commands(&self, bot_id: Uuid) -> bool {
+        let mut map = self.inner.lock().await;
+        prune_finished_processes(&mut map);
+        matches!(map.get(&bot_id), Some(BotHandle::Inline { .. }))
     }
 
     pub async fn cancel_order(&self, bot_id: Uuid, order_id: String) -> Result<PaperOrder, String> {
         let sender = {
             let map = self.inner.lock().await;
-            map.get(&bot_id).map(|handle| handle.command_tx.clone())
+            map.get(&bot_id).and_then(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
+                BotHandle::Process { .. } => None,
+            })
         }
         .ok_or_else(|| "Bot is not running.".to_string())?;
 
@@ -129,7 +173,10 @@ impl BotManager {
     pub async fn close_position(&self, bot_id: Uuid) -> Result<BotManualAction, String> {
         let sender = {
             let map = self.inner.lock().await;
-            map.get(&bot_id).map(|handle| handle.command_tx.clone())
+            map.get(&bot_id).and_then(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
+                BotHandle::Process { .. } => None,
+            })
         }
         .ok_or_else(|| "Bot is not running.".to_string())?;
 
@@ -141,6 +188,54 @@ impl BotManager {
         rx.await
             .map_err(|_| "Bot command channel closed.".to_string())?
     }
+}
+
+fn prune_finished_processes(map: &mut HashMap<Uuid, BotHandle>) {
+    map.retain(|_, handle| match handle {
+        BotHandle::Inline { .. } => true,
+        BotHandle::Process { child } => !matches!(child.try_wait(), Ok(Some(_))),
+    });
+}
+
+pub async fn run_bot_worker(bot_id: String, owner_id: String) -> anyhow::Result<()> {
+    let bot_id = Uuid::parse_str(&bot_id)?;
+    let owner_id = Uuid::parse_str(&owner_id)?;
+    let config = AppConfig::from_env();
+    let state =
+        AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
+    let (_stop_tx, stop_rx) = oneshot::channel();
+    let (_command_tx, command_rx) = mpsc::channel(1);
+    run_bot_loop(state, bot_id, owner_id, stop_rx, command_rx).await;
+    Ok(())
+}
+
+fn should_run_bot_in_worker() -> bool {
+    if std::env::var_os(BOT_WORKER_CHILD_ENV).is_some() {
+        return false;
+    }
+    matches!(
+        std::env::var(BOT_ISOLATE_ENV)
+            .ok()
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_ascii_lowercase),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
+async fn spawn_bot_worker(bot_id: Uuid, owner_id: Uuid) -> anyhow::Result<Child> {
+    let current_exe = std::env::current_exe()?;
+    let child = Command::new(current_exe)
+        .arg("--bot-worker")
+        .arg(bot_id.to_string())
+        .arg(owner_id.to_string())
+        .env(BOT_WORKER_CHILD_ENV, "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()?;
+    Ok(child)
 }
 
 fn emit_bot_update(

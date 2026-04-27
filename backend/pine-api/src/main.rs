@@ -27,8 +27,8 @@ mod performance;
 mod realtime_support;
 mod repositories;
 mod router;
-mod runtime_safety;
 mod runtime_provider;
+mod runtime_safety;
 mod state;
 mod system_monitor;
 mod telegram_settings;
@@ -50,6 +50,8 @@ enum CliAction {
     MigrateOnly,
     CompileWorker,
     BacktestWorker,
+    OptimizerWorker,
+    BotWorker { bot_id: String, owner_id: String },
     ExitSuccess,
     ExitFailure(i32),
 }
@@ -83,6 +85,42 @@ fn run_backtest_worker_on_large_stack() -> anyhow::Result<()> {
     handle
         .join()
         .map_err(|_| anyhow::anyhow!("backtest worker thread panicked"))?
+}
+
+fn run_optimizer_worker_on_large_stack() -> anyhow::Result<()> {
+    const OPTIMIZER_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let handle = std::thread::Builder::new()
+        .name("pine-optimizer-worker".to_string())
+        .stack_size(OPTIMIZER_WORKER_STACK_SIZE)
+        .spawn(|| -> anyhow::Result<()> {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_stack_size(OPTIMIZER_WORKER_STACK_SIZE)
+                .enable_all()
+                .build()?;
+            runtime.block_on(optimizer_queue::run_optimizer_worker_stdio())
+        })?;
+    handle
+        .join()
+        .map_err(|_| anyhow::anyhow!("optimizer worker thread panicked"))?
+}
+
+fn run_bot_worker_on_large_stack(bot_id: String, owner_id: String) -> anyhow::Result<()> {
+    const BOT_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let handle = std::thread::Builder::new()
+        .name("pine-bot-worker".to_string())
+        .stack_size(BOT_WORKER_STACK_SIZE)
+        .spawn(move || -> anyhow::Result<()> {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_stack_size(BOT_WORKER_STACK_SIZE)
+                .enable_all()
+                .build()?;
+            runtime.block_on(bot_manager::run_bot_worker(bot_id, owner_id))
+        })?;
+    handle
+        .join()
+        .map_err(|_| anyhow::anyhow!("bot worker thread panicked"))?
 }
 
 fn env_flag_enabled(name: &str) -> bool {
@@ -131,9 +169,15 @@ Options:
 
 fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
     let mut unexpected = Vec::new();
+    let args = args
+        .into_iter()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().to_string())
+        .collect::<Vec<_>>();
 
-    for arg in args.into_iter().skip(1) {
-        match arg.to_string_lossy().as_ref() {
+    let mut index = 0usize;
+    while index < args.len() {
+        match args[index].as_str() {
             "-h" | "--help" => {
                 print_usage();
                 return CliAction::ExitSuccess;
@@ -145,8 +189,20 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
             "--migrate-only" => return CliAction::MigrateOnly,
             "--compile-worker" => return CliAction::CompileWorker,
             "--backtest-worker" => return CliAction::BacktestWorker,
+            "--optimizer-worker" => return CliAction::OptimizerWorker,
+            "--bot-worker" => {
+                if index + 2 >= args.len() {
+                    eprintln!("--bot-worker requires <bot_id> <owner_id>");
+                    return CliAction::ExitFailure(2);
+                }
+                return CliAction::BotWorker {
+                    bot_id: args[index + 1].clone(),
+                    owner_id: args[index + 2].clone(),
+                };
+            }
             other => unexpected.push(other.to_owned()),
         }
+        index += 1;
     }
 
     if unexpected.is_empty() {
@@ -166,6 +222,8 @@ async fn main() -> anyhow::Result<()> {
         CliAction::MigrateOnly => CliAction::MigrateOnly,
         CliAction::CompileWorker => CliAction::CompileWorker,
         CliAction::BacktestWorker => CliAction::BacktestWorker,
+        CliAction::OptimizerWorker => CliAction::OptimizerWorker,
+        CliAction::BotWorker { bot_id, owner_id } => CliAction::BotWorker { bot_id, owner_id },
         CliAction::ExitSuccess => return Ok(()),
         CliAction::ExitFailure(code) => std::process::exit(code),
     };
@@ -180,12 +238,28 @@ async fn main() -> anyhow::Result<()> {
         return run_backtest_worker_on_large_stack();
     }
 
+    if matches!(action, CliAction::OptimizerWorker) {
+        return run_optimizer_worker_on_large_stack();
+    }
+
+    if let CliAction::BotWorker { bot_id, owner_id } = action {
+        return run_bot_worker_on_large_stack(bot_id, owner_id);
+    }
+
     if std::env::var_os("PINE_COMPILE_ISOLATE").is_none() {
         std::env::set_var("PINE_COMPILE_ISOLATE", "1");
     }
 
     if std::env::var_os("PINE_BACKTEST_ISOLATE").is_none() {
         std::env::set_var("PINE_BACKTEST_ISOLATE", "1");
+    }
+
+    if std::env::var_os("PINE_OPTIMIZER_ISOLATE").is_none() {
+        std::env::set_var("PINE_OPTIMIZER_ISOLATE", "1");
+    }
+
+    if std::env::var_os("PINE_BOT_ISOLATE").is_none() {
+        std::env::set_var("PINE_BOT_ISOLATE", "1");
     }
 
     // Load configuration

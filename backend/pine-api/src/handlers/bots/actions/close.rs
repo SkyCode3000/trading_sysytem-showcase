@@ -19,7 +19,7 @@ pub(super) async fn close_bot_position_for_owner(
         return Err(errors::forbidden());
     }
 
-    if state.bot_manager().is_running(bot_id).await {
+    if state.bot_manager().can_accept_commands(bot_id).await {
         return running::close_running_position(state, bot_id).await;
     }
 

@@ -5,18 +5,21 @@ use std::sync::{
 };
 
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, Mutex};
 use tokio::time::{Duration, Instant};
 use uuid::Uuid;
 
+use crate::config::AppConfig;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::{
     grid_optimize_checkpoint_from_value, run_grid_optimize_with_hooks, GridOptimizeApiRequest,
-    GridOptimizeCheckpoint, GridOptimizeHooks, GridOptimizeResumeState, ProgressUpdate,
+    GridOptimizeApiResponse, GridOptimizeCheckpoint, GridOptimizeHooks, GridOptimizeResumeState,
+    ProgressUpdate,
 };
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::runtime_safety;
-use crate::state::AppState;
+use crate::state::{AppState, AppStateInitOptions};
 
 const QUEUE_CHANNEL_CAPACITY: usize = 64;
 const PROGRESS_CHANNEL_CAPACITY: usize = 64;
@@ -128,6 +131,44 @@ impl OptimizerQueue {
 }
 
 mod worker;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct OptimizerWorkerInput {
+    pub request: GridOptimizeApiRequest,
+    pub resume: Option<GridOptimizeResumeState>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub(crate) enum OptimizerWorkerOutput {
+    Ok { response: GridOptimizeApiResponse },
+    Err { status_code: u16, message: String },
+}
+
+pub async fn run_optimizer_worker_stdio() -> anyhow::Result<()> {
+    use std::io::Read;
+
+    let mut input_bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut input_bytes)?;
+    let input: OptimizerWorkerInput = serde_json::from_slice(&input_bytes)?;
+    let config = AppConfig::from_env();
+    let state =
+        AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
+    let hooks = GridOptimizeHooks {
+        progress_tx: None,
+        cancel_flag: None,
+        resume: input.resume,
+    };
+    let output = match run_grid_optimize_with_hooks(&state, &input.request, Some(hooks)).await {
+        Ok(response) => OptimizerWorkerOutput::Ok { response },
+        Err((status, error)) => OptimizerWorkerOutput::Err {
+            status_code: status.as_u16(),
+            message: error.0.message,
+        },
+    };
+    serde_json::to_writer(std::io::stdout(), &output)?;
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests;

@@ -1,4 +1,14 @@
 use super::*;
+use axum::{http::StatusCode, Json};
+use pine_ir::{ErrorCode, ErrorMetadata};
+use std::process::Stdio;
+use tokio::io::AsyncWriteExt;
+use tokio::process::Command;
+
+const OPTIMIZER_WORKER_CHILD_ENV: &str = "PINE_OPTIMIZER_WORKER_CHILD";
+const OPTIMIZER_ISOLATE_ENV: &str = "PINE_OPTIMIZER_ISOLATE";
+const OPTIMIZER_WORKER_TIMEOUT_SECS_ENV: &str = "PINE_OPTIMIZER_WORKER_TIMEOUT_SECS";
+const DEFAULT_OPTIMIZER_WORKER_TIMEOUT_SECS: u64 = 1800;
 
 impl OptimizerQueue {
     pub(crate) fn start(&self, state: AppState, mut receiver: mpsc::Receiver<OptimizerJob>) {
@@ -30,7 +40,8 @@ impl OptimizerQueue {
                     .unwrap_or_else(|| "manual".to_string());
                 let schedule_id = existing_run.as_ref().and_then(|run| run.schedule_id);
                 let resume = load_resume_state(&repo, job.user_id, job.run_id, None).await;
-                if !runtime_safety::inline_optimizer_allowed() {
+                if !should_run_optimizer_in_worker() && !runtime_safety::inline_optimizer_allowed()
+                {
                     let finished_at = Utc::now();
                     let message = runtime_safety::inline_runtime_disabled_message(
                         "Optimizer Pine execution",
@@ -227,7 +238,13 @@ impl OptimizerQueue {
                     resume,
                 };
 
-                let result = run_grid_optimize_with_hooks(&state, &job.request, Some(hooks)).await;
+                let result = if should_run_optimizer_in_worker() {
+                    let resume = hooks.resume.clone();
+                    drop(hooks);
+                    run_optimizer_job_in_worker(&job.request, resume, cancel_flag.clone()).await
+                } else {
+                    run_grid_optimize_with_hooks(&state, &job.request, Some(hooks)).await
+                };
 
                 let _ = progress_task.await;
 
@@ -346,5 +363,153 @@ impl OptimizerQueue {
                 queue.forget(job.run_id).await;
             }
         });
+    }
+}
+
+fn should_run_optimizer_in_worker() -> bool {
+    if std::env::var_os(OPTIMIZER_WORKER_CHILD_ENV).is_some() {
+        return false;
+    }
+    matches!(
+        std::env::var(OPTIMIZER_ISOLATE_ENV)
+            .ok()
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_ascii_lowercase),
+        Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
+    )
+}
+
+async fn run_optimizer_job_in_worker(
+    request: &GridOptimizeApiRequest,
+    resume: Option<GridOptimizeResumeState>,
+    cancel_flag: Arc<AtomicBool>,
+) -> Result<GridOptimizeApiResponse, (StatusCode, Json<crate::handlers::ErrorResponse>)> {
+    let input = OptimizerWorkerInput {
+        request: request.clone(),
+        resume,
+    };
+    let payload = serde_json::to_vec(&input).map_err(|error| {
+        crate::handlers::error_response(crate::error::ApiError::internal(format!(
+            "serialize optimizer worker input: {error}"
+        )))
+    })?;
+    let current_exe = std::env::current_exe().map_err(|error| {
+        crate::handlers::error_response(crate::error::ApiError::internal(format!(
+            "resolve optimizer worker executable: {error}"
+        )))
+    })?;
+
+    let mut child = Command::new(current_exe)
+        .arg("--optimizer-worker")
+        .env(OPTIMIZER_WORKER_CHILD_ENV, "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| {
+            crate::handlers::error_response(crate::error::ApiError::internal(format!(
+                "spawn optimizer worker: {error}"
+            )))
+        })?;
+
+    let mut stdin = child.stdin.take().ok_or_else(|| {
+        crate::handlers::error_response(crate::error::ApiError::internal(
+            "optimizer worker stdin unavailable",
+        ))
+    })?;
+    stdin.write_all(&payload).await.map_err(|error| {
+        crate::handlers::error_response(crate::error::ApiError::internal(format!(
+            "write optimizer worker input: {error}"
+        )))
+    })?;
+    drop(stdin);
+
+    let timeout_secs = std::env::var(OPTIMIZER_WORKER_TIMEOUT_SECS_ENV)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_OPTIMIZER_WORKER_TIMEOUT_SECS);
+    let wait = child.wait_with_output();
+    let mut cancel_poll = tokio::time::interval(Duration::from_millis(100));
+    cancel_poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let output = tokio::select! {
+        output = tokio::time::timeout(Duration::from_secs(timeout_secs), wait) => {
+            output
+                .map_err(|_| optimizer_worker_error(StatusCode::REQUEST_TIMEOUT, "Optimizer worker timed out"))?
+                .map_err(|error| optimizer_worker_error(StatusCode::INTERNAL_SERVER_ERROR, format!("wait for optimizer worker: {error}")))?
+        }
+        _ = async {
+            loop {
+                cancel_poll.tick().await;
+                if cancel_flag.load(Ordering::Relaxed) {
+                    break;
+                }
+            }
+        } => {
+            return Err(optimizer_worker_error(StatusCode::CONFLICT, "Optimization cancelled"));
+        }
+    };
+
+    if !output.status.success() {
+        return Err(optimizer_worker_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!(
+                "Optimizer worker crashed or exited with status {}. {}",
+                output.status,
+                trim_process_text(&output.stderr)
+            ),
+        ));
+    }
+
+    let envelope: OptimizerWorkerOutput =
+        serde_json::from_slice(&output.stdout).map_err(|error| {
+            optimizer_worker_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!(
+                    "decode optimizer worker response: {error}. stdout='{}' stderr='{}'",
+                    trim_process_text(&output.stdout),
+                    trim_process_text(&output.stderr)
+                ),
+            )
+        })?;
+    match envelope {
+        OptimizerWorkerOutput::Ok { response } => Ok(response),
+        OptimizerWorkerOutput::Err {
+            status_code,
+            message,
+        } => {
+            let status =
+                StatusCode::from_u16(status_code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            Err(optimizer_worker_error(status, message))
+        }
+    }
+}
+
+fn optimizer_worker_error(
+    status: StatusCode,
+    message: impl Into<String>,
+) -> (StatusCode, Json<crate::handlers::ErrorResponse>) {
+    crate::handlers::error_response_with_code(
+        status,
+        if status == StatusCode::BAD_REQUEST {
+            ErrorCode::ApiInvalidRequest
+        } else {
+            ErrorCode::ApiExecution
+        },
+        message.into(),
+        ErrorMetadata::default(),
+    )
+}
+
+fn trim_process_text(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let trimmed = text.trim();
+    const LIMIT: usize = 1200;
+    if trimmed.chars().count() <= LIMIT {
+        trimmed.to_string()
+    } else {
+        format!("{}...", trimmed.chars().take(LIMIT).collect::<String>())
     }
 }

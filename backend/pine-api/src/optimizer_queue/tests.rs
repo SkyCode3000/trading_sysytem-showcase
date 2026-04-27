@@ -194,6 +194,7 @@ async fn test_optimizer_queue_completes_db_backed_run_end_to_end() {
     let Some(database) = connect_test_database().await else {
         return;
     };
+    std::env::set_var(runtime_safety::ALLOW_INLINE_OPTIMIZER_ENV, "1");
 
     let mut config = AppConfig::default();
     config.database = DatabaseConfig::from_env();

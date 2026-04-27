@@ -5,10 +5,6 @@ pub async fn optimizer_run(
     auth: AuthUser,
     Json(req): Json<OptimizeRunRequest>,
 ) -> Result<Json<OptimizeRunResponse>, (StatusCode, Json<ErrorResponse>)> {
-    if !runtime_safety::inline_optimizer_allowed() {
-        return Err(optimizer_runtime_disabled_error());
-    }
-
     let request_json = serde_json::to_value(&req.request)
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let repo = OptimizerRepository::new(state.db().pool().clone());

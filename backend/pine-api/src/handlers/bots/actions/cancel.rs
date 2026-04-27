@@ -9,7 +9,7 @@ pub(super) async fn cancel_bot_order_for_owner(
     let repo = BotRepository::new(state.db().pool().clone());
     ensure_owned_bot(&repo, owner_id, bot_id).await?;
 
-    if state.bot_manager().is_running(bot_id).await {
+    if state.bot_manager().can_accept_commands(bot_id).await {
         return cancel_running_order(state, bot_id, order_id).await;
     }
 
