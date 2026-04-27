@@ -14,6 +14,7 @@ use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::handlers::gpu::{grid_optimize_checkpoint_from_value, GridOptimizeApiRequest};
 use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::runtime_safety;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 mod lifecycle_endpoints;
@@ -36,3 +37,15 @@ pub use types::{
     OptimizeRunRequestSummary, OptimizeRunResponse, OptimizeRunResultSummary, OptimizeRunSummary,
     OptimizeRunsQuery, OptimizeRunsResponse,
 };
+
+fn optimizer_runtime_disabled_error() -> (StatusCode, Json<ErrorResponse>) {
+    error_response_with_code(
+        StatusCode::SERVICE_UNAVAILABLE,
+        ErrorCode::ApiExecution,
+        runtime_safety::inline_runtime_disabled_message(
+            "Optimizer Pine execution",
+            runtime_safety::ALLOW_INLINE_OPTIMIZER_ENV,
+        ),
+        ErrorMetadata::default(),
+    )
+}

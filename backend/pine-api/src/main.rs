@@ -27,6 +27,7 @@ mod performance;
 mod realtime_support;
 mod repositories;
 mod router;
+mod runtime_safety;
 mod runtime_provider;
 mod state;
 mod system_monitor;

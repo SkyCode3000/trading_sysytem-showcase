@@ -30,6 +30,49 @@ impl OptimizerQueue {
                     .unwrap_or_else(|| "manual".to_string());
                 let schedule_id = existing_run.as_ref().and_then(|run| run.schedule_id);
                 let resume = load_resume_state(&repo, job.user_id, job.run_id, None).await;
+                if !runtime_safety::inline_optimizer_allowed() {
+                    let finished_at = Utc::now();
+                    let message = runtime_safety::inline_runtime_disabled_message(
+                        "Optimizer Pine execution",
+                        runtime_safety::ALLOW_INLINE_OPTIMIZER_ENV,
+                    );
+                    let _ = repo
+                        .update_status(
+                            job.run_id,
+                            "failed",
+                            None,
+                            Some(finished_at),
+                            Some(&message),
+                        )
+                        .await;
+                    state.emit_event(AppEvent::new(
+                        job.user_id,
+                        AppEventPayload::OptimizerUpdate {
+                            run_id: job.run_id.to_string(),
+                            trigger_source: Some(trigger_source.clone()),
+                            schedule_id: schedule_id.map(|value| value.to_string()),
+                            status: "failed".to_string(),
+                            stage: None,
+                            stage_progress: None,
+                            stage_current: None,
+                            stage_total: None,
+                            message: None,
+                            processed_configs: None,
+                            total_configs: None,
+                            progress: None,
+                            queue_position: None,
+                            eta_ms: None,
+                            execution_time_ms: None,
+                            queued_at: None,
+                            started_at: None,
+                            finished_at: Some(finished_at.timestamp_millis()),
+                            error: Some(message),
+                            partial_results: None,
+                        },
+                    ));
+                    queue.forget(job.run_id).await;
+                    continue;
+                }
                 if cancel_flag.load(Ordering::Relaxed) {
                     let _ = repo
                         .update_status(job.run_id, "canceled", None, Some(Utc::now()), None)

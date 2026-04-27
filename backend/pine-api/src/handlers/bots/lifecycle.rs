@@ -62,6 +62,10 @@ pub async fn start_bot(
     auth: AuthUser,
     Path(id): Path<String>,
 ) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    if !runtime_safety::inline_bots_allowed() {
+        return Err(bot_runtime_disabled_error());
+    }
+
     let bot_id = Uuid::parse_str(&id).map_err(|_| {
         error_response_with_code(
             StatusCode::BAD_REQUEST,

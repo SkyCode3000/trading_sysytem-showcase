@@ -15,6 +15,7 @@ use crate::handlers::{
     GridOptimizeCheckpoint, GridOptimizeHooks, GridOptimizeResumeState, ProgressUpdate,
 };
 use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::runtime_safety;
 use crate::state::AppState;
 
 const QUEUE_CHANNEL_CAPACITY: usize = 64;

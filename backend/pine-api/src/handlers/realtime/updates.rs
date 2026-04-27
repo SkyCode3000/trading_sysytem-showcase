@@ -6,6 +6,8 @@ pub async fn realtime_update(
     State(state): State<AppState>,
     Json(req): Json<RealtimeUpdateRequest>,
 ) -> Result<Response, Response> {
+    ensure_inline_realtime_allowed().map_err(|error| error.into_response())?;
+
     let input = RealtimeUpdateInput {
         bar: req.bar,
         is_new_bar: req.is_new_bar,
@@ -39,6 +41,8 @@ pub async fn realtime_tick(
     State(state): State<AppState>,
     Json(req): Json<RealtimeTickRequest>,
 ) -> Result<Response, Response> {
+    ensure_inline_realtime_allowed().map_err(|error| error.into_response())?;
+
     let input = RealtimeTickInput {
         time: req.time,
         price: req.price,

@@ -9,6 +9,8 @@ pub async fn realtime_start(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStartRequest>,
 ) -> Result<Json<RealtimeStartResponse>, (StatusCode, Json<ErrorResponse>)> {
+    ensure_inline_realtime_allowed()?;
+
     debug_log("=== REALTIME START ===");
     debug_log(&format!(
         "IR ID: {}, Symbol: {}, Timeframe: {}",

@@ -7,6 +7,15 @@ pub(super) async fn enqueue_schedule_run(
     name: &str,
     request: &GridOptimizeApiRequest,
 ) -> Result<(), ApiError> {
+    if !runtime_safety::inline_optimizer_allowed() {
+        return Err(ApiError::execution_error(
+            runtime_safety::inline_runtime_disabled_message(
+                "Scheduled optimizer Pine execution",
+                runtime_safety::ALLOW_INLINE_OPTIMIZER_ENV,
+            ),
+        ));
+    }
+
     let resolved_request =
         materialize_schedule_request(request, Utc::now()).map_err(ApiError::invalid_request)?;
     let repo = OptimizerRepository::new(state.db().pool().clone());

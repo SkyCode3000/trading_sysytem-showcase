@@ -6,6 +6,8 @@ pub async fn realtime_history(
     State(state): State<AppState>,
     Json(req): Json<RealtimeHistoryRequest>,
 ) -> Result<Json<RealtimeHistoryResponse>, (StatusCode, Json<ErrorResponse>)> {
+    ensure_inline_realtime_allowed()?;
+
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(&req.session_id).ok_or_else(|| {

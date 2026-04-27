@@ -6,6 +6,10 @@ pub async fn optimizer_repeat(
     Path(id): Path<String>,
     Json(body): Json<OptimizeRepeatRequest>,
 ) -> Result<Json<OptimizeRunResponse>, (StatusCode, Json<ErrorResponse>)> {
+    if !runtime_safety::inline_optimizer_allowed() {
+        return Err(optimizer_runtime_disabled_error());
+    }
+
     let run_id = Uuid::parse_str(&id).map_err(|_| {
         error_response_with_code(
             StatusCode::BAD_REQUEST,

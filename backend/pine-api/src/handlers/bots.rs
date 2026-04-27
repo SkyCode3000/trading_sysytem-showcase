@@ -17,6 +17,7 @@ use crate::paper_trade::{
 };
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::paper_repo::PaperRepository;
+use crate::runtime_safety;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
@@ -45,4 +46,16 @@ async fn hydrate_symbol_rules(state: &AppState, symbol: &str) {
         };
         state.paper_trade().set_symbol_rules(symbol, rules).await;
     }
+}
+
+fn bot_runtime_disabled_error() -> (StatusCode, Json<ErrorResponse>) {
+    error_response_with_code(
+        StatusCode::SERVICE_UNAVAILABLE,
+        ErrorCode::ApiExecution,
+        runtime_safety::inline_runtime_disabled_message(
+            "Bot Pine execution",
+            runtime_safety::ALLOW_INLINE_BOTS_ENV,
+        ),
+        ErrorMetadata::default(),
+    )
 }
