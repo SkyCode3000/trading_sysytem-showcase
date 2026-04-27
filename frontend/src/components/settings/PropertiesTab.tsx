@@ -195,11 +195,11 @@ export default function PropertiesTab() {
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
           Recalculate
         </div>
-        <div className="px-4 pb-2 space-y-2">
+        <div className="grid grid-cols-2 gap-2.5 px-4 pb-3" data-testid="properties-recalculate-grid">
           <SettingsCheckbox
             checked={props.recalcAfterFill}
             onChange={(checked) => updateProperty('recalcAfterFill', checked)}
-            className="h-8"
+            layout="card"
             labelClassName={labelClass}
           >
             After order is filled
@@ -208,7 +208,7 @@ export default function PropertiesTab() {
           <SettingsCheckbox
             checked={props.recalcOnTick}
             onChange={(checked) => updateProperty('recalcOnTick', checked)}
-            className="h-8"
+            layout="card"
             labelClassName={labelClass}
           >
             On every tick
@@ -221,11 +221,11 @@ export default function PropertiesTab() {
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
           Fill Orders
         </div>
-        <div className="px-4 pb-2 space-y-2">
+        <div className="grid grid-cols-2 gap-2.5 px-4 pb-3" data-testid="properties-fill-orders-grid">
           <SettingsCheckbox
             checked={props.fillBarMagnifier}
             onChange={(checked) => updateProperty('fillBarMagnifier', checked)}
-            className="h-8"
+            layout="card"
             labelClassName={labelClass}
           >
             Using bar magnifier
@@ -234,7 +234,7 @@ export default function PropertiesTab() {
           <SettingsCheckbox
             checked={props.fillOnBarClose}
             onChange={(checked) => updateProperty('fillOnBarClose', checked)}
-            className="h-8"
+            layout="card"
             labelClassName={labelClass}
           >
             On bar close
@@ -243,7 +243,7 @@ export default function PropertiesTab() {
           <SettingsCheckbox
             checked={props.fillStandardOhlc}
             onChange={(checked) => updateProperty('fillStandardOhlc', checked)}
-            className="h-8"
+            layout="card"
             labelClassName={labelClass}
           >
             Using standard OHLC
