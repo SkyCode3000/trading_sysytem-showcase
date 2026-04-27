@@ -39,6 +39,9 @@ type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
 
 const SCRIPT_SEARCH_LIMIT = 200
 const COMPILE_DIAGNOSTICS_LIMIT = 30
+const SCRIPT_ROW_HEIGHT_COMPACT = 82
+const SCRIPT_ROW_HEIGHT_DIAGNOSTICS = 236
+const SCRIPT_ROW_OVERSCAN = 6
 const SCRIPT_KIND_FILTERS = [
   { id: 'all', label: 'All', resultLabel: 'scripts' },
   { id: 'strategy', label: 'Strategies', resultLabel: 'strategies' },
@@ -57,6 +60,32 @@ const normalizeScriptKind = (kind: string | null | undefined): ScriptKind => {
   const value = kind?.trim().toLowerCase()
   if (value === 'strategy' || value === 'indicator' || value === 'library') return value
   return 'other'
+}
+
+const buildVirtualScriptWindow = ({
+  items,
+  rowHeight,
+  scrollTop,
+  viewportHeight,
+}: {
+  items: ScriptOption[]
+  rowHeight: number
+  scrollTop: number
+  viewportHeight: number
+}) => {
+  const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / rowHeight) : 8
+  const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - SCRIPT_ROW_OVERSCAN)
+  const endIndex = Math.min(
+    items.length,
+    startIndex + visibleCount + SCRIPT_ROW_OVERSCAN * 2,
+  )
+  return {
+    items: items.slice(startIndex, endIndex),
+    startIndex,
+    endIndex,
+    paddingTop: startIndex * rowHeight,
+    paddingBottom: Math.max(0, (items.length - endIndex) * rowHeight),
+  }
 }
 
 export default function ScriptSearchModal({
@@ -81,6 +110,9 @@ export default function ScriptSearchModal({
   const [viewMode, setViewMode] = useState<ScriptSelectorViewMode>('compact')
   const [kindFilter, setKindFilter] = useState<ScriptKindFilter>('all')
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
   const deferredQuery = useDeferredValue(query)
   const normalizedQuery = deferredQuery.trim().toLowerCase()
 
@@ -88,11 +120,29 @@ export default function ScriptSearchModal({
     if (!open) return
     setQuery('')
     setKindFilter('all')
+    setScrollTop(0)
     const recentIds = readRecentScriptIds()
     setRecentScriptIds(recentIds)
     setViewMode(readSelectorViewMode())
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const node = listRef.current
+    if (!node) return
+
+    const syncViewportHeight = () => {
+      setViewportHeight(node.clientHeight)
+      setScrollTop(node.scrollTop)
+    }
+    syncViewportHeight()
+
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(syncViewportHeight)
+    observer.observe(node)
+    return () => observer.disconnect()
   }, [open])
 
   useEffect(() => {
@@ -214,11 +264,29 @@ export default function ScriptSearchModal({
   const resultLabel =
     SCRIPT_KIND_FILTERS.find((filter) => filter.id === kindFilter)?.resultLabel ?? 'scripts'
   const catalogCount = normalizedQuery ? scripts.length : Math.max(scripts.length, scriptOptions.length)
+  const rowHeight =
+    viewMode === 'diagnostics' ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS : SCRIPT_ROW_HEIGHT_COMPACT
+  const virtualWindow = useMemo(
+    () =>
+      buildVirtualScriptWindow({
+        items: visibleScripts,
+        rowHeight,
+        scrollTop,
+        viewportHeight,
+      }),
+    [rowHeight, scrollTop, viewportHeight, visibleScripts],
+  )
 
   const diagnosticScripts = useMemo(
-    () => (viewMode === 'diagnostics' ? visibleScripts.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
-    [viewMode, visibleScripts],
+    () => (viewMode === 'diagnostics' ? virtualWindow.items.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
+    [viewMode, virtualWindow.items],
   )
+
+  useEffect(() => {
+    const node = listRef.current
+    if (node) node.scrollTop = 0
+    setScrollTop(0)
+  }, [kindFilter, normalizedQuery, viewMode])
 
   useEffect(() => {
     if (!open || diagnosticScripts.length === 0) {
@@ -459,7 +527,11 @@ export default function ScriptSearchModal({
           </div>
 
           <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
-            <div className="h-full overflow-y-auto">
+            <div
+              ref={listRef}
+              className="h-full overflow-y-auto"
+              onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            >
               {visibleScripts.length === 0 ? (
                 <div className="flex h-full min-h-[240px] items-center justify-center px-6 text-center">
                   <div>
@@ -478,8 +550,13 @@ export default function ScriptSearchModal({
                   </div>
                 </div>
               ) : (
-                <div>
-                  {visibleScripts.map((script) => {
+                <div
+                  style={{
+                    paddingTop: virtualWindow.paddingTop,
+                    paddingBottom: virtualWindow.paddingBottom,
+                  }}
+                >
+                  {virtualWindow.items.map((script) => {
                     const isCurrent = script.id === activeScriptId
                     const isRecent = !isCurrent && recentRank.has(script.id)
                     const scriptKind = normalizeScriptKind(script.kind)
@@ -492,11 +569,13 @@ export default function ScriptSearchModal({
                     return (
                       <button
                         key={script.id}
+                        data-testid="script-search-row"
                         type="button"
                         onClick={() => handleSelect(script)}
+                        style={{ height: rowHeight }}
                         className={cn(
-                          'flex w-full items-start justify-between gap-4 border-b border-border/40 px-5 text-left transition last:border-b-0',
-                          viewMode === 'diagnostics' ? 'min-h-[118px] py-4' : 'min-h-[82px] py-3',
+                          'flex w-full items-start justify-between gap-4 overflow-hidden border-b border-border/40 px-5 text-left transition last:border-b-0',
+                          viewMode === 'diagnostics' ? 'py-4' : 'py-3',
                           isCurrent
                             ? 'bg-[hsl(var(--surface-soft)/0.36)]'
                             : 'hover:bg-[hsl(var(--surface-soft)/0.26)]',
