@@ -19,6 +19,7 @@ export default function StyleInputValuesSection({
         <SettingsCheckbox
           checked={settings.inputsInStatusLine}
           onChange={(checked) => setStyleSetting('inputsInStatusLine', checked)}
+          layout="card"
         >
           Inputs in status line
         </SettingsCheckbox>

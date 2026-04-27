@@ -141,15 +141,20 @@ type SettingsCheckboxProps = {
   checked: boolean
   onChange: (checked: boolean) => void
   disabled?: boolean
+  layout?: 'inline' | 'card'
   className?: string
   labelClassName?: string
   children: ReactNode
 }
 
+const cardCheckboxClassName =
+  'flex min-h-10 w-full rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-3 py-2.5 text-left transition hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.24)]'
+
 export function SettingsCheckbox({
   checked,
   onChange,
   disabled = false,
+  layout = 'inline',
   className = '',
   labelClassName = '',
   children,
@@ -160,8 +165,8 @@ export function SettingsCheckbox({
       onChange={onChange}
       disabled={disabled}
       label={children}
-      className={className}
-      labelClassName={labelClassName}
+      className={`${layout === 'card' ? cardCheckboxClassName : ''} ${className}`}
+      labelClassName={`${layout === 'card' ? 'text-[13px] leading-5' : ''} ${labelClassName}`}
     />
   )
 }

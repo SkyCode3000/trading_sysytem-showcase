@@ -25,11 +25,12 @@ export default function StyleObjectSettingsSection({
   return (
     <div>
       <div className={`px-4 py-2 ${sectionLabelClass}`}>Graphic Objects</div>
-      <div className="space-y-3 px-4 py-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5 px-4 py-3">
         <SettingsCheckbox
           checked={settings.showLines}
           onChange={(checked) => setStyleSetting('showLines', checked)}
           disabled={!hasLineObjects}
+          layout="card"
         >
           Lines
         </SettingsCheckbox>
@@ -37,6 +38,7 @@ export default function StyleObjectSettingsSection({
           checked={settings.showTrades}
           onChange={(checked) => setStyleSetting('showTrades', checked)}
           disabled={!hasTradeObjects}
+          layout="card"
         >
           Trades on chart
         </SettingsCheckbox>
@@ -44,6 +46,7 @@ export default function StyleObjectSettingsSection({
           checked={settings.showSignalLabels}
           onChange={(checked) => setStyleSetting('showSignalLabels', checked)}
           disabled={!hasLabelObjects}
+          layout="card"
         >
           Signal labels
         </SettingsCheckbox>
@@ -51,6 +54,7 @@ export default function StyleObjectSettingsSection({
           checked={settings.showBoxes}
           onChange={(checked) => setStyleSetting('showBoxes', checked)}
           disabled={!hasBoxObjects}
+          layout="card"
         >
           Boxes
         </SettingsCheckbox>
@@ -58,6 +62,7 @@ export default function StyleObjectSettingsSection({
           checked={settings.showTables}
           onChange={(checked) => setStyleSetting('showTables', checked)}
           disabled={!hasTableObjects}
+          layout="card"
         >
           Tables
         </SettingsCheckbox>
@@ -65,6 +70,7 @@ export default function StyleObjectSettingsSection({
           checked={settings.showQuantity}
           onChange={(checked) => setStyleSetting('showQuantity', checked)}
           disabled={!hasTradeObjects || !settings.showTrades}
+          layout="card"
         >
           Quantity
         </SettingsCheckbox>

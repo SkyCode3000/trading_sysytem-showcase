@@ -38,18 +38,22 @@ export default function StyleOutputValuesSection({
             <option value="8">8</option>
           </Select>
         </div>
-        <SettingsCheckbox
-          checked={settings.labelsOnPriceScale}
-          onChange={(checked) => setStyleSetting('labelsOnPriceScale', checked)}
-        >
-          Labels on price scale
-        </SettingsCheckbox>
-        <SettingsCheckbox
-          checked={settings.valuesInStatusLine}
-          onChange={(checked) => setStyleSetting('valuesInStatusLine', checked)}
-        >
-          Values in status line
-        </SettingsCheckbox>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2.5">
+          <SettingsCheckbox
+            checked={settings.labelsOnPriceScale}
+            onChange={(checked) => setStyleSetting('labelsOnPriceScale', checked)}
+            layout="card"
+          >
+            Labels on price scale
+          </SettingsCheckbox>
+          <SettingsCheckbox
+            checked={settings.valuesInStatusLine}
+            onChange={(checked) => setStyleSetting('valuesInStatusLine', checked)}
+            layout="card"
+          >
+            Values in status line
+          </SettingsCheckbox>
+        </div>
       </div>
     </div>
   )

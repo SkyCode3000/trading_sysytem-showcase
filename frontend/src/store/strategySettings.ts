@@ -115,7 +115,7 @@ export const DEFAULT_STYLE_SETTINGS: StyleSettings = {
   precision: 'Default',
   labelsOnPriceScale: true,
   valuesInStatusLine: true,
-  inputsInStatusLine: true,
+  inputsInStatusLine: false,
 }
 
 export const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
