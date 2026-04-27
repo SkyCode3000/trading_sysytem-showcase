@@ -72,10 +72,11 @@ use compare::*;
 use local_compare::*;
 use snapshots::*;
 use types::{
-    DebugDimensionCheck, FastCompareSummary, LocalCompareArtifacts, NormalizedComparePayload,
-    NormalizedLogEntry, NormalizedMetrics, NormalizedTrade, StrategyDebugDimensions,
-    TradingViewBarsCapture, TradingViewExternalBarsCapture, TradingViewGoldenRunReport,
-    TradingViewGoldenTrade, TradingViewRunReportCapture, TradingViewScreenshotMeta,
+    DebugDimensionCheck, ExactCompareSummary, FastCompareSummary, LocalCompareArtifacts,
+    NormalizedComparePayload, NormalizedLogEntry, NormalizedMetrics, NormalizedTrade,
+    StrategyDebugDimensions, TradingViewBarsCapture, TradingViewExternalBarsCapture,
+    TradingViewGoldenRunReport, TradingViewGoldenTrade, TradingViewRunReportCapture,
+    TradingViewScreenshotMeta,
 };
 pub use types::{
     TradingViewRunArtifactQuery, TradingViewRunStartRequest, TradingViewRunStatusResponse,
