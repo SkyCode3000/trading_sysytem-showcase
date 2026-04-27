@@ -1,6 +1,5 @@
 import {
   Activity,
-  BarChart2,
   Bell,
   Bot,
   Bug,
@@ -72,6 +71,14 @@ const DEBUG_WORKSPACES = [
   },
 ] satisfies WorkspaceNavItem[]
 
+const WORKSPACE_TITLE_META = {
+  editor: { primary: 'Studio', secondary: null, icon: Code2 },
+  optimizer: { primary: 'Lab', secondary: 'Optimization Runs', icon: Gauge },
+  bots: { primary: 'Bots', secondary: 'Live Monitoring', icon: Bot },
+  library: { primary: 'Import', secondary: 'TV Library', icon: Globe2 },
+  imports: { primary: 'Debug', secondary: 'Imported Corpus', icon: Database },
+} satisfies Record<WorkspaceTabId, { primary: string; secondary: string | null; icon: typeof Code2 }>
+
 const STARTUP_SCRIPT_LIMIT = 200
 const navControlClassName =
   'inline-flex min-h-9 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all'
@@ -82,7 +89,7 @@ const navControlStateClassName = (active: boolean) =>
     : 'border border-transparent text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.88)] hover:text-foreground'
 
 const dropdownButtonClassName =
-  'flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[hsl(var(--surface-soft)/0.55)]'
+  'flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-[hsl(var(--surface-soft)/0.55)]'
 
 export default function Header({
   activeTab,
@@ -143,6 +150,11 @@ export default function Header({
   })
   const importActive = activeTab === IMPORT_WORKSPACE.id
   const debugActive = DEBUG_WORKSPACES.some((item) => item.id === activeTab)
+  const activeTitleMeta = WORKSPACE_TITLE_META[activeTab]
+  const ActiveTitleIcon = activeTitleMeta.icon
+  const studioScriptTitle =
+    scriptMetadata?.title?.trim() || currentScript?.name?.trim() || 'Untitled Script'
+  const titleSecondary = activeTab === 'editor' ? studioScriptTitle : activeTitleMeta.secondary
 
   const handleWorkspaceChange = (tab: WorkspaceTabId) => {
     setOpenNavMenu(null)
@@ -255,16 +267,29 @@ export default function Header({
   }, [setCode, setCurrentScript, setScripts])
 
   return (
-    <header className="border-b border-white/5 px-3 py-2 backdrop-blur-xl sm:px-4">
+    <header className="relative z-40 border-b border-white/5 px-3 py-2 backdrop-blur-xl sm:px-4">
       <div className="shell-panel flex flex-wrap items-center gap-3 rounded-lg px-3 py-3 sm:px-4 xl:flex-nowrap">
         <div className="flex min-w-[180px] flex-1 items-center gap-3 xl:flex-none">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_8px_18px_hsl(var(--shadow)/0.18)]">
-            <BarChart2 size={18} />
+            <ActiveTitleIcon size={18} />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
-                {scriptMetadata?.title || 'Untitled Script'}
+            <div className="flex min-w-0 items-center gap-2">
+              <h1
+                className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground sm:text-lg"
+                title={`${activeTitleMeta.primary} / ${titleSecondary ?? ''}`}
+              >
+                <span className="shrink-0">{activeTitleMeta.primary}</span>
+                {titleSecondary ? (
+                  <>
+                    <span className="shrink-0 text-sm font-medium text-muted-foreground/70">
+                      /
+                    </span>
+                    <span className="min-w-0 truncate text-sm font-medium text-muted-foreground sm:text-base">
+                      {titleSecondary}
+                    </span>
+                  </>
+                ) : null}
               </h1>
             </div>
           </div>
