@@ -47,9 +47,23 @@ const BIN_VERSION: &str = env!("CARGO_PKG_VERSION");
 enum CliAction {
     Run,
     MigrateOnly,
+    CompileWorker,
     BacktestWorker,
     ExitSuccess,
     ExitFailure(i32),
+}
+
+fn run_compile_worker_on_large_stack() -> anyhow::Result<()> {
+    const COMPILE_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let handle = std::thread::Builder::new()
+        .name("pine-compile-worker".to_string())
+        .stack_size(COMPILE_WORKER_STACK_SIZE)
+        .spawn(|| -> anyhow::Result<()> {
+            compiler_cache::run_compile_worker_stdio_on_current_thread()
+        })?;
+    handle
+        .join()
+        .map_err(|_| anyhow::anyhow!("compile worker thread panicked"))?
 }
 
 fn run_backtest_worker_on_large_stack() -> anyhow::Result<()> {
@@ -128,6 +142,7 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
                 return CliAction::ExitSuccess;
             }
             "--migrate-only" => return CliAction::MigrateOnly,
+            "--compile-worker" => return CliAction::CompileWorker,
             "--backtest-worker" => return CliAction::BacktestWorker,
             other => unexpected.push(other.to_owned()),
         }
@@ -148,6 +163,7 @@ async fn main() -> anyhow::Result<()> {
     let action = match handle_cli_args(std::env::args_os()) {
         CliAction::Run => CliAction::Run,
         CliAction::MigrateOnly => CliAction::MigrateOnly,
+        CliAction::CompileWorker => CliAction::CompileWorker,
         CliAction::BacktestWorker => CliAction::BacktestWorker,
         CliAction::ExitSuccess => return Ok(()),
         CliAction::ExitFailure(code) => std::process::exit(code),
@@ -155,8 +171,16 @@ async fn main() -> anyhow::Result<()> {
 
     windows_console::maybe_hide_console_window();
 
+    if matches!(action, CliAction::CompileWorker) {
+        return run_compile_worker_on_large_stack();
+    }
+
     if matches!(action, CliAction::BacktestWorker) {
         return run_backtest_worker_on_large_stack();
+    }
+
+    if std::env::var_os("PINE_COMPILE_ISOLATE").is_none() {
+        std::env::set_var("PINE_COMPILE_ISOLATE", "1");
     }
 
     if std::env::var_os("PINE_BACKTEST_ISOLATE").is_none() {
