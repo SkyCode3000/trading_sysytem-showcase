@@ -3,7 +3,7 @@ export interface ExtractInputsResponse {
   is_strategy: boolean
 }
 
-export type OptimizerExecutionMode = 'cpu' | 'gpu_fast' | 'gpu_full_parity'
+export type OptimizerExecutionMode = 'cpu' | 'cpu_adaptive' | 'gpu_fast' | 'gpu_full_parity'
 
 export type OptimizerRelativeRangeUnit = 'hour' | 'day' | 'week' | 'month'
 
@@ -23,6 +23,9 @@ export interface GridOptimizeRequest {
   top_k?: number
   sort_by?: string
   execution_mode?: OptimizerExecutionMode
+  adaptive_max_evals?: number
+  adaptive_scout_evals?: number
+  adaptive_seed?: number
 }
 
 export type ParamRangeOverride =
@@ -36,9 +39,49 @@ export type OptimizerGridPresetParamOverride =
 
 export interface GridOptimizeResponse {
   total_configs: number
+  evaluated_configs?: number | null
+  search_exhaustive?: boolean | null
   execution_time_ms: number
   input_schema: InputSchemaItem[]
+  adaptive_diagnostics?: OptimizerAdaptiveDiagnostics | null
   results: GridResult[]
+}
+
+export interface OptimizerAdaptiveDiagnostics {
+  total_input_combinations: number
+  evaluated_input_combinations: number
+  scout_input_combinations: number
+  focused_input_combinations: number
+  coverage_pct: number
+  sort_by: string
+  seed: number
+  metric_summaries: OptimizerAdaptiveMetricSummary[]
+  top_parameters: OptimizerAdaptiveParameterInsight[]
+}
+
+export interface OptimizerAdaptiveMetricSummary {
+  id: string
+  title: string
+  samples: number
+  min: number
+  max: number
+  mean: number
+  median: number
+  p10: number
+  p90: number
+}
+
+export interface OptimizerAdaptiveParameterInsight {
+  id: string
+  title: string
+  param_type: string
+  sampled_values: number
+  observations: number
+  score_range: number
+  best_value: unknown
+  best_score: number
+  worst_value: unknown
+  worst_score: number
 }
 
 export interface OptimizerRunRequest extends GridOptimizeRequest {

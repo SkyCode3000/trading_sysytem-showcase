@@ -22,6 +22,11 @@ export const BASE_EXEC_MODES = [
     description: 'Exact native GPU script runtime with full parity semantics',
     disabled: false,
   }, {
+    value: 'cpu_adaptive' as const satisfies OptimizerExecutionMode,
+    label: 'CPU Adaptive',
+    description: 'Heuristic CPU scout and focused search for large mixed grids',
+    disabled: false,
+  }, {
     value: 'cpu' as const satisfies OptimizerExecutionMode,
     label: 'CPU',
     description: 'Exact optimizer path on the CPU with rayon parallelism',

@@ -174,6 +174,7 @@ impl OptimizerRepository {
         &self,
         run_id: Uuid,
         result: &Value,
+        processed_configs: i64,
         total_configs: i64,
         execution_time_ms: i64,
     ) -> Result<(), sqlx::Error> {
@@ -183,17 +184,18 @@ impl OptimizerRepository {
             UPDATE optimizer_runs
             SET status = 'completed',
                 result = $2,
-                total_configs = $3,
                 processed_configs = $3,
+                total_configs = $4,
                 progress = 1.0,
-                execution_time_ms = $4,
-                finished_at = $5,
-                updated_at = $5
+                execution_time_ms = $5,
+                finished_at = $6,
+                updated_at = $6
             WHERE id = $1
             "#,
         )
         .bind(run_id)
         .bind(result)
+        .bind(processed_configs)
         .bind(total_configs)
         .bind(execution_time_ms)
         .bind(now)

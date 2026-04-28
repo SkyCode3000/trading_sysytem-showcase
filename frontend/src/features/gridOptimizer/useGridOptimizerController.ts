@@ -4,6 +4,7 @@ import type {
   GridOptimizeRequest,
   GridResult,
   InputSchemaItem,
+  OptimizerAdaptiveDiagnostics,
   OptimizerExecutionMode,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
@@ -73,6 +74,9 @@ export default function useGridOptimizerController({
 }) {
   const [results, setResults] = useState<GridResult[]>([])
   const [totalConfigs, setTotalConfigs] = useState(0)
+  const [evaluatedConfigs, setEvaluatedConfigs] = useState<number | null>(null)
+  const [searchExhaustive, setSearchExhaustive] = useState<boolean | null>(null)
+  const [adaptiveDiagnostics, setAdaptiveDiagnostics] = useState<OptimizerAdaptiveDiagnostics | null>(null)
   const [executionTime, setExecutionTime] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -126,7 +130,7 @@ export default function useGridOptimizerController({
   const execModes = useMemo(
     () =>
       BASE_EXEC_MODES.map((mode) =>
-        mode.value === 'cpu'
+        mode.value === 'cpu' || mode.value === 'cpu_adaptive'
           ? mode
           : { ...mode, disabled: gpuModeStatus.disabled, description: gpuModeStatus.summary }
       ),
@@ -150,6 +154,9 @@ export default function useGridOptimizerController({
     const result = detail.result
     setResults(result?.results ?? detail.partial_results ?? [])
     setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
+    setEvaluatedConfigs(result?.evaluated_configs ?? null)
+    setSearchExhaustive(result?.search_exhaustive ?? null)
+    setAdaptiveDiagnostics(result?.adaptive_diagnostics ?? null)
     setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
     setActiveRunRequest(detail.request ?? null)
     setActiveRunInputSchema(result?.input_schema ?? [])
@@ -187,7 +194,7 @@ export default function useGridOptimizerController({
   }, [activeRunUpdate])
 
   useEffect(() => {
-    if (execMode !== 'cpu' && gpuModeStatus.disabled) setExecMode('cpu')
+    if (execMode !== 'cpu' && execMode !== 'cpu_adaptive' && gpuModeStatus.disabled) setExecMode('cpu')
   }, [execMode, gpuModeStatus.disabled, setExecMode])
   useEffect(() => {
     if (activeRunId || runHistory.length === 0) return
@@ -213,6 +220,9 @@ export default function useGridOptimizerController({
     setIsRunning(true)
     setError(null)
     setResults([])
+    setEvaluatedConfigs(null)
+    setSearchExhaustive(null)
+    setAdaptiveDiagnostics(null)
     setRunError(null)
     try {
       const script = await loadScript(runScript.id)
@@ -300,6 +310,9 @@ export default function useGridOptimizerController({
         setActiveRunRequest(null)
         setActiveRunInputSchema([])
         setResults([])
+        setEvaluatedConfigs(null)
+        setSearchExhaustive(null)
+        setAdaptiveDiagnostics(null)
         setRunStatus(null)
         setRunError(null)
         setTotalConfigs(0)
@@ -330,6 +343,9 @@ export default function useGridOptimizerController({
     inputSchema,
     results,
     totalConfigs,
+    evaluatedConfigs,
+    searchExhaustive,
+    adaptiveDiagnostics,
     executionTime,
     isRunning,
     isLoadingInputs,

@@ -296,6 +296,9 @@ export default function GridOptimizer({
       resultsPortal={resultsPortal}
       results={controller.results}
       totalConfigs={controller.totalConfigs}
+      evaluatedConfigs={controller.evaluatedConfigs}
+      searchExhaustive={controller.searchExhaustive}
+      adaptiveDiagnostics={controller.adaptiveDiagnostics}
       executionTime={controller.executionTime}
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}

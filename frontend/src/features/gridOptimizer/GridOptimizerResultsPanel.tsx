@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Gauge, Play } from 'lucide-react'
-import type { GridOptimizeRequest, GridResult, InputSchemaItem } from '../../lib/api'
+import type {
+  GridOptimizeRequest,
+  GridResult,
+  InputSchemaItem,
+  OptimizerAdaptiveDiagnostics,
+} from '../../lib/api'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import Button from '../../components/ui/Button'
 import { formatOptimizerResultCount } from './gridOptimizerResultFormatters'
@@ -19,6 +24,9 @@ interface GridOptimizerResultsPanelProps {
   resultsPortal?: HTMLElement | null
   results: GridResult[]
   totalConfigs: number
+  evaluatedConfigs?: number | null
+  searchExhaustive?: boolean | null
+  adaptiveDiagnostics?: OptimizerAdaptiveDiagnostics | null
   executionTime: number
   activeRunId: string | null
   activeRunRequest: GridOptimizeRequest | null
@@ -29,10 +37,34 @@ interface GridOptimizerResultsPanelProps {
   onCreateBotFromResult?: (result: GridResult) => void
 }
 
+const formatAdaptiveValue = (value: unknown) => {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) ? String(value) : value.toFixed(4).replace(/\.?0+$/, '')
+  }
+  if (typeof value === 'boolean') return value ? 'True' : 'False'
+  if (typeof value === 'string') return value
+  if (value == null) return '--'
+  return String(value)
+}
+
+const formatAdaptiveMetricNumber = (value: number) => {
+  if (!Number.isFinite(value)) return '--'
+  const abs = Math.abs(value)
+  if (Number.isInteger(value) && abs < 10000) return String(value)
+  if (abs >= 1000000) return value.toExponential(2)
+  if (abs >= 1000) return value.toFixed(0)
+  if (abs >= 100) return value.toFixed(1)
+  if (abs >= 10) return value.toFixed(2)
+  return value.toFixed(4).replace(/\.?0+$/, '')
+}
+
 export default function GridOptimizerResultsPanel({
   resultsPortal,
   results,
   totalConfigs,
+  evaluatedConfigs,
+  searchExhaustive,
+  adaptiveDiagnostics,
   executionTime,
   activeRunId,
   activeRunRequest,
@@ -102,6 +134,18 @@ export default function GridOptimizerResultsPanel({
 
   if (!shouldShow) return null
 
+  const effectiveEvaluatedConfigs =
+    evaluatedConfigs ?? (searchExhaustive === false ? results.length : totalConfigs)
+  const resultScopeLabel =
+    searchExhaustive === false && totalConfigs > 0
+      ? `Results (${formatOptimizerResultCount(results.length)} of ${formatOptimizerResultCount(effectiveEvaluatedConfigs)} evaluated / ${formatOptimizerResultCount(totalConfigs)} configs)`
+      : totalConfigs > 0
+        ? `Results (${formatOptimizerResultCount(results.length)} of ${formatOptimizerResultCount(totalConfigs)} configs)`
+        : `Results (${formatOptimizerResultCount(results.length)})`
+
+  const adaptiveTopParameters = adaptiveDiagnostics?.top_parameters?.slice(0, 5) ?? []
+  const adaptiveMetricSummaries = adaptiveDiagnostics?.metric_summaries?.slice(0, 6) ?? []
+
   const handleToggleSort = (key: OptimizerResultsSortKey) => {
     setTableSort((current) => toggleOptimizerResultsSort(current, key))
   }
@@ -147,16 +191,53 @@ export default function GridOptimizerResultsPanel({
             : 'px-4 py-3'
         }
       >
-        <PanelTitle>
-          {totalConfigs > 0
-            ? `Results (${formatOptimizerResultCount(results.length)} of ${formatOptimizerResultCount(totalConfigs)} configs)`
-            : `Results (${formatOptimizerResultCount(results.length)})`}
-        </PanelTitle>
+        <PanelTitle>{resultScopeLabel}</PanelTitle>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           {paramColumns.length > 0 && <span>{formatOptimizerResultCount(paramColumns.length)} scanned params</span>}
+          {searchExhaustive === false && adaptiveDiagnostics ? (
+            <span>{adaptiveDiagnostics.coverage_pct.toFixed(2)}% coverage</span>
+          ) : null}
           {executionTime > 0 && <span>{formatOptimizerResultCount(executionTime)} ms</span>}
         </div>
       </PanelHeader>
+      {adaptiveTopParameters.length > 0 ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {adaptiveTopParameters.map((param) => (
+              <div
+                key={param.id}
+                className="inline-flex max-w-full items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2.5 py-1.5 text-xs"
+              >
+                <span className="truncate font-medium text-foreground">{param.title || param.id}</span>
+                <span className="text-muted-foreground">best</span>
+                <span className="truncate text-foreground/86">{formatAdaptiveValue(param.best_value)}</span>
+                <span className="text-muted-foreground">range {param.score_range.toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {adaptiveMetricSummaries.length > 0 ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {adaptiveMetricSummaries.map((metric) => (
+              <div
+                key={metric.id}
+                className="min-w-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 py-2 text-xs"
+              >
+                <div className="truncate font-medium text-foreground">{metric.title || metric.id}</div>
+                <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
+                  <span>mean {formatAdaptiveMetricNumber(metric.mean)}</span>
+                  <span>median {formatAdaptiveMetricNumber(metric.median)}</span>
+                  <span>
+                    p10-p90 {formatAdaptiveMetricNumber(metric.p10)}..{formatAdaptiveMetricNumber(metric.p90)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {results.length > 0 ? (
         <GridOptimizerResultsTable
           activeRunId={activeRunId}

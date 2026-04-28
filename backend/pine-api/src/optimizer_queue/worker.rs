@@ -281,12 +281,15 @@ impl OptimizerQueue {
                 } else {
                     match result {
                         Ok(response) => {
+                            let processed_configs =
+                                response.evaluated_configs.unwrap_or(response.total_configs) as i64;
                             let result_json = serde_json::to_value(&response)
                                 .unwrap_or_else(|_| serde_json::json!({}));
                             let _ = repo
                                 .complete_run(
                                     job.run_id,
                                     &result_json,
+                                    processed_configs,
                                     response.total_configs as i64,
                                     response.execution_time_ms as i64,
                                 )
@@ -303,7 +306,7 @@ impl OptimizerQueue {
                                     stage_current: None,
                                     stage_total: None,
                                     message: None,
-                                    processed_configs: Some(response.total_configs as i64),
+                                    processed_configs: Some(processed_configs),
                                     total_configs: Some(response.total_configs as i64),
                                     progress: Some(1.0),
                                     queue_position: None,

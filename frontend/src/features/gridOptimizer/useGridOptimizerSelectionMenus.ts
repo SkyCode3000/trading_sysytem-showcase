@@ -229,7 +229,7 @@ export default function useGridOptimizerSelectionMenus({
     setSymbolDraft((prev) => prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol])
   }, [])
   const normalizeExecMode = useCallback((value: string | undefined | null): OptimizerExecutionMode => {
-    if (value === 'cpu' || value === 'gpu_fast' || value === 'gpu_full_parity') return value
+    if (value === 'cpu' || value === 'cpu_adaptive' || value === 'gpu_fast' || value === 'gpu_full_parity') return value
     return 'gpu_fast'
   }, [])
   const setExecMode = useCallback((value: SetStateAction<OptimizerExecutionMode>) => {
