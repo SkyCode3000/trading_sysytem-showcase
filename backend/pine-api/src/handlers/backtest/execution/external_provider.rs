@@ -9,12 +9,12 @@ use pine_runtime::{interpreter::Bar, Syminfo};
 use super::super::types::BacktestRequest;
 
 #[derive(Debug, Clone, Default)]
-pub(super) struct FrozenExternalBarsProvider {
+pub(crate) struct FrozenExternalBarsProvider {
     bars: HashMap<(String, String), Vec<Bar>>,
 }
 
 impl FrozenExternalBarsProvider {
-    pub(super) fn from_request(req: &BacktestRequest) -> Option<Self> {
+    pub(crate) fn from_request(req: &BacktestRequest) -> Option<Self> {
         let external = req.external_bars.as_ref()?;
         let mut bars = HashMap::new();
         for item in external {

@@ -27,7 +27,7 @@ mod execution;
 mod support;
 mod types;
 
-pub(crate) use execution::execute_backtest_response;
+pub(crate) use execution::{execute_backtest_response, FrozenExternalBarsProvider};
 pub(crate) use support::build_run_hash;
 use support::{
     backtest_cache_key, cache_backtest_response, elapsed_stage, round_to_mintick,
