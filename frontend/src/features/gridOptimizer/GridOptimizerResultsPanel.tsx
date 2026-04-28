@@ -145,6 +145,37 @@ export default function GridOptimizerResultsPanel({
 
   const adaptiveTopParameters = adaptiveDiagnostics?.top_parameters?.slice(0, 5) ?? []
   const adaptiveMetricSummaries = adaptiveDiagnostics?.metric_summaries?.slice(0, 6) ?? []
+  const adaptiveScanItems = adaptiveDiagnostics
+    ? [
+        {
+          label: 'Evaluated configs',
+          value:
+            totalConfigs > 0
+              ? `${formatOptimizerResultCount(effectiveEvaluatedConfigs)} / ${formatOptimizerResultCount(totalConfigs)}`
+              : formatOptimizerResultCount(effectiveEvaluatedConfigs),
+        },
+        {
+          label: 'Input combos',
+          value: `${formatOptimizerResultCount(adaptiveDiagnostics.evaluated_input_combinations)} / ${formatOptimizerResultCount(adaptiveDiagnostics.total_input_combinations)}`,
+        },
+        {
+          label: 'Scout',
+          value: formatOptimizerResultCount(adaptiveDiagnostics.scout_input_combinations),
+        },
+        {
+          label: 'Focused',
+          value: formatOptimizerResultCount(adaptiveDiagnostics.focused_input_combinations),
+        },
+        {
+          label: 'Coverage',
+          value: `${adaptiveDiagnostics.coverage_pct.toFixed(2)}%`,
+        },
+        {
+          label: 'Seed',
+          value: String(adaptiveDiagnostics.seed),
+        },
+      ]
+    : []
 
   const handleToggleSort = (key: OptimizerResultsSortKey) => {
     setTableSort((current) => toggleOptimizerResultsSort(current, key))
@@ -200,6 +231,22 @@ export default function GridOptimizerResultsPanel({
           {executionTime > 0 && <span>{formatOptimizerResultCount(executionTime)} ms</span>}
         </div>
       </PanelHeader>
+      {adaptiveScanItems.length > 0 ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="mr-1 font-semibold text-foreground">Adaptive scan</span>
+            {adaptiveScanItems.map((item) => (
+              <span
+                key={item.label}
+                className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground"
+              >
+                <span>{item.label}</span>
+                <span className="font-medium text-foreground/88">{item.value}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {adaptiveTopParameters.length > 0 ? (
         <div className="border-b border-border/55 px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
