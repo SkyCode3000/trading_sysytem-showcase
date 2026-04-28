@@ -1,5 +1,6 @@
 import type {
   GridOptimizeRequest,
+  OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerRunResponse,
   OptimizerRunSummary,
@@ -132,6 +133,7 @@ export const buildGridOptimizerRunRequest = ({
   preparedOptimizerOverrides,
   topK,
   sortBy,
+  adaptiveQuality,
   execMode,
   execModes,
 }: {
@@ -144,6 +146,7 @@ export const buildGridOptimizerRunRequest = ({
   preparedOptimizerOverrides: OptimizerPreparedOverrides
   topK: number
   sortBy: string
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
   execMode: OptimizerExecutionMode
   execModes: Array<{ value: OptimizerExecutionMode; disabled?: boolean }>
 }): GridOptimizeRequest => {
@@ -152,7 +155,7 @@ export const buildGridOptimizerRunRequest = ({
   const range = from && to ? { from, to } : undefined
   const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
 
-  return {
+  const request: GridOptimizeRequest = {
     script_id: selectedScript.id,
     code,
     symbols: selectedSymbols,
@@ -163,6 +166,10 @@ export const buildGridOptimizerRunRequest = ({
     sort_by: sortBy,
     execution_mode: effectiveExecMode,
   }
+  if (effectiveExecMode === 'cpu_adaptive' && adaptiveQuality !== 'off') {
+    request.adaptive_quality = adaptiveQuality
+  }
+  return request
 }
 
 export const buildOptimizerRunHistorySummary = ({

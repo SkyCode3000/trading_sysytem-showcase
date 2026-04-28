@@ -2,6 +2,7 @@ import type { SetStateAction } from 'react'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import type {
   GridOptimizeRequest,
+  OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerRelativeRangeUnit,
   OptimizerSchedule,
@@ -100,6 +101,7 @@ export default function useGridOptimizerSelectionMenus({
   const [topK, setTopK] = useState(20)
   const [sortBy, setSortBy] = useState('total_return')
   const [execMode, setExecModeState] = useState<OptimizerExecutionMode>('gpu_fast')
+  const [adaptiveQuality, setAdaptiveQuality] = useState<OptimizerAdaptiveQualityPolicy>('off')
   const [execModeTouched, setExecModeTouched] = useState(false)
   const [showParams, setShowParams] = useState(true)
   const [rangeFrom, setRangeFrom] = useState<string>('')
@@ -271,6 +273,7 @@ export default function useGridOptimizerSelectionMenus({
     setSymbolDraft(request.symbols)
     setTopK(request.top_k ?? 20)
     setSortBy(request.sort_by ?? 'total_return')
+    setAdaptiveQuality(request.adaptive_quality ?? 'off')
     setExecModeTouched(true)
     setExecModeState(nextExecMode)
     setRangeFrom(request.range?.from ? toLocalDateInput(request.range.from) : '')
@@ -302,6 +305,7 @@ export default function useGridOptimizerSelectionMenus({
     setScheduleName(schedule.name)
     setScheduleEnabled(schedule.enabled)
     setScheduleTimezone(schedule.timezone || 'UTC')
+    setAdaptiveQuality(schedule.request.adaptive_quality ?? 'off')
     if (schedule.cadence.type === 'interval') {
       setScheduleCadenceKind('interval')
       setScheduleIntervalMinutes(schedule.cadence.every_minutes)
@@ -343,6 +347,8 @@ export default function useGridOptimizerSelectionMenus({
     setTopK,
     sortBy,
     setSortBy,
+    adaptiveQuality,
+    setAdaptiveQuality,
     execMode,
     setExecMode,
     setExecModeAuto,

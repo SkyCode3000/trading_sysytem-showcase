@@ -1,5 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { OptimizerExecutionMode, OptimizerRelativeRangeUnit } from '../../lib/api'
+import type {
+  OptimizerAdaptiveQualityPolicy,
+  OptimizerExecutionMode,
+  OptimizerRelativeRangeUnit,
+} from '../../lib/api'
 import GridOptimizerExecutionSetupPanel from './GridOptimizerExecutionSetupPanel'
 import GridOptimizerScheduleSetupPanel from './GridOptimizerScheduleSetupPanel'
 import GridOptimizerScopeSetupPanel from './GridOptimizerScopeSetupPanel'
@@ -14,6 +18,8 @@ type GridOptimizerBuilderSetupPanelProps = {
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
+  setAdaptiveQuality: Dispatch<SetStateAction<OptimizerAdaptiveQualityPolicy>>
   gpuModeStatus: GpuModeStatus
   topK: number
   setTopK: Dispatch<SetStateAction<number>>
@@ -61,6 +67,8 @@ export default function GridOptimizerBuilderSetupPanel({
   execModes,
   execMode,
   setExecMode,
+  adaptiveQuality,
+  setAdaptiveQuality,
   gpuModeStatus,
   topK,
   setTopK,
@@ -110,6 +118,8 @@ export default function GridOptimizerBuilderSetupPanel({
           execModes={execModes}
           execMode={execMode}
           setExecMode={setExecMode}
+          adaptiveQuality={adaptiveQuality}
+          setAdaptiveQuality={setAdaptiveQuality}
           gpuModeStatus={gpuModeStatus}
           topK={topK}
           setTopK={setTopK}

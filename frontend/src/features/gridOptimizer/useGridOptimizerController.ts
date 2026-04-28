@@ -5,6 +5,7 @@ import type {
   GridResult,
   InputSchemaItem,
   OptimizerAdaptiveDiagnostics,
+  OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerRunDetailResponse,
   OptimizerRunSummary,
@@ -47,6 +48,7 @@ export default function useGridOptimizerController({
   setExecMode,
   topK,
   sortBy,
+  adaptiveQuality,
   setIsRunModalOpen,
   optimizerRuns,
   lastOptimizerUpdate,
@@ -65,6 +67,7 @@ export default function useGridOptimizerController({
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
   topK: number
   sortBy: string
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
   setIsRunModalOpen: Dispatch<SetStateAction<boolean>>
   optimizerRuns: Record<string, OptimizerRunUpdate>
   lastOptimizerUpdate: OptimizerRunUpdate | null
@@ -236,6 +239,7 @@ export default function useGridOptimizerController({
         preparedOptimizerOverrides,
         topK,
         sortBy,
+        adaptiveQuality,
         execMode,
         execModes,
       })
@@ -262,7 +266,7 @@ export default function useGridOptimizerController({
       setIsRunning(false)
       return false
     }
-  }, [execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedScript, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
+  }, [adaptiveQuality, execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedScript, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return

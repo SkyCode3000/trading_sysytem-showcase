@@ -58,6 +58,15 @@ const formatAdaptiveMetricNumber = (value: number) => {
   return value.toFixed(4).replace(/\.?0+$/, '')
 }
 
+const formatAdaptiveQualityLabel = (value: string) =>
+  value
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+
+const formatAdaptiveRatio = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '--'
+
 export default function GridOptimizerResultsPanel({
   resultsPortal,
   results,
@@ -145,6 +154,7 @@ export default function GridOptimizerResultsPanel({
 
   const adaptiveTopParameters = adaptiveDiagnostics?.top_parameters?.slice(0, 5) ?? []
   const adaptiveMetricSummaries = adaptiveDiagnostics?.metric_summaries?.slice(0, 6) ?? []
+  const adaptiveQuality = adaptiveDiagnostics?.quality ?? null
   const adaptiveScanItems = adaptiveDiagnostics
     ? [
         {
@@ -174,6 +184,18 @@ export default function GridOptimizerResultsPanel({
           label: 'Seed',
           value: String(adaptiveDiagnostics.seed),
         },
+        ...(adaptiveQuality
+          ? [
+              {
+                label: 'Confidence',
+                value: formatAdaptiveQualityLabel(adaptiveQuality.confidence),
+              },
+              {
+                label: 'Recommendation',
+                value: formatAdaptiveQualityLabel(adaptiveQuality.recommendation),
+              },
+            ]
+          : []),
       ]
     : []
 
@@ -244,6 +266,45 @@ export default function GridOptimizerResultsPanel({
                 <span className="font-medium text-foreground/88">{item.value}</span>
               </span>
             ))}
+          </div>
+        </div>
+      ) : null}
+      {adaptiveQuality ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="grid gap-2 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="mr-1 font-semibold text-foreground">Quality check</span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 font-medium text-foreground/88">
+                {formatAdaptiveQualityLabel(adaptiveQuality.policy)}
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                stability&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveRatio(adaptiveQuality.seed_stability_ratio)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                random&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {adaptiveQuality.adaptive_vs_random_wins ?? 0}/{adaptiveQuality.adaptive_vs_random_trials ?? 0}
+                </span>
+              </span>
+              {adaptiveQuality.local_exact_score_ratio != null ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  local exact&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveRatio(adaptiveQuality.local_exact_score_ratio)}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            <div className="min-w-0 text-xs leading-5 text-muted-foreground">
+              {(adaptiveQuality.reasons ?? []).slice(0, 2).map((reason) => (
+                <div key={reason} className="truncate">
+                  {reason}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}

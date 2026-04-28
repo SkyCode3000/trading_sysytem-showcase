@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type {
   InputSchemaItem,
+  OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerGridPreset,
   OptimizerRelativeRangeUnit,
@@ -75,6 +76,8 @@ export interface GridOptimizerBuilderPanelProps {
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
+  setAdaptiveQuality: Dispatch<SetStateAction<OptimizerAdaptiveQualityPolicy>>
   gpuModeStatus: { disabled: boolean; summary: string; details: string[] }
   topK: number
   setTopK: Dispatch<SetStateAction<number>>

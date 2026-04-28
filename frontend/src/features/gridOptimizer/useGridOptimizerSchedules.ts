@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   GridOptimizeRequest,
+  OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerRelativeRangeUnit,
   OptimizerSchedule,
@@ -26,6 +27,7 @@ export default function useGridOptimizerSchedules({
   selectedSymbols,
   selectedTimeframes,
   execMode,
+  adaptiveQuality,
   topK,
   sortBy,
   preparedOptimizerOverrides,
@@ -47,6 +49,7 @@ export default function useGridOptimizerSchedules({
   selectedSymbols: string[]
   selectedTimeframes: string[]
   execMode: OptimizerExecutionMode
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
   topK: number
   sortBy: string
   preparedOptimizerOverrides: {
@@ -153,7 +156,7 @@ export default function useGridOptimizerSchedules({
     const lookbackAmount = Math.max(1, Math.trunc(scheduleLookbackAmount))
     const script = await loadScript(selectedScript.id)
 
-    return {
+    const request: GridOptimizeRequest = {
       script_id: selectedScript.id,
       code: script.code,
       symbols: selectedSymbols,
@@ -165,7 +168,12 @@ export default function useGridOptimizerSchedules({
       top_k: topK,
       sort_by: sortBy,
     }
+    if (execMode === 'cpu_adaptive' && adaptiveQuality !== 'off') {
+      request.adaptive_quality = adaptiveQuality
+    }
+    return request
   }, [
+    adaptiveQuality,
     execMode,
     preparedOptimizerOverrides.enabled.length,
     preparedOptimizerOverrides.invalidReasons,

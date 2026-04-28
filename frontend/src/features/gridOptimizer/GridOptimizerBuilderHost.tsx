@@ -99,6 +99,8 @@ export default function GridOptimizerBuilderHost({
       execModes={controller.execModes}
       execMode={selection.execMode}
       setExecMode={selection.setExecMode}
+      adaptiveQuality={selection.adaptiveQuality}
+      setAdaptiveQuality={selection.setAdaptiveQuality}
       gpuModeStatus={controller.gpuModeStatus}
       topK={selection.topK}
       setTopK={selection.setTopK}

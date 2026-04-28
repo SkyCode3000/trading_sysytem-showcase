@@ -4,6 +4,9 @@ export interface ExtractInputsResponse {
 }
 
 export type OptimizerExecutionMode = 'cpu' | 'cpu_adaptive' | 'gpu_fast' | 'gpu_full_parity'
+export type OptimizerAdaptiveQualityPolicy = 'off' | 'auto' | 'verified'
+export type OptimizerAdaptiveConfidence = 'unknown' | 'low' | 'medium' | 'high'
+export type OptimizerAdaptiveRecommendation = 'accept' | 'increase_budget' | 'run_exact' | 'run_gpu_exact'
 
 export type OptimizerRelativeRangeUnit = 'hour' | 'day' | 'week' | 'month'
 
@@ -26,6 +29,7 @@ export interface GridOptimizeRequest {
   adaptive_max_evals?: number
   adaptive_scout_evals?: number
   adaptive_seed?: number
+  adaptive_quality?: OptimizerAdaptiveQualityPolicy
 }
 
 export type ParamRangeOverride =
@@ -55,8 +59,31 @@ export interface OptimizerAdaptiveDiagnostics {
   coverage_pct: number
   sort_by: string
   seed: number
+  quality?: OptimizerAdaptiveQualityDiagnostics | null
   metric_summaries: OptimizerAdaptiveMetricSummary[]
   top_parameters: OptimizerAdaptiveParameterInsight[]
+}
+
+export interface OptimizerAdaptiveQualityDiagnostics {
+  policy: OptimizerAdaptiveQualityPolicy
+  confidence: OptimizerAdaptiveConfidence
+  recommendation: OptimizerAdaptiveRecommendation
+  primary_score?: number | null
+  best_adaptive_score?: number | null
+  worst_adaptive_score?: number | null
+  seed_stability_ratio?: number | null
+  random_baseline_score?: number | null
+  adaptive_vs_random_wins?: number | null
+  adaptive_vs_random_trials?: number | null
+  local_exact_score?: number | null
+  local_exact_score_ratio?: number | null
+  local_exact_input_combinations?: number | null
+  budget_rounds?: Array<{
+    max_evals: number
+    scout_evals: number
+    best_score: number
+  }>
+  reasons: string[]
 }
 
 export interface OptimizerAdaptiveMetricSummary {

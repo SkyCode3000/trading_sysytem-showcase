@@ -65,6 +65,8 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     execModes,
     execMode,
     setExecMode,
+    adaptiveQuality,
+    setAdaptiveQuality,
     gpuModeStatus,
     topK,
     setTopK,
@@ -240,6 +242,8 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
             execModes={execModes}
             execMode={execMode}
             setExecMode={setExecMode}
+            adaptiveQuality={adaptiveQuality}
+            setAdaptiveQuality={setAdaptiveQuality}
             gpuModeStatus={gpuModeStatus}
             topK={topK}
             setTopK={setTopK}
