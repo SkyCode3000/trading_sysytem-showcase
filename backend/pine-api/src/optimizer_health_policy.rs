@@ -236,6 +236,21 @@ pub fn decide_policy_action(
     snapshot: &OptimizerHealthSnapshotRecord,
 ) -> (HealthPolicyAction, String) {
     let state = snapshot.monitor_state.as_str();
+    if let Some(regime_score) = snapshot.regime_score {
+        let stop_regime_score = (policy.min_regime_score * 0.85).clamp(0.0, 1.0);
+        if regime_score < stop_regime_score {
+            return (
+                HealthPolicyAction::StopBot,
+                format!(
+                    "regime mismatch: label={}, score={:.3} < stop gate {:.3}",
+                    snapshot.regime_label.as_deref().unwrap_or("unknown"),
+                    regime_score,
+                    stop_regime_score
+                ),
+            );
+        }
+    }
+
     if state == "disabled"
         || snapshot.health_score <= policy.stop_threshold
         || snapshot.degradation_penalty >= policy.max_degradation
@@ -257,11 +272,31 @@ pub fn decide_policy_action(
         && snapshot.health_score >= policy.start_threshold
         && snapshot.degradation_penalty < policy.max_degradation
     {
+        let Some(regime_score) = snapshot.regime_score else {
+            return (
+                HealthPolicyAction::Hold,
+                "health is start-ready, but regime fit is unavailable".to_string(),
+            );
+        };
+        if regime_score < policy.min_regime_score {
+            return (
+                HealthPolicyAction::Hold,
+                format!(
+                    "health is start-ready, but regime fit {} is {:.3} < {:.3}",
+                    snapshot.regime_label.as_deref().unwrap_or("unknown"),
+                    regime_score,
+                    policy.min_regime_score
+                ),
+            );
+        }
         return (
             HealthPolicyAction::StartBot,
             format!(
-                "health recovered: score={:.3}, degradation={:.3}; start threshold={:.3}",
-                snapshot.health_score, snapshot.degradation_penalty, policy.start_threshold
+                "health recovered: score={:.3}, degradation={:.3}, regime={:.3}; start threshold={:.3}",
+                snapshot.health_score,
+                snapshot.degradation_penalty,
+                regime_score,
+                policy.start_threshold
             ),
         );
     }
@@ -460,6 +495,7 @@ mod tests {
             pre_start_verification: true,
             min_verification_score_ratio: 0.90,
             min_verification_trades: 1,
+            min_regime_score: 0.55,
             last_action: None,
             last_action_at: None,
             last_error: None,
@@ -500,6 +536,9 @@ mod tests {
             performance_score: 0.8,
             stability_score: 0.8,
             execution_score: None,
+            regime_score: Some(0.70),
+            regime_label: Some("trend_up".to_string()),
+            regime_confidence: Some(0.75),
             best_result: None,
             health: json!({}),
             adaptive_diagnostics: None,
@@ -530,6 +569,33 @@ mod tests {
     fn policy_holds_watchlist() {
         let (action, _) = decide_policy_action(&policy(), &snapshot("watchlist", 0.62, 0.10));
         assert_eq!(action, HealthPolicyAction::Hold);
+    }
+
+    #[test]
+    fn policy_blocks_start_when_regime_is_unknown() {
+        let mut snapshot = snapshot("enabled", 0.80, 0.05);
+        snapshot.regime_score = None;
+        let (action, reason) = decide_policy_action(&policy(), &snapshot);
+        assert_eq!(action, HealthPolicyAction::Hold);
+        assert!(reason.contains("regime fit is unavailable"));
+    }
+
+    #[test]
+    fn policy_blocks_start_when_regime_score_is_low() {
+        let mut snapshot = snapshot("enabled", 0.80, 0.05);
+        snapshot.regime_score = Some(0.50);
+        let (action, reason) = decide_policy_action(&policy(), &snapshot);
+        assert_eq!(action, HealthPolicyAction::Hold);
+        assert!(reason.contains("regime fit"));
+    }
+
+    #[test]
+    fn policy_stops_when_regime_score_collapses() {
+        let mut snapshot = snapshot("enabled", 0.80, 0.05);
+        snapshot.regime_score = Some(0.30);
+        let (action, reason) = decide_policy_action(&policy(), &snapshot);
+        assert_eq!(action, HealthPolicyAction::StopBot);
+        assert!(reason.contains("regime mismatch"));
     }
 
     #[test]
@@ -679,6 +745,7 @@ mod tests {
                     pre_start_verification: true,
                     min_verification_score_ratio: 0.90,
                     min_verification_trades: 1,
+                    min_regime_score: 0.55,
                 },
             )
             .await
@@ -716,6 +783,9 @@ mod tests {
                 performance_score: 0.20,
                 stability_score: 0.20,
                 execution_score: Some(0.80),
+                regime_score: Some(0.70),
+                regime_label: Some("trend_up".to_string()),
+                regime_confidence: Some(0.70),
                 best_result: None,
                 health: json!({"reasons": ["disabled by test"]}),
                 adaptive_diagnostics: None,

@@ -86,6 +86,14 @@ const formatSortBy = (value: string) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ')
 
+const formatRegimeLabel = (value?: string | null) =>
+  value
+    ? value
+        .split('_')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ')
+    : 'Unknown'
+
 const formatDateTime = (value: number) =>
   new Intl.DateTimeFormat(undefined, {
     month: 'short',
@@ -281,8 +289,9 @@ function HealthSnapshotCard({
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+      <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
         <MetricPill label="Health" value={formatPct(snapshot.health_score)} strong />
+        <MetricPill label="Regime" value={formatPct(snapshot.regime_score)} />
         <MetricPill label="Degrade" value={formatPct(snapshot.degradation_penalty)} />
         <MetricPill label="Ratio" value={formatRatio(snapshot.stability_ratio)} />
       </div>
@@ -304,7 +313,9 @@ function HealthSnapshotCard({
       ) : null}
 
       <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
-        <span>{snapshot.execution_mode}</span>
+        <span className="truncate">
+          {formatRegimeLabel(snapshot.regime_label)} / {snapshot.execution_mode}
+        </span>
         <span>{formatDateTime(snapshot.created_at)}</span>
       </div>
     </button>
@@ -336,6 +347,7 @@ function AutomationPolicyCard({
   )
   const [botId, setBotId] = useState(policy?.bot_id ?? '')
   const [closePosition, setClosePosition] = useState(policy?.close_position_on_disable ?? false)
+  const [minRegimeScore, setMinRegimeScore] = useState(policy?.min_regime_score ?? 0.55)
 
   useEffect(() => {
     setEnabled(policy?.enabled ?? true)
@@ -346,12 +358,14 @@ function AutomationPolicyCard({
     )
     setBotId(policy?.bot_id ?? '')
     setClosePosition(policy?.close_position_on_disable ?? false)
+    setMinRegimeScore(policy?.min_regime_score ?? 0.55)
   }, [
     policy?.action_mode,
     policy?.bot_id,
     policy?.close_position_on_disable,
     policy?.enabled,
     policy?.id,
+    policy?.min_regime_score,
     policy?.updated_at,
   ])
 
@@ -372,6 +386,7 @@ function AutomationPolicyCard({
       close_position_on_disable: closePosition,
       min_verification_score_ratio: policy?.min_verification_score_ratio ?? 0.9,
       min_verification_trades: policy?.min_verification_trades ?? 1,
+      min_regime_score: minRegimeScore,
     })
   }
 
@@ -442,11 +457,27 @@ function AutomationPolicyCard({
           />
           Close position before auto-stop
         </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Regime gate
+          <input
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
+            value={minRegimeScore}
+            onChange={(event) => {
+              const value = Number(event.target.value)
+              setMinRegimeScore(Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.55)
+            }}
+            className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2 text-xs text-foreground"
+          />
+        </label>
         {mode === 'auto_control' ? (
           <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-2.5 py-2 text-xs leading-5 text-muted-foreground">
             Exact CPU pre-start verification is mandatory. Start requires score ratio at least{' '}
             {formatRatio(policy?.min_verification_score_ratio ?? 0.9)} and at least{' '}
-            {policy?.min_verification_trades ?? 1} trade.
+            {policy?.min_verification_trades ?? 1} trade. Regime fit must be at least{' '}
+            {formatPct(minRegimeScore)}.
           </div>
         ) : null}
       </div>

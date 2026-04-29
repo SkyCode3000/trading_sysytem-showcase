@@ -106,6 +106,7 @@ export type {
   OptimizerScheduleUpsertRequest,
   OptimizerStrategyHealthDiagnostics,
   OptimizerStrategyHealthState,
+  OptimizerStrategyRegimeDiagnostics,
   OptimizerStrategyHealthWindowDiagnostics,
   OptimizerStrategyHealthWindowId,
   OptimizerStrategyHealthWindowsDiagnostics,

@@ -119,6 +119,7 @@ pub async fn optimizer_health_policy_upsert(
                 body.min_verification_score_ratio.unwrap_or(0.90),
             ),
             min_verification_trades: body.min_verification_trades.unwrap_or(1).clamp(0, 100_000),
+            min_regime_score: clamp_score(body.min_regime_score.unwrap_or(0.55)),
         })
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
@@ -172,6 +173,9 @@ fn snapshot_summary(record: OptimizerHealthSnapshotRecord) -> OptimizerHealthSna
         performance_score: record.performance_score,
         stability_score: record.stability_score,
         execution_score: record.execution_score,
+        regime_score: record.regime_score,
+        regime_label: record.regime_label,
+        regime_confidence: record.regime_confidence,
         best_result,
         health,
         adaptive_diagnostics,
@@ -196,6 +200,7 @@ fn policy_summary(record: OptimizerHealthPolicyRecord) -> OptimizerHealthPolicyS
         pre_start_verification: record.pre_start_verification,
         min_verification_score_ratio: record.min_verification_score_ratio,
         min_verification_trades: record.min_verification_trades,
+        min_regime_score: record.min_regime_score,
         last_action: record.last_action,
         last_action_at: record.last_action_at.map(|value| value.timestamp_millis()),
         last_error: record.last_error,

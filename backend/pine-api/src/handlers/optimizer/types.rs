@@ -90,6 +90,7 @@ pub struct UpsertOptimizerHealthPolicyRequest {
     pub close_position_on_disable: bool,
     pub min_verification_score_ratio: Option<f64>,
     pub min_verification_trades: Option<i32>,
+    pub min_regime_score: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -107,6 +108,7 @@ pub struct OptimizerHealthPolicySummary {
     pub pre_start_verification: bool,
     pub min_verification_score_ratio: f64,
     pub min_verification_trades: i32,
+    pub min_regime_score: f64,
     pub last_action: Option<String>,
     pub last_action_at: Option<i64>,
     pub last_error: Option<String>,
@@ -160,6 +162,9 @@ pub struct OptimizerHealthSnapshotSummary {
     pub performance_score: f64,
     pub stability_score: f64,
     pub execution_score: Option<f64>,
+    pub regime_score: Option<f64>,
+    pub regime_label: Option<String>,
+    pub regime_confidence: Option<f64>,
     pub best_result: Option<GridResultApi>,
     pub health: Option<OptimizerStrategyHealthDiagnostics>,
     pub adaptive_diagnostics: Option<OptimizerAdaptiveDiagnostics>,

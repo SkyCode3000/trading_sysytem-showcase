@@ -37,6 +37,9 @@ pub struct OptimizerHealthSnapshotRecord {
     pub performance_score: f64,
     pub stability_score: f64,
     pub execution_score: Option<f64>,
+    pub regime_score: Option<f64>,
+    pub regime_label: Option<String>,
+    pub regime_confidence: Option<f64>,
     pub best_result: Option<Value>,
     pub health: Value,
     pub adaptive_diagnostics: Option<Value>,
@@ -75,6 +78,9 @@ pub struct NewOptimizerHealthSnapshot {
     pub performance_score: f64,
     pub stability_score: f64,
     pub execution_score: Option<f64>,
+    pub regime_score: Option<f64>,
+    pub regime_label: Option<String>,
+    pub regime_confidence: Option<f64>,
     pub best_result: Option<Value>,
     pub health: Value,
     pub adaptive_diagnostics: Option<Value>,
@@ -103,6 +109,7 @@ impl OptimizerHealthRepository {
                    state_changed, transition_reason, short_health, mid_health, long_health,
                    weighted_window_score, stability_ratio, degradation_penalty, fragility_penalty,
                    confidence_score, performance_score, stability_score, execution_score,
+                   regime_score, regime_label, regime_confidence,
                    best_result, health, adaptive_diagnostics, request_summary, created_at
             FROM optimizer_health_snapshots
             WHERE user_id = $1 AND scope_key = $2
@@ -131,6 +138,7 @@ impl OptimizerHealthRepository {
                     state_changed, transition_reason, short_health, mid_health, long_health,
                     weighted_window_score, stability_ratio, degradation_penalty, fragility_penalty,
                     confidence_score, performance_score, stability_score, execution_score,
+                    regime_score, regime_label, regime_confidence,
                     best_result, health, adaptive_diagnostics, request_summary
                 )
             VALUES
@@ -141,7 +149,8 @@ impl OptimizerHealthRepository {
                     $18, $19, $20, $21, $22,
                     $23, $24, $25, $26,
                     $27, $28, $29, $30,
-                    $31, $32, $33, $34
+                    $31, $32, $33,
+                    $34, $35, $36, $37
                 )
             RETURNING id, user_id, run_id, schedule_id, strategy_key, scope_key, script_id, name,
                       symbols, timeframes, execution_mode, sort_by, top_k,
@@ -149,6 +158,7 @@ impl OptimizerHealthRepository {
                       state_changed, transition_reason, short_health, mid_health, long_health,
                       weighted_window_score, stability_ratio, degradation_penalty, fragility_penalty,
                       confidence_score, performance_score, stability_score, execution_score,
+                      regime_score, regime_label, regime_confidence,
                       best_result, health, adaptive_diagnostics, request_summary, created_at
             "#,
         )
@@ -182,6 +192,9 @@ impl OptimizerHealthRepository {
         .bind(snapshot.performance_score)
         .bind(snapshot.stability_score)
         .bind(snapshot.execution_score)
+        .bind(snapshot.regime_score)
+        .bind(snapshot.regime_label)
+        .bind(snapshot.regime_confidence)
         .bind(snapshot.best_result)
         .bind(snapshot.health)
         .bind(snapshot.adaptive_diagnostics)
@@ -204,6 +217,7 @@ impl OptimizerHealthRepository {
                    state_changed, transition_reason, short_health, mid_health, long_health,
                    weighted_window_score, stability_ratio, degradation_penalty, fragility_penalty,
                    confidence_score, performance_score, stability_score, execution_score,
+                   regime_score, regime_label, regime_confidence,
                    best_result, health, adaptive_diagnostics, request_summary, created_at
             FROM optimizer_health_snapshots
             WHERE user_id = $1

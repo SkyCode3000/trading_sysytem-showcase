@@ -99,6 +99,9 @@ export interface OptimizerStrategyHealthDiagnostics {
   confidence_score: number
   execution_score?: number | null
   regime_score?: number | null
+  regime_label?: string | null
+  regime_confidence?: number | null
+  regime_features?: OptimizerStrategyRegimeDiagnostics | null
   fragility_penalty: number
   degradation_penalty: number
   best_score?: number | null
@@ -113,6 +116,10 @@ export interface OptimizerStrategyHealthWindowsDiagnostics {
   market_count: number
   weighted_score: number
   stability_ratio?: number | null
+  regime_score?: number | null
+  regime_label?: string | null
+  regime_confidence?: number | null
+  regime_features?: OptimizerStrategyRegimeDiagnostics | null
   degradation_penalty: number
   short?: OptimizerStrategyHealthWindowDiagnostics | null
   mid?: OptimizerStrategyHealthWindowDiagnostics | null
@@ -132,12 +139,28 @@ export interface OptimizerStrategyHealthWindowDiagnostics {
   stability_score: number
   confidence_score: number
   execution_score?: number | null
+  regime_score?: number | null
+  regime_label?: string | null
+  regime_confidence?: number | null
+  regime_features?: OptimizerStrategyRegimeDiagnostics | null
   best_score?: number | null
   score_p90?: number | null
   score_median?: number | null
   trade_p90?: number | null
   drawdown_p90?: number | null
   reasons?: string[]
+}
+
+export interface OptimizerStrategyRegimeDiagnostics {
+  label: string
+  score: number
+  confidence: number
+  trend_strength: number
+  directional_efficiency: number
+  choppiness: number
+  realized_volatility: number
+  volatility_expansion: number
+  range_stress: number
 }
 
 export interface OptimizerAdaptiveProfileDiagnostics {
@@ -285,6 +308,7 @@ export interface OptimizerHealthPolicyUpsertRequest {
   close_position_on_disable?: boolean
   min_verification_score_ratio?: number
   min_verification_trades?: number
+  min_regime_score?: number
 }
 
 export interface OptimizerHealthPolicySummary {
@@ -301,6 +325,7 @@ export interface OptimizerHealthPolicySummary {
   pre_start_verification: boolean
   min_verification_score_ratio: number
   min_verification_trades: number
+  min_regime_score: number
   last_action?: string | null
   last_action_at?: number | null
   last_error?: string | null
@@ -352,6 +377,9 @@ export interface OptimizerHealthSnapshotSummary {
   performance_score: number
   stability_score: number
   execution_score?: number | null
+  regime_score?: number | null
+  regime_label?: string | null
+  regime_confidence?: number | null
   best_result?: GridResult | null
   health?: OptimizerStrategyHealthDiagnostics | null
   adaptive_diagnostics?: OptimizerAdaptiveDiagnostics | null

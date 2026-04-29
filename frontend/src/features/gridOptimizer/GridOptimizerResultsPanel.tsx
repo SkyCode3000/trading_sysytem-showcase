@@ -332,6 +332,16 @@ export default function GridOptimizerResultsPanel({
                   </span>
                 </span>
               ) : null}
+              {adaptiveHealth.regime_score != null ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  regime&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {adaptiveHealth.regime_label
+                      ? `${formatAdaptiveQualityLabel(adaptiveHealth.regime_label)} ${formatAdaptiveScorePct(adaptiveHealth.regime_score)}`
+                      : formatAdaptiveScorePct(adaptiveHealth.regime_score)}
+                  </span>
+                </span>
+              ) : null}
               <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
                 fragility&nbsp;
                 <span className="font-medium text-foreground/88">
