@@ -1,12 +1,12 @@
 use super::*;
 
-pub(super) async fn enqueue_schedule_run(
+pub(crate) async fn enqueue_schedule_run(
     state: &AppState,
     user_id: Uuid,
     schedule_id: Uuid,
     name: &str,
     request: &GridOptimizeApiRequest,
-) -> Result<(), ApiError> {
+) -> Result<Uuid, ApiError> {
     let resolved_request =
         materialize_schedule_request(request, Utc::now()).map_err(ApiError::invalid_request)?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
@@ -64,7 +64,7 @@ pub(super) async fn enqueue_schedule_run(
         },
     ));
 
-    Ok(())
+    Ok(record.id)
 }
 
 pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
@@ -145,7 +145,7 @@ pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {
         )
         .await
         {
-            Ok(()) => {
+            Ok(_) => {
                 let _ = state
                     .optimizer_schedule_repo()
                     .mark_triggered(schedule.id, schedule.next_run_at, Utc::now(), next_run_at)

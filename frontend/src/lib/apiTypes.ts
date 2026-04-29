@@ -131,6 +131,9 @@ export type {
 } from './apiTypes/userTypes'
 export type {
   StrategyControlAction,
+  StrategyControlActionRequest,
+  StrategyControlActionResponse,
+  StrategyControlActionSummary,
   StrategyControlBotSummary,
   StrategyControlCompileSummary,
   StrategyControlDecision,

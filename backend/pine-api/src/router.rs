@@ -93,10 +93,15 @@ fn notification_routes() -> Router<AppState> {
 }
 
 fn control_routes() -> Router<AppState> {
-    Router::new().route(
-        "/v1/control/strategies/:script_id/status",
-        get(handlers::strategy_control_status),
-    )
+    Router::new()
+        .route(
+            "/v1/control/strategies/:script_id/status",
+            get(handlers::strategy_control_status),
+        )
+        .route(
+            "/v1/control/strategies/:script_id/actions",
+            post(handlers::strategy_control_action),
+        )
 }
 
 fn backtest_and_realtime_routes() -> Router<AppState> {

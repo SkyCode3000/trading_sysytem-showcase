@@ -31,6 +31,7 @@ export interface StrategyControlSnapshot {
   schedules: StrategyControlScheduleSummary[]
   policies: StrategyControlPolicySummary[]
   bots: StrategyControlBotSummary[]
+  actions: StrategyControlActionSummary[]
   decision: StrategyControlDecision
   updated_at: number
 }
@@ -143,4 +144,31 @@ export interface StrategyControlDecision {
   reason: string
   blockers: string[]
   warnings: string[]
+}
+
+export interface StrategyControlActionSummary {
+  id: string
+  action: string
+  requested_action: string
+  outcome: string
+  applied: boolean
+  reason: string
+  error?: string | null
+  decision_state: string
+  decision_action: string
+  bot_id?: string | null
+  optimizer_run_id?: string | null
+  schedule_id?: string | null
+  compile_job_id?: string | null
+  created_at: number
+}
+
+export interface StrategyControlActionRequest {
+  action?: StrategyControlAction | string
+  bot_id?: string | null
+}
+
+export interface StrategyControlActionResponse {
+  action: StrategyControlActionSummary
+  snapshot: StrategyControlSnapshot
 }

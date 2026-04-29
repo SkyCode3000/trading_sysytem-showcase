@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize)]
 pub struct StrategyControlSnapshot {
@@ -9,6 +9,7 @@ pub struct StrategyControlSnapshot {
     pub schedules: Vec<StrategyControlScheduleSummary>,
     pub policies: Vec<StrategyControlPolicySummary>,
     pub bots: Vec<StrategyControlBotSummary>,
+    pub actions: Vec<StrategyControlActionSummary>,
     pub decision: StrategyControlDecision,
     pub updated_at: i64,
 }
@@ -130,4 +131,34 @@ pub struct StrategyControlDecision {
     pub reason: String,
     pub blockers: Vec<String>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlActionSummary {
+    pub id: String,
+    pub action: String,
+    pub requested_action: String,
+    pub outcome: String,
+    pub applied: bool,
+    pub reason: String,
+    pub error: Option<String>,
+    pub decision_state: String,
+    pub decision_action: String,
+    pub bot_id: Option<String>,
+    pub optimizer_run_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub compile_job_id: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StrategyControlActionRequest {
+    pub action: Option<String>,
+    pub bot_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlActionResponse {
+    pub action: StrategyControlActionSummary,
+    pub snapshot: StrategyControlSnapshot,
 }

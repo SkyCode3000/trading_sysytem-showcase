@@ -69,8 +69,40 @@ const formatElapsed = (value?: number | null) => {
   return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
 }
 
+const formatActionTime = (value: number) =>
+  new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
 const statClassName =
   'min-w-[118px] rounded-lg border border-border/55 bg-[hsl(var(--surface)/0.38)] px-3 py-2'
+
+const actionLabel = (action?: string, fallback?: string) => {
+  switch (action) {
+    case 'compile':
+      return 'Compile'
+    case 'optimize':
+      return 'Run scan'
+    case 'rescan':
+      return 'Rescan'
+    case 'verify_exact':
+      return 'Verify exact'
+    case 'create_bot':
+      return 'Create bot'
+    case 'start_bot':
+      return 'Start bot'
+    case 'stop_bot':
+      return 'Stop bot'
+    default:
+      return fallback ?? 'Run action'
+  }
+}
+
+const canRunBackendAction = (snapshot: StrategyControlSnapshot | null, action?: string) => {
+  if (!snapshot || !action || action === 'wait' || action === 'monitor') return false
+  if (action === 'optimize') {
+    return snapshot.schedules.length > 0 || Boolean(snapshot.latest_optimizer_run)
+  }
+  return ['compile', 'rescan', 'verify_exact', 'create_bot', 'start_bot', 'stop_bot'].includes(action)
+}
 
 export default function StrategyControlCard({
   scriptId,
@@ -84,7 +116,9 @@ export default function StrategyControlCard({
 }: StrategyControlCardProps) {
   const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [isActionRunning, setIsActionRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!scriptId) {
@@ -117,17 +151,61 @@ export default function StrategyControlCard({
   }, [load, scriptId])
 
   const decision = snapshot?.decision
+
+  const runControlAction = useCallback(async () => {
+    const action = decision?.action
+    if (!scriptId || !action) return
+    if (!canRunBackendAction(snapshot, action)) {
+      if (action === 'compile') onOpenStudio?.()
+      else if (action === 'start_bot' || action === 'stop_bot' || action === 'create_bot') onOpenBots?.()
+      else onOpenLab?.()
+      return
+    }
+
+    setIsActionRunning(true)
+    setError(null)
+    setActionNotice(null)
+    try {
+      const response = await api.strategyControlAction(scriptId, { action })
+      setSnapshot(response.snapshot)
+      setActionNotice(response.action.reason)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to run control action')
+    } finally {
+      setIsActionRunning(false)
+    }
+  }, [decision?.action, onOpenBots, onOpenLab, onOpenStudio, scriptId, snapshot])
+
   const primaryAction = useMemo(() => {
     const action = decision?.action
     if (!action || action === 'wait' || action === 'monitor') return null
+    if (canRunBackendAction(snapshot, action)) {
+      return {
+        label: actionLabel(action, decision.label),
+        onClick: runControlAction,
+        variant: action === 'stop_bot' ? ('danger' as const) : ('primary' as const),
+      }
+    }
     if (action === 'compile') {
-      return { label: context === 'studio' ? 'Open Studio' : 'Studio', onClick: onOpenStudio }
+      return {
+        label: context === 'studio' ? 'Open Studio' : 'Studio',
+        onClick: onOpenStudio,
+        variant: 'secondary' as const,
+      }
     }
     if (action === 'start_bot' || action === 'stop_bot' || action === 'create_bot') {
-      return { label: context === 'bots' ? decision.label : 'Open Bots', onClick: onOpenBots }
+      return {
+        label: context === 'bots' ? decision.label : 'Open Bots',
+        onClick: onOpenBots,
+        variant: 'secondary' as const,
+      }
     }
-    return { label: context === 'lab' ? decision.label : 'Open Lab', onClick: onOpenLab }
-  }, [context, decision, onOpenBots, onOpenLab, onOpenStudio])
+    return {
+      label: context === 'lab' ? decision.label : 'Open Lab',
+      onClick: onOpenLab,
+      variant: 'secondary' as const,
+    }
+  }, [context, decision, onOpenBots, onOpenLab, onOpenStudio, runControlAction, snapshot])
 
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const title = snapshot?.script.name ?? scriptName ?? 'Strategy control'
@@ -136,6 +214,7 @@ export default function StrategyControlCard({
     ...(decision?.warnings ?? []),
     ...(snapshot?.latest_health?.reasons ?? []),
   ].slice(0, compact ? 2 : 3)
+  const recentActions = snapshot?.actions.slice(0, compact ? 1 : 3) ?? []
 
   if (!scriptId) {
     return (
@@ -182,16 +261,22 @@ export default function StrategyControlCard({
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-              {error ?? decision?.reason ?? 'Collecting compile, optimizer, health and bot state.'}
+              {error ?? actionNotice ?? decision?.reason ?? 'Collecting compile, optimizer, health and bot state.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {primaryAction?.onClick ? (
-            <Button variant="secondary" size="xs" onClick={primaryAction.onClick}>
+            <Button
+              variant={primaryAction.variant}
+              size="xs"
+              onClick={primaryAction.onClick}
+              disabled={isActionRunning || isLoading}
+            >
+              {isActionRunning ? <RefreshCw size={13} className="animate-spin" /> : null}
               {primaryAction.label}
-              <ArrowRight size={13} />
+              {!isActionRunning ? <ArrowRight size={13} /> : null}
             </Button>
           ) : null}
           <Button variant="ghost" size="xs" onClick={() => void load()} disabled={isLoading}>
@@ -293,6 +378,31 @@ export default function StrategyControlCard({
           {!compact && snapshot.latest_optimizer_run?.execution_time_ms ? (
             <div className="mt-2 text-[11px] text-muted-foreground">
               Last scan: {formatElapsed(snapshot.latest_optimizer_run.execution_time_ms)}
+            </div>
+          ) : null}
+
+          {recentActions.length > 0 ? (
+            <div className="mt-3 border-t border-border/45 pt-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                {recentActions.map((action) => (
+                  <span
+                    key={action.id}
+                    className={cn(
+                      'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1',
+                      action.applied
+                        ? toneClassName.good
+                        : action.outcome === 'failed'
+                          ? toneClassName.bad
+                          : toneClassName.warn,
+                    )}
+                    title={action.reason}
+                  >
+                    <span className="font-semibold">{actionLabel(action.action, action.action)}</span>
+                    <span>{action.outcome}</span>
+                    <span>{formatActionTime(action.created_at)}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           ) : null}
         </>

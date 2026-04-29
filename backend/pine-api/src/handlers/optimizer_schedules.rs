@@ -29,7 +29,7 @@ mod timing;
 mod types;
 mod validation;
 
-use enqueue::enqueue_schedule_run;
+pub(crate) use enqueue::enqueue_schedule_run;
 pub(crate) use enqueue::process_due_optimizer_schedules;
 use response::to_response;
 use timing::{compute_next_schedule_run_at, materialize_schedule_request};
