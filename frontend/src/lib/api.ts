@@ -2,6 +2,7 @@ import { preflightApiHealth } from './apiClient'
 import { accountApi } from './api/accountApi'
 import { aiApi } from './api/aiApi'
 import { botApi } from './api/botApi'
+import { controlApi } from './api/controlApi'
 import { marketApi } from './api/marketApi'
 import { notificationApi } from './api/notificationApi'
 import { optimizerApi } from './api/optimizerApi'
@@ -40,5 +41,6 @@ export const api = {
   ...optimizerApi,
 
   ...botApi,
+  ...controlApi,
   ...aiApi,
 }

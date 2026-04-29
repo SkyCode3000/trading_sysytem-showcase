@@ -33,6 +33,7 @@ import {
 
 type GridOptimizerSidebarHostProps = {
   historyPortal?: HTMLElement | null
+  controlSlot?: React.ReactNode
   activeTab: GridOptimizerSidebarTab
   contentView: GridOptimizerContentView
   activeScheduleRunById: Map<string, OptimizerRunSummary>
@@ -61,6 +62,7 @@ type GridOptimizerSidebarHostProps = {
 
 export default function GridOptimizerSidebarHost({
   historyPortal,
+  controlSlot,
   activeTab,
   contentView,
   activeScheduleRunById,
@@ -89,6 +91,7 @@ export default function GridOptimizerSidebarHost({
       historyPortal={historyPortal}
       activeTab={activeTab}
       onChangeTab={onChangeTab}
+      controlSlot={controlSlot}
     >
       {activeTab === 'runs' ? (
         <GridOptimizerHistoryPanel

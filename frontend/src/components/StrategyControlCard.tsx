@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  Code2,
+  Gauge,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react'
+import { api, type StrategyControlSnapshot } from '../lib/api'
+import { cn } from '../lib/cn'
+import Button from './ui/Button'
+
+type StrategyControlCardProps = {
+  scriptId?: string | null
+  scriptName?: string | null
+  context?: 'studio' | 'lab' | 'bots'
+  compact?: boolean
+  className?: string
+  onOpenStudio?: () => void
+  onOpenLab?: () => void
+  onOpenBots?: () => void
+}
+
+type Tone = 'good' | 'warn' | 'bad' | 'neutral' | 'running'
+
+const toneClassName: Record<Tone, string> = {
+  good: 'border-[hsl(var(--tv-green)/0.28)] bg-[hsl(var(--tv-green)/0.10)] text-[hsl(var(--tv-green))]',
+  warn: 'border-[hsl(var(--tv-amber)/0.32)] bg-[hsl(var(--tv-amber)/0.11)] text-[hsl(var(--tv-amber))]',
+  bad: 'border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.11)] text-destructive',
+  neutral: 'border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground',
+  running: 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--primary)/0.10)] text-[hsl(var(--primary)/0.94)]',
+}
+
+const stateTone = (state?: string): Tone => {
+  if (!state) return 'neutral'
+  if (state === 'ready' || state === 'running') return 'good'
+  if (state === 'stop_required' || state === 'blocked') return 'bad'
+  if (state === 'optimizing' || state === 'preparing') return 'running'
+  return 'warn'
+}
+
+const compileTone = (status?: string): Tone => {
+  if (status === 'completed') return 'good'
+  if (status === 'failed') return 'bad'
+  if (status === 'queued' || status === 'running' || status === 'pending') return 'running'
+  return 'warn'
+}
+
+const healthTone = (snapshot?: StrategyControlSnapshot | null): Tone => {
+  const health = snapshot?.latest_health
+  if (!health) return 'warn'
+  if (health.monitor_state === 'enabled') return 'good'
+  if (health.monitor_state === 'disabled') return 'bad'
+  return 'warn'
+}
+
+const formatPercent = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '-'
+
+const formatCount = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '-'
+
+const formatElapsed = (value?: number | null) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
+  if (value < 1000) return `${value} ms`
+  return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
+}
+
+const statClassName =
+  'min-w-[118px] rounded-lg border border-border/55 bg-[hsl(var(--surface)/0.38)] px-3 py-2'
+
+export default function StrategyControlCard({
+  scriptId,
+  scriptName,
+  context = 'studio',
+  compact = false,
+  className,
+  onOpenStudio,
+  onOpenLab,
+  onOpenBots,
+}: StrategyControlCardProps) {
+  const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!scriptId) {
+      setSnapshot(null)
+      setError(null)
+      return
+    }
+    setIsLoading(true)
+    setError(null)
+    try {
+      const next = await api.strategyControlStatus(scriptId)
+      setSnapshot(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load control snapshot')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [scriptId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (!scriptId) return
+    const timer = window.setInterval(() => {
+      void load()
+    }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [load, scriptId])
+
+  const decision = snapshot?.decision
+  const primaryAction = useMemo(() => {
+    const action = decision?.action
+    if (!action || action === 'wait' || action === 'monitor') return null
+    if (action === 'compile') {
+      return { label: context === 'studio' ? 'Open Studio' : 'Studio', onClick: onOpenStudio }
+    }
+    if (action === 'start_bot' || action === 'stop_bot' || action === 'create_bot') {
+      return { label: context === 'bots' ? decision.label : 'Open Bots', onClick: onOpenBots }
+    }
+    return { label: context === 'lab' ? decision.label : 'Open Lab', onClick: onOpenLab }
+  }, [context, decision, onOpenBots, onOpenLab, onOpenStudio])
+
+  const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
+  const title = snapshot?.script.name ?? scriptName ?? 'Strategy control'
+  const reasons = [
+    ...(decision?.blockers ?? []),
+    ...(decision?.warnings ?? []),
+    ...(snapshot?.latest_health?.reasons ?? []),
+  ].slice(0, compact ? 2 : 3)
+
+  if (!scriptId) {
+    return (
+      <section className={cn('shell-panel-soft rounded-lg px-4 py-3', className)}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.48)] text-muted-foreground">
+              <ShieldCheck size={16} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-foreground">Strategy control</div>
+              <div className="truncate text-xs text-muted-foreground">
+                Save or select a strategy to build a control snapshot.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className={cn('shell-panel-soft rounded-lg px-4 py-3', className)}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={cn(
+              'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
+              toneClassName[stateTone(decision?.state)],
+            )}
+          >
+            <ShieldCheck size={16} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
+              <span
+                className={cn(
+                  'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]',
+                  toneClassName[stateTone(decision?.state)],
+                )}
+              >
+                {decision?.label ?? (isLoading ? 'Loading' : 'No snapshot')}
+              </span>
+            </div>
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
+              {error ?? decision?.reason ?? 'Collecting compile, optimizer, health and bot state.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {primaryAction?.onClick ? (
+            <Button variant="secondary" size="xs" onClick={primaryAction.onClick}>
+              {primaryAction.label}
+              <ArrowRight size={13} />
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="xs" onClick={() => void load()} disabled={isLoading}>
+            <RefreshCw size={13} className={isLoading ? 'animate-spin' : undefined} />
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      {snapshot ? (
+        <>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <div className={statClassName}>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Code2 size={12} />
+                Compile
+              </div>
+              <div
+                className={cn(
+                  'mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                  toneClassName[compileTone(snapshot.compile.status)],
+                )}
+              >
+                {snapshot.compile.status}
+              </div>
+            </div>
+            <div className={statClassName}>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Gauge size={12} />
+                Health
+              </div>
+              <div
+                className={cn(
+                  'mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                  toneClassName[healthTone(snapshot)],
+                )}
+              >
+                {snapshot.latest_health
+                  ? `${formatPercent(snapshot.latest_health.health_score)} ${snapshot.latest_health.monitor_state}`
+                  : 'missing'}
+              </div>
+            </div>
+            <div className={statClassName}>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Activity size={12} />
+                Optimizer
+              </div>
+              <div className="mt-1 text-xs font-medium text-foreground">
+                {snapshot.latest_optimizer_run
+                  ? `${snapshot.latest_optimizer_run.status} / ${formatCount(snapshot.latest_optimizer_run.total_configs)}`
+                  : 'no run'}
+              </div>
+            </div>
+            <div className={statClassName}>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Bot size={12} />
+                Bots
+              </div>
+              <div className="mt-1 text-xs font-medium text-foreground">
+                {snapshot.bots.length} linked / {runningBots} running
+              </div>
+            </div>
+          </div>
+
+          {!compact && snapshot.latest_health ? (
+            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+              {[
+                ['Short', snapshot.latest_health.short_health],
+                ['Mid', snapshot.latest_health.mid_health],
+                ['Long', snapshot.latest_health.long_health],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-border/50 bg-[hsl(var(--surface)/0.28)] px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{label}</span>
+                    <span className="font-medium text-foreground">
+                      {typeof value === 'number' ? formatPercent(value) : '-'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {reasons.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {reasons.map((reason) => (
+                <span
+                  key={reason}
+                  className="inline-flex min-h-7 max-w-full items-center gap-1.5 truncate rounded-full border border-border/60 bg-[hsl(var(--surface)/0.32)] px-3 py-1 text-[11px] text-muted-foreground sm:max-w-[520px]"
+                  title={reason}
+                >
+                  <AlertTriangle size={12} className="shrink-0" />
+                  <span className="truncate">{reason}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {!compact && snapshot.latest_optimizer_run?.execution_time_ms ? (
+            <div className="mt-2 text-[11px] text-muted-foreground">
+              Last scan: {formatElapsed(snapshot.latest_optimizer_run.execution_time_ms)}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  )
+}

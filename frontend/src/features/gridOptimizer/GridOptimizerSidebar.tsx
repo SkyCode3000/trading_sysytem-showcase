@@ -8,6 +8,7 @@ interface GridOptimizerSidebarProps {
   historyPortal?: HTMLElement | null
   activeTab: GridOptimizerSidebarTab
   onChangeTab: (tab: GridOptimizerSidebarTab) => void
+  controlSlot?: React.ReactNode
   children: React.ReactNode
 }
 
@@ -15,6 +16,7 @@ export default function GridOptimizerSidebar({
   historyPortal,
   activeTab,
   onChangeTab,
+  controlSlot,
   children,
 }: GridOptimizerSidebarProps) {
   const isControlActive = activeTab === 'autopilot' || activeTab === 'health'
@@ -65,6 +67,7 @@ export default function GridOptimizerSidebar({
           Plans
         </Button>
       </div>
+      {controlSlot}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   )

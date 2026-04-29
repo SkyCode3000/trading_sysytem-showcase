@@ -212,7 +212,13 @@ function App() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <Suspense fallback={<WorkspaceFallback />}>
-            {activeTab === 'editor' && <EditorWorkspace onOpenLibrary={() => setActiveTab('library')} />}
+            {activeTab === 'editor' && (
+              <EditorWorkspace
+                onOpenLibrary={() => setActiveTab('library')}
+                onOpenOptimizer={() => setActiveTab('optimizer')}
+                onOpenBots={() => setActiveTab('bots')}
+              />
+            )}
             {activeTab === 'optimizer' && (
               <OptimizerWorkspace
                 onOpenStudio={() => setActiveTab('editor')}
@@ -228,7 +234,12 @@ function App() {
                 onOpenLibrary={() => setActiveTab('library')}
               />
             )}
-            {activeTab === 'bots' && <BotsWorkspace />}
+            {activeTab === 'bots' && (
+              <BotsWorkspace
+                onOpenStudio={() => setActiveTab('editor')}
+                onOpenOptimizer={() => setActiveTab('optimizer')}
+              />
+            )}
           </Suspense>
         </div>
         {auxPanel && (

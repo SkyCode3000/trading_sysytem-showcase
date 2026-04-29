@@ -66,6 +66,26 @@ impl OptimizerScheduleRepository {
         .await
     }
 
+    pub async fn list_for_script(
+        &self,
+        user_id: Uuid,
+        script_id: Uuid,
+    ) -> Result<Vec<OptimizerScheduleRecord>, sqlx::Error> {
+        sqlx::query_as::<_, OptimizerScheduleRecord>(
+            r#"
+            SELECT id, user_id, script_id, name, enabled, timezone, cadence, request,
+                   next_run_at, last_run_at, last_error, created_at, updated_at
+            FROM optimizer_schedules
+            WHERE user_id = $1 AND script_id = $2
+            ORDER BY updated_at DESC, created_at DESC
+            "#,
+        )
+        .bind(user_id)
+        .bind(script_id)
+        .fetch_all(&self.pool)
+        .await
+    }
+
     pub async fn create(
         &self,
         user_id: Uuid,

@@ -130,6 +130,20 @@ export type {
   ProfileResponse,
 } from './apiTypes/userTypes'
 export type {
+  StrategyControlAction,
+  StrategyControlBotSummary,
+  StrategyControlCompileSummary,
+  StrategyControlDecision,
+  StrategyControlHealthSummary,
+  StrategyControlOptimizerRunSummary,
+  StrategyControlPolicySummary,
+  StrategyControlRequestSummary,
+  StrategyControlScheduleSummary,
+  StrategyControlScriptSummary,
+  StrategyControlSnapshot,
+  StrategyControlState,
+} from './apiTypes/controlTypes'
+export type {
   BarPlot,
   BacktestResponse,
   BoxObject,

@@ -35,9 +35,7 @@ pub(in crate::handlers::script) fn build_status(
     }
 }
 
-pub(in crate::handlers::script) fn script_compile_status_or_default(
-    script: &ScriptWithCode,
-) -> ScriptCompileStatus {
+pub(crate) fn script_compile_status_or_default(script: &ScriptWithCode) -> ScriptCompileStatus {
     load_compile_status_from_disk(script.script.id, script.version).unwrap_or_else(|| {
         let now = Utc::now().timestamp_millis();
         ScriptCompileStatus {

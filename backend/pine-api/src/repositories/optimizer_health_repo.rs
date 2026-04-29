@@ -123,6 +123,33 @@ impl OptimizerHealthRepository {
         .await
     }
 
+    pub async fn latest_for_script(
+        &self,
+        user_id: Uuid,
+        script_id: Uuid,
+    ) -> Result<Option<OptimizerHealthSnapshotRecord>, sqlx::Error> {
+        sqlx::query_as::<_, OptimizerHealthSnapshotRecord>(
+            r#"
+            SELECT id, user_id, run_id, schedule_id, strategy_key, scope_key, script_id, name,
+                   symbols, timeframes, execution_mode, sort_by, top_k,
+                   health_score, raw_health_state, monitor_state, previous_monitor_state,
+                   state_changed, transition_reason, short_health, mid_health, long_health,
+                   weighted_window_score, stability_ratio, degradation_penalty, fragility_penalty,
+                   confidence_score, performance_score, stability_score, execution_score,
+                   regime_score, regime_label, regime_confidence,
+                   best_result, health, adaptive_diagnostics, request_summary, created_at
+            FROM optimizer_health_snapshots
+            WHERE user_id = $1 AND script_id = $2
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(script_id.to_string())
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     pub async fn insert(
         &self,
         snapshot: NewOptimizerHealthSnapshot,

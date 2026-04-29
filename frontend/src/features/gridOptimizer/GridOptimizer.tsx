@@ -17,6 +17,7 @@ import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
 import useGridOptimizerHealthMonitor from './useGridOptimizerHealthMonitor'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
+import StrategyControlCard from '../../components/StrategyControlCard'
 import { buildActiveScheduleRunById } from './runHelpers'
 import {
   buildGridOptimizerScopeSummaryRows,
@@ -237,6 +238,16 @@ export default function GridOptimizer({
     () => buildActiveScheduleRunById(controller.runHistory),
     [controller.runHistory],
   )
+  const controlSlot = (
+    <StrategyControlCard
+      scriptId={selection.selectedScript?.id ?? null}
+      scriptName={selection.selectedScript?.name ?? null}
+      context="lab"
+      compact
+      onOpenStudio={onOpenStudio}
+      onOpenBots={onCreateBot}
+    />
+  )
 
   const closeRunModal = useCallback(() => {
     clearPendingRequestDraft()
@@ -330,6 +341,7 @@ export default function GridOptimizer({
       healthPolicies={healthMonitor.policies}
       healthPolicyActions={healthMonitor.actions}
       healthBots={healthMonitor.bots}
+      controlSlot={controlSlot}
       isLoadingHealthSnapshots={healthMonitor.isLoading}
       isSavingHealthPolicy={healthMonitor.isSavingPolicy}
       healthError={healthMonitor.error}
