@@ -1,20 +1,20 @@
 import { client } from '../apiClient'
 import type {
-  StrategyAutopilotDryRunScanResponse,
-  StrategyAutopilotDryRunStatus,
   StrategyControlActionRequest,
   StrategyControlActionResponse,
+  StrategyControlObserverCheckResponse,
+  StrategyControlObserverStatus,
   StrategyControlSnapshot,
 } from '../apiTypes'
 
 export const controlApi = {
-  async autopilotDryRunStatus(): Promise<StrategyAutopilotDryRunStatus> {
-    const res = await client.get<StrategyAutopilotDryRunStatus>('/v1/control/autopilot/dry-run')
+  async controlObserverStatus(): Promise<StrategyControlObserverStatus> {
+    const res = await client.get<StrategyControlObserverStatus>('/v1/control/autopilot/dry-run')
     return res.data
   },
 
-  async autopilotDryRunScan(): Promise<StrategyAutopilotDryRunScanResponse> {
-    const res = await client.post<StrategyAutopilotDryRunScanResponse>(
+  async controlObserverCheck(): Promise<StrategyControlObserverCheckResponse> {
+    const res = await client.post<StrategyControlObserverCheckResponse>(
       '/v1/control/autopilot/dry-run/scan'
     )
     return res.data

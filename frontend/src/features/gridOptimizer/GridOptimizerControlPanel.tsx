@@ -32,7 +32,7 @@ import {
   summarizeAutopilotCandidates,
 } from './gridOptimizerAutopilotModel'
 
-interface GridOptimizerAutopilotPanelProps {
+interface GridOptimizerControlPanelProps {
   snapshots: OptimizerHealthSnapshotSummary[]
   schedules: OptimizerSchedule[]
   policies: OptimizerHealthPolicySummary[]
@@ -91,7 +91,7 @@ const verificationMeta: Record<AutopilotVerificationState, { label: string; clas
   },
 }
 
-export default function GridOptimizerAutopilotPanel({
+export default function GridOptimizerControlPanel({
   snapshots,
   schedules,
   policies,
@@ -105,7 +105,7 @@ export default function GridOptimizerAutopilotPanel({
   onOpenDiagnostics,
   onRunSchedule,
   onSelectRun,
-}: GridOptimizerAutopilotPanelProps) {
+}: GridOptimizerControlPanelProps) {
   const [riskMode, setRiskMode] = useState<AutopilotRiskMode>('balanced')
   const candidates = useMemo(
     () =>
@@ -128,7 +128,7 @@ export default function GridOptimizerAutopilotPanel({
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles size={16} className="text-muted-foreground" />
-            <PanelTitle className="truncate">Autopilot</PanelTitle>
+            <PanelTitle className="truncate">Control</PanelTitle>
           </div>
           <div className="flex items-center gap-2">
             {isLoading ? <span className="text-xs text-muted-foreground">Loading...</span> : null}
@@ -204,7 +204,7 @@ export default function GridOptimizerAutopilotPanel({
             </div>
             <div className="mt-3 text-sm font-semibold text-foreground">No candidates yet</div>
             <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
-              Run CPU Adaptive with health diagnostics, then Autopilot will rank launch candidates here.
+              Run CPU Adaptive with health diagnostics, then candidates will appear here.
             </div>
             <Button
               type="button"
@@ -221,7 +221,7 @@ export default function GridOptimizerAutopilotPanel({
       ) : (
         <div className="flex-1 min-h-0 space-y-2 overflow-auto px-4 pb-4">
           {candidates.map((candidate) => (
-            <AutopilotCandidateCard
+            <ControlCandidateCard
               key={candidate.snapshot.scope_key}
               candidate={candidate}
               onOpenNewSchedule={onOpenNewSchedule}
@@ -235,7 +235,7 @@ export default function GridOptimizerAutopilotPanel({
   )
 }
 
-function AutopilotCandidateCard({
+function ControlCandidateCard({
   candidate,
   onOpenNewSchedule,
   onRunSchedule,

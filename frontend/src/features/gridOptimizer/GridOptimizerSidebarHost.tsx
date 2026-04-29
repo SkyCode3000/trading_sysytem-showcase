@@ -9,7 +9,7 @@ import type {
   OptimizerSchedule,
 } from '../../lib/api'
 import Button from '../../components/ui/Button'
-import GridOptimizerAutopilotPanel from './GridOptimizerAutopilotPanel'
+import GridOptimizerControlPanel from './GridOptimizerControlPanel'
 import GridOptimizerHealthPanel from './GridOptimizerHealthPanel'
 import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
 import GridOptimizerSchedulesPanel from './GridOptimizerSchedulesPanel'
@@ -159,8 +159,8 @@ export default function GridOptimizerSidebarHost({
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
         />
-      ) : activeTab === 'autopilot' ? (
-        <GridOptimizerAutopilotPanel
+      ) : activeTab === 'control' ? (
+        <GridOptimizerControlPanel
           snapshots={healthSnapshots}
           schedules={schedules.schedules}
           policies={healthPolicies}
@@ -187,7 +187,7 @@ export default function GridOptimizerSidebarHost({
           error={healthError}
           onRefresh={onRefreshHealth}
           onSavePolicy={onSaveHealthPolicy}
-          onBackToAutopilot={() => onChangeTab('autopilot')}
+          onBackToControl={() => onChangeTab('control')}
           onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
           onSelectRun={(runId) => void onSelectRun(runId)}
         />

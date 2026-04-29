@@ -134,7 +134,7 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
             "watchlist",
             "verify_exact",
             "Verify exact",
-            "Health is usable for investigation, but not strong enough for autopilot confidence.",
+            "Health is usable for investigation, but not strong enough for automatic control.",
             Vec::new(),
             vec![format_score_warning("Health", health_score)],
         );

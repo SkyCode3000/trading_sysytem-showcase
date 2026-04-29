@@ -173,7 +173,7 @@ export interface StrategyControlActionResponse {
   snapshot: StrategyControlSnapshot
 }
 
-export interface StrategyAutopilotDryRunStatus {
+export interface StrategyControlObserverStatus {
   enabled: boolean
   interval_secs: number
   cooldown_minutes: number
@@ -181,7 +181,7 @@ export interface StrategyAutopilotDryRunStatus {
   recent_actions: StrategyControlActionSummary[]
 }
 
-export interface StrategyAutopilotDryRunScanResponse {
+export interface StrategyControlObserverCheckResponse {
   scanned: number
   recorded: number
   skipped: number
@@ -189,3 +189,6 @@ export interface StrategyAutopilotDryRunScanResponse {
   actions: StrategyControlActionSummary[]
   errors: string[]
 }
+
+export type StrategyAutopilotDryRunStatus = StrategyControlObserverStatus
+export type StrategyAutopilotDryRunScanResponse = StrategyControlObserverCheckResponse

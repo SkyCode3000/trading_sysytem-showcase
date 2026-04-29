@@ -19,7 +19,7 @@ export default function GridOptimizerSidebar({
   controlSlot,
   children,
 }: GridOptimizerSidebarProps) {
-  const isControlActive = activeTab === 'autopilot' || activeTab === 'health'
+  const isControlActive = activeTab === 'control' || activeTab === 'health'
 
   const body = (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
@@ -42,7 +42,7 @@ export default function GridOptimizerSidebar({
           type="button"
           variant={isControlActive ? 'secondary' : 'ghost'}
           size="sm"
-          onClick={() => onChangeTab('autopilot')}
+          onClick={() => onChangeTab('control')}
           className={cn(
             'rounded-full',
             isControlActive &&

@@ -33,7 +33,7 @@ interface GridOptimizerHealthPanelProps {
   error: string | null
   onRefresh: () => void
   onSavePolicy: (request: OptimizerHealthPolicyUpsertRequest) => Promise<OptimizerHealthPolicySummary | null>
-  onBackToAutopilot?: () => void
+  onBackToControl?: () => void
   onRunSchedule: (schedule: OptimizerSchedule) => void
   onSelectRun: (runId: string) => void
 }
@@ -115,7 +115,7 @@ export default function GridOptimizerHealthPanel({
   error,
   onRefresh,
   onSavePolicy,
-  onBackToAutopilot,
+  onBackToControl,
   onRunSchedule,
   onSelectRun,
 }: GridOptimizerHealthPanelProps) {
@@ -147,20 +147,20 @@ export default function GridOptimizerHealthPanel({
       <PanelHeader className="border-b border-border/55 bg-transparent px-0 pb-3 pt-0">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            {onBackToAutopilot ? (
+            {onBackToControl ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
                 className="min-h-8 rounded-[10px] px-2.5"
-                onClick={onBackToAutopilot}
+                onClick={onBackToControl}
               >
                 <ArrowLeft size={13} />
                 Control
               </Button>
             ) : null}
             <HeartPulse size={16} className="text-muted-foreground" />
-            <PanelTitle>{onBackToAutopilot ? 'Diagnostics' : 'Health Monitor'}</PanelTitle>
+            <PanelTitle>{onBackToControl ? 'Diagnostics' : 'Health Monitor'}</PanelTitle>
           </div>
           <div className="flex items-center gap-2">
             {isLoading ? <span className="text-xs text-muted-foreground">Loading...</span> : null}

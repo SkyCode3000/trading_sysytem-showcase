@@ -38,7 +38,7 @@ pub(super) fn start_autopilot_dry_run_loop(state: AppState) {
             }
             if let Err(error) = crate::handlers::process_autopilot_dry_run_once(&state, None).await
             {
-                warn!("Autopilot dry-run supervisor failed: {:?}", error);
+                warn!("Control observer supervisor failed: {:?}", error);
             }
         }
     });

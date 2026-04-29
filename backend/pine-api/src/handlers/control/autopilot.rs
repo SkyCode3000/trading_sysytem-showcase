@@ -163,7 +163,11 @@ async fn process_candidate(
         requested_action: "autopilot_dry_run".to_string(),
         outcome: "dry_run".to_string(),
         applied: false,
-        reason: format!("Autopilot dry-run would run {}: {}", action, context.decision.reason),
+        reason: format!(
+            "Control observer suggested {}: {}",
+            action.trim_start_matches("would_"),
+            context.decision.reason
+        ),
         error: None,
         decision_state: context.decision.state.clone(),
         decision_action: context.decision.action.clone(),

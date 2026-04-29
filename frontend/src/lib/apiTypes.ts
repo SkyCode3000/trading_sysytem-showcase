@@ -136,6 +136,8 @@ export type {
   StrategyControlActionSummary,
   StrategyAutopilotDryRunScanResponse,
   StrategyAutopilotDryRunStatus,
+  StrategyControlObserverCheckResponse,
+  StrategyControlObserverStatus,
   StrategyControlBotSummary,
   StrategyControlCompileSummary,
   StrategyControlDecision,

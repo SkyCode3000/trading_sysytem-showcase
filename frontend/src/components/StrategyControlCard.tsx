@@ -77,23 +77,36 @@ const statClassName =
 
 const actionLabel = (action?: string, fallback?: string) => {
   switch (action) {
+    case 'would_compile':
     case 'compile':
       return 'Compile'
+    case 'would_optimize':
     case 'optimize':
       return 'Run scan'
+    case 'would_rescan':
     case 'rescan':
       return 'Rescan'
+    case 'would_verify_exact':
     case 'verify_exact':
       return 'Verify exact'
+    case 'would_create_bot':
     case 'create_bot':
       return 'Create bot'
+    case 'would_start_bot':
     case 'start_bot':
       return 'Start bot'
+    case 'would_stop_bot':
     case 'stop_bot':
       return 'Stop bot'
     default:
       return fallback ?? 'Run action'
   }
+}
+
+const actionOutcomeLabel = (outcome: string, applied: boolean) => {
+  if (outcome === 'dry_run') return 'suggested'
+  if (applied) return 'applied'
+  return outcome
 }
 
 const canRunBackendAction = (snapshot: StrategyControlSnapshot | null, action?: string) => {
@@ -208,7 +221,7 @@ export default function StrategyControlCard({
   }, [context, decision, onOpenBots, onOpenLab, onOpenStudio, runControlAction, snapshot])
 
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
-  const title = snapshot?.script.name ?? scriptName ?? 'Strategy control'
+  const title = snapshot?.script.name ?? scriptName ?? 'Strategy status'
   const reasons = [
     ...(decision?.blockers ?? []),
     ...(decision?.warnings ?? []),
@@ -225,9 +238,9 @@ export default function StrategyControlCard({
               <ShieldCheck size={16} />
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-foreground">Strategy control</div>
+              <div className="text-sm font-semibold text-foreground">Strategy status</div>
               <div className="truncate text-xs text-muted-foreground">
-                Save or select a strategy to build a control snapshot.
+                Select a saved strategy.
               </div>
             </div>
           </div>
@@ -261,7 +274,7 @@ export default function StrategyControlCard({
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-              {error ?? actionNotice ?? decision?.reason ?? 'Collecting compile, optimizer, health and bot state.'}
+              {error ?? actionNotice ?? decision?.reason ?? 'Checking strategy state.'}
             </p>
           </div>
         </div>
@@ -398,7 +411,7 @@ export default function StrategyControlCard({
                     title={action.reason}
                   >
                     <span className="font-semibold">{actionLabel(action.action, action.action)}</span>
-                    <span>{action.outcome}</span>
+                    <span>{actionOutcomeLabel(action.outcome, action.applied)}</span>
                     <span>{formatActionTime(action.created_at)}</span>
                   </span>
                 ))}
