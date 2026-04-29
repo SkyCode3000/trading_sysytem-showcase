@@ -67,6 +67,9 @@ const formatAdaptiveQualityLabel = (value: string) =>
 const formatAdaptiveRatio = (value?: number | null) =>
   typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '--'
 
+const formatAdaptiveScorePct = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value) ? `${(value * 100).toFixed(0)}%` : '--'
+
 export default function GridOptimizerResultsPanel({
   resultsPortal,
   results,
@@ -156,6 +159,7 @@ export default function GridOptimizerResultsPanel({
   const adaptiveMetricSummaries = adaptiveDiagnostics?.metric_summaries?.slice(0, 6) ?? []
   const adaptiveQuality = adaptiveDiagnostics?.quality ?? null
   const adaptiveProfile = adaptiveDiagnostics?.profile ?? null
+  const adaptiveHealth = adaptiveDiagnostics?.health ?? null
   const generatedProfile = adaptiveProfile?.generated ?? null
   const adaptiveScanItems = adaptiveDiagnostics
     ? [
@@ -191,6 +195,14 @@ export default function GridOptimizerResultsPanel({
               {
                 label: 'Profile',
                 value: adaptiveProfile.used ? 'Used' : generatedProfile ? 'Generated' : 'Skipped',
+              },
+            ]
+          : []),
+        ...(adaptiveHealth
+          ? [
+              {
+                label: 'Health',
+                value: `${formatAdaptiveScorePct(adaptiveHealth.score)} ${formatAdaptiveQualityLabel(adaptiveHealth.state)}`,
               },
             ]
           : []),
@@ -276,6 +288,69 @@ export default function GridOptimizerResultsPanel({
                 <span className="font-medium text-foreground/88">{item.value}</span>
               </span>
             ))}
+          </div>
+        </div>
+      ) : null}
+      {adaptiveHealth ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="grid gap-2 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="mr-1 font-semibold text-foreground">Strategy health</span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 font-medium text-foreground/88">
+                {formatAdaptiveScorePct(adaptiveHealth.score)}
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                state&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveQualityLabel(adaptiveHealth.state)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                perf&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveScorePct(adaptiveHealth.performance_score)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                stability&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveScorePct(adaptiveHealth.stability_score)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                confidence&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveScorePct(adaptiveHealth.confidence_score)}
+                </span>
+              </span>
+              {adaptiveHealth.execution_score != null ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  execution&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveScorePct(adaptiveHealth.execution_score)}
+                  </span>
+                </span>
+              ) : null}
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                fragility&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveScorePct(adaptiveHealth.fragility_penalty)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                degradation&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatAdaptiveScorePct(adaptiveHealth.degradation_penalty)}
+                </span>
+              </span>
+            </div>
+            <div className="min-w-0 text-xs leading-5 text-muted-foreground">
+              {(adaptiveHealth.reasons ?? []).slice(0, 2).map((reason) => (
+                <div key={reason} className="truncate">
+                  {reason}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}

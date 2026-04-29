@@ -7,6 +7,7 @@ export type OptimizerExecutionMode = 'cpu' | 'cpu_adaptive' | 'gpu_fast' | 'gpu_
 export type OptimizerAdaptiveQualityPolicy = 'off' | 'auto' | 'verified'
 export type OptimizerAdaptiveConfidence = 'unknown' | 'low' | 'medium' | 'high'
 export type OptimizerAdaptiveRecommendation = 'accept' | 'increase_budget' | 'run_exact' | 'run_gpu_exact'
+export type OptimizerStrategyHealthState = 'enabled' | 'reduced' | 'watchlist' | 'disabled'
 
 export type OptimizerRelativeRangeUnit = 'hour' | 'day' | 'week' | 'month'
 
@@ -62,6 +63,7 @@ export interface OptimizerAdaptiveDiagnostics {
   seed: number
   quality?: OptimizerAdaptiveQualityDiagnostics | null
   profile?: OptimizerAdaptiveProfileDiagnostics | null
+  health?: OptimizerStrategyHealthDiagnostics | null
   metric_summaries: OptimizerAdaptiveMetricSummary[]
   top_parameters: OptimizerAdaptiveParameterInsight[]
 }
@@ -86,6 +88,22 @@ export interface OptimizerAdaptiveQualityDiagnostics {
     best_score: number
   }>
   reasons: string[]
+}
+
+export interface OptimizerStrategyHealthDiagnostics {
+  score: number
+  state: OptimizerStrategyHealthState
+  performance_score: number
+  stability_score: number
+  confidence_score: number
+  execution_score?: number | null
+  regime_score?: number | null
+  fragility_penalty: number
+  degradation_penalty: number
+  best_score?: number | null
+  score_p90?: number | null
+  score_median?: number | null
+  reasons?: string[]
 }
 
 export interface OptimizerAdaptiveProfileDiagnostics {

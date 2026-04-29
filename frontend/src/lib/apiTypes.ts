@@ -97,6 +97,8 @@ export type {
   OptimizerScheduleCadence,
   OptimizerScheduleListResponse,
   OptimizerScheduleUpsertRequest,
+  OptimizerStrategyHealthDiagnostics,
+  OptimizerStrategyHealthState,
   ParamRangeOverride,
 } from './apiTypes/optimizerTypes'
 
