@@ -19,6 +19,8 @@ mod logging;
 mod metrics;
 mod notification_service;
 mod notification_types;
+mod optimizer_health;
+mod optimizer_health_policy;
 mod optimizer_queue;
 mod paper_trade;
 mod passwords;
