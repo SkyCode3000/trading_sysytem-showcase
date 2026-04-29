@@ -411,6 +411,38 @@ fn optimizer_score_ratio(score: f64, reference_score: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{AppConfig, DatabaseConfig};
+    use crate::db::Database;
+    use crate::repositories::bot_repo::BotRepository;
+    use crate::repositories::optimizer_health_policy_repo::OptimizerHealthPolicyRepository;
+    use crate::repositories::optimizer_health_repo::{
+        NewOptimizerHealthSnapshot, OptimizerHealthRepository,
+    };
+    use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
+    use crate::repositories::script_repo::{ScriptRepository, ScriptSaveRequest};
+    use crate::repositories::user_repo::UserRepository;
+    use crate::state::AppStateInitOptions;
+
+    async fn connect_test_database() -> Option<Database> {
+        let config = DatabaseConfig::from_env();
+        match Database::connect(&config).await {
+            Ok(db) => Some(db),
+            Err(error) => {
+                eprintln!("Skipping health policy DB test: {error}");
+                None
+            }
+        }
+    }
+
+    async fn create_test_user(database: &Database, label: &str) -> Uuid {
+        let repo = UserRepository::new(database.pool().clone());
+        let suffix = Uuid::new_v4();
+        let email = format!("health-policy-{label}-{suffix}@example.test");
+        repo.create_user(&email, "test-password-hash", Some("Health Policy Test"))
+            .await
+            .expect("test user should be created")
+            .id
+    }
 
     fn policy() -> OptimizerHealthPolicyRecord {
         OptimizerHealthPolicyRecord {
@@ -547,5 +579,169 @@ mod tests {
         assert_eq!(optimizer_score_ratio(-1.0, -2.0), 1.0);
         assert_eq!(optimizer_score_ratio(-3.0, -2.0), 0.0);
         assert_eq!(optimizer_score_ratio(0.0, 0.0), 1.0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn policy_auto_control_stops_linked_bot_on_disabled_snapshot() {
+        let Some(database) = connect_test_database().await else {
+            return;
+        };
+
+        let mut config = AppConfig::default();
+        config.database = DatabaseConfig::from_env();
+        config.cache.cleanup_interval_secs = 0;
+        config.cache.exchange_info_ttl_secs = 0;
+        config.cache.ohlcv_ttl_secs = 0;
+        config.cache.ticks_ttl_secs = 0;
+        config.partition.maintenance_interval_secs = 0;
+        let state = crate::state::AppState::new_with_options(
+            &config,
+            AppStateInitOptions {
+                start_optimizer_scheduler: false,
+                ..AppStateInitOptions::collector_service()
+            },
+        )
+        .await
+        .expect("app state should initialize for health policy test");
+
+        let user_id = create_test_user(&database, "stop").await;
+        let script_id = Uuid::new_v4();
+        let script_repo = ScriptRepository::new(state.db().pool().clone());
+        script_repo
+            .save(ScriptSaveRequest {
+                id: script_id,
+                owner_id: user_id,
+                name: "health policy stop test".to_string(),
+                kind: "strategy".to_string(),
+                is_public: false,
+                code: "strategy('health policy stop test')".to_string(),
+                inputs_schema: json!([]),
+            })
+            .await
+            .expect("script should save");
+
+        let request_json = json!({
+            "script_id": script_id.to_string(),
+            "code": "strategy('health policy stop test')",
+            "symbols": ["HPSTOP"],
+            "timeframes": ["1h"],
+            "top_k": 1,
+            "sort_by": "return",
+            "execution_mode": "cpu_adaptive",
+            "adaptive_quality": "auto"
+        });
+        let schedule_repo = OptimizerScheduleRepository::new(state.db().pool().clone());
+        let schedule = schedule_repo
+            .create(
+                user_id,
+                script_id,
+                "health policy stop schedule",
+                true,
+                "UTC",
+                &json!({"type": "interval", "every_minutes": 60}),
+                &request_json,
+                None,
+            )
+            .await
+            .expect("schedule should save");
+
+        let bot_repo = BotRepository::new(state.db().pool().clone());
+        let bot = bot_repo
+            .create(
+                user_id,
+                Some(script_id),
+                "HPSTOP",
+                "1h",
+                "strategy",
+                json!({}),
+            )
+            .await
+            .expect("bot should save");
+        bot_repo
+            .update_status(bot.id, user_id, "running")
+            .await
+            .expect("bot should become running");
+
+        let policy_repo = OptimizerHealthPolicyRepository::new(state.db().pool().clone());
+        let policy = policy_repo
+            .upsert(
+                crate::repositories::optimizer_health_policy_repo::UpsertOptimizerHealthPolicy {
+                    user_id,
+                    schedule_id: schedule.id,
+                    bot_id: Some(bot.id),
+                    enabled: true,
+                    action_mode: "auto_control".to_string(),
+                    start_threshold: 0.76,
+                    stop_threshold: 0.45,
+                    max_degradation: 0.25,
+                    cooldown_minutes: 0,
+                    close_position_on_disable: false,
+                    pre_start_verification: true,
+                    min_verification_score_ratio: 0.90,
+                    min_verification_trades: 1,
+                },
+            )
+            .await
+            .expect("policy should save");
+
+        let health_repo = OptimizerHealthRepository::new(state.db().pool().clone());
+        let snapshot = health_repo
+            .insert(NewOptimizerHealthSnapshot {
+                user_id,
+                run_id: None,
+                schedule_id: Some(schedule.id),
+                strategy_key: format!("script:{script_id}"),
+                scope_key: "scope:health-policy-stop".to_string(),
+                script_id: Some(script_id.to_string()),
+                name: Some("health policy stop snapshot".to_string()),
+                symbols: vec!["HPSTOP".to_string()],
+                timeframes: vec!["1h".to_string()],
+                execution_mode: "cpu_adaptive".to_string(),
+                sort_by: "return".to_string(),
+                top_k: 1,
+                health_score: 0.20,
+                raw_health_state: "disabled".to_string(),
+                monitor_state: "disabled".to_string(),
+                previous_monitor_state: Some("enabled".to_string()),
+                state_changed: true,
+                transition_reason: Some("test disabled snapshot".to_string()),
+                short_health: Some(0.20),
+                mid_health: Some(0.25),
+                long_health: Some(0.30),
+                weighted_window_score: Some(0.25),
+                stability_ratio: Some(0.50),
+                degradation_penalty: 0.35,
+                fragility_penalty: 0.10,
+                confidence_score: 0.80,
+                performance_score: 0.20,
+                stability_score: 0.20,
+                execution_score: Some(0.80),
+                best_result: None,
+                health: json!({"reasons": ["disabled by test"]}),
+                adaptive_diagnostics: None,
+                request_summary: json!({}),
+            })
+            .await
+            .expect("snapshot should save");
+
+        let action = apply_optimizer_health_policy(&state, &snapshot, None)
+            .await
+            .expect("policy should apply");
+
+        assert_eq!(action, Some(HealthPolicyAction::StopBot));
+        let stopped_bot = bot_repo
+            .get(bot.id)
+            .await
+            .expect("bot should load")
+            .expect("bot should exist");
+        assert_eq!(stopped_bot.status, "stopped");
+        let actions = policy_repo
+            .list_recent_actions_for_policy(user_id, policy.id, 1)
+            .await
+            .expect("actions should load");
+        let recorded = actions.first().expect("action should be recorded");
+        assert_eq!(recorded.action, "stop_bot");
+        assert!(recorded.applied);
+        assert_eq!(recorded.bot_id, Some(bot.id));
     }
 }
