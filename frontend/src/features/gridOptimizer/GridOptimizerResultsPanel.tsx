@@ -155,6 +155,8 @@ export default function GridOptimizerResultsPanel({
   const adaptiveTopParameters = adaptiveDiagnostics?.top_parameters?.slice(0, 5) ?? []
   const adaptiveMetricSummaries = adaptiveDiagnostics?.metric_summaries?.slice(0, 6) ?? []
   const adaptiveQuality = adaptiveDiagnostics?.quality ?? null
+  const adaptiveProfile = adaptiveDiagnostics?.profile ?? null
+  const generatedProfile = adaptiveProfile?.generated ?? null
   const adaptiveScanItems = adaptiveDiagnostics
     ? [
         {
@@ -184,6 +186,14 @@ export default function GridOptimizerResultsPanel({
           label: 'Seed',
           value: String(adaptiveDiagnostics.seed),
         },
+        ...(adaptiveProfile
+          ? [
+              {
+                label: 'Profile',
+                value: adaptiveProfile.used ? 'Used' : generatedProfile ? 'Generated' : 'Skipped',
+              },
+            ]
+          : []),
         ...(adaptiveQuality
           ? [
               {
@@ -300,6 +310,48 @@ export default function GridOptimizerResultsPanel({
             </div>
             <div className="min-w-0 text-xs leading-5 text-muted-foreground">
               {(adaptiveQuality.reasons ?? []).slice(0, 2).map((reason) => (
+                <div key={reason} className="truncate">
+                  {reason}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {adaptiveProfile ? (
+        <div className="border-b border-border/55 px-4 py-2.5">
+          <div className="grid gap-2 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="mr-1 font-semibold text-foreground">Strategy profile</span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 font-medium text-foreground/88">
+                {adaptiveProfile.used ? 'Used' : generatedProfile ? 'Generated' : adaptiveProfile.compatible ? 'Ready' : 'Not matched'}
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                matched&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatOptimizerResultCount(adaptiveProfile.matched_parameters)}
+                </span>
+              </span>
+              <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                warmed&nbsp;
+                <span className="font-medium text-foreground/88">
+                  {formatOptimizerResultCount(
+                    adaptiveProfile.warmed_scout_input_combinations +
+                      adaptiveProfile.warmed_focused_input_combinations,
+                  )}
+                </span>
+              </span>
+              {generatedProfile ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  hint&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveQualityLabel(generatedProfile.confidence_hint)}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            <div className="min-w-0 text-xs leading-5 text-muted-foreground">
+              {(adaptiveProfile.reasons ?? []).slice(0, 2).map((reason) => (
                 <div key={reason} className="truncate">
                   {reason}
                 </div>

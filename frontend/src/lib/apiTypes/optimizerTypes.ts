@@ -30,6 +30,7 @@ export interface GridOptimizeRequest {
   adaptive_scout_evals?: number
   adaptive_seed?: number
   adaptive_quality?: OptimizerAdaptiveQualityPolicy
+  adaptive_profile?: OptimizerAdaptiveProfile | null
 }
 
 export type ParamRangeOverride =
@@ -60,6 +61,7 @@ export interface OptimizerAdaptiveDiagnostics {
   sort_by: string
   seed: number
   quality?: OptimizerAdaptiveQualityDiagnostics | null
+  profile?: OptimizerAdaptiveProfileDiagnostics | null
   metric_summaries: OptimizerAdaptiveMetricSummary[]
   top_parameters: OptimizerAdaptiveParameterInsight[]
 }
@@ -84,6 +86,43 @@ export interface OptimizerAdaptiveQualityDiagnostics {
     best_score: number
   }>
   reasons: string[]
+}
+
+export interface OptimizerAdaptiveProfileDiagnostics {
+  used: boolean
+  compatible: boolean
+  matched_parameters: number
+  warmed_scout_input_combinations: number
+  warmed_focused_input_combinations: number
+  generated?: OptimizerAdaptiveProfile | null
+  reasons?: string[]
+}
+
+export interface OptimizerAdaptiveProfile {
+  version: number
+  sort_by: string
+  grid_signature: string
+  input_schema_signature: string
+  total_input_combinations: number
+  source_evaluations: number
+  best_score: number
+  score_p90: number
+  confidence_hint: OptimizerAdaptiveConfidence
+  top_regions: OptimizerAdaptiveProfileRegion[]
+  parameters: OptimizerAdaptiveProfileParameter[]
+}
+
+export interface OptimizerAdaptiveProfileRegion {
+  inputs: unknown
+  score: number
+}
+
+export interface OptimizerAdaptiveProfileParameter {
+  id: string
+  title: string
+  param_type: string
+  influence_score: number
+  preferred_values: unknown[]
 }
 
 export interface OptimizerAdaptiveMetricSummary {
