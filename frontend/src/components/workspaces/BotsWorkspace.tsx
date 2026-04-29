@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import BotBuilderPanel, { type BotBuilderSeed } from '../BotBuilderPanel'
 import BotDetailsRail from '../BotDetailsRail'
 import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
+import Button from '../ui/Button'
 import { useBotDraftStore } from '../../store/botDraftStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
@@ -101,10 +103,21 @@ export default function BotsWorkspace() {
         ) : (
           <>
             <div className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
-              <div className="border-b border-border/70 px-5 py-4">
-                <h2 className="text-2xl font-semibold text-foreground">
-                  {selectedBotId ? 'Bot monitoring' : 'Bots'}
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="text-2xl font-semibold text-foreground">
+                    {selectedBotId ? 'Bot monitoring' : 'Choose a bot'}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {selectedBotId
+                      ? 'Chart, position state and intervention controls.'
+                      : 'Select a bot from the list or create a paper/live draft.'}
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={openFreshBuilder}>
+                  <Plus size={14} />
+                  New bot
+                </Button>
               </div>
 
               <BotMarketDataController />

@@ -17,6 +17,7 @@ import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
 import LoadingOverlay from './app/LoadingOverlay'
 import WorkspaceFallback from './app/WorkspaceFallback'
+import WorkspaceGuide from './app/WorkspaceGuide'
 import { buildRunLoadingUi } from './app/runLoadingUi'
 
 const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
@@ -188,6 +189,7 @@ function App() {
           setSettingsOpen(true)
         }}
       />
+      <WorkspaceGuide activeTab={activeTab} onNavigate={setActiveTab} />
       {globalError && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
@@ -269,7 +271,7 @@ function App() {
               style={{ width: auxPanelWidth }}
               className="flex flex-shrink-0 flex-col border-l border-border/40 bg-[hsl(var(--surface)/0.97)] backdrop-blur-xl"
             >
-              <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI…</div>}>
+              <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI...</div>}>
                 {auxPanel === 'ai' ? (
                   <AiChatPanel
                     settingsRevision={settingsKey}
