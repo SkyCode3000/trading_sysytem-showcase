@@ -8,6 +8,7 @@ export type OptimizerAdaptiveQualityPolicy = 'off' | 'auto' | 'verified'
 export type OptimizerAdaptiveConfidence = 'unknown' | 'low' | 'medium' | 'high'
 export type OptimizerAdaptiveRecommendation = 'accept' | 'increase_budget' | 'run_exact' | 'run_gpu_exact'
 export type OptimizerStrategyHealthState = 'enabled' | 'reduced' | 'watchlist' | 'disabled'
+export type OptimizerStrategyHealthWindowId = 'short' | 'mid' | 'long'
 
 export type OptimizerRelativeRangeUnit = 'hour' | 'day' | 'week' | 'month'
 
@@ -103,6 +104,39 @@ export interface OptimizerStrategyHealthDiagnostics {
   best_score?: number | null
   score_p90?: number | null
   score_median?: number | null
+  windows?: OptimizerStrategyHealthWindowsDiagnostics | null
+  reasons?: string[]
+}
+
+export interface OptimizerStrategyHealthWindowsDiagnostics {
+  candidate_count: number
+  market_count: number
+  weighted_score: number
+  stability_ratio?: number | null
+  degradation_penalty: number
+  short?: OptimizerStrategyHealthWindowDiagnostics | null
+  mid?: OptimizerStrategyHealthWindowDiagnostics | null
+  long?: OptimizerStrategyHealthWindowDiagnostics | null
+  reasons?: string[]
+}
+
+export interface OptimizerStrategyHealthWindowDiagnostics {
+  id: OptimizerStrategyHealthWindowId
+  label: string
+  candidates: number
+  markets: number
+  min_bars: number
+  max_bars: number
+  health_score: number
+  performance_score: number
+  stability_score: number
+  confidence_score: number
+  execution_score?: number | null
+  best_score?: number | null
+  score_p90?: number | null
+  score_median?: number | null
+  trade_p90?: number | null
+  drawdown_p90?: number | null
   reasons?: string[]
 }
 

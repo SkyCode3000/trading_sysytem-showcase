@@ -160,6 +160,7 @@ export default function GridOptimizerResultsPanel({
   const adaptiveQuality = adaptiveDiagnostics?.quality ?? null
   const adaptiveProfile = adaptiveDiagnostics?.profile ?? null
   const adaptiveHealth = adaptiveDiagnostics?.health ?? null
+  const adaptiveHealthWindows = adaptiveHealth?.windows ?? null
   const generatedProfile = adaptiveProfile?.generated ?? null
   const adaptiveScanItems = adaptiveDiagnostics
     ? [
@@ -343,6 +344,38 @@ export default function GridOptimizerResultsPanel({
                   {formatAdaptiveScorePct(adaptiveHealth.degradation_penalty)}
                 </span>
               </span>
+              {adaptiveHealthWindows?.short ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  short&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveScorePct(adaptiveHealthWindows.short.health_score)}
+                  </span>
+                </span>
+              ) : null}
+              {adaptiveHealthWindows?.mid ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  mid&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveScorePct(adaptiveHealthWindows.mid.health_score)}
+                  </span>
+                </span>
+              ) : null}
+              {adaptiveHealthWindows?.long ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  long&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveScorePct(adaptiveHealthWindows.long.health_score)}
+                  </span>
+                </span>
+              ) : null}
+              {adaptiveHealthWindows?.stability_ratio != null ? (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 text-muted-foreground">
+                  ratio&nbsp;
+                  <span className="font-medium text-foreground/88">
+                    {formatAdaptiveRatio(adaptiveHealthWindows.stability_ratio)}
+                  </span>
+                </span>
+              ) : null}
             </div>
             <div className="min-w-0 text-xs leading-5 text-muted-foreground">
               {(adaptiveHealth.reasons ?? []).slice(0, 2).map((reason) => (

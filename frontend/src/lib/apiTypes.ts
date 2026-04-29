@@ -99,6 +99,9 @@ export type {
   OptimizerScheduleUpsertRequest,
   OptimizerStrategyHealthDiagnostics,
   OptimizerStrategyHealthState,
+  OptimizerStrategyHealthWindowDiagnostics,
+  OptimizerStrategyHealthWindowId,
+  OptimizerStrategyHealthWindowsDiagnostics,
   ParamRangeOverride,
 } from './apiTypes/optimizerTypes'
 
