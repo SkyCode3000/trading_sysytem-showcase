@@ -17,6 +17,9 @@ pub struct OptimizerHealthPolicyRecord {
     pub max_degradation: f64,
     pub cooldown_minutes: i32,
     pub close_position_on_disable: bool,
+    pub pre_start_verification: bool,
+    pub min_verification_score_ratio: f64,
+    pub min_verification_trades: i32,
     pub last_action: Option<String>,
     pub last_action_at: Option<DateTime<Utc>>,
     pub last_error: Option<String>,
@@ -36,6 +39,9 @@ pub struct UpsertOptimizerHealthPolicy {
     pub max_degradation: f64,
     pub cooldown_minutes: i32,
     pub close_position_on_disable: bool,
+    pub pre_start_verification: bool,
+    pub min_verification_score_ratio: f64,
+    pub min_verification_trades: i32,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -85,7 +91,8 @@ impl OptimizerHealthPolicyRepository {
             r#"
             SELECT id, user_id, schedule_id, bot_id, enabled, action_mode,
                    start_threshold, stop_threshold, max_degradation, cooldown_minutes,
-                   close_position_on_disable, last_action, last_action_at, last_error,
+                   close_position_on_disable, pre_start_verification, min_verification_score_ratio,
+                   min_verification_trades, last_action, last_action_at, last_error,
                    created_at, updated_at
             FROM optimizer_health_policies
             WHERE user_id = $1
@@ -106,7 +113,8 @@ impl OptimizerHealthPolicyRepository {
             r#"
             SELECT id, user_id, schedule_id, bot_id, enabled, action_mode,
                    start_threshold, stop_threshold, max_degradation, cooldown_minutes,
-                   close_position_on_disable, last_action, last_action_at, last_error,
+                   close_position_on_disable, pre_start_verification, min_verification_score_ratio,
+                   min_verification_trades, last_action, last_action_at, last_error,
                    created_at, updated_at
             FROM optimizer_health_policies
             WHERE user_id = $1 AND schedule_id = $2
@@ -127,7 +135,8 @@ impl OptimizerHealthPolicyRepository {
             r#"
             SELECT id, user_id, schedule_id, bot_id, enabled, action_mode,
                    start_threshold, stop_threshold, max_degradation, cooldown_minutes,
-                   close_position_on_disable, last_action, last_action_at, last_error,
+                   close_position_on_disable, pre_start_verification, min_verification_score_ratio,
+                   min_verification_trades, last_action, last_action_at, last_error,
                    created_at, updated_at
             FROM optimizer_health_policies
             WHERE user_id = $1 AND id = $2
@@ -150,9 +159,10 @@ impl OptimizerHealthPolicyRepository {
             INSERT INTO optimizer_health_policies (
                 id, user_id, schedule_id, bot_id, enabled, action_mode,
                 start_threshold, stop_threshold, max_degradation, cooldown_minutes,
-                close_position_on_disable, created_at, updated_at
+                close_position_on_disable, pre_start_verification, min_verification_score_ratio,
+                min_verification_trades, created_at, updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
             ON CONFLICT (user_id, schedule_id)
             DO UPDATE SET
                 bot_id = EXCLUDED.bot_id,
@@ -163,11 +173,15 @@ impl OptimizerHealthPolicyRepository {
                 max_degradation = EXCLUDED.max_degradation,
                 cooldown_minutes = EXCLUDED.cooldown_minutes,
                 close_position_on_disable = EXCLUDED.close_position_on_disable,
+                pre_start_verification = EXCLUDED.pre_start_verification,
+                min_verification_score_ratio = EXCLUDED.min_verification_score_ratio,
+                min_verification_trades = EXCLUDED.min_verification_trades,
                 last_error = NULL,
                 updated_at = EXCLUDED.updated_at
             RETURNING id, user_id, schedule_id, bot_id, enabled, action_mode,
                       start_threshold, stop_threshold, max_degradation, cooldown_minutes,
-                      close_position_on_disable, last_action, last_action_at, last_error,
+                      close_position_on_disable, pre_start_verification, min_verification_score_ratio,
+                      min_verification_trades, last_action, last_action_at, last_error,
                       created_at, updated_at
             "#,
         )
@@ -182,6 +196,9 @@ impl OptimizerHealthPolicyRepository {
         .bind(policy.max_degradation)
         .bind(policy.cooldown_minutes)
         .bind(policy.close_position_on_disable)
+        .bind(policy.pre_start_verification)
+        .bind(policy.min_verification_score_ratio)
+        .bind(policy.min_verification_trades)
         .bind(now)
         .fetch_one(&self.pool)
         .await

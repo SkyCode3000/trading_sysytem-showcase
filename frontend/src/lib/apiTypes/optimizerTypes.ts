@@ -283,6 +283,8 @@ export interface OptimizerHealthPolicyUpsertRequest {
   max_degradation?: number
   cooldown_minutes?: number
   close_position_on_disable?: boolean
+  min_verification_score_ratio?: number
+  min_verification_trades?: number
 }
 
 export interface OptimizerHealthPolicySummary {
@@ -296,6 +298,9 @@ export interface OptimizerHealthPolicySummary {
   max_degradation: number
   cooldown_minutes: number
   close_position_on_disable: boolean
+  pre_start_verification: boolean
+  min_verification_score_ratio: number
+  min_verification_trades: number
   last_action?: string | null
   last_action_at?: number | null
   last_error?: string | null

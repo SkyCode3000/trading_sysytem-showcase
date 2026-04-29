@@ -108,12 +108,17 @@ pub async fn optimizer_health_policy_upsert(
             schedule_id: schedule.id,
             bot_id,
             enabled: body.enabled,
+            pre_start_verification: action_mode == "auto_control",
             action_mode,
             start_threshold,
             stop_threshold,
             max_degradation: clamp_score(body.max_degradation.unwrap_or(0.25)),
             cooldown_minutes: body.cooldown_minutes.unwrap_or(60).clamp(0, 24 * 60),
             close_position_on_disable: body.close_position_on_disable,
+            min_verification_score_ratio: clamp_score(
+                body.min_verification_score_ratio.unwrap_or(0.90),
+            ),
+            min_verification_trades: body.min_verification_trades.unwrap_or(1).clamp(0, 100_000),
         })
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
@@ -188,6 +193,9 @@ fn policy_summary(record: OptimizerHealthPolicyRecord) -> OptimizerHealthPolicyS
         max_degradation: record.max_degradation,
         cooldown_minutes: record.cooldown_minutes,
         close_position_on_disable: record.close_position_on_disable,
+        pre_start_verification: record.pre_start_verification,
+        min_verification_score_ratio: record.min_verification_score_ratio,
+        min_verification_trades: record.min_verification_trades,
         last_action: record.last_action,
         last_action_at: record.last_action_at.map(|value| value.timestamp_millis()),
         last_error: record.last_error,

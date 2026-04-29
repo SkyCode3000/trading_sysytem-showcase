@@ -370,6 +370,8 @@ function AutomationPolicyCard({
       max_degradation: policy?.max_degradation ?? 0.25,
       cooldown_minutes: policy?.cooldown_minutes ?? 60,
       close_position_on_disable: closePosition,
+      min_verification_score_ratio: policy?.min_verification_score_ratio ?? 0.9,
+      min_verification_trades: policy?.min_verification_trades ?? 1,
     })
   }
 
@@ -440,6 +442,13 @@ function AutomationPolicyCard({
           />
           Close position before auto-stop
         </label>
+        {mode === 'auto_control' ? (
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-2.5 py-2 text-xs leading-5 text-muted-foreground">
+            Exact CPU pre-start verification is mandatory. Start requires score ratio at least{' '}
+            {formatRatio(policy?.min_verification_score_ratio ?? 0.9)} and at least{' '}
+            {policy?.min_verification_trades ?? 1} trade.
+          </div>
+        ) : null}
       </div>
 
       {mode === 'auto_control' && !canAutoControl ? (

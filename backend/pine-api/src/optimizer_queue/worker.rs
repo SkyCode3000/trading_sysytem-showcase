@@ -313,8 +313,12 @@ impl OptimizerQueue {
                             .await
                             {
                                 Ok(Some(snapshot)) => {
-                                    if let Err(err) =
-                                        apply_optimizer_health_policy(&state, &snapshot).await
+                                    if let Err(err) = apply_optimizer_health_policy(
+                                        &state,
+                                        &snapshot,
+                                        Some(&job.request),
+                                    )
+                                    .await
                                     {
                                         warn!(
                                             "Failed to apply optimizer health policy for run {}: {}",

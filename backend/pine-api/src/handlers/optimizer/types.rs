@@ -88,6 +88,8 @@ pub struct UpsertOptimizerHealthPolicyRequest {
     pub cooldown_minutes: Option<i32>,
     #[serde(default)]
     pub close_position_on_disable: bool,
+    pub min_verification_score_ratio: Option<f64>,
+    pub min_verification_trades: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -102,6 +104,9 @@ pub struct OptimizerHealthPolicySummary {
     pub max_degradation: f64,
     pub cooldown_minutes: i32,
     pub close_position_on_disable: bool,
+    pub pre_start_verification: bool,
+    pub min_verification_score_ratio: f64,
+    pub min_verification_trades: i32,
     pub last_action: Option<String>,
     pub last_action_at: Option<i64>,
     pub last_error: Option<String>,

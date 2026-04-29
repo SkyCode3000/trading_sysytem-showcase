@@ -5,6 +5,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::events::{AppEvent, AppEventPayload};
+use crate::handlers::{
+    run_grid_optimize, GridOptimizeApiRequest, GridResultApi, OptimizerAdaptiveQualityPolicy,
+    ParamRangeOverride,
+};
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::optimizer_health_policy_repo::{
     NewOptimizerHealthPolicyAction, OptimizerHealthPolicyRecord, OptimizerHealthPolicyRepository,
@@ -32,6 +36,7 @@ impl HealthPolicyAction {
 pub async fn apply_optimizer_health_policy(
     state: &AppState,
     snapshot: &OptimizerHealthSnapshotRecord,
+    source_request: Option<&GridOptimizeApiRequest>,
 ) -> anyhow::Result<Option<HealthPolicyAction>> {
     let Some(schedule_id) = snapshot.schedule_id else {
         return Ok(None);
@@ -70,6 +75,60 @@ pub async fn apply_optimizer_health_policy(
         return Ok(Some(HealthPolicyAction::Hold));
     }
 
+    let mut action_name = if policy.action_mode == "auto_control" {
+        action.as_str().to_string()
+    } else {
+        format!("would_{}", action.as_str())
+    };
+    let mut reason = reason;
+
+    if policy.action_mode == "auto_control"
+        && action == HealthPolicyAction::StartBot
+        && policy.pre_start_verification
+    {
+        match run_pre_start_verification(state, &policy, snapshot, source_request).await {
+            Ok(verification) if verification.passed => {
+                reason = format!("{reason}; {}", verification.reason);
+            }
+            Ok(verification) => {
+                action_name = "verification_failed".to_string();
+                reason = verification.reason;
+                repo.record_action(NewOptimizerHealthPolicyAction {
+                    policy_id: policy.id,
+                    snapshot_id: Some(snapshot.id),
+                    user_id: snapshot.user_id,
+                    schedule_id: snapshot.schedule_id,
+                    bot_id: policy.bot_id,
+                    action_mode: policy.action_mode.clone(),
+                    action: action_name,
+                    applied: false,
+                    reason,
+                    error: None,
+                })
+                .await?;
+                return Ok(Some(HealthPolicyAction::Hold));
+            }
+            Err(err) => {
+                action_name = "verification_error".to_string();
+                reason = "pre-start exact verification failed before bot start".to_string();
+                repo.record_action(NewOptimizerHealthPolicyAction {
+                    policy_id: policy.id,
+                    snapshot_id: Some(snapshot.id),
+                    user_id: snapshot.user_id,
+                    schedule_id: snapshot.schedule_id,
+                    bot_id: policy.bot_id,
+                    action_mode: policy.action_mode.clone(),
+                    action: action_name,
+                    applied: false,
+                    reason,
+                    error: Some(err.to_string()),
+                })
+                .await?;
+                return Ok(Some(HealthPolicyAction::Hold));
+            }
+        }
+    }
+
     if policy.action_mode == "auto_control" {
         match execute_bot_action(state, &policy, action).await {
             Ok(value) => applied = value,
@@ -77,11 +136,6 @@ pub async fn apply_optimizer_health_policy(
         }
     }
 
-    let action_name = if policy.action_mode == "auto_control" {
-        action.as_str().to_string()
-    } else {
-        format!("would_{}", action.as_str())
-    };
     repo.record_action(NewOptimizerHealthPolicyAction {
         policy_id: policy.id,
         snapshot_id: Some(snapshot.id),
@@ -97,6 +151,84 @@ pub async fn apply_optimizer_health_policy(
     .await?;
 
     Ok(Some(action))
+}
+
+#[derive(Debug, Clone)]
+struct PreStartVerification {
+    passed: bool,
+    reason: String,
+}
+
+async fn run_pre_start_verification(
+    state: &AppState,
+    policy: &OptimizerHealthPolicyRecord,
+    snapshot: &OptimizerHealthSnapshotRecord,
+    source_request: Option<&GridOptimizeApiRequest>,
+) -> anyhow::Result<PreStartVerification> {
+    let source_request =
+        source_request.ok_or_else(|| anyhow::anyhow!("source optimizer request is unavailable"))?;
+    let best_result = snapshot
+        .best_result
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("snapshot best result is unavailable"))?;
+    let best_result: GridResultApi = serde_json::from_value(best_result.clone())?;
+    let verification_request = build_pre_start_verification_request(source_request, &best_result);
+    let response = run_grid_optimize(state, &verification_request)
+        .await
+        .map_err(|(status, error)| anyhow::anyhow!("{}: {}", status.as_u16(), error.0.message))?;
+    let verified_best = response
+        .results
+        .first()
+        .ok_or_else(|| anyhow::anyhow!("exact verification returned no result"))?;
+    let adaptive_score = optimizer_score(&best_result, &source_request.sort_by);
+    let verified_score = optimizer_score(verified_best, &source_request.sort_by);
+    let score_ratio = optimizer_score_ratio(verified_score, adaptive_score);
+    let trades_ok = verified_best.num_trades as i32 >= policy.min_verification_trades;
+    let score_ok = score_ratio >= policy.min_verification_score_ratio;
+    let passed = trades_ok && score_ok;
+    let reason = if passed {
+        format!(
+            "pre-start exact verification passed: score ratio {:.3}, trades {}",
+            score_ratio, verified_best.num_trades
+        )
+    } else {
+        format!(
+            "pre-start exact verification blocked start: score ratio {:.3} < {:.3} or trades {} < {}",
+            score_ratio,
+            policy.min_verification_score_ratio,
+            verified_best.num_trades,
+            policy.min_verification_trades
+        )
+    };
+    Ok(PreStartVerification { passed, reason })
+}
+
+fn build_pre_start_verification_request(
+    source_request: &GridOptimizeApiRequest,
+    best_result: &GridResultApi,
+) -> GridOptimizeApiRequest {
+    let mut request = source_request.clone();
+    request.execution_mode = "cpu".to_string();
+    request.adaptive_quality = OptimizerAdaptiveQualityPolicy::Off;
+    request.adaptive_profile = None;
+    request.adaptive_max_evals = None;
+    request.adaptive_scout_evals = None;
+    request.adaptive_seed = None;
+    request.top_k = 1;
+
+    let mut param_overrides = request.param_overrides.clone();
+    if let Some(inputs) = best_result.inputs.as_object() {
+        for (key, value) in inputs {
+            param_overrides.insert(
+                key.clone(),
+                ParamRangeOverride::Select {
+                    options: vec![value.clone()],
+                },
+            );
+        }
+    }
+    request.param_overrides = param_overrides;
+    request
 }
 
 pub fn decide_policy_action(
@@ -253,6 +385,29 @@ fn emit_bot_update(state: &AppState, user_id: Uuid, bot_id: Uuid, status: &str) 
     ));
 }
 
+fn optimizer_score(result: &GridResultApi, sort_by: &str) -> f64 {
+    match sort_by {
+        "sharpe" => result.sharpe_ratio,
+        "profit_factor" => result.profit_factor,
+        "win_rate" => result.win_rate,
+        "min_drawdown" => -result.max_drawdown_pct,
+        _ => result.total_return_pct,
+    }
+}
+
+fn optimizer_score_ratio(score: f64, reference_score: f64) -> f64 {
+    if !score.is_finite() || !reference_score.is_finite() {
+        return 0.0;
+    }
+    if reference_score.abs() < f64::EPSILON {
+        return if score >= reference_score { 1.0 } else { 0.0 };
+    }
+    if reference_score <= 0.0 {
+        return if score >= reference_score { 1.0 } else { 0.0 };
+    }
+    (score / reference_score).clamp(0.0, 2.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,6 +425,9 @@ mod tests {
             max_degradation: 0.25,
             cooldown_minutes: 60,
             close_position_on_disable: false,
+            pre_start_verification: true,
+            min_verification_score_ratio: 0.90,
+            min_verification_trades: 1,
             last_action: None,
             last_action_at: None,
             last_error: None,
@@ -340,5 +498,54 @@ mod tests {
     fn policy_holds_watchlist() {
         let (action, _) = decide_policy_action(&policy(), &snapshot("watchlist", 0.62, 0.10));
         assert_eq!(action, HealthPolicyAction::Hold);
+    }
+
+    #[test]
+    fn verification_request_narrows_grid_to_best_inputs_and_cpu_exact() {
+        let source_request: GridOptimizeApiRequest = serde_json::from_value(json!({
+            "code": "strategy('verify')\nfast = input.int(1, 'Fast', minval = 1, maxval = 3)",
+            "symbols": ["BTCUSDT"],
+            "timeframes": ["1h"],
+            "param_overrides": {
+                "input_0": { "min": 1.0, "max": 3.0, "step": 1.0 }
+            },
+            "top_k": 12,
+            "sort_by": "return",
+            "execution_mode": "cpu_adaptive",
+            "adaptive_quality": "auto"
+        }))
+        .expect("request should deserialize");
+        let best = GridResultApi {
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "1h".to_string(),
+            inputs: json!({"input_0": 2.0}),
+            net_profit: 10.0,
+            total_return_pct: 10.0,
+            num_trades: 4,
+            win_rate: 50.0,
+            max_drawdown_pct: 3.0,
+            sharpe_ratio: 1.2,
+            profit_factor: 1.5,
+        };
+
+        let request = build_pre_start_verification_request(&source_request, &best);
+
+        assert_eq!(request.execution_mode, "cpu");
+        assert_eq!(request.top_k, 1);
+        assert_eq!(
+            request.adaptive_quality,
+            OptimizerAdaptiveQualityPolicy::Off
+        );
+        match request.param_overrides.get("input_0") {
+            Some(ParamRangeOverride::Select { options }) => assert_eq!(options, &vec![json!(2.0)]),
+            _ => panic!("best input should become a single-option exact override"),
+        }
+    }
+
+    #[test]
+    fn verification_score_ratio_handles_non_positive_references() {
+        assert_eq!(optimizer_score_ratio(-1.0, -2.0), 1.0);
+        assert_eq!(optimizer_score_ratio(-3.0, -2.0), 0.0);
+        assert_eq!(optimizer_score_ratio(0.0, 0.0), 1.0);
     }
 }
