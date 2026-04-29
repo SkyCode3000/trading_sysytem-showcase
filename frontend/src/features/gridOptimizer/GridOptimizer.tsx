@@ -174,11 +174,11 @@ export default function GridOptimizer({
 
   useEffect(() => {
     if (execModeTouched) return
-    const preferredMode = controller.gpuModeStatus.disabled ? 'cpu' : 'gpu_fast'
+    const preferredMode = 'cpu_adaptive'
     if (execMode !== preferredMode) {
       setExecModeAuto(preferredMode)
     }
-  }, [controller.gpuModeStatus.disabled, execMode, execModeTouched, setExecModeAuto])
+  }, [execMode, execModeTouched, setExecModeAuto])
 
   const scopeSummaryRows = useMemo(
     () =>

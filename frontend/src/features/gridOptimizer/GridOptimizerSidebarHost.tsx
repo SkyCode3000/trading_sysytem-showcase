@@ -168,6 +168,7 @@ export default function GridOptimizerSidebarHost({
           onRefresh={onRefreshHealth}
           onOpenNewRun={onOpenNewRun}
           onOpenNewSchedule={onOpenNewSchedule}
+          onOpenDiagnostics={() => onChangeTab('health')}
           onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
           onSelectRun={(runId) => void onSelectRun(runId)}
         />
@@ -183,6 +184,7 @@ export default function GridOptimizerSidebarHost({
           error={healthError}
           onRefresh={onRefreshHealth}
           onSavePolicy={onSaveHealthPolicy}
+          onBackToAutopilot={() => onChangeTab('autopilot')}
           onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
           onSelectRun={(runId) => void onSelectRun(runId)}
         />

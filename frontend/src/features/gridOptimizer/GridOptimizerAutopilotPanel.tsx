@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   Gauge,
+  HeartPulse,
   PlayCircle,
   RefreshCw,
   ShieldCheck,
@@ -42,14 +43,15 @@ interface GridOptimizerAutopilotPanelProps {
   onRefresh: () => void
   onOpenNewRun: () => void
   onOpenNewSchedule: () => void
+  onOpenDiagnostics?: () => void
   onRunSchedule: (schedule: OptimizerSchedule) => void
   onSelectRun: (runId: string) => void
 }
 
 const riskModes: Array<{ id: AutopilotRiskMode; label: string }> = [
   { id: 'balanced', label: 'Balanced' },
-  { id: 'conservative', label: 'Conservative' },
-  { id: 'opportunistic', label: 'Opportunistic' },
+  { id: 'conservative', label: 'Safer' },
+  { id: 'opportunistic', label: 'Aggressive' },
 ]
 
 const decisionMeta: Record<AutopilotDecision, { label: string; icon: LucideIcon; className: string }> = {
@@ -100,6 +102,7 @@ export default function GridOptimizerAutopilotPanel({
   onRefresh,
   onOpenNewRun,
   onOpenNewSchedule,
+  onOpenDiagnostics,
   onRunSchedule,
   onSelectRun,
 }: GridOptimizerAutopilotPanelProps) {
@@ -117,6 +120,7 @@ export default function GridOptimizerAutopilotPanel({
     [actions, bots, policies, riskMode, schedules, snapshots],
   )
   const summary = useMemo(() => summarizeAutopilotCandidates(candidates), [candidates])
+  const nextStep = useMemo(() => getNextStep(summary), [summary])
 
   return (
     <Panel className="flex h-full min-h-0 flex-col border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none">
@@ -128,6 +132,18 @@ export default function GridOptimizerAutopilotPanel({
           </div>
           <div className="flex items-center gap-2">
             {isLoading ? <span className="text-xs text-muted-foreground">Loading...</span> : null}
+            {onOpenDiagnostics ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-9 rounded-[12px] px-3"
+                onClick={onOpenDiagnostics}
+              >
+                <HeartPulse size={14} />
+                Diagnostics
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
@@ -149,6 +165,11 @@ export default function GridOptimizerAutopilotPanel({
       ) : null}
 
       <div className="space-y-3 px-4 py-3">
+        <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.14)] px-3 py-3">
+          <div className="text-sm font-semibold text-foreground">{nextStep.title}</div>
+          <div className="mt-1 text-xs leading-5 text-muted-foreground">{nextStep.detail}</div>
+        </div>
+
         <div className="grid grid-cols-3 gap-1.5">
           {riskModes.map((mode) => (
             <button
@@ -407,3 +428,28 @@ const formatDateTime = (value: number) =>
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(value))
+
+function getNextStep(summary: { ready: number; watch: number; rejected: number; total: number }) {
+  if (summary.total === 0) {
+    return {
+      title: 'Start with one scan',
+      detail: 'Pick a strategy, run CPU Adaptive, then come back here for the launch decision.',
+    }
+  }
+  if (summary.ready > 0) {
+    return {
+      title: `${summary.ready} ready for paper`,
+      detail: 'Run the guarded check on the best candidate before starting a paper bot.',
+    }
+  }
+  if (summary.watch > 0) {
+    return {
+      title: `${summary.watch} need more evidence`,
+      detail: 'Create a schedule or rescan until health, regime and exact verification line up.',
+    }
+  }
+  return {
+    title: 'No launch candidate',
+    detail: 'Adjust the strategy or parameter space before spending time on automation.',
+  }
+}
