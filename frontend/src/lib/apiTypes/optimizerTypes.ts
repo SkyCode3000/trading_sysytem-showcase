@@ -262,6 +262,48 @@ export interface OptimizerRunsResponse {
   runs: OptimizerRunSummary[]
 }
 
+export interface OptimizerHealthSnapshotsResponse {
+  snapshots: OptimizerHealthSnapshotSummary[]
+}
+
+export interface OptimizerHealthSnapshotSummary {
+  id: string
+  run_id?: string | null
+  schedule_id?: string | null
+  strategy_key: string
+  scope_key: string
+  script_id?: string | null
+  name?: string | null
+  symbols: string[]
+  timeframes: string[]
+  execution_mode: OptimizerExecutionMode | string
+  sort_by: string
+  top_k: number
+  health_score: number
+  raw_health_state: OptimizerStrategyHealthState | string
+  monitor_state: OptimizerStrategyHealthState | string
+  previous_monitor_state?: OptimizerStrategyHealthState | string | null
+  state_changed: boolean
+  transition_reason?: string | null
+  short_health?: number | null
+  mid_health?: number | null
+  long_health?: number | null
+  weighted_window_score?: number | null
+  stability_ratio?: number | null
+  degradation_penalty: number
+  fragility_penalty: number
+  confidence_score: number
+  performance_score: number
+  stability_score: number
+  execution_score?: number | null
+  best_result?: GridResult | null
+  health?: OptimizerStrategyHealthDiagnostics | null
+  adaptive_diagnostics?: OptimizerAdaptiveDiagnostics | null
+  request_summary?: OptimizerRunRequestSummary | null
+  reasons: string[]
+  created_at: number
+}
+
 export interface OptimizerRunDetailResponse {
   id: string
   name?: string | null

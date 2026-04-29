@@ -16,6 +16,7 @@ pub mod logging;
 pub mod metrics;
 pub mod notification_service;
 pub mod notification_types;
+pub mod optimizer_health;
 pub mod optimizer_queue;
 pub mod paper_trade;
 pub mod passwords;

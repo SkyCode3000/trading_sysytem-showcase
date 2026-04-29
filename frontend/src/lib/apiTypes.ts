@@ -84,6 +84,8 @@ export type {
   OptimizerGridPresetListResponse,
   OptimizerGridPresetParamOverride,
   OptimizerGridPresetScope,
+  OptimizerHealthSnapshotSummary,
+  OptimizerHealthSnapshotsResponse,
   OptimizerRelativeRange,
   OptimizerRelativeRangeUnit,
   OptimizerRunDetailResponse,

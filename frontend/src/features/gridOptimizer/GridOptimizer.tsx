@@ -15,6 +15,7 @@ import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
+import useGridOptimizerHealthMonitor from './useGridOptimizerHealthMonitor'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
 import { buildActiveScheduleRunById } from './runHelpers'
 import {
@@ -150,6 +151,11 @@ export default function GridOptimizer({
     setError: controller.setError,
     lastOptimizerUpdate,
   })
+  const healthMonitor = useGridOptimizerHealthMonitor(
+    lastOptimizerUpdate?.status === 'completed'
+      ? `${lastOptimizerUpdate.run_id}:${lastOptimizerUpdate.status}`
+      : null,
+  )
   const {
     repeatingRunId,
     clearPendingRequestDraft,
@@ -320,8 +326,12 @@ export default function GridOptimizer({
       activeScheduleRunById={activeScheduleRunById}
       controller={controller}
       schedules={schedules}
+      healthSnapshots={healthMonitor.snapshots}
+      isLoadingHealthSnapshots={healthMonitor.isLoading}
+      healthError={healthMonitor.error}
       repeatingRunId={repeatingRunId}
       onChangeTab={setSidebarTab}
+      onRefreshHealth={healthMonitor.refresh}
       onOpenNewRun={handleOpenNewRun}
       onOpenNewSchedule={handleOpenNewSchedule}
       onSelectRun={handleSelectRunFromHistory}

@@ -7,6 +7,7 @@ import type {
   OptimizerGridPresetListResponse,
   OptimizerGridPresetParamOverride,
   OptimizerGridPresetScope,
+  OptimizerHealthSnapshotsResponse,
   OptimizerRunDetailResponse,
   OptimizerRunRequest,
   OptimizerRunResponse,
@@ -89,6 +90,13 @@ export const optimizerApi = {
 
   async optimizerList(limit = 50): Promise<OptimizerRunsResponse> {
     const res = await client.get<OptimizerRunsResponse>(`/v1/optimizer/runs?limit=${limit}`)
+    return res.data
+  },
+
+  async optimizerHealthSnapshots(limit = 80): Promise<OptimizerHealthSnapshotsResponse> {
+    const res = await client.get<OptimizerHealthSnapshotsResponse>(
+      `/v1/optimizer/health/snapshots?limit=${limit}`
+    )
     return res.data
   },
 

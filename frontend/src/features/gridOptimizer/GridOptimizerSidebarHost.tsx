@@ -1,6 +1,7 @@
 import { CalendarClock, Plus } from 'lucide-react'
-import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
+import type { OptimizerHealthSnapshotSummary, OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
 import Button from '../../components/ui/Button'
+import GridOptimizerHealthPanel from './GridOptimizerHealthPanel'
 import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
 import GridOptimizerSchedulesPanel from './GridOptimizerSchedulesPanel'
 import GridOptimizerSidebar from './GridOptimizerSidebar'
@@ -28,8 +29,12 @@ type GridOptimizerSidebarHostProps = {
   activeScheduleRunById: Map<string, OptimizerRunSummary>
   controller: ReturnType<typeof useGridOptimizerController>
   schedules: ReturnType<typeof useGridOptimizerSchedules>
+  healthSnapshots: OptimizerHealthSnapshotSummary[]
+  isLoadingHealthSnapshots: boolean
+  healthError: string | null
   repeatingRunId: string | null
   onChangeTab: (tab: GridOptimizerSidebarTab) => void
+  onRefreshHealth: () => void
   onOpenNewRun: () => void
   onOpenNewSchedule: () => void
   onSelectRun: (runId: string) => Promise<void>
@@ -45,8 +50,12 @@ export default function GridOptimizerSidebarHost({
   activeScheduleRunById,
   controller,
   schedules,
+  healthSnapshots,
+  isLoadingHealthSnapshots,
+  healthError,
   repeatingRunId,
   onChangeTab,
+  onRefreshHealth,
   onOpenNewRun,
   onOpenNewSchedule,
   onSelectRun,
@@ -99,7 +108,7 @@ export default function GridOptimizerSidebarHost({
           error={controller.error}
           runError={controller.runError}
         />
-      ) : (
+      ) : activeTab === 'schedules' ? (
         <GridOptimizerSchedulesPanel
           headerAction={
             <Button
@@ -125,6 +134,14 @@ export default function GridOptimizerSidebarHost({
           formatDateRangeLabel={formatDateRangeLabel}
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
+        />
+      ) : (
+        <GridOptimizerHealthPanel
+          snapshots={healthSnapshots}
+          isLoading={isLoadingHealthSnapshots}
+          error={healthError}
+          onRefresh={onRefreshHealth}
+          onSelectRun={(runId) => void onSelectRun(runId)}
         />
       )}
     </GridOptimizerSidebar>

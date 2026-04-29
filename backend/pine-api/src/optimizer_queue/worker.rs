@@ -4,6 +4,10 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
+use tracing::warn;
+
+use crate::optimizer_health::record_optimizer_health_snapshot;
+use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 
 const OPTIMIZER_WORKER_CHILD_ENV: &str = "PINE_OPTIMIZER_WORKER_CHILD";
 const OPTIMIZER_ISOLATE_ENV: &str = "PINE_OPTIMIZER_ISOLATE";
@@ -294,6 +298,24 @@ impl OptimizerQueue {
                                     response.execution_time_ms as i64,
                                 )
                                 .await;
+                            let health_repo =
+                                OptimizerHealthRepository::new(state.db().pool().clone());
+                            if let Err(err) = record_optimizer_health_snapshot(
+                                &health_repo,
+                                job.user_id,
+                                job.run_id,
+                                schedule_id,
+                                existing_run.as_ref().and_then(|run| run.name.as_deref()),
+                                &job.request,
+                                &response,
+                            )
+                            .await
+                            {
+                                warn!(
+                                    "Failed to persist optimizer health snapshot for run {}: {}",
+                                    job.run_id, err
+                                );
+                            }
                             state.emit_event(AppEvent::new(
                                 job.user_id,
                                 AppEventPayload::OptimizerUpdate {

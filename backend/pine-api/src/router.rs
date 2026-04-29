@@ -286,6 +286,10 @@ fn optimizer_routes() -> Router<AppState> {
             "/v1/optimizer/schedules/:id/run",
             post(handlers::optimizer_run_schedule_now),
         )
+        .route(
+            "/v1/optimizer/health/snapshots",
+            get(handlers::optimizer_health_snapshots),
+        )
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(
             "/v1/optimizer/runs/:id",

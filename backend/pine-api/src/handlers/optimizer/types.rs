@@ -1,7 +1,8 @@
 //! Optimizer endpoint DTOs.
 
 use crate::handlers::gpu::{
-    GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, RelativeTimeRange, TimeRange,
+    GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, OptimizerAdaptiveDiagnostics,
+    OptimizerStrategyHealthDiagnostics, RelativeTimeRange, TimeRange,
 };
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +58,55 @@ pub struct OptimizeRunsResponse {
     pub runs: Vec<OptimizeRunSummary>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct OptimizerHealthSnapshotsQuery {
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OptimizerHealthSnapshotsResponse {
+    pub snapshots: Vec<OptimizerHealthSnapshotSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OptimizerHealthSnapshotSummary {
+    pub id: String,
+    pub run_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub strategy_key: String,
+    pub scope_key: String,
+    pub script_id: Option<String>,
+    pub name: Option<String>,
+    pub symbols: Vec<String>,
+    pub timeframes: Vec<String>,
+    pub execution_mode: String,
+    pub sort_by: String,
+    pub top_k: i32,
+    pub health_score: f64,
+    pub raw_health_state: String,
+    pub monitor_state: String,
+    pub previous_monitor_state: Option<String>,
+    pub state_changed: bool,
+    pub transition_reason: Option<String>,
+    pub short_health: Option<f64>,
+    pub mid_health: Option<f64>,
+    pub long_health: Option<f64>,
+    pub weighted_window_score: Option<f64>,
+    pub stability_ratio: Option<f64>,
+    pub degradation_penalty: f64,
+    pub fragility_penalty: f64,
+    pub confidence_score: f64,
+    pub performance_score: f64,
+    pub stability_score: f64,
+    pub execution_score: Option<f64>,
+    pub best_result: Option<GridResultApi>,
+    pub health: Option<OptimizerStrategyHealthDiagnostics>,
+    pub adaptive_diagnostics: Option<OptimizerAdaptiveDiagnostics>,
+    pub request_summary: Option<OptimizeRunRequestSummary>,
+    pub reasons: Vec<String>,
+    pub created_at: i64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct OptimizeRunDetailResponse {
     pub id: String,
@@ -82,7 +132,7 @@ pub struct OptimizeRunDetailResponse {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct OptimizeRunRequestSummary {
     pub symbols: Vec<String>,
     pub timeframes: Vec<String>,
