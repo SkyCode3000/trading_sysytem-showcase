@@ -7,6 +7,7 @@ import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
 import StrategyControlCard from '../StrategyControlCard'
+import AutopilotDryRunPanel from '../AutopilotDryRunPanel'
 import Button from '../ui/Button'
 import { api } from '../../lib/api'
 import { useAppStore } from '../../store/appStore'
@@ -125,6 +126,7 @@ export default function BotsWorkspace({
           onOpenStudio={onOpenStudio}
           onOpenLab={onOpenOptimizer}
         />
+        <AutopilotDryRunPanel />
 
         <div className={contentGridClassName}>
           <div className="shell-panel min-h-0 overflow-hidden rounded-lg">

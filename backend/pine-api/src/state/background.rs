@@ -25,6 +25,25 @@ pub(super) fn start_optimizer_scheduler_loop(state: AppState) {
     });
 }
 
+pub(super) fn start_autopilot_dry_run_loop(state: AppState) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(
+            crate::handlers::autopilot_dry_run_interval_secs(),
+        ));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            if !crate::handlers::autopilot_dry_run_enabled() {
+                continue;
+            }
+            if let Err(error) = crate::handlers::process_autopilot_dry_run_once(&state, None).await
+            {
+                warn!("Autopilot dry-run supervisor failed: {:?}", error);
+            }
+        }
+    });
+}
+
 fn next_tick_backoff(current: Duration, err: &DataError) -> Duration {
     let base = match err {
         DataError::ApiError { status, .. } if *status == 429 => Duration::from_secs(2),

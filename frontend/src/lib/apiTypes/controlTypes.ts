@@ -172,3 +172,20 @@ export interface StrategyControlActionResponse {
   action: StrategyControlActionSummary
   snapshot: StrategyControlSnapshot
 }
+
+export interface StrategyAutopilotDryRunStatus {
+  enabled: boolean
+  interval_secs: number
+  cooldown_minutes: number
+  candidates_count: number
+  recent_actions: StrategyControlActionSummary[]
+}
+
+export interface StrategyAutopilotDryRunScanResponse {
+  scanned: number
+  recorded: number
+  skipped: number
+  failed: number
+  actions: StrategyControlActionSummary[]
+  errors: string[]
+}

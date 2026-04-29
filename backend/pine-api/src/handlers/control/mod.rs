@@ -1,8 +1,13 @@
 mod actions;
+mod autopilot;
 mod context;
 mod decision;
 mod response;
 mod types;
 
 pub use actions::strategy_control_action;
+pub use autopilot::{
+    autopilot_dry_run_enabled, autopilot_dry_run_interval_secs, autopilot_dry_run_scan,
+    autopilot_dry_run_status, process_autopilot_dry_run_once,
+};
 pub use response::strategy_control_status;

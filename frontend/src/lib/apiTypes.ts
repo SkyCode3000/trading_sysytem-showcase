@@ -134,6 +134,8 @@ export type {
   StrategyControlActionRequest,
   StrategyControlActionResponse,
   StrategyControlActionSummary,
+  StrategyAutopilotDryRunScanResponse,
+  StrategyAutopilotDryRunStatus,
   StrategyControlBotSummary,
   StrategyControlCompileSummary,
   StrategyControlDecision,

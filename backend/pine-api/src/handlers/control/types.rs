@@ -162,3 +162,22 @@ pub struct StrategyControlActionResponse {
     pub action: StrategyControlActionSummary,
     pub snapshot: StrategyControlSnapshot,
 }
+
+#[derive(Debug, Serialize)]
+pub struct StrategyAutopilotDryRunStatus {
+    pub enabled: bool,
+    pub interval_secs: u64,
+    pub cooldown_minutes: i64,
+    pub candidates_count: usize,
+    pub recent_actions: Vec<StrategyControlActionSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyAutopilotDryRunScanResponse {
+    pub scanned: usize,
+    pub recorded: usize,
+    pub skipped: usize,
+    pub failed: usize,
+    pub actions: Vec<StrategyControlActionSummary>,
+    pub errors: Vec<String>,
+}

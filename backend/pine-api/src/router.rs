@@ -95,6 +95,14 @@ fn notification_routes() -> Router<AppState> {
 fn control_routes() -> Router<AppState> {
     Router::new()
         .route(
+            "/v1/control/autopilot/dry-run",
+            get(handlers::autopilot_dry_run_status),
+        )
+        .route(
+            "/v1/control/autopilot/dry-run/scan",
+            post(handlers::autopilot_dry_run_scan),
+        )
+        .route(
             "/v1/control/strategies/:script_id/status",
             get(handlers::strategy_control_status),
         )
