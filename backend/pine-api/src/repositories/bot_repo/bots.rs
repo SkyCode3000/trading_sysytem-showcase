@@ -60,6 +60,27 @@ impl BotRepository {
         rows.into_iter().map(row_to_bot).collect()
     }
 
+    pub async fn list_owned_by_script(
+        &self,
+        owner_id: Uuid,
+        script_id: Uuid,
+    ) -> Result<Vec<BotRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT id, owner_id, script_id, status, symbol, timeframe, mode, config, created_at, updated_at
+            FROM bots
+            WHERE owner_id = $1 AND script_id = $2
+            ORDER BY updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .bind(script_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_bot).collect()
+    }
+
     pub async fn get(&self, id: Uuid) -> Result<Option<BotRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"

@@ -16,6 +16,7 @@ mod backtest;
 mod bots;
 mod common;
 mod compile;
+mod control;
 mod data;
 mod events;
 mod gpu;
@@ -48,6 +49,7 @@ pub use bots::*;
 #[allow(unused_imports)]
 pub use common::*;
 pub use compile::*;
+pub use control::*;
 pub use data::*;
 pub use events::*;
 pub use gpu::*;

@@ -1,2 +1,2 @@
 export type GridOptimizerContentView = 'results' | 'builder'
-export type GridOptimizerSidebarTab = 'runs' | 'schedules'
+export type GridOptimizerSidebarTab = 'runs' | 'schedules' | 'health' | 'control'

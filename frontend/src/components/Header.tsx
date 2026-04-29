@@ -48,9 +48,9 @@ type WorkspaceNavItem = {
 }
 
 const MAIN_WORKSPACE_TABS = [
-  { id: 'editor', label: 'Studio', icon: Code2 },
-  { id: 'optimizer', label: 'Lab', icon: Gauge },
-  { id: 'bots', label: 'Bots', icon: Bot },
+  { id: 'editor', label: 'Studio', icon: Code2, description: 'Build and test strategies' },
+  { id: 'optimizer', label: 'Lab', icon: Gauge, description: 'Optimize parameters and verify health' },
+  { id: 'bots', label: 'Bots', icon: Bot, description: 'Monitor and control running bots' },
 ] satisfies WorkspaceNavItem[]
 
 const IMPORT_WORKSPACE: WorkspaceNavItem = {
@@ -73,10 +73,10 @@ const DEBUG_WORKSPACES = [
 
 const WORKSPACE_TITLE_META = {
   editor: { primary: 'Studio', secondary: null, icon: Code2 },
-  optimizer: { primary: 'Lab', secondary: 'Optimization Runs', icon: Gauge },
-  bots: { primary: 'Bots', secondary: 'Live Monitoring', icon: Bot },
-  library: { primary: 'Import', secondary: 'TV Library', icon: Globe2 },
-  imports: { primary: 'Debug', secondary: 'Imported Corpus', icon: Database },
+  optimizer: { primary: 'Lab', secondary: 'Optimize & Control', icon: Gauge },
+  bots: { primary: 'Bots', secondary: 'Monitor & Automate', icon: Bot },
+  library: { primary: 'Import', secondary: 'TradingView Library', icon: Globe2 },
+  imports: { primary: 'Debug', secondary: 'Import Diagnostics', icon: Database },
 } satisfies Record<WorkspaceTabId, { primary: string; secondary: string | null; icon: typeof Code2 }>
 
 const STARTUP_SCRIPT_LIMIT = 200
@@ -314,6 +314,7 @@ export default function Header({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleWorkspaceChange(tab.id)}
+                  title={tab.description}
                   className={cn(navControlClassName, 'shrink-0', navControlStateClassName(isActive))}
                 >
                   <Icon size={14} className={isActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined} />

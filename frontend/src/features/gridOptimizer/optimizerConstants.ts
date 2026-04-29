@@ -12,19 +12,24 @@ export const SORT_OPTIONS = [
 
 export const BASE_EXEC_MODES = [
   {
-    value: 'gpu_fast' as const satisfies OptimizerExecutionMode,
-    label: 'GPU Fast',
-    description: 'Lightweight GPU screening engine for maximum throughput',
-    disabled: false,
-  }, {
-    value: 'gpu_full_parity' as const satisfies OptimizerExecutionMode,
-    label: 'GPU Full Parity',
-    description: 'Exact native GPU script runtime with full parity semantics',
+    value: 'cpu_adaptive' as const satisfies OptimizerExecutionMode,
+    label: 'CPU Adaptive',
+    description: 'Default strategy scan with health, regime and focused search diagnostics',
     disabled: false,
   }, {
     value: 'cpu' as const satisfies OptimizerExecutionMode,
-    label: 'CPU',
-    description: 'Exact optimizer path on the CPU with rayon parallelism',
+    label: 'CPU Exact',
+    description: 'Full exact CPU grid for final verification and small parameter spaces',
+    disabled: false,
+  }, {
+    value: 'gpu_fast' as const satisfies OptimizerExecutionMode,
+    label: 'GPU Fast',
+    description: 'High-throughput GPU screening path',
+    disabled: false,
+  }, {
+    value: 'gpu_full_parity' as const satisfies OptimizerExecutionMode,
+    label: 'GPU Exact',
+    description: 'Full-parity native GPU runtime when GPU parity is ready',
     disabled: false,
   },
 ]

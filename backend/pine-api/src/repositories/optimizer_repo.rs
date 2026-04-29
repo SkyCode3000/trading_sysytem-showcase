@@ -174,6 +174,7 @@ impl OptimizerRepository {
         &self,
         run_id: Uuid,
         result: &Value,
+        processed_configs: i64,
         total_configs: i64,
         execution_time_ms: i64,
     ) -> Result<(), sqlx::Error> {
@@ -183,17 +184,18 @@ impl OptimizerRepository {
             UPDATE optimizer_runs
             SET status = 'completed',
                 result = $2,
-                total_configs = $3,
                 processed_configs = $3,
+                total_configs = $4,
                 progress = 1.0,
-                execution_time_ms = $4,
-                finished_at = $5,
-                updated_at = $5
+                execution_time_ms = $5,
+                finished_at = $6,
+                updated_at = $6
             WHERE id = $1
             "#,
         )
         .bind(run_id)
         .bind(result)
+        .bind(processed_configs)
         .bind(total_configs)
         .bind(execution_time_ms)
         .bind(now)
@@ -285,6 +287,30 @@ impl OptimizerRepository {
         )
         .bind(user_id)
         .bind(run_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub async fn latest_for_script(
+        &self,
+        user_id: Uuid,
+        script_id: Uuid,
+    ) -> Result<Option<OptimizerRunRecord>, sqlx::Error> {
+        sqlx::query_as::<_, OptimizerRunRecord>(
+            r#"
+            SELECT id, user_id, name, status, request, result, total_configs, execution_time_ms,
+                   trigger_source, schedule_id,
+                   created_at, queued_at, started_at, finished_at, updated_at,
+                   processed_configs, progress, error
+            FROM optimizer_runs
+            WHERE user_id = $1
+              AND request->>'script_id' = $2
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(script_id.to_string())
         .fetch_optional(&self.pool)
         .await
     }

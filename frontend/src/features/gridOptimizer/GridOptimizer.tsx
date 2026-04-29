@@ -15,7 +15,9 @@ import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
+import useGridOptimizerHealthMonitor from './useGridOptimizerHealthMonitor'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
+import StrategyControlCard from '../../components/StrategyControlCard'
 import { buildActiveScheduleRunById } from './runHelpers'
 import {
   buildGridOptimizerScopeSummaryRows,
@@ -92,6 +94,7 @@ export default function GridOptimizer({
     setExecMode: setExecModeAuto,
     topK: selection.topK,
     sortBy: selection.sortBy,
+    adaptiveQuality: selection.adaptiveQuality,
     setIsRunModalOpen: selection.setIsRunModalOpen,
     optimizerRuns,
     lastOptimizerUpdate,
@@ -131,6 +134,7 @@ export default function GridOptimizer({
     selectedSymbols: selection.selectedSymbols,
     selectedTimeframes: selection.selectedTimeframes,
     execMode: selection.execMode,
+    adaptiveQuality: selection.adaptiveQuality,
     topK: selection.topK,
     sortBy: selection.sortBy,
     preparedOptimizerOverrides: controller.preparedOptimizerOverrides,
@@ -148,6 +152,11 @@ export default function GridOptimizer({
     setError: controller.setError,
     lastOptimizerUpdate,
   })
+  const healthMonitor = useGridOptimizerHealthMonitor(
+    lastOptimizerUpdate?.status === 'completed'
+      ? `${lastOptimizerUpdate.run_id}:${lastOptimizerUpdate.status}`
+      : null,
+  )
   const {
     repeatingRunId,
     clearPendingRequestDraft,
@@ -166,11 +175,11 @@ export default function GridOptimizer({
 
   useEffect(() => {
     if (execModeTouched) return
-    const preferredMode = controller.gpuModeStatus.disabled ? 'cpu' : 'gpu_fast'
+    const preferredMode = 'cpu_adaptive'
     if (execMode !== preferredMode) {
       setExecModeAuto(preferredMode)
     }
-  }, [controller.gpuModeStatus.disabled, execMode, execModeTouched, setExecModeAuto])
+  }, [execMode, execModeTouched, setExecModeAuto])
 
   const scopeSummaryRows = useMemo(
     () =>
@@ -228,6 +237,16 @@ export default function GridOptimizer({
   const activeScheduleRunById = useMemo(
     () => buildActiveScheduleRunById(controller.runHistory),
     [controller.runHistory],
+  )
+  const controlSlot = (
+    <StrategyControlCard
+      scriptId={selection.selectedScript?.id ?? null}
+      scriptName={selection.selectedScript?.name ?? null}
+      context="lab"
+      compact
+      onOpenStudio={onOpenStudio}
+      onOpenBots={onCreateBot}
+    />
   )
 
   const closeRunModal = useCallback(() => {
@@ -296,6 +315,9 @@ export default function GridOptimizer({
       resultsPortal={resultsPortal}
       results={controller.results}
       totalConfigs={controller.totalConfigs}
+      evaluatedConfigs={controller.evaluatedConfigs}
+      searchExhaustive={controller.searchExhaustive}
+      adaptiveDiagnostics={controller.adaptiveDiagnostics}
       executionTime={controller.executionTime}
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}
@@ -315,8 +337,18 @@ export default function GridOptimizer({
       activeScheduleRunById={activeScheduleRunById}
       controller={controller}
       schedules={schedules}
+      healthSnapshots={healthMonitor.snapshots}
+      healthPolicies={healthMonitor.policies}
+      healthPolicyActions={healthMonitor.actions}
+      healthBots={healthMonitor.bots}
+      controlSlot={controlSlot}
+      isLoadingHealthSnapshots={healthMonitor.isLoading}
+      isSavingHealthPolicy={healthMonitor.isSavingPolicy}
+      healthError={healthMonitor.error}
       repeatingRunId={repeatingRunId}
       onChangeTab={setSidebarTab}
+      onRefreshHealth={healthMonitor.refresh}
+      onSaveHealthPolicy={healthMonitor.savePolicy}
       onOpenNewRun={handleOpenNewRun}
       onOpenNewSchedule={handleOpenNewSchedule}
       onSelectRun={handleSelectRunFromHistory}

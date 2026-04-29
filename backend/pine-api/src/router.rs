@@ -21,6 +21,7 @@ pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
         .merge(auth_routes())
         .merge(profile_routes())
         .merge(notification_routes())
+        .merge(control_routes())
         .merge(backtest_and_realtime_routes())
         .merge(market_data_routes())
         .merge(paper_routes())
@@ -88,6 +89,26 @@ fn notification_routes() -> Router<AppState> {
         .route(
             "/v1/telegram/settings",
             get(handlers::get_telegram_settings).put(handlers::update_telegram_settings),
+        )
+}
+
+fn control_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/v1/control/autopilot/dry-run",
+            get(handlers::autopilot_dry_run_status),
+        )
+        .route(
+            "/v1/control/autopilot/dry-run/scan",
+            post(handlers::autopilot_dry_run_scan),
+        )
+        .route(
+            "/v1/control/strategies/:script_id/status",
+            get(handlers::strategy_control_status),
+        )
+        .route(
+            "/v1/control/strategies/:script_id/actions",
+            post(handlers::strategy_control_action),
         )
 }
 
@@ -285,6 +306,14 @@ fn optimizer_routes() -> Router<AppState> {
         .route(
             "/v1/optimizer/schedules/:id/run",
             post(handlers::optimizer_run_schedule_now),
+        )
+        .route(
+            "/v1/optimizer/health/snapshots",
+            get(handlers::optimizer_health_snapshots),
+        )
+        .route(
+            "/v1/optimizer/health/policies",
+            get(handlers::optimizer_health_policies).post(handlers::optimizer_health_policy_upsert),
         )
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(

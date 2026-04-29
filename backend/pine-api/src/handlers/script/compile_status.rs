@@ -9,7 +9,8 @@ mod publishing;
 mod storage;
 
 pub(super) use access::{ensure_owned_script, visible_script, visible_to};
-pub(super) use builders::{build_status, script_compile_status_or_default};
+pub(super) use builders::build_status;
+pub(crate) use builders::script_compile_status_or_default;
 pub(super) use config::compiler_config_from_state;
 pub(super) use engine_sync::{compile_kernel_summary, sync_script_engine_status};
 pub(super) use events::emit_compile_status_event;

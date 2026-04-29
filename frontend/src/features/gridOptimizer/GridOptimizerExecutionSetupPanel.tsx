@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import type { OptimizerExecutionMode } from '../../lib/api'
+import type { OptimizerAdaptiveQualityPolicy, OptimizerExecutionMode } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import ScriptSearchModal from '../../components/ScriptSearchModal'
 import Select from '../../components/ui/Select'
@@ -20,6 +20,8 @@ type GridOptimizerExecutionSetupPanelProps = {
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>
+  adaptiveQuality: OptimizerAdaptiveQualityPolicy
+  setAdaptiveQuality: Dispatch<SetStateAction<OptimizerAdaptiveQualityPolicy>>
   gpuModeStatus: GpuModeStatus
   topK: number
   setTopK: Dispatch<SetStateAction<number>>
@@ -37,6 +39,8 @@ export default function GridOptimizerExecutionSetupPanel({
   execModes,
   execMode,
   setExecMode,
+  adaptiveQuality,
+  setAdaptiveQuality,
   gpuModeStatus,
   topK,
   setTopK,
@@ -102,6 +106,25 @@ export default function GridOptimizerExecutionSetupPanel({
             </Select>
           </div>
         </div>
+
+        {execMode === 'cpu_adaptive' ? (
+          <div className="grid gap-3 sm:grid-cols-[164px] sm:items-end">
+            <div className="space-y-2">
+              <label className={builderFieldLabelClass}>Quality check</label>
+              <Select
+                value={adaptiveQuality}
+                onChange={(event) =>
+                  setAdaptiveQuality(event.target.value as OptimizerAdaptiveQualityPolicy)
+                }
+                className="h-10"
+              >
+                <option value="off">Off</option>
+                <option value="auto">Auto</option>
+                <option value="verified">Verified</option>
+              </Select>
+            </div>
+          </div>
+        ) : null}
 
         {gpuModeStatus.disabled ? (
           <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.08)] px-3 py-2 text-xs text-muted-foreground">

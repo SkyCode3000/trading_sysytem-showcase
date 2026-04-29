@@ -247,6 +247,7 @@ struct AppStateInner {
 pub struct AppStateInitOptions {
     pub start_optimizer_queue: bool,
     pub start_optimizer_scheduler: bool,
+    pub start_autopilot_dry_run: bool,
     pub start_cache_cleanup: bool,
     pub start_exchange_refresh: bool,
     pub start_partition_maintenance: bool,
@@ -259,6 +260,7 @@ impl Default for AppStateInitOptions {
         Self {
             start_optimizer_queue: true,
             start_optimizer_scheduler: true,
+            start_autopilot_dry_run: true,
             start_cache_cleanup: true,
             start_exchange_refresh: true,
             start_partition_maintenance: true,
@@ -273,6 +275,7 @@ impl AppStateInitOptions {
         Self {
             start_optimizer_queue: false,
             start_optimizer_scheduler: false,
+            start_autopilot_dry_run: false,
             start_cache_cleanup: false,
             start_exchange_refresh: false,
             start_partition_maintenance: false,

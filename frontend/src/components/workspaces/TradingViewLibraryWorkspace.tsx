@@ -134,7 +134,7 @@ export default function TradingViewLibraryWorkspace({
                 ) : (
                   <RefreshCw size={14} />
                 )}
-                Refresh DB imports
+                Refresh imports
               </Button>
             </div>
 

@@ -4,6 +4,11 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
+use tracing::warn;
+
+use crate::optimizer_health::record_optimizer_health_snapshot;
+use crate::optimizer_health_policy::apply_optimizer_health_policy;
+use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 
 const OPTIMIZER_WORKER_CHILD_ENV: &str = "PINE_OPTIMIZER_WORKER_CHILD";
 const OPTIMIZER_ISOLATE_ENV: &str = "PINE_OPTIMIZER_ISOLATE";
@@ -281,16 +286,54 @@ impl OptimizerQueue {
                 } else {
                     match result {
                         Ok(response) => {
+                            let processed_configs =
+                                response.evaluated_configs.unwrap_or(response.total_configs) as i64;
                             let result_json = serde_json::to_value(&response)
                                 .unwrap_or_else(|_| serde_json::json!({}));
                             let _ = repo
                                 .complete_run(
                                     job.run_id,
                                     &result_json,
+                                    processed_configs,
                                     response.total_configs as i64,
                                     response.execution_time_ms as i64,
                                 )
                                 .await;
+                            let health_repo =
+                                OptimizerHealthRepository::new(state.db().pool().clone());
+                            match record_optimizer_health_snapshot(
+                                &health_repo,
+                                job.user_id,
+                                job.run_id,
+                                schedule_id,
+                                existing_run.as_ref().and_then(|run| run.name.as_deref()),
+                                &job.request,
+                                &response,
+                            )
+                            .await
+                            {
+                                Ok(Some(snapshot)) => {
+                                    if let Err(err) = apply_optimizer_health_policy(
+                                        &state,
+                                        &snapshot,
+                                        Some(&job.request),
+                                    )
+                                    .await
+                                    {
+                                        warn!(
+                                            "Failed to apply optimizer health policy for run {}: {}",
+                                            job.run_id, err
+                                        );
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(err) => {
+                                    warn!(
+                                        "Failed to persist optimizer health snapshot for run {}: {}",
+                                        job.run_id, err
+                                    );
+                                }
+                            }
                             state.emit_event(AppEvent::new(
                                 job.user_id,
                                 AppEventPayload::OptimizerUpdate {
@@ -303,7 +346,7 @@ impl OptimizerQueue {
                                     stage_current: None,
                                     stage_total: None,
                                     message: None,
-                                    processed_configs: Some(response.total_configs as i64),
+                                    processed_configs: Some(processed_configs),
                                     total_configs: Some(response.total_configs as i64),
                                     progress: Some(1.0),
                                     queue_position: None,

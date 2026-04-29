@@ -4,6 +4,7 @@ import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
 import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
 import { useAppStore } from '../../store/appStore'
+import StrategyControlCard from '../StrategyControlCard'
 import EditorWorkspaceToolbar from './EditorWorkspaceToolbar'
 
 const ChartPanel = lazy(() => import('../ChartPanel'))
@@ -60,9 +61,15 @@ const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value)
 
 type EditorWorkspaceProps = {
   onOpenLibrary?: () => void
+  onOpenOptimizer?: () => void
+  onOpenBots?: () => void
 }
 
-export default function EditorWorkspace({ onOpenLibrary }: EditorWorkspaceProps) {
+export default function EditorWorkspace({
+  onOpenLibrary,
+  onOpenOptimizer,
+  onOpenBots,
+}: EditorWorkspaceProps) {
   const MOBILE_INSPECTOR_BREAKPOINT = 1360
   const COMPACT_WORKSPACE_BREAKPOINT = 960
   const [editorWidth, setEditorWidth] = useState(() => {
@@ -113,8 +120,9 @@ export default function EditorWorkspace({ onOpenLibrary }: EditorWorkspaceProps)
     bottomHeight?: number
     consoleHeight?: number
   }>({})
-  const { logCount } = useAppStore(
+  const { currentScript, logCount } = useAppStore(
     (state) => ({
+      currentScript: state.currentScript,
       logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
     }),
     shallow
@@ -268,6 +276,14 @@ export default function EditorWorkspace({ onOpenLibrary }: EditorWorkspaceProps)
   return (
     <main className={cn('flex-1 px-3 pb-3 sm:px-4 sm:pb-4', isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
       <div className={cn('flex flex-col', isCompactWorkspace ? 'min-h-full gap-3 overflow-visible' : 'h-full overflow-hidden')}>
+        <StrategyControlCard
+          scriptId={currentScript?.id ?? null}
+          scriptName={currentScript?.name ?? null}
+          context="studio"
+          onOpenLab={onOpenOptimizer}
+          onOpenBots={onOpenBots}
+        />
+
         <EditorWorkspaceToolbar
           isInspectorCollapsed={isInspectorCollapsed}
           onToggleInspector={() => setIsInspectorCollapsedPreference((prev) => !prev)}

@@ -17,6 +17,7 @@ use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::runtime_safety;
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
+mod health_endpoints;
 mod lifecycle_endpoints;
 mod query_endpoints;
 mod repeat_endpoints;
@@ -24,6 +25,9 @@ mod run_endpoints;
 mod summary;
 mod types;
 
+pub use health_endpoints::{
+    optimizer_health_policies, optimizer_health_policy_upsert, optimizer_health_snapshots,
+};
 pub use lifecycle_endpoints::{optimizer_cancel, optimizer_delete};
 pub use query_endpoints::{optimizer_get, optimizer_list};
 pub use repeat_endpoints::optimizer_repeat;
@@ -35,7 +39,10 @@ use summary::{
 pub use types::{
     OptimizeRepeatRequest, OptimizeRunDetailResponse, OptimizeRunRequest,
     OptimizeRunRequestSummary, OptimizeRunResponse, OptimizeRunResultSummary, OptimizeRunSummary,
-    OptimizeRunsQuery, OptimizeRunsResponse,
+    OptimizeRunsQuery, OptimizeRunsResponse, OptimizerHealthPoliciesResponse,
+    OptimizerHealthPolicyActionSummary, OptimizerHealthPolicySummary,
+    OptimizerHealthSnapshotSummary, OptimizerHealthSnapshotsQuery,
+    OptimizerHealthSnapshotsResponse, UpsertOptimizerHealthPolicyRequest,
 };
 
 fn optimizer_runtime_disabled_error() -> (StatusCode, Json<ErrorResponse>) {

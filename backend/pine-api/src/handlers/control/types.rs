@@ -1,0 +1,183 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlSnapshot {
+    pub script: StrategyControlScriptSummary,
+    pub compile: StrategyControlCompileSummary,
+    pub latest_optimizer_run: Option<StrategyControlOptimizerRunSummary>,
+    pub latest_health: Option<StrategyControlHealthSummary>,
+    pub schedules: Vec<StrategyControlScheduleSummary>,
+    pub policies: Vec<StrategyControlPolicySummary>,
+    pub bots: Vec<StrategyControlBotSummary>,
+    pub actions: Vec<StrategyControlActionSummary>,
+    pub decision: StrategyControlDecision,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlScriptSummary {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub version: i32,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlCompileSummary {
+    pub status: String,
+    pub stage: String,
+    pub message: Option<String>,
+    pub error: Option<String>,
+    pub cuda_ready: bool,
+    pub cuda_fast_ready: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlOptimizerRunSummary {
+    pub id: String,
+    pub name: Option<String>,
+    pub trigger_source: String,
+    pub schedule_id: Option<String>,
+    pub status: String,
+    pub request: Option<StrategyControlRequestSummary>,
+    pub total_configs: Option<i64>,
+    pub processed_configs: Option<i64>,
+    pub progress: Option<f64>,
+    pub execution_time_ms: Option<i64>,
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlRequestSummary {
+    pub symbols: Vec<String>,
+    pub timeframes: Vec<String>,
+    pub execution_mode: String,
+    pub sort_by: String,
+    pub top_k: usize,
+    pub param_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlHealthSummary {
+    pub id: String,
+    pub run_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub monitor_state: String,
+    pub raw_health_state: String,
+    pub health_score: f64,
+    pub short_health: Option<f64>,
+    pub mid_health: Option<f64>,
+    pub long_health: Option<f64>,
+    pub stability_ratio: Option<f64>,
+    pub degradation_penalty: f64,
+    pub fragility_penalty: f64,
+    pub confidence_score: f64,
+    pub performance_score: f64,
+    pub stability_score: f64,
+    pub execution_score: Option<f64>,
+    pub regime_score: Option<f64>,
+    pub regime_label: Option<String>,
+    pub regime_confidence: Option<f64>,
+    pub reasons: Vec<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlScheduleSummary {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub next_run_at: Option<i64>,
+    pub last_run_at: Option<i64>,
+    pub last_error: Option<String>,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlPolicySummary {
+    pub id: String,
+    pub schedule_id: String,
+    pub bot_id: Option<String>,
+    pub enabled: bool,
+    pub action_mode: String,
+    pub start_threshold: f64,
+    pub stop_threshold: f64,
+    pub max_degradation: f64,
+    pub last_action: Option<String>,
+    pub last_action_at: Option<i64>,
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlBotSummary {
+    pub id: String,
+    pub status: String,
+    pub symbol: String,
+    pub timeframe: String,
+    pub mode: String,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StrategyControlDecision {
+    pub state: String,
+    pub action: String,
+    pub label: String,
+    pub reason: String,
+    pub blockers: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlActionSummary {
+    pub id: String,
+    pub action: String,
+    pub requested_action: String,
+    pub outcome: String,
+    pub applied: bool,
+    pub reason: String,
+    pub error: Option<String>,
+    pub decision_state: String,
+    pub decision_action: String,
+    pub bot_id: Option<String>,
+    pub optimizer_run_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub compile_job_id: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StrategyControlActionRequest {
+    pub action: Option<String>,
+    pub bot_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlActionResponse {
+    pub action: StrategyControlActionSummary,
+    pub snapshot: StrategyControlSnapshot,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyAutopilotDryRunStatus {
+    pub enabled: bool,
+    pub interval_secs: u64,
+    pub cooldown_minutes: i64,
+    pub candidates_count: usize,
+    pub recent_actions: Vec<StrategyControlActionSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyAutopilotDryRunScanResponse {
+    pub scanned: usize,
+    pub recorded: usize,
+    pub skipped: usize,
+    pub failed: usize,
+    pub actions: Vec<StrategyControlActionSummary>,
+    pub errors: Vec<String>,
+}

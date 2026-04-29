@@ -127,6 +127,9 @@ impl AppState {
         if options.start_optimizer_scheduler {
             start_optimizer_scheduler_loop(state.clone());
         }
+        if options.start_autopilot_dry_run {
+            start_autopilot_dry_run_loop(state.clone());
+        }
 
         if options.start_cache_cleanup && config.cache.cleanup_interval_secs > 0 {
             let cache = cache.clone();
