@@ -4,6 +4,7 @@ pub mod compiled_ir_repo;
 pub mod notification_repo;
 pub mod oauth_repo;
 pub mod optimizer_grid_preset_repo;
+pub mod optimizer_health_policy_repo;
 pub mod optimizer_health_repo;
 pub mod optimizer_repo;
 pub mod optimizer_schedule_repo;

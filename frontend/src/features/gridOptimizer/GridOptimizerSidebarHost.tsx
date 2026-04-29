@@ -1,5 +1,13 @@
 import { CalendarClock, Plus } from 'lucide-react'
-import type { OptimizerHealthSnapshotSummary, OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
+import type {
+  BotResponse,
+  OptimizerHealthPolicyActionSummary,
+  OptimizerHealthPolicySummary,
+  OptimizerHealthPolicyUpsertRequest,
+  OptimizerHealthSnapshotSummary,
+  OptimizerRunSummary,
+  OptimizerSchedule,
+} from '../../lib/api'
 import Button from '../../components/ui/Button'
 import GridOptimizerHealthPanel from './GridOptimizerHealthPanel'
 import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
@@ -30,11 +38,18 @@ type GridOptimizerSidebarHostProps = {
   controller: ReturnType<typeof useGridOptimizerController>
   schedules: ReturnType<typeof useGridOptimizerSchedules>
   healthSnapshots: OptimizerHealthSnapshotSummary[]
+  healthPolicies: OptimizerHealthPolicySummary[]
+  healthPolicyActions: OptimizerHealthPolicyActionSummary[]
+  healthBots: BotResponse[]
   isLoadingHealthSnapshots: boolean
+  isSavingHealthPolicy: boolean
   healthError: string | null
   repeatingRunId: string | null
   onChangeTab: (tab: GridOptimizerSidebarTab) => void
   onRefreshHealth: () => void
+  onSaveHealthPolicy: (
+    request: OptimizerHealthPolicyUpsertRequest,
+  ) => Promise<OptimizerHealthPolicySummary | null>
   onOpenNewRun: () => void
   onOpenNewSchedule: () => void
   onSelectRun: (runId: string) => Promise<void>
@@ -51,11 +66,16 @@ export default function GridOptimizerSidebarHost({
   controller,
   schedules,
   healthSnapshots,
+  healthPolicies,
+  healthPolicyActions,
+  healthBots,
   isLoadingHealthSnapshots,
+  isSavingHealthPolicy,
   healthError,
   repeatingRunId,
   onChangeTab,
   onRefreshHealth,
+  onSaveHealthPolicy,
   onOpenNewRun,
   onOpenNewSchedule,
   onSelectRun,
@@ -138,9 +158,16 @@ export default function GridOptimizerSidebarHost({
       ) : (
         <GridOptimizerHealthPanel
           snapshots={healthSnapshots}
+          policies={healthPolicies}
+          actions={healthPolicyActions}
+          schedules={schedules.schedules}
+          bots={healthBots}
           isLoading={isLoadingHealthSnapshots}
+          isSavingPolicy={isSavingHealthPolicy}
           error={healthError}
           onRefresh={onRefreshHealth}
+          onSavePolicy={onSaveHealthPolicy}
+          onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
           onSelectRun={(runId) => void onSelectRun(runId)}
         />
       )}

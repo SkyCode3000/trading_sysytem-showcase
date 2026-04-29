@@ -327,11 +327,16 @@ export default function GridOptimizer({
       controller={controller}
       schedules={schedules}
       healthSnapshots={healthMonitor.snapshots}
+      healthPolicies={healthMonitor.policies}
+      healthPolicyActions={healthMonitor.actions}
+      healthBots={healthMonitor.bots}
       isLoadingHealthSnapshots={healthMonitor.isLoading}
+      isSavingHealthPolicy={healthMonitor.isSavingPolicy}
       healthError={healthMonitor.error}
       repeatingRunId={repeatingRunId}
       onChangeTab={setSidebarTab}
       onRefreshHealth={healthMonitor.refresh}
+      onSaveHealthPolicy={healthMonitor.savePolicy}
       onOpenNewRun={handleOpenNewRun}
       onOpenNewSchedule={handleOpenNewSchedule}
       onSelectRun={handleSelectRunFromHistory}

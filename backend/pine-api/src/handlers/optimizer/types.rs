@@ -69,6 +69,62 @@ pub struct OptimizerHealthSnapshotsResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct OptimizerHealthPoliciesResponse {
+    pub policies: Vec<OptimizerHealthPolicySummary>,
+    pub actions: Vec<OptimizerHealthPolicyActionSummary>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpsertOptimizerHealthPolicyRequest {
+    pub schedule_id: String,
+    pub bot_id: Option<String>,
+    #[serde(default = "default_health_policy_enabled")]
+    pub enabled: bool,
+    #[serde(default = "default_health_policy_action_mode")]
+    pub action_mode: String,
+    pub start_threshold: Option<f64>,
+    pub stop_threshold: Option<f64>,
+    pub max_degradation: Option<f64>,
+    pub cooldown_minutes: Option<i32>,
+    #[serde(default)]
+    pub close_position_on_disable: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OptimizerHealthPolicySummary {
+    pub id: String,
+    pub schedule_id: String,
+    pub bot_id: Option<String>,
+    pub enabled: bool,
+    pub action_mode: String,
+    pub start_threshold: f64,
+    pub stop_threshold: f64,
+    pub max_degradation: f64,
+    pub cooldown_minutes: i32,
+    pub close_position_on_disable: bool,
+    pub last_action: Option<String>,
+    pub last_action_at: Option<i64>,
+    pub last_error: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OptimizerHealthPolicyActionSummary {
+    pub id: String,
+    pub policy_id: String,
+    pub snapshot_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub bot_id: Option<String>,
+    pub action_mode: String,
+    pub action: String,
+    pub applied: bool,
+    pub reason: String,
+    pub error: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Serialize)]
 pub struct OptimizerHealthSnapshotSummary {
     pub id: String,
     pub run_id: Option<String>,
@@ -105,6 +161,14 @@ pub struct OptimizerHealthSnapshotSummary {
     pub request_summary: Option<OptimizeRunRequestSummary>,
     pub reasons: Vec<String>,
     pub created_at: i64,
+}
+
+fn default_health_policy_enabled() -> bool {
+    true
+}
+
+fn default_health_policy_action_mode() -> String {
+    "observe".to_string()
 }
 
 #[derive(Debug, Serialize)]

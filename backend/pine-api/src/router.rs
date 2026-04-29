@@ -290,6 +290,10 @@ fn optimizer_routes() -> Router<AppState> {
             "/v1/optimizer/health/snapshots",
             get(handlers::optimizer_health_snapshots),
         )
+        .route(
+            "/v1/optimizer/health/policies",
+            get(handlers::optimizer_health_policies).post(handlers::optimizer_health_policy_upsert),
+        )
         .route("/v1/optimizer/runs", get(handlers::optimizer_list))
         .route(
             "/v1/optimizer/runs/:id",

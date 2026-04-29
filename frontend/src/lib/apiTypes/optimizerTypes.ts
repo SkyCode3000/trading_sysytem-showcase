@@ -266,6 +266,57 @@ export interface OptimizerHealthSnapshotsResponse {
   snapshots: OptimizerHealthSnapshotSummary[]
 }
 
+export type OptimizerHealthPolicyActionMode = 'observe' | 'notify' | 'auto_control'
+
+export interface OptimizerHealthPoliciesResponse {
+  policies: OptimizerHealthPolicySummary[]
+  actions: OptimizerHealthPolicyActionSummary[]
+}
+
+export interface OptimizerHealthPolicyUpsertRequest {
+  schedule_id: string
+  bot_id?: string | null
+  enabled: boolean
+  action_mode: OptimizerHealthPolicyActionMode
+  start_threshold?: number
+  stop_threshold?: number
+  max_degradation?: number
+  cooldown_minutes?: number
+  close_position_on_disable?: boolean
+}
+
+export interface OptimizerHealthPolicySummary {
+  id: string
+  schedule_id: string
+  bot_id?: string | null
+  enabled: boolean
+  action_mode: OptimizerHealthPolicyActionMode | string
+  start_threshold: number
+  stop_threshold: number
+  max_degradation: number
+  cooldown_minutes: number
+  close_position_on_disable: boolean
+  last_action?: string | null
+  last_action_at?: number | null
+  last_error?: string | null
+  created_at: number
+  updated_at: number
+}
+
+export interface OptimizerHealthPolicyActionSummary {
+  id: string
+  policy_id: string
+  snapshot_id?: string | null
+  schedule_id?: string | null
+  bot_id?: string | null
+  action_mode: OptimizerHealthPolicyActionMode | string
+  action: string
+  applied: boolean
+  reason: string
+  error?: string | null
+  created_at: number
+}
+
 export interface OptimizerHealthSnapshotSummary {
   id: string
   run_id?: string | null

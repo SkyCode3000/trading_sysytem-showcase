@@ -7,17 +7,32 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useMemo } from 'react'
-import type { OptimizerHealthSnapshotSummary } from '../../lib/api'
+import { useEffect, useMemo, useState } from 'react'
+import type {
+  BotResponse,
+  OptimizerHealthPolicyActionMode,
+  OptimizerHealthPolicyActionSummary,
+  OptimizerHealthPolicySummary,
+  OptimizerHealthPolicyUpsertRequest,
+  OptimizerHealthSnapshotSummary,
+  OptimizerSchedule,
+} from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import Button from '../../components/ui/Button'
 
 interface GridOptimizerHealthPanelProps {
   snapshots: OptimizerHealthSnapshotSummary[]
+  policies: OptimizerHealthPolicySummary[]
+  actions: OptimizerHealthPolicyActionSummary[]
+  schedules: OptimizerSchedule[]
+  bots: BotResponse[]
   isLoading: boolean
+  isSavingPolicy: boolean
   error: string | null
   onRefresh: () => void
+  onSavePolicy: (request: OptimizerHealthPolicyUpsertRequest) => Promise<OptimizerHealthPolicySummary | null>
+  onRunSchedule: (schedule: OptimizerSchedule) => void
   onSelectRun: (runId: string) => void
 }
 
@@ -81,9 +96,16 @@ const formatDateTime = (value: number) =>
 
 export default function GridOptimizerHealthPanel({
   snapshots,
+  policies,
+  actions,
+  schedules,
+  bots,
   isLoading,
+  isSavingPolicy,
   error,
   onRefresh,
+  onSavePolicy,
+  onRunSchedule,
   onSelectRun,
 }: GridOptimizerHealthPanelProps) {
   const currentSnapshots = useMemo(() => {
@@ -180,6 +202,34 @@ export default function GridOptimizerHealthPanel({
           ))}
         </div>
       )}
+      <div className="border-t border-border/55 px-4 pb-4 pt-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-foreground">Automation policies</div>
+            <div className="text-xs text-muted-foreground">Scheduled CPU Adaptive rescans can observe or control linked bots.</div>
+          </div>
+        </div>
+        {schedules.length === 0 ? (
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3 text-xs leading-5 text-muted-foreground">
+            Create an optimizer schedule with CPU Adaptive to turn it into a recurring health rescan campaign.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {schedules.slice(0, 6).map((schedule) => (
+              <AutomationPolicyCard
+                key={schedule.id}
+                schedule={schedule}
+                policy={policies.find((item) => item.schedule_id === schedule.id) ?? null}
+                latestAction={actions.find((item) => item.schedule_id === schedule.id) ?? null}
+                bots={bots.filter((bot) => !schedule.script_id || bot.script_id === schedule.script_id)}
+                isSaving={isSavingPolicy}
+                onSavePolicy={onSavePolicy}
+                onRunSchedule={onRunSchedule}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </Panel>
   )
 }
@@ -258,6 +308,170 @@ function HealthSnapshotCard({
         <span>{formatDateTime(snapshot.created_at)}</span>
       </div>
     </button>
+  )
+}
+
+function AutomationPolicyCard({
+  schedule,
+  policy,
+  latestAction,
+  bots,
+  isSaving,
+  onSavePolicy,
+  onRunSchedule,
+}: {
+  schedule: OptimizerSchedule
+  policy: OptimizerHealthPolicySummary | null
+  latestAction: OptimizerHealthPolicyActionSummary | null
+  bots: BotResponse[]
+  isSaving: boolean
+  onSavePolicy: (request: OptimizerHealthPolicyUpsertRequest) => Promise<OptimizerHealthPolicySummary | null>
+  onRunSchedule: (schedule: OptimizerSchedule) => void
+}) {
+  const [enabled, setEnabled] = useState(policy?.enabled ?? true)
+  const [mode, setMode] = useState<OptimizerHealthPolicyActionMode>(
+    policy?.action_mode === 'auto_control' || policy?.action_mode === 'notify'
+      ? policy.action_mode
+      : 'observe',
+  )
+  const [botId, setBotId] = useState(policy?.bot_id ?? '')
+  const [closePosition, setClosePosition] = useState(policy?.close_position_on_disable ?? false)
+
+  useEffect(() => {
+    setEnabled(policy?.enabled ?? true)
+    setMode(
+      policy?.action_mode === 'auto_control' || policy?.action_mode === 'notify'
+        ? policy.action_mode
+        : 'observe',
+    )
+    setBotId(policy?.bot_id ?? '')
+    setClosePosition(policy?.close_position_on_disable ?? false)
+  }, [
+    policy?.action_mode,
+    policy?.bot_id,
+    policy?.close_position_on_disable,
+    policy?.enabled,
+    policy?.id,
+    policy?.updated_at,
+  ])
+
+  const botLabel = (bot: BotResponse) => `${bot.symbol} ${bot.timeframe} (${bot.status})`
+  const canAutoControl = mode !== 'auto_control' || botId.length > 0
+
+  const handleSave = () => {
+    if (!canAutoControl) return
+    void onSavePolicy({
+      schedule_id: schedule.id,
+      bot_id: botId || null,
+      enabled,
+      action_mode: mode,
+      start_threshold: policy?.start_threshold ?? 0.76,
+      stop_threshold: policy?.stop_threshold ?? 0.45,
+      max_degradation: policy?.max_degradation ?? 0.25,
+      cooldown_minutes: policy?.cooldown_minutes ?? 60,
+      close_position_on_disable: closePosition,
+    })
+  }
+
+  return (
+    <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium text-foreground">{schedule.name}</div>
+          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+            <span>{schedule.enabled ? 'Scheduled' : 'Paused'}</span>
+            <span>{formatList(schedule.request_summary.symbols, 'No symbols')}</span>
+            <span>{formatList(schedule.request_summary.timeframes, 'No timeframes')}</span>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-8 flex-shrink-0 rounded-[10px] px-2.5 text-xs"
+          onClick={() => onRunSchedule(schedule)}
+        >
+          Rescan
+        </Button>
+      </div>
+
+      <div className="mt-3 grid gap-2">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(event) => setEnabled(event.target.checked)}
+            className="h-4 w-4 rounded border-border bg-transparent"
+          />
+          Policy enabled
+        </label>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <select
+            value={mode}
+            onChange={(event) => setMode(event.target.value as OptimizerHealthPolicyActionMode)}
+            className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2 text-xs text-foreground"
+          >
+            <option value="observe">Observe</option>
+            <option value="notify">Notify</option>
+            <option value="auto_control">Auto-control bot</option>
+          </select>
+
+          <select
+            value={botId}
+            onChange={(event) => setBotId(event.target.value)}
+            className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2 text-xs text-foreground"
+          >
+            <option value="">No linked bot</option>
+            {bots.map((bot) => (
+              <option key={bot.id} value={bot.id}>
+                {botLabel(bot)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={closePosition}
+            onChange={(event) => setClosePosition(event.target.checked)}
+            className="h-4 w-4 rounded border-border bg-transparent"
+          />
+          Close position before auto-stop
+        </label>
+      </div>
+
+      {mode === 'auto_control' && !canAutoControl ? (
+        <div className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-xs text-amber-300">
+          Link a bot before enabling auto-control.
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="min-w-0 text-[11px] leading-5 text-muted-foreground">
+          {latestAction ? (
+            <div className="truncate">
+              {latestAction.applied ? 'Applied' : 'Logged'} {latestAction.action}: {latestAction.reason}
+            </div>
+          ) : policy?.last_action ? (
+            <div className="truncate">Last action: {policy.last_action}</div>
+          ) : (
+            <div className="truncate">No policy action yet</div>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="min-h-8 flex-shrink-0 rounded-[10px] px-3 text-xs"
+          disabled={isSaving || !canAutoControl}
+          onClick={handleSave}
+        >
+          Save
+        </Button>
+      </div>
+    </div>
   )
 }
 

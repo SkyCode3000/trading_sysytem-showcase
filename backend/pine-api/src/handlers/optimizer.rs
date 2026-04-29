@@ -25,7 +25,9 @@ mod run_endpoints;
 mod summary;
 mod types;
 
-pub use health_endpoints::optimizer_health_snapshots;
+pub use health_endpoints::{
+    optimizer_health_policies, optimizer_health_policy_upsert, optimizer_health_snapshots,
+};
 pub use lifecycle_endpoints::{optimizer_cancel, optimizer_delete};
 pub use query_endpoints::{optimizer_get, optimizer_list};
 pub use repeat_endpoints::optimizer_repeat;
@@ -37,8 +39,10 @@ use summary::{
 pub use types::{
     OptimizeRepeatRequest, OptimizeRunDetailResponse, OptimizeRunRequest,
     OptimizeRunRequestSummary, OptimizeRunResponse, OptimizeRunResultSummary, OptimizeRunSummary,
-    OptimizeRunsQuery, OptimizeRunsResponse, OptimizerHealthSnapshotSummary,
-    OptimizerHealthSnapshotsQuery, OptimizerHealthSnapshotsResponse,
+    OptimizeRunsQuery, OptimizeRunsResponse, OptimizerHealthPoliciesResponse,
+    OptimizerHealthPolicyActionSummary, OptimizerHealthPolicySummary,
+    OptimizerHealthSnapshotSummary, OptimizerHealthSnapshotsQuery,
+    OptimizerHealthSnapshotsResponse, UpsertOptimizerHealthPolicyRequest,
 };
 
 fn optimizer_runtime_disabled_error() -> (StatusCode, Json<ErrorResponse>) {

@@ -7,6 +7,7 @@ use tokio::process::Command;
 use tracing::warn;
 
 use crate::optimizer_health::record_optimizer_health_snapshot;
+use crate::optimizer_health_policy::apply_optimizer_health_policy;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 
 const OPTIMIZER_WORKER_CHILD_ENV: &str = "PINE_OPTIMIZER_WORKER_CHILD";
@@ -300,7 +301,7 @@ impl OptimizerQueue {
                                 .await;
                             let health_repo =
                                 OptimizerHealthRepository::new(state.db().pool().clone());
-                            if let Err(err) = record_optimizer_health_snapshot(
+                            match record_optimizer_health_snapshot(
                                 &health_repo,
                                 job.user_id,
                                 job.run_id,
@@ -311,10 +312,23 @@ impl OptimizerQueue {
                             )
                             .await
                             {
-                                warn!(
-                                    "Failed to persist optimizer health snapshot for run {}: {}",
-                                    job.run_id, err
-                                );
+                                Ok(Some(snapshot)) => {
+                                    if let Err(err) =
+                                        apply_optimizer_health_policy(&state, &snapshot).await
+                                    {
+                                        warn!(
+                                            "Failed to apply optimizer health policy for run {}: {}",
+                                            job.run_id, err
+                                        );
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(err) => {
+                                    warn!(
+                                        "Failed to persist optimizer health snapshot for run {}: {}",
+                                        job.run_id, err
+                                    );
+                                }
                             }
                             state.emit_event(AppEvent::new(
                                 job.user_id,
