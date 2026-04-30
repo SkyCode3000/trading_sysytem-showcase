@@ -154,6 +154,8 @@ export type {
   StrategyControlState,
   StrategyScoutCandidate,
   StrategyScoutFeatures,
+  StrategyScoutGroup,
+  StrategyScoutGroupMember,
   StrategyScoutResponse,
   StrategyScoutSourceSummary,
 } from './apiTypes/controlTypes'

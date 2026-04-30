@@ -23,6 +23,7 @@ export const controlApi = {
 
   async strategyScout(params: {
     limit?: number
+    group_limit?: number
     include_duplicates?: boolean
     min_score?: number
   } = {}): Promise<StrategyScoutResponse> {

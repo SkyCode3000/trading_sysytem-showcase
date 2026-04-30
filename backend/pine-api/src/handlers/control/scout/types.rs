@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize)]
 pub struct StrategyScoutQuery {
     pub limit: Option<usize>,
+    pub group_limit: Option<usize>,
     pub include_duplicates: Option<bool>,
     pub min_score: Option<f64>,
 }
@@ -16,9 +17,40 @@ pub struct StrategyScoutResponse {
     pub duplicate_families: usize,
     pub duplicate_hidden: usize,
     pub limit: usize,
+    pub group_limit: usize,
     pub min_score: f64,
     pub include_duplicates: bool,
+    pub groups: Vec<StrategyScoutGroup>,
     pub items: Vec<StrategyScoutCandidate>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StrategyScoutGroup {
+    pub family_key: String,
+    pub size: usize,
+    pub top_score: f64,
+    pub average_score: f64,
+    pub tier: String,
+    pub action: String,
+    pub tags: Vec<String>,
+    pub representative_script_id: String,
+    pub representative_script_name: String,
+    pub representative_author_username: Option<String>,
+    pub representative_detail_url: Option<String>,
+    pub warning_count: usize,
+    pub blocker_count: usize,
+    pub repaint_flags: usize,
+    pub security_calls: usize,
+    pub sample_scripts: Vec<StrategyScoutGroupMember>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StrategyScoutGroupMember {
+    pub script_id: String,
+    pub script_name: String,
+    pub score: f64,
+    pub tier: String,
+    pub action: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

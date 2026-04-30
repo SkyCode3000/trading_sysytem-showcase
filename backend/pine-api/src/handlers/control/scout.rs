@@ -11,10 +11,15 @@ use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::state::AppState;
 use scoring::score_strategy_candidate;
-use types::{StrategyScoutCandidate, StrategyScoutQuery, StrategyScoutResponse};
+use types::{
+    StrategyScoutCandidate, StrategyScoutGroup, StrategyScoutGroupMember, StrategyScoutQuery,
+    StrategyScoutResponse,
+};
 
 const MAX_SCOUT_LIMIT: usize = 300;
 const DEFAULT_SCOUT_LIMIT: usize = 50;
+const MAX_SCOUT_GROUP_LIMIT: usize = 100;
+const DEFAULT_SCOUT_GROUP_LIMIT: usize = 24;
 const TRADINGVIEW_PROVIDER: &str = "tradingview";
 
 pub async fn strategy_scout(
@@ -26,6 +31,10 @@ pub async fn strategy_scout(
         .limit
         .unwrap_or(DEFAULT_SCOUT_LIMIT)
         .clamp(1, MAX_SCOUT_LIMIT);
+    let group_limit = query
+        .group_limit
+        .unwrap_or(DEFAULT_SCOUT_GROUP_LIMIT)
+        .clamp(1, MAX_SCOUT_GROUP_LIMIT);
     let min_score = query.min_score.unwrap_or(45.0).clamp(0.0, 100.0);
     let include_duplicates = query.include_duplicates.unwrap_or(false);
 
@@ -60,6 +69,7 @@ pub async fn strategy_scout(
 
     let duplicate_families = family_counts.values().filter(|count| **count > 1).count();
     let scored = candidates.len();
+    let groups = build_strategy_groups(&candidates, min_score, group_limit);
     let (items, duplicate_hidden) =
         shortlist_candidates(candidates, min_score, include_duplicates, limit);
 
@@ -71,8 +81,10 @@ pub async fn strategy_scout(
         duplicate_families,
         duplicate_hidden,
         limit,
+        group_limit,
         min_score,
         include_duplicates,
+        groups,
         items,
     }))
 }
@@ -122,6 +134,103 @@ fn rank_candidates(a: &StrategyScoutCandidate, b: &StrategyScoutCandidate) -> Or
         .unwrap_or(Ordering::Equal)
         .then_with(|| b.source_likes().cmp(&a.source_likes()))
         .then_with(|| a.script_name.cmp(&b.script_name))
+}
+
+fn build_strategy_groups(
+    candidates: &[StrategyScoutCandidate],
+    min_score: f64,
+    group_limit: usize,
+) -> Vec<StrategyScoutGroup> {
+    let mut grouped = HashMap::<String, Vec<StrategyScoutCandidate>>::new();
+    for candidate in candidates
+        .iter()
+        .filter(|candidate| candidate.score >= min_score)
+    {
+        grouped
+            .entry(candidate.family_key.clone())
+            .or_default()
+            .push(candidate.clone());
+    }
+
+    let mut groups = grouped
+        .into_iter()
+        .filter_map(|(family_key, mut members)| {
+            members.sort_by(rank_candidates);
+            build_strategy_group(family_key, members)
+        })
+        .collect::<Vec<_>>();
+
+    groups.sort_by(|a, b| {
+        b.top_score
+            .partial_cmp(&a.top_score)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| b.size.cmp(&a.size))
+            .then_with(|| {
+                a.representative_script_name
+                    .cmp(&b.representative_script_name)
+            })
+    });
+    groups.truncate(group_limit);
+    groups
+}
+
+fn build_strategy_group(
+    family_key: String,
+    members: Vec<StrategyScoutCandidate>,
+) -> Option<StrategyScoutGroup> {
+    let representative = members.first()?;
+    let average_score = members.iter().map(|item| item.score).sum::<f64>() / members.len() as f64;
+    let tags = top_group_tags(&members);
+    let warning_count = members.iter().map(|item| item.warnings.len()).sum();
+    let blocker_count = members.iter().map(|item| item.blockers.len()).sum();
+    let repaint_flags = members
+        .iter()
+        .map(|item| item.features.repaint_flags)
+        .sum::<usize>();
+    let security_calls = members
+        .iter()
+        .map(|item| item.features.security_calls)
+        .sum::<usize>();
+    let sample_scripts = members
+        .iter()
+        .take(4)
+        .map(|item| StrategyScoutGroupMember {
+            script_id: item.script_id.clone(),
+            script_name: item.script_name.clone(),
+            score: item.score,
+            tier: item.tier.clone(),
+            action: item.action.clone(),
+        })
+        .collect();
+
+    Some(StrategyScoutGroup {
+        family_key,
+        size: members.len(),
+        top_score: representative.score,
+        average_score: (average_score * 10.0).round() / 10.0,
+        tier: representative.tier.clone(),
+        action: representative.action.clone(),
+        tags,
+        representative_script_id: representative.script_id.clone(),
+        representative_script_name: representative.script_name.clone(),
+        representative_author_username: representative.author_username.clone(),
+        representative_detail_url: representative.detail_url.clone(),
+        warning_count,
+        blocker_count,
+        repaint_flags,
+        security_calls,
+        sample_scripts,
+    })
+}
+
+fn top_group_tags(members: &[StrategyScoutCandidate]) -> Vec<String> {
+    let mut counts = HashMap::<String, usize>::new();
+    for tag in members.iter().flat_map(|item| item.tags.iter()) {
+        *counts.entry(tag.clone()).or_insert(0usize) += 1;
+    }
+    let mut tags = counts.into_iter().collect::<Vec<_>>();
+    tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    tags.into_iter().take(6).map(|(tag, _)| tag).collect()
 }
 
 fn shortlist_candidates(

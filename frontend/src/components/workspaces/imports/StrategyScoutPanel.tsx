@@ -12,6 +12,7 @@ import {
 import {
   api,
   type StrategyScoutCandidate,
+  type StrategyScoutGroup,
   type StrategyScoutResponse,
 } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
@@ -71,6 +72,7 @@ export function StrategyScoutPanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [limit, setLimit] = useState(50)
+  const [groupLimit, setGroupLimit] = useState(24)
   const [minScore, setMinScore] = useState(45)
   const [includeDuplicates, setIncludeDuplicates] = useState(false)
 
@@ -80,6 +82,7 @@ export function StrategyScoutPanel({
     try {
       const response = await api.strategyScout({
         limit,
+        group_limit: groupLimit,
         min_score: minScore,
         include_duplicates: includeDuplicates,
       })
@@ -89,7 +92,7 @@ export function StrategyScoutPanel({
     } finally {
       setLoading(false)
     }
-  }, [includeDuplicates, limit, minScore])
+  }, [groupLimit, includeDuplicates, limit, minScore])
 
   useEffect(() => {
     void loadScout()
@@ -101,6 +104,7 @@ export function StrategyScoutPanel({
       scored: result?.scored ?? 0,
       shortlisted: result?.shortlisted ?? 0,
       families: result?.duplicate_families ?? 0,
+      shownGroups: result?.groups.length ?? 0,
       hidden: result?.duplicate_hidden ?? 0,
     }),
     [result],
@@ -133,6 +137,20 @@ export function StrategyScoutPanel({
                 className="bg-transparent text-foreground outline-none"
               >
                 {[25, 50, 100, 200].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2 text-xs text-muted-foreground">
+              <span>Groups</span>
+              <select
+                value={groupLimit}
+                onChange={(event) => setGroupLimit(Number(event.target.value))}
+                className="bg-transparent text-foreground outline-none"
+              >
+                {[12, 24, 48, 72].map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
@@ -174,6 +192,7 @@ export function StrategyScoutPanel({
           <CompactStat label="Scored" value={formatCount(stats.scored)} />
           <CompactStat label="Shortlist" value={formatCount(stats.shortlisted)} tone="success" />
           <CompactStat label="Families" value={formatCount(stats.families)} tone="warning" />
+          <CompactStat label="Shown groups" value={formatCount(stats.shownGroups)} tone="success" />
           <CompactStat label="Hidden duplicates" value={formatCount(stats.hidden)} tone="warning" />
         </div>
 
@@ -186,6 +205,18 @@ export function StrategyScoutPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+        {result && result.groups.length > 0 ? (
+          <StrategyScoutGroupGrid
+            groups={result.groups}
+            openingId={openingId}
+            onOpenScriptInStudio={onOpenScriptInStudio}
+          />
+        ) : null}
+
+        <div className="mb-2 mt-4 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          <Search size={13} />
+          Candidate Shortlist
+        </div>
         <div className="grid gap-2">
           {(result?.items ?? []).map((candidate, index) => (
             <StrategyScoutRow
@@ -205,6 +236,113 @@ export function StrategyScoutPanel({
         ) : null}
       </div>
     </section>
+  )
+}
+
+function StrategyScoutGroupGrid({
+  groups,
+  openingId,
+  onOpenScriptInStudio,
+}: {
+  groups: StrategyScoutGroup[]
+  openingId: string | null
+  onOpenScriptInStudio: (scriptId: string) => void
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        <Layers size={13} />
+        Strategy Families
+      </div>
+      <div className="grid gap-2 xl:grid-cols-2">
+        {groups.map((group) => (
+          <StrategyScoutGroupCard
+            key={group.family_key}
+            group={group}
+            opening={openingId === group.representative_script_id}
+            onOpenScriptInStudio={onOpenScriptInStudio}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function StrategyScoutGroupCard({
+  group,
+  opening,
+  onOpenScriptInStudio,
+}: {
+  group: StrategyScoutGroup
+  opening: boolean
+  onOpenScriptInStudio: (scriptId: string) => void
+}) {
+  const tone = scoreTone(group.tier)
+  const riskLabel =
+    group.blocker_count > 0
+      ? `${group.blocker_count} blocker`
+      : group.repaint_flags > 0 || group.security_calls > 0
+        ? `${group.repaint_flags + group.security_calls} review`
+        : `${group.warning_count} warning`
+
+  return (
+    <article className="rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.24)] px-3 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                'inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+                tierToneClassName[tone],
+              )}
+            >
+              {Math.round(group.top_score)} top / {Math.round(group.average_score)} avg
+            </span>
+            <span className="rounded-full border border-border/60 px-2.5 py-1 text-[11px] text-muted-foreground">
+              {formatCount(group.size)} scripts
+            </span>
+          </div>
+          <h3 className="mt-2 truncate text-sm font-semibold text-foreground">
+            {group.representative_script_name}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+            <span>{group.representative_author_username ?? 'unknown author'}</span>
+            <span>{actionLabel(group.action)}</span>
+            <span>{riskLabel}</span>
+          </div>
+        </div>
+
+        <Button
+          size="xs"
+          variant="secondary"
+          disabled={opening}
+          onClick={() => onOpenScriptInStudio(group.representative_script_id)}
+        >
+          {opening ? <RefreshCw size={13} className="animate-spin" /> : null}
+          Open rep
+        </Button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {group.tags.slice(0, 6).map((tag) => (
+          <span
+            key={tag}
+            className="rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.34)] px-2 py-0.5 text-[10px] text-muted-foreground"
+          >
+            {tag}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-3 grid gap-1.5 text-[11px] text-muted-foreground">
+        {group.sample_scripts.slice(0, 3).map((item) => (
+          <div key={item.script_id} className="flex min-w-0 items-center justify-between gap-2">
+            <span className="truncate">{item.script_name}</span>
+            <span className="shrink-0 font-medium text-foreground">{Math.round(item.score)}</span>
+          </div>
+        ))}
+      </div>
+    </article>
   )
 }
 

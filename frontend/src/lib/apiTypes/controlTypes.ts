@@ -45,9 +45,38 @@ export interface StrategyScoutResponse {
   duplicate_families: number
   duplicate_hidden: number
   limit: number
+  group_limit: number
   min_score: number
   include_duplicates: boolean
+  groups: StrategyScoutGroup[]
   items: StrategyScoutCandidate[]
+}
+
+export interface StrategyScoutGroup {
+  family_key: string
+  size: number
+  top_score: number
+  average_score: number
+  tier: string
+  action: string
+  tags: string[]
+  representative_script_id: string
+  representative_script_name: string
+  representative_author_username?: string | null
+  representative_detail_url?: string | null
+  warning_count: number
+  blocker_count: number
+  repaint_flags: number
+  security_calls: number
+  sample_scripts: StrategyScoutGroupMember[]
+}
+
+export interface StrategyScoutGroupMember {
+  script_id: string
+  script_name: string
+  score: number
+  tier: string
+  action: string
 }
 
 export interface StrategyScoutCandidate {
