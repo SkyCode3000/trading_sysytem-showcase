@@ -28,6 +28,9 @@ const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
 const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
+const StrategyResearchWorkspace = lazy(
+  () => import('./components/workspaces/StrategyResearchWorkspace')
+)
 const OptimizerWorkspace = lazy(() => import('./components/workspaces/OptimizerWorkspace'))
 const TradingViewLibraryWorkspace = lazy(
   () => import('./components/workspaces/TradingViewLibraryWorkspace')
@@ -215,8 +218,14 @@ function App() {
             {activeTab === 'editor' && (
               <EditorWorkspace
                 onOpenLibrary={() => setActiveTab('library')}
-                onOpenOptimizer={() => setActiveTab('optimizer')}
+              />
+            )}
+            {activeTab === 'research' && (
+              <StrategyResearchWorkspace
+                onOpenStudio={() => setActiveTab('editor')}
+                onOpenLab={() => setActiveTab('optimizer')}
                 onOpenBots={() => setActiveTab('bots')}
+                onOpenLibrary={() => setActiveTab('library')}
               />
             )}
             {activeTab === 'optimizer' && (
@@ -234,12 +243,7 @@ function App() {
                 onOpenLibrary={() => setActiveTab('library')}
               />
             )}
-            {activeTab === 'bots' && (
-              <BotsWorkspace
-                onOpenStudio={() => setActiveTab('editor')}
-                onOpenOptimizer={() => setActiveTab('optimizer')}
-              />
-            )}
+            {activeTab === 'bots' && <BotsWorkspace />}
           </Suspense>
         </div>
         {auxPanel && (

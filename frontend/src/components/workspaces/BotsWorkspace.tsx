@@ -6,27 +6,14 @@ import BotDetailsRail from '../BotDetailsRail'
 import BotChartPanel from '../BotChartPanel'
 import BotMarketDataController from '../BotMarketDataController'
 import BotsPanel from '../BotsPanel'
-import StrategyControlCard from '../StrategyControlCard'
-import ControlObserverPanel from '../ControlObserverPanel'
 import Button from '../ui/Button'
-import { api } from '../../lib/api'
-import { useAppStore } from '../../store/appStore'
 import { useBotDraftStore } from '../../store/botDraftStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
-type BotsWorkspaceProps = {
-  onOpenStudio?: () => void
-  onOpenOptimizer?: () => void
-}
-
-export default function BotsWorkspace({
-  onOpenStudio,
-  onOpenOptimizer,
-}: BotsWorkspaceProps) {
-  const { selectedBotId, lastOpenedScriptId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
+export default function BotsWorkspace() {
+  const { selectedBotId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
     (state) => ({
       selectedBotId: state.selectedBotId,
-      lastOpenedScriptId: state.lastOpenedScriptId,
       view: state.view,
       setSelectedBotId: state.setSelectedBotId,
       setView: state.setView,
@@ -40,11 +27,9 @@ export default function BotsWorkspace({
     }),
     shallow,
   )
-  const currentScript = useAppStore((state) => state.currentScript)
   const [builderSeed, setBuilderSeed] = useState<BotBuilderSeed | null>(null)
   const [builderKey, setBuilderKey] = useState(0)
   const [refreshToken, setRefreshToken] = useState(0)
-  const [selectedBotScriptId, setSelectedBotScriptId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!draft) return
@@ -60,29 +45,6 @@ export default function BotsWorkspace({
   }, [clearDraft, draft, setView])
 
   const isBuilderVisible = view === 'builder'
-  const controlScriptId = selectedBotScriptId ?? lastOpenedScriptId ?? currentScript?.id ?? null
-  const controlScriptName = selectedBotScriptId ? null : currentScript?.name ?? null
-
-  useEffect(() => {
-    if (!selectedBotId) {
-      setSelectedBotScriptId(null)
-      return
-    }
-    let cancelled = false
-    void api
-      .listBots()
-      .then((bots) => {
-        if (cancelled) return
-        const bot = bots.find((item) => item.id === selectedBotId)
-        setSelectedBotScriptId(bot?.script_id ?? null)
-      })
-      .catch(() => {
-        if (!cancelled) setSelectedBotScriptId(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [selectedBotId])
 
   const contentGridClassName = useMemo(
     () =>
@@ -118,16 +80,6 @@ export default function BotsWorkspace({
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="flex h-full min-h-0 flex-col gap-4">
-        <StrategyControlCard
-          scriptId={controlScriptId}
-          scriptName={controlScriptName}
-          context="bots"
-          compact
-          onOpenStudio={onOpenStudio}
-          onOpenLab={onOpenOptimizer}
-        />
-        <ControlObserverPanel />
-
         <div className={contentGridClassName}>
           <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
             <BotsPanel

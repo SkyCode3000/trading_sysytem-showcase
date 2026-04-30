@@ -5,6 +5,7 @@ import {
   Database,
   Gauge,
   Globe2,
+  Microscope,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
@@ -34,9 +35,15 @@ const workspaceMeta: Record<WorkspaceTab, GuideMeta> = {
   },
   optimizer: {
     label: 'Lab',
-    summary: 'Search parameters, verify health.',
+    summary: 'Search parameters.',
     icon: Gauge,
     primaryAction: { label: 'Open Bots', tab: 'bots' },
+  },
+  research: {
+    label: 'Research',
+    summary: 'Inspect strategy state.',
+    icon: Microscope,
+    primaryAction: { label: 'Open Lab', tab: 'optimizer' },
   },
   bots: {
     label: 'Bots',
@@ -60,6 +67,7 @@ const workspaceMeta: Record<WorkspaceTab, GuideMeta> = {
 
 const workflowTabs = [
   { id: 'editor', label: 'Studio', caption: 'Build', icon: Code2 },
+  { id: 'research', label: 'Research', caption: 'Inspect', icon: Microscope },
   { id: 'optimizer', label: 'Lab', caption: 'Optimize', icon: Gauge },
   { id: 'bots', label: 'Bots', caption: 'Operate', icon: Bot },
 ] satisfies Array<{

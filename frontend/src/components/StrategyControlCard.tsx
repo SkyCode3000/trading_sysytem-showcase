@@ -16,7 +16,7 @@ import Button from './ui/Button'
 type StrategyControlCardProps = {
   scriptId?: string | null
   scriptName?: string | null
-  context?: 'studio' | 'lab' | 'bots'
+  context?: 'studio' | 'research' | 'lab' | 'bots'
   compact?: boolean
   className?: string
   onOpenStudio?: () => void

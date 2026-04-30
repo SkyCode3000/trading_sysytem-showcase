@@ -1,6 +1,6 @@
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
 
-export type WorkspaceTab = 'editor' | 'optimizer' | 'library' | 'imports' | 'bots'
+export type WorkspaceTab = 'editor' | 'research' | 'optimizer' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
@@ -57,6 +57,10 @@ export type UserSettings = {
   optimizerWorkspace?: {
     lastOpenedScriptId?: string | null
   }
+  strategyResearch?: {
+    scriptIds?: string[]
+    selectedScriptId?: string | null
+  }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
   }
@@ -83,6 +87,17 @@ const asTrimmedString = (value: unknown) =>
 const asNullableString = (value: unknown) =>
   value === null ? null : asTrimmedString(value)
 
+const asStringArray = (value: unknown): string[] | undefined =>
+  Array.isArray(value)
+    ? Array.from(
+        new Set(
+          value
+            .map((item) => asTrimmedString(item))
+            .filter((item): item is string => Boolean(item)),
+        ),
+      )
+    : undefined
+
 const asBoolean = (value: unknown) =>
   typeof value === 'boolean' ? value : undefined
 
@@ -91,6 +106,7 @@ const asFiniteNumber = (value: unknown) =>
 
 const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined =>
   value === 'editor' ||
+  value === 'research' ||
   value === 'optimizer' ||
   value === 'library' ||
   value === 'imports' ||
@@ -189,6 +205,13 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
       }
     : undefined
 
+  const strategyResearch = isPlainObject(value.strategyResearch)
+    ? {
+        scriptIds: asStringArray(value.strategyResearch.scriptIds),
+        selectedScriptId: asNullableString(value.strategyResearch.selectedScriptId),
+      }
+    : undefined
+
   const symbolSearch = isPlainObject(value.symbolSearch)
     ? {
         activeQuote: asTrimmedString(value.symbolSearch.activeQuote),
@@ -219,6 +242,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     editorWorkspace,
     strategyReport,
     optimizerWorkspace,
+    strategyResearch,
     systemMonitor,
     symbolSearch,
     botsWorkspace,
@@ -238,6 +262,9 @@ const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>):
   optimizerWorkspace: next.optimizerWorkspace
     ? { ...previous.optimizerWorkspace, ...next.optimizerWorkspace }
     : previous.optimizerWorkspace,
+  strategyResearch: next.strategyResearch
+    ? { ...previous.strategyResearch, ...next.strategyResearch }
+    : previous.strategyResearch,
   systemMonitor: next.systemMonitor
     ? { ...previous.systemMonitor, ...next.systemMonitor }
     : previous.systemMonitor,
