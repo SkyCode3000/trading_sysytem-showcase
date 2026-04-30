@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import GridOptimizer from '../GridOptimizer'
 
-type OptimizerWorkspaceProps = {
+type ScanWorkspaceProps = {
   onOpenStudio?: () => void
   onOpenBots?: () => void
 }
 
-export default function OptimizerWorkspace({
+export default function ScanWorkspace({
   onOpenStudio,
   onOpenBots,
-}: OptimizerWorkspaceProps) {
+}: ScanWorkspaceProps) {
   const [resultsTarget, setResultsTarget] = useState<HTMLDivElement | null>(null)
   const [historyTarget, setHistoryTarget] = useState<HTMLDivElement | null>(null)
 

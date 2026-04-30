@@ -538,7 +538,7 @@ export default function GridOptimizerResultsPanel({
               <Gauge size={18} />
             </div>
             <div className="mt-4 text-base font-semibold text-foreground">
-              Build an optimization run
+              Build a scan run
             </div>
             <div className="mt-2 text-sm leading-6 text-muted-foreground">
               Choose a saved script, market scope and parameter grid. Results will appear here with the best configurations ready to open in Studio or convert into bots.
@@ -546,7 +546,7 @@ export default function GridOptimizerResultsPanel({
             {onOpenNewRun ? (
               <Button className="mt-5 rounded-lg" onClick={onOpenNewRun}>
                 <Play size={14} fill="currentColor" />
-                Configure run
+                Configure scan
               </Button>
             ) : null}
           </div>

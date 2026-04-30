@@ -234,7 +234,7 @@ export default function GridOptimizerHealthPanel({
         </div>
         {schedules.length === 0 ? (
           <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3 text-xs leading-5 text-muted-foreground">
-            Create an optimizer schedule with CPU Adaptive to turn it into a recurring health rescan campaign.
+            Create a CPU Adaptive scan plan to turn it into a recurring health rescan campaign.
           </div>
         ) : (
           <div className="space-y-2">

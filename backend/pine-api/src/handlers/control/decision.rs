@@ -60,8 +60,8 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
         return decision(
             "optimizing",
             "wait",
-            "Optimizer running",
-            "Wait for the active optimizer scan before changing bot state.",
+            "Scan running",
+            "Wait for the active scan before changing bot state.",
             Vec::new(),
             Vec::new(),
         );
@@ -71,8 +71,8 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
         return decision(
             "needs_optimization",
             "optimize",
-            "Optimization needed",
-            "Run CPU Adaptive or CPU Exact to find a verified parameter region.",
+            "Scan needed",
+            "Run CPU Adaptive or CPU Exact scan to find a verified parameter region.",
             Vec::new(),
             Vec::new(),
         );
@@ -83,9 +83,9 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
             "watchlist",
             "rescan",
             "Latest scan incomplete",
-            "The latest optimizer scan did not complete, so refresh the control snapshot before bot actions.",
+            "The latest scan did not complete, so refresh the control snapshot before bot actions.",
             Vec::new(),
-            vec!["Latest optimizer run did not complete.".to_string()],
+            vec!["Latest scan run did not complete.".to_string()],
         );
     }
 

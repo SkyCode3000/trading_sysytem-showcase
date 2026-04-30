@@ -85,7 +85,7 @@ export default function useGridOptimizerSchedules({
       const response = await api.optimizerListSchedules()
       setSchedules(response.schedules)
     } catch (err) {
-      setScheduleError(err instanceof Error ? err.message : 'Failed to load optimizer schedules')
+      setScheduleError(err instanceof Error ? err.message : 'Failed to load scan plans')
     } finally {
       setIsLoadingSchedules(false)
     }
@@ -137,7 +137,7 @@ export default function useGridOptimizerSchedules({
 
   const buildRequest = useCallback(async (): Promise<GridOptimizeRequest | null> => {
     if (!selectedScript) {
-      setScheduleError('Select a saved script before saving a schedule')
+      setScheduleError('Select a saved script before saving a scan plan')
       return null
     }
     if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
@@ -149,7 +149,7 @@ export default function useGridOptimizerSchedules({
       return null
     }
     if (preparedOptimizerOverrides.enabled.length === 0) {
-      setScheduleError('Enable at least one parameter to optimize')
+      setScheduleError('Enable at least one parameter to scan')
       return null
     }
 
@@ -192,7 +192,7 @@ export default function useGridOptimizerSchedules({
     if (!request || !selectedScript) return
     const trimmedName = scheduleName.trim()
     if (!trimmedName) {
-      setScheduleError('Schedule name cannot be empty')
+      setScheduleError('Plan name cannot be empty')
       return
     }
 
@@ -218,7 +218,7 @@ export default function useGridOptimizerSchedules({
       setEditingScheduleId(saved.id)
       return saved
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save optimizer schedule'
+      const message = err instanceof Error ? err.message : 'Failed to save scan plan'
       setScheduleError(message)
       setError(message)
       return null
@@ -248,7 +248,7 @@ export default function useGridOptimizerSchedules({
       }
       return true
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete optimizer schedule'
+      const message = err instanceof Error ? err.message : 'Failed to delete scan plan'
       setScheduleError(message)
       setError(message)
       return false
@@ -263,7 +263,7 @@ export default function useGridOptimizerSchedules({
     try {
       await api.optimizerRunScheduleNow(schedule.id)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start scheduled optimizer run'
+      const message = err instanceof Error ? err.message : 'Failed to start scheduled scan run'
       setScheduleError(message)
       setError(message)
     } finally {
@@ -291,7 +291,7 @@ export default function useGridOptimizerSchedules({
         setEditingScheduleId(updated.id)
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to update optimizer schedule'
+      const message = err instanceof Error ? err.message : 'Failed to update scan plan'
       setScheduleError(message)
       setError(message)
     }

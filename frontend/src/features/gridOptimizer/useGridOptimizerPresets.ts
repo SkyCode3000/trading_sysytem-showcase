@@ -103,7 +103,7 @@ export default function useGridOptimizerPresets({
       setSelectedPresetId(null)
       setPresetName(buildNextPresetName(response.presets))
     } catch (err) {
-      setPresetError(err instanceof Error ? err.message : 'Failed to load optimizer grids')
+      setPresetError(err instanceof Error ? err.message : 'Failed to load scan grids')
       setPresets([])
       setSelectedPresetId(null)
       setPresetName('')
@@ -213,7 +213,7 @@ export default function useGridOptimizerPresets({
         setSelectedPresetId(saved.id)
         setPresetName(saved.name)
       } catch (err) {
-        setPresetError(err instanceof Error ? err.message : 'Failed to save optimizer grid')
+        setPresetError(err instanceof Error ? err.message : 'Failed to save scan grid')
       } finally {
         setIsSavingPreset(false)
       }
@@ -249,7 +249,7 @@ export default function useGridOptimizerPresets({
       setPresetName(buildNextPresetName(presets.filter((preset) => preset.id !== selectedPreset.id)))
       resetParamOverrides()
     } catch (err) {
-      setPresetError(err instanceof Error ? err.message : 'Failed to delete optimizer grid')
+      setPresetError(err instanceof Error ? err.message : 'Failed to delete scan grid')
     } finally {
       setIsDeletingPreset(false)
     }

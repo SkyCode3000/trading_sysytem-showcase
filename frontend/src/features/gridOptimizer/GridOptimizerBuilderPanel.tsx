@@ -201,9 +201,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
             <PanelTitle>
               {optimizerMode === 'schedule'
                 ? editingScheduleId
-                  ? 'Edit Optimizer Schedule'
-                  : 'New Optimizer Schedule'
-                : 'New Optimizer Run'}
+                  ? 'Edit Scan Plan'
+                  : 'New Scan Plan'
+                : 'New Scan Run'}
             </PanelTitle>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -217,7 +217,7 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
                   type="button"
                   onClick={onClose}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
-                  aria-label="Close optimizer builder"
+                  aria-label="Close scan builder"
                 >
                   <X size={16} />
                 </button>

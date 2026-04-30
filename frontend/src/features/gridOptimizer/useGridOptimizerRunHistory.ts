@@ -26,7 +26,7 @@ export default function useGridOptimizerRunHistory({
       const response = await api.optimizerList()
       setRunHistory(dedupeRunHistory(response.runs || []))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load optimizer runs')
+      setError(err instanceof Error ? err.message : 'Failed to load scan runs')
     } finally {
       setIsLoadingRuns(false)
     }

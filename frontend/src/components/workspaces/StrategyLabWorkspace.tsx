@@ -16,8 +16,9 @@ import ControlObserverPanel from '../ControlObserverPanel'
 import ScriptSearchModal from '../ScriptSearchModal'
 import StrategyControlCard from '../StrategyControlCard'
 import Button from '../ui/Button'
+import LabControlPlane from './lab/LabControlPlane'
 
-type ResearchScript = {
+type LabScript = {
   id: string
   name: string
   kind?: string | null
@@ -25,14 +26,14 @@ type ResearchScript = {
   is_public?: boolean
 }
 
-type StrategyResearchWorkspaceProps = {
+type StrategyLabWorkspaceProps = {
   onOpenStudio?: () => void
-  onOpenLab?: () => void
+  onOpenScan?: () => void
   onOpenBots?: () => void
   onOpenLibrary?: () => void
 }
 
-const initialResearchSettings = readUserSettings().strategyResearch
+const initialLabSettings = readUserSettings().strategyLab
 
 const stateToneClassName = (state?: string) => {
   if (state === 'ready' || state === 'running') {
@@ -50,21 +51,21 @@ const stateToneClassName = (state?: string) => {
 const formatPercent = (value?: number | null) =>
   typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '-'
 
-const persistResearchState = (scriptIds: string[], selectedScriptId: string | null) => {
+const persistLabState = (scriptIds: string[], selectedScriptId: string | null) => {
   updateUserSettings({
-    strategyResearch: {
+    strategyLab: {
       scriptIds,
       selectedScriptId,
     },
   })
 }
 
-export default function StrategyResearchWorkspace({
+export default function StrategyLabWorkspace({
   onOpenStudio,
-  onOpenLab,
+  onOpenScan,
   onOpenBots,
   onOpenLibrary,
-}: StrategyResearchWorkspaceProps) {
+}: StrategyLabWorkspaceProps) {
   const { currentScript, scripts, setCode, setCurrentScript, setGlobalError, setScripts } = useAppStore(
     (state) => ({
       currentScript: state.currentScript,
@@ -76,11 +77,11 @@ export default function StrategyResearchWorkspace({
     }),
     shallow,
   )
-  const [scriptIds, setScriptIds] = useState<string[]>(() => initialResearchSettings?.scriptIds ?? [])
+  const [scriptIds, setScriptIds] = useState<string[]>(() => initialLabSettings?.scriptIds ?? [])
   const [selectedScriptId, setSelectedScriptId] = useState<string | null>(
-    () => initialResearchSettings?.selectedScriptId ?? initialResearchSettings?.scriptIds?.[0] ?? null,
+    () => initialLabSettings?.selectedScriptId ?? initialLabSettings?.scriptIds?.[0] ?? null,
   )
-  const [trackedScripts, setTrackedScripts] = useState<ResearchScript[]>([])
+  const [trackedScripts, setTrackedScripts] = useState<LabScript[]>([])
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isOpeningStudio, setIsOpeningStudio] = useState(false)
 
@@ -134,11 +135,11 @@ export default function StrategyResearchWorkspace({
   const updateTrackedIds = useCallback((nextIds: string[], nextSelectedId: string | null) => {
     setScriptIds(nextIds)
     setSelectedScriptId(nextSelectedId)
-    persistResearchState(nextIds, nextSelectedId)
+    persistLabState(nextIds, nextSelectedId)
   }, [])
 
   const addScript = useCallback(
-    (scriptId: string, script?: ResearchScript) => {
+    (scriptId: string, script?: LabScript) => {
       setTrackedScripts((previous) => {
         if (!script) return previous
         const exists = previous.some((item) => item.id === script.id)
@@ -149,7 +150,7 @@ export default function StrategyResearchWorkspace({
       setScriptIds((previous) => {
         const nextIds = [scriptId, ...previous.filter((id) => id !== scriptId)]
         setSelectedScriptId(scriptId)
-        persistResearchState(nextIds, scriptId)
+        persistLabState(nextIds, scriptId)
         return nextIds
       })
     },
@@ -180,7 +181,7 @@ export default function StrategyResearchWorkspace({
   const selectScript = useCallback(
     (scriptId: string) => {
       setSelectedScriptId(scriptId)
-      persistResearchState(scriptIds, scriptId)
+      persistLabState(scriptIds, scriptId)
     },
     [scriptIds],
   )
@@ -212,7 +213,7 @@ export default function StrategyResearchWorkspace({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Microscope size={16} className="text-[hsl(var(--primary)/0.92)]" />
-                  <h2 className="text-sm font-semibold text-foreground">Research list</h2>
+                  <h2 className="text-sm font-semibold text-foreground">Lab list</h2>
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {scriptIds.length} strategies
@@ -233,9 +234,9 @@ export default function StrategyResearchWorkspace({
                 <Code2 size={13} />
                 Current
               </Button>
-              <Button size="xs" variant="ghost" onClick={onOpenLab}>
+              <Button size="xs" variant="ghost" onClick={onOpenScan}>
                 <Gauge size={13} />
-                Lab
+                Scan
               </Button>
               <Button size="xs" variant="ghost" onClick={onOpenBots}>
                 <Bot size={13} />
@@ -284,7 +285,7 @@ export default function StrategyResearchWorkspace({
                           <span className="block truncate text-sm font-semibold text-foreground">
                             {script.name}
                           </span>
-                          <StrategyResearchStateBadge scriptId={script.id} />
+                          <StrategyLabStateBadge scriptId={script.id} />
                         </span>
                       </button>
                       <div className="flex items-center justify-between gap-2 border-t border-border/45 px-3 py-2">
@@ -336,9 +337,9 @@ export default function StrategyResearchWorkspace({
                       {isOpeningStudio ? <RefreshCw size={14} className="animate-spin" /> : <Code2 size={14} />}
                       Studio
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={onOpenLab}>
+                    <Button size="sm" variant="ghost" onClick={onOpenScan}>
                       <Gauge size={14} />
-                      Lab
+                      Scan
                     </Button>
                     <Button size="sm" variant="ghost" onClick={onOpenBots}>
                       <Bot size={14} />
@@ -350,16 +351,17 @@ export default function StrategyResearchWorkspace({
                 <StrategyControlCard
                   scriptId={selectedScript.id}
                   scriptName={selectedScript.name}
-                  context="research"
+                  context="lab"
                   onOpenStudio={() => void openScriptInStudio(selectedScript.id)}
-                  onOpenLab={onOpenLab}
+                  onOpenScan={onOpenScan}
                   onOpenBots={onOpenBots}
                 />
+                <LabControlPlane onOpenScan={onOpenScan} />
               </div>
             ) : (
               <div className="flex min-h-[420px] items-center justify-center text-center">
                 <div>
-                  <div className="text-lg font-semibold text-foreground">Research is empty</div>
+                  <div className="text-lg font-semibold text-foreground">Lab is empty</div>
                   <div className="mt-2 text-sm text-muted-foreground">Add a strategy to inspect state.</div>
                   <Button
                     size="md"
@@ -399,7 +401,7 @@ export default function StrategyResearchWorkspace({
   )
 }
 
-function StrategyResearchStateBadge({ scriptId }: { scriptId: string }) {
+function StrategyLabStateBadge({ scriptId }: { scriptId: string }) {
   const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
   const [error, setError] = useState(false)
 

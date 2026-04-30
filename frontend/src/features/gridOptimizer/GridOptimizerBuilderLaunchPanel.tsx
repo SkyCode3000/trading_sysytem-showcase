@@ -78,7 +78,7 @@ export default function GridOptimizerBuilderLaunchPanel({
     </div>
   ) : preparedOptimizerOverrides.enabled.length === 0 ? (
     <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
-      Enable at least one parameter to generate optimization presets.
+      Enable at least one parameter to generate scan presets.
     </div>
   ) : optimizerSpaceEstimate.exceedsBackendLimit ? (
     <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
@@ -117,11 +117,11 @@ export default function GridOptimizerBuilderLaunchPanel({
           ? isSavingSchedule
             ? 'Saving...'
             : editingScheduleId
-              ? 'Update Schedule'
-              : 'Save Schedule'
+              ? 'Update Plan'
+              : 'Save Plan'
           : isRunning
             ? 'Queued...'
-            : 'Run Optimization'}
+            : 'Run Scan'}
       </Button>
       {optimizerMode === 'manual' && isRunning ? (
         <Button onClick={handleCancel} variant="outline" size="md">

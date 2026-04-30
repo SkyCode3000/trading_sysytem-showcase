@@ -23,12 +23,12 @@ export default function DeleteRunModal({
         if (isDeletingRun) return
         onClose()
       }}
-      ariaLabel="Delete optimizer run"
+      ariaLabel="Delete scan run"
       panelClassName="w-[480px] max-w-[92vw] p-0 overflow-hidden"
     >
       <div className="flex flex-col">
         <div className="border-b border-border/70 px-5 py-4">
-          <div className="text-base font-semibold text-foreground">Delete optimizer run</div>
+          <div className="text-base font-semibold text-foreground">Delete scan run</div>
         </div>
         <div className="px-5 py-4 text-sm text-foreground">
           Delete <strong>{deleteCandidate?.name ?? deleteCandidate?.id.slice(0, 8)}</strong>?

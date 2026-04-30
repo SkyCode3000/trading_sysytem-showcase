@@ -1,6 +1,6 @@
 export const CATEGORY_LABELS: Record<string, string> = {
   script_compile: 'Compile',
-  optimizer: 'Optimizer',
+  optimizer: 'Scan',
   bot_status: 'Bot',
 }
 

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { CalendarClock, History, Sparkles } from 'lucide-react'
+import { CalendarClock, History } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import Button from '../../components/ui/Button'
 import type { GridOptimizerSidebarTab } from './gridOptimizerShellTypes'
@@ -19,11 +19,9 @@ export default function GridOptimizerSidebar({
   controlSlot,
   children,
 }: GridOptimizerSidebarProps) {
-  const isControlActive = activeTab === 'control' || activeTab === 'health'
-
   const body = (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
           variant={activeTab === 'runs' ? 'secondary' : 'ghost'}
@@ -37,20 +35,6 @@ export default function GridOptimizerSidebar({
         >
           <History size={14} />
           Scans
-        </Button>
-        <Button
-          type="button"
-          variant={isControlActive ? 'secondary' : 'ghost'}
-          size="sm"
-          onClick={() => onChangeTab('control')}
-          className={cn(
-            'rounded-full',
-            isControlActive &&
-              'border-[hsl(var(--primary)/0.2)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]',
-          )}
-        >
-          <Sparkles size={14} />
-          Control
         </Button>
         <Button
           type="button"

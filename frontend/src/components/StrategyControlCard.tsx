@@ -16,11 +16,11 @@ import Button from './ui/Button'
 type StrategyControlCardProps = {
   scriptId?: string | null
   scriptName?: string | null
-  context?: 'studio' | 'research' | 'lab' | 'bots'
+  context?: 'studio' | 'lab' | 'scan' | 'bots'
   compact?: boolean
   className?: string
   onOpenStudio?: () => void
-  onOpenLab?: () => void
+  onOpenScan?: () => void
   onOpenBots?: () => void
 }
 
@@ -149,7 +149,7 @@ export default function StrategyControlCard({
   compact = false,
   className,
   onOpenStudio,
-  onOpenLab,
+  onOpenScan,
   onOpenBots,
 }: StrategyControlCardProps) {
   const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
@@ -196,7 +196,7 @@ export default function StrategyControlCard({
     if (!canRunBackendAction(snapshot, action)) {
       if (action === 'compile') onOpenStudio?.()
       else if (action === 'start_bot' || action === 'stop_bot' || action === 'create_bot') onOpenBots?.()
-      else onOpenLab?.()
+      else onOpenScan?.()
       return
     }
 
@@ -212,7 +212,7 @@ export default function StrategyControlCard({
     } finally {
       setIsActionRunning(false)
     }
-  }, [decision?.action, onOpenBots, onOpenLab, onOpenStudio, scriptId, snapshot])
+  }, [decision?.action, onOpenBots, onOpenScan, onOpenStudio, scriptId, snapshot])
 
   const primaryAction = useMemo(() => {
     const action = decision?.action
@@ -239,11 +239,11 @@ export default function StrategyControlCard({
       }
     }
     return {
-      label: context === 'lab' ? decision.label : 'Open Lab',
-      onClick: onOpenLab,
+      label: context === 'scan' ? decision.label : 'Open Scan',
+      onClick: onOpenScan,
       variant: 'secondary' as const,
     }
-  }, [context, decision, onOpenBots, onOpenLab, onOpenStudio, runControlAction, snapshot])
+  }, [context, decision, onOpenBots, onOpenScan, onOpenStudio, runControlAction, snapshot])
 
   const passport = snapshot?.passport
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
@@ -454,7 +454,7 @@ export default function StrategyControlCard({
             <div className={statClassName}>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <Activity size={12} />
-                Optimizer
+                Scan
               </div>
               <div className="mt-1 text-xs font-medium text-foreground">
                 {snapshot.latest_optimizer_run

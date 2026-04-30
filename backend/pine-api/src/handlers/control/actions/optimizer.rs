@@ -65,7 +65,7 @@ pub(super) async fn execute_rescan(
     let Some(run) = context.latest_run.as_ref() else {
         return ActionExecution::rejected(
             action,
-            "Open Lab and define an optimizer grid before the control plane can rescan it.",
+            "Open Scan and define a parameter grid before the control plane can rescan it.",
         );
     };
     let request = match serde_json::from_value::<GridOptimizeApiRequest>(run.request.clone()) {

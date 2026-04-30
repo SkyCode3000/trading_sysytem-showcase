@@ -97,7 +97,7 @@ export default function GridOptimizerHistoryPanel({
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground">
               <History size={16} />
             </div>
-            <div className="mt-3 text-sm font-semibold text-foreground">No optimizer runs</div>
+            <div className="mt-3 text-sm font-semibold text-foreground">No scan runs</div>
             <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
               Start with a focused scan, then compare results here over time.
             </div>

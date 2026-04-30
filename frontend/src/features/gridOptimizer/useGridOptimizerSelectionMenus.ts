@@ -107,7 +107,7 @@ export default function useGridOptimizerSelectionMenus({
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
   const initialScriptIdRef = useRef<string | null>(
-    readUserSettings().optimizerWorkspace?.lastOpenedScriptId ??
+    readUserSettings().scanWorkspace?.lastOpenedScriptId ??
       readUserSettings().lastOpenedScriptId ??
       null
   )
@@ -145,7 +145,7 @@ export default function useGridOptimizerSelectionMenus({
       setSelectedScriptOption(script)
     }
     updateUserSettings({
-      optimizerWorkspace: {
+      scanWorkspace: {
         lastOpenedScriptId: scriptId,
       },
     })
@@ -288,7 +288,7 @@ export default function useGridOptimizerSelectionMenus({
   const resetScheduleDraft = useCallback((mode: OptimizerMode = 'manual') => {
     setOptimizerMode(mode)
     setEditingScheduleId(null)
-    setScheduleName(selectedScript?.name ? `${selectedScript.name} schedule` : 'Optimizer schedule')
+    setScheduleName(selectedScript?.name ? `${selectedScript.name} scan plan` : 'Scan plan')
     setScheduleEnabled(true)
     setScheduleTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
     setScheduleCadenceKind('interval')

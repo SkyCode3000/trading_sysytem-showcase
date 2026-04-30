@@ -178,7 +178,7 @@ export default function useGridOptimizerController({
       const detail = await api.optimizerGet(runId)
       applyRunDetail(detail)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load optimizer run')
+      setError(err instanceof Error ? err.message : 'Failed to load scan run')
     }
   }, [applyRunDetail])
 
@@ -262,7 +262,7 @@ export default function useGridOptimizerController({
       setIsRunModalOpen(false)
       return true
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Optimization failed')
+      setError(err instanceof Error ? err.message : 'Scan failed')
       setIsRunning(false)
       return false
     }
@@ -299,7 +299,7 @@ export default function useGridOptimizerController({
         )
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to cancel optimizer run')
+      setError(err instanceof Error ? err.message : 'Failed to cancel scan run')
     }
   }, [activeRunId, setRunHistory])
 
@@ -324,7 +324,7 @@ export default function useGridOptimizerController({
       }
       setDeleteCandidate(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete optimizer run')
+      setError(err instanceof Error ? err.message : 'Failed to delete scan run')
     } finally {
       setIsDeletingRun(false)
     }

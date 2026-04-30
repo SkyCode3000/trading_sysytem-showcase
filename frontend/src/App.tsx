@@ -17,7 +17,6 @@ import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
 import LoadingOverlay from './app/LoadingOverlay'
 import WorkspaceFallback from './app/WorkspaceFallback'
-import WorkspaceGuide from './app/WorkspaceGuide'
 import { buildRunLoadingUi } from './app/runLoadingUi'
 
 const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
@@ -28,10 +27,10 @@ const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
 const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
-const StrategyResearchWorkspace = lazy(
-  () => import('./components/workspaces/StrategyResearchWorkspace')
+const StrategyLabWorkspace = lazy(
+  () => import('./components/workspaces/StrategyLabWorkspace')
 )
-const OptimizerWorkspace = lazy(() => import('./components/workspaces/OptimizerWorkspace'))
+const ScanWorkspace = lazy(() => import('./components/workspaces/ScanWorkspace'))
 const TradingViewLibraryWorkspace = lazy(
   () => import('./components/workspaces/TradingViewLibraryWorkspace')
 )
@@ -192,7 +191,6 @@ function App() {
           setSettingsOpen(true)
         }}
       />
-      <WorkspaceGuide activeTab={activeTab} onNavigate={setActiveTab} />
       {globalError && (
         <div
           className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
@@ -220,16 +218,16 @@ function App() {
                 onOpenLibrary={() => setActiveTab('library')}
               />
             )}
-            {activeTab === 'research' && (
-              <StrategyResearchWorkspace
+            {activeTab === 'lab' && (
+              <StrategyLabWorkspace
                 onOpenStudio={() => setActiveTab('editor')}
-                onOpenLab={() => setActiveTab('optimizer')}
+                onOpenScan={() => setActiveTab('scan')}
                 onOpenBots={() => setActiveTab('bots')}
                 onOpenLibrary={() => setActiveTab('library')}
               />
             )}
-            {activeTab === 'optimizer' && (
-              <OptimizerWorkspace
+            {activeTab === 'scan' && (
+              <ScanWorkspace
                 onOpenStudio={() => setActiveTab('editor')}
                 onOpenBots={() => setActiveTab('bots')}
               />

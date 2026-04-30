@@ -1,16 +1,9 @@
 import { CalendarClock, Plus } from 'lucide-react'
 import type {
-  BotResponse,
-  OptimizerHealthPolicyActionSummary,
-  OptimizerHealthPolicySummary,
-  OptimizerHealthPolicyUpsertRequest,
-  OptimizerHealthSnapshotSummary,
   OptimizerRunSummary,
   OptimizerSchedule,
 } from '../../lib/api'
 import Button from '../../components/ui/Button'
-import GridOptimizerControlPanel from './GridOptimizerControlPanel'
-import GridOptimizerHealthPanel from './GridOptimizerHealthPanel'
 import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
 import GridOptimizerSchedulesPanel from './GridOptimizerSchedulesPanel'
 import GridOptimizerSidebar from './GridOptimizerSidebar'
@@ -39,19 +32,8 @@ type GridOptimizerSidebarHostProps = {
   activeScheduleRunById: Map<string, OptimizerRunSummary>
   controller: ReturnType<typeof useGridOptimizerController>
   schedules: ReturnType<typeof useGridOptimizerSchedules>
-  healthSnapshots: OptimizerHealthSnapshotSummary[]
-  healthPolicies: OptimizerHealthPolicySummary[]
-  healthPolicyActions: OptimizerHealthPolicyActionSummary[]
-  healthBots: BotResponse[]
-  isLoadingHealthSnapshots: boolean
-  isSavingHealthPolicy: boolean
-  healthError: string | null
   repeatingRunId: string | null
   onChangeTab: (tab: GridOptimizerSidebarTab) => void
-  onRefreshHealth: () => void
-  onSaveHealthPolicy: (
-    request: OptimizerHealthPolicyUpsertRequest,
-  ) => Promise<OptimizerHealthPolicySummary | null>
   onOpenNewRun: () => void
   onOpenNewSchedule: () => void
   onSelectRun: (runId: string) => Promise<void>
@@ -68,17 +50,8 @@ export default function GridOptimizerSidebarHost({
   activeScheduleRunById,
   controller,
   schedules,
-  healthSnapshots,
-  healthPolicies,
-  healthPolicyActions,
-  healthBots,
-  isLoadingHealthSnapshots,
-  isSavingHealthPolicy,
-  healthError,
   repeatingRunId,
   onChangeTab,
-  onRefreshHealth,
-  onSaveHealthPolicy,
   onOpenNewRun,
   onOpenNewSchedule,
   onSelectRun,
@@ -132,7 +105,7 @@ export default function GridOptimizerSidebarHost({
           error={controller.error}
           runError={controller.runError}
         />
-      ) : activeTab === 'schedules' ? (
+      ) : (
         <GridOptimizerSchedulesPanel
           headerAction={
             <Button
@@ -158,38 +131,6 @@ export default function GridOptimizerSidebarHost({
           formatDateRangeLabel={formatDateRangeLabel}
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
-        />
-      ) : activeTab === 'control' ? (
-        <GridOptimizerControlPanel
-          snapshots={healthSnapshots}
-          schedules={schedules.schedules}
-          policies={healthPolicies}
-          actions={healthPolicyActions}
-          bots={healthBots}
-          isLoading={isLoadingHealthSnapshots}
-          error={healthError}
-          onRefresh={onRefreshHealth}
-          onOpenNewRun={onOpenNewRun}
-          onOpenNewSchedule={onOpenNewSchedule}
-          onOpenDiagnostics={() => onChangeTab('health')}
-          onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
-          onSelectRun={(runId) => void onSelectRun(runId)}
-        />
-      ) : (
-        <GridOptimizerHealthPanel
-          snapshots={healthSnapshots}
-          policies={healthPolicies}
-          actions={healthPolicyActions}
-          schedules={schedules.schedules}
-          bots={healthBots}
-          isLoading={isLoadingHealthSnapshots}
-          isSavingPolicy={isSavingHealthPolicy}
-          error={healthError}
-          onRefresh={onRefreshHealth}
-          onSavePolicy={onSaveHealthPolicy}
-          onBackToControl={() => onChangeTab('control')}
-          onRunSchedule={(schedule) => void schedules.handleRunScheduleNow(schedule)}
-          onSelectRun={(runId) => void onSelectRun(runId)}
         />
       )}
     </GridOptimizerSidebar>

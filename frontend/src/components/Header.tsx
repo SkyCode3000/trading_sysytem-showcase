@@ -30,8 +30,8 @@ import IconButton from './ui/IconButton'
 import Select from './ui/Select'
 
 type HeaderProps = {
-  activeTab: 'editor' | 'research' | 'optimizer' | 'library' | 'imports' | 'bots'
-  onTabChange: (tab: 'editor' | 'research' | 'optimizer' | 'library' | 'imports' | 'bots') => void
+  activeTab: 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots'
+  onTabChange: (tab: 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots') => void
   auxPanel?: 'ai' | 'monitor' | 'notifications' | null
   onToggleNotificationsPanel?: () => void
   onToggleAiPanel?: () => void
@@ -50,8 +50,8 @@ type WorkspaceNavItem = {
 
 const MAIN_WORKSPACE_TABS = [
   { id: 'editor', label: 'Studio', icon: Code2, description: 'Build and test strategies' },
-  { id: 'research', label: 'Research', icon: Microscope, description: 'Investigate strategy state' },
-  { id: 'optimizer', label: 'Lab', icon: Gauge, description: 'Optimize parameters' },
+  { id: 'lab', label: 'Lab', icon: Microscope, description: 'Investigate strategy state' },
+  { id: 'scan', label: 'Scan', icon: Gauge, description: 'Search parameters' },
   { id: 'bots', label: 'Bots', icon: Bot, description: 'Monitor and control running bots' },
 ] satisfies WorkspaceNavItem[]
 
@@ -75,8 +75,8 @@ const DEBUG_WORKSPACES = [
 
 const WORKSPACE_TITLE_META = {
   editor: { primary: 'Studio', secondary: null, icon: Code2 },
-  research: { primary: 'Research', secondary: 'Strategy Control', icon: Microscope },
-  optimizer: { primary: 'Lab', secondary: 'Optimize', icon: Gauge },
+  lab: { primary: 'Lab', secondary: 'Strategy Control', icon: Microscope },
+  scan: { primary: 'Scan', secondary: 'Parameter Search', icon: Gauge },
   bots: { primary: 'Bots', secondary: 'Monitor & Automate', icon: Bot },
   library: { primary: 'Import', secondary: 'TradingView Library', icon: Globe2 },
   imports: { primary: 'Debug', secondary: 'Import Diagnostics', icon: Database },

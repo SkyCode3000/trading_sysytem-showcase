@@ -96,7 +96,7 @@ export default function useGridOptimizerDraftActions({
         })
         openBuilder('runs')
       } catch (err) {
-        controller.setError(err instanceof Error ? err.message : 'Failed to prepare repeated optimizer run')
+        controller.setError(err instanceof Error ? err.message : 'Failed to prepare repeated scan run')
       } finally {
         setRepeatingRunId(null)
       }

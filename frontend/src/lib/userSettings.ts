@@ -1,6 +1,6 @@
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
 
-export type WorkspaceTab = 'editor' | 'research' | 'optimizer' | 'library' | 'imports' | 'bots'
+export type WorkspaceTab = 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
@@ -54,10 +54,10 @@ export type UserSettings = {
     subTab?: StrategyReportSubTab
     metricsTab?: StrategyReportMetricsTab
   }
-  optimizerWorkspace?: {
+  scanWorkspace?: {
     lastOpenedScriptId?: string | null
   }
-  strategyResearch?: {
+  strategyLab?: {
     scriptIds?: string[]
     selectedScriptId?: string | null
   }
@@ -104,15 +104,18 @@ const asBoolean = (value: unknown) =>
 const asFiniteNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
-const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined =>
-  value === 'editor' ||
-  value === 'research' ||
-  value === 'optimizer' ||
-  value === 'library' ||
-  value === 'imports' ||
-  value === 'bots'
+const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined => {
+  if (value === 'research') return 'lab'
+  if (value === 'optimizer') return 'scan'
+  return value === 'editor' ||
+    value === 'lab' ||
+    value === 'scan' ||
+    value === 'library' ||
+    value === 'imports' ||
+    value === 'bots'
     ? value
     : undefined
+}
 
 const asAuxPanel = (value: unknown): AuxPanel | undefined =>
   value === 'ai' || value === 'monitor' || value === 'notifications' || value === null
@@ -199,16 +202,28 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
       }
     : undefined
 
-  const optimizerWorkspace = isPlainObject(value.optimizerWorkspace)
+  const scanWorkspaceSource = isPlainObject(value.scanWorkspace)
+    ? value.scanWorkspace
+    : isPlainObject(value.optimizerWorkspace)
+      ? value.optimizerWorkspace
+      : undefined
+
+  const scanWorkspace = scanWorkspaceSource
     ? {
-        lastOpenedScriptId: asNullableString(value.optimizerWorkspace.lastOpenedScriptId),
+        lastOpenedScriptId: asNullableString(scanWorkspaceSource.lastOpenedScriptId),
       }
     : undefined
 
-  const strategyResearch = isPlainObject(value.strategyResearch)
+  const strategyLabSource = isPlainObject(value.strategyLab)
+    ? value.strategyLab
+    : isPlainObject(value.strategyResearch)
+      ? value.strategyResearch
+      : undefined
+
+  const strategyLab = strategyLabSource
     ? {
-        scriptIds: asStringArray(value.strategyResearch.scriptIds),
-        selectedScriptId: asNullableString(value.strategyResearch.selectedScriptId),
+        scriptIds: asStringArray(strategyLabSource.scriptIds),
+        selectedScriptId: asNullableString(strategyLabSource.selectedScriptId),
       }
     : undefined
 
@@ -241,8 +256,8 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     appUi,
     editorWorkspace,
     strategyReport,
-    optimizerWorkspace,
-    strategyResearch,
+    scanWorkspace,
+    strategyLab,
     systemMonitor,
     symbolSearch,
     botsWorkspace,
@@ -259,12 +274,12 @@ const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>):
   strategyReport: next.strategyReport
     ? { ...previous.strategyReport, ...next.strategyReport }
     : previous.strategyReport,
-  optimizerWorkspace: next.optimizerWorkspace
-    ? { ...previous.optimizerWorkspace, ...next.optimizerWorkspace }
-    : previous.optimizerWorkspace,
-  strategyResearch: next.strategyResearch
-    ? { ...previous.strategyResearch, ...next.strategyResearch }
-    : previous.strategyResearch,
+  scanWorkspace: next.scanWorkspace
+    ? { ...previous.scanWorkspace, ...next.scanWorkspace }
+    : previous.scanWorkspace,
+  strategyLab: next.strategyLab
+    ? { ...previous.strategyLab, ...next.strategyLab }
+    : previous.strategyLab,
   systemMonitor: next.systemMonitor
     ? { ...previous.systemMonitor, ...next.systemMonitor }
     : previous.systemMonitor,

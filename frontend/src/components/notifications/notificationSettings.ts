@@ -39,7 +39,7 @@ export const GROUP_DEFINITIONS: GroupDefinition[] = [
   },
   {
     id: 'optimizer',
-    title: 'Optimizer',
+    title: 'Scan',
     description: 'Queueing, execution and long-running optimizer lifecycle',
     icon: Gauge,
     groupKey: 'optimizer_enabled',

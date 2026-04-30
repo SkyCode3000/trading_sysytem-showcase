@@ -23,20 +23,20 @@ export default function DeleteOptimizerScheduleModal({
         if (isDeleting) return
         onClose()
       }}
-      ariaLabel="Delete optimizer schedule"
+      ariaLabel="Delete scan plan"
       panelClassName="w-[500px] max-w-[92vw] overflow-hidden p-0"
     >
       <div className="flex flex-col">
         <div className="border-b border-border/70 px-5 py-4">
-          <div className="text-base font-semibold text-foreground">Delete schedule</div>
+          <div className="text-base font-semibold text-foreground">Delete scan plan</div>
         </div>
         <div className="space-y-3 px-5 py-4">
           <div className="text-sm text-foreground">
             Delete <strong>{schedule?.name ?? 'this schedule'}</strong>?
           </div>
           <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.2)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs leading-5 text-muted-foreground">
-            This removes the schedule configuration and its future automatic runs. Existing optimizer
-            run history will stay available.
+            This removes the plan configuration and its future automatic runs. Existing scan run
+            history will stay available.
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 py-4">
@@ -45,7 +45,7 @@ export default function DeleteOptimizerScheduleModal({
           </Button>
           <Button variant="danger" size="sm" onClick={onDelete} disabled={isDeleting}>
             <Trash2 size={14} />
-            {isDeleting ? 'Deleting...' : 'Delete schedule'}
+            {isDeleting ? 'Deleting...' : 'Delete plan'}
           </Button>
         </div>
       </div>
