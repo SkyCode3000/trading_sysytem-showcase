@@ -2,6 +2,16 @@ use super::ids::{parse_script_id, script_not_found};
 use super::types::{normalize_kind, SaveScriptRequest};
 use super::*;
 
+fn imported_script_name(source_name: &str) -> String {
+    let trimmed = source_name.trim();
+    let base = if trimmed.is_empty() {
+        "Imported Script"
+    } else {
+        trimmed
+    };
+    format!("{base} (Imported)")
+}
+
 /// Get saved script by ID.
 pub async fn get_script(
     State(state): State<AppState>,
@@ -39,6 +49,39 @@ pub async fn save_script(
         is_public: req.is_public.unwrap_or(true),
         code: req.code,
         inputs_schema: req.inputs_schema.unwrap_or_else(|| serde_json::json!({})),
+    };
+
+    let (script, _initial_status) = save_owned_script_and_queue_compile(&state, auth.id, save_req)
+        .await
+        .map_err(error_response)?;
+
+    Ok(Json(ScriptResponse::from(script)))
+}
+
+/// Import a shared library script as an editable private copy.
+pub async fn import_library_script(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<ScriptResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let source_id = parse_script_id(&id)?;
+    let Some(source) = state
+        .script_repo()
+        .get_library_import_source(source_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+    else {
+        return Err(script_not_found(&id));
+    };
+
+    let save_req = ScriptSaveRequest {
+        id: Uuid::new_v4(),
+        owner_id: auth.id,
+        name: imported_script_name(&source.name),
+        kind: normalize_kind(Some(source.kind)),
+        is_public: false,
+        code: source.code,
+        inputs_schema: source.inputs_schema,
     };
 
     let (script, _initial_status) = save_owned_script_and_queue_compile(&state, auth.id, save_req)

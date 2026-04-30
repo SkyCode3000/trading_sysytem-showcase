@@ -14,7 +14,7 @@ type GridOptimizerBuilderSetupPanelProps = {
   scripts: ScriptOption[]
   selectedScriptId: string | null
   selectedScript: ScriptOption | null
-  setSelectedScriptId: (scriptId: string) => void
+  setSelectedScriptId: (scriptId: string, script?: ScriptOption) => void
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode
   setExecMode: Dispatch<SetStateAction<OptimizerExecutionMode>>

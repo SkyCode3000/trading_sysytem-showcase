@@ -27,6 +27,14 @@ pub struct SavedScriptSummary {
 }
 
 #[derive(Debug, Clone)]
+pub struct ScriptImportSource {
+    pub name: String,
+    pub kind: String,
+    pub code: String,
+    pub inputs_schema: serde_json::Value,
+}
+
+#[derive(Debug, Clone)]
 pub struct LibrarySourceMatch {
     pub script_id: Uuid,
     pub author_username: String,

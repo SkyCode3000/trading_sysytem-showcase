@@ -17,6 +17,8 @@ pub struct ScriptListQuery {
     pub ids: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    pub kind: Option<String>,
+    pub scope: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

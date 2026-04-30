@@ -47,7 +47,7 @@ pub(crate) use compile_flow::{
 };
 pub(crate) use compile_status::script_compile_status_or_default;
 use compile_status::*;
-pub use crud::{delete_script, get_script, save_script};
+pub use crud::{delete_script, get_script, import_library_script, save_script};
 pub use list::list_scripts;
 pub use types::{ScriptResponse, ScriptSummaryResponse};
 

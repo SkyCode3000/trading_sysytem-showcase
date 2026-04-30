@@ -6,6 +6,7 @@ pub struct StrategyScoutQuery {
     pub group_limit: Option<usize>,
     pub include_duplicates: Option<bool>,
     pub min_score: Option<f64>,
+    pub scope: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

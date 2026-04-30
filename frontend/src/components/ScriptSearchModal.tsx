@@ -1,8 +1,21 @@
-import { Check, Clock3, FolderInput, Layers3, Search, SlidersHorizontal, X, Zap } from 'lucide-react'
+import {
+  BookOpen,
+  Check,
+  Clock3,
+  Copy,
+  FolderInput,
+  Layers3,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+  UserRound,
+  X,
+  Zap,
+} from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { api, type ScriptCompileStatus } from '../lib/api'
+import { api, type ScriptCompileStatus, type StrategyScoutGroup } from '../lib/api'
 import { cn } from '../lib/cn'
-import { loadScriptsByIds, searchScripts } from '../lib/scriptCatalog'
+import { loadScriptsByIds, searchScripts, upsertCachedScript } from '../lib/scriptCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { buildCompileSnapshot, toneChipClassName } from './scriptSearch/scriptCompileSnapshot'
 import {
@@ -36,6 +49,7 @@ type ScriptSearchModalProps = {
 
 type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
 type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
+type ScriptCatalogScope = 'my' | 'library'
 
 const SCRIPT_SEARCH_LIMIT = 200
 const COMPILE_DIAGNOSTICS_LIMIT = 30
@@ -109,6 +123,13 @@ export default function ScriptSearchModal({
   const [compileStatusError, setCompileStatusError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<ScriptSelectorViewMode>('compact')
   const [kindFilter, setKindFilter] = useState<ScriptKindFilter>('all')
+  const [catalogScope, setCatalogScope] = useState<ScriptCatalogScope>('my')
+  const [libraryGroups, setLibraryGroups] = useState<StrategyScoutGroup[]>([])
+  const [libraryGroupsLoading, setLibraryGroupsLoading] = useState(false)
+  const [libraryGroupsError, setLibraryGroupsError] = useState<string | null>(null)
+  const [selectedLibraryFamilyKey, setSelectedLibraryFamilyKey] = useState<string | null>(null)
+  const [importingScriptId, setImportingScriptId] = useState<string | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -120,6 +141,9 @@ export default function ScriptSearchModal({
     if (!open) return
     setQuery('')
     setKindFilter('all')
+    setCatalogScope('my')
+    setSelectedLibraryFamilyKey(null)
+    setImportError(null)
     setScrollTop(0)
     const recentIds = readRecentScriptIds()
     setRecentScriptIds(recentIds)
@@ -148,6 +172,8 @@ export default function ScriptSearchModal({
   useEffect(() => {
     if (!open) return
     let cancelled = false
+    setRemoteScripts([])
+    setSelectedLibraryFamilyKey(null)
     const timer = window.setTimeout(() => {
       setIsLoadingScripts(true)
       setScriptLoadError(null)
@@ -156,8 +182,12 @@ export default function ScriptSearchModal({
           ? {
               query: normalizedQuery,
               limit: SCRIPT_SEARCH_LIMIT,
+              scope: catalogScope,
             }
-          : undefined,
+          : {
+              limit: SCRIPT_SEARCH_LIMIT,
+              scope: catalogScope,
+            },
       )
         .then((items) => {
           if (!cancelled) {
@@ -181,15 +211,15 @@ export default function ScriptSearchModal({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [normalizedQuery, open])
+  }, [catalogScope, normalizedQuery, open])
 
   useEffect(() => {
-    if (!open || recentScriptIds.length === 0) {
+    if (!open || catalogScope !== 'my' || recentScriptIds.length === 0) {
       setRecentScripts([])
       return
     }
     let cancelled = false
-    void loadScriptsByIds(recentScriptIds)
+    void loadScriptsByIds(recentScriptIds, { scope: 'my' })
       .then((items) => {
         if (!cancelled) {
           setRecentScripts(items)
@@ -202,14 +232,53 @@ export default function ScriptSearchModal({
     return () => {
       cancelled = true
     }
-  }, [open, recentScriptIds])
+  }, [catalogScope, open, recentScriptIds])
 
   const recentRank = useMemo(
     () => new Map(recentScriptIds.map((scriptId, index) => [scriptId, index])),
     [recentScriptIds],
   )
 
+  useEffect(() => {
+    if (!open || catalogScope !== 'library') {
+      setLibraryGroups([])
+      setLibraryGroupsLoading(false)
+      setLibraryGroupsError(null)
+      return
+    }
+
+    let cancelled = false
+    setLibraryGroupsLoading(true)
+    setLibraryGroupsError(null)
+    void api
+      .strategyScout({
+        scope: 'library',
+        limit: 24,
+        group_limit: 18,
+        min_score: 45,
+      })
+      .then((response) => {
+        if (!cancelled) setLibraryGroups(response.groups)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLibraryGroups([])
+          setLibraryGroupsError(err instanceof Error ? err.message : 'Failed to load library categories')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLibraryGroupsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [catalogScope, open])
+
   const scriptOptions = useMemo(() => {
+    if (catalogScope === 'library') {
+      return remoteScripts
+    }
     const source =
       remoteScripts.length > 0 || normalizedQuery || isLoadingScripts
         ? remoteScripts
@@ -222,7 +291,7 @@ export default function ScriptSearchModal({
       byId.set(script.id, script)
     }
     return Array.from(byId.values())
-  }, [isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts])
+  }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts])
 
   const kindCounts = useMemo(() => {
     const counts: Record<ScriptKindFilter, number> = {
@@ -240,12 +309,36 @@ export default function ScriptSearchModal({
     return counts
   }, [scriptOptions])
 
+  const selectedLibraryGroup = useMemo(
+    () =>
+      selectedLibraryFamilyKey
+        ? libraryGroups.find((group) => group.family_key === selectedLibraryFamilyKey) ?? null
+        : null,
+    [libraryGroups, selectedLibraryFamilyKey],
+  )
+
+  const libraryGroupByScriptId = useMemo(() => {
+    const groupByScriptId = new Map<string, StrategyScoutGroup>()
+    for (const group of libraryGroups) {
+      groupByScriptId.set(group.representative_script_id, group)
+      for (const script of group.sample_scripts) {
+        groupByScriptId.set(script.script_id, group)
+      }
+    }
+    return groupByScriptId
+  }, [libraryGroups])
+
   const visibleScripts = useMemo(() => {
     const filtered = scriptOptions.filter((script) => {
       const matchesQuery = !normalizedQuery || script.name.toLowerCase().includes(normalizedQuery)
       const matchesKind =
         kindFilter === 'all' || normalizeScriptKind(script.kind) === kindFilter
-      return matchesQuery && matchesKind
+      const matchesLibraryGroup =
+        catalogScope !== 'library' ||
+        !selectedLibraryGroup ||
+        script.id === selectedLibraryGroup.representative_script_id ||
+        selectedLibraryGroup.sample_scripts.some((sample) => sample.script_id === script.id)
+      return matchesQuery && matchesKind && matchesLibraryGroup
     })
 
     return filtered.sort((left, right) => {
@@ -259,13 +352,20 @@ export default function ScriptSearchModal({
 
       return left.name.localeCompare(right.name)
     })
-  }, [activeScriptId, kindFilter, normalizedQuery, recentRank, scriptOptions])
+  }, [activeScriptId, catalogScope, kindFilter, normalizedQuery, recentRank, scriptOptions, selectedLibraryGroup])
 
   const resultLabel =
     SCRIPT_KIND_FILTERS.find((filter) => filter.id === kindFilter)?.resultLabel ?? 'scripts'
-  const catalogCount = normalizedQuery ? scripts.length : Math.max(scripts.length, scriptOptions.length)
+  const catalogCount =
+    catalogScope === 'library'
+      ? scriptOptions.length
+      : normalizedQuery
+        ? scripts.length
+        : Math.max(scripts.length, scriptOptions.length)
   const rowHeight =
-    viewMode === 'diagnostics' ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS : SCRIPT_ROW_HEIGHT_COMPACT
+    catalogScope === 'my' && viewMode === 'diagnostics'
+      ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS
+      : SCRIPT_ROW_HEIGHT_COMPACT
   const virtualWindow = useMemo(
     () =>
       buildVirtualScriptWindow({
@@ -278,15 +378,18 @@ export default function ScriptSearchModal({
   )
 
   const diagnosticScripts = useMemo(
-    () => (viewMode === 'diagnostics' ? virtualWindow.items.slice(0, COMPILE_DIAGNOSTICS_LIMIT) : []),
-    [viewMode, virtualWindow.items],
+    () =>
+      catalogScope === 'my' && viewMode === 'diagnostics'
+        ? virtualWindow.items.slice(0, COMPILE_DIAGNOSTICS_LIMIT)
+        : [],
+    [catalogScope, viewMode, virtualWindow.items],
   )
 
   useEffect(() => {
     const node = listRef.current
     if (node) node.scrollTop = 0
     setScrollTop(0)
-  }, [kindFilter, normalizedQuery, viewMode])
+  }, [catalogScope, kindFilter, normalizedQuery, selectedLibraryFamilyKey, viewMode])
 
   useEffect(() => {
     if (!open || diagnosticScripts.length === 0) {
@@ -364,7 +467,25 @@ export default function ScriptSearchModal({
     })
   }, [liveScriptCompiles, open, visibleScripts])
 
-  const handleSelect = (script: ScriptOption) => {
+  const handleSelect = async (script: ScriptOption) => {
+    if (catalogScope === 'library') {
+      setImportingScriptId(script.id)
+      setImportError(null)
+      try {
+        const imported = await api.importLibraryScript(script.id)
+        upsertCachedScript(imported)
+        rememberRecentScript(imported.id)
+        setRecentScriptIds(readRecentScriptIds())
+        onSelect(imported.id, imported)
+        onClose()
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : 'Failed to import script')
+      } finally {
+        setImportingScriptId(null)
+      }
+      return
+    }
+
     const scriptId = script.id
     rememberRecentScript(scriptId)
     setRecentScriptIds(readRecentScriptIds())
@@ -396,6 +517,7 @@ export default function ScriptSearchModal({
             <div className="truncate text-[18px] font-semibold text-foreground">{title}</div>
           </div>
           <div className="flex items-center gap-2">
+            {catalogScope === 'my' ? (
             <div className="hidden items-center rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-1 sm:flex">
               {(['compact', 'diagnostics'] as const).map((mode) => (
                 <button
@@ -413,8 +535,9 @@ export default function ScriptSearchModal({
                 </button>
               ))}
             </div>
+            ) : null}
             <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-2.5 py-1 text-[11px] text-muted-foreground">
-              {catalogCount} saved scripts
+              {catalogCount} {catalogScope === 'library' ? 'library scripts' : 'saved scripts'}
             </div>
             {onOpenLibrary ? (
               <button
@@ -423,7 +546,7 @@ export default function ScriptSearchModal({
                 className="hidden h-9 items-center gap-2 rounded-lg border border-border/75 bg-[hsl(var(--surface-soft)/0.34)] px-3 text-xs font-semibold text-foreground/88 transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.52)] hover:text-foreground md:inline-flex"
               >
                 <FolderInput size={14} />
-                Import Library
+                TV import
               </button>
             ) : null}
             <IconButton
@@ -436,6 +559,40 @@ export default function ScriptSearchModal({
         </div>
 
         <div className="space-y-3 border-b border-border/50 px-5 py-4">
+          <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label="Script catalog">
+            {[
+              { id: 'my' as const, label: 'My scripts', icon: UserRound },
+              { id: 'library' as const, label: 'Shared library', icon: BookOpen },
+            ].map((item) => {
+              const Icon = item.icon
+              const isActive = item.id === catalogScope
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setCatalogScope(item.id)
+                    setQuery('')
+                    setKindFilter('all')
+                    setSelectedLibraryFamilyKey(null)
+                    setImportError(null)
+                  }}
+                  className={cn(
+                    'flex h-10 items-center justify-center gap-2 rounded-lg border text-xs font-semibold transition',
+                    isActive
+                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.2)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.36)] hover:text-foreground',
+                  )}
+                >
+                  <Icon size={14} />
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+
           <div className="relative">
             <Search
               size={16}
@@ -446,7 +603,7 @@ export default function ScriptSearchModal({
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search script"
+              placeholder={catalogScope === 'library' ? 'Search shared library' : 'Search my scripts'}
               className="pl-9 pr-9"
               aria-label="Search script"
             />
@@ -491,7 +648,61 @@ export default function ScriptSearchModal({
             })}
           </div>
 
-          {recentScripts.length > 0 && !normalizedQuery ? (
+          {catalogScope === 'library' ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <span>Scout categories</span>
+                {libraryGroupsLoading ? <span>Scanning...</span> : null}
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedLibraryFamilyKey(null)}
+                  aria-pressed={!selectedLibraryFamilyKey}
+                  className={cn(
+                    'flex min-h-14 min-w-[150px] flex-col justify-center rounded-lg border px-3 text-left transition',
+                    !selectedLibraryFamilyKey
+                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.78)]'
+                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.34)]',
+                  )}
+                >
+                  <span className="text-xs font-semibold text-foreground">All library</span>
+                  <span className="mt-1 text-[11px] text-muted-foreground">{catalogCount} scripts</span>
+                </button>
+
+                {libraryGroups.map((group) => {
+                  const isActive = selectedLibraryFamilyKey === group.family_key
+                  return (
+                    <button
+                      key={group.family_key}
+                      type="button"
+                      onClick={() => setSelectedLibraryFamilyKey(group.family_key)}
+                      aria-pressed={isActive}
+                      className={cn(
+                        'flex min-h-14 min-w-[220px] max-w-[260px] flex-col justify-center rounded-lg border px-3 text-left transition',
+                        isActive
+                          ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.78)]'
+                          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.34)]',
+                      )}
+                    >
+                      <span className="truncate text-xs font-semibold text-foreground">
+                        {group.representative_script_name}
+                      </span>
+                      <span className="mt-1 truncate text-[11px] text-muted-foreground">
+                        {group.size} similar - {Math.round(group.top_score)} score
+                        {group.tags.length > 0 ? ` - ${group.tags.slice(0, 2).join(', ')}` : ''}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              {libraryGroupsError ? (
+                <div className="text-xs text-destructive">{libraryGroupsError}</div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {catalogScope === 'my' && recentScripts.length > 0 && !normalizedQuery ? (
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
               <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
                 <Clock3 size={12} />
@@ -501,7 +712,7 @@ export default function ScriptSearchModal({
                 <button
                   key={`recent-${script.id}`}
                   type="button"
-                  onClick={() => handleSelect(script)}
+                  onClick={() => void handleSelect(script)}
                   className={cn(
                     'inline-flex items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
                     script.id === activeScriptId
@@ -525,6 +736,11 @@ export default function ScriptSearchModal({
             </span>
             {compileStatusLoading ? <span>Syncing compile diagnostics...</span> : null}
           </div>
+          {importError ? (
+            <div className="mb-2 rounded-lg border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-destructive">
+              {importError}
+            </div>
+          ) : null}
 
           <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
             <div
@@ -537,7 +753,7 @@ export default function ScriptSearchModal({
                   <div>
                     <div className="text-sm font-medium text-foreground">No matching scripts</div>
                     <div className="mt-1 text-xs text-muted-foreground">Try another name or type filter.</div>
-                    {onOpenLibrary ? (
+                    {catalogScope === 'my' && onOpenLibrary ? (
                       <button
                         type="button"
                         onClick={handleOpenLibrary}
@@ -558,24 +774,30 @@ export default function ScriptSearchModal({
                 >
                   {virtualWindow.items.map((script) => {
                     const isCurrent = script.id === activeScriptId
-                    const isRecent = !isCurrent && recentRank.has(script.id)
+                    const isRecent = catalogScope === 'my' && !isCurrent && recentRank.has(script.id)
                     const scriptKind = normalizeScriptKind(script.kind)
-                    const compileSnapshot = buildCompileSnapshot(
-                      compileStatusById[script.id] ?? null,
-                      compileStatusLoading,
-                      compileStatusError,
-                    )
+                    const compileSnapshot =
+                      catalogScope === 'my'
+                        ? buildCompileSnapshot(
+                            compileStatusById[script.id] ?? null,
+                            compileStatusLoading,
+                            compileStatusError,
+                          )
+                        : null
+                    const libraryGroup =
+                      catalogScope === 'library' ? libraryGroupByScriptId.get(script.id) ?? null : null
+                    const isImporting = importingScriptId === script.id
 
                     return (
                       <button
                         key={script.id}
                         data-testid="script-search-row"
                         type="button"
-                        onClick={() => handleSelect(script)}
+                        onClick={() => void handleSelect(script)}
                         style={{ height: rowHeight }}
                         className={cn(
                           'flex w-full items-start justify-between gap-4 overflow-hidden border-b border-border/40 px-5 text-left transition last:border-b-0',
-                          viewMode === 'diagnostics' ? 'py-4' : 'py-3',
+                          catalogScope === 'my' && viewMode === 'diagnostics' ? 'py-4' : 'py-3',
                           isCurrent
                             ? 'bg-[hsl(var(--surface-soft)/0.36)]'
                             : 'hover:bg-[hsl(var(--surface-soft)/0.26)]',
@@ -587,7 +809,7 @@ export default function ScriptSearchModal({
                             <span className="rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                               {SCRIPT_KIND_LABELS[scriptKind]}
                             </span>
-                            {isCurrent ? (
+                            {catalogScope === 'my' && isCurrent ? (
                               <span className="rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
                                 Current
                               </span>
@@ -599,32 +821,53 @@ export default function ScriptSearchModal({
                             ) : null}
                           </div>
 
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {(viewMode === 'diagnostics'
-                              ? compileSnapshot.diagnosticChips
-                              : compileSnapshot.compactChips
-                            ).map((chip) => (
-                              <span
-                                key={`${script.id}-${chip.label}`}
-                                className={cn(
-                                  'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em]',
-                                  toneChipClassName(chip.tone),
-                                )}
-                              >
-                                {chip.tone === 'ok' ? <Check size={11} /> : null}
-                                {chip.tone === 'running' ? <Zap size={11} /> : null}
-                                {chip.label.includes('regs') ? <Layers3 size={11} /> : null}
-                                {chip.label.includes('metrics') ? <SlidersHorizontal size={11} /> : null}
-                                <span>{chip.label}</span>
+                          {catalogScope === 'library' ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-border/65 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                                <BookOpen size={11} />
+                                Shared
                               </span>
-                            ))}
-                          </div>
+                              {libraryGroup?.tags.slice(0, 3).map((tag) => (
+                                <span
+                                  key={`${script.id}-${tag}`}
+                                  className="inline-flex rounded-full border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          ) : compileSnapshot ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {(viewMode === 'diagnostics'
+                                ? compileSnapshot.diagnosticChips
+                                : compileSnapshot.compactChips
+                              ).map((chip) => (
+                                <span
+                                  key={`${script.id}-${chip.label}`}
+                                  className={cn(
+                                    'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em]',
+                                    toneChipClassName(chip.tone),
+                                  )}
+                                >
+                                  {chip.tone === 'ok' ? <Check size={11} /> : null}
+                                  {chip.tone === 'running' ? <Zap size={11} /> : null}
+                                  {chip.label.includes('regs') ? <Layers3 size={11} /> : null}
+                                  {chip.label.includes('metrics') ? <SlidersHorizontal size={11} /> : null}
+                                  <span>{chip.label}</span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
 
                           <div className="mt-2 truncate text-xs text-muted-foreground">
-                            {compileSnapshot.summary}
+                            {catalogScope === 'library'
+                              ? libraryGroup
+                                ? `${libraryGroup.size} similar scripts - ${Math.round(libraryGroup.top_score)} scout score`
+                                : 'Shared library source'
+                              : compileSnapshot?.summary}
                           </div>
 
-                          {viewMode === 'diagnostics' ? (
+                          {catalogScope === 'my' && viewMode === 'diagnostics' && compileSnapshot ? (
                             <div className="mt-3 grid gap-2 lg:grid-cols-2">
                               <div className="rounded-[12px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2.5">
                                 <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -669,8 +912,15 @@ export default function ScriptSearchModal({
                           ) : null}
                         </div>
 
-                        <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                          {isCurrent ? <Check size={15} className="text-primary" /> : null}
+                        <div className="flex shrink-0 items-center justify-center">
+                          {catalogScope === 'library' ? (
+                            <span className="inline-flex h-8 items-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.58)] px-2.5 text-xs font-semibold text-[hsl(var(--primary)/0.95)]">
+                              {isImporting ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />}
+                              Import
+                            </span>
+                          ) : isCurrent ? (
+                            <Check size={15} className="text-primary" />
+                          ) : null}
                         </div>
                       </button>
                     )

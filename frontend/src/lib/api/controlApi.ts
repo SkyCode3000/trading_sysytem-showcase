@@ -26,6 +26,7 @@ export const controlApi = {
     group_limit?: number
     include_duplicates?: boolean
     min_score?: number
+    scope?: 'owned' | 'library'
   } = {}): Promise<StrategyScoutResponse> {
     const res = await client.get<StrategyScoutResponse>('/v1/control/strategy-scout', {
       params,

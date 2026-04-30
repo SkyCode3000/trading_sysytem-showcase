@@ -7,9 +7,11 @@ import type {
 
 export type ScriptListParams = {
   ids?: string[]
+  kind?: 'strategy' | 'indicator' | 'library'
   limit?: number
   offset?: number
   query?: string
+  scope?: 'my' | 'library' | 'visible'
 }
 
 export const scriptApi = {
@@ -18,9 +20,11 @@ export const scriptApi = {
       params: params
         ? {
             ids: params.ids && params.ids.length > 0 ? params.ids.join(',') : undefined,
+            kind: params.kind,
             limit: params.limit,
             offset: params.offset,
             q: params.query,
+            scope: params.scope,
           }
         : undefined,
     })
@@ -65,5 +69,10 @@ export const scriptApi = {
 
   async deleteScript(id: string): Promise<void> {
     await client.delete(`/v1/scripts/${id}`)
+  },
+
+  async importLibraryScript(id: string): Promise<ScriptResponse> {
+    const res = await client.post<ScriptResponse>(`/v1/scripts/${id}/import`)
+    return res.data
   },
 }

@@ -6,6 +6,21 @@ use std::collections::HashSet;
 const SCRIPT_LIST_DEFAULT_LIMIT: i64 = 200;
 const SCRIPT_LIST_MAX_LIMIT: i64 = 500;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScriptListScope {
+    Visible,
+    My,
+    Library,
+}
+
+fn script_list_scope(query: &ScriptListQuery) -> ScriptListScope {
+    match query.scope.as_deref().map(str::trim) {
+        Some("my") | Some("owned") => ScriptListScope::My,
+        Some("library") | Some("shared") => ScriptListScope::Library,
+        _ => ScriptListScope::Visible,
+    }
+}
+
 fn script_list_search_term(query: &ScriptListQuery) -> Option<String> {
     query
         .q
@@ -14,6 +29,15 @@ fn script_list_search_term(query: &ScriptListQuery) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
+}
+
+fn script_list_kind(query: &ScriptListQuery) -> Option<&str> {
+    match query.kind.as_deref().map(str::trim) {
+        Some("strategy") => Some("strategy"),
+        Some("indicator") => Some("indicator"),
+        Some("library") => Some("library"),
+        _ => None,
+    }
 }
 
 fn script_list_limit(value: Option<i64>) -> i64 {
@@ -55,30 +79,59 @@ pub async fn list_scripts(
     auth: OptionalAuthUser,
     Query(query): Query<ScriptListQuery>,
 ) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let scope = script_list_scope(&query);
+    let kind = script_list_kind(&query);
     let ids = parse_script_list_ids(query.ids.as_deref())?;
     if !ids.is_empty() {
-        let items = state
-            .script_repo()
-            .list_visible_summaries_by_ids(auth.id, &ids)
-            .await
-            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        let items = match scope {
+            ScriptListScope::Library => state
+                .script_repo()
+                .list_library_summaries_by_ids(&ids)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+            ScriptListScope::My => match auth.id {
+                Some(owner_id) => state
+                    .script_repo()
+                    .list_owned_summaries_by_ids(owner_id, &ids)
+                    .await
+                    .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+                None => Vec::new(),
+            },
+            ScriptListScope::Visible => state
+                .script_repo()
+                .list_visible_summaries_by_ids(auth.id, &ids)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        };
         return Ok(Json(
             items.into_iter().map(ScriptSummaryResponse::from).collect(),
         ));
     }
 
-    if script_list_is_windowed(&query) {
+    if script_list_is_windowed(&query) || scope != ScriptListScope::Visible || kind.is_some() {
         let search = script_list_search_term(&query);
-        let items = state
-            .script_repo()
-            .list_visible_summaries(
-                auth.id,
-                search.as_deref(),
-                script_list_limit(query.limit),
-                script_list_offset(query.offset),
-            )
-            .await
-            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        let limit = script_list_limit(query.limit);
+        let offset = script_list_offset(query.offset);
+        let items = match scope {
+            ScriptListScope::Library => state
+                .script_repo()
+                .list_library_summaries(search.as_deref(), kind, limit, offset)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+            ScriptListScope::My => match auth.id {
+                Some(owner_id) => state
+                    .script_repo()
+                    .list_owned_summaries_windowed(owner_id, search.as_deref(), kind, limit, offset)
+                    .await
+                    .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+                None => Vec::new(),
+            },
+            ScriptListScope::Visible => state
+                .script_repo()
+                .list_visible_summaries(auth.id, search.as_deref(), kind, limit, offset)
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        };
         return Ok(Json(
             items.into_iter().map(ScriptSummaryResponse::from).collect(),
         ));

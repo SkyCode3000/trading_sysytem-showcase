@@ -202,6 +202,10 @@ fn script_routes() -> Router<AppState> {
             get(handlers::get_script).delete(handlers::delete_script),
         )
         .route(
+            "/v1/scripts/:id/import",
+            post(handlers::import_library_script),
+        )
+        .route(
             "/v1/scripts/:id/compile",
             get(handlers::get_script_compile_status).post(handlers::queue_script_compile),
         )

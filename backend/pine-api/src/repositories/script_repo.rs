@@ -14,7 +14,8 @@ use row_mapping::{
 };
 #[allow(unused_imports)]
 pub use types::{
-    LibrarySourceMatch, SavedScriptSummary, ScriptRecord, ScriptSaveRequest, ScriptWithCode,
+    LibrarySourceMatch, SavedScriptSummary, ScriptImportSource, ScriptRecord, ScriptSaveRequest,
+    ScriptWithCode,
 };
 
 pub struct ScriptRepository {
@@ -80,10 +81,145 @@ impl ScriptRepository {
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
 
+    pub async fn list_owned_summaries_windowed(
+        &self,
+        owner_id: Uuid,
+        query: Option<&str>,
+        kind: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE s.owner_id = $1
+              AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
+              AND ($3::text IS NULL OR s.kind = $3)
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM script_source_metadata m
+                  WHERE m.script_id = s.id
+              )
+            ORDER BY s.updated_at DESC
+            LIMIT $4 OFFSET $5
+            "#,
+        )
+        .bind(owner_id)
+        .bind(query)
+        .bind(kind)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_owned_summaries_by_ids(
+        &self,
+        owner_id: Uuid,
+        ids: &[Uuid],
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            WHERE s.owner_id = $1
+              AND s.id = ANY($2::uuid[])
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM script_source_metadata m
+                  WHERE m.script_id = s.id
+              )
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .bind(ids.to_vec())
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_library_summaries(
+        &self,
+        query: Option<&str>,
+        kind: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            JOIN script_source_metadata m
+              ON m.script_id = s.id
+            WHERE ($1::text IS NULL OR s.name ILIKE ('%' || $1 || '%')
+                   OR m.remote_name ILIKE ('%' || $1 || '%')
+                   OR m.author_username ILIKE ('%' || $1 || '%'))
+              AND ($2::text IS NULL OR s.kind = $2)
+            ORDER BY
+              COALESCE(m.likes_count, 0) DESC,
+              COALESCE(m.views_count, 0) DESC,
+              m.updated_at DESC,
+              s.updated_at DESC
+            LIMIT $3 OFFSET $4
+            "#,
+        )
+        .bind(query)
+        .bind(kind)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
+    pub async fn list_library_summaries_by_ids(
+        &self,
+        ids: &[Uuid],
+    ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at
+            FROM scripts s
+            JOIN script_source_metadata m
+              ON m.script_id = s.id
+            WHERE s.id = ANY($1::uuid[])
+            ORDER BY
+              COALESCE(m.likes_count, 0) DESC,
+              COALESCE(m.views_count, 0) DESC,
+              m.updated_at DESC,
+              s.updated_at DESC
+            "#,
+        )
+        .bind(ids.to_vec())
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_saved_script_summary).collect()
+    }
+
     pub async fn list_visible_summaries(
         &self,
         owner_id: Option<Uuid>,
         query: Option<&str>,
+        kind: Option<&str>,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
@@ -94,12 +230,14 @@ impl ScriptRepository {
             FROM scripts s
             WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
+              AND ($3::text IS NULL OR s.kind = $3)
             ORDER BY s.updated_at DESC
-            LIMIT $3 OFFSET $4
+            LIMIT $4 OFFSET $5
             "#,
         )
         .bind(owner_id)
         .bind(query)
+        .bind(kind)
         .bind(limit)
         .bind(offset)
         .fetch_all(&self.pool)
@@ -177,6 +315,62 @@ impl ScriptRepository {
         .await?;
 
         rows.into_iter().map(row_to_script_with_code).collect()
+    }
+
+    pub async fn list_library_by_kind(
+        &self,
+        kind: &str,
+    ) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            JOIN script_source_metadata m
+              ON m.script_id = s.id
+            WHERE s.kind = $1
+            ORDER BY
+              COALESCE(m.likes_count, 0) DESC,
+              COALESCE(m.views_count, 0) DESC,
+              m.updated_at DESC,
+              s.updated_at DESC
+            "#,
+        )
+        .bind(kind)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_script_with_code).collect()
+    }
+
+    pub async fn get_library_import_source(
+        &self,
+        source_id: Uuid,
+    ) -> Result<Option<ScriptImportSource>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT s.name, s.kind, v.code, v.inputs_schema
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            JOIN script_source_metadata m
+              ON m.script_id = s.id
+            WHERE s.id = $1
+            LIMIT 1
+            "#,
+        )
+        .bind(source_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| ScriptImportSource {
+            name: row.get("name"),
+            kind: row.get("kind"),
+            code: row.get("code"),
+            inputs_schema: row.get("inputs_schema"),
+        }))
     }
 
     pub async fn get(&self, id: Uuid) -> Result<Option<ScriptWithCode>, sqlx::Error> {

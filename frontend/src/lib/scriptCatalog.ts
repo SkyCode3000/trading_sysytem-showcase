@@ -1,5 +1,7 @@
 import { api, type ScriptResponse, type ScriptSummaryResponse } from './api'
 
+export type ScriptCatalogScope = 'my' | 'library' | 'visible'
+
 export type SavedScriptListItem = {
   id: string
   name: string
@@ -75,16 +77,19 @@ export const getCachedScript = (id: string): ScriptResponse | null => {
 
 export const loadScripts = async (
   options: {
+    kind?: 'strategy' | 'indicator' | 'library'
     maxAgeMs?: number
     force?: boolean
     limit?: number
     offset?: number
     query?: string
+    scope?: ScriptCatalogScope
   } = {},
 ): Promise<ScriptSummaryResponse[]> => {
-  const { maxAgeMs = 0, force = false, limit, offset, query } = options
+  const { maxAgeMs = 0, force = false, kind, limit, offset, query, scope = 'my' } = options
   const now = Date.now()
-  const scoped = limit !== undefined || offset !== undefined || Boolean(query?.trim())
+  const scoped =
+    scope !== 'my' || kind !== undefined || limit !== undefined || offset !== undefined || Boolean(query?.trim())
   if (!scoped && !force && scriptsCache && scriptsFetchedAt > 0 && now - scriptsFetchedAt <= maxAgeMs) {
     return cloneScriptSummaries(scriptsCache)
   }
@@ -94,10 +99,10 @@ export const loadScripts = async (
   }
 
   const request = api
-    .listScripts({ limit, offset, query })
+    .listScripts({ kind, limit, offset, query, scope })
     .then((scripts) => {
       rememberScriptSummaries(scripts)
-      if (!query?.trim() && (offset ?? 0) === 0) {
+      if (scope === 'my' && !kind && !query?.trim() && (offset ?? 0) === 0) {
         scriptsCache = cloneScriptSummaries(scripts)
       }
       scriptsFetchedAt = Date.now()
@@ -116,18 +121,24 @@ export const loadScripts = async (
 }
 
 export const searchScripts = async (options: {
+  kind?: 'strategy' | 'indicator' | 'library'
   query?: string
   limit?: number
   offset?: number
+  scope?: ScriptCatalogScope
 } = {}): Promise<ScriptSummaryResponse[]> => {
   const scripts = await api.listScripts(options)
   rememberScriptSummaries(scripts)
   return cloneScriptSummaries(scripts)
 }
 
-export const loadScriptsByIds = async (ids: string[]): Promise<ScriptSummaryResponse[]> => {
+export const loadScriptsByIds = async (
+  ids: string[],
+  options: { scope?: ScriptCatalogScope } = {},
+): Promise<ScriptSummaryResponse[]> => {
   const uniqueIds = Array.from(new Set(ids.filter((id) => id.trim().length > 0)))
   if (uniqueIds.length === 0) return []
+  const scope = options.scope ?? 'visible'
 
   const cached = uniqueIds
     .map((id) => scriptSummaryCache.get(id) ?? null)
@@ -137,7 +148,7 @@ export const loadScriptsByIds = async (ids: string[]): Promise<ScriptSummaryResp
   }
 
   const missingIds = uniqueIds.filter((id) => !scriptSummaryCache.has(id))
-  const fetched = await api.listScripts({ ids: missingIds })
+  const fetched = await api.listScripts({ ids: missingIds, scope })
   rememberScriptSummaries(fetched)
   return uniqueIds
     .map((id) => scriptSummaryCache.get(id) ?? null)

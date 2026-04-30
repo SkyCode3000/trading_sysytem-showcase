@@ -22,6 +22,19 @@ const MAX_SCOUT_GROUP_LIMIT: usize = 100;
 const DEFAULT_SCOUT_GROUP_LIMIT: usize = 24;
 const TRADINGVIEW_PROVIDER: &str = "tradingview";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StrategyScoutScope {
+    Owned,
+    Library,
+}
+
+fn strategy_scout_scope(query: &StrategyScoutQuery) -> StrategyScoutScope {
+    match query.scope.as_deref().map(str::trim) {
+        Some("library") | Some("shared") => StrategyScoutScope::Library,
+        _ => StrategyScoutScope::Owned,
+    }
+}
+
 pub async fn strategy_scout(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -37,17 +50,29 @@ pub async fn strategy_scout(
         .clamp(1, MAX_SCOUT_GROUP_LIMIT);
     let min_score = query.min_score.unwrap_or(45.0).clamp(0.0, 100.0);
     let include_duplicates = query.include_duplicates.unwrap_or(false);
+    let scope = strategy_scout_scope(&query);
 
-    let scripts = state
-        .script_repo()
-        .list_owned_by_kind(auth.id, "strategy")
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-    let metadata = state
-        .script_source_metadata_repo()
-        .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
-        .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let scripts =
+        match scope {
+            StrategyScoutScope::Owned => state
+                .script_repo()
+                .list_owned_by_kind(auth.id, "strategy")
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+            StrategyScoutScope::Library => state
+                .script_repo()
+                .list_library_by_kind("strategy")
+                .await
+                .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        };
+    let metadata = match scope {
+        StrategyScoutScope::Owned => state
+            .script_source_metadata_repo()
+            .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        StrategyScoutScope::Library => Vec::new(),
+    };
     let metadata_by_script_id = metadata
         .into_iter()
         .map(|item| (item.script_id, item))
