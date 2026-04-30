@@ -6,11 +6,14 @@ import {
   Bot,
   Code2,
   Gauge,
+  Play,
   RefreshCw,
   ShieldCheck,
+  Square,
 } from 'lucide-react'
 import { api, type StrategyControlSnapshot } from '../lib/api'
 import { cn } from '../lib/cn'
+import useStrategyControlAutoChecks from './strategyControl/useStrategyControlAutoChecks'
 import Button from './ui/Button'
 
 type StrategyControlCardProps = {
@@ -94,6 +97,9 @@ const formatElapsed = (value?: number | null) => {
   return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
 }
 
+const formatProgress = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : 'live'
+
 const formatActionTime = (value: number) =>
   new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -157,6 +163,18 @@ export default function StrategyControlCard({
   const [isActionRunning, setIsActionRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
+  const {
+    autoError,
+    autoNotice,
+    autoStage,
+    isAutoRunning,
+    runAutoChecks,
+    stopAutoChecks,
+  } = useStrategyControlAutoChecks({
+    scriptId,
+    snapshot,
+    setSnapshot,
+  })
 
   const load = useCallback(async () => {
     if (!scriptId) {
@@ -300,18 +318,29 @@ export default function StrategyControlCard({
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-              {error ?? actionNotice ?? decision?.reason ?? 'Checking strategy state.'}
+              {autoError ?? error ?? autoNotice ?? actionNotice ?? decision?.reason ?? 'Checking strategy state.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {context === 'lab' && !compact ? (
+            <Button
+              variant={isAutoRunning ? 'danger' : 'primary'}
+              size="xs"
+              onClick={isAutoRunning ? stopAutoChecks : runAutoChecks}
+              disabled={isLoading || isActionRunning}
+            >
+              {isAutoRunning ? <Square size={13} /> : <Play size={13} />}
+              {isAutoRunning ? 'Stop checks' : 'Run checks'}
+            </Button>
+          ) : null}
           {primaryAction?.onClick ? (
             <Button
               variant={primaryAction.variant}
               size="xs"
               onClick={primaryAction.onClick}
-              disabled={isActionRunning || isLoading}
+              disabled={isActionRunning || isLoading || isAutoRunning}
             >
               {isActionRunning ? <RefreshCw size={13} className="animate-spin" /> : null}
               {primaryAction.label}
@@ -324,6 +353,34 @@ export default function StrategyControlCard({
           </Button>
         </div>
       </div>
+
+      {context === 'lab' && !compact && autoStage ? (
+        <div className="mt-3 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.07)] px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-foreground">{autoStage.label}</span>
+            <span className="font-medium text-[hsl(var(--primary)/0.95)]">
+              {formatProgress(autoStage.progress)}
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.72)]">
+            <div
+              className={cn(
+                'h-full rounded-full bg-[hsl(var(--primary)/0.88)] transition-all duration-500',
+                typeof autoStage.progress === 'number' ? '' : 'animate-pulse',
+              )}
+              style={{
+                width:
+                  typeof autoStage.progress === 'number'
+                    ? `${Math.max(3, Math.min(100, autoStage.progress * 100))}%`
+                    : '34%',
+              }}
+            />
+          </div>
+          <div className="mt-1.5 truncate text-[11px] text-muted-foreground" title={autoStage.detail}>
+            {autoStage.detail}
+          </div>
+        </div>
+      ) : null}
 
       {snapshot ? (
         <>
