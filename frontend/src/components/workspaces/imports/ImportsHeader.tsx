@@ -1,4 +1,4 @@
-import { Activity, FolderDown, RefreshCw, Wrench } from 'lucide-react'
+import { Activity, FolderDown, RefreshCw, Search, Wrench } from 'lucide-react'
 import Button from '../../ui/Button'
 import { CompactStat, ImportsTabButton } from './Shared'
 import type { ImportsWorkspaceTab } from './utils'
@@ -59,7 +59,7 @@ export function ImportsHeader({
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 max-w-3xl">
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
-              Imports Debug
+              Strategy Corpus
             </div>
             <h2 className="mt-1.5 text-xl font-semibold text-foreground">
               Imported script corpus
@@ -159,6 +159,10 @@ export function ImportsHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ImportsTabButton active={activeTab === 'scout'} onClick={() => onTabChange('scout')}>
+            <Search size={14} />
+            Scout
+          </ImportsTabButton>
           <ImportsTabButton active={activeTab === 'debug'} onClick={() => onTabChange('debug')}>
             Debug Table
           </ImportsTabButton>

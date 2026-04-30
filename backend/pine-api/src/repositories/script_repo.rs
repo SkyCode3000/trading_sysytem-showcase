@@ -154,6 +154,31 @@ impl ScriptRepository {
         rows.into_iter().map(row_to_script_with_code).collect()
     }
 
+    pub async fn list_owned_by_kind(
+        &self,
+        owner_id: Uuid,
+        kind: &str,
+    ) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
+                   s.created_at, s.updated_at, v.code, v.version
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.owner_id = $1
+              AND s.kind = $2
+            ORDER BY s.updated_at DESC
+            "#,
+        )
+        .bind(owner_id)
+        .bind(kind)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_script_with_code).collect()
+    }
+
     pub async fn get(&self, id: Uuid) -> Result<Option<ScriptWithCode>, sqlx::Error> {
         let row = sqlx::query(
             r#"

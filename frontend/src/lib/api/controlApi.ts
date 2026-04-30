@@ -5,6 +5,7 @@ import type {
   StrategyControlObserverCheckResponse,
   StrategyControlObserverStatus,
   StrategyControlSnapshot,
+  StrategyScoutResponse,
 } from '../apiTypes'
 
 export const controlApi = {
@@ -17,6 +18,17 @@ export const controlApi = {
     const res = await client.post<StrategyControlObserverCheckResponse>(
       '/v1/control/autopilot/dry-run/scan'
     )
+    return res.data
+  },
+
+  async strategyScout(params: {
+    limit?: number
+    include_duplicates?: boolean
+    min_score?: number
+  } = {}): Promise<StrategyScoutResponse> {
+    const res = await client.get<StrategyScoutResponse>('/v1/control/strategy-scout', {
+      params,
+    })
     return res.data
   },
 

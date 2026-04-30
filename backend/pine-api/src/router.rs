@@ -102,6 +102,7 @@ fn control_routes() -> Router<AppState> {
             "/v1/control/autopilot/dry-run/scan",
             post(handlers::autopilot_dry_run_scan),
         )
+        .route("/v1/control/strategy-scout", get(handlers::strategy_scout))
         .route(
             "/v1/control/strategies/:script_id/status",
             get(handlers::strategy_control_status),

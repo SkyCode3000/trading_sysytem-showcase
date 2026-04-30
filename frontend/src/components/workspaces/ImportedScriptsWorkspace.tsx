@@ -10,6 +10,7 @@ import { CollectorPanel } from './imports/CollectorPanel'
 import { CorpusTable } from './imports/CorpusTable'
 import { DebugRunPanel } from './imports/DebugRunPanel'
 import { ImportsHeader } from './imports/ImportsHeader'
+import { StrategyScoutPanel } from './imports/StrategyScoutPanel'
 import { useImportArtifactActions } from './imports/useImportArtifactActions'
 import { useCorpusViewState } from './imports/useCorpusViewState'
 import { useImportedStudioActions } from './imports/useImportedStudioActions'
@@ -35,7 +36,7 @@ export default function ImportedScriptsWorkspace({
   onOpenStudio,
   onOpenLibrary,
 }: ImportedScriptsWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<ImportsWorkspaceTab>('debug')
+  const [activeTab, setActiveTab] = useState<ImportsWorkspaceTab>('scout')
   const [query, setQuery] = useState('')
   const [corpusView, setCorpusView] = useState<CorpusView>('imported')
   const [scriptKindFilter, setScriptKindFilter] = useState<ScriptKindFilter>('strategy')
@@ -210,6 +211,14 @@ export default function ImportedScriptsWorkspace({
             onStartCollector={() => void handleStartCollector()}
             onStopCollector={() => void handleStopCollector()}
             collectorEndpoint={TV_COLLECTOR_API_BASE_URL}
+          />
+        ) : null}
+
+        {activeTab === 'scout' ? (
+          <StrategyScoutPanel
+            onOpenScriptInStudio={(scriptId) => void openScriptInStudio(scriptId)}
+            openingId={openingId}
+            workspaceError={workspaceError}
           />
         ) : null}
 

@@ -152,6 +152,10 @@ export type {
   StrategyControlScriptSummary,
   StrategyControlSnapshot,
   StrategyControlState,
+  StrategyScoutCandidate,
+  StrategyScoutFeatures,
+  StrategyScoutResponse,
+  StrategyScoutSourceSummary,
 } from './apiTypes/controlTypes'
 export type {
   BarPlot,

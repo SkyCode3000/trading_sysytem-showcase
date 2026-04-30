@@ -3,7 +3,7 @@ import type {
   TradingViewImportedScript,
 } from '../../../lib/api'
 
-export type ImportsWorkspaceTab = 'debug' | 'collector'
+export type ImportsWorkspaceTab = 'scout' | 'debug' | 'collector'
 export type HealthFilter = 'all' | 'needs-debug' | 'healthy' | 'pending'
 export type DebugFocusFilter =
   | 'all'

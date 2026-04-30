@@ -37,6 +37,60 @@ export interface StrategyControlSnapshot {
   updated_at: number
 }
 
+export interface StrategyScoutResponse {
+  scanned_at: number
+  total_strategies: number
+  scored: number
+  shortlisted: number
+  duplicate_families: number
+  duplicate_hidden: number
+  limit: number
+  min_score: number
+  include_duplicates: boolean
+  items: StrategyScoutCandidate[]
+}
+
+export interface StrategyScoutCandidate {
+  script_id: string
+  script_name: string
+  script_version: number
+  author_username?: string | null
+  detail_url?: string | null
+  score: number
+  tier: string
+  action: string
+  family_key: string
+  family_group_size: number
+  exact_duplicate_count: number
+  tags: string[]
+  reasons: string[]
+  warnings: string[]
+  blockers: string[]
+  features: StrategyScoutFeatures
+  source: StrategyScoutSourceSummary
+}
+
+export interface StrategyScoutFeatures {
+  lines: number
+  inputs: number
+  entry_calls: number
+  exit_calls: number
+  risk_controls: number
+  indicator_count: number
+  security_calls: number
+  repaint_flags: number
+}
+
+export interface StrategyScoutSourceSummary {
+  provider?: string | null
+  likes_count?: number | null
+  comments_count?: number | null
+  views_count?: number | null
+  engine_status?: string | null
+  engine_stage?: string | null
+  engine_debug_required: boolean
+}
+
 export interface StrategyPassportSummary {
   key: string
   readiness_state: string
