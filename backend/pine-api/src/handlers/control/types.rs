@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Serialize)]
 pub struct StrategyControlSnapshot {
     pub script: StrategyControlScriptSummary,
+    pub passport: StrategyPassportSummary,
     pub compile: StrategyControlCompileSummary,
     pub latest_optimizer_run: Option<StrategyControlOptimizerRunSummary>,
     pub latest_health: Option<StrategyControlHealthSummary>,
@@ -12,6 +13,41 @@ pub struct StrategyControlSnapshot {
     pub actions: Vec<StrategyControlActionSummary>,
     pub decision: StrategyControlDecision,
     pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportSummary {
+    pub key: String,
+    pub readiness_state: String,
+    pub readiness_label: String,
+    pub trust_score: f64,
+    pub risk_level: String,
+    pub next_action: String,
+    pub next_action_label: String,
+    pub reason: String,
+    pub blockers: Vec<String>,
+    pub warnings: Vec<String>,
+    pub stages: Vec<StrategyPassportStageSummary>,
+    pub metrics: StrategyPassportMetricsSummary,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportStageSummary {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportMetricsSummary {
+    pub historical_health_score: Option<f64>,
+    pub forward_health_score: Option<f64>,
+    pub regime_match_score: Option<f64>,
+    pub drift_score: Option<f64>,
+    pub exact_verified: bool,
+    pub linked_bots: usize,
+    pub running_bots: usize,
 }
 
 #[derive(Debug, Serialize)]

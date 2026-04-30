@@ -7,6 +7,7 @@ use uuid::Uuid;
 use super::decision::{
     build_control_decision, first_enabled_policy, is_running_bot, DecisionInput,
 };
+use super::passport::build_strategy_passport;
 use super::types::*;
 use crate::compile_jobs::ScriptCompileStatus;
 use crate::error::ApiError;
@@ -147,8 +148,10 @@ pub(super) async fn load_control_context(
 }
 
 pub(super) fn snapshot_from_context(context: ControlContext) -> StrategyControlSnapshot {
+    let passport = build_strategy_passport(&context);
     StrategyControlSnapshot {
         script: script_summary(&context.script),
+        passport,
         compile: compile_summary(&context.compile_status),
         latest_optimizer_run: context.latest_run.map(run_summary),
         latest_health: context.latest_health.map(health_summary),

@@ -57,6 +57,31 @@ const healthTone = (snapshot?: StrategyControlSnapshot | null): Tone => {
   return 'warn'
 }
 
+const passportTone = (state?: string): Tone => {
+  if (!state) return 'neutral'
+  if (state === 'running' || state === 'ready_for_paper' || state === 'ready_to_connect') {
+    return 'good'
+  }
+  if (state === 'blocked' || state === 'stop_required') return 'bad'
+  if (state === 'preparing' || state === 'scan_running') return 'running'
+  return 'warn'
+}
+
+const riskTone = (risk?: string): Tone => {
+  if (risk === 'low') return 'good'
+  if (risk === 'medium') return 'warn'
+  if (risk === 'high') return 'bad'
+  return 'neutral'
+}
+
+const stageTone = (status?: string): Tone => {
+  if (status === 'passed' || status === 'running') return 'good'
+  if (status === 'current') return 'running'
+  if (status === 'blocked') return 'bad'
+  if (status === 'locked') return 'warn'
+  return 'neutral'
+}
+
 const formatPercent = (value?: number | null) =>
   typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '-'
 
@@ -220,11 +245,12 @@ export default function StrategyControlCard({
     }
   }, [context, decision, onOpenBots, onOpenLab, onOpenStudio, runControlAction, snapshot])
 
+  const passport = snapshot?.passport
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const title = snapshot?.script.name ?? scriptName ?? 'Strategy status'
   const reasons = [
-    ...(decision?.blockers ?? []),
-    ...(decision?.warnings ?? []),
+    ...(passport?.blockers ?? decision?.blockers ?? []),
+    ...(passport?.warnings ?? decision?.warnings ?? []),
     ...(snapshot?.latest_health?.reasons ?? []),
   ].slice(0, compact ? 2 : 3)
   const recentActions = snapshot?.actions.slice(0, compact ? 1 : 3) ?? []
@@ -301,6 +327,99 @@ export default function StrategyControlCard({
 
       {snapshot ? (
         <>
+          {passport ? (
+            <div className="mt-3 rounded-lg border border-border/55 bg-[hsl(var(--surface)/0.30)] px-3 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-foreground">Strategy Passport</span>
+                    <span
+                      className={cn(
+                        'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]',
+                        toneClassName[passportTone(passport.readiness_state)],
+                      )}
+                    >
+                      {passport.readiness_label}
+                    </span>
+                  </div>
+                  <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
+                    {passport.reason}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="min-w-[74px] rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.36)] px-2.5 py-2">
+                    <div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                      Trust
+                    </div>
+                    <div className="mt-0.5 text-sm font-semibold text-foreground">
+                      {formatPercent(passport.trust_score)}
+                    </div>
+                  </div>
+                  <div
+                    className={cn(
+                      'min-w-[74px] rounded-lg border px-2.5 py-2',
+                      toneClassName[riskTone(passport.risk_level)],
+                    )}
+                  >
+                    <div className="text-[10px] uppercase tracking-[0.12em] opacity-80">
+                      Risk
+                    </div>
+                    <div className="mt-0.5 text-sm font-semibold capitalize">
+                      {passport.risk_level}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                {passport.stages.map((stage) => (
+                  <div
+                    key={stage.id}
+                    className={cn(
+                      'min-h-[64px] rounded-lg border px-2.5 py-2',
+                      toneClassName[stageTone(stage.status)],
+                    )}
+                    title={stage.detail}
+                  >
+                    <div className="truncate text-[11px] font-semibold">{stage.label}</div>
+                    <div className="mt-1 truncate text-[10px] capitalize opacity-80">
+                      {stage.status}
+                    </div>
+                    {!compact ? (
+                      <div className="mt-1 line-clamp-2 text-[10px] leading-4 opacity-70">
+                        {stage.detail}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+
+              {!compact ? (
+                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
+                  {[
+                    ['Historical', passport.metrics.historical_health_score],
+                    ['Forward', passport.metrics.forward_health_score],
+                    ['Regime', passport.metrics.regime_match_score],
+                    ['Drift', passport.metrics.drift_score],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-lg border border-border/45 bg-[hsl(var(--surface)/0.22)] px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-muted-foreground">{label}</span>
+                        <span className="font-medium text-foreground">
+                          {typeof value === 'number' ? formatPercent(value) : '-'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="mt-3 flex flex-wrap gap-2">
             <div className={statClassName}>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">

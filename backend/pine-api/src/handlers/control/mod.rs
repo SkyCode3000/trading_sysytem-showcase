@@ -2,6 +2,7 @@ mod actions;
 mod autopilot;
 mod context;
 mod decision;
+mod passport;
 mod response;
 mod types;
 

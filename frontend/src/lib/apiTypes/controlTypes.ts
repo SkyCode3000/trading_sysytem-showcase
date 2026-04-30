@@ -25,6 +25,7 @@ export type StrategyControlAction =
 
 export interface StrategyControlSnapshot {
   script: StrategyControlScriptSummary
+  passport: StrategyPassportSummary
   compile: StrategyControlCompileSummary
   latest_optimizer_run?: StrategyControlOptimizerRunSummary | null
   latest_health?: StrategyControlHealthSummary | null
@@ -34,6 +35,38 @@ export interface StrategyControlSnapshot {
   actions: StrategyControlActionSummary[]
   decision: StrategyControlDecision
   updated_at: number
+}
+
+export interface StrategyPassportSummary {
+  key: string
+  readiness_state: string
+  readiness_label: string
+  trust_score: number
+  risk_level: string
+  next_action: StrategyControlAction | string
+  next_action_label: string
+  reason: string
+  blockers: string[]
+  warnings: string[]
+  stages: StrategyPassportStageSummary[]
+  metrics: StrategyPassportMetricsSummary
+}
+
+export interface StrategyPassportStageSummary {
+  id: string
+  label: string
+  status: string
+  detail: string
+}
+
+export interface StrategyPassportMetricsSummary {
+  historical_health_score?: number | null
+  forward_health_score?: number | null
+  regime_match_score?: number | null
+  drift_score?: number | null
+  exact_verified: boolean
+  linked_bots: number
+  running_bots: number
 }
 
 export interface StrategyControlScriptSummary {
