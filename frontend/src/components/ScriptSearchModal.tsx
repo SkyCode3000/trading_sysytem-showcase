@@ -35,6 +35,10 @@ type ScriptOption = {
   kind?: string | null
   isPublic?: boolean
   is_public?: boolean
+  code?: string
+  version?: number
+  created_at?: number
+  updated_at?: number
 }
 
 type ScriptSearchModalProps = {
@@ -45,10 +49,13 @@ type ScriptSearchModalProps = {
   onClose: () => void
   onOpenLibrary?: () => void
   title?: string
+  allowedKinds?: readonly ScriptSelectableKind[]
+  defaultKindFilter?: ScriptKindFilter
 }
 
 type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
 type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
+type ScriptSelectableKind = Exclude<ScriptKind, 'other'>
 type ScriptCatalogScope = 'my' | 'library'
 
 const SCRIPT_SEARCH_LIMIT = 200
@@ -62,6 +69,7 @@ const SCRIPT_KIND_FILTERS = [
   { id: 'indicator', label: 'Indicators', resultLabel: 'indicators' },
   { id: 'library', label: 'Libraries', resultLabel: 'libraries' },
 ] satisfies Array<{ id: ScriptKindFilter; label: string; resultLabel: string }>
+const DEFAULT_ALLOWED_KINDS = ['strategy', 'indicator', 'library'] as const satisfies readonly ScriptSelectableKind[]
 
 const SCRIPT_KIND_LABELS: Record<ScriptKind, string> = {
   strategy: 'Strategy',
@@ -74,6 +82,14 @@ const normalizeScriptKind = (kind: string | null | undefined): ScriptKind => {
   const value = kind?.trim().toLowerCase()
   if (value === 'strategy' || value === 'indicator' || value === 'library') return value
   return 'other'
+}
+
+const normalizeKindFilter = (
+  filter: ScriptKindFilter,
+  allowedKinds: ScriptSelectableKind[],
+): ScriptKindFilter => {
+  if (filter !== 'all' && allowedKinds.includes(filter)) return filter
+  return allowedKinds.length === 1 ? allowedKinds[0] : 'all'
 }
 
 const buildVirtualScriptWindow = ({
@@ -110,6 +126,8 @@ export default function ScriptSearchModal({
   onClose,
   onOpenLibrary,
   title = 'Script source',
+  allowedKinds,
+  defaultKindFilter = 'all',
 }: ScriptSearchModalProps) {
   const liveScriptCompiles = useAppEventsStore((state) => state.scriptCompiles)
   const [query, setQuery] = useState('')
@@ -122,7 +140,28 @@ export default function ScriptSearchModal({
   const [compileStatusLoading, setCompileStatusLoading] = useState(false)
   const [compileStatusError, setCompileStatusError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<ScriptSelectorViewMode>('compact')
-  const [kindFilter, setKindFilter] = useState<ScriptKindFilter>('all')
+  const normalizedAllowedKinds = useMemo<ScriptSelectableKind[]>(() => {
+    const source = allowedKinds && allowedKinds.length > 0 ? allowedKinds : DEFAULT_ALLOWED_KINDS
+    return Array.from(new Set(source))
+  }, [allowedKinds])
+  const allowedKindSet = useMemo(
+    () => new Set<ScriptSelectableKind>(normalizedAllowedKinds),
+    [normalizedAllowedKinds],
+  )
+  const defaultResolvedKindFilter = useMemo(
+    () => normalizeKindFilter(defaultKindFilter, normalizedAllowedKinds),
+    [defaultKindFilter, normalizedAllowedKinds],
+  )
+  const remoteKind =
+    normalizedAllowedKinds.length === 1 ? normalizedAllowedKinds[0] : undefined
+  const kindFilterOptions = useMemo(
+    () =>
+      SCRIPT_KIND_FILTERS.filter(
+        (filter) => filter.id === 'all' || allowedKindSet.has(filter.id),
+      ),
+    [allowedKindSet],
+  )
+  const [kindFilter, setKindFilter] = useState<ScriptKindFilter>(defaultResolvedKindFilter)
   const [catalogScope, setCatalogScope] = useState<ScriptCatalogScope>('my')
   const [libraryGroups, setLibraryGroups] = useState<StrategyScoutGroup[]>([])
   const [libraryGroupsLoading, setLibraryGroupsLoading] = useState(false)
@@ -140,7 +179,7 @@ export default function ScriptSearchModal({
   useEffect(() => {
     if (!open) return
     setQuery('')
-    setKindFilter('all')
+    setKindFilter(defaultResolvedKindFilter)
     setCatalogScope('my')
     setSelectedLibraryFamilyKey(null)
     setImportError(null)
@@ -150,7 +189,7 @@ export default function ScriptSearchModal({
     setViewMode(readSelectorViewMode())
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
-  }, [open])
+  }, [defaultResolvedKindFilter, open])
 
   useEffect(() => {
     if (!open) return
@@ -181,10 +220,12 @@ export default function ScriptSearchModal({
         normalizedQuery
           ? {
               query: normalizedQuery,
+              kind: remoteKind,
               limit: SCRIPT_SEARCH_LIMIT,
               scope: catalogScope,
             }
           : {
+              kind: remoteKind,
               limit: SCRIPT_SEARCH_LIMIT,
               scope: catalogScope,
             },
@@ -211,7 +252,7 @@ export default function ScriptSearchModal({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [catalogScope, normalizedQuery, open])
+  }, [catalogScope, normalizedQuery, open, remoteKind])
 
   useEffect(() => {
     if (!open || catalogScope !== 'my' || recentScriptIds.length === 0) {
@@ -293,21 +334,30 @@ export default function ScriptSearchModal({
     return Array.from(byId.values())
   }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts])
 
+  const allowedScriptOptions = useMemo(
+    () =>
+      scriptOptions.filter((script) => {
+        const kind = normalizeScriptKind(script.kind)
+        return kind !== 'other' && allowedKindSet.has(kind)
+      }),
+    [allowedKindSet, scriptOptions],
+  )
+
   const kindCounts = useMemo(() => {
     const counts: Record<ScriptKindFilter, number> = {
-      all: scriptOptions.length,
+      all: allowedScriptOptions.length,
       strategy: 0,
       indicator: 0,
       library: 0,
     }
-    for (const script of scriptOptions) {
+    for (const script of allowedScriptOptions) {
       const scriptKind = normalizeScriptKind(script.kind)
       if (scriptKind === 'strategy' || scriptKind === 'indicator' || scriptKind === 'library') {
         counts[scriptKind] += 1
       }
     }
     return counts
-  }, [scriptOptions])
+  }, [allowedScriptOptions])
 
   const selectedLibraryGroup = useMemo(
     () =>
@@ -329,7 +379,7 @@ export default function ScriptSearchModal({
   }, [libraryGroups])
 
   const visibleScripts = useMemo(() => {
-    const filtered = scriptOptions.filter((script) => {
+    const filtered = allowedScriptOptions.filter((script) => {
       const matchesQuery = !normalizedQuery || script.name.toLowerCase().includes(normalizedQuery)
       const matchesKind =
         kindFilter === 'all' || normalizeScriptKind(script.kind) === kindFilter
@@ -352,16 +402,22 @@ export default function ScriptSearchModal({
 
       return left.name.localeCompare(right.name)
     })
-  }, [activeScriptId, catalogScope, kindFilter, normalizedQuery, recentRank, scriptOptions, selectedLibraryGroup])
+  }, [activeScriptId, allowedScriptOptions, catalogScope, kindFilter, normalizedQuery, recentRank, selectedLibraryGroup])
 
   const resultLabel =
     SCRIPT_KIND_FILTERS.find((filter) => filter.id === kindFilter)?.resultLabel ?? 'scripts'
   const catalogCount =
     catalogScope === 'library'
-      ? scriptOptions.length
+      ? allowedScriptOptions.length
       : normalizedQuery
-        ? scripts.length
-        : Math.max(scripts.length, scriptOptions.length)
+        ? allowedScriptOptions.length
+        : Math.max(
+            scripts.filter((script) => {
+              const kind = normalizeScriptKind(script.kind)
+              return kind !== 'other' && allowedKindSet.has(kind)
+            }).length,
+            allowedScriptOptions.length,
+          )
   const rowHeight =
     catalogScope === 'my' && viewMode === 'diagnostics'
       ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS
@@ -575,7 +631,7 @@ export default function ScriptSearchModal({
                   onClick={() => {
                     setCatalogScope(item.id)
                     setQuery('')
-                    setKindFilter('all')
+                    setKindFilter(defaultResolvedKindFilter)
                     setSelectedLibraryFamilyKey(null)
                     setImportError(null)
                   }}
@@ -619,34 +675,36 @@ export default function ScriptSearchModal({
             ) : null}
           </div>
 
-          <div
-            className="grid gap-2 sm:grid-cols-4"
-            role="group"
-            aria-label="Filter scripts by type"
-          >
-            {SCRIPT_KIND_FILTERS.map((filter) => {
-              const isActive = filter.id === kindFilter
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  onClick={() => setKindFilter(filter.id)}
-                  aria-pressed={isActive}
-                  className={cn(
-                    'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
-                    isActive
-                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
-                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
-                  )}
-                >
-                  <span className="truncate">{filter.label}</span>
-                  <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
-                    {kindCounts[filter.id]}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          {normalizedAllowedKinds.length > 1 ? (
+            <div
+              className="grid gap-2 sm:grid-cols-4"
+              role="group"
+              aria-label="Filter scripts by type"
+            >
+              {kindFilterOptions.map((filter) => {
+                const isActive = filter.id === kindFilter
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => setKindFilter(filter.id)}
+                    aria-pressed={isActive}
+                    className={cn(
+                      'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
+                      isActive
+                        ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                    )}
+                  >
+                    <span className="truncate">{filter.label}</span>
+                    <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
+                      {kindCounts[filter.id]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
 
           {catalogScope === 'library' ? (
             <div className="space-y-2">

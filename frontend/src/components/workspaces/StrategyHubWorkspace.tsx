@@ -19,6 +19,7 @@ import {
   type SavedScriptListItem,
 } from '../../lib/scriptCatalog'
 import { useAppStore } from '../../store/appStore'
+import ScriptSearchModal from '../ScriptSearchModal'
 import StrategyControlCard from '../StrategyControlCard'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
@@ -37,6 +38,8 @@ import {
   summarizeHub,
   toneClassName,
 } from './strategyHub/strategyHubModel'
+
+const STRATEGY_MODAL_KINDS = ['strategy'] as const
 
 type StrategyHubWorkspaceProps = {
   selectedScriptId?: string | null
@@ -70,6 +73,7 @@ export default function StrategyHubWorkspace({
   const [snapshots, setSnapshots] = useState<Record<string, StrategyControlSnapshot>>({})
   const [snapshotErrors, setSnapshotErrors] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
+  const [isOpenStrategyModalOpen, setIsOpenStrategyModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -172,7 +176,7 @@ export default function StrategyHubWorkspace({
                   {scripts.length} saved strategies
                 </div>
               </div>
-              <Button size="xs" variant="secondary" onClick={onOpenLibrary}>
+              <Button size="xs" variant="secondary" onClick={() => setIsOpenStrategyModalOpen(true)}>
                 <Globe2 size={13} />
                 Import
               </Button>
@@ -231,7 +235,12 @@ export default function StrategyHubWorkspace({
                   <div className="mt-2 text-xs leading-5 text-muted-foreground">
                     Import or save a Pine strategy to create its passport.
                   </div>
-                  <Button size="sm" variant="primary" className="mt-4" onClick={onOpenLibrary}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="mt-4"
+                    onClick={() => setIsOpenStrategyModalOpen(true)}
+                  >
                     <Globe2 size={14} />
                     Import strategy
                   </Button>
@@ -325,7 +334,12 @@ export default function StrategyHubWorkspace({
                 <div className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
                   Import strategies, monitor readiness, and open the exact workflow that needs attention.
                 </div>
-                <Button size="md" variant="primary" className="mt-5" onClick={onOpenLibrary}>
+                <Button
+                  size="md"
+                  variant="primary"
+                  className="mt-5"
+                  onClick={() => setIsOpenStrategyModalOpen(true)}
+                >
                   <Globe2 size={15} />
                   Import strategy
                 </Button>
@@ -334,6 +348,22 @@ export default function StrategyHubWorkspace({
           )}
         </section>
       </div>
+
+      <ScriptSearchModal
+        open={isOpenStrategyModalOpen}
+        scripts={scripts}
+        activeScriptId={selectedScript?.id ?? selectedScriptId ?? null}
+        onSelect={(scriptId) => {
+          setIsOpenStrategyModalOpen(false)
+          onOpenStrategy(scriptId)
+          void loadWorkspace()
+        }}
+        onClose={() => setIsOpenStrategyModalOpen(false)}
+        onOpenLibrary={onOpenLibrary}
+        title="Open strategy"
+        allowedKinds={STRATEGY_MODAL_KINDS}
+        defaultKindFilter="strategy"
+      />
     </main>
   )
 }
