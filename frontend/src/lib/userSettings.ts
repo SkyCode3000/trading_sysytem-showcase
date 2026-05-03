@@ -1,6 +1,6 @@
 const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
 
-export type WorkspaceTab = 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots'
+export type WorkspaceTab = 'strategies' | 'studio' | 'scan' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
@@ -105,10 +105,11 @@ const asFiniteNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
 const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined => {
-  if (value === 'research') return 'lab'
+  if (value === 'editor') return 'studio'
+  if (value === 'lab' || value === 'research') return 'strategies'
   if (value === 'optimizer') return 'scan'
-  return value === 'editor' ||
-    value === 'lab' ||
+  return value === 'strategies' ||
+    value === 'studio' ||
     value === 'scan' ||
     value === 'library' ||
     value === 'imports' ||

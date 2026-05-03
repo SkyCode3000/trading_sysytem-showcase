@@ -12,5 +12,5 @@ pub use autopilot::{
     autopilot_dry_run_enabled, autopilot_dry_run_interval_secs, autopilot_dry_run_scan,
     autopilot_dry_run_status, process_autopilot_dry_run_once,
 };
-pub use response::strategy_control_status;
+pub use response::{strategy_control_status, strategy_control_status_batch};
 pub use scout::strategy_scout;

@@ -37,6 +37,20 @@ export interface StrategyControlSnapshot {
   updated_at: number
 }
 
+export interface StrategyControlBatchStatusRequest {
+  script_ids: string[]
+}
+
+export interface StrategyControlBatchStatusItem {
+  script_id: string
+  snapshot?: StrategyControlSnapshot | null
+  error?: string | null
+}
+
+export interface StrategyControlBatchStatusResponse {
+  items: StrategyControlBatchStatusItem[]
+}
+
 export interface StrategyScoutResponse {
   scanned_at: number
   total_strategies: number

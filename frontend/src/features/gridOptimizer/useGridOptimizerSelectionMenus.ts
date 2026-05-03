@@ -84,8 +84,10 @@ const inferScheduleLookbackFromRequest = (
 }
 
 export default function useGridOptimizerSelectionMenus({
+  initialScriptId,
   scripts,
 }: {
+  initialScriptId?: string | null
   scripts: ScriptOption[]
 }) {
   const [availableSymbols, setAvailableSymbols] = useState<string[]>(
@@ -107,7 +109,8 @@ export default function useGridOptimizerSelectionMenus({
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
   const initialScriptIdRef = useRef<string | null>(
-    readUserSettings().scanWorkspace?.lastOpenedScriptId ??
+    initialScriptId ??
+      readUserSettings().scanWorkspace?.lastOpenedScriptId ??
       readUserSettings().lastOpenedScriptId ??
       null
   )
@@ -150,6 +153,12 @@ export default function useGridOptimizerSelectionMenus({
       },
     })
   }, [])
+
+  useEffect(() => {
+    if (!initialScriptId || initialScriptId === selectedScriptId) return
+    const script = scripts.find((item) => item.id === initialScriptId)
+    setSelectedScriptId(initialScriptId, script)
+  }, [initialScriptId, scripts, selectedScriptId, setSelectedScriptId])
 
   useEffect(() => {
     if (selectedScriptId) return

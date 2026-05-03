@@ -2,6 +2,8 @@ import { client } from '../apiClient'
 import type {
   StrategyControlActionRequest,
   StrategyControlActionResponse,
+  StrategyControlBatchStatusRequest,
+  StrategyControlBatchStatusResponse,
   StrategyControlObserverCheckResponse,
   StrategyControlObserverStatus,
   StrategyControlSnapshot,
@@ -37,6 +39,16 @@ export const controlApi = {
   async strategyControlStatus(scriptId: string): Promise<StrategyControlSnapshot> {
     const res = await client.get<StrategyControlSnapshot>(
       `/v1/control/strategies/${encodeURIComponent(scriptId)}/status`
+    )
+    return res.data
+  },
+
+  async strategyControlStatusBatch(
+    request: StrategyControlBatchStatusRequest,
+  ): Promise<StrategyControlBatchStatusResponse> {
+    const res = await client.post<StrategyControlBatchStatusResponse>(
+      '/v1/control/strategies/status',
+      request,
     )
     return res.data
   },

@@ -26,6 +26,7 @@ import type { GridOptimizerContentView, GridOptimizerSidebarTab } from './gridOp
 interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
+  initialScriptId?: string | null
   onOpenStudio?: () => void
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
@@ -35,6 +36,7 @@ interface GridOptimizerProps {
 export default function GridOptimizer({
   onClose: onCloseProp,
   embedded,
+  initialScriptId,
   onOpenStudio,
   onCreateBot,
   resultsPortal,
@@ -71,6 +73,7 @@ export default function GridOptimizer({
   const [contentView, setContentView] = useState<GridOptimizerContentView>('results')
 
   const selection = useGridOptimizerSelectionMenus({
+    initialScriptId,
     scripts,
   })
   const compileStatus = useScriptCompileStatus(selection.selectedScript, { autoQueue: false })

@@ -25,6 +25,7 @@ import IconButton from './ui/IconButton'
 import { PanelContent, PanelHeader, PanelTitle } from './ui/Panel'
 
 type BotsPanelProps = {
+  scriptId?: string | null
   selectedBotId: string | null
   builderActive: boolean
   refreshToken?: number
@@ -34,6 +35,7 @@ type BotsPanelProps = {
 }
 
 export default function BotsPanel({
+  scriptId,
   selectedBotId,
   builderActive,
   refreshToken = 0,
@@ -61,19 +63,22 @@ export default function BotsPanel({
       setIsLoading(true)
       try {
         const botList = await api.listBots()
-        const scriptIds = botList
+        const scopedBots = scriptId
+          ? botList.filter((bot) => bot.script_id === scriptId)
+          : botList
+        const scriptIds = scopedBots
           .map((bot) => bot.script_id)
           .filter((scriptId): scriptId is string => Boolean(scriptId))
         const scriptList = await loadScriptsByIds(scriptIds).catch(() => [])
 
-        setBots(botList)
+        setBots(scopedBots)
         setScriptNames(Object.fromEntries(scriptList.map((script) => [script.id, script.name])))
         setError(null)
 
-        if (selectedBotId && !botList.some((bot) => bot.id === selectedBotId)) {
+        if (selectedBotId && !scopedBots.some((bot) => bot.id === selectedBotId)) {
           onSelectBot(null)
-        } else if (!builderActive && !selectedBotId && botList.length === 1) {
-          onSelectBot(botList[0].id)
+        } else if (!builderActive && !selectedBotId && scopedBots.length === 1) {
+          onSelectBot(scopedBots[0].id)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load bots')
@@ -81,7 +86,7 @@ export default function BotsPanel({
         setIsLoading(false)
       }
     },
-    [builderActive, onSelectBot, selectedBotId],
+    [builderActive, onSelectBot, scriptId, selectedBotId],
   )
 
   useEffect(() => {
@@ -182,7 +187,7 @@ export default function BotsPanel({
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-3">
               <Bot size={16} className="text-muted-foreground" />
-              <PanelTitle>Bots</PanelTitle>
+              <PanelTitle>{scriptId ? 'Strategy Bots' : 'Bots'}</PanelTitle>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
               <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">

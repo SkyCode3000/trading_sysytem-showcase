@@ -15,6 +15,23 @@ pub struct StrategyControlSnapshot {
     pub updated_at: i64,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct StrategyControlBatchStatusRequest {
+    pub script_ids: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlBatchStatusItem {
+    pub script_id: String,
+    pub snapshot: Option<StrategyControlSnapshot>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyControlBatchStatusResponse {
+    pub items: Vec<StrategyControlBatchStatusItem>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct StrategyPassportSummary {
     pub key: String,

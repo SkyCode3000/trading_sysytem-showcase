@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { cn } from '../lib/cn'
 import { runBacktest } from '../lib/backtestRunner'
+import type { WorkspaceTab } from '../lib/userSettings'
 import {
   loadScript,
   loadScripts,
@@ -30,8 +31,8 @@ import IconButton from './ui/IconButton'
 import Select from './ui/Select'
 
 type HeaderProps = {
-  activeTab: 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots'
-  onTabChange: (tab: 'editor' | 'lab' | 'scan' | 'library' | 'imports' | 'bots') => void
+  activeTab: WorkspaceTab
+  onTabChange: (tab: WorkspaceTab) => void
   auxPanel?: 'ai' | 'monitor' | 'notifications' | null
   onToggleNotificationsPanel?: () => void
   onToggleAiPanel?: () => void
@@ -49,8 +50,8 @@ type WorkspaceNavItem = {
 }
 
 const MAIN_WORKSPACE_TABS = [
-  { id: 'editor', label: 'Studio', icon: Code2, description: 'Build and test strategies' },
-  { id: 'lab', label: 'Lab', icon: Microscope, description: 'Investigate strategy state' },
+  { id: 'strategies', label: 'Strategies', icon: Microscope, description: 'Strategy passport hub' },
+  { id: 'studio', label: 'Studio', icon: Code2, description: 'Build and test strategies' },
   { id: 'scan', label: 'Scan', icon: Gauge, description: 'Search parameters' },
   { id: 'bots', label: 'Bots', icon: Bot, description: 'Monitor and control running bots' },
 ] satisfies WorkspaceNavItem[]
@@ -74,8 +75,8 @@ const DEBUG_WORKSPACES = [
 ] satisfies WorkspaceNavItem[]
 
 const WORKSPACE_TITLE_META = {
-  editor: { primary: 'Studio', secondary: null, icon: Code2 },
-  lab: { primary: 'Lab', secondary: 'Strategy Control', icon: Microscope },
+  strategies: { primary: 'Strategies', secondary: 'Passport Hub', icon: Microscope },
+  studio: { primary: 'Studio', secondary: null, icon: Code2 },
   scan: { primary: 'Scan', secondary: 'Parameter Search', icon: Gauge },
   bots: { primary: 'Bots', secondary: 'Monitor & Automate', icon: Bot },
   library: { primary: 'Import', secondary: 'TradingView Library', icon: Globe2 },
@@ -157,7 +158,7 @@ export default function Header({
   const ActiveTitleIcon = activeTitleMeta.icon
   const studioScriptTitle =
     scriptMetadata?.title?.trim() || currentScript?.name?.trim() || 'Untitled Script'
-  const titleSecondary = activeTab === 'editor' ? studioScriptTitle : activeTitleMeta.secondary
+  const titleSecondary = activeTab === 'studio' ? studioScriptTitle : activeTitleMeta.secondary
 
   const handleWorkspaceChange = (tab: WorkspaceTabId) => {
     setOpenNavMenu(null)
@@ -194,7 +195,7 @@ export default function Header({
   }, [currentScript])
 
   useEffect(() => {
-    if (activeTab !== 'editor') return
+    if (activeTab !== 'studio') return
 
     if (useAppStore.getState().isLoading) {
       hasAutoRun.current = true

@@ -2,11 +2,13 @@ import { useState } from 'react'
 import GridOptimizer from '../GridOptimizer'
 
 type ScanWorkspaceProps = {
+  scriptId?: string | null
   onOpenStudio?: () => void
   onOpenBots?: () => void
 }
 
 export default function ScanWorkspace({
+  scriptId,
   onOpenStudio,
   onOpenBots,
 }: ScanWorkspaceProps) {
@@ -25,6 +27,7 @@ export default function ScanWorkspace({
         <div className="hidden">
           <GridOptimizer
             embedded
+            initialScriptId={scriptId}
             resultsPortal={resultsTarget}
             historyPortal={historyTarget}
             onOpenStudio={onOpenStudio}

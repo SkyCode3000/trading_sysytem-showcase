@@ -104,6 +104,10 @@ fn control_routes() -> Router<AppState> {
         )
         .route("/v1/control/strategy-scout", get(handlers::strategy_scout))
         .route(
+            "/v1/control/strategies/status",
+            post(handlers::strategy_control_status_batch),
+        )
+        .route(
             "/v1/control/strategies/:script_id/status",
             get(handlers::strategy_control_status),
         )

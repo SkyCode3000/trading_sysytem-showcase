@@ -10,7 +10,11 @@ import Button from '../ui/Button'
 import { useBotDraftStore } from '../../store/botDraftStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
-export default function BotsWorkspace() {
+type BotsWorkspaceProps = {
+  scriptId?: string | null
+}
+
+export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
   const { selectedBotId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
     (state) => ({
       selectedBotId: state.selectedBotId,
@@ -55,7 +59,7 @@ export default function BotsWorkspace() {
   )
 
   const openFreshBuilder = () => {
-    setBuilderSeed(null)
+    setBuilderSeed(scriptId ? { scriptId } : null)
     setBuilderKey((current) => current + 1)
     setView('builder')
   }
@@ -83,6 +87,7 @@ export default function BotsWorkspace() {
         <div className={contentGridClassName}>
           <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
             <BotsPanel
+              scriptId={scriptId}
               selectedBotId={selectedBotId}
               builderActive={isBuilderVisible}
               refreshToken={refreshToken}

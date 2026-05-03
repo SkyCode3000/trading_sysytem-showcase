@@ -11,10 +11,22 @@ import {
   type AuxPanel,
   type WorkspaceTab,
 } from './lib/userSettings'
+import {
+  routeFromWorkspaceTab,
+  scriptIdFromRoute,
+  strategyRoute,
+  useAppRoute,
+} from './app/appRoutes'
 import type { SettingsTab } from './components/SettingsModal'
 import { useAuthStore } from './store/authStore'
 import { useAppStore } from './store/appStore'
 import { useThemeStore } from './store/themeStore'
+import {
+  loadScript,
+  toScriptListItem,
+  toScriptListItems,
+  upsertCachedScript,
+} from './lib/scriptCatalog'
 import LoadingOverlay from './app/LoadingOverlay'
 import WorkspaceFallback from './app/WorkspaceFallback'
 import { buildRunLoadingUi } from './app/runLoadingUi'
@@ -27,8 +39,8 @@ const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
 const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
-const StrategyLabWorkspace = lazy(
-  () => import('./components/workspaces/StrategyLabWorkspace')
+const StrategyHubWorkspace = lazy(
+  () => import('./components/workspaces/StrategyHubWorkspace')
 )
 const ScanWorkspace = lazy(() => import('./components/workspaces/ScanWorkspace'))
 const TradingViewLibraryWorkspace = lazy(
@@ -58,6 +70,20 @@ function App() {
     }),
     shallow
   )
+  const {
+    currentScript,
+    setCode,
+    setCurrentScript,
+    setScripts,
+  } = useAppStore(
+    (state) => ({
+      currentScript: state.currentScript,
+      setCode: state.setCode,
+      setCurrentScript: state.setCurrentScript,
+      setScripts: state.setScripts,
+    }),
+    shallow
+  )
   const { isReady, user, initialize } = useAuthStore(
     (state) => ({
       isReady: state.isReady,
@@ -70,8 +96,13 @@ function App() {
     (state) => ({ initialize: state.initialize }),
     shallow
   )
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
-    () => initialAppUi?.activeWorkspace ?? 'editor'
+  const {
+    activeTab,
+    navigate,
+    route,
+  } = useAppRoute(
+    initialAppUi?.activeWorkspace ?? 'strategies',
+    initialUserSettings.lastOpenedScriptId ?? null,
   )
   const [auxPanel, setAuxPanel] = useState<AuxPanel>(() => initialAppUi?.auxPanel ?? null)
   const [aiPanelWidth, setAiPanelWidth] = useState(() =>
@@ -96,8 +127,17 @@ function App() {
         ? notificationsPanelWidth
         : aiPanelWidth
 
+  const routeScriptId = scriptIdFromRoute(route)
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
+
+  const navigateToWorkspace = (tab: WorkspaceTab) => {
+    navigate(routeFromWorkspaceTab(tab, route, routeScriptId ?? currentScript?.id ?? null))
+  }
+
+  const navigateToStrategy = (scriptId: string | null, view: 'overview' | 'studio' | 'scan' | 'bots') => {
+    navigate(strategyRoute(scriptId, view))
+  }
 
   useEffect(() => {
     initialize()
@@ -132,6 +172,36 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth, notificationsPanelWidth])
 
+  useEffect(() => {
+    if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
+    if (currentScript?.id === route.scriptId) return
+
+    let cancelled = false
+    void loadScript(route.scriptId)
+      .then((script) => {
+        if (cancelled) return
+        setScripts(toScriptListItems(upsertCachedScript(script)))
+        setCurrentScript(toScriptListItem(script))
+        setCode(script.code)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setGlobalError(err instanceof Error ? err.message : 'Failed to open strategy')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    currentScript?.id,
+    route,
+    setCode,
+    setCurrentScript,
+    setGlobalError,
+    setScripts,
+  ])
+
   const loadingUi = useMemo(
     () => buildRunLoadingUi({ isLoading, now, runBarsCount, runStartedAt }),
     [isLoading, now, runBarsCount, runStartedAt]
@@ -141,7 +211,7 @@ function App() {
     return (
       <div className="app-shell h-screen w-screen flex flex-col">
         <MarketDataController />
-        <Header activeTab="editor" onTabChange={() => {}} />
+        <Header activeTab="studio" onTabChange={() => {}} />
         <div className="flex-1 min-h-0 px-4 pb-4">
           <div className="shell-panel h-full overflow-hidden rounded-lg">
             <Suspense fallback={<WorkspaceFallback />}>
@@ -179,7 +249,7 @@ function App() {
     <div className="app-shell h-screen flex flex-col text-foreground">
       <Header
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={navigateToWorkspace}
         auxPanel={auxPanel}
         onToggleNotificationsPanel={() =>
           setAuxPanel((current) => (current === 'notifications' ? null : 'notifications'))
@@ -213,35 +283,38 @@ function App() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <Suspense fallback={<WorkspaceFallback />}>
-            {activeTab === 'editor' && (
-              <EditorWorkspace
-                onOpenLibrary={() => setActiveTab('library')}
+            {activeTab === 'strategies' && (
+              <StrategyHubWorkspace
+                selectedScriptId={route.kind === 'strategy' ? route.scriptId : null}
+                onOpenStrategy={(scriptId) => navigateToStrategy(scriptId, 'overview')}
+                onOpenStudio={(scriptId) => navigateToStrategy(scriptId, 'studio')}
+                onOpenScan={(scriptId) => navigateToStrategy(scriptId, 'scan')}
+                onOpenBots={(scriptId) => navigateToStrategy(scriptId, 'bots')}
+                onOpenLibrary={() => navigate({ kind: 'library' })}
               />
             )}
-            {activeTab === 'lab' && (
-              <StrategyLabWorkspace
-                onOpenStudio={() => setActiveTab('editor')}
-                onOpenScan={() => setActiveTab('scan')}
-                onOpenBots={() => setActiveTab('bots')}
-                onOpenLibrary={() => setActiveTab('library')}
+            {activeTab === 'studio' && (
+              <EditorWorkspace
+                onOpenLibrary={() => navigate({ kind: 'library' })}
               />
             )}
             {activeTab === 'scan' && (
               <ScanWorkspace
-                onOpenStudio={() => setActiveTab('editor')}
-                onOpenBots={() => setActiveTab('bots')}
+                scriptId={routeScriptId}
+                onOpenStudio={() => navigateToStrategy(routeScriptId, 'studio')}
+                onOpenBots={() => navigateToStrategy(routeScriptId, 'bots')}
               />
             )}
             {activeTab === 'library' && (
-              <TradingViewLibraryWorkspace onOpenStudio={() => setActiveTab('editor')} />
+              <TradingViewLibraryWorkspace onOpenStudio={() => navigateToWorkspace('studio')} />
             )}
             {activeTab === 'imports' && (
               <ImportedScriptsWorkspace
-                onOpenStudio={() => setActiveTab('editor')}
-                onOpenLibrary={() => setActiveTab('library')}
+                onOpenStudio={() => navigateToWorkspace('studio')}
+                onOpenLibrary={() => navigate({ kind: 'library' })}
               />
             )}
-            {activeTab === 'bots' && <BotsWorkspace />}
+            {activeTab === 'bots' && <BotsWorkspace scriptId={routeScriptId} />}
           </Suspense>
         </div>
         {auxPanel && (
