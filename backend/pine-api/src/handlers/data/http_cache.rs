@@ -1,8 +1,10 @@
-use axum::http::{header, HeaderValue};
+use axum::{
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+};
 use chrono::{DateTime, TimeZone, Utc};
 use sha2::{Digest, Sha256};
 
-use super::*;
 use crate::data::BarData;
 
 pub(super) struct OhlcvHttpCache {

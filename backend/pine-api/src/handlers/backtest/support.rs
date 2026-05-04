@@ -1,12 +1,10 @@
 use std::time::Instant;
 
 use pine_ir::IrProgram;
-use pine_runtime::Syminfo;
 use sha2::{Digest, Sha256};
 
 use super::types::{BacktestRequest, BacktestResponse};
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
-use crate::data::SymbolMetadata;
 use crate::handlers::common::debug_log;
 use crate::performance::PerformanceStageResponse;
 use crate::state::AppState;

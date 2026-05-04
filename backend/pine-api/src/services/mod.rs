@@ -1,4 +1,6 @@
 //! Service-layer orchestration shared by HTTP handlers and background flows.
 
 pub mod compile;
+pub mod data;
 pub(crate) mod input_schema;
+pub(crate) mod syminfo;

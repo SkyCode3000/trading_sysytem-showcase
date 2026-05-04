@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use once_cell::sync::Lazy;
 use tokio::sync::{oneshot, Mutex};
 
-use super::super::backtest::build_syminfo;
-use super::*;
 use crate::data::{BarData, OhlcvResponse, SymbolMetadata};
+use crate::error::ApiError;
+use crate::services::syminfo::build_syminfo;
+use crate::state::AppState;
 
 type OhlcvResult = Result<OhlcvResponse, ApiError>;
 
