@@ -1,4 +1,5 @@
-use super::*;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 #[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
@@ -45,14 +46,14 @@ pub struct OAuthCallbackQuery {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub(super) struct OAuthStateEntry {
-    pub(super) code_verifier: String,
-    pub(super) created_at: i64,
+pub(crate) struct OAuthStateEntry {
+    pub(crate) code_verifier: String,
+    pub(crate) created_at: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub(super) struct SessionCacheEntry {
-    pub(super) session_id: Uuid,
-    pub(super) user_id: Uuid,
-    pub(super) expires_at: i64,
+pub(crate) struct SessionCacheEntry {
+    pub(crate) session_id: Uuid,
+    pub(crate) user_id: Uuid,
+    pub(crate) expires_at: i64,
 }

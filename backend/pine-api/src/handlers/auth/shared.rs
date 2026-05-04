@@ -1,12 +1,5 @@
 use super::*;
-
-pub(super) fn refresh_cache_key(token_hash: &str) -> String {
-    format!("auth:refresh:{}", token_hash)
-}
-
-pub(super) fn refresh_cache_ttl(state: &AppState) -> u64 {
-    state.auth().refresh_ttl().num_seconds().max(1) as u64
-}
+pub(super) use crate::services::auth::{refresh_cache_key, refresh_cache_ttl};
 
 pub(super) fn oauth_state_key(provider: &str, state: &str) -> String {
     format!("oauth:{}:{}", provider, state)

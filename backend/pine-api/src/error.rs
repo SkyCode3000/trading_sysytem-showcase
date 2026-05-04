@@ -39,6 +39,24 @@ impl ApiError {
         )
     }
 
+    pub fn unauthorized(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            ErrorCode::ApiInvalidRequest,
+            message,
+            ErrorMetadata::default(),
+        )
+    }
+
+    pub fn conflict(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::ApiInvalidRequest,
+            message,
+            ErrorMetadata::default(),
+        )
+    }
+
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(
             StatusCode::NOT_FOUND,
