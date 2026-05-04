@@ -39,6 +39,15 @@ impl ApiError {
         )
     }
 
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::NOT_FOUND,
+            ErrorCode::ApiInvalidRequest,
+            message,
+            ErrorMetadata::default(),
+        )
+    }
+
     pub fn execution_error(message: impl Into<String>) -> Self {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
