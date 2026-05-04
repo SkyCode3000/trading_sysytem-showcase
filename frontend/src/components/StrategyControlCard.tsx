@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity,
-  AlertTriangle,
   ArrowRight,
-  Bot,
-  Code2,
-  Gauge,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -13,6 +8,19 @@ import {
 } from 'lucide-react'
 import { api, type StrategyControlSnapshot } from '../lib/api'
 import { cn } from '../lib/cn'
+import StrategyControlAutoProgress from './strategyControl/StrategyControlAutoProgress'
+import StrategyControlEmptyState from './strategyControl/StrategyControlEmptyState'
+import StrategyControlPassportPanel from './strategyControl/StrategyControlPassportPanel'
+import StrategyControlReasons from './strategyControl/StrategyControlReasons'
+import StrategyControlRecentActions from './strategyControl/StrategyControlRecentActions'
+import StrategyControlStats from './strategyControl/StrategyControlStats'
+import {
+  actionLabel,
+  canRunBackendAction,
+  formatElapsed,
+  stateTone,
+  toneClassName,
+} from './strategyControl/strategyControlModel'
 import useStrategyControlAutoChecks from './strategyControl/useStrategyControlAutoChecks'
 import Button from './ui/Button'
 
@@ -25,127 +33,6 @@ type StrategyControlCardProps = {
   onOpenStudio?: () => void
   onOpenScan?: () => void
   onOpenBots?: () => void
-}
-
-type Tone = 'good' | 'warn' | 'bad' | 'neutral' | 'running'
-
-const toneClassName: Record<Tone, string> = {
-  good: 'border-[hsl(var(--tv-green)/0.28)] bg-[hsl(var(--tv-green)/0.10)] text-[hsl(var(--tv-green))]',
-  warn: 'border-[hsl(var(--tv-amber)/0.32)] bg-[hsl(var(--tv-amber)/0.11)] text-[hsl(var(--tv-amber))]',
-  bad: 'border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.11)] text-destructive',
-  neutral: 'border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground',
-  running: 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--primary)/0.10)] text-[hsl(var(--primary)/0.94)]',
-}
-
-const stateTone = (state?: string): Tone => {
-  if (!state) return 'neutral'
-  if (state === 'ready' || state === 'running') return 'good'
-  if (state === 'stop_required' || state === 'blocked') return 'bad'
-  if (state === 'optimizing' || state === 'preparing') return 'running'
-  return 'warn'
-}
-
-const compileTone = (status?: string): Tone => {
-  if (status === 'completed') return 'good'
-  if (status === 'failed') return 'bad'
-  if (status === 'queued' || status === 'running' || status === 'pending') return 'running'
-  return 'warn'
-}
-
-const healthTone = (snapshot?: StrategyControlSnapshot | null): Tone => {
-  const health = snapshot?.latest_health
-  if (!health) return 'warn'
-  if (health.monitor_state === 'enabled') return 'good'
-  if (health.monitor_state === 'disabled') return 'bad'
-  return 'warn'
-}
-
-const passportTone = (state?: string): Tone => {
-  if (!state) return 'neutral'
-  if (state === 'running' || state === 'ready_for_paper' || state === 'ready_to_connect') {
-    return 'good'
-  }
-  if (state === 'blocked' || state === 'stop_required') return 'bad'
-  if (state === 'preparing' || state === 'scan_running') return 'running'
-  return 'warn'
-}
-
-const riskTone = (risk?: string): Tone => {
-  if (risk === 'low') return 'good'
-  if (risk === 'medium') return 'warn'
-  if (risk === 'high') return 'bad'
-  return 'neutral'
-}
-
-const stageTone = (status?: string): Tone => {
-  if (status === 'passed' || status === 'running') return 'good'
-  if (status === 'current') return 'running'
-  if (status === 'blocked') return 'bad'
-  if (status === 'locked') return 'warn'
-  return 'neutral'
-}
-
-const formatPercent = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '-'
-
-const formatCount = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '-'
-
-const formatElapsed = (value?: number | null) => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  if (value < 1000) return `${value} ms`
-  return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
-}
-
-const formatProgress = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : 'live'
-
-const formatActionTime = (value: number) =>
-  new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-const statClassName =
-  'min-w-[118px] rounded-lg border border-border/55 bg-[hsl(var(--surface)/0.38)] px-3 py-2'
-
-const actionLabel = (action?: string, fallback?: string) => {
-  switch (action) {
-    case 'would_compile':
-    case 'compile':
-      return 'Compile'
-    case 'would_optimize':
-    case 'optimize':
-      return 'Run scan'
-    case 'would_rescan':
-    case 'rescan':
-      return 'Rescan'
-    case 'would_verify_exact':
-    case 'verify_exact':
-      return 'Verify exact'
-    case 'would_create_bot':
-    case 'create_bot':
-      return 'Create bot'
-    case 'would_start_bot':
-    case 'start_bot':
-      return 'Start bot'
-    case 'would_stop_bot':
-    case 'stop_bot':
-      return 'Stop bot'
-    default:
-      return fallback ?? 'Run action'
-  }
-}
-
-const actionOutcomeLabel = (outcome: string, applied: boolean) => {
-  if (outcome === 'dry_run') return 'suggested'
-  if (applied) return 'applied'
-  return outcome
-}
-
-const canRunBackendAction = (snapshot: StrategyControlSnapshot | null, action?: string) => {
-  if (!snapshot || !action || action === 'wait' || action === 'monitor') return false
-  if (action === 'optimize') {
-    return snapshot.schedules.length > 0 || Boolean(snapshot.latest_optimizer_run)
-  }
-  return ['compile', 'rescan', 'verify_exact', 'create_bot', 'start_bot', 'stop_bot'].includes(action)
 }
 
 export default function StrategyControlCard({
@@ -274,23 +161,7 @@ export default function StrategyControlCard({
   const recentActions = snapshot?.actions.slice(0, compact ? 1 : 3) ?? []
 
   if (!scriptId) {
-    return (
-      <section className={cn('shell-panel-soft rounded-lg px-4 py-3', className)}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.48)] text-muted-foreground">
-              <ShieldCheck size={16} />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-foreground">Strategy status</div>
-              <div className="truncate text-xs text-muted-foreground">
-                Select a saved strategy.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    )
+    return <StrategyControlEmptyState className={className} />
   }
 
   return (
@@ -354,215 +225,25 @@ export default function StrategyControlCard({
         </div>
       </div>
 
-      {context === 'lab' && !compact && autoStage ? (
-        <div className="mt-3 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.07)] px-3 py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-foreground">{autoStage.label}</span>
-            <span className="font-medium text-[hsl(var(--primary)/0.95)]">
-              {formatProgress(autoStage.progress)}
-            </span>
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.72)]">
-            <div
-              className={cn(
-                'h-full rounded-full bg-[hsl(var(--primary)/0.88)] transition-all duration-500',
-                typeof autoStage.progress === 'number' ? '' : 'animate-pulse',
-              )}
-              style={{
-                width:
-                  typeof autoStage.progress === 'number'
-                    ? `${Math.max(3, Math.min(100, autoStage.progress * 100))}%`
-                    : '34%',
-              }}
-            />
-          </div>
-          <div className="mt-1.5 truncate text-[11px] text-muted-foreground" title={autoStage.detail}>
-            {autoStage.detail}
-          </div>
-        </div>
-      ) : null}
+      <StrategyControlAutoProgress
+        autoStage={autoStage}
+        compact={compact}
+        context={context}
+      />
 
       {snapshot ? (
         <>
           {passport ? (
-            <div className="mt-3 rounded-lg border border-border/55 bg-[hsl(var(--surface)/0.30)] px-3 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">Strategy Passport</span>
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]',
-                        toneClassName[passportTone(passport.readiness_state)],
-                      )}
-                    >
-                      {passport.readiness_label}
-                    </span>
-                  </div>
-                  <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-                    {passport.reason}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  <div className="min-w-[74px] rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.36)] px-2.5 py-2">
-                    <div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                      Trust
-                    </div>
-                    <div className="mt-0.5 text-sm font-semibold text-foreground">
-                      {formatPercent(passport.trust_score)}
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      'min-w-[74px] rounded-lg border px-2.5 py-2',
-                      toneClassName[riskTone(passport.risk_level)],
-                    )}
-                  >
-                    <div className="text-[10px] uppercase tracking-[0.12em] opacity-80">
-                      Risk
-                    </div>
-                    <div className="mt-0.5 text-sm font-semibold capitalize">
-                      {passport.risk_level}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-                {passport.stages.map((stage) => (
-                  <div
-                    key={stage.id}
-                    className={cn(
-                      'min-h-[64px] rounded-lg border px-2.5 py-2',
-                      toneClassName[stageTone(stage.status)],
-                    )}
-                    title={stage.detail}
-                  >
-                    <div className="truncate text-[11px] font-semibold">{stage.label}</div>
-                    <div className="mt-1 truncate text-[10px] capitalize opacity-80">
-                      {stage.status}
-                    </div>
-                    {!compact ? (
-                      <div className="mt-1 line-clamp-2 text-[10px] leading-4 opacity-70">
-                        {stage.detail}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-
-              {!compact ? (
-                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
-                  {[
-                    ['Historical', passport.metrics.historical_health_score],
-                    ['Forward', passport.metrics.forward_health_score],
-                    ['Regime', passport.metrics.regime_match_score],
-                    ['Drift', passport.metrics.drift_score],
-                  ].map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="rounded-lg border border-border/45 bg-[hsl(var(--surface)/0.22)] px-3 py-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-muted-foreground">{label}</span>
-                        <span className="font-medium text-foreground">
-                          {typeof value === 'number' ? formatPercent(value) : '-'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <StrategyControlPassportPanel compact={compact} passport={passport} />
           ) : null}
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            <div className={statClassName}>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Code2 size={12} />
-                Compile
-              </div>
-              <div
-                className={cn(
-                  'mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                  toneClassName[compileTone(snapshot.compile.status)],
-                )}
-              >
-                {snapshot.compile.status}
-              </div>
-            </div>
-            <div className={statClassName}>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Gauge size={12} />
-                Health
-              </div>
-              <div
-                className={cn(
-                  'mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                  toneClassName[healthTone(snapshot)],
-                )}
-              >
-                {snapshot.latest_health
-                  ? `${formatPercent(snapshot.latest_health.health_score)} ${snapshot.latest_health.monitor_state}`
-                  : 'missing'}
-              </div>
-            </div>
-            <div className={statClassName}>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Activity size={12} />
-                Scan
-              </div>
-              <div className="mt-1 text-xs font-medium text-foreground">
-                {snapshot.latest_optimizer_run
-                  ? `${snapshot.latest_optimizer_run.status} / ${formatCount(snapshot.latest_optimizer_run.total_configs)}`
-                  : 'no run'}
-              </div>
-            </div>
-            <div className={statClassName}>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Bot size={12} />
-                Bots
-              </div>
-              <div className="mt-1 text-xs font-medium text-foreground">
-                {snapshot.bots.length} linked / {runningBots} running
-              </div>
-            </div>
-          </div>
+          <StrategyControlStats
+            compact={compact}
+            runningBots={runningBots}
+            snapshot={snapshot}
+          />
 
-          {!compact && snapshot.latest_health ? (
-            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-              {[
-                ['Short', snapshot.latest_health.short_health],
-                ['Mid', snapshot.latest_health.mid_health],
-                ['Long', snapshot.latest_health.long_health],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-border/50 bg-[hsl(var(--surface)/0.28)] px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-medium text-foreground">
-                      {typeof value === 'number' ? formatPercent(value) : '-'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {reasons.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {reasons.map((reason) => (
-                <span
-                  key={reason}
-                  className="inline-flex min-h-7 max-w-full items-center gap-1.5 truncate rounded-full border border-border/60 bg-[hsl(var(--surface)/0.32)] px-3 py-1 text-[11px] text-muted-foreground sm:max-w-[520px]"
-                  title={reason}
-                >
-                  <AlertTriangle size={12} className="shrink-0" />
-                  <span className="truncate">{reason}</span>
-                </span>
-              ))}
-            </div>
-          ) : null}
+          <StrategyControlReasons reasons={reasons} />
 
           {!compact && snapshot.latest_optimizer_run?.execution_time_ms ? (
             <div className="mt-2 text-[11px] text-muted-foreground">
@@ -570,30 +251,7 @@ export default function StrategyControlCard({
             </div>
           ) : null}
 
-          {recentActions.length > 0 ? (
-            <div className="mt-3 border-t border-border/45 pt-3">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                {recentActions.map((action) => (
-                  <span
-                    key={action.id}
-                    className={cn(
-                      'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1',
-                      action.applied
-                        ? toneClassName.good
-                        : action.outcome === 'failed'
-                          ? toneClassName.bad
-                          : toneClassName.warn,
-                    )}
-                    title={action.reason}
-                  >
-                    <span className="font-semibold">{actionLabel(action.action, action.action)}</span>
-                    <span>{actionOutcomeLabel(action.outcome, action.applied)}</span>
-                    <span>{formatActionTime(action.created_at)}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <StrategyControlRecentActions actions={recentActions} />
         </>
       ) : null}
     </section>
