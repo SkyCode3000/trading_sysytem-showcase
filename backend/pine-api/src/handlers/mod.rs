@@ -21,7 +21,6 @@ mod data;
 mod events;
 mod gpu;
 mod health;
-mod input_schema;
 mod notifications;
 mod optimizer;
 mod optimizer_presets;

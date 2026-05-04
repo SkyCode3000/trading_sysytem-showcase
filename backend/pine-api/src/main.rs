@@ -31,6 +31,7 @@ mod repositories;
 mod router;
 mod runtime_provider;
 mod runtime_safety;
+mod services;
 mod state;
 mod system_monitor;
 mod telegram_settings;

@@ -27,6 +27,7 @@ pub mod realtime_support;
 pub mod repositories;
 pub mod runtime_provider;
 pub mod runtime_safety;
+pub mod services;
 pub mod state;
 pub mod system_monitor;
 pub mod telegram_settings;
