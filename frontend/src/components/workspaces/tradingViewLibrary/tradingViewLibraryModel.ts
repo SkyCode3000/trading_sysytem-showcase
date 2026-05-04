@@ -4,6 +4,14 @@ export const TRADINGVIEW_MAX_PAGES = 10
 export type ImportActionMode = 'library' | 'studio'
 export type TradingViewScriptType = 'strategy' | 'indicator' | 'library' | 'all'
 export type TradingViewSortMode = 'default' | 'recent'
+export type TradingViewImportingState = {
+  externalId: string
+  mode: ImportActionMode
+} | null
+export type TradingViewPreviewLightboxState = {
+  src: string
+  alt: string
+} | null
 
 export const formatCount = (value?: number | null) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '0'
