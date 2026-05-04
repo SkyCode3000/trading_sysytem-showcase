@@ -1,12 +1,10 @@
-import { FolderInput } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type ScriptCompileStatus, type StrategyScoutGroup } from '../lib/api'
 import { loadScriptsByIds, searchScripts, upsertCachedScript } from '../lib/scriptCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
-import { buildCompileSnapshot } from './scriptSearch/scriptCompileSnapshot'
 import ScriptSearchFilters from './scriptSearch/ScriptSearchFilters'
 import ScriptSearchHeader from './scriptSearch/ScriptSearchHeader'
-import ScriptSearchRow from './scriptSearch/ScriptSearchRow'
+import ScriptSearchResultsPanel from './scriptSearch/ScriptSearchResultsPanel'
 import {
   COMPILE_DIAGNOSTICS_LIMIT,
   DEFAULT_ALLOWED_KINDS,
@@ -534,88 +532,28 @@ export default function ScriptSearchModal({
           selectedLibraryFamilyKey={selectedLibraryFamilyKey}
         />
 
-        <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
-          <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>
-              {isLoadingScripts
-                ? 'Loading scripts...'
-                : `${visibleScripts.length} ${resultLabel}${scriptLoadError ? ' (cached)' : ''}`}
-            </span>
-            {compileStatusLoading ? <span>Syncing compile diagnostics...</span> : null}
-          </div>
-          {importError ? (
-            <div className="mb-2 rounded-lg border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-destructive">
-              {importError}
-            </div>
-          ) : null}
-
-          <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
-            <div
-              ref={listRef}
-              className="h-full overflow-y-auto"
-              onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            >
-              {visibleScripts.length === 0 ? (
-                <div className="flex h-full min-h-[240px] items-center justify-center px-6 text-center">
-                  <div>
-                    <div className="text-sm font-medium text-foreground">No matching scripts</div>
-                    <div className="mt-1 text-xs text-muted-foreground">Try another name or type filter.</div>
-                    {catalogScope === 'my' && onOpenLibrary ? (
-                      <button
-                        type="button"
-                        onClick={handleOpenLibrary}
-                        className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.64)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--surface-soft)/0.82)]"
-                      >
-                        <FolderInput size={14} />
-                        Open Import Library
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  style={{
-                    paddingTop: virtualWindow.paddingTop,
-                    paddingBottom: virtualWindow.paddingBottom,
-                  }}
-                >
-                  {virtualWindow.items.map((script) => {
-                    const compileSnapshot =
-                      catalogScope === 'my'
-                        ? buildCompileSnapshot(
-                            compileStatusById[script.id] ?? null,
-                            compileStatusLoading,
-                            compileStatusError,
-                          )
-                        : null
-                    const libraryGroup =
-                      catalogScope === 'library' ? libraryGroupByScriptId.get(script.id) ?? null : null
-
-                    return (
-                      <ScriptSearchRow
-                        key={script.id}
-                        activeScriptId={activeScriptId}
-                        catalogScope={catalogScope}
-                        compileSnapshot={compileSnapshot}
-                        isImporting={importingScriptId === script.id}
-                        isRecent={
-                          catalogScope === 'my' &&
-                          script.id !== activeScriptId &&
-                          recentRank.has(script.id)
-                        }
-                        libraryGroup={libraryGroup}
-                        onSelect={(selectedScript) => void handleSelect(selectedScript)}
-                        rowHeight={rowHeight}
-                        script={script}
-                        viewMode={viewMode}
-                      />
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <ScriptSearchResultsPanel
+          activeScriptId={activeScriptId}
+          catalogScope={catalogScope}
+          compileStatusById={compileStatusById}
+          compileStatusError={compileStatusError}
+          compileStatusLoading={compileStatusLoading}
+          importingScriptId={importingScriptId}
+          importError={importError}
+          isLoadingScripts={isLoadingScripts}
+          libraryGroupByScriptId={libraryGroupByScriptId}
+          listRef={listRef}
+          onOpenLibrary={onOpenLibrary ? handleOpenLibrary : undefined}
+          onScrollTopChange={setScrollTop}
+          onSelect={(selectedScript) => void handleSelect(selectedScript)}
+          recentRank={recentRank}
+          resultLabel={resultLabel}
+          rowHeight={rowHeight}
+          scriptLoadError={scriptLoadError}
+          visibleScripts={visibleScripts}
+          virtualWindow={virtualWindow}
+          viewMode={viewMode}
+        />
       </div>
     </Modal>
   )

@@ -52,6 +52,14 @@ export const normalizeKindFilter = (
 
 const SCRIPT_ROW_OVERSCAN = 6
 
+export type VirtualScriptWindow = {
+  items: ScriptOption[]
+  startIndex: number
+  endIndex: number
+  paddingTop: number
+  paddingBottom: number
+}
+
 export const buildVirtualScriptWindow = ({
   items,
   rowHeight,
@@ -62,7 +70,7 @@ export const buildVirtualScriptWindow = ({
   rowHeight: number
   scrollTop: number
   viewportHeight: number
-}) => {
+}): VirtualScriptWindow => {
   const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / rowHeight) : 8
   const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - SCRIPT_ROW_OVERSCAN)
   const endIndex = Math.min(
