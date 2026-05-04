@@ -6,3 +6,4 @@ pub mod data;
 pub(crate) mod input_schema;
 pub mod profile;
 pub(crate) mod syminfo;
+pub mod telegram;
