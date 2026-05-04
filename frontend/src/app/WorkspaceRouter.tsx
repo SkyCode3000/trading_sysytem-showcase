@@ -1,0 +1,70 @@
+import { Suspense, lazy } from 'react'
+import type { AppRoute, StrategyRouteView } from './appRoutes'
+import type { WorkspaceTab } from '../lib/userSettings'
+import WorkspaceFallback from './WorkspaceFallback'
+
+const EditorWorkspace = lazy(() => import('../components/workspaces/EditorWorkspace'))
+const StrategyHubWorkspace = lazy(
+  () => import('../components/workspaces/StrategyHubWorkspace')
+)
+const ScanWorkspace = lazy(() => import('../components/workspaces/ScanWorkspace'))
+const TradingViewLibraryWorkspace = lazy(
+  () => import('../components/workspaces/TradingViewLibraryWorkspace')
+)
+const ImportedScriptsWorkspace = lazy(
+  () => import('../components/workspaces/ImportedScriptsWorkspace')
+)
+const BotsWorkspace = lazy(() => import('../components/workspaces/BotsWorkspace'))
+
+type WorkspaceRouterProps = {
+  activeTab: WorkspaceTab
+  route: AppRoute
+  routeScriptId: string | null
+  navigate: (route: AppRoute) => void
+  navigateToStrategy: (scriptId: string | null, view: StrategyRouteView) => void
+  navigateToWorkspace: (tab: WorkspaceTab) => void
+}
+
+export default function WorkspaceRouter({
+  activeTab,
+  route,
+  routeScriptId,
+  navigate,
+  navigateToStrategy,
+  navigateToWorkspace,
+}: WorkspaceRouterProps) {
+  return (
+    <Suspense fallback={<WorkspaceFallback />}>
+      {activeTab === 'strategies' && (
+        <StrategyHubWorkspace
+          selectedScriptId={route.kind === 'strategy' ? route.scriptId : null}
+          onOpenStrategy={(scriptId) => navigateToStrategy(scriptId, 'overview')}
+          onOpenStudio={(scriptId) => navigateToStrategy(scriptId, 'studio')}
+          onOpenScan={(scriptId) => navigateToStrategy(scriptId, 'scan')}
+          onOpenBots={(scriptId) => navigateToStrategy(scriptId, 'bots')}
+          onOpenLibrary={() => navigate({ kind: 'library' })}
+        />
+      )}
+      {activeTab === 'studio' && (
+        <EditorWorkspace onOpenLibrary={() => navigate({ kind: 'library' })} />
+      )}
+      {activeTab === 'scan' && (
+        <ScanWorkspace
+          scriptId={routeScriptId}
+          onOpenStudio={() => navigateToStrategy(routeScriptId, 'studio')}
+          onOpenBots={() => navigateToStrategy(routeScriptId, 'bots')}
+        />
+      )}
+      {activeTab === 'library' && (
+        <TradingViewLibraryWorkspace onOpenStudio={() => navigateToWorkspace('studio')} />
+      )}
+      {activeTab === 'imports' && (
+        <ImportedScriptsWorkspace
+          onOpenStudio={() => navigateToWorkspace('studio')}
+          onOpenLibrary={() => navigate({ kind: 'library' })}
+        />
+      )}
+      {activeTab === 'bots' && <BotsWorkspace scriptId={routeScriptId} />}
+    </Suspense>
+  )
+}

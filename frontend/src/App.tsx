@@ -1,16 +1,11 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
 import NotificationsController from './components/NotificationsController'
 // import GlobalStatusBar from './components/GlobalStatusBar'
 import MarketDataController from './components/MarketDataController'
-import {
-  readUserSettings,
-  updateUserSettings,
-  type AuxPanel,
-  type WorkspaceTab,
-} from './lib/userSettings'
+import { readUserSettings, type WorkspaceTab } from './lib/userSettings'
 import {
   routeFromWorkspaceTab,
   scriptIdFromRoute,
@@ -30,34 +25,16 @@ import {
 import LoadingOverlay from './app/LoadingOverlay'
 import WorkspaceFallback from './app/WorkspaceFallback'
 import { buildRunLoadingUi } from './app/runLoadingUi'
+import AuxPanelHost from './app/AuxPanelHost'
+import WorkspaceRouter from './app/WorkspaceRouter'
+import { useAuxPanelLayout } from './app/useAuxPanelLayout'
 
-const AiChatPanel = lazy(() => import('./components/AiChatPanel'))
-const NotificationsPanel = lazy(() => import('./components/NotificationsPanel'))
 const SettingsModal = lazy(() => import('./components/SettingsModal'))
-const SystemMonitorPanel = lazy(() => import('./components/SystemMonitorPanel'))
-
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
-const EditorWorkspace = lazy(() => import('./components/workspaces/EditorWorkspace'))
-const StrategyHubWorkspace = lazy(
-  () => import('./components/workspaces/StrategyHubWorkspace')
-)
-const ScanWorkspace = lazy(() => import('./components/workspaces/ScanWorkspace'))
-const TradingViewLibraryWorkspace = lazy(
-  () => import('./components/workspaces/TradingViewLibraryWorkspace')
-)
-const ImportedScriptsWorkspace = lazy(
-  () => import('./components/workspaces/ImportedScriptsWorkspace')
-)
-const BotsWorkspace = lazy(() => import('./components/workspaces/BotsWorkspace'))
 
 const initialUserSettings = readUserSettings()
 const initialAppUi = initialUserSettings.appUi
-
-const clampAuxPanelWidth = (value: number | undefined, fallback: number) =>
-  typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(300, Math.min(700, value))
-    : fallback
 
 function App() {
   const { isLoading, runStartedAt, runBarsCount, globalError, setGlobalError } = useAppStore(
@@ -104,32 +81,29 @@ function App() {
     initialAppUi?.activeWorkspace ?? 'strategies',
     initialUserSettings.lastOpenedScriptId ?? null,
   )
-  const [auxPanel, setAuxPanel] = useState<AuxPanel>(() => initialAppUi?.auxPanel ?? null)
-  const [aiPanelWidth, setAiPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.aiPanelWidth, 420)
-  )
-  const [monitorPanelWidth, setMonitorPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.monitorPanelWidth, 420)
-  )
-  const [notificationsPanelWidth, setNotificationsPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.notificationsPanelWidth, 440)
-  )
+  const {
+    auxPanel,
+    auxPanelWidth,
+    beginAuxPanelResize,
+    closeAuxPanel,
+    toggleAuxPanel,
+  } = useAuxPanelLayout({
+    activeTab,
+    initialAppUi,
+  })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
   const [settingsKey, setSettingsKey] = useState(0)
-  const isDraggingAi = useRef(false)
-  const rafAi = useRef<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const auxPanelWidth =
-    auxPanel === 'monitor'
-      ? monitorPanelWidth
-      : auxPanel === 'notifications'
-        ? notificationsPanelWidth
-        : aiPanelWidth
 
   const routeScriptId = scriptIdFromRoute(route)
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
+
+  const openSettings = (tab: SettingsTab = 'llm') => {
+    setSettingsInitialTab(tab)
+    setSettingsOpen(true)
+  }
 
   const navigateToWorkspace = (tab: WorkspaceTab) => {
     navigate(routeFromWorkspaceTab(tab, route, routeScriptId ?? currentScript?.id ?? null))
@@ -156,21 +130,6 @@ function App() {
     }, 200)
     return () => window.clearInterval(timer)
   }, [isLoading])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      updateUserSettings({
-        appUi: {
-          activeWorkspace: activeTab,
-          auxPanel,
-          aiPanelWidth,
-          monitorPanelWidth,
-          notificationsPanelWidth,
-        },
-      })
-    }, 120)
-    return () => window.clearTimeout(timer)
-  }, [activeTab, aiPanelWidth, auxPanel, monitorPanelWidth, notificationsPanelWidth])
 
   useEffect(() => {
     if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
@@ -251,15 +210,10 @@ function App() {
         activeTab={activeTab}
         onTabChange={navigateToWorkspace}
         auxPanel={auxPanel}
-        onToggleNotificationsPanel={() =>
-          setAuxPanel((current) => (current === 'notifications' ? null : 'notifications'))
-        }
-        onToggleAiPanel={() => setAuxPanel((current) => (current === 'ai' ? null : 'ai'))}
-        onToggleMonitorPanel={() => setAuxPanel((current) => (current === 'monitor' ? null : 'monitor'))}
-        onOpenSettings={() => {
-          setSettingsInitialTab('llm')
-          setSettingsOpen(true)
-        }}
+        onToggleNotificationsPanel={() => toggleAuxPanel('notifications')}
+        onToggleAiPanel={() => toggleAuxPanel('ai')}
+        onToggleMonitorPanel={() => toggleAuxPanel('monitor')}
+        onOpenSettings={() => openSettings('llm')}
       />
       {globalError && (
         <div
@@ -282,104 +236,24 @@ function App() {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <Suspense fallback={<WorkspaceFallback />}>
-            {activeTab === 'strategies' && (
-              <StrategyHubWorkspace
-                selectedScriptId={route.kind === 'strategy' ? route.scriptId : null}
-                onOpenStrategy={(scriptId) => navigateToStrategy(scriptId, 'overview')}
-                onOpenStudio={(scriptId) => navigateToStrategy(scriptId, 'studio')}
-                onOpenScan={(scriptId) => navigateToStrategy(scriptId, 'scan')}
-                onOpenBots={(scriptId) => navigateToStrategy(scriptId, 'bots')}
-                onOpenLibrary={() => navigate({ kind: 'library' })}
-              />
-            )}
-            {activeTab === 'studio' && (
-              <EditorWorkspace
-                onOpenLibrary={() => navigate({ kind: 'library' })}
-              />
-            )}
-            {activeTab === 'scan' && (
-              <ScanWorkspace
-                scriptId={routeScriptId}
-                onOpenStudio={() => navigateToStrategy(routeScriptId, 'studio')}
-                onOpenBots={() => navigateToStrategy(routeScriptId, 'bots')}
-              />
-            )}
-            {activeTab === 'library' && (
-              <TradingViewLibraryWorkspace onOpenStudio={() => navigateToWorkspace('studio')} />
-            )}
-            {activeTab === 'imports' && (
-              <ImportedScriptsWorkspace
-                onOpenStudio={() => navigateToWorkspace('studio')}
-                onOpenLibrary={() => navigate({ kind: 'library' })}
-              />
-            )}
-            {activeTab === 'bots' && <BotsWorkspace scriptId={routeScriptId} />}
-          </Suspense>
+          <WorkspaceRouter
+            activeTab={activeTab}
+            route={route}
+            routeScriptId={routeScriptId}
+            navigate={navigate}
+            navigateToStrategy={navigateToStrategy}
+            navigateToWorkspace={navigateToWorkspace}
+          />
         </div>
         {auxPanel && (
-          <>
-            <div
-              className="group flex h-full w-4 flex-shrink-0 cursor-col-resize items-center justify-center"
-              onMouseDown={() => {
-                isDraggingAi.current = true
-                document.body.style.cursor = 'col-resize'
-                document.body.style.userSelect = 'none'
-                const onMove = (e: MouseEvent) => {
-                  if (!isDraggingAi.current) return
-                  const w = Math.max(300, Math.min(700, window.innerWidth - e.clientX))
-                  if (rafAi.current !== null) cancelAnimationFrame(rafAi.current)
-                  rafAi.current = requestAnimationFrame(() => {
-                    if (auxPanel === 'monitor') {
-                      setMonitorPanelWidth(w)
-                    } else if (auxPanel === 'notifications') {
-                      setNotificationsPanelWidth(w)
-                    } else {
-                      setAiPanelWidth(w)
-                    }
-                    rafAi.current = null
-                  })
-                }
-                const onUp = () => {
-                  isDraggingAi.current = false
-                  document.body.style.cursor = ''
-                  document.body.style.userSelect = ''
-                  document.removeEventListener('mousemove', onMove)
-                  document.removeEventListener('mouseup', onUp)
-                }
-                document.addEventListener('mousemove', onMove)
-                document.addEventListener('mouseup', onUp)
-              }}
-            >
-              <div className="h-24 w-[3px] rounded-full bg-border transition-colors group-hover:bg-primary/80" />
-            </div>
-            <div
-              style={{ width: auxPanelWidth }}
-              className="flex flex-shrink-0 flex-col border-l border-border/40 bg-[hsl(var(--surface)/0.97)] backdrop-blur-xl"
-            >
-              <Suspense fallback={<div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Loading AI...</div>}>
-                {auxPanel === 'ai' ? (
-                  <AiChatPanel
-                    settingsRevision={settingsKey}
-                    onOpenSettings={() => {
-                      setSettingsInitialTab('llm')
-                      setSettingsOpen(true)
-                    }}
-                  />
-                ) : auxPanel === 'notifications' ? (
-                  <NotificationsPanel
-                    onClose={() => setAuxPanel(null)}
-                    onOpenSettings={(tab) => {
-                      setSettingsInitialTab(tab)
-                      setSettingsOpen(true)
-                    }}
-                  />
-                ) : (
-                  <SystemMonitorPanel onClose={() => setAuxPanel(null)} />
-                )}
-              </Suspense>
-            </div>
-          </>
+          <AuxPanelHost
+            auxPanel={auxPanel}
+            panelWidth={auxPanelWidth}
+            settingsRevision={settingsKey}
+            onClose={closeAuxPanel}
+            onOpenSettings={openSettings}
+            onStartResize={beginAuxPanelResize}
+          />
         )}
       </div>
 
