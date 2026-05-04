@@ -54,6 +54,8 @@ const actionLabel = (action: string) => {
       return 'Compile'
     case 'fix_compile':
       return 'Fix compile'
+    case 'prepare_artifacts':
+      return 'Prepare'
     case 'skip':
       return 'Skip'
     case 'review':
@@ -394,6 +396,8 @@ function StrategyScoutRow({
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
           <span>{candidate.author_username ?? 'unknown author'}</span>
           <span>v{candidate.script_version}</span>
+          <span>T {Math.round(candidate.trading_score)}</span>
+          <span>Fit {Math.round(candidate.system_fit_score)}</span>
           <span>{formatCount(candidate.source.likes_count)} likes</span>
           <span>{formatCount(candidate.source.views_count)} views</span>
         </div>

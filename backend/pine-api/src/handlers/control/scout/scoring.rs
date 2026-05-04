@@ -13,9 +13,10 @@ pub(super) fn score_strategy_candidate(
     let exact_hash = short_hash(&compact_source(&source));
     let family_key = family_signature(&source, &features);
     let tags = behavior_tags(&source, &features);
-    let (score, reasons, warnings, blockers) = score_features(&source, &features, metadata);
+    let (trading_score, system_fit_score, score, reasons, warnings, blockers) =
+        score_features(&source, &features, metadata);
     let tier = score_tier(score, blockers.is_empty());
-    let action = recommended_action(score, &blockers, metadata);
+    let action = recommended_action(score, system_fit_score, &blockers);
 
     StrategyScoutCandidate {
         script_id: script.script.id.to_string(),
@@ -23,6 +24,8 @@ pub(super) fn score_strategy_candidate(
         script_version: script.version,
         author_username: metadata.and_then(|item| item.author_username.clone()),
         detail_url: metadata.map(|item| item.detail_url.clone()),
+        trading_score,
+        system_fit_score,
         score,
         tier,
         action,
@@ -46,6 +49,12 @@ pub(super) fn score_strategy_candidate(
             engine_debug_required: metadata
                 .map(|item| item.engine_debug_required)
                 .unwrap_or(false),
+            tv_report_available: metadata
+                .and_then(|item| item.last_tv_run_report_path.as_ref())
+                .is_some(),
+            tv_trades_available: metadata
+                .and_then(|item| item.last_tv_run_trades_path.as_ref())
+                .is_some(),
             tv_golden_status: metadata.and_then(|item| item.tv_golden_status.clone()),
             cpu_gpu_exact_parity_status: metadata
                 .and_then(|item| item.cpu_gpu_exact_parity_status.clone()),
@@ -102,21 +111,21 @@ fn score_features(
     source: &str,
     features: &StrategyScoutFeatures,
     metadata: Option<&ScriptSourceMetadataSummary>,
-) -> (f64, Vec<String>, Vec<String>, Vec<String>) {
-    let mut score: f64 = 0.0;
+) -> (f64, f64, f64, Vec<String>, Vec<String>, Vec<String>) {
+    let mut score: f64 = 8.0;
     let mut reasons = Vec::new();
     let mut warnings = Vec::new();
     let mut blockers = Vec::new();
 
     if contains_strategy_declaration(source) {
-        score += 16.0;
-        reasons.push("Pine strategy declaration found.".to_string());
+        score += 8.0;
+        reasons.push("Tradable Pine strategy declaration found.".to_string());
     } else {
         blockers.push("No strategy() declaration found.".to_string());
     }
 
     if features.entry_calls > 0 {
-        score += 18.0;
+        score += 14.0;
         reasons.push(format!(
             "Uses {} entry/order call(s).",
             features.entry_calls
@@ -126,34 +135,18 @@ fn score_features(
     }
 
     if features.exit_calls > 0 {
-        score += 12.0;
+        score += 14.0;
         reasons.push("Has explicit exit/close logic.".to_string());
     } else {
         warnings.push("No explicit strategy.exit/close logic detected.".to_string());
     }
 
-    if features.risk_controls > 0 {
-        let points = (features.risk_controls as f64 * 3.5).min(16.0);
-        score += points;
-        reasons.push(format!(
-            "{} risk-control signal(s) detected.",
-            features.risk_controls
-        ));
-    } else {
-        warnings.push("Risk controls are not obvious from source.".to_string());
-    }
-
-    if features.indicator_count > 0 {
-        score += (features.indicator_count as f64 * 2.0).min(12.0);
-        reasons.push(format!(
-            "{} technical signal family item(s) detected.",
-            features.indicator_count
-        ));
-    }
-
+    score += trade_risk_score(source, features, &mut reasons, &mut warnings);
+    score += signal_quality_score(source, features, &mut reasons, &mut warnings);
     score += input_score(features.inputs, &mut reasons, &mut warnings);
     score += source_size_score(features.lines, &mut reasons, &mut warnings);
-    score += metadata_score(metadata, &mut reasons, &mut warnings, &mut blockers);
+    score += metadata_score(metadata, &mut reasons, &mut warnings);
+    score += danger_penalty(source, &mut warnings, &mut blockers);
 
     if features.security_calls > 0 {
         warnings.push(format!(
@@ -174,13 +167,125 @@ fn score_features(
         score = score.min(42.0);
     }
     if features.exit_calls == 0 {
-        score = score.min(74.0);
+        score = score.min(58.0);
+    }
+    if !has_protective_stop(source) {
+        score = score.min(72.0);
     }
     if features.repaint_flags > 0 {
-        score = score.min(68.0);
+        score = score.min(54.0);
     }
 
-    (score.clamp(0.0, 100.0).round(), reasons, warnings, blockers)
+    let trading_score = score.clamp(0.0, 100.0).round();
+    let system_fit_score =
+        system_fit_score(source, features, metadata, &mut reasons, &mut warnings).round();
+    let selection_score =
+        selection_score(trading_score, system_fit_score, &blockers).clamp(0.0, 100.0);
+
+    (
+        trading_score,
+        system_fit_score,
+        selection_score,
+        reasons,
+        warnings,
+        blockers,
+    )
+}
+
+fn trade_risk_score(
+    source: &str,
+    features: &StrategyScoutFeatures,
+    reasons: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> f64 {
+    let mut score: f64 = 0.0;
+
+    if has_protective_stop(source) {
+        score += 12.0;
+        reasons.push("Protective stop/loss/trailing logic detected.".to_string());
+    } else {
+        warnings.push("No obvious protective stop/loss/trailing logic.".to_string());
+    }
+
+    if has_profit_target(source) {
+        score += 6.0;
+        reasons.push("Profit target or limit-taking logic detected.".to_string());
+    }
+
+    if has_position_sizing(source) {
+        score += 5.0;
+        reasons.push("Position sizing/risk allocation is explicit.".to_string());
+    } else {
+        warnings.push("Position sizing is not explicit in the source.".to_string());
+    }
+
+    if has_strategy_risk_limits(source) {
+        score += 5.0;
+        reasons.push("Strategy-level risk guard is present.".to_string());
+    }
+
+    if has_realistic_costs(source) {
+        score += 3.0;
+        reasons.push("Commission/slippage assumptions are present.".to_string());
+    }
+
+    if features.risk_controls > 0 {
+        score += (features.risk_controls as f64 * 1.5).min(6.0);
+    }
+
+    score.min(28.0)
+}
+
+fn signal_quality_score(
+    source: &str,
+    features: &StrategyScoutFeatures,
+    reasons: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> f64 {
+    let mut score: f64 = 0.0;
+
+    match features.indicator_count {
+        0 => warnings.push("No known technical signal family detected.".to_string()),
+        1 => {
+            score += 5.0;
+            reasons.push("Uses a recognizable technical signal family.".to_string());
+        }
+        2..=5 => {
+            score += 12.0;
+            reasons.push(format!(
+                "{} complementary technical signal family item(s) detected.",
+                features.indicator_count
+            ));
+        }
+        _ => {
+            score += 8.0;
+            warnings.push("Many signal families detected; check overfitting risk.".to_string());
+        }
+    }
+
+    if contains_any(source, &["strategy.long", "strategy.short"]) {
+        if source.contains("strategy.long") && source.contains("strategy.short") {
+            score += 5.0;
+            reasons.push("Can evaluate both long and short regimes.".to_string());
+        } else {
+            score += 2.0;
+        }
+    }
+
+    if contains_any(
+        source,
+        &["atr", "volatility", "stdev", "bollinger", "supertrend"],
+    ) {
+        score += 4.0;
+        reasons.push("Uses volatility/regime-aware context.".to_string());
+    }
+
+    if contains_any(source, &["volume", "vwap", "obv", "mfi"]) {
+        score += 3.0;
+        reasons.push("Includes volume/liquidity context.".to_string());
+    }
+
+    score.min(20.0)
 }
 
 fn input_score(inputs: usize, reasons: &mut Vec<String>, warnings: &mut Vec<String>) -> f64 {
@@ -192,7 +297,9 @@ fn input_score(inputs: usize, reasons: &mut Vec<String>, warnings: &mut Vec<Stri
             2.0
         }
         1..=20 => {
-            reasons.push(format!("{inputs} optimizer-friendly input(s)."));
+            reasons.push(format!(
+                "{inputs} bounded input(s) for controlled optimization."
+            ));
             8.0
         }
         21..=40 => {
@@ -215,197 +322,194 @@ fn source_size_score(lines: usize, reasons: &mut Vec<String>, warnings: &mut Vec
             -6.0
         }
         25..=900 => {
-            reasons
-                .push("Source size is practical for static review and compile probes.".to_string());
+            reasons.push("Source size is practical for audit and trading review.".to_string());
             5.0
         }
         901..=1800 => {
-            warnings.push("Large source; compile/runtime complexity may be higher.".to_string());
+            warnings.push("Large source; trading logic may be harder to audit.".to_string());
             -3.0
         }
         _ => {
-            warnings.push("Very large source; likely hard to debug and optimize.".to_string());
+            warnings
+                .push("Very large source; likely hard to audit and avoid overfitting.".to_string());
             -9.0
         }
     }
+}
+
+fn system_fit_score(
+    source: &str,
+    features: &StrategyScoutFeatures,
+    metadata: Option<&ScriptSourceMetadataSummary>,
+    reasons: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> f64 {
+    let mut score: f64 = 35.0;
+
+    match metadata {
+        Some(metadata) => {
+            if metadata.tv_golden_status.as_deref() == Some("usable") {
+                score += 14.0;
+                reasons.push("System fit: usable TradingView fixture is available.".to_string());
+            } else {
+                warnings
+                    .push("System fit: TradingView fixture still needs confirmation.".to_string());
+                score -= 6.0;
+            }
+
+            if metadata.last_tv_run_report_path.is_some() {
+                score += 8.0;
+                reasons
+                    .push("System fit: latest TradingView report artifact is linked.".to_string());
+            }
+            if metadata.last_tv_run_trades_path.is_some() {
+                score += 12.0;
+                reasons.push(
+                    "System fit: trade artifact is available for deeper validation.".to_string(),
+                );
+            } else {
+                warnings
+                    .push("System fit: no trade artifact yet for trade-level review.".to_string());
+            }
+
+            match metadata.engine_last_status.as_deref() {
+                Some("completed") => {
+                    score += 8.0;
+                    reasons.push(
+                        "System fit: compile/check pipeline has completed before.".to_string(),
+                    );
+                }
+                Some("failed") => {
+                    warnings.push(
+                        "System fit: latest compile/check failed; keep for later repair."
+                            .to_string(),
+                    );
+                    score -= 12.0;
+                }
+                Some("queued" | "running" | "pending") => {
+                    warnings.push("System fit: compile/check is still in progress.".to_string());
+                }
+                Some(_) | None => {
+                    warnings
+                        .push("System fit: compile/check status is not confirmed yet.".to_string());
+                    score -= 4.0;
+                }
+            }
+        }
+        None => {
+            warnings.push("System fit: no metadata/artifacts linked yet.".to_string());
+            score -= 12.0;
+        }
+    }
+
+    score += match features.lines {
+        25..=900 => 10.0,
+        901..=1800 => 2.0,
+        _ => -10.0,
+    };
+    score += match features.inputs {
+        1..=20 => 10.0,
+        21..=40 => 3.0,
+        0 => 2.0,
+        _ => -12.0,
+    };
+    score += match features.security_calls {
+        0 => 8.0,
+        1..=2 => 3.0,
+        _ => -8.0,
+    };
+    if features.repaint_flags == 0 && !source.contains("lookahead_on") {
+        score += 10.0;
+    } else {
+        score -= 20.0;
+    }
+    if has_protective_stop(source) {
+        score += 5.0;
+    }
+
+    score.clamp(0.0, 100.0)
+}
+
+fn selection_score(trading_score: f64, system_fit_score: f64, blockers: &[String]) -> f64 {
+    let mut score = (trading_score * 0.72 + system_fit_score * 0.28).round();
+    if system_fit_score < 45.0 {
+        score = score.min(62.0);
+    }
+    if trading_score < 60.0 {
+        score = score.min(58.0);
+    }
+    if !blockers.is_empty() {
+        score = score.min(42.0);
+    }
+    score
 }
 
 fn metadata_score(
     metadata: Option<&ScriptSourceMetadataSummary>,
     reasons: &mut Vec<String>,
     warnings: &mut Vec<String>,
-    blockers: &mut Vec<String>,
 ) -> f64 {
     let Some(metadata) = metadata else {
         warnings.push("No TradingView metadata attached.".to_string());
         return 0.0;
     };
 
-    let mut score = community_score(metadata.likes_count, 8.0)
-        + community_score(metadata.comments_count, 3.0)
-        + community_score(metadata.views_count, 4.0)
-        + community_score(metadata.downloads_count, 3.0);
+    let score = community_score(metadata.likes_count, 3.0)
+        + community_score(metadata.comments_count, 1.0)
+        + community_score(metadata.views_count, 1.5)
+        + community_score(metadata.downloads_count, 1.0);
     if metadata.likes_count.unwrap_or(0) >= 25 {
-        reasons.push("Has a useful community signal.".to_string());
+        reasons.push("Community signal is positive, but weighted lightly.".to_string());
     }
 
-    match metadata.engine_last_status.as_deref() {
-        Some("completed") => {
-            score += 12.0;
-            reasons.push("Last engine compile/check completed.".to_string());
-        }
-        Some("failed") => {
-            score -= 18.0;
-            blockers.push("Last engine compile/check failed.".to_string());
-        }
-        Some("queued" | "running" | "pending") => {
-            score += 4.0;
-            warnings.push("Engine check is still in progress.".to_string());
-        }
-        Some(_) => warnings.push("Engine status needs review.".to_string()),
-        None => warnings.push("No engine check recorded yet.".to_string()),
+    if metadata.tv_golden_status.as_deref() != Some("usable") {
+        warnings.push("TradingView fixture is not confirmed usable yet.".to_string());
     }
-
     if metadata.engine_debug_required {
-        score -= 10.0;
-        warnings.push("Engine diagnostics marked this script as requiring debug.".to_string());
-    }
-
-    score += validation_status_score(metadata, reasons, warnings, blockers);
-    score += runtime_score(metadata, reasons, warnings);
-
-    score
-}
-
-fn validation_status_score(
-    metadata: &ScriptSourceMetadataSummary,
-    reasons: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-    blockers: &mut Vec<String>,
-) -> f64 {
-    let mut score = 0.0;
-
-    match metadata.tv_golden_status.as_deref() {
-        Some("usable") => {
-            score += 5.0;
-            reasons.push("TradingView golden fixture is usable.".to_string());
-        }
-        Some("archived_without_usable_fixture") => {
-            warnings.push("TradingView fixture is archived without usable bars.".to_string());
-            score -= 1.0;
-        }
-        Some("archive_failed") => {
-            warnings.push("TradingView fixture archival failed.".to_string());
-            score -= 4.0;
-        }
-        Some(status) => warnings.push(format!(
-            "TradingView fixture status needs review: {status}."
-        )),
-        None => warnings.push("No TradingView golden fixture status recorded.".to_string()),
-    }
-
-    match metadata.cpu_gpu_exact_parity_status.as_deref() {
-        Some("matched") => {
-            score += 8.0;
-            reasons.push("CPU/GPU exact parity matched.".to_string());
-        }
-        Some("warning") => {
-            warnings.push("CPU/GPU exact parity has warnings.".to_string());
-            score += 1.0;
-        }
-        Some("mismatch") => {
-            blockers.push("CPU/GPU exact parity mismatch recorded.".to_string());
-            score -= 16.0;
-        }
-        Some(status) => warnings.push(format!("CPU/GPU exact parity needs review: {status}.")),
-        None => {}
-    }
-
-    match metadata.cpu_gpu_fast_parity_status.as_deref() {
-        Some("matched") => {
-            score += 4.0;
-            reasons.push("GPU fast parity matched.".to_string());
-        }
-        Some("warning") => {
-            warnings
-                .push("GPU fast parity has warnings; keep exact fallback available.".to_string());
-            score -= 1.0;
-        }
-        Some("mismatch") => {
-            warnings.push(
-                "GPU fast parity mismatch; keep this out of fast-path auto deploy.".to_string(),
-            );
-            score -= 6.0;
-        }
-        Some(status) => warnings.push(format!("GPU fast parity needs review: {status}.")),
-        None => {}
-    }
-
-    match metadata.performance_status.as_deref() {
-        Some("pass") | Some("matched") => {
-            score += 6.0;
-            reasons.push("Performance validation passed.".to_string());
-        }
-        Some("warning") => {
-            warnings.push("Performance validation has warnings.".to_string());
-            score -= 2.0;
-        }
-        Some("mismatch") | Some("failed") => {
-            warnings.push("Performance validation did not pass.".to_string());
-            score -= 8.0;
-        }
-        Some(status) => warnings.push(format!("Performance status needs review: {status}.")),
-        None => {}
+        warnings.push("Engine diagnostics are pending for later validation.".to_string());
     }
 
     score
 }
 
-fn runtime_score(
-    metadata: &ScriptSourceMetadataSummary,
-    reasons: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-) -> f64 {
-    let cpu_ms = metadata.cpu_runtime_ms.unwrap_or(0.0);
-    if cpu_ms <= 0.0 {
-        return 0.0;
+fn danger_penalty(source: &str, warnings: &mut Vec<String>, blockers: &mut Vec<String>) -> f64 {
+    let mut penalty: f64 = 0.0;
+    let hard_dangers = [
+        "martingale",
+        "roulette",
+        "recovery",
+        "averaging down",
+        "average down",
+        "double down",
+        "grid",
+    ];
+    let soft_dangers = [
+        "dca",
+        "pyramid",
+        "pyramiding",
+        "leverage",
+        "no stop",
+        "without stop",
+    ];
+
+    for danger in hard_dangers {
+        if source.contains(danger) {
+            warnings.push(format!("High-risk trading pattern detected: {danger}."));
+            penalty -= 12.0;
+        }
+    }
+    for danger in soft_dangers {
+        if source.contains(danger) {
+            warnings.push(format!("Risky trading pattern needs review: {danger}."));
+            penalty -= 4.0;
+        }
     }
 
-    let mut score = if cpu_ms <= 250.0 {
-        reasons.push("CPU probe is already lightweight.".to_string());
-        2.0
-    } else if cpu_ms >= 5_000.0 {
-        warnings.push("CPU probe is heavy; schedule deeper validation carefully.".to_string());
-        -4.0
-    } else {
-        0.0
-    };
-
-    let best_gpu_ms = [metadata.gpu_fast_runtime_ms, metadata.gpu_exact_runtime_ms]
-        .into_iter()
-        .flatten()
-        .filter(|value| *value > 0.0)
-        .fold(f64::INFINITY, f64::min);
-    if !best_gpu_ms.is_finite() {
-        return score;
+    if source.contains("lookahead_on") || source.contains("barmerge.lookahead_on") {
+        blockers.push("Potential lookahead/repaint behavior detected.".to_string());
     }
 
-    let speedup = cpu_ms / best_gpu_ms;
-    if speedup >= 10.0 {
-        score += 6.0;
-        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
-    } else if speedup >= 5.0 {
-        score += 4.0;
-        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
-    } else if speedup >= 2.0 {
-        score += 2.0;
-        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
-    } else if speedup < 0.75 {
-        warnings.push("GPU probe is slower than CPU on the latest measurement.".to_string());
-        score -= 2.0;
-    }
-
-    score
+    penalty.max(-28.0)
 }
 
 fn community_score(value: Option<i64>, cap: f64) -> f64 {
@@ -430,27 +534,18 @@ fn score_tier(score: f64, no_blockers: bool) -> String {
     }
 }
 
-fn recommended_action(
-    score: f64,
-    blockers: &[String],
-    metadata: Option<&ScriptSourceMetadataSummary>,
-) -> String {
-    if blockers.iter().any(|item| item.contains("failed")) {
-        return "fix_compile".to_string();
-    }
+fn recommended_action(score: f64, system_fit_score: f64, blockers: &[String]) -> String {
     if !blockers.is_empty() {
         return "skip".to_string();
     }
-    if metadata
-        .and_then(|item| item.engine_last_status.as_deref())
-        .is_none()
-    {
-        return "queue_compile".to_string();
-    }
-    if score >= 60.0 {
+    if score >= 70.0 && system_fit_score >= 60.0 {
         "run_probe".to_string()
-    } else {
+    } else if score >= 60.0 && system_fit_score < 60.0 {
+        "prepare_artifacts".to_string()
+    } else if score >= 55.0 {
         "review".to_string()
+    } else {
+        "skip".to_string()
     }
 }
 
@@ -533,6 +628,81 @@ fn family_signature(source: &str, features: &StrategyScoutFeatures) -> String {
 
 fn contains_strategy_declaration(source: &str) -> bool {
     source.contains("strategy(") || source.contains("strategy (")
+}
+
+fn has_protective_stop(source: &str) -> bool {
+    contains_any(
+        source,
+        &[
+            "stop=",
+            "stop =",
+            "loss=",
+            "loss =",
+            "trail_",
+            "stoploss",
+            "stop loss",
+            "strategy.risk.max_drawdown",
+            "max_drawdown",
+        ],
+    )
+}
+
+fn has_profit_target(source: &str) -> bool {
+    contains_any(
+        source,
+        &[
+            "profit=",
+            "profit =",
+            "limit=",
+            "limit =",
+            "takeprofit",
+            "take profit",
+            "target",
+        ],
+    )
+}
+
+fn has_position_sizing(source: &str) -> bool {
+    contains_any(
+        source,
+        &[
+            "qty=",
+            "qty =",
+            "qty_percent",
+            "default_qty",
+            "percent_of_equity",
+            "strategy.equity",
+            "risk_percent",
+            "risk per trade",
+        ],
+    )
+}
+
+fn has_strategy_risk_limits(source: &str) -> bool {
+    contains_any(
+        source,
+        &[
+            "strategy.risk",
+            "max_drawdown",
+            "max_intraday_loss",
+            "max_position_size",
+            "max_intraday_filled_orders",
+            "allow_entry_in",
+        ],
+    )
+}
+
+fn has_realistic_costs(source: &str) -> bool {
+    contains_any(
+        source,
+        &[
+            "commission_type",
+            "commission_value",
+            "commission=",
+            "commission =",
+            "slippage",
+        ],
+    )
 }
 
 fn risk_control_count(source: &str) -> usize {
@@ -631,9 +801,12 @@ mod tests {
             "#,
         );
         let features = analyze_features(&source);
-        let (score, _, warnings, blockers) = score_features(&source, &features, None);
+        let (trading_score, system_fit_score, score, _, warnings, blockers) =
+            score_features(&source, &features, None);
 
         assert!(score >= 60.0, "score was {score}");
+        assert!(trading_score >= 70.0, "trading score was {trading_score}");
+        assert!(system_fit_score > 0.0, "system fit was {system_fit_score}");
         assert!(blockers.is_empty());
         assert!(warnings.iter().any(|item| item.contains("metadata")));
     }
@@ -647,7 +820,7 @@ mod tests {
             "#,
         );
         let features = analyze_features(&source);
-        let (score, _, _, blockers) = score_features(&source, &features, None);
+        let (_, _, score, _, _, blockers) = score_features(&source, &features, None);
 
         assert!(score <= 42.0);
         assert!(blockers.iter().any(|item| item.contains("entry")));
@@ -665,10 +838,28 @@ mod tests {
             "#,
         );
         let features = analyze_features(&source);
-        let (score, _, warnings, _) = score_features(&source, &features, None);
+        let (_, _, score, _, warnings, _) = score_features(&source, &features, None);
 
-        assert!(score <= 68.0);
+        assert!(score <= 54.0);
         assert!(warnings.iter().any(|item| item.contains("repaint")));
+    }
+
+    #[test]
+    fn no_protective_stop_caps_trading_quality() {
+        let source = normalize_source(
+            r#"
+            strategy("No stop momentum")
+            if ta.crossover(ta.ema(close, 12), ta.ema(close, 26))
+                strategy.entry("L", strategy.long)
+            strategy.close("L", when=ta.crossunder(ta.ema(close, 12), ta.ema(close, 26)))
+            "#,
+        );
+        let features = analyze_features(&source);
+        let (trading_score, _, _, _, warnings, blockers) = score_features(&source, &features, None);
+
+        assert!(trading_score <= 72.0, "trading score was {trading_score}");
+        assert!(blockers.is_empty());
+        assert!(warnings.iter().any(|item| item.contains("protective stop")));
     }
 
     #[test]

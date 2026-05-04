@@ -99,6 +99,8 @@ export interface StrategyScoutCandidate {
   script_version: number
   author_username?: string | null
   detail_url?: string | null
+  trading_score: number
+  system_fit_score: number
   score: number
   tier: string
   action: string
@@ -133,6 +135,8 @@ export interface StrategyScoutSourceSummary {
   engine_status?: string | null
   engine_stage?: string | null
   engine_debug_required: boolean
+  tv_report_available: boolean
+  tv_trades_available: boolean
   tv_golden_status?: string | null
   cpu_gpu_exact_parity_status?: string | null
   cpu_gpu_fast_parity_status?: string | null
