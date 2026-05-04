@@ -10,8 +10,3 @@ pub struct NotificationsResponse {
 pub struct NotificationMutationResponse {
     pub unread_count: i64,
 }
-
-#[derive(Debug, Serialize)]
-pub struct TelegramTestResponse {
-    pub delivered: bool,
-}
