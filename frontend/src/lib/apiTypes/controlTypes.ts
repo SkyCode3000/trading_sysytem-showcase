@@ -129,9 +129,17 @@ export interface StrategyScoutSourceSummary {
   likes_count?: number | null
   comments_count?: number | null
   views_count?: number | null
+  downloads_count?: number | null
   engine_status?: string | null
   engine_stage?: string | null
   engine_debug_required: boolean
+  tv_golden_status?: string | null
+  cpu_gpu_exact_parity_status?: string | null
+  cpu_gpu_fast_parity_status?: string | null
+  performance_status?: string | null
+  cpu_runtime_ms?: number | null
+  gpu_exact_runtime_ms?: number | null
+  gpu_fast_runtime_ms?: number | null
 }
 
 export interface StrategyPassportSummary {

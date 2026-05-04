@@ -40,11 +40,21 @@ pub(super) fn score_strategy_candidate(
             likes_count: metadata.and_then(|item| item.likes_count),
             comments_count: metadata.and_then(|item| item.comments_count),
             views_count: metadata.and_then(|item| item.views_count),
+            downloads_count: metadata.and_then(|item| item.downloads_count),
             engine_status: metadata.and_then(|item| item.engine_last_status.clone()),
             engine_stage: metadata.and_then(|item| item.engine_last_stage.clone()),
             engine_debug_required: metadata
                 .map(|item| item.engine_debug_required)
                 .unwrap_or(false),
+            tv_golden_status: metadata.and_then(|item| item.tv_golden_status.clone()),
+            cpu_gpu_exact_parity_status: metadata
+                .and_then(|item| item.cpu_gpu_exact_parity_status.clone()),
+            cpu_gpu_fast_parity_status: metadata
+                .and_then(|item| item.cpu_gpu_fast_parity_status.clone()),
+            performance_status: metadata.and_then(|item| item.performance_status.clone()),
+            cpu_runtime_ms: metadata.and_then(|item| item.cpu_runtime_ms),
+            gpu_exact_runtime_ms: metadata.and_then(|item| item.gpu_exact_runtime_ms),
+            gpu_fast_runtime_ms: metadata.and_then(|item| item.gpu_fast_runtime_ms),
         },
     }
 }
@@ -170,7 +180,7 @@ fn score_features(
         score = score.min(68.0);
     }
 
-    (score.clamp(0.0, 92.0).round(), reasons, warnings, blockers)
+    (score.clamp(0.0, 100.0).round(), reasons, warnings, blockers)
 }
 
 fn input_score(inputs: usize, reasons: &mut Vec<String>, warnings: &mut Vec<String>) -> f64 {
@@ -233,7 +243,8 @@ fn metadata_score(
 
     let mut score = community_score(metadata.likes_count, 8.0)
         + community_score(metadata.comments_count, 3.0)
-        + community_score(metadata.views_count, 4.0);
+        + community_score(metadata.views_count, 4.0)
+        + community_score(metadata.downloads_count, 3.0);
     if metadata.likes_count.unwrap_or(0) >= 25 {
         reasons.push("Has a useful community signal.".to_string());
     }
@@ -258,6 +269,140 @@ fn metadata_score(
     if metadata.engine_debug_required {
         score -= 10.0;
         warnings.push("Engine diagnostics marked this script as requiring debug.".to_string());
+    }
+
+    score += validation_status_score(metadata, reasons, warnings, blockers);
+    score += runtime_score(metadata, reasons, warnings);
+
+    score
+}
+
+fn validation_status_score(
+    metadata: &ScriptSourceMetadataSummary,
+    reasons: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+    blockers: &mut Vec<String>,
+) -> f64 {
+    let mut score = 0.0;
+
+    match metadata.tv_golden_status.as_deref() {
+        Some("usable") => {
+            score += 5.0;
+            reasons.push("TradingView golden fixture is usable.".to_string());
+        }
+        Some("archived_without_usable_fixture") => {
+            warnings.push("TradingView fixture is archived without usable bars.".to_string());
+            score -= 1.0;
+        }
+        Some("archive_failed") => {
+            warnings.push("TradingView fixture archival failed.".to_string());
+            score -= 4.0;
+        }
+        Some(status) => warnings.push(format!(
+            "TradingView fixture status needs review: {status}."
+        )),
+        None => warnings.push("No TradingView golden fixture status recorded.".to_string()),
+    }
+
+    match metadata.cpu_gpu_exact_parity_status.as_deref() {
+        Some("matched") => {
+            score += 8.0;
+            reasons.push("CPU/GPU exact parity matched.".to_string());
+        }
+        Some("warning") => {
+            warnings.push("CPU/GPU exact parity has warnings.".to_string());
+            score += 1.0;
+        }
+        Some("mismatch") => {
+            blockers.push("CPU/GPU exact parity mismatch recorded.".to_string());
+            score -= 16.0;
+        }
+        Some(status) => warnings.push(format!("CPU/GPU exact parity needs review: {status}.")),
+        None => {}
+    }
+
+    match metadata.cpu_gpu_fast_parity_status.as_deref() {
+        Some("matched") => {
+            score += 4.0;
+            reasons.push("GPU fast parity matched.".to_string());
+        }
+        Some("warning") => {
+            warnings
+                .push("GPU fast parity has warnings; keep exact fallback available.".to_string());
+            score -= 1.0;
+        }
+        Some("mismatch") => {
+            warnings.push(
+                "GPU fast parity mismatch; keep this out of fast-path auto deploy.".to_string(),
+            );
+            score -= 6.0;
+        }
+        Some(status) => warnings.push(format!("GPU fast parity needs review: {status}.")),
+        None => {}
+    }
+
+    match metadata.performance_status.as_deref() {
+        Some("pass") | Some("matched") => {
+            score += 6.0;
+            reasons.push("Performance validation passed.".to_string());
+        }
+        Some("warning") => {
+            warnings.push("Performance validation has warnings.".to_string());
+            score -= 2.0;
+        }
+        Some("mismatch") | Some("failed") => {
+            warnings.push("Performance validation did not pass.".to_string());
+            score -= 8.0;
+        }
+        Some(status) => warnings.push(format!("Performance status needs review: {status}.")),
+        None => {}
+    }
+
+    score
+}
+
+fn runtime_score(
+    metadata: &ScriptSourceMetadataSummary,
+    reasons: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> f64 {
+    let cpu_ms = metadata.cpu_runtime_ms.unwrap_or(0.0);
+    if cpu_ms <= 0.0 {
+        return 0.0;
+    }
+
+    let mut score = if cpu_ms <= 250.0 {
+        reasons.push("CPU probe is already lightweight.".to_string());
+        2.0
+    } else if cpu_ms >= 5_000.0 {
+        warnings.push("CPU probe is heavy; schedule deeper validation carefully.".to_string());
+        -4.0
+    } else {
+        0.0
+    };
+
+    let best_gpu_ms = [metadata.gpu_fast_runtime_ms, metadata.gpu_exact_runtime_ms]
+        .into_iter()
+        .flatten()
+        .filter(|value| *value > 0.0)
+        .fold(f64::INFINITY, f64::min);
+    if !best_gpu_ms.is_finite() {
+        return score;
+    }
+
+    let speedup = cpu_ms / best_gpu_ms;
+    if speedup >= 10.0 {
+        score += 6.0;
+        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
+    } else if speedup >= 5.0 {
+        score += 4.0;
+        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
+    } else if speedup >= 2.0 {
+        score += 2.0;
+        reasons.push(format!("GPU path is {:.1}x faster than CPU.", speedup));
+    } else if speedup < 0.75 {
+        warnings.push("GPU probe is slower than CPU on the latest measurement.".to_string());
+        score -= 2.0;
     }
 
     score

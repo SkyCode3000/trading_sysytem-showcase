@@ -95,9 +95,17 @@ pub struct StrategyScoutSourceSummary {
     pub likes_count: Option<i64>,
     pub comments_count: Option<i64>,
     pub views_count: Option<i64>,
+    pub downloads_count: Option<i64>,
     pub engine_status: Option<String>,
     pub engine_stage: Option<String>,
     pub engine_debug_required: bool,
+    pub tv_golden_status: Option<String>,
+    pub cpu_gpu_exact_parity_status: Option<String>,
+    pub cpu_gpu_fast_parity_status: Option<String>,
+    pub performance_status: Option<String>,
+    pub cpu_runtime_ms: Option<f64>,
+    pub gpu_exact_runtime_ms: Option<f64>,
+    pub gpu_fast_runtime_ms: Option<f64>,
 }
 
 impl StrategyScoutCandidate {

@@ -71,7 +71,11 @@ pub async fn strategy_scout(
             .list_owned_by_provider(auth.id, TRADINGVIEW_PROVIDER)
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
-        StrategyScoutScope::Library => Vec::new(),
+        StrategyScoutScope::Library => state
+            .script_source_metadata_repo()
+            .list_library_by_provider_and_kind(TRADINGVIEW_PROVIDER, "strategy")
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
     };
     let metadata_by_script_id = metadata
         .into_iter()
@@ -320,6 +324,20 @@ mod tests {
             .list_owned_by_provider(owner_id, TRADINGVIEW_PROVIDER)
             .await
             .expect("metadata should load");
+        let library_metadata = ScriptSourceMetadataRepository::new(pool.clone())
+            .list_library_by_provider_and_kind(TRADINGVIEW_PROVIDER, "strategy")
+            .await
+            .expect("library strategy metadata should load");
+        assert!(
+            library_metadata.len() >= 100,
+            "expected shared strategy metadata corpus"
+        );
+        assert!(
+            library_metadata
+                .iter()
+                .any(|item| item.likes_count.is_some() || item.views_count.is_some()),
+            "expected shared strategy metadata to include community signals"
+        );
         let metadata_by_script_id = metadata
             .into_iter()
             .map(|item| (item.script_id, item))
