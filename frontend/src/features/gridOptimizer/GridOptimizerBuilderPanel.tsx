@@ -1,8 +1,8 @@
-import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
 import { PanelContent } from '../../components/ui/Panel'
 import GridOptimizerBuilderLaunchPanel from './GridOptimizerBuilderLaunchPanel'
+import GridOptimizerBuilderModalFrame from './GridOptimizerBuilderModalFrame'
 import GridOptimizerBuilderPanelHeader from './GridOptimizerBuilderPanelHeader'
 import GridOptimizerBuilderSymbolModal from './GridOptimizerBuilderSymbolModal'
 import GridOptimizerBuilderSetupPanel from './GridOptimizerBuilderSetupPanel'
@@ -273,19 +273,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     )
   }
 
-  const body = (
-    <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6"
-        onClick={onClose}
-      >
-        <div className="w-[min(1100px,96vw)] max-h-[92vh]" onClick={(event) => event.stopPropagation()}>
-          {panel}
-        </div>
-      </div>
-      {symbolModal}
-    </>
+  return (
+    <GridOptimizerBuilderModalFrame onClose={onClose} symbolModal={symbolModal}>
+      {panel}
+    </GridOptimizerBuilderModalFrame>
   )
-
-  return createPortal(body, document.body)
 }
