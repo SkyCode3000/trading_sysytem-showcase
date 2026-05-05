@@ -1,18 +1,13 @@
-import type { MouseEvent as ReactMouseEvent, RefObject } from 'react'
-import { Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
+import type { RefObject } from 'react'
 import type { OptimizerRunSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import Button from '../../components/ui/Button'
-import { MetaRow } from './GridOptimizerHistoryMetaRow'
 import {
   STATUS_TONES,
-  formatProgressPercent,
-  formatStageLabel,
-  formatStatusLabel,
-  formatTimestamp,
-  formatTriggerSource,
   type QueueTiming,
 } from './gridOptimizerHistoryModel'
+import GridOptimizerHistoryRunDetails from './GridOptimizerHistoryRunDetails'
+import GridOptimizerHistoryRunHeader from './GridOptimizerHistoryRunHeader'
+import GridOptimizerHistoryRunProgress from './GridOptimizerHistoryRunProgress'
 
 type GridOptimizerHistoryRunCardProps = {
   activeRunId: string | null
@@ -67,7 +62,6 @@ export default function GridOptimizerHistoryRunCard({
   const progressValue = computeRunProgressValue(run)
   const isRunning = run.status === 'running'
   const isCanceling = run.status === 'canceling'
-  const stageLabel = formatStageLabel(run.stage)
   const isScanStage =
     run.stage === 'gpu_scanning' ||
     run.stage === 'cpu_scanning' ||
@@ -90,14 +84,6 @@ export default function GridOptimizerHistoryRunCard({
     run.status !== 'running' &&
     run.status !== 'canceling'
   const tone = STATUS_TONES[run.status] ?? STATUS_TONES.completed
-  const returnValue =
-    run.result_summary?.total_return_pct != null
-      ? formatSignedMetric(run.result_summary.total_return_pct, 2, '%')
-      : '--'
-  const bestResultLabel =
-    run.result_summary?.symbol && run.result_summary?.timeframe
-      ? `${run.result_summary.symbol} / ${run.result_summary.timeframe}`
-      : run.result_summary?.symbol ?? run.result_summary?.timeframe ?? '--'
 
   return (
     <div
@@ -124,249 +110,44 @@ export default function GridOptimizerHistoryRunCard({
         )}
       />
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                'inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]',
-                tone.badge
-              )}
-            >
-              {formatStatusLabel(run.status)}
-            </span>
-            <span className="inline-flex items-center rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              {formatTriggerSource(run.trigger_source)}
-            </span>
-            {run.id === activeRunId && (
-              <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary)/0.92)]">
-                Selected
-              </span>
-            )}
-          </div>
+      <GridOptimizerHistoryRunHeader
+        activeRunId={activeRunId}
+        canCancel={canCancel}
+        canDelete={canDelete}
+        isMenuOpen={isMenuOpen}
+        menuRef={menuRef}
+        onCancelRun={onCancelRun}
+        onCloseMenu={onCloseMenu}
+        onDeleteRun={onDeleteRun}
+        onRepeatRun={onRepeatRun}
+        onToggleMenu={onToggleMenu}
+        repeatingRunId={repeatingRunId}
+        run={run}
+      />
 
-          <div className="mt-1.5 truncate text-[15px] font-semibold text-foreground">
-            {run.name ?? `Run ${run.id.slice(0, 8)}`}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Queued {formatTimestamp(run.queued_at || run.created_at)}
-          </div>
-        </div>
+      <GridOptimizerHistoryRunDetails
+        formatDateRangeLabel={formatDateRangeLabel}
+        formatDurationMs={formatDurationMs}
+        formatListLabel={formatListLabel}
+        formatPresetCount={formatPresetCount}
+        formatSignedMetric={formatSignedMetric}
+        run={run}
+        runtimeMs={runtimeMs}
+      />
 
-        <div className="flex items-center gap-2">
-          {canCancel && (
-            <Button
-              variant="outline"
-              size="xs"
-              className="rounded-full px-3"
-              onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                event.stopPropagation()
-                onCancelRun(run.id)
-              }}
-            >
-              Cancel
-            </Button>
-          )}
-
-          <div
-            className="relative"
-            ref={isMenuOpen ? menuRef : null}
-          >
-            <button
-              type="button"
-              aria-label="Run actions"
-              onClick={(event) => {
-                event.stopPropagation()
-                onToggleMenu(run.id)
-              }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.4)] text-muted-foreground transition hover:border-primary/18 hover:text-foreground"
-            >
-              {repeatingRunId === run.id ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <MoreHorizontal size={15} />
-              )}
-            </button>
-
-            {isMenuOpen && (
-              <div className="absolute right-0 top-full z-20 mt-2 w-44 rounded-[16px] border border-border/85 bg-[hsl(var(--panel-bg))] p-1 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)]">
-                <button
-                  type="button"
-                  onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                    event.stopPropagation()
-                    onCloseMenu()
-                    onRepeatRun(run)
-                  }}
-                  className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
-                >
-                  <RotateCcw size={14} className="text-muted-foreground" />
-                  Repeat run
-                </button>
-
-                {canDelete ? (
-                  <button
-                    type="button"
-                    onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                      event.stopPropagation()
-                      onCloseMenu()
-                      onDeleteRun(run)
-                    }}
-                    className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
-                  >
-                    <Trash2 size={14} />
-                    Delete run
-                  </button>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-3.5 rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
-        <div className="space-y-1.5">
-          <MetaRow
-            label="Pairs"
-            value={formatListLabel(run.request_summary?.symbols, 'Not available')}
-          />
-          <MetaRow
-            label="Frames"
-            value={formatListLabel(run.request_summary?.timeframes, 'Not available')}
-          />
-          <MetaRow
-            label="Configs"
-            value={
-              run.total_configs != null
-                ? formatPresetCount(run.total_configs)
-                : 'Estimating...'
-            }
-          />
-          <MetaRow label="Runtime" value={formatDurationMs(runtimeMs)} />
-          {run.status === 'completed' && run.result_summary ? (
-            <MetaRow
-              label="Best result"
-              value={`${returnValue} / ${bestResultLabel}`}
-              valueClassName={
-                run.result_summary.total_return_pct != null &&
-                run.result_summary.total_return_pct >= 0
-                  ? 'text-[hsl(var(--tv-green))]'
-                  : 'text-[hsl(var(--tv-red))]'
-              }
-            />
-          ) : null}
-          <MetaRow
-            label="Range"
-            value={formatDateRangeLabel(run.request_summary?.range)}
-            valueClassName="text-[12px]"
-          />
-        </div>
-      </div>
-
-      {(run.status === 'queued' ||
-        run.status === 'running' ||
-        run.status === 'canceling') && (
-        <div className="mt-2 rounded-[14px] border border-border/55 bg-[hsl(var(--surface-soft)/0.1)] px-3 py-2">
-          {(run.stage || run.message) && (
-            <div className="mb-2 space-y-1.5 rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2">
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-muted-foreground">Current phase</span>
-                <span className="font-medium text-foreground">
-                  {stageLabel}
-                  {typeof run.stage_current === 'number' && typeof run.stage_total === 'number'
-                    ? ` / ${run.stage_current}/${run.stage_total}`
-                    : ''}
-                </span>
-              </div>
-              {run.message ? (
-                <div className="text-[11px] text-muted-foreground">{run.message}</div>
-              ) : null}
-              {run.stage_progress != null && Number.isFinite(run.stage_progress) ? (
-                <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
-                  <div
-                    className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))]"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, run.stage_progress * 100))}%`,
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          {progressValue != null && (isRunning || isCanceling) && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Overall progress</span>
-                <span className="font-medium text-foreground">
-                  {formatProgressPercent(progressValue)}
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]">
-                <div
-                  className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))]"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, progressValue * 100))}%`,
-                  }}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                <span>Processed</span>
-                <span className="font-medium text-foreground">
-                  {run.processed_configs != null && run.total_configs != null
-                    ? `${formatPresetCount(run.processed_configs)} / ${formatPresetCount(run.total_configs)}`
-                    : '--'}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-muted-foreground">
-            {run.status === 'queued' && (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <span>Queue position</span>
-                  <span className="font-medium text-foreground">
-                    {run.queue_position ?? queueTiming?.position ?? '--'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span>Approx. start</span>
-                  <span className="font-medium text-foreground">
-                    {formatDurationMs(runEtaMs)}
-                  </span>
-                </div>
-              </>
-            )}
-
-            {isCanceling && (
-              <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-1.5 text-[11px]">
-                Cancel requested. Waiting for the current data fetch or GPU batch to finish.
-              </div>
-            )}
-
-            {isRunning && (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <span>Speed</span>
-                  <span className="font-medium text-foreground">
-                    {runSpeed
-                      ? `${formatSignedMetric(runSpeed, 1)} configs/s`
-                      : isCalibrating
-                        ? 'Learning...'
-                        : '--'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span>Approx. finish</span>
-                  <span className="font-medium text-foreground">
-                    {isCalibrating ? 'Learning...' : formatDurationMs(runEtaMs)}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <GridOptimizerHistoryRunProgress
+        formatDurationMs={formatDurationMs}
+        formatPresetCount={formatPresetCount}
+        formatSignedMetric={formatSignedMetric}
+        isCalibrating={isCalibrating}
+        isCanceling={isCanceling}
+        isRunning={isRunning}
+        progressValue={progressValue}
+        queueTiming={queueTiming}
+        run={run}
+        runEtaMs={runEtaMs}
+        runSpeed={runSpeed}
+      />
 
       {run.error && (
         <div className="mt-2.5 rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
