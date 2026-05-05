@@ -1,12 +1,11 @@
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import Button from '../../components/ui/Button'
 import { NumericInput } from '../../components/settings/SettingsControls'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
-import SymbolSearchModal from '../../components/SymbolSearchModal'
-import { PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
+import { PanelContent } from '../../components/ui/Panel'
 import GridOptimizerBuilderLaunchPanel from './GridOptimizerBuilderLaunchPanel'
+import GridOptimizerBuilderPanelHeader from './GridOptimizerBuilderPanelHeader'
+import GridOptimizerBuilderSymbolModal from './GridOptimizerBuilderSymbolModal'
 import GridOptimizerBuilderSetupPanel from './GridOptimizerBuilderSetupPanel'
 import GridOptimizerParameterGridPanel from './GridOptimizerParameterGridPanel'
 import GridOptimizerPresetToolbar from './GridOptimizerPresetToolbar'
@@ -190,42 +189,13 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
           : 'h-full min-h-0 bg-transparent',
       )}
     >
-      <PanelHeader
-        className={cn(
-          'border-b border-border/65 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-2.5',
-          presentation === 'panel' && 'border-b border-border/55 bg-transparent px-5 pb-3 pt-3'
-        )}
-      >
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <PanelTitle>
-              {optimizerMode === 'schedule'
-                ? editingScheduleId
-                  ? 'Edit Scan Plan'
-                  : 'New Scan Plan'
-                : 'New Scan Run'}
-            </PanelTitle>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {showCloseButton ? (
-              presentation === 'panel' ? (
-                <Button type="button" variant="ghost" size="sm" onClick={onClose} className="h-9 rounded-[12px] px-3">
-                  Close
-                </Button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-border/70 text-muted-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.45)] hover:text-foreground"
-                  aria-label="Close scan builder"
-                >
-                  <X size={16} />
-                </button>
-              )
-            ) : null}
-          </div>
-        </div>
-      </PanelHeader>
+      <GridOptimizerBuilderPanelHeader
+        editingScheduleId={editingScheduleId}
+        optimizerMode={optimizerMode}
+        onClose={onClose}
+        presentation={presentation}
+        showCloseButton={showCloseButton}
+      />
 
       <PanelContent
         className={cn(
@@ -307,17 +277,15 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
   )
 
   const symbolModal = (
-    <SymbolSearchModal
-      mode="multiple"
-      open={showSymbolModal}
-      symbols={availableSymbols}
-      selectedSymbols={symbolDraft}
-      onToggle={toggleDraftSymbol}
-      onConfirm={handleConfirmSymbols}
+    <GridOptimizerBuilderSymbolModal
+      availableSymbols={availableSymbols}
+      handleClearSymbols={handleClearSymbols}
+      handleConfirmSymbols={handleConfirmSymbols}
+      handleSelectAllSymbols={handleSelectAllSymbols}
       onClose={() => setShowSymbolModal(false)}
-      onSelectAll={handleSelectAllSymbols}
-      onClear={handleClearSymbols}
-      title={`Select Pairs (${symbolDraft.length} selected)`}
+      open={showSymbolModal}
+      symbolDraft={symbolDraft}
+      toggleDraftSymbol={toggleDraftSymbol}
     />
   )
 
