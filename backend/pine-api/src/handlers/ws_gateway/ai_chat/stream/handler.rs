@@ -3,6 +3,7 @@ use super::frontend_tools::is_frontend_tool;
 use super::openrouter::stream_openrouter_round;
 use super::persistence::{save_assistant_message, save_initial_chat_messages, save_tool_message};
 use super::*;
+use crate::services::ai_context_budget::{compact_tool_calls_for_context, enforce_message_budget};
 
 pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
     state: &AppState,
@@ -56,7 +57,8 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
             };
             let model = request.model.clone();
             let tools = request.tools.clone();
-            let mut messages = request.messages_json();
+            let request_messages = request.messages_json();
+            let mut messages = enforce_message_budget(&request_messages);
             let ai_repo = AiRepository::new(state.db().pool().clone());
             let conv_id = match uuid::Uuid::parse_str(&request.conversation_id) {
                 Ok(id) => id,
@@ -78,19 +80,30 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 }
             }
 
-            save_initial_chat_messages(&ai_repo, conv_id, user_id, &messages, is_continuation)
-                .await;
+            save_initial_chat_messages(
+                &ai_repo,
+                conv_id,
+                user_id,
+                &request_messages,
+                is_continuation,
+            )
+            .await;
 
             let http = Client::new();
             const MAX_ROUNDS: usize = 6;
 
             for _round in 0..MAX_ROUNDS {
-                tracing::info!("[ai] round {_round} start, messages={}", messages.len());
+                let outbound_messages = enforce_message_budget(&messages);
+                tracing::info!(
+                    "[ai] round {_round} start, messages={} budgeted_messages={}",
+                    messages.len(),
+                    outbound_messages.len()
+                );
                 let stream = match stream_openrouter_round(
                     &http,
                     &ai_token,
                     &model,
-                    &messages,
+                    &outbound_messages,
                     &tools,
                     &out_tx,
                     &request_id,
@@ -105,9 +118,16 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 };
                 let full_content = stream.full_content;
                 let tool_calls_buf = stream.tool_calls;
+                let compact_tool_calls = compact_tool_calls_for_context(&tool_calls_buf);
 
-                save_assistant_message(&ai_repo, conv_id, user_id, &full_content, &tool_calls_buf)
-                    .await;
+                save_assistant_message(
+                    &ai_repo,
+                    conv_id,
+                    user_id,
+                    &full_content,
+                    &compact_tool_calls,
+                )
+                .await;
                 let _ = ai_repo.touch_conversation(conv_id).await;
 
                 // No tool calls: streaming is done.
@@ -138,7 +158,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 messages.push(serde_json::json!({
                     "role": "assistant",
                     "content": full_content,
-                    "tool_calls": serde_json::json!(tool_calls_buf),
+                    "tool_calls": serde_json::json!(compact_tool_calls.clone()),
                 }));
 
                 // Execute backend tools immediately
@@ -204,7 +224,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                                 "request_id": request_id,
                                 "tool_calls": serde_json::json!(tool_calls_buf),
                                 "needs_frontend": true,
-                                "messages_so_far": messages,
+                                "messages_so_far": enforce_message_budget(&messages),
                                 "model": model,
                                 "tools": tools,
                             }),
@@ -218,7 +238,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
 
                 // All backend tools done, notify frontend and loop
                 let _ = out_tx.send(OutboundMessage::new(
-                serde_json::json!({"type": "ai_tool_calls", "request_id": request_id, "tool_calls": serde_json::json!(tool_calls_buf), "needs_frontend": false}),
+                serde_json::json!({"type": "ai_tool_calls", "request_id": request_id, "tool_calls": serde_json::json!(compact_tool_calls), "needs_frontend": false}),
                 "ai_chat", "request", None,
             )).await;
                 // Loop continues with updated messages for the next round.

@@ -196,3 +196,79 @@ export const AI_TOOLS = [
     },
   },
 ]
+
+type AiToolDefinition = (typeof AI_TOOLS)[number]
+
+const PINE_TOOL_NAMES = [
+  'get_current_code',
+  'set_code',
+  'run_backtest',
+  'get_backtest_results',
+  'get_trades',
+]
+
+const MARKET_TOOL_NAMES = ['run_python']
+const WEB_TOOL_NAMES = ['web_search', 'fetch_url']
+const PLAN_TOOL_NAMES = ['create_plan', 'update_plan']
+
+const TOOL_NAMES = {
+  pine: PINE_TOOL_NAMES,
+  market: MARKET_TOOL_NAMES,
+  web: WEB_TOOL_NAMES,
+  plan: PLAN_TOOL_NAMES,
+} as const
+
+const hasAny = (text: string, patterns: RegExp[]) => patterns.some((pattern) => pattern.test(text))
+
+const isFollowUpCommand = (text: string) =>
+  hasAny(text, [
+    /\b(do it|yes|ok|apply|continue|that)\b/i,
+    /(сделай|да|ок|продолж|примен|это)/i,
+  ])
+
+const addTools = (selected: Set<string>, names: readonly string[]) => {
+  for (const name of names) selected.add(name)
+}
+
+const pickTools = (selected: Set<string>): AiToolDefinition[] | undefined => {
+  if (selected.size === 0) return undefined
+  return AI_TOOLS.filter((tool) => selected.has(tool.function.name))
+}
+
+export function selectAiToolsForPrompt(userText: string, recentContext = ''): AiToolDefinition[] | undefined {
+  const current = userText.toLowerCase()
+  const hintSource = isFollowUpCommand(current)
+    ? `${current}\n${recentContext.toLowerCase()}`
+    : current
+  const selected = new Set<string>()
+
+  if (hasAny(hintSource, [
+    /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot)\b/i,
+    /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|тест|сделк|ордер|плот|график стратегии)/i,
+  ])) {
+    addTools(selected, TOOL_NAMES.pine)
+  }
+
+  if (hasAny(hintSource, [
+    /\b(chart|candle|price|market|quote|ohlcv|binance|volatile|volatility|draw)\b/i,
+    /(график|свеч|цена|рынок|котиров|волатил|нарис)/i,
+  ])) {
+    addTools(selected, TOOL_NAMES.market)
+  }
+
+  if (hasAny(hintSource, [
+    /\b(news|latest|today|internet|web|site|url|fetch|search|current)\b/i,
+    /(новост|последн|сегодня|интернет|сайт|ссылка|поиск|актуальн)/i,
+  ])) {
+    addTools(selected, TOOL_NAMES.web)
+  }
+
+  if (hasAny(hintSource, [
+    /\b(plan|steps|roadmap|todo|checklist|complex)\b/i,
+    /(план|шаг|роадмап|список|чеклист|сложн)/i,
+  ])) {
+    addTools(selected, TOOL_NAMES.plan)
+  }
+
+  return pickTools(selected)
+}

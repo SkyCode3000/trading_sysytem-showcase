@@ -14,7 +14,7 @@ import {
   createToolResultMessage,
   isFrontendToolCall,
 } from './aiChatMessageModel'
-import { AI_TOOLS, buildSystemPrompt } from './prompt'
+import { buildSystemPrompt, selectAiToolsForPrompt } from './prompt'
 import type { LocalMessage, ToolCall } from './types'
 
 interface UseAiChatSendMessageArgs {
@@ -87,6 +87,15 @@ export function useAiChatSendMessage({
 
     await refreshAccessToken().catch(() => {})
 
+    const recentToolContext = messages
+      .slice(-4)
+      .map((message) => [
+        message.content,
+        message.name,
+        message.tool_calls?.map((toolCall) => toolCall.function.name).join(' '),
+      ].filter(Boolean).join(' '))
+      .join('\n')
+    const selectedTools = selectAiToolsForPrompt(userText, recentToolContext)
     const allMessages = buildInitialAiMessages(buildSystemPrompt(userText), messages, userText, {
       code,
       result,
@@ -279,9 +288,9 @@ export function useAiChatSendMessage({
         conversation_id: convId!,
         messages: allMessages,
         model: selectedModel,
-        tools: AI_TOOLS,
+        tools: selectedTools,
       },
-      makeFrontendRoundHandlers(selectedModel, AI_TOOLS),
+      makeFrontendRoundHandlers(selectedModel, selectedTools),
     )
     currentReqId = reqId
     wsRequestIdRef.current = reqId
