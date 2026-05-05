@@ -1,7 +1,9 @@
 use futures_util::StreamExt;
 
 use super::*;
-use crate::services::ai_context_budget::{budgeted_max_tokens, enforce_message_budget};
+use crate::services::ai_context_budget::{
+    budgeted_max_tokens, compact_tools_for_context, enforce_message_budget,
+};
 
 pub(super) struct OpenRouterStream {
     pub(super) full_content: String,
@@ -25,8 +27,8 @@ pub(super) async fn stream_openrouter_round(
         "stream": true,
         "max_tokens": budgeted_max_tokens(max_tokens),
     });
-    if let Some(t) = tools {
-        body["tools"] = t.clone();
+    if let Some(t) = compact_tools_for_context(tools) {
+        body["tools"] = t;
         body["tool_choice"] = serde_json::json!("auto");
     }
     let response = http

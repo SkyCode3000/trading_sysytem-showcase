@@ -3,7 +3,9 @@ use super::frontend_tools::is_frontend_tool;
 use super::openrouter::stream_openrouter_round;
 use super::persistence::{save_assistant_message, save_initial_chat_messages, save_tool_message};
 use super::*;
-use crate::services::ai_context_budget::{compact_tool_calls_for_context, enforce_message_budget};
+use crate::services::ai_context_budget::{
+    compact_tool_calls_for_context, compact_tools_for_context, enforce_message_budget,
+};
 
 pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
     state: &AppState,
@@ -228,7 +230,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                                 "needs_frontend": true,
                                 "messages_so_far": enforce_message_budget(&messages),
                                 "model": model,
-                                "tools": tools,
+                                "tools": compact_tools_for_context(&tools),
                             }),
                             "ai_chat",
                             "request",

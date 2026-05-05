@@ -8,7 +8,9 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 use crate::error::ApiError;
 use crate::repositories::ai_repo::{AiRepository, ConversationRecord, MessageRecord};
 use crate::repositories::user_repo::UserRepository;
-use crate::services::ai_context_budget::{budgeted_max_tokens, enforce_message_budget};
+use crate::services::ai_context_budget::{
+    budgeted_max_tokens, compact_tools_for_context, enforce_message_budget,
+};
 use crate::state::AppState;
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
@@ -423,12 +425,13 @@ fn settings_response(ai: AiSettings) -> AiSettingsResponse {
 
 fn openrouter_chat_body(req: OpenRouterChatCompletionRequest) -> serde_json::Value {
     let messages = enforce_message_budget(&req.messages);
+    let tools = compact_tools_for_context(&req.tools);
     let mut body = serde_json::json!({
         "model": req.model,
         "messages": messages,
         "max_tokens": budgeted_max_tokens(req.max_tokens),
     });
-    if let Some(tools) = req.tools {
+    if let Some(tools) = tools {
         body["tools"] = tools;
         body["tool_choice"] = serde_json::json!("auto");
     }

@@ -1,7 +1,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 const MAX_CONTEXT_CHARS: usize = 16_000;
 const MAX_CONTEXT_BODY_MESSAGES: usize = 14;
@@ -9,6 +9,8 @@ const MAX_SYSTEM_CONTENT_CHARS: usize = 5_000;
 const MAX_MESSAGE_CONTENT_CHARS: usize = 3_000;
 const MAX_TOOL_CONTENT_CHARS: usize = 2_000;
 const MAX_TOOL_ARGUMENT_CHARS: usize = 500;
+const MAX_TOOL_DESCRIPTION_CHARS: usize = 160;
+const MAX_SCHEMA_DESCRIPTION_CHARS: usize = 96;
 pub(crate) const DEFAULT_MAX_COMPLETION_TOKENS: u32 = 1_536;
 pub(crate) const MAX_COMPLETION_TOKENS: u32 = 4_096;
 
@@ -156,6 +158,171 @@ pub(crate) fn compact_tool_calls_for_context(tool_calls: &[Value]) -> Vec<Value>
             compact
         })
         .collect()
+}
+
+fn compact_description(value: Option<&Value>, max_chars: usize) -> Option<Value> {
+    let normalized = normalize_text(value?.as_str()?);
+    if normalized.is_empty() {
+        None
+    } else {
+        Some(Value::String(clip_text(&normalized, max_chars)))
+    }
+}
+
+fn is_schema_name_map(key: Option<&str>) -> bool {
+    matches!(
+        key,
+        Some(
+            "properties"
+                | "patternProperties"
+                | "$defs"
+                | "definitions"
+                | "dependentRequired"
+                | "dependentSchemas",
+        )
+    )
+}
+
+fn keep_schema_key(key: &str) -> bool {
+    matches!(
+        key,
+        "$defs"
+            | "additionalProperties"
+            | "allOf"
+            | "anyOf"
+            | "const"
+            | "definitions"
+            | "dependentRequired"
+            | "dependentSchemas"
+            | "description"
+            | "else"
+            | "enum"
+            | "exclusiveMaximum"
+            | "exclusiveMinimum"
+            | "format"
+            | "if"
+            | "items"
+            | "maxItems"
+            | "maxLength"
+            | "maxProperties"
+            | "maximum"
+            | "minItems"
+            | "minLength"
+            | "minProperties"
+            | "minimum"
+            | "multipleOf"
+            | "not"
+            | "nullable"
+            | "oneOf"
+            | "pattern"
+            | "patternProperties"
+            | "prefixItems"
+            | "properties"
+            | "propertyNames"
+            | "required"
+            | "then"
+            | "type"
+            | "uniqueItems"
+    )
+}
+
+fn compact_schema_value(parent_key: Option<&str>, value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut compact = Map::new();
+            if is_schema_name_map(parent_key) {
+                for (key, child_value) in map {
+                    compact.insert(key.clone(), compact_schema_value(None, child_value));
+                }
+                return Value::Object(compact);
+            }
+
+            for (key, child_value) in map {
+                if key == "description" {
+                    if let Some(description) =
+                        compact_description(Some(child_value), MAX_SCHEMA_DESCRIPTION_CHARS)
+                    {
+                        compact.insert(key.clone(), description);
+                    }
+                    continue;
+                }
+                if keep_schema_key(key) {
+                    compact.insert(
+                        key.clone(),
+                        compact_schema_value(Some(key.as_str()), child_value),
+                    );
+                }
+            }
+            Value::Object(compact)
+        }
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| compact_schema_value(parent_key, item))
+                .collect(),
+        ),
+        _ => value.clone(),
+    }
+}
+
+fn compact_tool_definition(tool: &Value) -> Value {
+    let Some(tool_map) = tool.as_object() else {
+        return tool.clone();
+    };
+    let Some(function) = tool_map.get("function").and_then(Value::as_object) else {
+        return tool.clone();
+    };
+    let Some(name) = function
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())
+    else {
+        return tool.clone();
+    };
+
+    let mut compact_function = Map::new();
+    compact_function.insert("name".to_string(), Value::String(name.to_string()));
+    if let Some(description) =
+        compact_description(function.get("description"), MAX_TOOL_DESCRIPTION_CHARS)
+    {
+        compact_function.insert("description".to_string(), description);
+    }
+    if let Some(parameters) = function.get("parameters") {
+        compact_function.insert(
+            "parameters".to_string(),
+            compact_schema_value(None, parameters),
+        );
+    }
+    if let Some(strict) = function.get("strict") {
+        compact_function.insert("strict".to_string(), strict.clone());
+    }
+
+    let mut compact = Map::new();
+    if let Some(tool_type) = tool_map
+        .get("type")
+        .and_then(Value::as_str)
+        .filter(|tool_type| !tool_type.is_empty())
+    {
+        compact.insert("type".to_string(), Value::String(tool_type.to_string()));
+    }
+    compact.insert("function".to_string(), Value::Object(compact_function));
+    Value::Object(compact)
+}
+
+pub(crate) fn compact_tools_for_context(tools: &Option<Value>) -> Option<Value> {
+    match tools {
+        Some(Value::Array(items)) => {
+            if items.is_empty() {
+                None
+            } else {
+                Some(Value::Array(
+                    items.iter().map(compact_tool_definition).collect(),
+                ))
+            }
+        }
+        Some(tool) => Some(compact_tool_definition(tool)),
+        None => None,
+    }
 }
 
 fn compact_message(message: &Value) -> Value {
@@ -372,6 +539,81 @@ mod tests {
                 || args.contains("large string argument compacted")
         );
         assert!(args.len() < 900);
+    }
+
+    #[test]
+    fn compacts_tool_schemas_before_model_calls() {
+        let tools = Some(json!([{
+            "type": "function",
+            "frontend_only": true,
+            "function": {
+                "name": "set_code_patch",
+                "description": "Apply localized exact replacements to the current editor code. ".repeat(12),
+                "internal_metadata": {"drop": true},
+                "strict": true,
+                "parameters": {
+                    "type": "object",
+                    "title": "Patch request",
+                    "properties": {
+                        "replacements": {
+                            "type": "array",
+                            "description": "Sequential exact text replacements. ".repeat(12),
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "find": {
+                                        "type": "string",
+                                        "description": "Exact text to find in the current editor code. ".repeat(12),
+                                        "examples": ["plot(close)"],
+                                        "x-ui": "drop",
+                                    },
+                                    "replace": {
+                                        "type": "string",
+                                        "description": "Replacement text.",
+                                    },
+                                },
+                                "required": ["find", "replace"],
+                                "additionalProperties": false,
+                            },
+                        },
+                    },
+                    "required": ["replacements"],
+                    "examples": [{"replacements": []}],
+                },
+            },
+        }]));
+
+        let compacted = compact_tools_for_context(&tools).unwrap();
+        let tool = &compacted[0];
+        let description = tool["function"]["description"].as_str().unwrap();
+        let property_description = tool["function"]["parameters"]["properties"]["replacements"]
+            ["items"]["properties"]["find"]["description"]
+            .as_str()
+            .unwrap();
+
+        assert_eq!(tool["function"]["name"], "set_code_patch");
+        assert_eq!(tool["function"]["strict"], true);
+        assert_eq!(
+            tool["function"]["parameters"]["properties"]["replacements"]["items"]["required"],
+            json!(["find", "replace"])
+        );
+        assert!(char_len(description) <= MAX_TOOL_DESCRIPTION_CHARS);
+        assert!(char_len(property_description) <= MAX_SCHEMA_DESCRIPTION_CHARS);
+        assert!(tool.get("frontend_only").is_none());
+        assert!(tool["function"].get("internal_metadata").is_none());
+        assert!(tool["function"]["parameters"].get("title").is_none());
+        assert!(tool["function"]["parameters"].get("examples").is_none());
+        assert!(
+            tool["function"]["parameters"]["properties"]["replacements"]["items"]["properties"]
+                ["find"]
+                .get("x-ui")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn drops_empty_tool_lists() {
+        assert!(compact_tools_for_context(&Some(json!([]))).is_none());
     }
 
     #[test]
