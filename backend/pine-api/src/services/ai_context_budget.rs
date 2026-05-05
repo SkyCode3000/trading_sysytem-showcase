@@ -3,11 +3,14 @@ use std::hash::{Hash, Hasher};
 
 use serde_json::{json, Value};
 
-const MAX_CONTEXT_CHARS: usize = 28_000;
-const MAX_SYSTEM_CONTENT_CHARS: usize = 8_000;
-const MAX_MESSAGE_CONTENT_CHARS: usize = 6_000;
-const MAX_TOOL_CONTENT_CHARS: usize = 4_000;
-const MAX_TOOL_ARGUMENT_CHARS: usize = 700;
+const MAX_CONTEXT_CHARS: usize = 16_000;
+const MAX_CONTEXT_BODY_MESSAGES: usize = 14;
+const MAX_SYSTEM_CONTENT_CHARS: usize = 5_000;
+const MAX_MESSAGE_CONTENT_CHARS: usize = 3_000;
+const MAX_TOOL_CONTENT_CHARS: usize = 2_000;
+const MAX_TOOL_ARGUMENT_CHARS: usize = 500;
+pub(crate) const DEFAULT_MAX_COMPLETION_TOKENS: u32 = 1_536;
+pub(crate) const MAX_COMPLETION_TOKENS: u32 = 4_096;
 
 fn stable_hash(text: &str) -> String {
     let mut hasher = DefaultHasher::new();
@@ -31,6 +34,21 @@ fn clip_text(text: &str, max_chars: usize) -> String {
         clipped.trim_end(),
         total.saturating_sub(kept)
     )
+}
+
+fn normalize_text(text: &str) -> String {
+    let mut output = String::new();
+    for line in text.lines() {
+        let trimmed_end = line.trim_end();
+        if trimmed_end.trim().is_empty() {
+            continue;
+        }
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        output.push_str(trimmed_end);
+    }
+    output.trim().to_string()
 }
 
 fn compact_code_value(code: &str) -> Value {
@@ -130,24 +148,41 @@ pub(crate) fn compact_tool_calls_for_context(tool_calls: &[Value]) -> Vec<Value>
 }
 
 fn compact_message(message: &Value) -> Value {
-    let mut compact = message.clone();
-    let role = compact
+    let role = message
         .get("role")
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
+    let mut compact = json!({ "role": role.clone() });
 
-    if let Some(content) = compact.get("content").and_then(Value::as_str) {
+    if let Some(content) = message.get("content").and_then(Value::as_str) {
         let max_chars = match role.as_str() {
             "system" => MAX_SYSTEM_CONTENT_CHARS,
             "tool" => MAX_TOOL_CONTENT_CHARS,
             _ => MAX_MESSAGE_CONTENT_CHARS,
         };
-        compact["content"] = Value::String(clip_text(content, max_chars));
+        let normalized = normalize_text(content);
+        if !normalized.is_empty() || role == "tool" {
+            compact["content"] = Value::String(clip_text(&normalized, max_chars));
+        }
     }
 
-    if let Some(tool_calls) = compact.get("tool_calls").and_then(Value::as_array) {
+    if let Some(tool_calls) = message.get("tool_calls").and_then(Value::as_array) {
         compact["tool_calls"] = Value::Array(compact_tool_calls_for_context(tool_calls));
+    }
+    if let Some(tool_call_id) = message
+        .get("tool_call_id")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        compact["tool_call_id"] = Value::String(tool_call_id.to_string());
+    }
+    if let Some(name) = message
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        compact["name"] = Value::String(name.to_string());
     }
 
     compact
@@ -194,9 +229,22 @@ fn append_budget_note(system: Option<Value>, omitted_count: usize) -> Value {
     }
 }
 
+pub(crate) fn budgeted_max_tokens(requested: Option<u32>) -> u32 {
+    requested
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_MAX_COMPLETION_TOKENS)
+        .min(MAX_COMPLETION_TOKENS)
+}
+
 pub(crate) fn enforce_message_budget(messages: &[Value]) -> Vec<Value> {
     let compacted: Vec<Value> = messages.iter().map(compact_message).collect();
-    if messages_json_chars(&compacted) <= MAX_CONTEXT_CHARS {
+    if messages_json_chars(&compacted) <= MAX_CONTEXT_CHARS
+        && compacted
+            .iter()
+            .filter(|message| role_of(message) != "system")
+            .count()
+            <= MAX_CONTEXT_BODY_MESSAGES
+    {
         return compacted;
     }
 
@@ -223,6 +271,9 @@ pub(crate) fn enforce_message_budget(messages: &[Value]) -> Vec<Value> {
         .unwrap_or_default();
 
     for message in body.iter().rev() {
+        if selected_reversed.len() >= MAX_CONTEXT_BODY_MESSAGES {
+            break;
+        }
         let message_chars = message_json_chars(message);
         if !selected_reversed.is_empty() && used_chars + message_chars > MAX_CONTEXT_CHARS {
             break;
@@ -321,5 +372,32 @@ mod tests {
         assert_eq!(role_of(&budgeted[0]), "system");
         assert_ne!(role_of(&budgeted[1]), "tool");
         assert!(budgeted[0]["content"].as_str().unwrap().contains("omitted"));
+    }
+
+    #[test]
+    fn removes_empty_and_unknown_message_fields() {
+        let messages = vec![json!({
+            "role": "user",
+            "content": "  hello\n\n\nworld  ",
+            "name": "",
+            "unused_frontend_state": "drop me",
+            "tool_calls": null,
+        })];
+
+        let budgeted = enforce_message_budget(&messages);
+        let message = budgeted.first().unwrap();
+
+        assert_eq!(message["content"], "hello\nworld");
+        assert!(message.get("unused_frontend_state").is_none());
+        assert!(message.get("name").is_none());
+        assert!(message.get("tool_calls").is_none());
+    }
+
+    #[test]
+    fn applies_economical_completion_token_cap() {
+        assert_eq!(budgeted_max_tokens(None), DEFAULT_MAX_COMPLETION_TOKENS);
+        assert_eq!(budgeted_max_tokens(Some(0)), DEFAULT_MAX_COMPLETION_TOKENS);
+        assert_eq!(budgeted_max_tokens(Some(512)), 512);
+        assert_eq!(budgeted_max_tokens(Some(20_000)), MAX_COMPLETION_TOKENS);
     }
 }

@@ -1,6 +1,7 @@
 use futures_util::StreamExt;
 
 use super::*;
+use crate::services::ai_context_budget::{budgeted_max_tokens, enforce_message_budget};
 
 pub(super) struct OpenRouterStream {
     pub(super) full_content: String,
@@ -17,22 +18,17 @@ pub(super) async fn stream_openrouter_round(
     out_tx: &mpsc::Sender<OutboundMessage>,
     request_id: &str,
 ) -> Result<OpenRouterStream, String> {
+    let messages = enforce_message_budget(messages);
     let mut body = serde_json::json!({
         "model": model,
         "messages": messages,
         "stream": true,
+        "max_tokens": budgeted_max_tokens(max_tokens),
     });
     if let Some(t) = tools {
         body["tools"] = t.clone();
         body["tool_choice"] = serde_json::json!("auto");
     }
-    if let Some(max_tokens) = max_tokens
-        .filter(|value| *value > 0)
-        .map(|value| value.min(4_096))
-    {
-        body["max_tokens"] = serde_json::json!(max_tokens);
-    }
-
     let response = http
         .post("https://openrouter.ai/api/v1/chat/completions")
         .bearer_auth(ai_token)

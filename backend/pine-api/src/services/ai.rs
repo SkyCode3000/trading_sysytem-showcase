@@ -8,14 +8,13 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 use crate::error::ApiError;
 use crate::repositories::ai_repo::{AiRepository, ConversationRecord, MessageRecord};
 use crate::repositories::user_repo::UserRepository;
-use crate::services::ai_context_budget::enforce_message_budget;
+use crate::services::ai_context_budget::{budgeted_max_tokens, enforce_message_budget};
 use crate::state::AppState;
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_CHAT_COMPLETIONS_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_REFERER: &str = "https://pine-terminal.app";
 const OPENROUTER_TITLE: &str = "Pine Terminal";
-const MAX_OPENROUTER_COMPLETION_TOKENS: u32 = 4_096;
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AiSettings {
@@ -427,14 +426,8 @@ fn openrouter_chat_body(req: OpenRouterChatCompletionRequest) -> serde_json::Val
     let mut body = serde_json::json!({
         "model": req.model,
         "messages": messages,
+        "max_tokens": budgeted_max_tokens(req.max_tokens),
     });
-    if let Some(max_tokens) = req
-        .max_tokens
-        .filter(|value| *value > 0)
-        .map(|value| value.min(MAX_OPENROUTER_COMPLETION_TOKENS))
-    {
-        body["max_tokens"] = serde_json::json!(max_tokens);
-    }
     if let Some(tools) = req.tools {
         body["tools"] = tools;
         body["tool_choice"] = serde_json::json!("auto");
