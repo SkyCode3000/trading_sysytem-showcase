@@ -86,6 +86,7 @@ export const aiApi = {
     messages: AiChatRequestMessage[]
     model: string
     tools?: unknown
+    max_tokens?: number
   }): Promise<AiChatResponse> {
     const res = await client.post<AiChatResponse>('/v1/ai/chat', payload, { timeout: 120000 })
     return res.data

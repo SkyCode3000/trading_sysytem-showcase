@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
 import { buildSetCodeToolResult, buildTradesToolResult } from './aiContextPacking'
+import { applyCodePatch, type ApplyCodePatchArgs } from './aiCodePatch'
 import type { Plan, PlanStep } from './types'
 
 interface UseFrontendToolExecutorArgs {
@@ -32,6 +33,13 @@ export function useFrontendToolExecutor({
         const newCode = args.code as string
         if (newCode) setCode(newCode)
         return buildSetCodeToolResult(newCode ?? '')
+      }
+
+      case 'set_code_patch': {
+        const currentCode = useAppStore.getState().code
+        const result = applyCodePatch(currentCode, args as ApplyCodePatchArgs)
+        if (result.ok) setCode(result.code)
+        return result.message
       }
 
       case 'run_backtest': {

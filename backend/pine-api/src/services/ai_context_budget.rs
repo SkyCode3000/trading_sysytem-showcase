@@ -42,8 +42,8 @@ fn compact_code_value(code: &str) -> Value {
     })
 }
 
-fn compact_string_argument(key: &str, value: &str) -> Value {
-    if key == "code" {
+fn compact_string_argument(key: Option<&str>, value: &str) -> Value {
+    if key == Some("code") {
         return compact_code_value(value);
     }
     if char_len(value) <= MAX_TOOL_ARGUMENT_CHARS {
@@ -55,6 +55,25 @@ fn compact_string_argument(key: &str, value: &str) -> Value {
         "hash": stable_hash(value),
         "preview": clip_text(value, 180),
     })
+}
+
+fn compact_argument_value(key: Option<&str>, value: &mut Value) {
+    match value {
+        Value::String(text) => {
+            *value = compact_string_argument(key, text);
+        }
+        Value::Array(items) => {
+            for item in items {
+                compact_argument_value(None, item);
+            }
+        }
+        Value::Object(map) => {
+            for (child_key, child_value) in map {
+                compact_argument_value(Some(child_key.as_str()), child_value);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn compact_arguments_string(arguments: &str) -> String {
@@ -74,9 +93,7 @@ fn compact_arguments_string(arguments: &str) -> String {
 
     if let Some(map) = parsed.as_object_mut() {
         for (key, value) in map.iter_mut() {
-            if let Some(text) = value.as_str() {
-                *value = compact_string_argument(key, text);
-            }
+            compact_argument_value(Some(key.as_str()), value);
         }
     }
 
@@ -260,6 +277,32 @@ mod tests {
 
         assert!(args.contains("code_hash"));
         assert!(!args.contains("plot(close)\\nplot(close)"));
+    }
+
+    #[test]
+    fn compacts_nested_patch_replacement_arguments() {
+        let tool_calls = vec![json!({
+            "id": "call_1",
+            "type": "function",
+            "function": {
+                "name": "set_code_patch",
+                "arguments": json!({
+                    "replacements": [{
+                        "find": "plot(close)",
+                        "replace": "plot(close)\n".repeat(1200),
+                    }],
+                }).to_string(),
+            },
+        })];
+
+        let compacted = compact_tool_calls_for_context(&tool_calls);
+        let args = compacted[0]["function"]["arguments"].as_str().unwrap();
+
+        assert!(
+            args.contains("large function arguments compacted")
+                || args.contains("large string argument compacted")
+        );
+        assert!(args.len() < 900);
     }
 
     #[test]

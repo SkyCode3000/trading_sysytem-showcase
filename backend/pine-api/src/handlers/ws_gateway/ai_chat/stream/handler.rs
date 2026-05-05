@@ -57,6 +57,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
             };
             let model = request.model.clone();
             let tools = request.tools.clone();
+            let max_tokens = request.max_tokens;
             let request_messages = request.messages_json();
             let mut messages = enforce_message_budget(&request_messages);
             let ai_repo = AiRepository::new(state.db().pool().clone());
@@ -105,6 +106,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                     &model,
                     &outbound_messages,
                     &tools,
+                    max_tokens,
                     &out_tx,
                     &request_id,
                 )

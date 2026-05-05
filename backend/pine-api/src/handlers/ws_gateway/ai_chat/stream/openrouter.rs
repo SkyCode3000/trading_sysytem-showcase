@@ -13,6 +13,7 @@ pub(super) async fn stream_openrouter_round(
     model: &str,
     messages: &[serde_json::Value],
     tools: &Option<serde_json::Value>,
+    max_tokens: Option<u32>,
     out_tx: &mpsc::Sender<OutboundMessage>,
     request_id: &str,
 ) -> Result<OpenRouterStream, String> {
@@ -24,6 +25,12 @@ pub(super) async fn stream_openrouter_round(
     if let Some(t) = tools {
         body["tools"] = t.clone();
         body["tool_choice"] = serde_json::json!("auto");
+    }
+    if let Some(max_tokens) = max_tokens
+        .filter(|value| *value > 0)
+        .map(|value| value.min(4_096))
+    {
+        body["max_tokens"] = serde_json::json!(max_tokens);
     }
 
     let response = http

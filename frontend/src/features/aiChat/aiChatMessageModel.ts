@@ -4,6 +4,7 @@ import type { LocalMessage, Plan, ToolCall } from './types'
 
 const FRONTEND_TOOL_NAMES = new Set([
   'set_code',
+  'set_code_patch',
   'run_backtest',
   'get_current_code',
   'get_backtest_results',

@@ -14,7 +14,7 @@ import {
   createToolResultMessage,
   isFrontendToolCall,
 } from './aiChatMessageModel'
-import { buildSystemPrompt, selectAiToolsForPrompt } from './prompt'
+import { buildSystemPrompt, getAiModeConfig, selectAiResponseMode, selectAiToolsForPrompt } from './prompt'
 import type { LocalMessage, ToolCall } from './types'
 
 interface UseAiChatSendMessageArgs {
@@ -95,8 +95,10 @@ export function useAiChatSendMessage({
         message.tool_calls?.map((toolCall) => toolCall.function.name).join(' '),
       ].filter(Boolean).join(' '))
       .join('\n')
-    const selectedTools = selectAiToolsForPrompt(userText, recentToolContext)
-    const allMessages = buildInitialAiMessages(buildSystemPrompt(userText), messages, userText, {
+    const aiMode = selectAiResponseMode(userText, recentToolContext)
+    const modeConfig = getAiModeConfig(aiMode)
+    const selectedTools = selectAiToolsForPrompt(userText, recentToolContext, aiMode)
+    const allMessages = buildInitialAiMessages(buildSystemPrompt(userText, aiMode), messages, userText, {
       code,
       result,
       symbol,
@@ -111,6 +113,7 @@ export function useAiChatSendMessage({
     const makeFrontendRoundHandlers = (
       currentModel: string,
       currentTools: unknown,
+      currentMaxTokens: number,
     ): Parameters<typeof gatewaySocket.sendAiChat>[2] => ({
       onChunk: (delta) => {
         if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
@@ -214,9 +217,10 @@ export function useAiChatSendMessage({
               messages: nextMessages,
               model: nextModel,
               tools: nextTools,
+              max_tokens: currentMaxTokens,
               is_continuation: true,
             },
-            makeFrontendRoundHandlers(nextModel, nextTools),
+            makeFrontendRoundHandlers(nextModel, nextTools, currentMaxTokens),
           )
           currentReqId = nextReqId
           wsRequestIdRef.current = nextReqId
@@ -289,8 +293,9 @@ export function useAiChatSendMessage({
         messages: allMessages,
         model: selectedModel,
         tools: selectedTools,
+        max_tokens: modeConfig.maxTokens,
       },
-      makeFrontendRoundHandlers(selectedModel, selectedTools),
+      makeFrontendRoundHandlers(selectedModel, selectedTools, modeConfig.maxTokens),
     )
     currentReqId = reqId
     wsRequestIdRef.current = reqId

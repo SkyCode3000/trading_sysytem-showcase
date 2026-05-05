@@ -44,6 +44,7 @@ pub async fn ai_chat(
             model: req.model.clone(),
             messages: req.messages_json(),
             tools: req.tools.clone(),
+            max_tokens: req.max_tokens,
         },
     )
     .await

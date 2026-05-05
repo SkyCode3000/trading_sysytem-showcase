@@ -15,6 +15,7 @@ const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_CHAT_COMPLETIONS_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_REFERER: &str = "https://pine-terminal.app";
 const OPENROUTER_TITLE: &str = "Pine Terminal";
+const MAX_OPENROUTER_COMPLETION_TOKENS: u32 = 4_096;
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AiSettings {
@@ -92,6 +93,7 @@ pub struct OpenRouterChatCompletionRequest {
     pub model: String,
     pub messages: Vec<serde_json::Value>,
     pub tools: Option<serde_json::Value>,
+    pub max_tokens: Option<u32>,
 }
 
 pub struct OpenRouterChatCompletion {
@@ -426,6 +428,13 @@ fn openrouter_chat_body(req: OpenRouterChatCompletionRequest) -> serde_json::Val
         "model": req.model,
         "messages": messages,
     });
+    if let Some(max_tokens) = req
+        .max_tokens
+        .filter(|value| *value > 0)
+        .map(|value| value.min(MAX_OPENROUTER_COMPLETION_TOKENS))
+    {
+        body["max_tokens"] = serde_json::json!(max_tokens);
+    }
     if let Some(tools) = req.tools {
         body["tools"] = tools;
         body["tool_choice"] = serde_json::json!("auto");

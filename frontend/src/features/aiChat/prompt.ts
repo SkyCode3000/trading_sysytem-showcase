@@ -1,4 +1,33 @@
+import type { AiResponseMode } from './types'
+
 export const DEFAULT_MODEL_ID = 'google/gemini-2.5-pro-exp-03-25'
+export const DEFAULT_AI_RESPONSE_MODE: AiResponseMode = 'economy'
+
+export const AI_MODE_CONFIG: Record<AiResponseMode, {
+  label: string
+  maxTokens: number
+  description: string
+}> = {
+  economy: {
+    label: 'Economy',
+    maxTokens: 800,
+    description: 'Shortest answers and intent-based tools.',
+  },
+  balanced: {
+    label: 'Balanced',
+    maxTokens: 1_600,
+    description: 'More room for reasoning while keeping tools scoped.',
+  },
+  power: {
+    label: 'Power',
+    maxTokens: 4_096,
+    description: 'Largest answer budget and all tools available.',
+  },
+}
+
+export function getAiModeConfig(mode: AiResponseMode) {
+  return AI_MODE_CONFIG[mode] ?? AI_MODE_CONFIG[DEFAULT_AI_RESPONSE_MODE]
+}
 
 export function formatPrice(v: string | undefined): string {
   const n = parseFloat(v ?? '')
@@ -14,8 +43,9 @@ function detectLang(text: string): string {
   return 'en'
 }
 
-export function buildSystemPrompt(userText: string): string {
+export function buildSystemPrompt(userText: string, mode: AiResponseMode = DEFAULT_AI_RESPONSE_MODE): string {
   const lang = detectLang(userText)
+  const modeConfig = getAiModeConfig(mode)
   const langInstruction = lang === 'ru'
     ? 'Always respond in Russian.'
     : 'Always respond in English.'
@@ -29,7 +59,8 @@ ${langInstruction}
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
-- For Pine edits, call get_current_code before set_code unless the user supplied the complete replacement code in the current message.
+- Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
+- For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts.
 - For charts or market data, use run_python. Crypto candles/prices can use Binance public REST klines/ticker endpoints.
 - For news or current web facts, use web_search or fetch_url.
 - After a chart/tool action, summarize the result briefly.
@@ -37,6 +68,7 @@ ${langInstruction}
 
 ## Tools
 - get_current_code: exact Pine Script from the editor.
+- set_code_patch: apply small exact replacements to editor code.
 - set_code: replace editor code.
 - run_backtest: run the current strategy.
 - get_backtest_results: compact latest metrics.
@@ -67,6 +99,36 @@ export const AI_TOOLS = [
           code: { type: 'string', description: 'Complete Pine Script v5 code to set.' },
         },
         required: ['code'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'set_code_patch',
+      description: 'Apply small exact replacements to the current Pine Script editor code. Prefer this over set_code for localized edits.',
+      parameters: {
+        type: 'object',
+        properties: {
+          expected_code_hash: {
+            type: 'string',
+            description: 'Optional current code hash from compact context or get_current_code. Patch is rejected if stale.',
+          },
+          replacements: {
+            type: 'array',
+            description: 'Sequential exact text replacements.',
+            items: {
+              type: 'object',
+              properties: {
+                find: { type: 'string', description: 'Exact text to find in the current editor code.' },
+                replace: { type: 'string', description: 'Replacement text.' },
+                replace_all: { type: 'boolean', description: 'Replace every occurrence instead of the first one.' },
+              },
+              required: ['find', 'replace'],
+            },
+          },
+        },
+        required: ['replacements'],
       },
     },
   },
@@ -201,6 +263,7 @@ type AiToolDefinition = (typeof AI_TOOLS)[number]
 
 const PINE_TOOL_NAMES = [
   'get_current_code',
+  'set_code_patch',
   'set_code',
   'run_backtest',
   'get_backtest_results',
@@ -220,6 +283,16 @@ const TOOL_NAMES = {
 
 const hasAny = (text: string, patterns: RegExp[]) => patterns.some((pattern) => pattern.test(text))
 
+const POWER_PATTERNS = [
+  /\b(power|deep|detailed|full rewrite|from scratch|architecture|refactor|optimize|optimization|long answer)\b/i,
+  /(глубок|подроб|полностью|с нуля|архитект|рефактор|оптимиз|длинн|большой ответ|полный rewrite)/i,
+]
+
+const BALANCED_PATTERNS = [
+  /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot|chart|candle|price|market|news|latest|plan|steps)\b/i,
+  /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|сделк|ордер|график|свеч|цена|рынок|новост|последн|план|шаг)/i,
+]
+
 const isFollowUpCommand = (text: string) =>
   hasAny(text, [
     /\b(do it|yes|ok|apply|continue|that)\b/i,
@@ -232,10 +305,35 @@ const addTools = (selected: Set<string>, names: readonly string[]) => {
 
 const pickTools = (selected: Set<string>): AiToolDefinition[] | undefined => {
   if (selected.size === 0) return undefined
-  return AI_TOOLS.filter((tool) => selected.has(tool.function.name))
+  return Array.from(selected)
+    .map((name) => AI_TOOLS.find((tool) => tool.function.name === name))
+    .filter((tool): tool is AiToolDefinition => Boolean(tool))
 }
 
-export function selectAiToolsForPrompt(userText: string, recentContext = ''): AiToolDefinition[] | undefined {
+export function selectAiResponseMode(userText: string, recentContext = ''): AiResponseMode {
+  const text = userText.toLowerCase()
+  const hintSource = isFollowUpCommand(text)
+    ? `${text}\n${recentContext.toLowerCase()}`
+    : text
+
+  if (userText.length > 2_500 || hasAny(hintSource, POWER_PATTERNS)) {
+    return 'power'
+  }
+
+  if (hasAny(hintSource, BALANCED_PATTERNS)) {
+    return 'balanced'
+  }
+
+  return 'economy'
+}
+
+export function selectAiToolsForPrompt(
+  userText: string,
+  recentContext = '',
+  mode: AiResponseMode = selectAiResponseMode(userText, recentContext),
+): AiToolDefinition[] | undefined {
+  if (mode === 'power') return AI_TOOLS
+
   const current = userText.toLowerCase()
   const hintSource = isFollowUpCommand(current)
     ? `${current}\n${recentContext.toLowerCase()}`

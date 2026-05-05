@@ -7,6 +7,8 @@ export interface OrModel {
   context_length?: number
 }
 
+export type AiResponseMode = 'economy' | 'balanced' | 'power'
+
 export interface PlanStep {
   title: string
   status: 'pending' | 'in_progress' | 'done'
