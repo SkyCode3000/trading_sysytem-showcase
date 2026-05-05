@@ -9,7 +9,6 @@ use crate::handlers::ai_contract::parse_and_validate_ai_request;
 use crate::handlers::sandbox::{execute_python, execute_web_fetch, execute_web_search};
 use crate::handlers::ws::build_ws_envelope;
 use crate::repositories::ai_repo::AiRepository;
-use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 use axum::{
     extract::{

@@ -3,6 +3,7 @@ use super::frontend_tools::is_frontend_tool;
 use super::openrouter::stream_openrouter_round;
 use super::persistence::{save_assistant_message, save_initial_chat_messages, save_tool_message};
 use super::*;
+use crate::services::ai as ai_service;
 use crate::services::ai_context_budget::{
     compact_tool_calls_for_context, compact_tools_for_context, enforce_message_budget,
 };
@@ -30,24 +31,12 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 }
             };
 
-            // Get OpenRouter token
-            let user_repo = UserRepository::new(state.db().pool().clone());
-            let profile = match user_repo.get_profile(user_id).await {
-                Ok(p) => p,
-                Err(e) => {
-                    send_ai_error(&out_tx, &request_id, e.to_string()).await;
+            let ai_token = match ai_service::require_openrouter_token(&state, user_id).await {
+                Ok(token) => token,
+                Err(error) => {
+                    send_ai_error(&out_tx, &request_id, error.message).await;
                     return;
                 }
-            };
-            let Some(ai_token) = profile.as_ref().and_then(|p| {
-                p.settings
-                    .get("ai")
-                    .and_then(|a| a.get("openrouter_token"))
-                    .and_then(|t| t.as_str())
-                    .map(|s| s.to_string())
-            }) else {
-                send_ai_error(&out_tx, &request_id, "OpenRouter token not configured").await;
-                return;
             };
 
             let request = match parse_and_validate_ai_request(payload) {
@@ -71,16 +60,9 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 }
             };
             let is_continuation = request.is_continuation;
-            match ai_repo.get_conversation(user_id, conv_id).await {
-                Ok(Some(_)) => {}
-                Ok(None) => {
-                    send_ai_error(&out_tx, &request_id, "Conversation not found").await;
-                    return;
-                }
-                Err(e) => {
-                    send_ai_error(&out_tx, &request_id, e.to_string()).await;
-                    return;
-                }
+            if let Err(error) = ai_service::ensure_conversation(&state, user_id, conv_id).await {
+                send_ai_error(&out_tx, &request_id, error.message).await;
+                return;
             }
 
             save_initial_chat_messages(
