@@ -1,6 +1,5 @@
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
-import { NumericInput } from '../../components/settings/SettingsControls'
 import { formatDateInputValue as formatOptimizerDateInputValue } from './utils'
 import { PanelContent } from '../../components/ui/Panel'
 import GridOptimizerBuilderLaunchPanel from './GridOptimizerBuilderLaunchPanel'
@@ -10,6 +9,7 @@ import GridOptimizerBuilderSetupPanel from './GridOptimizerBuilderSetupPanel'
 import GridOptimizerParameterGridPanel from './GridOptimizerParameterGridPanel'
 import GridOptimizerPresetToolbar from './GridOptimizerPresetToolbar'
 import type { GridOptimizerBuilderPanelProps } from './GridOptimizerBuilderPanelTypes'
+import useGridOptimizerSpinEditRenderer from './useGridOptimizerSpinEditRenderer'
 
 export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPanelProps) {
   const {
@@ -109,34 +109,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     sortOptions,
   } = props
 
-  if (!open) return null
+  const renderSpinEdit = useGridOptimizerSpinEditRenderer()
 
-  const renderSpinEdit = (
-    value: number,
-    onChange: (next: number) => void,
-    options?: {
-      min?: number
-      max?: number
-      step?: number
-      fallbackValue?: number
-      className?: string
-      align?: 'left' | 'center' | 'right'
-    }
-  ) => (
-    <NumericInput
-      value={value}
-      onChange={onChange}
-      min={options?.min}
-      max={options?.max}
-      step={options?.step ?? 1}
-      fallbackValue={options?.fallbackValue ?? value}
-      size="md"
-      showStepper
-      stepperVisibility="always"
-      className={options?.className ?? 'w-full'}
-      align={options?.align ?? 'left'}
-    />
-  )
+  if (!open) return null
 
   const launchReviewPanel = (
     <GridOptimizerBuilderLaunchPanel

@@ -6,15 +6,7 @@ import { resolveInputParamType } from '../../lib/pineInputs'
 import Checkbox from '../../components/ui/Checkbox'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
-
-type SpinEditOptions = {
-  min?: number
-  max?: number
-  step?: number
-  fallbackValue?: number
-  className?: string
-  align?: 'left' | 'center' | 'right'
-}
+import type { SpinEditRenderer } from './gridOptimizerBuilderSetupShared'
 
 type GridOptimizerParameterGridPanelProps = {
   showParams: boolean
@@ -30,11 +22,7 @@ type GridOptimizerParameterGridPanelProps = {
   setParamEnabled: (inputId: string, enabled: boolean) => void
   updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
-  renderSpinEdit: (
-    value: number,
-    onChange: (next: number) => void,
-    options?: SpinEditOptions
-  ) => ReactNode
+  renderSpinEdit: SpinEditRenderer
 }
 
 function ChoiceChip({
