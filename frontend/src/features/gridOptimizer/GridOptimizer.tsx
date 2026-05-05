@@ -1,9 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect } from 'react'
 import { shallow } from 'zustand/shallow'
-import { useAppStore } from '../../store/appStore'
 import { useAppEventsStore } from '../../store/appEventsStore'
-import { useBotDraftStore } from '../../store/botDraftStore'
 import GridOptimizerResultsPanel from './GridOptimizerResultsPanel'
 import GridOptimizerBuilderHost from './GridOptimizerBuilderHost'
 import GridOptimizerDeleteDialogs from './GridOptimizerDeleteDialogs'
@@ -18,6 +16,7 @@ import useGridOptimizerShellState, {
   useGridOptimizerShellActions,
 } from './useGridOptimizerShellState'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
+import useGridOptimizerAppBindings from './useGridOptimizerAppBindings'
 import useGridOptimizerBuilderSummary from './useGridOptimizerBuilderSummary'
 
 interface GridOptimizerProps {
@@ -41,23 +40,13 @@ export default function GridOptimizer({
 }: GridOptimizerProps) {
   const {
     scripts,
-    setCurrentScript,
+    setBotDraft,
     setCode,
+    setCurrentScript,
+    setInputValues,
     setSymbol,
     setTimeframe,
-    setInputValues,
-  } = useAppStore(
-    (state) => ({
-      scripts: state.scripts,
-      setCurrentScript: state.setCurrentScript,
-      setCode: state.setCode,
-      setSymbol: state.setSymbol,
-      setTimeframe: state.setTimeframe,
-      setInputValues: state.setInputValues,
-    }),
-    shallow
-  )
-  const setBotDraft = useBotDraftStore((state) => state.setDraft)
+  } = useGridOptimizerAppBindings()
   const { optimizerRuns, lastOptimizerUpdate } = useAppEventsStore(
     (state) => ({
       optimizerRuns: state.optimizerRuns,
