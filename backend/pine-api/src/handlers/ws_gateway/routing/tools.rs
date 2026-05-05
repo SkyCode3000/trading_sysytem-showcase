@@ -74,7 +74,11 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                     .collect::<Vec<_>>()
                     .join("\n\n")
             };
-            (compact_tool_text(&text, MAX_TOOL_TEXT_CHARS), vec![], vec![])
+            (
+                compact_tool_text(&text, MAX_TOOL_TEXT_CHARS),
+                vec![],
+                vec![],
+            )
         }
         "fetch_url" => {
             let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("");
@@ -93,7 +97,11 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                     content
                 )
             };
-            (compact_tool_text(&text, MAX_TOOL_TEXT_CHARS), vec![], vec![])
+            (
+                compact_tool_text(&text, MAX_TOOL_TEXT_CHARS),
+                vec![],
+                vec![],
+            )
         }
         _ => (format!("Unknown tool: {name}"), vec![], vec![]),
     }

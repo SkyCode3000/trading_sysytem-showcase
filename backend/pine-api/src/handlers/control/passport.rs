@@ -324,30 +324,17 @@ fn compile_stage(context: &ControlContext) -> StrategyPassportStageSummary {
 
 fn scan_stage(context: &ControlContext) -> StrategyPassportStageSummary {
     match context.latest_run.as_ref().map(|run| run.status.as_str()) {
-        Some("completed") => stage(
-            "scanned",
-            "Scanned",
-            "passed",
-            "Scan is complete.",
-        ),
-        Some("queued" | "running" | "canceling") => stage(
-            "scanned",
-            "Scanned",
-            "current",
-            "Scan is running.",
-        ),
+        Some("completed") => stage("scanned", "Scanned", "passed", "Scan is complete."),
+        Some("queued" | "running" | "canceling") => {
+            stage("scanned", "Scanned", "current", "Scan is running.")
+        }
         Some("failed" | "canceled") => stage(
             "scanned",
             "Scanned",
             "blocked",
             "Latest scan did not complete.",
         ),
-        Some(_) => stage(
-            "scanned",
-            "Scanned",
-            "current",
-            "Scan needs review.",
-        ),
+        Some(_) => stage("scanned", "Scanned", "current", "Scan needs review."),
         None => stage(
             "scanned",
             "Scanned",
