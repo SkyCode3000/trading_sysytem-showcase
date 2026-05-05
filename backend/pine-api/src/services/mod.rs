@@ -1,5 +1,6 @@
 //! Service-layer orchestration shared by HTTP handlers and background flows.
 
+pub mod ai;
 pub mod auth;
 pub mod compile;
 pub mod data;

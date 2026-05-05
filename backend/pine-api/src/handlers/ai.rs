@@ -6,7 +6,6 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -15,7 +14,7 @@ use crate::error::ApiError;
 use crate::handlers::ai_contract::AiChatRequest;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::repositories::ai_repo::AiRepository;
-use crate::repositories::user_repo::UserRepository;
+pub use crate::services::ai::{AiSettingsResponse, UpdateAiSettingsRequest};
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
@@ -32,6 +31,5 @@ pub use conversations::{
 };
 pub use messages::{add_message, list_messages, MessageResponse};
 pub use models::list_ai_models;
-use settings::extract_ai_settings;
 pub use settings::{get_ai_settings, update_ai_settings};
 use shared::{not_found, parse_uuid};

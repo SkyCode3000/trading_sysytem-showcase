@@ -1,4 +1,6 @@
 use super::*;
+use crate::services::ai as ai_service;
+use reqwest::Client;
 
 #[derive(Debug, Serialize)]
 pub struct AiChatResponse {
@@ -21,26 +23,9 @@ pub async fn ai_chat(
     })?;
     let conv_id = parse_uuid(&req.conversation_id)?;
 
-    // Get OpenRouter token from user settings
-    let user_repo = UserRepository::new(state.db().pool().clone());
-    let profile = user_repo
-        .get_profile(auth.id)
+    let token = ai_service::require_openrouter_token(&state, auth.id)
         .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    let ai_settings = profile
-        .as_ref()
-        .map(|p| extract_ai_settings(&p.settings))
-        .unwrap_or_default();
-
-    let token = ai_settings.openrouter_token.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            ErrorCode::ApiInvalidRequest,
-            "OpenRouter token not configured. Set it in AI settings.".to_string(),
-            ErrorMetadata::default(),
-        )
-    })?;
+        .map_err(error_response)?;
 
     let ai_repo = AiRepository::new(state.db().pool().clone());
 
