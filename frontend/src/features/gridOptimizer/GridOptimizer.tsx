@@ -1,7 +1,6 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
-import type { OptimizerSchedule } from '../../lib/api'
 import { useAppStore } from '../../store/appStore'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import { useBotDraftStore } from '../../store/botDraftStore'
@@ -15,13 +14,14 @@ import useGridOptimizerResultActions from './useGridOptimizerResultActions'
 import useGridOptimizerSchedules from './useGridOptimizerSchedules'
 import useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenus'
 import useGridOptimizerDraftActions from './useGridOptimizerDraftActions'
+import useGridOptimizerShellState, {
+  useGridOptimizerShellActions,
+} from './useGridOptimizerShellState'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
-import { buildActiveScheduleRunById } from './runHelpers'
 import {
   buildGridOptimizerScopeSummaryRows,
   formatOptimizerSpaceTopContributors,
 } from './gridOptimizerSummaryModel'
-import type { GridOptimizerContentView, GridOptimizerSidebarTab } from './gridOptimizerShellTypes'
 
 interface GridOptimizerProps {
   onClose?: () => void
@@ -68,9 +68,6 @@ export default function GridOptimizer({
     }),
     shallow
   )
-  const [deleteScheduleCandidate, setDeleteScheduleCandidate] = useState<OptimizerSchedule | null>(null)
-  const [sidebarTab, setSidebarTab] = useState<GridOptimizerSidebarTab>('runs')
-  const [contentView, setContentView] = useState<GridOptimizerContentView>('results')
 
   const selection = useGridOptimizerSelectionMenus({
     initialScriptId,
@@ -153,6 +150,9 @@ export default function GridOptimizer({
     setError: controller.setError,
     lastOptimizerUpdate,
   })
+  const shell = useGridOptimizerShellState({
+    runHistory: controller.runHistory,
+  })
   const {
     repeatingRunId,
     clearPendingRequestDraft,
@@ -165,8 +165,23 @@ export default function GridOptimizer({
     selection,
     controller,
     presets,
-    setContentView,
-    setSidebarTab,
+    setContentView: shell.setContentView,
+    setSidebarTab: shell.setSidebarTab,
+  })
+  const {
+    closeRunModal,
+    handleRunFromBuilder,
+    handleSaveScheduleAndClose,
+    handleSelectRunFromHistory,
+  } = useGridOptimizerShellActions({
+    clearPendingRequestDraft,
+    controller,
+    embedded,
+    onClose: onCloseProp,
+    schedules,
+    selection,
+    setContentView: shell.setContentView,
+    setSidebarTab: shell.setSidebarTab,
   })
 
   useEffect(() => {
@@ -230,50 +245,10 @@ export default function GridOptimizer({
     onCreateBot,
   })
 
-  const activeScheduleRunById = useMemo(
-    () => buildActiveScheduleRunById(controller.runHistory),
-    [controller.runHistory],
-  )
-  const closeRunModal = useCallback(() => {
-    clearPendingRequestDraft()
-    if (embedded) {
-      selection.setIsRunModalOpen(false)
-      setContentView('results')
-      return
-    }
-    onCloseProp?.()
-  }, [clearPendingRequestDraft, embedded, onCloseProp, selection])
-
-  const handleSaveScheduleAndClose = useCallback(async () => {
-    const saved = await schedules.handleSaveSchedule()
-    if (!saved) return
-    if (embedded) {
-      setSidebarTab('schedules')
-      setContentView('results')
-    }
-    closeRunModal()
-  }, [closeRunModal, embedded, schedules])
-
-  const handleRunFromBuilder = useCallback(async () => {
-    const success = await controller.handleRun()
-    if (success) {
-      setSidebarTab('runs')
-      setContentView('results')
-    }
-  }, [controller, setSidebarTab])
-
-  const handleSelectRunFromHistory = useCallback(
-    async (runId: string) => {
-      setContentView('results')
-      await controller.handleSelectRun(runId)
-    },
-    [controller]
-  )
-
   const runBuilderNode = (
     <GridOptimizerBuilderHost
       embedded={embedded}
-      contentView={contentView}
+      contentView={shell.contentView}
       scripts={scripts}
       selection={selection}
       controller={controller}
@@ -289,7 +264,7 @@ export default function GridOptimizer({
   )
 
   const builderNode =
-    embedded && contentView === 'builder'
+    embedded && shell.contentView === 'builder'
       ? resultsPortal
         ? createPortal(runBuilderNode, resultsPortal)
         : runBuilderNode
@@ -317,19 +292,19 @@ export default function GridOptimizer({
   const historyNode = (
     <GridOptimizerSidebarHost
       historyPortal={historyPortal}
-      activeTab={sidebarTab}
-      contentView={contentView}
-      activeScheduleRunById={activeScheduleRunById}
+      activeTab={shell.sidebarTab}
+      contentView={shell.contentView}
+      activeScheduleRunById={shell.activeScheduleRunById}
       controller={controller}
       schedules={schedules}
       repeatingRunId={repeatingRunId}
-      onChangeTab={setSidebarTab}
+      onChangeTab={shell.setSidebarTab}
       onOpenNewRun={handleOpenNewRun}
       onOpenNewSchedule={handleOpenNewSchedule}
       onSelectRun={handleSelectRunFromHistory}
       onRepeatRun={handleRepeatRun}
       onEditSchedule={handleEditSchedule}
-      onDeleteSchedule={setDeleteScheduleCandidate}
+      onDeleteSchedule={shell.setDeleteScheduleCandidate}
     />
   )
 
@@ -337,8 +312,8 @@ export default function GridOptimizer({
     <GridOptimizerDeleteDialogs
       controller={controller}
       schedules={schedules}
-      deleteScheduleCandidate={deleteScheduleCandidate}
-      setDeleteScheduleCandidate={setDeleteScheduleCandidate}
+      deleteScheduleCandidate={shell.deleteScheduleCandidate}
+      setDeleteScheduleCandidate={shell.setDeleteScheduleCandidate}
     />
   )
 
@@ -355,7 +330,7 @@ export default function GridOptimizer({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      {contentView === 'builder' ? builderNode : resultsNode}
+      {shell.contentView === 'builder' ? builderNode : resultsNode}
       {historyNode}
       {deleteDialogs}
     </div>
