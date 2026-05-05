@@ -10,12 +10,3 @@ pub(super) fn parse_uuid(s: &str) -> Result<Uuid, (StatusCode, Json<ErrorRespons
         )
     })
 }
-
-pub(super) fn not_found(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    error_response_with_code(
-        StatusCode::NOT_FOUND,
-        ErrorCode::ApiInvalidRequest,
-        msg.to_string(),
-        ErrorMetadata::default(),
-    )
-}

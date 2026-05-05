@@ -1,54 +1,14 @@
 use super::*;
-
-#[derive(Debug, Serialize)]
-pub struct ConversationResponse {
-    pub id: String,
-    pub title: String,
-    pub created_at: i64,
-    pub updated_at: i64,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ConversationsListResponse {
-    pub conversations: Vec<ConversationResponse>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CreateConversationRequest {
-    #[serde(default = "default_title")]
-    pub title: String,
-}
-
-fn default_title() -> String {
-    "New conversation".to_string()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpdateConversationRequest {
-    pub title: String,
-}
+use crate::services::ai as ai_service;
 
 pub async fn list_conversations(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<ConversationsListResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let repo = AiRepository::new(state.db().pool().clone());
-    let rows = repo
-        .list_conversations(auth.id)
+    ai_service::list_conversations(&state, auth.id)
         .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    Ok(Json(ConversationsListResponse {
-        conversations: rows
-            .into_iter()
-            .map(|r| ConversationResponse {
-                id: r.id.to_string(),
-                title: r.title,
-                created_at: r.created_at.timestamp_millis(),
-                updated_at: r.updated_at.timestamp_millis(),
-            })
-            .collect(),
-    }))
+        .map(Json)
+        .map_err(error_response)
 }
 
 pub async fn create_conversation(
@@ -56,18 +16,10 @@ pub async fn create_conversation(
     auth: AuthUser,
     Json(req): Json<CreateConversationRequest>,
 ) -> Result<Json<ConversationResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let repo = AiRepository::new(state.db().pool().clone());
-    let row = repo
-        .create_conversation(auth.id, &req.title)
+    ai_service::create_conversation(&state, auth.id, req)
         .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
-
-    Ok(Json(ConversationResponse {
-        id: row.id.to_string(),
-        title: row.title,
-        created_at: row.created_at.timestamp_millis(),
-        updated_at: row.updated_at.timestamp_millis(),
-    }))
+        .map(Json)
+        .map_err(error_response)
 }
 
 pub async fn update_conversation(
@@ -77,19 +29,10 @@ pub async fn update_conversation(
     Json(req): Json<UpdateConversationRequest>,
 ) -> Result<Json<ConversationResponse>, (StatusCode, Json<ErrorResponse>)> {
     let conv_id = parse_uuid(&id)?;
-    let repo = AiRepository::new(state.db().pool().clone());
-    let row = repo
-        .update_conversation_title(auth.id, conv_id, &req.title)
+    ai_service::update_conversation(&state, auth.id, conv_id, req)
         .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
-        .ok_or_else(|| not_found("Conversation not found"))?;
-
-    Ok(Json(ConversationResponse {
-        id: row.id.to_string(),
-        title: row.title,
-        created_at: row.created_at.timestamp_millis(),
-        updated_at: row.updated_at.timestamp_millis(),
-    }))
+        .map(Json)
+        .map_err(error_response)
 }
 
 pub async fn delete_conversation(
@@ -98,9 +41,8 @@ pub async fn delete_conversation(
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
     let conv_id = parse_uuid(&id)?;
-    let repo = AiRepository::new(state.db().pool().clone());
-    repo.delete_conversation(auth.id, conv_id)
+    ai_service::delete_conversation(&state, auth.id, conv_id)
         .await
-        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        .map_err(error_response)?;
     Ok(StatusCode::NO_CONTENT)
 }
