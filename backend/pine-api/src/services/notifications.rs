@@ -5,8 +5,9 @@ use uuid::Uuid;
 use crate::error::ApiError;
 use crate::notification_types::{
     merge_notification_preferences, parse_notification_preferences, NotificationPreferences,
-    NotificationSettingsResponse,
+    NotificationSettingsResponse, UserNotification,
 };
+use crate::repositories::notification_repo::{NotificationRecord, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 
@@ -51,6 +52,69 @@ pub struct UpdateNotificationSettingsRequest {
 #[derive(Debug, Serialize)]
 pub struct TelegramTestResponse {
     pub delivered: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NotificationsResponse {
+    pub notifications: Vec<UserNotification>,
+    pub unread_count: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NotificationMutationResponse {
+    pub unread_count: i64,
+}
+
+pub async fn list(
+    state: &AppState,
+    user_id: Uuid,
+    limit: Option<i64>,
+) -> Result<NotificationsResponse, ApiError> {
+    let repo = notification_repo(state);
+    let limit = limit.unwrap_or(50).clamp(1, 200);
+    let notifications = repo
+        .list_for_user(user_id, limit)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let unread_count = unread_count(&repo, user_id).await?;
+
+    Ok(NotificationsResponse {
+        notifications: notifications
+            .into_iter()
+            .map(notification_from_record)
+            .collect(),
+        unread_count,
+    })
+}
+
+pub async fn mark_read(
+    state: &AppState,
+    user_id: Uuid,
+    notification_id: Uuid,
+) -> Result<NotificationMutationResponse, ApiError> {
+    let repo = notification_repo(state);
+    let updated = repo
+        .mark_read(user_id, notification_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if !updated {
+        return Err(ApiError::not_found("Notification not found"));
+    }
+
+    Ok(NotificationMutationResponse {
+        unread_count: unread_count(&repo, user_id).await?,
+    })
+}
+
+pub async fn mark_all_read(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<NotificationMutationResponse, ApiError> {
+    notification_repo(state)
+        .mark_all_read(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(NotificationMutationResponse { unread_count: 0 })
 }
 
 pub async fn get_settings(
@@ -129,6 +193,31 @@ fn settings_response(
             .notification_service()
             .telegram_source_for_settings(settings),
     )
+}
+
+fn notification_repo(state: &AppState) -> NotificationRepository {
+    NotificationRepository::new(state.db().pool().clone())
+}
+
+async fn unread_count(repo: &NotificationRepository, user_id: Uuid) -> Result<i64, ApiError> {
+    repo.count_unread(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))
+}
+
+fn notification_from_record(record: NotificationRecord) -> UserNotification {
+    UserNotification {
+        id: record.id.to_string(),
+        category: record.category,
+        severity: record.severity,
+        title: record.title,
+        message: record.message,
+        source_kind: record.source_kind,
+        source_id: record.source_id,
+        payload: record.payload,
+        read_at: record.read_at.map(|value| value.timestamp_millis()),
+        created_at: record.created_at.timestamp_millis(),
+    }
 }
 
 fn apply_channel_updates(

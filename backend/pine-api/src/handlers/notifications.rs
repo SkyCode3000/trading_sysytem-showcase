@@ -3,23 +3,22 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::notification_types::{NotificationSettingsResponse, UserNotification};
-use crate::repositories::notification_repo::NotificationRepository;
-pub use crate::services::notifications::{TelegramTestResponse, UpdateNotificationSettingsRequest};
+use crate::handlers::common::{error_response, ErrorResponse};
+use crate::notification_types::NotificationSettingsResponse;
+pub use crate::services::notifications::{
+    NotificationMutationResponse, NotificationsResponse, TelegramTestResponse,
+    UpdateNotificationSettingsRequest,
+};
 use crate::state::AppState;
-use pine_ir::{ErrorCode, ErrorMetadata};
 
-mod helpers;
 mod list;
 mod mutations;
 mod requests;
-mod responses;
 mod settings;
 mod telegram;
 
