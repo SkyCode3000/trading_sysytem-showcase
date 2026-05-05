@@ -1,26 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
-  GridOptimizeRequest,
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   OptimizerRelativeRangeUnit,
   OptimizerSchedule,
-  OptimizerScheduleCadence,
-  ParamRangeOverride,
 } from '../../lib/api'
 import { api } from '../../lib/api'
 import { loadScript } from '../../lib/scriptCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
-
-const parseTimeOfDay = (value: string) => {
-  const [hourRaw = '0', minuteRaw = '0'] = value.split(':')
-  const hour = Number.parseInt(hourRaw, 10)
-  const minute = Number.parseInt(minuteRaw, 10)
-  return {
-    hour: Number.isFinite(hour) ? Math.min(23, Math.max(0, hour)) : 0,
-    minute: Number.isFinite(minute) ? Math.min(59, Math.max(0, minute)) : 0,
-  }
-}
+import {
+  buildOptimizerScheduleCadence,
+  buildOptimizerScheduleRequest,
+  validateOptimizerScheduleDraft,
+} from './gridOptimizerScheduleModel'
+import type {
+  OptimizerPreparedOverrides,
+  ScheduleCadenceKind,
+} from './types'
 
 export default function useGridOptimizerSchedules({
   selectedScript,
@@ -52,15 +48,11 @@ export default function useGridOptimizerSchedules({
   adaptiveQuality: OptimizerAdaptiveQualityPolicy
   topK: number
   sortBy: string
-  preparedOptimizerOverrides: {
-    overrides: Record<string, ParamRangeOverride>
-    enabled: Array<{ id: string; label: string; count: number }>
-    invalidReasons: string[]
-  }
+  preparedOptimizerOverrides: OptimizerPreparedOverrides
   scheduleName: string
   scheduleEnabled: boolean
   scheduleTimezone: string
-  scheduleCadenceKind: 'interval' | 'daily' | 'weekly'
+  scheduleCadenceKind: ScheduleCadenceKind
   scheduleIntervalMinutes: number
   scheduleTimeOfDay: string
   scheduleWeekdays: number[]
@@ -119,65 +111,48 @@ export default function useGridOptimizerSchedules({
     void loadSchedules()
   }, [lastOptimizerUpdate, loadSchedules])
 
-  const buildCadence = useCallback((): OptimizerScheduleCadence => {
-    if (scheduleCadenceKind === 'interval') {
-      return { type: 'interval', every_minutes: Math.max(5, Math.trunc(scheduleIntervalMinutes)) }
-    }
-    const { hour, minute } = parseTimeOfDay(scheduleTimeOfDay)
-    if (scheduleCadenceKind === 'daily') {
-      return { type: 'daily', hour, minute }
-    }
-    return {
-      type: 'weekly',
-      hour,
-      minute,
-      weekdays: scheduleWeekdays.length > 0 ? scheduleWeekdays : [1, 2, 3, 4, 5],
-    }
-  }, [scheduleCadenceKind, scheduleIntervalMinutes, scheduleTimeOfDay, scheduleWeekdays])
+  const buildCadence = useCallback(
+    () =>
+      buildOptimizerScheduleCadence({
+        scheduleCadenceKind,
+        scheduleIntervalMinutes,
+        scheduleTimeOfDay,
+        scheduleWeekdays,
+      }),
+    [scheduleCadenceKind, scheduleIntervalMinutes, scheduleTimeOfDay, scheduleWeekdays],
+  )
 
-  const buildRequest = useCallback(async (): Promise<GridOptimizeRequest | null> => {
-    if (!selectedScript) {
-      setScheduleError('Select a saved script before saving a scan plan')
+  const buildRequest = useCallback(async () => {
+    const validationError = validateOptimizerScheduleDraft({
+      preparedOptimizerOverrides,
+      selectedScript,
+      selectedSymbols,
+      selectedTimeframes,
+    })
+    if (validationError) {
+      setScheduleError(validationError)
       return null
     }
-    if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
-      setScheduleError('Select at least one symbol and timeframe')
-      return null
-    }
-    if (preparedOptimizerOverrides.invalidReasons.length > 0) {
-      setScheduleError(preparedOptimizerOverrides.invalidReasons.join(' '))
-      return null
-    }
-    if (preparedOptimizerOverrides.enabled.length === 0) {
-      setScheduleError('Enable at least one parameter to scan')
-      return null
-    }
+    if (!selectedScript) return null
 
-    const lookbackAmount = Math.max(1, Math.trunc(scheduleLookbackAmount))
     const script = await loadScript(selectedScript.id)
-
-    const request: GridOptimizeRequest = {
-      script_id: selectedScript.id,
+    return buildOptimizerScheduleRequest({
+      adaptiveQuality,
       code: script.code,
-      symbols: selectedSymbols,
-      timeframes: selectedTimeframes,
-      range: undefined,
-      lookback: { amount: lookbackAmount, unit: scheduleLookbackUnit },
-      param_overrides: preparedOptimizerOverrides.overrides,
-      execution_mode: execMode,
-      top_k: topK,
-      sort_by: sortBy,
-    }
-    if (execMode === 'cpu_adaptive' && adaptiveQuality !== 'off') {
-      request.adaptive_quality = adaptiveQuality
-    }
-    return request
+      execMode,
+      preparedOptimizerOverrides,
+      scheduleLookbackAmount,
+      scheduleLookbackUnit,
+      selectedScript,
+      selectedSymbols,
+      selectedTimeframes,
+      sortBy,
+      topK,
+    })
   }, [
     adaptiveQuality,
     execMode,
-    preparedOptimizerOverrides.enabled.length,
-    preparedOptimizerOverrides.invalidReasons,
-    preparedOptimizerOverrides.overrides,
+    preparedOptimizerOverrides,
     scheduleLookbackAmount,
     scheduleLookbackUnit,
     selectedScript,
