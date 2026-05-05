@@ -8,6 +8,7 @@ use crate::services::ai_context_budget::{
     budgeted_max_tokens, compact_tools_for_context, enforce_message_budget,
 };
 
+const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_CHAT_COMPLETIONS_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_REFERER: &str = "https://pine-terminal.app";
 const OPENROUTER_TITLE: &str = "Pine Terminal";
@@ -24,6 +25,24 @@ pub(crate) struct OpenRouterChatCompletion {
     pub content: String,
     pub tool_calls: Option<serde_json::Value>,
     pub usage: Option<serde_json::Value>,
+}
+
+pub(crate) async fn list_models(token: Option<&str>) -> Result<serde_json::Value, ApiError> {
+    let http = Client::new();
+    let mut request = http.get(OPENROUTER_MODELS_URL);
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|error| ApiError::internal(format!("OpenRouter request failed: {error}")))?;
+
+    response
+        .json()
+        .await
+        .map_err(|error| ApiError::internal(format!("Failed to parse models: {error}")))
 }
 
 pub(crate) async fn complete_chat(

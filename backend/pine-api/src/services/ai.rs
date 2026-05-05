@@ -1,5 +1,4 @@
 use axum::http::StatusCode;
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -13,8 +12,6 @@ use crate::state::AppState;
 mod openrouter;
 
 pub(crate) use openrouter::{complete_chat, OpenRouterChatCompletionRequest};
-
-const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AiSettings {
@@ -278,22 +275,7 @@ pub async fn update_settings(
 
 pub async fn list_models(state: &AppState, user_id: Uuid) -> Result<serde_json::Value, ApiError> {
     let token = load_ai_settings(state, user_id).await?.openrouter_token;
-
-    let http = Client::new();
-    let mut request = http.get(OPENROUTER_MODELS_URL);
-    if let Some(token) = token {
-        request = request.bearer_auth(token);
-    }
-
-    let response = request
-        .send()
-        .await
-        .map_err(|error| ApiError::internal(format!("OpenRouter request failed: {error}")))?;
-
-    response
-        .json()
-        .await
-        .map_err(|error| ApiError::internal(format!("Failed to parse models: {error}")))
+    openrouter::list_models(token.as_deref()).await
 }
 
 pub async fn require_openrouter_token(state: &AppState, user_id: Uuid) -> Result<String, ApiError> {
