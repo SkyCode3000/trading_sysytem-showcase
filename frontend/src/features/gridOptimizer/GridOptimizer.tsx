@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useAppStore } from '../../store/appStore'
 import { useAppEventsStore } from '../../store/appEventsStore'
@@ -18,10 +18,7 @@ import useGridOptimizerShellState, {
   useGridOptimizerShellActions,
 } from './useGridOptimizerShellState'
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
-import {
-  buildGridOptimizerScopeSummaryRows,
-  formatOptimizerSpaceTopContributors,
-} from './gridOptimizerSummaryModel'
+import useGridOptimizerBuilderSummary from './useGridOptimizerBuilderSummary'
 
 interface GridOptimizerProps {
   onClose?: () => void
@@ -192,44 +189,14 @@ export default function GridOptimizer({
     }
   }, [execMode, execModeTouched, setExecModeAuto])
 
-  const scopeSummaryRows = useMemo(
-    () =>
-      buildGridOptimizerScopeSummaryRows({
-        selectedScriptName: selection.selectedScript?.name,
-        selectedSymbolsCount: selection.selectedSymbols.length,
-        selectedTimeframesCount: selection.selectedTimeframes.length,
-        activeOverrideCount: controller.preparedOptimizerOverrides.enabled.length,
-        estimatedPresetCount: controller.estimatedPresetCount,
-        estimatedTotalJobs: controller.estimatedTotalJobs,
-        optimizerMode: selection.optimizerMode,
-        rangeFrom: selection.rangeFrom,
-        rangeTo: selection.rangeTo,
-        scheduleLookbackAmount: selection.scheduleLookbackAmount,
-        scheduleLookbackUnit: selection.scheduleLookbackUnit,
-      }),
-    [
-      controller.estimatedPresetCount,
-      controller.estimatedTotalJobs,
-      controller.preparedOptimizerOverrides.enabled.length,
-      selection.optimizerMode,
-      selection.rangeFrom,
-      selection.rangeTo,
-      selection.scheduleLookbackAmount,
-      selection.scheduleLookbackUnit,
-      selection.selectedScript,
-      selection.selectedSymbols.length,
-      selection.selectedTimeframes.length,
-    ]
-  )
-
-  const optimizerSpaceTopContributors = useMemo(
-    () => formatOptimizerSpaceTopContributors(controller.optimizerSpaceEstimate.topDimensions),
-    [controller.optimizerSpaceEstimate.topDimensions]
-  )
-
-  const isRunBlockedByPreflight =
-    controller.preparedOptimizerOverrides.invalidReasons.length > 0 ||
-    controller.optimizerSpaceEstimate.exceedsBackendLimit
+  const {
+    isRunBlockedByPreflight,
+    optimizerSpaceTopContributors,
+    scopeSummaryRows,
+  } = useGridOptimizerBuilderSummary({
+    controller,
+    selection,
+  })
 
   const { handleOpenResultInStudio, handleCreateBotFromResult } = useGridOptimizerResultActions({
     selectedScript: selection.selectedScript,
