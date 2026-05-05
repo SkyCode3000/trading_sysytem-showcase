@@ -1,0 +1,155 @@
+import { useEffect, useState } from 'react'
+import { api } from '../../lib/api'
+import { upsertCachedScript } from '../../lib/scriptCatalog'
+import { readRecentScriptIds, rememberRecentScript } from './scriptSearchStorage'
+import type {
+  ScriptCatalogScope,
+  ScriptKindFilter,
+  ScriptOption,
+  ScriptSelectableKind,
+} from './scriptSearchModel'
+import useScriptCompileDiagnostics from './useScriptCompileDiagnostics'
+import useScriptSearchCatalog from './useScriptSearchCatalog'
+import useScriptSearchViewport from './useScriptSearchViewport'
+
+type UseScriptSearchControllerParams = {
+  open: boolean
+  scripts: ScriptOption[]
+  activeScriptId: string | null
+  onSelect: (scriptId: string, script?: ScriptOption) => void
+  onClose: () => void
+  onOpenLibrary?: () => void
+  allowedKinds?: readonly ScriptSelectableKind[]
+  defaultKindFilter: ScriptKindFilter
+}
+
+export default function useScriptSearchController({
+  open,
+  scripts,
+  activeScriptId,
+  onSelect,
+  onClose,
+  onOpenLibrary,
+  allowedKinds,
+  defaultKindFilter,
+}: UseScriptSearchControllerParams) {
+  const catalog = useScriptSearchCatalog({
+    open,
+    scripts,
+    activeScriptId,
+    allowedKinds,
+    defaultKindFilter,
+  })
+  const viewport = useScriptSearchViewport({
+    open,
+    catalogScope: catalog.catalogScope,
+    kindFilter: catalog.kindFilter,
+    normalizedQuery: catalog.normalizedQuery,
+    selectedLibraryFamilyKey: catalog.selectedLibraryFamilyKey,
+    viewMode: catalog.viewMode,
+    visibleScripts: catalog.visibleScripts,
+  })
+  const diagnostics = useScriptCompileDiagnostics({
+    open,
+    diagnosticScripts: viewport.diagnosticScripts,
+    visibleScripts: catalog.visibleScripts,
+  })
+  const [importingScriptId, setImportingScriptId] = useState<string | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) setImportError(null)
+  }, [open])
+
+  const handleSelect = async (script: ScriptOption) => {
+    if (catalog.catalogScope === 'library') {
+      setImportingScriptId(script.id)
+      setImportError(null)
+      try {
+        const imported = await api.importLibraryScript(script.id)
+        upsertCachedScript(imported)
+        rememberRecentScript(imported.id)
+        catalog.setRecentScriptIds(readRecentScriptIds())
+        onSelect(imported.id, imported)
+        onClose()
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : 'Failed to import script')
+      } finally {
+        setImportingScriptId(null)
+      }
+      return
+    }
+
+    const scriptId = script.id
+    rememberRecentScript(scriptId)
+    catalog.setRecentScriptIds(readRecentScriptIds())
+    onSelect(scriptId, script)
+    onClose()
+  }
+
+  const handleCatalogScopeChange = (nextScope: ScriptCatalogScope) => {
+    catalog.handleCatalogScopeChange(nextScope)
+    setImportError(null)
+  }
+
+  const handleOpenLibrary = () => {
+    onOpenLibrary?.()
+    onClose()
+  }
+
+  const openLibraryHandler = onOpenLibrary ? handleOpenLibrary : undefined
+
+  return {
+    headerProps: {
+      catalogCount: catalog.catalogCount,
+      catalogScope: catalog.catalogScope,
+      onOpenLibrary: openLibraryHandler,
+      onViewModeChange: catalog.updateViewMode,
+      viewMode: catalog.viewMode,
+    },
+    filterProps: {
+      activeScriptId,
+      catalogCount: catalog.catalogCount,
+      catalogScope: catalog.catalogScope,
+      inputRef: viewport.inputRef,
+      kindCounts: catalog.kindCounts,
+      kindFilter: catalog.kindFilter,
+      kindFilterOptions: catalog.kindFilterOptions,
+      libraryGroups: catalog.libraryGroups,
+      libraryGroupsError: catalog.libraryGroupsError,
+      libraryGroupsLoading: catalog.libraryGroupsLoading,
+      normalizedAllowedKindCount: catalog.normalizedAllowedKindCount,
+      normalizedQuery: catalog.normalizedQuery,
+      onCatalogScopeChange: handleCatalogScopeChange,
+      onKindFilterChange: catalog.setKindFilter,
+      onLibraryFamilySelect: catalog.setSelectedLibraryFamilyKey,
+      onQueryChange: catalog.setQuery,
+      onRecentSelect: (script: ScriptOption) => void handleSelect(script),
+      query: catalog.query,
+      recentScripts: catalog.recentScripts,
+      selectedLibraryFamilyKey: catalog.selectedLibraryFamilyKey,
+    },
+    resultsProps: {
+      activeScriptId,
+      catalogScope: catalog.catalogScope,
+      compileStatusById: diagnostics.compileStatusById,
+      compileStatusError: diagnostics.compileStatusError,
+      compileStatusLoading: diagnostics.compileStatusLoading,
+      importingScriptId,
+      importError,
+      isLoadingScripts: catalog.isLoadingScripts,
+      libraryGroupByScriptId: catalog.libraryGroupByScriptId,
+      listRef: viewport.listRef,
+      onOpenLibrary: openLibraryHandler,
+      onScrollTopChange: viewport.setScrollTop,
+      onSelect: (selectedScript: ScriptOption) => void handleSelect(selectedScript),
+      recentRank: catalog.recentRank,
+      resultLabel: catalog.resultLabel,
+      rowHeight: viewport.rowHeight,
+      scriptLoadError: catalog.scriptLoadError,
+      visibleScripts: catalog.visibleScripts,
+      virtualWindow: viewport.virtualWindow,
+      viewMode: catalog.viewMode,
+    },
+  }
+}
