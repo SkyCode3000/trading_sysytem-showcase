@@ -1,13 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import type {
-  GridOptimizeRequest,
-  GridResult,
-  InputSchemaItem,
-  OptimizerAdaptiveDiagnostics,
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
-  OptimizerRunDetailResponse,
   OptimizerRunSummary,
   ScriptCompileStatus,
 } from '../../lib/api'
@@ -17,14 +12,11 @@ import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
 import {
   dedupeRunHistory,
-  isActiveOptimizerStatus,
   normalizeRunSummaryForDisplay,
-  upsertRunHistoryDetail,
 } from './runStatus'
 import {
   BASE_EXEC_MODES,
   buildOptimizerSpaceEstimate,
-  toLocalDateInput,
 } from './utils'
 import {
   buildGridOptimizerRunRequest,
@@ -34,6 +26,7 @@ import {
 } from './gridOptimizerControllerModel'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
+import useGridOptimizerRunDetailState from './useGridOptimizerRunDetailState'
 import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
 
 export default function useGridOptimizerController({
@@ -75,21 +68,9 @@ export default function useGridOptimizerController({
   isScriptCompileLoading: boolean
   scriptCompileError: string | null
 }) {
-  const [results, setResults] = useState<GridResult[]>([])
-  const [totalConfigs, setTotalConfigs] = useState(0)
-  const [evaluatedConfigs, setEvaluatedConfigs] = useState<number | null>(null)
-  const [searchExhaustive, setSearchExhaustive] = useState<boolean | null>(null)
-  const [adaptiveDiagnostics, setAdaptiveDiagnostics] = useState<OptimizerAdaptiveDiagnostics | null>(null)
-  const [executionTime, setExecutionTime] = useState(0)
-  const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [activeRunId, setActiveRunId] = useState<string | null>(null)
-  const [runStatus, setRunStatus] = useState<string | null>(null)
-  const [runError, setRunError] = useState<string | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
   const [isDeletingRun, setIsDeletingRun] = useState(false)
-  const [activeRunRequest, setActiveRunRequest] = useState<GridOptimizeRequest | null>(null)
-  const [activeRunInputSchema, setActiveRunInputSchema] = useState<InputSchemaItem[]>([])
 
   const {
     inputSchema,
@@ -114,10 +95,48 @@ export default function useGridOptimizerController({
     lastOptimizerUpdate,
     setError,
   })
+  const {
+    activeRunId,
+    activeRunInputSchema,
+    activeRunRequest,
+    adaptiveDiagnostics,
+    applyRunUpdate,
+    clearActiveRunDetail,
+    evaluatedConfigs,
+    executionTime,
+    isRunning,
+    loadRunDetail,
+    prepareNewRunState,
+    prepareRunLaunch,
+    results,
+    runError,
+    runStatus,
+    searchExhaustive,
+    setActiveRunId,
+    setActiveRunInputSchema,
+    setActiveRunRequest,
+    setIsRunning,
+    setRunStatus,
+    totalConfigs,
+  } = useGridOptimizerRunDetailState({
+    setError,
+    setRangeFrom,
+    setRangeTo,
+    setRunHistory,
+  })
   const optimizerSpaceEstimate = useMemo(() => {
     if (!selectedScript) return buildOptimizerSpaceEstimate([], 0, 0)
-    return buildOptimizerSpaceEstimate(preparedOptimizerOverrides.enabled, selectedSymbols.length, selectedTimeframes.length)
-  }, [preparedOptimizerOverrides.enabled, selectedScript, selectedSymbols.length, selectedTimeframes.length])
+    return buildOptimizerSpaceEstimate(
+      preparedOptimizerOverrides.enabled,
+      selectedSymbols.length,
+      selectedTimeframes.length,
+    )
+  }, [
+    preparedOptimizerOverrides.enabled,
+    selectedScript,
+    selectedSymbols.length,
+    selectedTimeframes.length,
+  ])
   const gpuModeStatus = useMemo<GpuModeStatus>(
     () =>
       resolveControllerGpuModeStatus({
@@ -153,58 +172,22 @@ export default function useGridOptimizerController({
     statusClock,
   })
 
-  const applyRunDetail = useCallback((detail: OptimizerRunDetailResponse) => {
-    const result = detail.result
-    setResults(result?.results ?? detail.partial_results ?? [])
-    setTotalConfigs(result?.total_configs ?? detail.total_configs ?? 0)
-    setEvaluatedConfigs(result?.evaluated_configs ?? null)
-    setSearchExhaustive(result?.search_exhaustive ?? null)
-    setAdaptiveDiagnostics(result?.adaptive_diagnostics ?? null)
-    setExecutionTime(result?.execution_time_ms ?? detail.execution_time_ms ?? 0)
-    setActiveRunRequest(detail.request ?? null)
-    setActiveRunInputSchema(result?.input_schema ?? [])
-    setRunStatus(detail.status)
-    setRunError(detail.error ?? null)
-    setIsRunning(detail.status === 'running' || detail.status === 'queued' || detail.status === 'canceling')
-    if (detail.request?.range?.from && detail.request?.range?.to) {
-      setRangeFrom(toLocalDateInput(detail.request.range.from))
-      setRangeTo(toLocalDateInput(detail.request.range.to))
-    }
-    setRunHistory((prev) => upsertRunHistoryDetail(prev, detail))
-  }, [setRangeFrom, setRangeTo, setRunHistory])
-
-  const loadRunDetail = useCallback(async (runId: string) => {
-    try {
-      const detail = await api.optimizerGet(runId)
-      applyRunDetail(detail)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load scan run')
-    }
-  }, [applyRunDetail])
-
   useEffect(() => {
     if (!activeRunUpdate) return
-    setRunStatus(activeRunUpdate.status)
-    setRunError(activeRunUpdate.error ?? null)
-    const status = activeRunUpdate.status
-    setIsRunning(isActiveOptimizerStatus(status))
-    if (activeRunUpdate.total_configs !== undefined) setTotalConfigs(activeRunUpdate.total_configs ?? 0)
-    if (activeRunUpdate.execution_time_ms !== undefined) setExecutionTime(activeRunUpdate.execution_time_ms ?? 0)
-    if (activeRunUpdate.partial_results && activeRunUpdate.partial_results.length > 0) setResults(activeRunUpdate.partial_results as GridResult[])
-    if (status === 'failed' || status === 'canceled' || status === 'completed') {
-      setIsRunning(false)
-    }
-  }, [activeRunUpdate])
+    applyRunUpdate(activeRunUpdate)
+  }, [activeRunUpdate, applyRunUpdate])
 
   useEffect(() => {
-    if (execMode !== 'cpu' && execMode !== 'cpu_adaptive' && gpuModeStatus.disabled) setExecMode('cpu')
+    if (execMode !== 'cpu' && execMode !== 'cpu_adaptive' && gpuModeStatus.disabled) {
+      setExecMode('cpu')
+    }
   }, [execMode, gpuModeStatus.disabled, setExecMode])
   useEffect(() => {
     if (activeRunId || runHistory.length === 0) return
     const latestRun = runHistory[0]
     setActiveRunId(latestRun.id)
     void loadRunDetail(latestRun.id)
-  }, [activeRunId, loadRunDetail, runHistory])
+  }, [activeRunId, loadRunDetail, runHistory, setActiveRunId])
 
   const handleRun = useCallback(async () => {
     const validationError = validateGridOptimizerRunStart({
@@ -220,13 +203,8 @@ export default function useGridOptimizerController({
     }
     if (!selectedScript) return false
     const runScript = selectedScript
-    setIsRunning(true)
     setError(null)
-    setResults([])
-    setEvaluatedConfigs(null)
-    setSearchExhaustive(null)
-    setAdaptiveDiagnostics(null)
-    setRunError(null)
+    prepareRunLaunch()
     try {
       const script = await loadScript(runScript.id)
       const runRequest = buildGridOptimizerRunRequest({
@@ -266,7 +244,29 @@ export default function useGridOptimizerController({
       setIsRunning(false)
       return false
     }
-  }, [adaptiveQuality, execMode, execModes, inputSchema, optimizerSpaceEstimate, preparedOptimizerOverrides, rangeFrom, rangeTo, selectedScript, selectedSymbols, selectedTimeframes, setIsRunModalOpen, setRunHistory, sortBy, topK])
+  }, [
+    adaptiveQuality,
+    execMode,
+    execModes,
+    inputSchema,
+    optimizerSpaceEstimate,
+    preparedOptimizerOverrides,
+    prepareRunLaunch,
+    rangeFrom,
+    rangeTo,
+    selectedScript,
+    selectedSymbols,
+    selectedTimeframes,
+    setActiveRunId,
+    setActiveRunInputSchema,
+    setActiveRunRequest,
+    setIsRunModalOpen,
+    setIsRunning,
+    setRunHistory,
+    setRunStatus,
+    sortBy,
+    topK,
+  ])
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return
@@ -301,7 +301,7 @@ export default function useGridOptimizerController({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel scan run')
     }
-  }, [activeRunId, setRunHistory])
+  }, [activeRunId, setRunHistory, setRunStatus])
 
   const handleDeleteRun = useCallback(async () => {
     if (!deleteCandidate) return
@@ -310,17 +310,7 @@ export default function useGridOptimizerController({
       await api.optimizerDelete(deleteCandidate.id)
       setRunHistory((prev) => dedupeRunHistory(prev.filter((run) => run.id !== deleteCandidate.id)))
       if (activeRunId === deleteCandidate.id) {
-        setActiveRunId(null)
-        setActiveRunRequest(null)
-        setActiveRunInputSchema([])
-        setResults([])
-        setEvaluatedConfigs(null)
-        setSearchExhaustive(null)
-        setAdaptiveDiagnostics(null)
-        setRunStatus(null)
-        setRunError(null)
-        setTotalConfigs(0)
-        setExecutionTime(0)
+        clearActiveRunDetail()
       }
       setDeleteCandidate(null)
     } catch (err) {
@@ -328,19 +318,17 @@ export default function useGridOptimizerController({
     } finally {
       setIsDeletingRun(false)
     }
-  }, [activeRunId, deleteCandidate, setRunHistory])
+  }, [activeRunId, clearActiveRunDetail, deleteCandidate, setRunHistory])
 
   const handleSelectRun = useCallback(async (runId: string) => {
     setActiveRunId(runId)
     await loadRunDetail(runId)
-  }, [loadRunDetail])
+  }, [loadRunDetail, setActiveRunId])
 
   const prepareNewRun = useCallback(() => {
-    setRunStatus(null)
-    setRunError(null)
     setError(null)
-    setIsRunning(false)
-  }, [])
+    prepareNewRunState()
+  }, [prepareNewRunState])
 
   return {
     paramOverrides,
