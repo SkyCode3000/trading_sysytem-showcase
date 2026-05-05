@@ -7,7 +7,6 @@ import type {
   ScriptCompileStatus,
 } from '../../lib/api'
 import { api } from '../../lib/api'
-import { loadScript } from '../../lib/scriptCatalog'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
 import {
@@ -19,15 +18,13 @@ import {
   buildOptimizerSpaceEstimate,
 } from './utils'
 import {
-  buildGridOptimizerRunRequest,
-  buildOptimizerRunHistorySummary,
   resolveControllerGpuModeStatus,
-  validateGridOptimizerRunStart,
 } from './gridOptimizerControllerModel'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
 import useGridOptimizerRunDetailState from './useGridOptimizerRunDetailState'
 import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
+import useGridOptimizerRunLauncher from './useGridOptimizerRunLauncher'
 
 export default function useGridOptimizerController({
   selectedScript,
@@ -189,62 +186,7 @@ export default function useGridOptimizerController({
     void loadRunDetail(latestRun.id)
   }, [activeRunId, loadRunDetail, runHistory, setActiveRunId])
 
-  const handleRun = useCallback(async () => {
-    const validationError = validateGridOptimizerRunStart({
-      selectedScript,
-      selectedSymbols,
-      selectedTimeframes,
-      preparedOptimizerOverrides,
-      optimizerSpaceEstimate,
-    })
-    if (validationError) {
-      setError(validationError)
-      return false
-    }
-    if (!selectedScript) return false
-    const runScript = selectedScript
-    setError(null)
-    prepareRunLaunch()
-    try {
-      const script = await loadScript(runScript.id)
-      const runRequest = buildGridOptimizerRunRequest({
-        selectedScript: runScript,
-        code: script.code,
-        selectedSymbols,
-        selectedTimeframes,
-        rangeFrom,
-        rangeTo,
-        preparedOptimizerOverrides,
-        topK,
-        sortBy,
-        adaptiveQuality,
-        execMode,
-        execModes,
-      })
-      const response = await api.optimizerRun({ name: runScript.name, ...runRequest })
-      setActiveRunId(response.run_id)
-      setActiveRunRequest(runRequest)
-      setActiveRunInputSchema(inputSchema)
-      setRunStatus(response.status)
-      setRunHistory((prev) =>
-        dedupeRunHistory([
-          buildOptimizerRunHistorySummary({
-            response,
-            selectedScript: runScript,
-            request: runRequest,
-            enabledParamCount: preparedOptimizerOverrides.enabled.length,
-          }),
-          ...prev,
-        ])
-      )
-      setIsRunModalOpen(false)
-      return true
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Scan failed')
-      setIsRunning(false)
-      return false
-    }
-  }, [
+  const handleRun = useGridOptimizerRunLauncher({
     adaptiveQuality,
     execMode,
     execModes,
@@ -260,13 +202,14 @@ export default function useGridOptimizerController({
     setActiveRunId,
     setActiveRunInputSchema,
     setActiveRunRequest,
+    setError,
     setIsRunModalOpen,
     setIsRunning,
     setRunHistory,
     setRunStatus,
     sortBy,
     topK,
-  ])
+  })
 
   const handleCancel = useCallback(async (runId = activeRunId) => {
     if (!runId) return
