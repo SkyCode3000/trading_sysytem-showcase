@@ -7,6 +7,13 @@ function isValidModelId(modelId: string): boolean {
   return /^[\w.-]+\/[\w.\-:]+$/.test(modelId)
 }
 
+function modelTokenCost(model: OrModel): number {
+  const prompt = parseFloat(model.pricing?.prompt ?? '')
+  const completion = parseFloat(model.pricing?.completion ?? '')
+  return (Number.isFinite(prompt) ? prompt : Number.MAX_SAFE_INTEGER / 2) +
+    (Number.isFinite(completion) ? completion : Number.MAX_SAFE_INTEGER / 2)
+}
+
 export function useAiModelSettings(settingsRevision?: number) {
   const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_ID)
   const [modelMenuOpen, setModelMenuOpen] = useState(false)
@@ -21,9 +28,11 @@ export function useAiModelSettings(settingsRevision?: number) {
     setModelsLoading(true)
     try {
       const response = await api.listAiModels()
-      const sorted = (response.data ?? []).sort((a: OrModel, b: OrModel) =>
-        (a.name ?? a.id).localeCompare(b.name ?? b.id)
-      )
+      const sorted = (response.data ?? []).sort((a: OrModel, b: OrModel) => {
+        const costDelta = modelTokenCost(a) - modelTokenCost(b)
+        if (costDelta !== 0) return costDelta
+        return (a.name ?? a.id).localeCompare(b.name ?? b.id)
+      })
       setModels(sorted)
     } catch {
       // Model list is optional UI data; settings still work without it.

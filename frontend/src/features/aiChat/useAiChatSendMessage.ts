@@ -30,10 +30,12 @@ interface UseAiChatSendMessageArgs {
   result: BacktestResult | null
   scrollToBottom: (behavior?: ScrollBehavior) => void
   selectedModel: string
+  symbol: string
   setInput: Dispatch<SetStateAction<string>>
   setLoading: Dispatch<SetStateAction<boolean>>
   setMessages: Dispatch<SetStateAction<LocalMessage[]>>
   setWsRequestId: Dispatch<SetStateAction<string | null>>
+  timeframe: string
   updateConversationTitle: (id: string, title: string) => Promise<void>
   wsRequestIdRef: MutableRefObject<string | null>
 }
@@ -51,10 +53,12 @@ export function useAiChatSendMessage({
   result,
   scrollToBottom,
   selectedModel,
+  symbol,
   setInput,
   setLoading,
   setMessages,
   setWsRequestId,
+  timeframe,
   updateConversationTitle,
   wsRequestIdRef,
 }: UseAiChatSendMessageArgs) {
@@ -83,7 +87,12 @@ export function useAiChatSendMessage({
 
     await refreshAccessToken().catch(() => {})
 
-    const allMessages = buildInitialAiMessages(buildSystemPrompt(userText, code, result), messages, userText)
+    const allMessages = buildInitialAiMessages(buildSystemPrompt(userText), messages, userText, {
+      code,
+      result,
+      symbol,
+      timeframe,
+    })
     let currentReqId: string | null = null
     let placeholderId = createStreamingMessageId()
     let accContent = ''
@@ -294,10 +303,12 @@ export function useAiChatSendMessage({
     result,
     scrollToBottom,
     selectedModel,
+    symbol,
     setInput,
     setLoading,
     setMessages,
     setWsRequestId,
+    timeframe,
     updateConversationTitle,
     wsRequestIdRef,
   ])

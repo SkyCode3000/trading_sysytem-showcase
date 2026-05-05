@@ -134,10 +134,12 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     result,
     scrollToBottom,
     selectedModel,
+    symbol,
     setInput,
     setLoading,
     setMessages,
     setWsRequestId,
+    timeframe,
     updateConversationTitle,
     wsRequestIdRef,
   })

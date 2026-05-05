@@ -1,5 +1,22 @@
 use super::*;
 
+const MAX_TOOL_TEXT_CHARS: usize = 8_000;
+const MAX_FETCH_CONTENT_CHARS: usize = 12_000;
+const MAX_WEB_SEARCH_RESULTS: usize = 5;
+
+fn compact_tool_text(text: &str, max_chars: usize) -> String {
+    let total_chars = text.chars().count();
+    if total_chars <= max_chars {
+        return text.to_string();
+    }
+
+    let truncated: String = text.chars().take(max_chars).collect();
+    format!(
+        "{truncated}\n\n[trimmed {} chars to save AI tokens]",
+        total_chars - max_chars
+    )
+}
+
 pub(in crate::handlers::ws_gateway) async fn execute_tool(
     name: &str,
     args: &serde_json::Value,
@@ -24,6 +41,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
             if text.is_empty() {
                 text = "(no output)".into();
             }
+            text = compact_tool_text(&text, MAX_TOOL_TEXT_CHARS);
             let tables: Vec<serde_json::Value> = res
                 .tables
                 .iter()
@@ -37,6 +55,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                 .get("num_results")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(5) as usize;
+            let num = num.min(MAX_WEB_SEARCH_RESULTS);
             if query.is_empty() {
                 return ("Error: no query provided".into(), vec![], vec![]);
             }
@@ -55,7 +74,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                     .collect::<Vec<_>>()
                     .join("\n\n")
             };
-            (text, vec![], vec![])
+            (compact_tool_text(&text, MAX_TOOL_TEXT_CHARS), vec![], vec![])
         }
         "fetch_url" => {
             let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("");
@@ -66,11 +85,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
             let text = if let Some(e) = res.error {
                 format!("Fetch error: {e}")
             } else {
-                let content = if res.content.len() > 50000 {
-                    &res.content[..50000]
-                } else {
-                    &res.content
-                };
+                let content = compact_tool_text(&res.content, MAX_FETCH_CONTENT_CHARS);
                 format!(
                     "Status: {}\nContent-Type: {}\n\n{}",
                     res.status,
@@ -78,7 +93,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                     content
                 )
             };
-            (text, vec![], vec![])
+            (compact_tool_text(&text, MAX_TOOL_TEXT_CHARS), vec![], vec![])
         }
         _ => (format!("Unknown tool: {name}"), vec![], vec![]),
     }

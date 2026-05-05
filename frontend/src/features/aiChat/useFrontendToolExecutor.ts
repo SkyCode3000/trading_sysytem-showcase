@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useCallback } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
+import { buildSetCodeToolResult, buildTradesToolResult } from './aiContextPacking'
 import type { Plan, PlanStep } from './types'
 
 interface UseFrontendToolExecutorArgs {
@@ -30,7 +31,7 @@ export function useFrontendToolExecutor({
       case 'set_code': {
         const newCode = args.code as string
         if (newCode) setCode(newCode)
-        return JSON.stringify({ status: 'ok', code: newCode ?? '' })
+        return buildSetCodeToolResult(newCode ?? '')
       }
 
       case 'run_backtest': {
@@ -78,7 +79,7 @@ export function useFrontendToolExecutor({
       case 'get_trades': {
         const trades = useAppStore.getState().result?.trades
         if (!trades || trades.length === 0) return 'No trades available.'
-        return JSON.stringify(trades.slice(0, 20), null, 2)
+        return buildTradesToolResult(trades)
       }
 
       case 'create_plan': {

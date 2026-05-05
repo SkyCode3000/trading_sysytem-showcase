@@ -1,4 +1,5 @@
-import type { AiChatRequestMessage, SandboxTableData } from '../../lib/apiTypes'
+import type { SandboxTableData } from '../../lib/apiTypes'
+import { buildCompactAiMessages, type AiRuntimeContext } from './aiContextPacking'
 import type { LocalMessage, Plan, ToolCall } from './types'
 
 const FRONTEND_TOOL_NAMES = new Set([
@@ -32,25 +33,8 @@ export const buildInitialAiMessages = (
   systemContent: string,
   history: LocalMessage[],
   userText: string,
-): AiChatRequestMessage[] => {
-  const historyForApi: AiChatRequestMessage[] = history
-    .filter((message) => message.role !== 'system' && !message.isStreaming)
-    .map((message) => {
-      const apiMessage: AiChatRequestMessage = {
-        role: message.role,
-        content:
-          message.role === 'assistant' && !message.content && message.tool_calls?.length ? null : message.content,
-        tool_call_id: message.tool_call_id,
-        name: message.name,
-      }
-      if (message.tool_calls && message.tool_calls.length > 0) {
-        apiMessage.tool_calls = message.tool_calls
-      }
-      return apiMessage
-    })
-
-  return [{ role: 'system', content: systemContent }, ...historyForApi, { role: 'user', content: userText }]
-}
+  context?: AiRuntimeContext,
+) => buildCompactAiMessages(systemContent, history, userText, context)
 
 export const isFrontendToolCall = (toolCall: ToolCall) => FRONTEND_TOOL_NAMES.has(toolCall.function.name)
 
