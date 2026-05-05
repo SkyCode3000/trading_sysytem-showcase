@@ -8,15 +8,13 @@ use pine_ir::{ErrorCode, ErrorMetadata};
 use crate::error::ApiError;
 use crate::repositories::ai_repo::{AiRepository, ConversationRecord, MessageRecord};
 use crate::repositories::user_repo::UserRepository;
-use crate::services::ai_context_budget::{
-    budgeted_max_tokens, compact_tools_for_context, enforce_message_budget,
-};
 use crate::state::AppState;
 
+mod openrouter;
+
+pub(crate) use openrouter::{complete_chat, OpenRouterChatCompletionRequest};
+
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
-const OPENROUTER_CHAT_COMPLETIONS_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_REFERER: &str = "https://pine-terminal.app";
-const OPENROUTER_TITLE: &str = "Pine Terminal";
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AiSettings {
@@ -88,20 +86,6 @@ pub struct AddMessageRequest {
     pub tool_calls: Option<serde_json::Value>,
     pub tool_call_id: Option<String>,
     pub name: Option<String>,
-}
-
-pub struct OpenRouterChatCompletionRequest {
-    pub model: String,
-    pub messages: Vec<serde_json::Value>,
-    pub tools: Option<serde_json::Value>,
-    pub max_tokens: Option<u32>,
-}
-
-pub struct OpenRouterChatCompletion {
-    pub role: String,
-    pub content: String,
-    pub tool_calls: Option<serde_json::Value>,
-    pub usage: Option<serde_json::Value>,
 }
 
 pub async fn list_conversations(
@@ -312,37 +296,6 @@ pub async fn list_models(state: &AppState, user_id: Uuid) -> Result<serde_json::
         .map_err(|error| ApiError::internal(format!("Failed to parse models: {error}")))
 }
 
-pub async fn complete_chat(
-    token: &str,
-    req: OpenRouterChatCompletionRequest,
-) -> Result<OpenRouterChatCompletion, ApiError> {
-    let response = Client::new()
-        .post(OPENROUTER_CHAT_COMPLETIONS_URL)
-        .bearer_auth(token)
-        .header("HTTP-Referer", OPENROUTER_REFERER)
-        .header("X-Title", OPENROUTER_TITLE)
-        .json(&openrouter_chat_body(req))
-        .send()
-        .await
-        .map_err(|error| ApiError::internal(format!("OpenRouter request failed: {error}")))?;
-
-    if !response.status().is_success() {
-        let status = response.status();
-        let body = response.text().await.unwrap_or_default();
-        return Err(ApiError::new(
-            StatusCode::BAD_GATEWAY,
-            ErrorCode::ApiInvalidRequest,
-            format!("OpenRouter error {status}: {body}"),
-            ErrorMetadata::default(),
-        ));
-    }
-
-    let response_json = response.json().await.map_err(|error| {
-        ApiError::internal(format!("Failed to parse OpenRouter response: {error}"))
-    })?;
-    parse_openrouter_chat_response(response_json)
-}
-
 pub async fn require_openrouter_token(state: &AppState, user_id: Uuid) -> Result<String, ApiError> {
     load_ai_settings(state, user_id)
         .await?
@@ -421,46 +374,6 @@ fn settings_response(ai: AiSettings) -> AiSettingsResponse {
         openrouter_token: ai.openrouter_token,
         selected_model: ai.selected_model,
     }
-}
-
-fn openrouter_chat_body(req: OpenRouterChatCompletionRequest) -> serde_json::Value {
-    let messages = enforce_message_budget(&req.messages);
-    let tools = compact_tools_for_context(&req.tools);
-    let mut body = serde_json::json!({
-        "model": req.model,
-        "messages": messages,
-        "max_tokens": budgeted_max_tokens(req.max_tokens),
-    });
-    if let Some(tools) = tools {
-        body["tools"] = tools;
-        body["tool_choice"] = serde_json::json!("auto");
-    }
-    body
-}
-
-fn parse_openrouter_chat_response(
-    value: serde_json::Value,
-) -> Result<OpenRouterChatCompletion, ApiError> {
-    let choice = value
-        .get("choices")
-        .and_then(|choices| choices.get(0))
-        .and_then(|choice| choice.get("message"))
-        .ok_or_else(|| ApiError::internal("Invalid OpenRouter response format"))?;
-
-    Ok(OpenRouterChatCompletion {
-        role: choice
-            .get("role")
-            .and_then(|role| role.as_str())
-            .unwrap_or("assistant")
-            .to_string(),
-        content: choice
-            .get("content")
-            .and_then(|content| content.as_str())
-            .unwrap_or("")
-            .to_string(),
-        tool_calls: choice.get("tool_calls").cloned(),
-        usage: value.get("usage").cloned(),
-    })
 }
 
 fn conversation_response(record: ConversationRecord) -> ConversationResponse {
