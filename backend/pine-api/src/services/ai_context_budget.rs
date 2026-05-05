@@ -38,17 +38,28 @@ fn clip_text(text: &str, max_chars: usize) -> String {
 
 fn normalize_text(text: &str) -> String {
     let mut output = String::new();
+    let mut pending_blank = false;
+
     for line in text.lines() {
         let trimmed_end = line.trim_end();
         if trimmed_end.trim().is_empty() {
+            if !output.is_empty() {
+                pending_blank = true;
+            }
             continue;
         }
+
         if !output.is_empty() {
             output.push('\n');
+            if pending_blank {
+                output.push('\n');
+            }
         }
         output.push_str(trimmed_end);
+        pending_blank = false;
     }
-    output.trim().to_string()
+
+    output
 }
 
 fn compact_code_value(code: &str) -> Value {
@@ -207,7 +218,7 @@ fn role_of(message: &Value) -> &str {
 
 fn append_budget_note(system: Option<Value>, omitted_count: usize) -> Value {
     let note = format!(
-        "\n\nBackend token budget omitted {omitted_count} older message(s). Use available tools if exact details are needed."
+        "Backend token budget omitted {omitted_count} older message(s). Use available tools if exact details are needed."
     );
 
     match system {
@@ -216,15 +227,22 @@ fn append_budget_note(system: Option<Value>, omitted_count: usize) -> Value {
                 .get("content")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            message["content"] = Value::String(clip_text(
-                &format!("{content}{note}"),
-                MAX_SYSTEM_CONTENT_CHARS,
-            ));
+            let separator_chars = if content.trim().is_empty() { 0 } else { 2 };
+            let remaining_content_chars = MAX_SYSTEM_CONTENT_CHARS
+                .saturating_sub(char_len(&note))
+                .saturating_sub(separator_chars);
+            let content = clip_text(content, remaining_content_chars);
+            let content = content.trim();
+            message["content"] = Value::String(if content.is_empty() {
+                note
+            } else {
+                format!("{note}\n\n{content}")
+            });
             message
         }
         None => json!({
             "role": "system",
-            "content": note.trim(),
+            "content": note,
         }),
     }
 }
@@ -387,10 +405,40 @@ mod tests {
         let budgeted = enforce_message_budget(&messages);
         let message = budgeted.first().unwrap();
 
-        assert_eq!(message["content"], "hello\nworld");
+        assert_eq!(message["content"], "  hello\n\nworld");
         assert!(message.get("unused_frontend_state").is_none());
         assert!(message.get("name").is_none());
         assert!(message.get("tool_calls").is_none());
+    }
+
+    #[test]
+    fn keeps_one_blank_line_for_code_readability() {
+        let messages = vec![json!({
+            "role": "user",
+            "content": "if condition\n\n\n    strategy.entry(\"L\", strategy.long)\n",
+        })];
+
+        let budgeted = enforce_message_budget(&messages);
+        let message = budgeted.first().unwrap();
+
+        assert_eq!(
+            message["content"],
+            "if condition\n\n    strategy.entry(\"L\", strategy.long)"
+        );
+    }
+
+    #[test]
+    fn budget_note_survives_long_system_prompt() {
+        let mut messages = vec![json!({"role": "system", "content": "x".repeat(20_000)})];
+        for index in 0..40 {
+            messages.push(json!({"role": "user", "content": format!("message {index}")}));
+        }
+
+        let budgeted = enforce_message_budget(&messages);
+        let system_content = budgeted[0]["content"].as_str().unwrap();
+
+        assert!(system_content.starts_with("Backend token budget omitted"));
+        assert!(char_len(system_content) <= MAX_SYSTEM_CONTENT_CHARS);
     }
 
     #[test]
