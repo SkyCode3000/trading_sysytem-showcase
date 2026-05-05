@@ -28,6 +28,18 @@ export const isBotStats = (value: unknown): value is BotStats => {
   )
 }
 
+export const isBotRunning = (bot: BotResponse) => {
+  const status = (bot.status ?? '').toLowerCase()
+  return status === 'running' || status === 'starting'
+}
+
+export const buildBotsAggregate = (bots: BotResponse[]) => {
+  const running = bots.filter(isBotRunning).length
+  const withPosition = bots.filter((bot) => Math.abs(bot.stats?.position_qty ?? 0) > 1e-9).length
+  const netPnl = bots.reduce((sum, bot) => sum + (bot.stats?.net_pnl ?? 0), 0)
+  return { running, withPosition, netPnl }
+}
+
 export const formatStatusLabel = (status?: string | null) => {
   const normalized = status?.toLowerCase()
   if (!normalized) return 'Unknown'
