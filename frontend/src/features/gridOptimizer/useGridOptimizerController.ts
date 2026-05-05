@@ -3,16 +3,10 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import type {
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
-  OptimizerRunSummary,
   ScriptCompileStatus,
 } from '../../lib/api'
-import { api } from '../../lib/api'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
-import {
-  dedupeRunHistory,
-  normalizeRunSummaryForDisplay,
-} from './runStatus'
 import {
   BASE_EXEC_MODES,
   buildOptimizerSpaceEstimate,
@@ -25,6 +19,7 @@ import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
 import useGridOptimizerRunDetailState from './useGridOptimizerRunDetailState'
 import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
 import useGridOptimizerRunLauncher from './useGridOptimizerRunLauncher'
+import useGridOptimizerRunActions from './useGridOptimizerRunActions'
 
 export default function useGridOptimizerController({
   selectedScript,
@@ -66,8 +61,6 @@ export default function useGridOptimizerController({
   scriptCompileError: string | null
 }) {
   const [error, setError] = useState<string | null>(null)
-  const [deleteCandidate, setDeleteCandidate] = useState<OptimizerRunSummary | null>(null)
-  const [isDeletingRun, setIsDeletingRun] = useState(false)
 
   const {
     inputSchema,
@@ -210,63 +203,22 @@ export default function useGridOptimizerController({
     sortBy,
     topK,
   })
-
-  const handleCancel = useCallback(async (runId = activeRunId) => {
-    if (!runId) return
-    setRunStatus('canceling')
-    setRunHistory((prev) =>
-      dedupeRunHistory(
-        prev.map((run) =>
-          run.id === runId
-            ? normalizeRunSummaryForDisplay({
-                ...run,
-                status: 'canceling',
-              })
-            : run
-        )
-      )
-    )
-    try {
-      const response = await api.optimizerCancel(runId)
-      setRunStatus(response.status)
-      setRunHistory((prev) =>
-        dedupeRunHistory(
-          prev.map((run) =>
-            run.id === runId
-              ? normalizeRunSummaryForDisplay({
-                  ...run,
-                  status: response.status,
-                })
-              : run
-          )
-        )
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to cancel scan run')
-    }
-  }, [activeRunId, setRunHistory, setRunStatus])
-
-  const handleDeleteRun = useCallback(async () => {
-    if (!deleteCandidate) return
-    setIsDeletingRun(true)
-    try {
-      await api.optimizerDelete(deleteCandidate.id)
-      setRunHistory((prev) => dedupeRunHistory(prev.filter((run) => run.id !== deleteCandidate.id)))
-      if (activeRunId === deleteCandidate.id) {
-        clearActiveRunDetail()
-      }
-      setDeleteCandidate(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete scan run')
-    } finally {
-      setIsDeletingRun(false)
-    }
-  }, [activeRunId, clearActiveRunDetail, deleteCandidate, setRunHistory])
-
-  const handleSelectRun = useCallback(async (runId: string) => {
-    setActiveRunId(runId)
-    await loadRunDetail(runId)
-  }, [loadRunDetail, setActiveRunId])
+  const {
+    deleteCandidate,
+    handleCancel,
+    handleDeleteRun,
+    handleSelectRun,
+    isDeletingRun,
+    setDeleteCandidate,
+  } = useGridOptimizerRunActions({
+    activeRunId,
+    clearActiveRunDetail,
+    loadRunDetail,
+    setActiveRunId,
+    setError,
+    setRunHistory,
+    setRunStatus,
+  })
 
   const prepareNewRun = useCallback(() => {
     setError(null)
