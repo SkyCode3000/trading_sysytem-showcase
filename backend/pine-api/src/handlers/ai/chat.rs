@@ -1,6 +1,5 @@
 use super::*;
 use crate::services::ai as ai_service;
-use reqwest::Client;
 
 #[derive(Debug, Serialize)]
 pub struct AiChatResponse {
@@ -39,79 +38,25 @@ pub async fn ai_chat(
             .map_err(error_response)?;
     }
 
-    // Build OpenRouter request body
-    let mut or_body = serde_json::json!({
-        "model": req.model,
-        "messages": req.messages,
-    });
-    if let Some(tools) = &req.tools {
-        or_body["tools"] = tools.clone();
-        or_body["tool_choice"] = serde_json::json!("auto");
-    }
-
-    // Call OpenRouter
-    let http = Client::new();
-    let or_resp = http
-        .post("https://openrouter.ai/api/v1/chat/completions")
-        .bearer_auth(&token)
-        .header("HTTP-Referer", "https://pine-terminal.app")
-        .header("X-Title", "Pine Terminal")
-        .json(&or_body)
-        .send()
-        .await
-        .map_err(|e| {
-            error_response(ApiError::internal(format!(
-                "OpenRouter request failed: {e}"
-            )))
-        })?;
-
-    if !or_resp.status().is_success() {
-        let status = or_resp.status();
-        let body = or_resp.text().await.unwrap_or_default();
-        return Err(error_response_with_code(
-            StatusCode::BAD_GATEWAY,
-            ErrorCode::ApiInvalidRequest,
-            format!("OpenRouter error {status}: {body}"),
-            ErrorMetadata::default(),
-        ));
-    }
-
-    let or_json: serde_json::Value = or_resp.json().await.map_err(|e| {
-        error_response(ApiError::internal(format!(
-            "Failed to parse OpenRouter response: {e}"
-        )))
-    })?;
-
-    let choice = or_json
-        .get("choices")
-        .and_then(|c| c.get(0))
-        .and_then(|c| c.get("message"))
-        .ok_or_else(|| {
-            error_response(ApiError::internal(
-                "Invalid OpenRouter response format".to_string(),
-            ))
-        })?;
-
-    let role = choice
-        .get("role")
-        .and_then(|r| r.as_str())
-        .unwrap_or("assistant")
-        .to_string();
-    let content = choice
-        .get("content")
-        .and_then(|c| c.as_str())
-        .unwrap_or("")
-        .to_string();
-    let tool_calls = choice.get("tool_calls").cloned();
+    let completion = ai_service::complete_chat(
+        &token,
+        ai_service::OpenRouterChatCompletionRequest {
+            model: req.model.clone(),
+            messages: req.messages_json(),
+            tools: req.tools.clone(),
+        },
+    )
+    .await
+    .map_err(error_response)?;
 
     // Save assistant message
     let saved = ai_service::add_assistant_message(
         &state,
         auth.id,
         conv_id,
-        &role,
-        &content,
-        tool_calls.as_ref(),
+        &completion.role,
+        &completion.content,
+        completion.tool_calls.as_ref(),
     )
     .await
     .map_err(error_response)?;
@@ -119,10 +64,8 @@ pub async fn ai_chat(
     // Touch conversation updated_at
     let _ = ai_service::touch_conversation(&state, conv_id).await;
 
-    let usage = or_json.get("usage").cloned();
-
     Ok(Json(AiChatResponse {
         message: saved,
-        usage,
+        usage: completion.usage,
     }))
 }

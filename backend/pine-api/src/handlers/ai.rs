@@ -10,7 +10,6 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
-use crate::error::ApiError;
 use crate::handlers::ai_contract::AiChatRequest;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 pub use crate::services::ai::{
