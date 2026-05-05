@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bot, Code2, Gauge, Microscope, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
-import { api, type StrategyControlSnapshot } from '../../lib/api'
-import { cn } from '../../lib/cn'
 import {
   loadScript,
   loadScriptsByIds,
@@ -10,54 +7,22 @@ import {
   toScriptListItems,
   upsertCachedScript,
 } from '../../lib/scriptCatalog'
-import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
 import { useAppStore } from '../../store/appStore'
 import ControlObserverPanel from '../ControlObserverPanel'
 import ScriptSearchModal from '../ScriptSearchModal'
-import StrategyControlCard from '../StrategyControlCard'
-import Button from '../ui/Button'
-import LabControlPlane from './lab/LabControlPlane'
-
-type LabScript = {
-  id: string
-  name: string
-  kind?: string | null
-  isPublic?: boolean
-  is_public?: boolean
-}
+import StrategyLabDetailPanel from './lab/StrategyLabDetailPanel'
+import StrategyLabListPanel from './lab/StrategyLabListPanel'
+import {
+  initialLabSettings,
+  persistLabState,
+  type LabScript,
+} from './lab/strategyLabModel'
 
 type StrategyLabWorkspaceProps = {
   onOpenStudio?: () => void
   onOpenScan?: () => void
   onOpenBots?: () => void
   onOpenLibrary?: () => void
-}
-
-const initialLabSettings = readUserSettings().strategyLab
-
-const stateToneClassName = (state?: string) => {
-  if (state === 'ready' || state === 'running') {
-    return 'border-[hsl(var(--tv-green)/0.30)] bg-[hsl(var(--tv-green)/0.10)] text-[hsl(var(--tv-green))]'
-  }
-  if (state === 'blocked' || state === 'stop_required') {
-    return 'border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.10)] text-destructive'
-  }
-  if (state === 'optimizing' || state === 'preparing') {
-    return 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--primary)/0.10)] text-[hsl(var(--primary)/0.94)]'
-  }
-  return 'border-[hsl(var(--tv-amber)/0.30)] bg-[hsl(var(--tv-amber)/0.10)] text-[hsl(var(--tv-amber))]'
-}
-
-const formatPercent = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '-'
-
-const persistLabState = (scriptIds: string[], selectedScriptId: string | null) => {
-  updateUserSettings({
-    strategyLab: {
-      scriptIds,
-      selectedScriptId,
-    },
-  })
 }
 
 export default function StrategyLabWorkspace({
@@ -207,175 +172,30 @@ export default function StrategyLabWorkspace({
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
       <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
-          <div className="border-b border-border/70 px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Microscope size={16} className="text-[hsl(var(--primary)/0.92)]" />
-                  <h2 className="text-sm font-semibold text-foreground">Lab list</h2>
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {scriptIds.length} strategies
-                </div>
-              </div>
-              <Button size="xs" variant="primary" onClick={() => setIsAddModalOpen(true)}>
-                <Plus size={13} />
-                Add
-              </Button>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                size="xs"
-                variant="secondary"
-                onClick={addCurrentScript}
-                disabled={!currentScript}
-              >
-                <Code2 size={13} />
-                Current
-              </Button>
-              <Button size="xs" variant="ghost" onClick={onOpenScan}>
-                <Gauge size={13} />
-                Scan
-              </Button>
-              <Button size="xs" variant="ghost" onClick={onOpenBots}>
-                <Bot size={13} />
-                Bots
-              </Button>
-            </div>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {trackedScripts.length === 0 ? (
-              <div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-border/70 px-5 text-center">
-                <div>
-                  <div className="text-sm font-semibold text-foreground">No strategies</div>
-                  <div className="mt-1 text-xs text-muted-foreground">Add a saved or library strategy.</div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="mt-4"
-                    onClick={() => setIsAddModalOpen(true)}
-                  >
-                    <Plus size={14} />
-                    Add strategy
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {trackedScripts.map((script) => {
-                  const active = script.id === selectedScriptId
-                  return (
-                    <div
-                      key={script.id}
-                      className={cn(
-                        'rounded-lg border transition',
-                        active
-                          ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.62)]'
-                          : 'border-border/65 bg-[hsl(var(--surface-soft)/0.16)] hover:bg-[hsl(var(--surface-soft)/0.28)]',
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => selectScript(script.id)}
-                        className="flex w-full items-start justify-between gap-3 px-3 py-3 text-left"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-foreground">
-                            {script.name}
-                          </span>
-                          <StrategyLabStateBadge scriptId={script.id} />
-                        </span>
-                      </button>
-                      <div className="flex items-center justify-between gap-2 border-t border-border/45 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => void openScriptInStudio(script.id)}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
-                        >
-                          <Code2 size={12} />
-                          Studio
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeScript(script.id)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-[hsl(var(--tv-red)/0.12)] hover:text-destructive"
-                          title="Remove"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </aside>
+        <StrategyLabListPanel
+          currentScriptAvailable={Boolean(currentScript)}
+          scriptIdsCount={scriptIds.length}
+          selectedScriptId={selectedScriptId}
+          trackedScripts={trackedScripts}
+          onAddClick={() => setIsAddModalOpen(true)}
+          onAddCurrentScript={addCurrentScript}
+          onOpenScan={onOpenScan}
+          onOpenBots={onOpenBots}
+          onOpenStudio={(scriptId) => void openScriptInStudio(scriptId)}
+          onRemoveScript={removeScript}
+          onSelectScript={selectScript}
+        />
 
         <div className="flex min-h-0 flex-col gap-4 overflow-hidden">
           <ControlObserverPanel />
-
-          <section className="shell-panel min-h-0 flex-1 overflow-y-auto rounded-lg p-4">
-            {selectedScript ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="section-kicker">Selected strategy</div>
-                    <h2 className="mt-1 truncate text-xl font-semibold text-foreground">
-                      {selectedScript.name}
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void openScriptInStudio(selectedScript.id)}
-                      disabled={isOpeningStudio}
-                    >
-                      {isOpeningStudio ? <RefreshCw size={14} className="animate-spin" /> : <Code2 size={14} />}
-                      Studio
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={onOpenScan}>
-                      <Gauge size={14} />
-                      Scan
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={onOpenBots}>
-                      <Bot size={14} />
-                      Bots
-                    </Button>
-                  </div>
-                </div>
-
-                <StrategyControlCard
-                  scriptId={selectedScript.id}
-                  scriptName={selectedScript.name}
-                  context="lab"
-                  onOpenStudio={() => void openScriptInStudio(selectedScript.id)}
-                  onOpenScan={onOpenScan}
-                  onOpenBots={onOpenBots}
-                />
-                <LabControlPlane onOpenScan={onOpenScan} />
-              </div>
-            ) : (
-              <div className="flex min-h-[420px] items-center justify-center text-center">
-                <div>
-                  <div className="text-lg font-semibold text-foreground">Lab is empty</div>
-                  <div className="mt-2 text-sm text-muted-foreground">Add a strategy to inspect state.</div>
-                  <Button
-                    size="md"
-                    variant="primary"
-                    className="mt-5"
-                    onClick={() => setIsAddModalOpen(true)}
-                  >
-                    <Plus size={15} />
-                    Add strategy
-                  </Button>
-                </div>
-              </div>
-            )}
-          </section>
+          <StrategyLabDetailPanel
+            selectedScript={selectedScript}
+            isOpeningStudio={isOpeningStudio}
+            onAddClick={() => setIsAddModalOpen(true)}
+            onOpenScan={onOpenScan}
+            onOpenBots={onOpenBots}
+            onOpenStudio={(scriptId) => void openScriptInStudio(scriptId)}
+          />
         </div>
       </div>
 
@@ -398,48 +218,5 @@ export default function StrategyLabWorkspace({
         title="Add strategy"
       />
     </main>
-  )
-}
-
-function StrategyLabStateBadge({ scriptId }: { scriptId: string }) {
-  const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
-  const [error, setError] = useState(false)
-
-  const load = useCallback(async () => {
-    try {
-      setSnapshot(await api.strategyControlStatus(scriptId))
-      setError(false)
-    } catch {
-      setError(true)
-    }
-  }, [scriptId])
-
-  useEffect(() => {
-    void load()
-    const timer = window.setInterval(() => {
-      void load()
-    }, 45_000)
-    return () => window.clearInterval(timer)
-  }, [load])
-
-  if (error) {
-    return (
-      <span className="mt-2 inline-flex rounded-full border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.10)] px-2 py-0.5 text-[11px] text-destructive">
-        unavailable
-      </span>
-    )
-  }
-
-  const state = snapshot?.decision.state
-  return (
-    <span
-      className={cn(
-        'mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
-        stateToneClassName(state),
-      )}
-    >
-      <span className="truncate">{snapshot?.decision.label ?? 'checking'}</span>
-      <span className="opacity-75">{formatPercent(snapshot?.passport.trust_score)}</span>
-    </span>
   )
 }
