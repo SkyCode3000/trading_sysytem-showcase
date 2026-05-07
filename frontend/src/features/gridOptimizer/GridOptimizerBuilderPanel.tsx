@@ -44,6 +44,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
     showParams,
     setShowParams,
     isLoadingInputs,
+    aiGridFillSummary,
+    handleAiFillGrid,
+    isAiFillingGrid,
     inputSchema,
     paramOverrides,
     presets,
@@ -232,6 +235,9 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
             showParams={showParams}
             setShowParams={setShowParams}
             isLoadingInputs={isLoadingInputs}
+            aiGridFillSummary={aiGridFillSummary}
+            handleAiFillGrid={handleAiFillGrid}
+            isAiFillingGrid={isAiFillingGrid}
             presetToolbar={presetToolbar}
             inputSchema={inputSchema}
             paramOverrides={paramOverrides}

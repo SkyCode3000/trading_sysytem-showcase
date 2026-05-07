@@ -56,6 +56,9 @@ export interface GridOptimizerBuilderPanelProps {
   showParams: boolean
   setShowParams: Dispatch<SetStateAction<boolean>>
   isLoadingInputs: boolean
+  aiGridFillSummary: string | null
+  handleAiFillGrid: () => Promise<void>
+  isAiFillingGrid: boolean
   inputSchema: InputSchemaItem[]
   paramOverrides: Record<string, ParamOverride>
   presets: OptimizerGridPreset[]

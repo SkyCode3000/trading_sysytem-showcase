@@ -5,6 +5,7 @@ import type useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenu
 import type { GridOptimizerContentView } from './gridOptimizerShellTypes'
 import GridOptimizerBuilderPanel from './GridOptimizerBuilderPanel'
 import DateTimePicker from './DateTimePicker'
+import useGridOptimizerAiGridFill from './useGridOptimizerAiGridFill'
 import {
   SORT_OPTIONS,
   buildSelectOptions,
@@ -45,6 +46,20 @@ export default function GridOptimizerBuilderHost({
   onSaveSchedule,
   onRun,
 }: GridOptimizerBuilderHostProps) {
+  const aiGridFill = useGridOptimizerAiGridFill({
+    inputSchema: controller.inputSchema,
+    rangeFrom: selection.rangeFrom,
+    rangeTo: selection.rangeTo,
+    replaceParamOverrides: controller.replaceParamOverrides,
+    selectedScript: selection.selectedScript,
+    selectedSymbols: selection.selectedSymbols,
+    selectedTimeframes: selection.selectedTimeframes,
+    setError: controller.setError,
+    setShowParams: selection.setShowParams,
+    sortBy: selection.sortBy,
+    topK: selection.topK,
+  })
+
   return (
     <GridOptimizerBuilderPanel
       open={embedded ? contentView === 'builder' : !embedded || selection.isRunModalOpen}
@@ -79,6 +94,9 @@ export default function GridOptimizerBuilderHost({
       showParams={selection.showParams}
       setShowParams={selection.setShowParams}
       isLoadingInputs={controller.isLoadingInputs}
+      aiGridFillSummary={aiGridFill.aiGridFillSummary}
+      handleAiFillGrid={aiGridFill.handleAiFillGrid}
+      isAiFillingGrid={aiGridFill.isAiFillingGrid}
       inputSchema={controller.inputSchema}
       paramOverrides={controller.paramOverrides}
       presets={presets.presets}
