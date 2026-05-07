@@ -37,6 +37,7 @@ export type SmartRunUpdate = {
 }
 
 export type SmartRunResult = {
+  status: SmartRunStatus
   message: string
   stage: SmartRunStage
   label: string
@@ -51,8 +52,8 @@ type SmartRunCallbacks = {
 const ACTIVE_STATUSES = new Set(['pending', 'queued', 'running', 'canceling'])
 const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'canceled'])
 const SMART_RUN_POLL_MS = 1_200
-const SMART_RUN_COMPILE_POLLS = 35
-const SMART_RUN_OPTIMIZER_POLLS = 60
+const SMART_RUN_COMPILE_POLLS = 300
+const SMART_RUN_OPTIMIZER_POLLS = 180
 const SMART_RUN_MAX_CONFIGS = 180
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -183,12 +184,20 @@ const waitForCompile = async (
     if (snapshot.compile.status === 'completed' || snapshot.compile.status === 'failed') {
       return snapshot
     }
+    const compileProgress = Math.min(0.42, 0.18 + (index / SMART_RUN_COMPILE_POLLS) * 0.22)
+    const detailParts = [
+      snapshot.compile.status,
+      snapshot.compile.stage,
+      snapshot.compile.cuda_ready ? 'exact ready' : null,
+      snapshot.compile.cuda_fast_ready ? 'fast ready' : null,
+      `poll ${index + 1}/${SMART_RUN_COMPILE_POLLS}`,
+    ].filter(Boolean)
     callbacks.onUpdate?.({
       stage: 'compile',
       label: 'Compile',
       message: snapshot.compile.message ?? 'Compile is running...',
-      detail: `${snapshot.compile.status} / ${snapshot.compile.stage}`,
-      progress: 0.18,
+      detail: detailParts.join(' / '),
+      progress: compileProgress,
       snapshot,
     })
     await sleep(SMART_RUN_POLL_MS)
@@ -302,10 +311,11 @@ export const runStrategySmartCheck = async (
     }
     if (snapshot.compile.status !== 'completed') {
       return {
+        status: 'running',
         message: 'Compile is still running. Passport will update when it finishes.',
         stage: 'compile',
         label: 'Compile',
-        progress: 0.2,
+        progress: 0.42,
         snapshot,
       }
     }
@@ -357,8 +367,18 @@ export const runStrategySmartCheck = async (
       ? snapshot.latest_optimizer_run.id
       : null
   if (activeRunId) {
-    await waitForOptimizerRun(activeRunId, callbacks)
+    const run = await waitForOptimizerRun(activeRunId, callbacks)
     snapshot = await api.strategyControlStatus(scriptId)
+    if (run && !isTerminalOptimizerRun(run)) {
+      return {
+        status: 'running',
+        message: 'Smart scan is still running. Passport will update as configs finish.',
+        stage: 'scan_running',
+        label: 'Smart scan',
+        progress: 0.88,
+        snapshot,
+      }
+    }
   } else if (
     snapshot.decision.state === 'needs_optimization' ||
     snapshot.decision.state === 'needs_health_scan' ||
@@ -391,8 +411,18 @@ export const runStrategySmartCheck = async (
         progress: 0.56,
         runId: run.run_id,
       })
-      await waitForOptimizerRun(run.run_id, callbacks)
+      const watchedRun = await waitForOptimizerRun(run.run_id, callbacks)
       snapshot = await api.strategyControlStatus(scriptId)
+      if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
+        return {
+          status: 'running',
+          message: 'Smart scan is still running. Passport will update as configs finish.',
+          stage: 'scan_running',
+          label: 'Smart scan',
+          progress: 0.88,
+          snapshot,
+        }
+      }
     } else {
       callbacks.onUpdate?.({
         stage: 'scan_prepare',
@@ -412,8 +442,12 @@ export const runStrategySmartCheck = async (
   snapshot = await api.strategyControlStatus(scriptId)
   const message = finalSmartRunMessage(snapshot)
   const stage: SmartRunStage = snapshot.decision.state === 'blocked' ? 'blocked' : 'done'
+  const status: SmartRunStatus =
+    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+      ? 'running'
+      : 'done'
   callbacks.onUpdate?.({
-    status: 'done',
+    status,
     stage,
     label: stage === 'blocked' ? 'Blocked' : 'Complete',
     message,
@@ -422,6 +456,7 @@ export const runStrategySmartCheck = async (
     snapshot,
   })
   return {
+    status,
     message,
     stage,
     label: stage === 'blocked' ? 'Blocked' : 'Complete',

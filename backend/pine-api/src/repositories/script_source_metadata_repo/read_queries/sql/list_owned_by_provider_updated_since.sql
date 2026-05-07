@@ -130,6 +130,7 @@ LEFT JOIN comment_stats cs
     ON cs.script_id = s.id
    AND cs.provider = m.provider
 WHERE s.owner_id = $1
+  AND s.deleted_at IS NULL
   AND m.provider = $2
   AND GREATEST(
         m.updated_at,

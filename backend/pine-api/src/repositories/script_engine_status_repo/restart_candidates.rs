@@ -10,6 +10,7 @@ impl ScriptEngineStatusRepository {
             FROM script_engine_status es
             JOIN scripts s ON s.id = es.script_id
             WHERE es.last_status IN ('queued', 'running')
+              AND s.deleted_at IS NULL
             ORDER BY es.updated_at DESC
             "#,
         )

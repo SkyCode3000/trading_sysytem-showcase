@@ -53,3 +53,24 @@ pub struct ScriptSaveRequest {
     pub code: String,
     pub inputs_schema: serde_json::Value,
 }
+
+#[derive(Debug, Clone, Default)]
+pub struct ScriptDeleteBlockers {
+    pub linked_bots: i64,
+    pub linked_schedules: i64,
+    pub active_optimizer_runs: i64,
+}
+
+impl ScriptDeleteBlockers {
+    pub fn is_blocked(&self) -> bool {
+        self.linked_bots > 0 || self.linked_schedules > 0 || self.active_optimizer_runs > 0
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum ScriptDeleteOutcome {
+    Deleted,
+    NotFound,
+    PublicScript,
+    Blocked(ScriptDeleteBlockers),
+}

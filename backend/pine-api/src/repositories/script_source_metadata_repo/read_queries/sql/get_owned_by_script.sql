@@ -123,6 +123,7 @@ FROM script_source_metadata m
 JOIN scripts s ON s.id = m.script_id
 LEFT JOIN script_engine_status es ON es.script_id = s.id
 WHERE s.owner_id = $1
+  AND s.deleted_at IS NULL
   AND s.id = $2
   AND m.provider = $3
 LIMIT 1

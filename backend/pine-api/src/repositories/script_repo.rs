@@ -14,8 +14,8 @@ use row_mapping::{
 };
 #[allow(unused_imports)]
 pub use types::{
-    LibrarySourceMatch, SavedScriptSummary, ScriptImportSource, ScriptRecord, ScriptSaveRequest,
-    ScriptWithCode,
+    LibrarySourceMatch, SavedScriptSummary, ScriptDeleteBlockers, ScriptDeleteOutcome,
+    ScriptImportSource, ScriptRecord, ScriptSaveRequest, ScriptWithCode,
 };
 
 pub struct ScriptRepository {
@@ -61,6 +61,7 @@ impl ScriptRepository {
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE s.is_public = true
+              AND s.deleted_at IS NULL
               AND {}
             ORDER BY s.updated_at DESC
             "#,
@@ -80,6 +81,7 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.is_public = true
+              AND s.deleted_at IS NULL
               AND {}
             ORDER BY s.updated_at DESC
             "#,
@@ -100,6 +102,7 @@ impl ScriptRepository {
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
             ORDER BY s.updated_at DESC
             "#,
         )
@@ -124,6 +127,7 @@ impl ScriptRepository {
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
               AND ($3::text IS NULL OR s.kind = $3)
               AND NOT EXISTS (
@@ -161,6 +165,7 @@ impl ScriptRepository {
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND s.id = ANY($2::uuid[])
               AND NOT EXISTS (
                   SELECT 1
@@ -192,7 +197,8 @@ impl ScriptRepository {
             FROM scripts s
             JOIN script_source_metadata m
               ON m.script_id = s.id
-            WHERE ($1::text IS NULL OR s.name ILIKE ('%' || $1 || '%')
+            WHERE s.deleted_at IS NULL
+              AND ($1::text IS NULL OR s.name ILIKE ('%' || $1 || '%')
                    OR m.remote_name ILIKE ('%' || $1 || '%')
                    OR m.author_username ILIKE ('%' || $1 || '%'))
               AND ($2::text IS NULL OR s.kind = $2)
@@ -233,6 +239,7 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.id = ANY($1::uuid[])
+              AND s.deleted_at IS NULL
               AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
@@ -263,7 +270,8 @@ impl ScriptRepository {
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
             FROM scripts s
-            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+            WHERE s.deleted_at IS NULL
+              AND (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
               AND {}
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
               AND ($3::text IS NULL OR s.kind = $3)
@@ -298,7 +306,8 @@ impl ScriptRepository {
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
             FROM scripts s
-            WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+            WHERE s.deleted_at IS NULL
+              AND (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
               AND {}
               AND s.id = ANY($2::uuid[])
             ORDER BY s.updated_at DESC
@@ -323,6 +332,7 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
             ORDER BY s.updated_at DESC
             "#,
         )
@@ -346,6 +356,7 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND s.kind = $2
             ORDER BY s.updated_at DESC
             "#,
@@ -372,6 +383,7 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.kind = $1
+              AND s.deleted_at IS NULL
               AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
@@ -399,6 +411,7 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.id = $1
+              AND s.deleted_at IS NULL
               AND {}
             LIMIT 1
             "#,
@@ -426,6 +439,7 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.id = $1
+              AND s.deleted_at IS NULL
             "#,
         )
         .bind(id)
@@ -442,6 +456,7 @@ impl ScriptRepository {
                 SELECT 1
                 FROM scripts s
                 WHERE s.id = $1
+                  AND s.deleted_at IS NULL
                   AND s.kind = 'strategy'
                   AND ({ABSOLUTELY_READY_STRATEGY_CONDITION})
             ) AS ready
@@ -466,6 +481,7 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.kind = 'library'
+              AND s.deleted_at IS NULL
               AND m.provider = 'tradingview'
               AND lower(m.author_username) = lower($1)
               AND (
@@ -493,7 +509,7 @@ impl ScriptRepository {
 
         let owner_row = sqlx::query(
             r#"
-            SELECT owner_id, current_version
+            SELECT owner_id, current_version, deleted_at
             FROM scripts
             WHERE id = $1
             "#,
@@ -505,6 +521,10 @@ impl ScriptRepository {
         let next_version = if let Some(row) = owner_row {
             let owner_id: Uuid = row.get("owner_id");
             if owner_id != req.owner_id {
+                return Err(sqlx::Error::RowNotFound);
+            }
+            let deleted_at: Option<chrono::DateTime<Utc>> = row.get("deleted_at");
+            if deleted_at.is_some() {
                 return Err(sqlx::Error::RowNotFound);
             }
             let current_version: i32 = row.get("current_version");
@@ -574,6 +594,7 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.id = $1
+              AND s.deleted_at IS NULL
             "#,
         )
         .bind(req.id)
@@ -600,6 +621,109 @@ impl ScriptRepository {
             .execute(&self.pool)
             .await?;
         Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn soft_delete_owned(
+        &self,
+        id: Uuid,
+        owner_id: Uuid,
+    ) -> Result<ScriptDeleteOutcome, sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        let script = sqlx::query(
+            r#"
+            SELECT
+                s.owner_id,
+                s.is_public,
+                s.deleted_at,
+                EXISTS (
+                    SELECT 1
+                    FROM script_source_metadata m
+                    WHERE m.script_id = s.id
+                ) AS has_source_metadata
+            FROM scripts s
+            WHERE s.id = $1
+            FOR UPDATE
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let Some(script) = script else {
+            tx.rollback().await?;
+            return Ok(ScriptDeleteOutcome::NotFound);
+        };
+
+        let stored_owner_id: Uuid = script.get("owner_id");
+        let deleted_at: Option<chrono::DateTime<Utc>> = script.get("deleted_at");
+        if stored_owner_id != owner_id || deleted_at.is_some() {
+            tx.rollback().await?;
+            return Ok(ScriptDeleteOutcome::NotFound);
+        }
+
+        let is_public: bool = script.get("is_public");
+        let has_source_metadata: bool = script.get("has_source_metadata");
+        if is_public || has_source_metadata {
+            tx.rollback().await?;
+            return Ok(ScriptDeleteOutcome::PublicScript);
+        }
+
+        let blockers = sqlx::query(
+            r#"
+            SELECT
+                (
+                    SELECT COUNT(*)
+                    FROM bots
+                    WHERE owner_id = $2
+                      AND script_id = $1
+                ) AS linked_bots,
+                (
+                    SELECT COUNT(*)
+                    FROM optimizer_schedules
+                    WHERE user_id = $2
+                      AND script_id = $1
+                ) AS linked_schedules,
+                (
+                    SELECT COUNT(*)
+                    FROM optimizer_runs
+                    WHERE user_id = $2
+                      AND request->>'script_id' = $1::text
+                      AND status IN ('pending', 'queued', 'running', 'canceling')
+                ) AS active_optimizer_runs
+            "#,
+        )
+        .bind(id)
+        .bind(owner_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        let blockers = ScriptDeleteBlockers {
+            linked_bots: blockers.get("linked_bots"),
+            linked_schedules: blockers.get("linked_schedules"),
+            active_optimizer_runs: blockers.get("active_optimizer_runs"),
+        };
+        if blockers.is_blocked() {
+            tx.rollback().await?;
+            return Ok(ScriptDeleteOutcome::Blocked(blockers));
+        }
+
+        sqlx::query(
+            r#"
+            UPDATE scripts
+            SET deleted_at = now(),
+                updated_at = now()
+            WHERE id = $1
+              AND owner_id = $2
+              AND deleted_at IS NULL
+            "#,
+        )
+        .bind(id)
+        .bind(owner_id)
+        .execute(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(ScriptDeleteOutcome::Deleted)
     }
 }
 

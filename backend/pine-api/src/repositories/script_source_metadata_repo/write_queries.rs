@@ -15,6 +15,7 @@ impl ScriptSourceMetadataRepository {
             FROM script_source_metadata m
             JOIN scripts s ON s.id = m.script_id
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND m.provider = $2
               AND m.external_id = $3
             LIMIT 1
@@ -43,6 +44,7 @@ impl ScriptSourceMetadataRepository {
             FROM script_source_metadata m
             JOIN scripts s ON s.id = m.script_id
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND m.provider = $2
               AND m.external_id = $3
               AND lower(coalesce(m.script_type, '')) = lower($4)
@@ -73,6 +75,7 @@ impl ScriptSourceMetadataRepository {
             FROM script_source_metadata m
             JOIN scripts s ON s.id = m.script_id
             WHERE s.owner_id = $1
+              AND s.deleted_at IS NULL
               AND m.provider = $2
             "#,
         )

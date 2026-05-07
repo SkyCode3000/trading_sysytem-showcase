@@ -130,6 +130,7 @@ LEFT JOIN comment_stats cs
     ON cs.script_id = s.id
    AND cs.provider = m.provider
 WHERE ($1::uuid IS NULL OR s.owner_id = $1)
+  AND s.deleted_at IS NULL
   AND m.provider = $2
   AND ($3::text IS NULL OR s.kind = $3)
 ORDER BY m.updated_at DESC, s.updated_at DESC

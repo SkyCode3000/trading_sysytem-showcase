@@ -43,6 +43,7 @@ export default function WorkspaceRouter({
           onOpenScan={(scriptId) => navigateToStrategy(scriptId, 'scan')}
           onOpenBots={(scriptId) => navigateToStrategy(scriptId, 'bots')}
           onOpenLibrary={() => navigate({ kind: 'library' })}
+          onDeletedActiveStrategy={() => navigateToStrategy(null, 'overview')}
         />
       )}
       {activeTab === 'studio' && (

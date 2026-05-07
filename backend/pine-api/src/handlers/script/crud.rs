@@ -1,6 +1,7 @@
 use super::ids::{parse_script_id, script_not_found};
 use super::types::{normalize_kind, SaveScriptRequest};
 use super::*;
+use crate::repositories::script_repo::{ScriptDeleteBlockers, ScriptDeleteOutcome};
 
 fn imported_script_name(source_name: &str) -> String {
     let trimmed = source_name.trim();
@@ -117,15 +118,43 @@ pub async fn delete_script(
     Path(id): Path<String>,
 ) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
     let script_id = parse_script_id(&id)?;
-    let deleted = state
+    let outcome = state
         .script_repo()
-        .delete_owned(script_id, auth.id)
+        .soft_delete_owned(script_id, auth.id)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
-    if deleted {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(script_not_found(&id))
+    match outcome {
+        ScriptDeleteOutcome::Deleted => Ok(StatusCode::NO_CONTENT),
+        ScriptDeleteOutcome::NotFound => Err(script_not_found(&id)),
+        ScriptDeleteOutcome::PublicScript => Err(error_response(ApiError::conflict(
+            "Public library scripts cannot be deleted from the workspace. Import or fork a private copy first.",
+        ))),
+        ScriptDeleteOutcome::Blocked(blockers) => Err(error_response(ApiError::conflict(
+            delete_blockers_message(&blockers),
+        ))),
     }
+}
+
+fn delete_blockers_message(blockers: &ScriptDeleteBlockers) -> String {
+    let mut parts = Vec::new();
+    if blockers.linked_bots > 0 {
+        parts.push(format!("{} linked bot(s)", blockers.linked_bots));
+    }
+    if blockers.linked_schedules > 0 {
+        parts.push(format!(
+            "{} optimizer schedule(s)",
+            blockers.linked_schedules
+        ));
+    }
+    if blockers.active_optimizer_runs > 0 {
+        parts.push(format!(
+            "{} active optimizer run(s)",
+            blockers.active_optimizer_runs
+        ));
+    }
+    format!(
+        "Cannot delete this workspace strategy while it has {}. Stop or delete the linked automation first.",
+        parts.join(", ")
+    )
 }

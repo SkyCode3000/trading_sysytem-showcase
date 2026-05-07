@@ -36,13 +36,8 @@ import {
   type SmartRunUpdate,
 } from './strategyHub/strategySmartRun'
 import {
-  loadProfileRemovedWorkspaceScriptIds,
-  persistLocalRemovedWorkspaceScriptIds,
-  persistRemovedWorkspaceScriptIds,
   persistWorkspaceSmartRuns,
-  readRemovedWorkspaceScriptIds,
   readWorkspaceSmartRuns,
-  uniqueScriptIds,
 } from './strategyHub/strategyWorkspaceSettings'
 
 const STRATEGY_MODAL_KINDS = ['strategy'] as const
@@ -65,6 +60,7 @@ type StrategyHubWorkspaceProps = {
   onOpenScan: (scriptId: string) => void
   onOpenBots: (scriptId: string) => void
   onOpenLibrary: () => void
+  onDeletedActiveStrategy: () => void
 }
 
 export default function StrategyHubWorkspace({
@@ -74,6 +70,7 @@ export default function StrategyHubWorkspace({
   onOpenScan,
   onOpenBots,
   onOpenLibrary,
+  onDeletedActiveStrategy,
 }: StrategyHubWorkspaceProps) {
   const { cachedScripts, setScripts } = useAppStore(
     (state) => ({
@@ -81,9 +78,6 @@ export default function StrategyHubWorkspace({
       setScripts: state.setScripts,
     }),
     shallow,
-  )
-  const [removedScriptIds, setRemovedScriptIds] = useState<string[]>(() =>
-    readRemovedWorkspaceScriptIds(),
   )
   const [scripts, setLocalScripts] = useState<SavedScriptListItem[]>(() =>
     cachedScripts
@@ -96,17 +90,13 @@ export default function StrategyHubWorkspace({
   const [isOpenStrategyModalOpen, setIsOpenStrategyModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
+  const [deletingScriptIds, setDeletingScriptIds] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState<string | null>(null)
   const [smartRuns, setSmartRuns] = useState<Record<string, SmartRunState>>(() =>
     readWorkspaceSmartRuns() as Record<string, SmartRunState>,
   )
   const resumedSmartRunIdsRef = useRef(new Set<string>())
-  const removedScriptIdSet = useMemo(() => new Set(removedScriptIds), [removedScriptIds])
-  const workspaceScripts = useMemo(
-    () => scripts.filter((script) => !removedScriptIdSet.has(script.id)),
-    [removedScriptIdSet, scripts],
-  )
-  const removedWorkspaceCount = scripts.length - workspaceScripts.length
+  const workspaceScripts = scripts
 
   const loadStatuses = useCallback(
     async (items: SavedScriptListItem[]) => {
@@ -166,43 +156,19 @@ export default function StrategyHubWorkspace({
         ),
       ]
       const nextScripts = toScriptListItems(merged)
-      const nextWorkspaceScripts = nextScripts.filter(
-        (script) => !removedScriptIds.includes(script.id),
-      )
       setLocalScripts(nextScripts)
-      setScripts(nextWorkspaceScripts)
-      await loadStatuses(nextWorkspaceScripts)
+      setScripts(nextScripts)
+      await loadStatuses(nextScripts)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load strategy workspace')
     } finally {
       setIsLoading(false)
     }
-  }, [loadStatuses, removedScriptIds, selectedScriptId, setScripts])
+  }, [loadStatuses, selectedScriptId, setScripts])
 
   useEffect(() => {
     void loadWorkspace()
   }, [loadWorkspace])
-
-  useEffect(() => {
-    let cancelled = false
-    void loadProfileRemovedWorkspaceScriptIds()
-      .then((profileRemovedIds) => {
-        if (cancelled) return
-        if (profileRemovedIds.length === 0) return
-        setRemovedScriptIds((current) => {
-          const next = uniqueScriptIds([...current, ...profileRemovedIds])
-          if (next.length === current.length && next.every((id, index) => id === current[index])) {
-            return current
-          }
-          persistLocalRemovedWorkspaceScriptIds(next)
-          return next
-        })
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleScripts = useMemo(
@@ -222,6 +188,7 @@ export default function StrategyHubWorkspace({
 
   const handleSmartRun = useCallback(
     async (scriptId: string, options: { resume?: boolean } = {}) => {
+      resumedSmartRunIdsRef.current.add(scriptId)
       const writeSmartRun = (patch: SmartRunState) => {
         setSmartRuns((current) => {
           const next = {
@@ -266,7 +233,7 @@ export default function StrategyHubWorkspace({
         })
         setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
         writeSmartRun({
-          status: 'done',
+          status: result.status,
           stage: result.stage,
           label: result.label,
           message: result.message,
@@ -297,22 +264,31 @@ export default function StrategyHubWorkspace({
     }
   }, [handleSmartRun, smartRuns, workspaceScripts])
 
-  const removeFromWorkspace = useCallback(
-    (script: SavedScriptListItem) => {
+  const deleteFromWorkspace = useCallback(
+    async (script: SavedScriptListItem) => {
       const confirmed = window.confirm(
-        `Remove "${script.name}" from this workspace? The saved script will stay in storage.`,
+        `Delete "${script.name}" from this workspace? This marks your private workspace copy as deleted. Public library sources stay available. Linked bots or schedules must be removed first.`,
       )
       if (!confirmed) return
 
-      setRemovedScriptIds((current) => {
-        if (current.includes(script.id)) return current
-        const next = [...current, script.id]
-        persistRemovedWorkspaceScriptIds(next)
-        const nextRemoved = new Set(next)
-        const nextWorkspaceScripts = scripts.filter((item) => !nextRemoved.has(item.id))
-        setScripts(nextWorkspaceScripts)
-        return next
-      })
+      setError(null)
+      setDeletingScriptIds((current) => new Set(current).add(script.id))
+      try {
+        await api.deleteScript(script.id)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to delete workspace strategy')
+        return
+      } finally {
+        setDeletingScriptIds((current) => {
+          const next = new Set(current)
+          next.delete(script.id)
+          return next
+        })
+      }
+
+      const nextScripts = scripts.filter((item) => item.id !== script.id)
+      setLocalScripts(nextScripts)
+      setScripts(nextScripts)
       setSnapshots((current) => {
         const next = { ...current }
         delete next[script.id]
@@ -329,16 +305,12 @@ export default function StrategyHubWorkspace({
         persistWorkspaceSmartRuns(next)
         return next
       })
+      if (selectedScriptId === script.id) {
+        onDeletedActiveStrategy()
+      }
     },
-    [scripts, setScripts],
+    [onDeletedActiveStrategy, scripts, selectedScriptId, setScripts],
   )
-
-  const restoreRemovedStrategies = useCallback(() => {
-    setRemovedScriptIds([])
-    persistRemovedWorkspaceScriptIds([])
-    setScripts(scripts)
-    void loadStatuses(scripts)
-  }, [loadStatuses, scripts, setScripts])
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
@@ -352,15 +324,9 @@ export default function StrategyHubWorkspace({
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
                 {visibleScripts.length} shown / {workspaceScripts.length} workspace strategies
-                {removedWorkspaceCount > 0 ? ` / ${removedWorkspaceCount} removed` : ''}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {removedWorkspaceCount > 0 ? (
-                <Button size="sm" variant="subtle" onClick={restoreRemovedStrategies}>
-                  Restore removed
-                </Button>
-              ) : null}
               <Button size="sm" variant="secondary" onClick={() => void loadWorkspace()} disabled={isLoading || isRefreshingStatus}>
                 <RefreshCw
                   size={14}
@@ -423,11 +389,6 @@ export default function StrategyHubWorkspace({
                       : 'No matching strategies'}
                 </div>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {removedWorkspaceCount > 0 ? (
-                    <Button size="md" variant="secondary" onClick={restoreRemovedStrategies}>
-                      Restore removed
-                    </Button>
-                  ) : null}
                   <Button
                     size="md"
                     variant="primary"
@@ -453,8 +414,9 @@ export default function StrategyHubWorkspace({
                   onOpenBots={() => onOpenBots(script.id)}
                   onOpenScan={() => onOpenScan(script.id)}
                   onOpenStudio={() => onOpenStudio(script.id)}
-                  onRemoveFromWorkspace={() => removeFromWorkspace(script)}
+                  onRemoveFromWorkspace={() => void deleteFromWorkspace(script)}
                   onSmartRun={() => void handleSmartRun(script.id)}
+                  isRemovingFromWorkspace={deletingScriptIds.has(script.id)}
                   script={script}
                   smartRun={
                     smartRuns[script.id]
@@ -482,13 +444,6 @@ export default function StrategyHubWorkspace({
         scripts={scripts}
         activeScriptId={activeScriptId}
         onSelect={(scriptId) => {
-          if (removedScriptIdSet.has(scriptId)) {
-            setRemovedScriptIds((current) => {
-              const next = current.filter((id) => id !== scriptId)
-              persistRemovedWorkspaceScriptIds(next)
-              return next
-            })
-          }
           setIsOpenStrategyModalOpen(false)
           onOpenStrategy(scriptId)
           void loadWorkspace()

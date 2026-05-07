@@ -51,6 +51,7 @@ export function PassportListCard({
   onOpenStudio,
   onRemoveFromWorkspace,
   onSmartRun,
+  isRemovingFromWorkspace,
   script,
   smartRun,
   snapshot,
@@ -63,6 +64,7 @@ export function PassportListCard({
   onOpenStudio: () => void
   onRemoveFromWorkspace: () => void
   onSmartRun: () => void
+  isRemovingFromWorkspace?: boolean
   script: SavedScriptListItem
   smartRun?: {
     isRunning: boolean
@@ -152,11 +154,16 @@ export function PassportListCard({
           <button
             type="button"
             onClick={onRemoveFromWorkspace}
-            aria-label="Remove from workspace"
-            title="Remove from workspace"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive"
+            disabled={isRemovingFromWorkspace}
+            aria-label="Delete from workspace"
+            title="Delete from workspace"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
           >
-            <Trash2 size={13} />
+            {isRemovingFromWorkspace ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Trash2 size={13} />
+            )}
           </button>
         </div>
       </div>
@@ -262,6 +269,8 @@ export function PassportListCard({
             ? 'Checking...'
             : smartRun?.status === 'error'
               ? 'Retry check'
+              : smartRun?.status === 'running'
+                ? 'Continue check'
               : smartRun?.status === 'done'
                 ? 'Check again'
                 : 'Check strategy'}
@@ -291,14 +300,15 @@ export function PassportListCard({
             ) : null}
             <div
               className={cn(
-                'mt-2 max-h-10 overflow-hidden text-[11px] leading-5',
+                'mt-2 line-clamp-2 text-[11px] leading-5',
                 smartRun.error ? 'text-destructive' : 'text-muted-foreground',
               )}
+              title={smartRun.error ?? smartRun.message}
             >
               {smartRun.error ?? smartRun.message}
             </div>
             {smartRun.detail ? (
-              <div className="mt-1 truncate text-[10px] text-muted-foreground/80" title={smartRun.detail}>
+              <div className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground/80" title={smartRun.detail}>
                 {smartRun.detail}
               </div>
             ) : null}
