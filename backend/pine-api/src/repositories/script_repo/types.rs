@@ -56,14 +56,14 @@ pub struct ScriptSaveRequest {
 
 #[derive(Debug, Clone, Default)]
 pub struct ScriptDeleteBlockers {
-    pub linked_bots: i64,
+    pub active_linked_bots: i64,
     pub linked_schedules: i64,
     pub active_optimizer_runs: i64,
 }
 
 impl ScriptDeleteBlockers {
     pub fn is_blocked(&self) -> bool {
-        self.linked_bots > 0 || self.linked_schedules > 0 || self.active_optimizer_runs > 0
+        self.active_linked_bots > 0 || self.linked_schedules > 0 || self.active_optimizer_runs > 0
     }
 }
 

@@ -138,8 +138,11 @@ pub async fn delete_script(
 
 fn delete_blockers_message(blockers: &ScriptDeleteBlockers) -> String {
     let mut parts = Vec::new();
-    if blockers.linked_bots > 0 {
-        parts.push(format!("{} linked bot(s)", blockers.linked_bots));
+    if blockers.active_linked_bots > 0 {
+        parts.push(format!(
+            "{} active linked bot(s)",
+            blockers.active_linked_bots
+        ));
     }
     if blockers.linked_schedules > 0 {
         parts.push(format!(

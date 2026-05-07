@@ -674,7 +674,8 @@ impl ScriptRepository {
                     FROM bots
                     WHERE owner_id = $2
                       AND script_id = $1
-                ) AS linked_bots,
+                      AND status IN ('starting', 'running', 'stopping')
+                ) AS active_linked_bots,
                 (
                     SELECT COUNT(*)
                     FROM optimizer_schedules
@@ -696,7 +697,7 @@ impl ScriptRepository {
         .await?;
 
         let blockers = ScriptDeleteBlockers {
-            linked_bots: blockers.get("linked_bots"),
+            active_linked_bots: blockers.get("active_linked_bots"),
             linked_schedules: blockers.get("linked_schedules"),
             active_optimizer_runs: blockers.get("active_optimizer_runs"),
         };
@@ -704,6 +705,21 @@ impl ScriptRepository {
             tx.rollback().await?;
             return Ok(ScriptDeleteOutcome::Blocked(blockers));
         }
+
+        sqlx::query(
+            r#"
+            UPDATE bots
+            SET script_id = NULL,
+                updated_at = now()
+            WHERE owner_id = $2
+              AND script_id = $1
+              AND status NOT IN ('starting', 'running', 'stopping')
+            "#,
+        )
+        .bind(id)
+        .bind(owner_id)
+        .execute(&mut *tx)
+        .await?;
 
         sqlx::query(
             r#"

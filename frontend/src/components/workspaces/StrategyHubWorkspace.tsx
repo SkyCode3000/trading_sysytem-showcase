@@ -267,7 +267,7 @@ export default function StrategyHubWorkspace({
   const deleteFromWorkspace = useCallback(
     async (script: SavedScriptListItem) => {
       const confirmed = window.confirm(
-        `Delete "${script.name}" from this workspace? This marks your workspace copy as deleted. Shared library sources stay available. Linked bots or schedules must be removed first.`,
+        `Delete "${script.name}" from this workspace? This marks your workspace copy as deleted. Shared library sources stay available. Active bots or schedules must be stopped or removed first.`,
       )
       if (!confirmed) return
 
