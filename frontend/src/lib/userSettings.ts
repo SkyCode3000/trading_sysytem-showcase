@@ -61,6 +61,9 @@ export type UserSettings = {
     scriptIds?: string[]
     selectedScriptId?: string | null
   }
+  strategyWorkspace?: {
+    removedScriptIds?: string[]
+  }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
   }
@@ -228,6 +231,12 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
       }
     : undefined
 
+  const strategyWorkspace = isPlainObject(value.strategyWorkspace)
+    ? {
+        removedScriptIds: asStringArray(value.strategyWorkspace.removedScriptIds),
+      }
+    : undefined
+
   const symbolSearch = isPlainObject(value.symbolSearch)
     ? {
         activeQuote: asTrimmedString(value.symbolSearch.activeQuote),
@@ -259,6 +268,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     strategyReport,
     scanWorkspace,
     strategyLab,
+    strategyWorkspace,
     systemMonitor,
     symbolSearch,
     botsWorkspace,
@@ -281,6 +291,9 @@ const mergeUserSettings = (previous: UserSettings, next: Partial<UserSettings>):
   strategyLab: next.strategyLab
     ? { ...previous.strategyLab, ...next.strategyLab }
     : previous.strategyLab,
+  strategyWorkspace: next.strategyWorkspace
+    ? { ...previous.strategyWorkspace, ...next.strategyWorkspace }
+    : previous.strategyWorkspace,
   systemMonitor: next.systemMonitor
     ? { ...previous.systemMonitor, ...next.systemMonitor }
     : previous.systemMonitor,

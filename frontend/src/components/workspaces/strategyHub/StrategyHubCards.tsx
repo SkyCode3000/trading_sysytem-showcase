@@ -1,9 +1,12 @@
 import {
   AlertTriangle,
   Bot,
+  CheckCircle2,
   Clock3,
   Code2,
   Gauge,
+  Loader2,
+  Trash2,
 } from 'lucide-react'
 import type { StrategyControlSnapshot } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
@@ -46,7 +49,10 @@ export function PassportListCard({
   onOpenBots,
   onOpenScan,
   onOpenStudio,
+  onRemoveFromWorkspace,
+  onSmartRun,
   script,
+  smartRun,
   snapshot,
 }: {
   active: boolean
@@ -55,7 +61,10 @@ export function PassportListCard({
   onOpenBots: () => void
   onOpenScan: () => void
   onOpenStudio: () => void
+  onRemoveFromWorkspace: () => void
+  onSmartRun: () => void
   script: SavedScriptListItem
+  smartRun?: { isRunning: boolean; message?: string; error?: string }
   snapshot?: StrategyControlSnapshot
 }) {
   const passport = snapshot?.passport
@@ -117,13 +126,24 @@ export function PassportListCard({
             <span>v{script.version}</span>
           </div>
         </div>
-        <div className="shrink-0 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2 text-right">
-          <div className="text-xl font-semibold text-foreground">
-            {formatPercent(passport?.trust_score)}
+        <div className="flex shrink-0 items-start gap-2">
+          <div className="rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2 text-right">
+            <div className="text-xl font-semibold text-foreground">
+              {formatPercent(passport?.trust_score)}
+            </div>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              Trust
+            </div>
           </div>
-          <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-            Trust
-          </div>
+          <button
+            type="button"
+            onClick={onRemoveFromWorkspace}
+            aria-label="Remove from workspace"
+            title="Remove from workspace"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive"
+          >
+            <Trash2 size={13} />
+          </button>
         </div>
       </div>
 
@@ -211,6 +231,32 @@ export function PassportListCard({
           {error}
         </div>
       ) : null}
+
+      <div className="border-t border-border/45 px-4 py-3">
+        <button
+          type="button"
+          onClick={onSmartRun}
+          disabled={smartRun?.isRunning}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.11)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--primary)/0.17)] disabled:pointer-events-none disabled:opacity-60"
+        >
+          {smartRun?.isRunning ? (
+            <Loader2 size={13} className="animate-spin" />
+          ) : (
+            <CheckCircle2 size={13} />
+          )}
+          {smartRun?.isRunning ? 'Checking...' : 'Check strategy'}
+        </button>
+        {smartRun?.message || smartRun?.error ? (
+          <div
+            className={cn(
+              'mt-2 max-h-10 overflow-hidden text-[11px] leading-5',
+              smartRun.error ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {smartRun.error ?? smartRun.message}
+          </div>
+        ) : null}
+      </div>
 
       <div className="grid grid-cols-3 gap-2 border-t border-border/45 px-4 py-3">
         <button
