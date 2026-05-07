@@ -11,13 +11,36 @@ import { runBacktest } from '../../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../../lib/scriptCatalog'
 import { useAppStore } from '../../../store/appStore'
 
-type SmartRunUpdate = {
+export type SmartRunStage =
+  | 'opening'
+  | 'compile'
+  | 'baseline'
+  | 'passport'
+  | 'scan_prepare'
+  | 'scan_running'
+  | 'verify_exact'
+  | 'done'
+  | 'blocked'
+  | 'error'
+
+export type SmartRunStatus = 'running' | 'done' | 'error' | 'paused'
+
+export type SmartRunUpdate = {
+  status?: SmartRunStatus
+  stage: SmartRunStage
+  label: string
   message: string
+  detail?: string
+  progress?: number
+  runId?: string | null
   snapshot?: StrategyControlSnapshot
 }
 
-type SmartRunResult = {
+export type SmartRunResult = {
   message: string
+  stage: SmartRunStage
+  label: string
+  progress: number
   snapshot: StrategyControlSnapshot
 }
 
@@ -33,6 +56,10 @@ const SMART_RUN_OPTIMIZER_POLLS = 60
 const SMART_RUN_MAX_CONFIGS = 180
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+const progressPct = (value?: number | null) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.max(0, Math.min(1, value)) * 100)
+    : null
 
 const isActiveStatus = (status?: string | null) =>
   Boolean(status && ACTIVE_STATUSES.has(status))
@@ -157,7 +184,11 @@ const waitForCompile = async (
       return snapshot
     }
     callbacks.onUpdate?.({
+      stage: 'compile',
+      label: 'Compile',
       message: snapshot.compile.message ?? 'Compile is running...',
+      detail: `${snapshot.compile.status} / ${snapshot.compile.stage}`,
+      progress: 0.18,
       snapshot,
     })
     await sleep(SMART_RUN_POLL_MS)
@@ -173,10 +204,21 @@ const waitForOptimizerRun = async (
   let run: OptimizerRunDetailResponse | null = null
   for (let index = 0; index < SMART_RUN_OPTIMIZER_POLLS; index += 1) {
     run = await api.optimizerGet(runId)
-    const progress =
-      typeof run.progress === 'number' ? ` ${Math.round(run.progress * 100)}%` : ''
+    const progress = progressPct(run.progress)
+    const detailParts = [
+      run.status,
+      typeof run.processed_configs === 'number' && typeof run.total_configs === 'number'
+        ? `${run.processed_configs}/${run.total_configs} configs`
+        : null,
+      typeof run.queue_position === 'number' ? `queue #${run.queue_position}` : null,
+    ].filter(Boolean)
     callbacks.onUpdate?.({
-      message: run.message ?? `Smart scan ${run.status}${progress}`,
+      stage: 'scan_running',
+      label: 'Smart scan',
+      message: run.message ?? `Smart scan ${run.status}${progress === null ? '' : ` ${progress}%`}`,
+      detail: detailParts.join(' / '),
+      progress: typeof run.progress === 'number' ? 0.55 + Math.min(run.progress, 1) * 0.34 : 0.58,
+      runId,
     })
     if (isTerminalOptimizerRun(run)) return run
     await sleep(SMART_RUN_POLL_MS)
@@ -189,10 +231,20 @@ const maybeRunControlAction = async (
   action: string,
   callbacks: SmartRunCallbacks,
 ) => {
-  callbacks.onUpdate?.({ message: `Queueing ${action.replace('_', ' ')}...` })
+  callbacks.onUpdate?.({
+    stage: action === 'verify_exact' ? 'verify_exact' : 'scan_prepare',
+    label: action === 'verify_exact' ? 'Exact verify' : 'Control action',
+    message: `Queueing ${action.replace('_', ' ')}...`,
+    progress: action === 'verify_exact' ? 0.9 : 0.52,
+  })
   const response = await api.strategyControlAction(scriptId, { action })
   callbacks.onUpdate?.({
+    stage: action === 'verify_exact' ? 'verify_exact' : 'scan_prepare',
+    label: action === 'verify_exact' ? 'Exact verify' : 'Control action',
     message: response.action.reason,
+    detail: response.action.outcome,
+    progress: action === 'verify_exact' ? 0.92 : 0.55,
+    runId: response.action.optimizer_run_id ?? null,
     snapshot: response.snapshot,
   })
   return response.snapshot
@@ -218,13 +270,23 @@ export const runStrategySmartCheck = async (
   scriptId: string,
   callbacks: SmartRunCallbacks = {},
 ): Promise<SmartRunResult> => {
-  callbacks.onUpdate?.({ message: 'Opening strategy...' })
+  callbacks.onUpdate?.({
+    stage: 'opening',
+    label: 'Opening',
+    message: 'Opening strategy and loading saved source...',
+    progress: 0.05,
+  })
   const script = await loadScript(scriptId)
   const state = useAppStore.getState()
   state.setCurrentScript(toScriptListItem(script))
   state.setCode(script.code)
 
-  callbacks.onUpdate?.({ message: 'Checking saved compile...' })
+  callbacks.onUpdate?.({
+    stage: 'compile',
+    label: 'Compile',
+    message: 'Checking saved compile artifacts...',
+    progress: 0.12,
+  })
   let snapshot = await api.strategyControlStatus(scriptId)
   if (snapshot.compile.status === 'failed') {
     throw new Error(snapshot.compile.error ?? 'Saved compile failed.')
@@ -241,23 +303,53 @@ export const runStrategySmartCheck = async (
     if (snapshot.compile.status !== 'completed') {
       return {
         message: 'Compile is still running. Passport will update when it finishes.',
+        stage: 'compile',
+        label: 'Compile',
+        progress: 0.2,
         snapshot,
       }
     }
   }
 
-  callbacks.onUpdate?.({ message: 'Running baseline backtest...' })
-  const baselineOk = await runBacktest({
-    code: script.code,
-    forceCompile: true,
-    historyScope: 'loaded',
-    silent: true,
-  })
-  if (!baselineOk) {
-    throw new Error('Baseline backtest failed. Open Studio to inspect diagnostics.')
+  const existingActiveRunId =
+    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+      ? snapshot.latest_optimizer_run.id
+      : null
+
+  if (existingActiveRunId) {
+    callbacks.onUpdate?.({
+      stage: 'scan_running',
+      label: 'Smart scan',
+      message: 'Reconnected to active optimizer run...',
+      detail: `run ${existingActiveRunId}`,
+      progress: 0.56,
+      runId: existingActiveRunId,
+    })
+  } else {
+    callbacks.onUpdate?.({
+      stage: 'baseline',
+      label: 'Baseline',
+      message: 'Running baseline backtest on current market context...',
+      detail: `${useAppStore.getState().symbol} / ${useAppStore.getState().timeframe}`,
+      progress: 0.32,
+    })
+    const baselineOk = await runBacktest({
+      code: script.code,
+      forceCompile: true,
+      historyScope: 'loaded',
+      silent: true,
+    })
+    if (!baselineOk) {
+      throw new Error('Baseline backtest failed. Open Studio to inspect diagnostics.')
+    }
   }
 
-  callbacks.onUpdate?.({ message: 'Refreshing passport...' })
+  callbacks.onUpdate?.({
+    stage: 'passport',
+    label: 'Passport',
+    message: 'Refreshing strategy passport and readiness state...',
+    progress: 0.45,
+  })
   snapshot = await api.strategyControlStatus(scriptId)
 
   const activeRunId =
@@ -272,18 +364,42 @@ export const runStrategySmartCheck = async (
     snapshot.decision.state === 'needs_health_scan' ||
     (!snapshot.latest_optimizer_run && !snapshot.latest_health)
   ) {
-    callbacks.onUpdate?.({ message: 'Preparing smart scan...' })
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'Smart scan',
+      message: 'Extracting inputs and building a small safe grid...',
+      progress: 0.5,
+    })
     const smartRequest = await buildSmartOptimizerRequest(script)
     if (smartRequest) {
       callbacks.onUpdate?.({
+        stage: 'scan_prepare',
+        label: 'Smart scan',
         message: `Running small smart scan (${smartRequest.totalConfigs} configs)...`,
+        detail: `${smartRequest.request.symbols.join(', ')} / ${smartRequest.request.timeframes.join(', ')}`,
+        progress: 0.54,
       })
       const run = await api.optimizerRun({
         ...smartRequest.request,
         name: `Smart check: ${script.name}`,
       })
+      callbacks.onUpdate?.({
+        stage: 'scan_running',
+        label: 'Smart scan',
+        message: 'Optimizer run queued. Waiting for progress...',
+        detail: `run ${run.run_id}`,
+        progress: 0.56,
+        runId: run.run_id,
+      })
       await waitForOptimizerRun(run.run_id, callbacks)
       snapshot = await api.strategyControlStatus(scriptId)
+    } else {
+      callbacks.onUpdate?.({
+        stage: 'scan_prepare',
+        label: 'Smart scan',
+        message: 'No safe optimizer grid was found automatically. Passport refreshed only.',
+        progress: 0.72,
+      })
     }
   } else if (snapshot.decision.action === 'rescan') {
     snapshot = await maybeRunControlAction(scriptId, 'rescan', callbacks)
@@ -295,6 +411,21 @@ export const runStrategySmartCheck = async (
 
   snapshot = await api.strategyControlStatus(scriptId)
   const message = finalSmartRunMessage(snapshot)
-  callbacks.onUpdate?.({ message, snapshot })
-  return { message, snapshot }
+  const stage: SmartRunStage = snapshot.decision.state === 'blocked' ? 'blocked' : 'done'
+  callbacks.onUpdate?.({
+    status: 'done',
+    stage,
+    label: stage === 'blocked' ? 'Blocked' : 'Complete',
+    message,
+    detail: snapshot.decision.label,
+    progress: 1,
+    snapshot,
+  })
+  return {
+    message,
+    stage,
+    label: stage === 'blocked' ? 'Blocked' : 'Complete',
+    progress: 1,
+    snapshot,
+  }
 }

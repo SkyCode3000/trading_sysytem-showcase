@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Globe2,
   RefreshCw,
@@ -29,20 +29,33 @@ import {
   scriptMatchesQuery,
   summarizeHub,
 } from './strategyHub/strategyHubModel'
-import { runStrategySmartCheck } from './strategyHub/strategySmartRun'
+import {
+  runStrategySmartCheck,
+  type SmartRunStage,
+  type SmartRunStatus,
+  type SmartRunUpdate,
+} from './strategyHub/strategySmartRun'
 import {
   loadProfileRemovedWorkspaceScriptIds,
   persistLocalRemovedWorkspaceScriptIds,
   persistRemovedWorkspaceScriptIds,
+  persistWorkspaceSmartRuns,
   readRemovedWorkspaceScriptIds,
+  readWorkspaceSmartRuns,
   uniqueScriptIds,
 } from './strategyHub/strategyWorkspaceSettings'
 
 const STRATEGY_MODAL_KINDS = ['strategy'] as const
 type SmartRunState = {
-  status: 'running' | 'done' | 'error'
+  status: SmartRunStatus
+  stage?: SmartRunStage | string
+  label?: string
   message?: string
+  detail?: string
   error?: string
+  progress?: number
+  runId?: string | null
+  updatedAt?: number
 }
 
 type StrategyHubWorkspaceProps = {
@@ -84,7 +97,10 @@ export default function StrategyHubWorkspace({
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [smartRuns, setSmartRuns] = useState<Record<string, SmartRunState>>({})
+  const [smartRuns, setSmartRuns] = useState<Record<string, SmartRunState>>(() =>
+    readWorkspaceSmartRuns() as Record<string, SmartRunState>,
+  )
+  const resumedSmartRunIdsRef = useRef(new Set<string>())
   const removedScriptIdSet = useMemo(() => new Set(removedScriptIds), [removedScriptIds])
   const workspaceScripts = useMemo(
     () => scripts.filter((script) => !removedScriptIdSet.has(script.id)),
@@ -205,40 +221,81 @@ export default function StrategyHubWorkspace({
   const summary = useMemo(() => summarizeHub(loadedSnapshots), [loadedSnapshots])
 
   const handleSmartRun = useCallback(
-    async (scriptId: string) => {
-      setSmartRuns((current) => ({
-        ...current,
-        [scriptId]: { status: 'running', message: 'Starting smart check...' },
-      }))
+    async (scriptId: string, options: { resume?: boolean } = {}) => {
+      const writeSmartRun = (patch: SmartRunState) => {
+        setSmartRuns((current) => {
+          const next = {
+            ...current,
+            [scriptId]: {
+              ...current[scriptId],
+              ...patch,
+              updatedAt: Date.now(),
+            },
+          }
+          persistWorkspaceSmartRuns(next)
+          return next
+        })
+      }
+
+      writeSmartRun({
+        status: 'running',
+        stage: 'opening',
+        label: options.resume ? 'Resuming' : 'Starting',
+        message: options.resume ? 'Restoring smart check after page refresh...' : 'Starting smart check...',
+        progress: 0.03,
+      })
       try {
         const result = await runStrategySmartCheck(scriptId, {
-          onUpdate: ({ message, snapshot }) => {
-            setSmartRuns((current) => ({
-              ...current,
-              [scriptId]: { status: 'running', message },
-            }))
+          onUpdate: (update: SmartRunUpdate) => {
+            writeSmartRun({
+              status: update.status ?? 'running',
+              stage: update.stage,
+              label: update.label,
+              message: update.message,
+              detail: update.detail,
+              progress: update.progress,
+              runId: update.runId,
+              error: undefined,
+            })
+
+            const snapshot = update.snapshot
             if (snapshot) {
               setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
             }
           },
         })
         setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
-        setSmartRuns((current) => ({
-          ...current,
-          [scriptId]: { status: 'done', message: result.message },
-        }))
+        writeSmartRun({
+          status: 'done',
+          stage: result.stage,
+          label: result.label,
+          message: result.message,
+          detail: result.snapshot.decision.reason,
+          progress: result.progress,
+          error: undefined,
+        })
       } catch (err) {
-        setSmartRuns((current) => ({
-          ...current,
-          [scriptId]: {
-            status: 'error',
-            error: err instanceof Error ? err.message : 'Smart check failed',
-          },
-        }))
+        writeSmartRun({
+          status: 'error',
+          stage: 'error',
+          label: 'Error',
+          error: err instanceof Error ? err.message : 'Smart check failed',
+          progress: 1,
+        })
       }
     },
     [],
   )
+
+  useEffect(() => {
+    for (const script of workspaceScripts) {
+      const state = smartRuns[script.id]
+      if (state?.status !== 'running') continue
+      if (resumedSmartRunIdsRef.current.has(script.id)) continue
+      resumedSmartRunIdsRef.current.add(script.id)
+      void handleSmartRun(script.id, { resume: true })
+    }
+  }, [handleSmartRun, smartRuns, workspaceScripts])
 
   const removeFromWorkspace = useCallback(
     (script: SavedScriptListItem) => {
@@ -269,6 +326,7 @@ export default function StrategyHubWorkspace({
       setSmartRuns((current) => {
         const next = { ...current }
         delete next[script.id]
+        persistWorkspaceSmartRuns(next)
         return next
       })
     },
@@ -402,8 +460,12 @@ export default function StrategyHubWorkspace({
                     smartRuns[script.id]
                       ? {
                           isRunning: smartRuns[script.id].status === 'running',
+                          status: smartRuns[script.id].status,
+                          label: smartRuns[script.id].label,
                           message: smartRuns[script.id].message,
+                          detail: smartRuns[script.id].detail,
                           error: smartRuns[script.id].error,
+                          progress: smartRuns[script.id].progress,
                         }
                       : undefined
                   }

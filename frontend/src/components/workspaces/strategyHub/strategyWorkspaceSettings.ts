@@ -1,5 +1,9 @@
 import { api } from '../../../lib/api'
-import { readUserSettings, updateUserSettings } from '../../../lib/userSettings'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type StrategyWorkspaceSmartRunState,
+} from '../../../lib/userSettings'
 
 const isSettingsRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -55,4 +59,23 @@ export const persistLocalRemovedWorkspaceScriptIds = (removedScriptIds: string[]
   updateUserSettings({
     strategyWorkspace: { removedScriptIds: uniqueScriptIds(removedScriptIds) },
   })
+}
+
+export type PersistedStrategySmartRuns = Record<string, StrategyWorkspaceSmartRunState>
+
+export const readWorkspaceSmartRuns = (): PersistedStrategySmartRuns =>
+  readUserSettings().strategyWorkspace?.smartRuns ?? {}
+
+const pruneSmartRuns = (smartRuns: PersistedStrategySmartRuns): PersistedStrategySmartRuns => {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60_000
+  return Object.fromEntries(
+    Object.entries(smartRuns).filter(([, state]) => {
+      if (state.status === 'running') return true
+      return typeof state.updatedAt !== 'number' || state.updatedAt >= cutoff
+    }),
+  )
+}
+
+export const persistWorkspaceSmartRuns = (smartRuns: PersistedStrategySmartRuns) => {
+  updateUserSettings({ strategyWorkspace: { smartRuns: pruneSmartRuns(smartRuns) } })
 }

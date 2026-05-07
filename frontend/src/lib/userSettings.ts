@@ -10,6 +10,17 @@ export type StrategyReportMetricsTab =
   | 'tradesAnalysis'
   | 'capital'
   | 'runups'
+export type StrategyWorkspaceSmartRunStatus = 'running' | 'done' | 'error' | 'paused'
+export type StrategyWorkspaceSmartRunState = {
+  status?: StrategyWorkspaceSmartRunStatus
+  stage?: string
+  label?: string
+  message?: string
+  detail?: string
+  progress?: number
+  runId?: string | null
+  updatedAt?: number
+}
 export type SystemMonitorTab = 'performance' | 'system'
 export type SymbolSearchSortMode =
   | 'volume'
@@ -63,6 +74,7 @@ export type UserSettings = {
   }
   strategyWorkspace?: {
     removedScriptIds?: string[]
+    smartRuns?: Record<string, StrategyWorkspaceSmartRunState>
   }
   systemMonitor?: {
     activeTab?: SystemMonitorTab
@@ -107,6 +119,11 @@ const asBoolean = (value: unknown) =>
 const asFiniteNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
+const asClampedProgress = (value: unknown) => {
+  const numeric = asFiniteNumber(value)
+  return numeric === undefined ? undefined : Math.max(0, Math.min(1, numeric))
+}
+
 const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined => {
   if (value === 'editor') return 'studio'
   if (value === 'lab' || value === 'research') return 'strategies'
@@ -145,6 +162,37 @@ const asStrategyReportMetricsTab = (
 
 const asSystemMonitorTab = (value: unknown): SystemMonitorTab | undefined =>
   value === 'performance' || value === 'system' ? value : undefined
+
+const asSmartRunStatus = (value: unknown): StrategyWorkspaceSmartRunStatus | undefined =>
+  value === 'running' || value === 'done' || value === 'error' || value === 'paused'
+    ? value
+    : undefined
+
+const sanitizeSmartRuns = (
+  value: unknown
+): Record<string, StrategyWorkspaceSmartRunState> | undefined => {
+  if (!isPlainObject(value)) return undefined
+  const entries = Object.entries(value)
+    .map(([scriptId, raw]) => {
+      const normalizedScriptId = asTrimmedString(scriptId)
+      if (!normalizedScriptId || !isPlainObject(raw)) return null
+      const state: StrategyWorkspaceSmartRunState = {
+        status: asSmartRunStatus(raw.status),
+        stage: asTrimmedString(raw.stage),
+        label: asTrimmedString(raw.label),
+        message: asTrimmedString(raw.message),
+        detail: asTrimmedString(raw.detail),
+        progress: asClampedProgress(raw.progress),
+        runId: asNullableString(raw.runId),
+        updatedAt: asFiniteNumber(raw.updatedAt),
+      }
+      return [normalizedScriptId, state] as const
+    })
+    .filter((entry): entry is readonly [string, StrategyWorkspaceSmartRunState] =>
+      Boolean(entry)
+    )
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
 
 const asSymbolSearchSortMode = (value: unknown): SymbolSearchSortMode | undefined =>
   value === 'volume' ||
@@ -234,6 +282,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
   const strategyWorkspace = isPlainObject(value.strategyWorkspace)
     ? {
         removedScriptIds: asStringArray(value.strategyWorkspace.removedScriptIds),
+        smartRuns: sanitizeSmartRuns(value.strategyWorkspace.smartRuns),
       }
     : undefined
 

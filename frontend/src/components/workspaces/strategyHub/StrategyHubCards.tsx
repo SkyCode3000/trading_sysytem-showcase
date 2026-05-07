@@ -64,7 +64,15 @@ export function PassportListCard({
   onRemoveFromWorkspace: () => void
   onSmartRun: () => void
   script: SavedScriptListItem
-  smartRun?: { isRunning: boolean; message?: string; error?: string }
+  smartRun?: {
+    isRunning: boolean
+    status?: string
+    label?: string
+    message?: string
+    detail?: string
+    error?: string
+    progress?: number
+  }
   snapshot?: StrategyControlSnapshot
 }) {
   const passport = snapshot?.passport
@@ -73,6 +81,12 @@ export function PassportListCard({
   const latestHealth = snapshot?.latest_health
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
+  const smartRunProgress =
+    typeof smartRun?.progress === 'number' && Number.isFinite(smartRun.progress)
+      ? Math.max(0, Math.min(1, smartRun.progress))
+      : smartRun?.isRunning
+        ? 0.08
+        : undefined
   const reasons = [
     ...(passport?.blockers ?? []),
     ...(passport?.warnings ?? []),
@@ -244,16 +258,50 @@ export function PassportListCard({
           ) : (
             <CheckCircle2 size={13} />
           )}
-          {smartRun?.isRunning ? 'Checking...' : 'Check strategy'}
+          {smartRun?.isRunning
+            ? 'Checking...'
+            : smartRun?.status === 'error'
+              ? 'Retry check'
+              : smartRun?.status === 'done'
+                ? 'Check again'
+                : 'Check strategy'}
         </button>
         {smartRun?.message || smartRun?.error ? (
-          <div
-            className={cn(
-              'mt-2 max-h-10 overflow-hidden text-[11px] leading-5',
-              smartRun.error ? 'text-destructive' : 'text-muted-foreground',
-            )}
-          >
-            {smartRun.error ?? smartRun.message}
+          <div className="mt-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              <span className="truncate">{smartRun.label ?? 'Smart run'}</span>
+              {smartRunProgress !== undefined ? (
+                <span>{Math.round(smartRunProgress * 100)}%</span>
+              ) : null}
+            </div>
+            {smartRunProgress !== undefined ? (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.58)]">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all',
+                    smartRun.error
+                      ? 'bg-[hsl(var(--tv-red)/0.86)]'
+                      : smartRun.status === 'done'
+                        ? 'bg-[hsl(var(--tv-green)/0.86)]'
+                        : 'bg-[hsl(var(--primary)/0.86)]',
+                  )}
+                  style={{ width: `${Math.round(smartRunProgress * 100)}%` }}
+                />
+              </div>
+            ) : null}
+            <div
+              className={cn(
+                'mt-2 max-h-10 overflow-hidden text-[11px] leading-5',
+                smartRun.error ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              {smartRun.error ?? smartRun.message}
+            </div>
+            {smartRun.detail ? (
+              <div className="mt-1 truncate text-[10px] text-muted-foreground/80" title={smartRun.detail}>
+                {smartRun.detail}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
