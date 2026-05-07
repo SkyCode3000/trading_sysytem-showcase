@@ -9,7 +9,15 @@ import type {
 import { api } from '../../../lib/api'
 import { runBacktest } from '../../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../../lib/scriptCatalog'
+import { useAppEventsStore, type OptimizerRunUpdate } from '../../../store/appEventsStore'
 import { useAppStore } from '../../../store/appStore'
+import {
+  optimizerRunDetail,
+  optimizerRunLabel,
+  optimizerRunMessage,
+  smartRunProgressFromOptimizer,
+  type OptimizerProgressLike,
+} from './strategySmartProgress'
 
 export type SmartRunStage =
   | 'opening'
@@ -41,7 +49,9 @@ export type SmartRunResult = {
   message: string
   stage: SmartRunStage
   label: string
+  detail?: string
   progress: number
+  runId?: string | null
   snapshot: StrategyControlSnapshot
 }
 
@@ -57,16 +67,31 @@ const SMART_RUN_OPTIMIZER_POLLS = 180
 const SMART_RUN_MAX_CONFIGS = 180
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
-const progressPct = (value?: number | null) =>
-  typeof value === 'number' && Number.isFinite(value)
-    ? Math.round(Math.max(0, Math.min(1, value)) * 100)
-    : null
 
 const isActiveStatus = (status?: string | null) =>
   Boolean(status && ACTIVE_STATUSES.has(status))
 
-const isTerminalOptimizerRun = (run?: OptimizerRunDetailResponse | null) =>
+const isTerminalOptimizerRun = (run?: OptimizerProgressLike | null) =>
   Boolean(run?.status && TERMINAL_RUN_STATUSES.has(run.status))
+
+const mergeLiveOptimizerUpdate = (run: OptimizerRunDetailResponse): OptimizerRunDetailResponse => {
+  const update = useAppEventsStore.getState().optimizerRuns[run.id] as OptimizerRunUpdate | undefined
+  if (!update) return run
+  return {
+    ...run,
+    status: update.status ?? run.status,
+    stage: update.stage ?? run.stage,
+    stage_progress: update.stage_progress ?? run.stage_progress,
+    stage_current: update.stage_current ?? run.stage_current,
+    stage_total: update.stage_total ?? run.stage_total,
+    message: update.message ?? run.message,
+    processed_configs: update.processed_configs ?? run.processed_configs,
+    total_configs: update.total_configs ?? run.total_configs,
+    progress: update.progress ?? run.progress,
+    queue_position: update.queue_position ?? run.queue_position,
+    eta_ms: update.eta_ms ?? run.eta_ms,
+  }
+}
 
 const toFiniteNumber = (value: unknown, fallback: number) => {
   if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -212,21 +237,13 @@ const waitForOptimizerRun = async (
 ): Promise<OptimizerRunDetailResponse | null> => {
   let run: OptimizerRunDetailResponse | null = null
   for (let index = 0; index < SMART_RUN_OPTIMIZER_POLLS; index += 1) {
-    run = await api.optimizerGet(runId)
-    const progress = progressPct(run.progress)
-    const detailParts = [
-      run.status,
-      typeof run.processed_configs === 'number' && typeof run.total_configs === 'number'
-        ? `${run.processed_configs}/${run.total_configs} configs`
-        : null,
-      typeof run.queue_position === 'number' ? `queue #${run.queue_position}` : null,
-    ].filter(Boolean)
+    run = mergeLiveOptimizerUpdate(await api.optimizerGet(runId))
     callbacks.onUpdate?.({
       stage: 'scan_running',
-      label: 'Smart scan',
-      message: run.message ?? `Smart scan ${run.status}${progress === null ? '' : ` ${progress}%`}`,
-      detail: detailParts.join(' / '),
-      progress: typeof run.progress === 'number' ? 0.55 + Math.min(run.progress, 1) * 0.34 : 0.58,
+      label: optimizerRunLabel(run),
+      message: optimizerRunMessage(run),
+      detail: optimizerRunDetail(run),
+      progress: smartRunProgressFromOptimizer(run),
       runId,
     })
     if (isTerminalOptimizerRun(run)) return run
@@ -275,6 +292,23 @@ const finalSmartRunMessage = (snapshot: StrategyControlSnapshot) => {
   return snapshot.decision.reason || 'Strategy check completed.'
 }
 
+const runningSmartRunResult = (
+  snapshot: StrategyControlSnapshot,
+  run?: OptimizerProgressLike | null,
+): SmartRunResult => {
+  const sourceRun = (run ?? snapshot.latest_optimizer_run) as OptimizerProgressLike | null
+  return {
+    status: 'running',
+    message: optimizerRunMessage(sourceRun ?? { status: 'running' }),
+    stage: 'scan_running',
+    label: optimizerRunLabel(sourceRun),
+    detail: sourceRun ? optimizerRunDetail(sourceRun) : undefined,
+    progress: smartRunProgressFromOptimizer(sourceRun),
+    runId: sourceRun?.id ?? sourceRun?.run_id ?? null,
+    snapshot,
+  }
+}
+
 export const runStrategySmartCheck = async (
   scriptId: string,
   callbacks: SmartRunCallbacks = {},
@@ -315,6 +349,7 @@ export const runStrategySmartCheck = async (
         message: 'Compile is still running. Passport will update when it finishes.',
         stage: 'compile',
         label: 'Compile',
+        detail: snapshot.compile.stage,
         progress: 0.42,
         snapshot,
       }
@@ -370,14 +405,7 @@ export const runStrategySmartCheck = async (
     const run = await waitForOptimizerRun(activeRunId, callbacks)
     snapshot = await api.strategyControlStatus(scriptId)
     if (run && !isTerminalOptimizerRun(run)) {
-      return {
-        status: 'running',
-        message: 'Smart scan is still running. Passport will update as configs finish.',
-        stage: 'scan_running',
-        label: 'Smart scan',
-        progress: 0.88,
-        snapshot,
-      }
+      return runningSmartRunResult(snapshot, run)
     }
   } else if (
     snapshot.decision.state === 'needs_optimization' ||
@@ -395,8 +423,13 @@ export const runStrategySmartCheck = async (
       callbacks.onUpdate?.({
         stage: 'scan_prepare',
         label: 'Smart scan',
-        message: `Running small smart scan (${smartRequest.totalConfigs} configs)...`,
-        detail: `${smartRequest.request.symbols.join(', ')} / ${smartRequest.request.timeframes.join(', ')}`,
+        message: `Running automatic smart grid (${smartRequest.totalConfigs} configs)...`,
+        detail: [
+          `${smartRequest.request.symbols.join(', ')} / ${smartRequest.request.timeframes.join(', ')}`,
+          `auto grid ${Object.keys(smartRequest.request.param_overrides ?? {}).length} params`,
+          `${smartRequest.totalConfigs} configs`,
+          smartRequest.request.execution_mode,
+        ].join(' / '),
         progress: 0.54,
       })
       const run = await api.optimizerRun({
@@ -414,14 +447,7 @@ export const runStrategySmartCheck = async (
       const watchedRun = await waitForOptimizerRun(run.run_id, callbacks)
       snapshot = await api.strategyControlStatus(scriptId)
       if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
-        return {
-          status: 'running',
-          message: 'Smart scan is still running. Passport will update as configs finish.',
-          stage: 'scan_running',
-          label: 'Smart scan',
-          progress: 0.88,
-          snapshot,
-        }
+        return runningSmartRunResult(snapshot, watchedRun)
       }
     } else {
       callbacks.onUpdate?.({
@@ -433,34 +459,75 @@ export const runStrategySmartCheck = async (
     }
   } else if (snapshot.decision.action === 'rescan') {
     snapshot = await maybeRunControlAction(scriptId, 'rescan', callbacks)
+    const rescanRunId =
+      snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+        ? snapshot.latest_optimizer_run.id
+        : null
+    if (rescanRunId) {
+      const run = await waitForOptimizerRun(rescanRunId, callbacks)
+      snapshot = await api.strategyControlStatus(scriptId)
+      if (run && !isTerminalOptimizerRun(run)) {
+        return runningSmartRunResult(snapshot, run)
+      }
+    }
   }
 
   if (snapshot.decision.action === 'verify_exact') {
     snapshot = await maybeRunControlAction(scriptId, 'verify_exact', callbacks)
+    const verifyRunId =
+      snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+        ? snapshot.latest_optimizer_run.id
+        : null
+    if (verifyRunId) {
+      const run = await waitForOptimizerRun(verifyRunId, callbacks)
+      snapshot = await api.strategyControlStatus(scriptId)
+      if (run && !isTerminalOptimizerRun(run)) {
+        return runningSmartRunResult(snapshot, run)
+      }
+    }
   }
 
   snapshot = await api.strategyControlStatus(scriptId)
   const message = finalSmartRunMessage(snapshot)
-  const stage: SmartRunStage = snapshot.decision.state === 'blocked' ? 'blocked' : 'done'
   const status: SmartRunStatus =
     snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
       ? 'running'
       : 'done'
+  const activeFinalRun =
+    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+      ? snapshot.latest_optimizer_run
+      : null
+  const stage: SmartRunStage =
+    status === 'running'
+      ? 'scan_running'
+      : snapshot.decision.state === 'blocked'
+        ? 'blocked'
+        : 'done'
+  const label =
+    status === 'running'
+      ? optimizerRunLabel(activeFinalRun)
+      : stage === 'blocked'
+        ? 'Blocked'
+        : 'Complete'
+  const progress =
+    status === 'running' ? smartRunProgressFromOptimizer(activeFinalRun) : 1
   callbacks.onUpdate?.({
     status,
     stage,
-    label: stage === 'blocked' ? 'Blocked' : 'Complete',
+    label,
     message,
-    detail: snapshot.decision.label,
-    progress: 1,
+    detail: activeFinalRun ? optimizerRunDetail(activeFinalRun) : snapshot.decision.label,
+    progress,
     snapshot,
   })
   return {
     status,
     message,
     stage,
-    label: stage === 'blocked' ? 'Blocked' : 'Complete',
-    progress: 1,
+    label,
+    detail: activeFinalRun ? optimizerRunDetail(activeFinalRun) : snapshot.decision.label,
+    progress,
+    runId: activeFinalRun?.id ?? null,
     snapshot,
   }
 }

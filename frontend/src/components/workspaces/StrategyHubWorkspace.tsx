@@ -237,8 +237,9 @@ export default function StrategyHubWorkspace({
           stage: result.stage,
           label: result.label,
           message: result.message,
-          detail: result.snapshot.decision.reason,
+          detail: result.detail ?? result.snapshot.decision.reason,
           progress: result.progress,
+          runId: result.runId,
           error: undefined,
         })
       } catch (err) {

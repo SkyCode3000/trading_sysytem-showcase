@@ -22,6 +22,11 @@ import {
   toneClassName,
   type StrategyHubTone,
 } from './strategyHubModel'
+import {
+  ACTIVE_SCAN_STATUSES,
+  optimizerProgressFromSnapshot,
+  progressDetailParts,
+} from './strategySmartProgress'
 
 export function HubStat({
   label,
@@ -83,12 +88,32 @@ export function PassportListCard({
   const latestHealth = snapshot?.latest_health
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
-  const smartRunProgress =
+  const isActiveScan = Boolean(latestRun?.status && ACTIVE_SCAN_STATUSES.has(latestRun.status))
+  const optimizerProgress = optimizerProgressFromSnapshot(latestRun)
+  const rawSmartRunProgress =
     typeof smartRun?.progress === 'number' && Number.isFinite(smartRun.progress)
       ? Math.max(0, Math.min(1, smartRun.progress))
-      : smartRun?.isRunning
+      : null
+  const smartRunProgress =
+    smartRun?.isRunning && rawSmartRunProgress !== null
+      ? Math.min(0.96, rawSmartRunProgress)
+      : rawSmartRunProgress !== null
+        ? rawSmartRunProgress
+        : smartRun?.isRunning
         ? 0.08
-        : undefined
+        : isActiveScan && optimizerProgress !== null
+          ? Math.min(0.96, 0.55 + optimizerProgress * 0.38)
+          : undefined
+  const progressParts = progressDetailParts(smartRun, latestRun)
+  const progressMessage =
+    smartRun?.error ??
+    smartRun?.message ??
+    (isActiveScan
+      ? `Optimizer ${latestRun?.status ?? 'running'}${
+          optimizerProgress === null ? '' : ` ${Math.round(optimizerProgress * 100)}%`
+        }`
+      : null)
+  const progressLabel = smartRun?.label ?? (isActiveScan ? 'Active scan' : 'Smart run')
   const reasons = [
     ...(passport?.blockers ?? []),
     ...(passport?.warnings ?? []),
@@ -275,10 +300,10 @@ export function PassportListCard({
                 ? 'Check again'
                 : 'Check strategy'}
         </button>
-        {smartRun?.message || smartRun?.error ? (
+        {progressMessage ? (
           <div className="mt-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 py-2">
             <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              <span className="truncate">{smartRun.label ?? 'Smart run'}</span>
+              <span className="truncate">{progressLabel}</span>
               {smartRunProgress !== undefined ? (
                 <span>{Math.round(smartRunProgress * 100)}%</span>
               ) : null}
@@ -288,9 +313,9 @@ export function PassportListCard({
                 <div
                   className={cn(
                     'h-full rounded-full transition-all',
-                    smartRun.error
+                    smartRun?.error
                       ? 'bg-[hsl(var(--tv-red)/0.86)]'
-                      : smartRun.status === 'done'
+                      : smartRun?.status === 'done'
                         ? 'bg-[hsl(var(--tv-green)/0.86)]'
                         : 'bg-[hsl(var(--primary)/0.86)]',
                   )}
@@ -301,15 +326,23 @@ export function PassportListCard({
             <div
               className={cn(
                 'mt-2 line-clamp-2 text-[11px] leading-5',
-                smartRun.error ? 'text-destructive' : 'text-muted-foreground',
+                smartRun?.error ? 'text-destructive' : 'text-muted-foreground',
               )}
-              title={smartRun.error ?? smartRun.message}
+              title={progressMessage}
             >
-              {smartRun.error ?? smartRun.message}
+              {progressMessage}
             </div>
-            {smartRun.detail ? (
-              <div className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground/80" title={smartRun.detail}>
-                {smartRun.detail}
+            {progressParts.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {progressParts.map((part) => (
+                  <span
+                    key={part}
+                    className="max-w-full truncate rounded-full border border-border/55 bg-[hsl(var(--surface-soft)/0.24)] px-2 py-0.5 text-[10px] leading-4 text-muted-foreground/85"
+                    title={part}
+                  >
+                    {part}
+                  </span>
+                ))}
               </div>
             ) : null}
           </div>
