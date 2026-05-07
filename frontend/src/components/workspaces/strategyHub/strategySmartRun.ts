@@ -240,24 +240,26 @@ const buildSmartOptimizerRequest = async (
     extracted.inputs,
     inferredTitles,
   )
-  if (totalConfigs === 0) return null
+  const hasParamGrid = totalConfigs > 0
 
   const state = useAppStore.getState()
   return {
-    gridDetails,
-    totalConfigs,
+    gridDetails: hasParamGrid
+      ? gridDetails
+      : ['fixed inputs: no tunable strategy parameters detected'],
+    totalConfigs: hasParamGrid ? totalConfigs : 1,
     request: {
       script_id: script.id,
       code: script.code,
       symbols: [state.symbol],
       timeframes: [state.timeframe],
       lookback: { amount: 180, unit: 'day' },
-      param_overrides: overrides,
+      param_overrides: hasParamGrid ? overrides : {},
       top_k: 12,
       sort_by: 'total_return',
       execution_mode: 'cpu_adaptive',
-      adaptive_max_evals: Math.min(Math.max(totalConfigs * 3, 48), SMART_RUN_MAX_CONFIGS),
-      adaptive_scout_evals: Math.min(Math.max(totalConfigs, 24), 64),
+      adaptive_max_evals: Math.min(Math.max((hasParamGrid ? totalConfigs : 1) * 3, 48), SMART_RUN_MAX_CONFIGS),
+      adaptive_scout_evals: Math.min(Math.max(hasParamGrid ? totalConfigs : 1, 24), 64),
       adaptive_quality: 'auto',
     },
   }
@@ -358,11 +360,30 @@ const finalSmartRunMessage = (snapshot: StrategyControlSnapshot) => {
 const needsScanFollowup = (snapshot: StrategyControlSnapshot) =>
   snapshot.decision.state === 'needs_optimization' ||
   snapshot.decision.state === 'needs_health_scan' ||
-  snapshot.decision.action === 'optimize' ||
-  snapshot.decision.action === 'rescan'
+  snapshot.decision.action === 'optimize'
 
 const needsExactFollowup = (snapshot: StrategyControlSnapshot) =>
   snapshot.decision.action === 'verify_exact'
+
+const needsRescanFollowup = (snapshot: StrategyControlSnapshot) =>
+  snapshot.decision.action === 'rescan'
+
+const isSettledWatchlist = (snapshot: StrategyControlSnapshot) =>
+  snapshot.decision.state === 'watchlist' &&
+  snapshot.decision.action === 'rescan' &&
+  snapshot.passport.metrics.exact_verified
+
+const watchlistDetail = (snapshot: StrategyControlSnapshot) =>
+  [
+    snapshot.passport.metrics.exact_verified ? 'exact verified' : null,
+    typeof snapshot.latest_health?.health_score === 'number'
+      ? `health ${Math.round(snapshot.latest_health.health_score * 100)}%`
+      : null,
+    'forward shadow pending',
+    'open Scan for a deeper rescan',
+  ]
+    .filter(Boolean)
+    .join(' / ')
 
 const pausedSmartRunResult = (
   snapshot: StrategyControlSnapshot,
@@ -442,6 +463,18 @@ export const runStrategySmartCheck = async (
         snapshot,
       }
     }
+  }
+
+  if (isSettledWatchlist(snapshot)) {
+    const result = pausedSmartRunResult(
+      snapshot,
+      'Watchlist',
+      0.88,
+      watchlistDetail(snapshot),
+      'done',
+    )
+    callbacks.onUpdate?.(result)
+    return result
   }
 
   const existingActiveRunId =
@@ -600,6 +633,17 @@ export const runStrategySmartCheck = async (
       0.86,
       snapshot.decision.label,
       'verify_exact',
+    )
+    callbacks.onUpdate?.(result)
+    return result
+  }
+  if (!activeFinalRun && needsRescanFollowup(snapshot)) {
+    const result = pausedSmartRunResult(
+      snapshot,
+      isSettledWatchlist(snapshot) ? 'Watchlist' : 'Rescan needed',
+      isSettledWatchlist(snapshot) ? 0.88 : 0.78,
+      isSettledWatchlist(snapshot) ? watchlistDetail(snapshot) : snapshot.decision.label,
+      'done',
     )
     callbacks.onUpdate?.(result)
     return result

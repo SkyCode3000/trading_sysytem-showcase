@@ -152,18 +152,6 @@ pub(super) async fn execute_verify_exact(
             )
         }
     };
-    if best_result
-        .inputs
-        .as_object()
-        .map(|inputs| inputs.is_empty())
-        .unwrap_or(true)
-    {
-        return ActionExecution::rejected(
-            "verify_exact",
-            "The latest health best candidate has no inputs to narrow exact verification.",
-        );
-    }
-
     let request = build_exact_verification_request(&source_request, &best_result);
     let name = format!("Control exact verify: {}", context.script.script.name);
     enqueue_control_optimizer_run(
@@ -342,5 +330,27 @@ mod tests {
             request.param_overrides.get("input_1"),
             Some(ParamRangeOverride::Select { options }) if options == &vec![json!(true)]
         ));
+    }
+
+    #[test]
+    fn exact_verification_allows_fixed_inputless_candidate() {
+        let best = GridResultApi {
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "1h".to_string(),
+            inputs: json!({}),
+            net_profit: 10.0,
+            total_return_pct: 10.0,
+            num_trades: 5,
+            win_rate: 60.0,
+            max_drawdown_pct: 2.0,
+            sharpe_ratio: 1.5,
+            profit_factor: 1.8,
+        };
+
+        let request = build_exact_verification_request(&source_request(), &best);
+
+        assert_eq!(request.execution_mode, "cpu");
+        assert_eq!(request.top_k, 1);
+        assert!(request.param_overrides.is_empty());
     }
 }

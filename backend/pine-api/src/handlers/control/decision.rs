@@ -120,6 +120,16 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
     }
 
     if should_stop {
+        if input.exact_verified {
+            return decision(
+                "blocked",
+                "rescan",
+                "Blocked by health",
+                "Health remains below the control boundary after exact verification.",
+                vec![format_score_warning("Health", health_score)],
+                Vec::new(),
+            );
+        }
         return decision(
             "blocked",
             "verify_exact",
@@ -280,6 +290,33 @@ mod tests {
 
         assert_eq!(decision.state, "stop_required");
         assert_eq!(decision.action, "stop_bot");
+    }
+
+    #[test]
+    fn decision_verifies_blocked_health_before_exact_check() {
+        let mut signal = input();
+        signal.health_state = Some("disabled");
+        signal.health_score = Some(0.31);
+        signal.exact_verified = false;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "blocked");
+        assert_eq!(decision.action, "verify_exact");
+    }
+
+    #[test]
+    fn decision_does_not_repeat_exact_when_blocked_health_is_verified() {
+        let mut signal = input();
+        signal.health_state = Some("disabled");
+        signal.health_score = Some(0.31);
+        signal.exact_verified = true;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "blocked");
+        assert_eq!(decision.action, "rescan");
+        assert_eq!(decision.label, "Blocked by health");
     }
 
     #[test]

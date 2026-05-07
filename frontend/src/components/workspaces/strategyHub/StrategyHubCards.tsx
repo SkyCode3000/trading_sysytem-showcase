@@ -93,27 +93,51 @@ export function PassportListCard({
     decision &&
       (decision.state === 'needs_optimization' ||
         decision.state === 'needs_health_scan' ||
-        decision.action === 'optimize' ||
-        decision.action === 'rescan'),
+        decision.action === 'optimize'),
   )
   const needsExactFollowup = decision?.action === 'verify_exact'
-  const hasPendingFollowup = needsScanFollowup || needsExactFollowup
+  const needsRescanFollowup = decision?.action === 'rescan'
+  const hasPendingFollowup = needsScanFollowup || needsExactFollowup || needsRescanFollowup
+  const shouldReflectDecisionFollowup = Boolean(
+    hasPendingFollowup && !smartRun?.isRunning && smartRun?.status !== 'error',
+  )
+  const isSettledWatchlist = Boolean(
+    decision?.state === 'watchlist' &&
+      decision.action === 'rescan' &&
+      passport?.metrics.exact_verified,
+  )
   const effectiveSmartRunStatus =
-    smartRun?.status === 'done' && hasPendingFollowup ? 'paused' : smartRun?.status
-  const followupLabel = needsExactFollowup ? 'Exact check needed' : 'Scan needed'
+    shouldReflectDecisionFollowup && ['done', 'paused', undefined].includes(smartRun?.status)
+      ? 'paused'
+      : smartRun?.status
+  const followupLabel = needsExactFollowup
+    ? 'Exact check needed'
+    : needsScanFollowup
+      ? 'Scan needed'
+      : isSettledWatchlist
+        ? 'Watchlist'
+        : 'Rescan needed'
   const followupDetail = needsExactFollowup
     ? 'Run CPU Exact verification'
-    : 'Run CPU Adaptive or CPU Exact scan'
+    : needsScanFollowup
+      ? 'Run CPU Adaptive or CPU Exact scan'
+      : isSettledWatchlist
+        ? 'Exact verified / forward shadow pending / open Scan for a deeper rescan'
+        : 'Run a fresh scan to refresh health'
   const smartRunDetail =
-    smartRun?.status === 'done' && hasPendingFollowup
-      ? [followupDetail, smartRun.detail].filter(Boolean).join(' / ')
+    shouldReflectDecisionFollowup
+      ? [followupDetail, smartRun?.detail].filter(Boolean).join(' / ')
       : smartRun?.detail
   const optimizerProgress = optimizerProgressFromSnapshot(latestRun)
   const rawSmartRunProgress =
-    smartRun?.status === 'done' && hasPendingFollowup
+    shouldReflectDecisionFollowup
       ? needsExactFollowup
         ? 0.86
-        : 0.72
+        : needsScanFollowup
+          ? 0.72
+          : isSettledWatchlist
+            ? 0.88
+            : 0.78
       : typeof smartRun?.progress === 'number' && Number.isFinite(smartRun.progress)
         ? Math.max(0, Math.min(1, smartRun.progress))
         : null
@@ -133,8 +157,8 @@ export function PassportListCard({
   )
   const progressMessage =
     smartRun?.error ??
-    (smartRun?.status === 'done' && hasPendingFollowup
-      ? decision?.reason ?? smartRun.message
+    (shouldReflectDecisionFollowup
+      ? decision?.reason ?? smartRun?.message
       : smartRun?.message) ??
     (isActiveScan
       ? `Optimizer ${latestRun?.status ?? 'running'}${
@@ -142,9 +166,16 @@ export function PassportListCard({
         }`
       : null)
   const progressLabel =
-    smartRun?.status === 'done' && hasPendingFollowup
+    shouldReflectDecisionFollowup
       ? followupLabel
       : smartRun?.label ?? (isActiveScan ? 'Active scan' : 'Smart run')
+  const followupButtonLabel = needsExactFollowup
+    ? 'Verify exact'
+    : needsScanFollowup
+      ? 'Run smart scan'
+      : isSettledWatchlist
+        ? 'Refresh status'
+        : 'Run rescan'
   const reasons = [
     ...(passport?.blockers ?? []),
     ...(passport?.warnings ?? []),
@@ -329,8 +360,8 @@ export function PassportListCard({
                 ? 'Continue check'
               : effectiveSmartRunStatus === 'done'
                 ? 'Check again'
-                : effectiveSmartRunStatus === 'paused'
-                  ? 'Continue check'
+              : effectiveSmartRunStatus === 'paused'
+                ? followupButtonLabel
                 : 'Check strategy'}
         </button>
         {progressMessage ? (
