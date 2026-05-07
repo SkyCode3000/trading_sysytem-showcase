@@ -22,29 +22,57 @@ pub struct ScriptRepository {
     pool: PgPool,
 }
 
+const ABSOLUTELY_READY_STRATEGY_CONDITION: &str = r#"
+EXISTS (
+    SELECT 1
+    FROM script_engine_status es
+    WHERE es.script_id = s.id
+      AND es.last_version = s.current_version
+      AND es.tv_parity_status = 'matched'
+      AND es.xlsx_parity_status = 'matched'
+      AND es.table_parity_status = 'matched'
+      AND es.cpu_gpu_exact_parity_status = 'matched'
+      AND es.cpu_gpu_fast_parity_status = 'matched'
+)
+AND EXISTS (
+    SELECT 1
+    FROM tradingview_golden_captures g
+    WHERE g.script_id = s.id
+      AND g.capture_status = 'usable'
+)
+"#;
+
+fn strategy_user_availability_condition(owner_predicate: Option<&str>) -> String {
+    let owner_clause = owner_predicate
+        .map(|predicate| format!(" OR ({predicate})"))
+        .unwrap_or_default();
+    format!("(s.kind <> 'strategy'{owner_clause} OR ({ABSOLUTELY_READY_STRATEGY_CONDITION}))")
+}
+
 impl ScriptRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 
     pub async fn list_public_summaries(&self) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
-        let rows = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE s.is_public = true
+              AND {}
             ORDER BY s.updated_at DESC
             "#,
-        )
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let rows = sqlx::query(&query).fetch_all(&self.pool).await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
 
     pub async fn list_public(&self) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
-        let rows = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at, v.code, v.version
@@ -52,11 +80,12 @@ impl ScriptRepository {
             JOIN script_versions v
               ON v.script_id = s.id AND v.version = s.current_version
             WHERE s.is_public = true
+              AND {}
             ORDER BY s.updated_at DESC
             "#,
-        )
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let rows = sqlx::query(&query).fetch_all(&self.pool).await?;
 
         rows.into_iter().map(row_to_script_with_code).collect()
     }
@@ -156,7 +185,7 @@ impl ScriptRepository {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
-        let rows = sqlx::query(
+        let sql = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
@@ -167,6 +196,7 @@ impl ScriptRepository {
                    OR m.remote_name ILIKE ('%' || $1 || '%')
                    OR m.author_username ILIKE ('%' || $1 || '%'))
               AND ($2::text IS NULL OR s.kind = $2)
+              AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
               COALESCE(m.views_count, 0) DESC,
@@ -174,13 +204,15 @@ impl ScriptRepository {
               s.updated_at DESC
             LIMIT $3 OFFSET $4
             "#,
-        )
-        .bind(query)
-        .bind(kind)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let rows = sqlx::query(&sql)
+            .bind(query)
+            .bind(kind)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
@@ -193,7 +225,7 @@ impl ScriptRepository {
             return Ok(Vec::new());
         }
 
-        let rows = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
@@ -201,16 +233,19 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.id = ANY($1::uuid[])
+              AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
               COALESCE(m.views_count, 0) DESC,
               m.updated_at DESC,
               s.updated_at DESC
             "#,
-        )
-        .bind(ids.to_vec())
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let rows = sqlx::query(&query)
+            .bind(ids.to_vec())
+            .fetch_all(&self.pool)
+            .await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
@@ -223,25 +258,28 @@ impl ScriptRepository {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
-        let rows = sqlx::query(
+        let sql = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND {}
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
               AND ($3::text IS NULL OR s.kind = $3)
             ORDER BY s.updated_at DESC
             LIMIT $4 OFFSET $5
             "#,
-        )
-        .bind(owner_id)
-        .bind(query)
-        .bind(kind)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(Some("$1::uuid IS NOT NULL AND s.owner_id = $1"))
+        );
+        let rows = sqlx::query(&sql)
+            .bind(owner_id)
+            .bind(query)
+            .bind(kind)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
@@ -255,20 +293,23 @@ impl ScriptRepository {
             return Ok(Vec::new());
         }
 
-        let rows = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
             FROM scripts s
             WHERE (s.is_public = true OR ($1::uuid IS NOT NULL AND s.owner_id = $1))
+              AND {}
               AND s.id = ANY($2::uuid[])
             ORDER BY s.updated_at DESC
             "#,
-        )
-        .bind(owner_id)
-        .bind(ids.to_vec())
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(Some("$1::uuid IS NOT NULL AND s.owner_id = $1"))
+        );
+        let rows = sqlx::query(&query)
+            .bind(owner_id)
+            .bind(ids.to_vec())
+            .fetch_all(&self.pool)
+            .await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
@@ -321,7 +362,7 @@ impl ScriptRepository {
         &self,
         kind: &str,
     ) -> Result<Vec<ScriptWithCode>, sqlx::Error> {
-        let rows = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at, v.code, v.version
@@ -331,16 +372,16 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.kind = $1
+              AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
               COALESCE(m.views_count, 0) DESC,
               m.updated_at DESC,
               s.updated_at DESC
             "#,
-        )
-        .bind(kind)
-        .fetch_all(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let rows = sqlx::query(&query).bind(kind).fetch_all(&self.pool).await?;
 
         rows.into_iter().map(row_to_script_with_code).collect()
     }
@@ -349,7 +390,7 @@ impl ScriptRepository {
         &self,
         source_id: Uuid,
     ) -> Result<Option<ScriptImportSource>, sqlx::Error> {
-        let row = sqlx::query(
+        let query = format!(
             r#"
             SELECT s.name, s.kind, v.code, v.inputs_schema
             FROM scripts s
@@ -358,12 +399,15 @@ impl ScriptRepository {
             JOIN script_source_metadata m
               ON m.script_id = s.id
             WHERE s.id = $1
+              AND {}
             LIMIT 1
             "#,
-        )
-        .bind(source_id)
-        .fetch_optional(&self.pool)
-        .await?;
+            strategy_user_availability_condition(None)
+        );
+        let row = sqlx::query(&query)
+            .bind(source_id)
+            .fetch_optional(&self.pool)
+            .await?;
 
         Ok(row.map(|row| ScriptImportSource {
             name: row.get("name"),
@@ -389,6 +433,22 @@ impl ScriptRepository {
         .await?;
 
         Ok(row.map(row_to_script_with_code).transpose()?)
+    }
+
+    pub async fn is_absolutely_ready_strategy(&self, id: Uuid) -> Result<bool, sqlx::Error> {
+        let query = format!(
+            r#"
+            SELECT EXISTS (
+                SELECT 1
+                FROM scripts s
+                WHERE s.id = $1
+                  AND s.kind = 'strategy'
+                  AND ({ABSOLUTELY_READY_STRATEGY_CONDITION})
+            ) AS ready
+            "#
+        );
+        let row = sqlx::query(&query).bind(id).fetch_one(&self.pool).await?;
+        Ok(row.get("ready"))
     }
 
     pub async fn find_tradingview_library_source(
@@ -540,5 +600,37 @@ impl ScriptRepository {
             .execute(&self.pool)
             .await?;
         Ok(result.rows_affected() > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn availability_gate_requires_full_replay_stack() {
+        let condition = strategy_user_availability_condition(None);
+        for required in [
+            "es.last_version = s.current_version",
+            "es.tv_parity_status = 'matched'",
+            "es.xlsx_parity_status = 'matched'",
+            "es.table_parity_status = 'matched'",
+            "es.cpu_gpu_exact_parity_status = 'matched'",
+            "es.cpu_gpu_fast_parity_status = 'matched'",
+            "g.capture_status = 'usable'",
+        ] {
+            assert!(
+                condition.contains(required),
+                "availability condition must include {required}"
+            );
+        }
+    }
+
+    #[test]
+    fn availability_gate_allows_owner_drafts_but_filters_public_strategies() {
+        let condition = strategy_user_availability_condition(Some("s.owner_id = $1"));
+        assert!(condition.contains("s.kind <> 'strategy'"));
+        assert!(condition.contains("OR (s.owner_id = $1)"));
+        assert!(condition.contains("OR ("));
     }
 }

@@ -25,10 +25,29 @@ pub async fn get_script(
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
-    match script {
-        Some(script) if visible_to(&auth, &script) => Ok(Json(ScriptResponse::from(script))),
-        _ => Err(script_not_found(&id)),
+    let Some(script) = script else {
+        return Err(script_not_found(&id));
+    };
+    if !visible_to(&auth, &script) {
+        return Err(script_not_found(&id));
     }
+
+    let is_owner = auth
+        .id
+        .map(|owner_id| owner_id == script.script.owner_id)
+        .unwrap_or(false);
+    if script.script.kind == "strategy" && !is_owner {
+        let ready = state
+            .script_repo()
+            .is_absolutely_ready_strategy(script_id)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        if !ready {
+            return Err(script_not_found(&id));
+        }
+    }
+
+    Ok(Json(ScriptResponse::from(script)))
 }
 
 /// Save or update saved script.
