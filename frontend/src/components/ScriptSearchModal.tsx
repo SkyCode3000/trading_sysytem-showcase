@@ -4,6 +4,7 @@ import ScriptSearchResultsPanel from './scriptSearch/ScriptSearchResultsPanel'
 import {
   type ScriptKindFilter,
   type ScriptOption,
+  type ScriptSelectMeta,
   type ScriptSelectableKind,
 } from './scriptSearch/scriptSearchModel'
 import useScriptSearchController from './scriptSearch/useScriptSearchController'
@@ -13,7 +14,7 @@ type ScriptSearchModalProps = {
   open: boolean
   scripts: ScriptOption[]
   activeScriptId: string | null
-  onSelect: (scriptId: string, script?: ScriptOption) => void
+  onSelect: (scriptId: string, script?: ScriptOption, meta?: ScriptSelectMeta) => void
   onClose: () => void
   onOpenLibrary?: () => void
   title?: string

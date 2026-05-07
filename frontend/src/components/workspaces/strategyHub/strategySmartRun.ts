@@ -11,6 +11,14 @@ import { runBacktest } from '../../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../../lib/scriptCatalog'
 import { useAppEventsStore, type OptimizerRunUpdate } from '../../../store/appEventsStore'
 import { useAppStore } from '../../../store/appStore'
+import { DEFAULT_MODEL_ID } from '../../../features/aiChat/prompt'
+import {
+  applyAiGridFillSuggestion,
+  buildAiGridFillMessages,
+  buildAiGridFillTarget,
+  parseAiGridFillJson,
+} from '../../../features/gridOptimizer/aiGridFillModel'
+import { buildOptimizerOverrides } from '../../../features/gridOptimizer/inputOverrides'
 import { inferOptimizerInputTitlesFromCode } from '../../../features/gridOptimizer/resultsInputLabels'
 import {
   optimizerRunDetail,
@@ -60,13 +68,30 @@ type SmartRunCallbacks = {
   onUpdate?: (update: SmartRunUpdate) => void
 }
 
+export type SmartRunDepth = 'smart' | 'deep'
+
+type SmartRunOptions = {
+  depth?: SmartRunDepth
+}
+
+type SmartOptimizerPlan = {
+  gridDetails: string[]
+  gridSource: 'ai' | 'local' | 'fixed'
+  request: GridOptimizeRequest
+  totalConfigs: number
+}
+
 const ACTIVE_STATUSES = new Set(['pending', 'queued', 'running', 'canceling'])
 const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'canceled'])
 const SMART_RUN_POLL_MS = 1_200
 const SMART_RUN_COMPILE_POLLS = 300
 const SMART_RUN_OPTIMIZER_POLLS = 180
+const DEEP_RUN_OPTIMIZER_POLLS = 360
 const SMART_RUN_MAX_CONFIGS = 180
 const SMART_RUN_GRID_PARAM_LIMIT = 3
+const DEEP_RUN_MAX_EVALS = 600
+const DEEP_RUN_SCOUT_EVALS = 160
+const DEEP_RUN_TOP_K = 20
 const SMART_GRID_UTILITY_LABEL_PATTERN =
   /\b(back\s*test|backtest|from|to|start|end|month|day|year|date|config)\b/i
 const SMART_GRID_EXACT_UTILITY_LABELS = new Set(['from', 'to', 'month', 'day', 'year', 'date', 'config'])
@@ -229,40 +254,222 @@ export const buildSmartParamOverrides = (
   return { gridDetails, overrides, totalConfigs: Object.keys(overrides).length > 0 ? totalConfigs : 0 }
 }
 
+const optimizerInputsForAiGrid = (
+  inputs: InputSchemaItem[],
+  inferredTitles?: Map<string, string>,
+) =>
+  inputs
+    .filter((input) => !isSmartGridUtilityInput(input, inferredTitles))
+    .map((input) => ({
+      ...input,
+      title: inputLabel(input, inferredTitles),
+    }))
+
+const adaptiveMaxEvals = (totalConfigs: number, depth: SmartRunDepth) => {
+  if (totalConfigs <= 1) return 1
+  if (depth === 'deep') return Math.min(Math.max(totalConfigs, 120), DEEP_RUN_MAX_EVALS)
+  return Math.min(Math.max(totalConfigs * 3, 48), SMART_RUN_MAX_CONFIGS)
+}
+
+const adaptiveScoutEvals = (totalConfigs: number, depth: SmartRunDepth) => {
+  if (totalConfigs <= 1) return 1
+  if (depth === 'deep') {
+    return Math.min(Math.max(Math.ceil(totalConfigs * 0.2), 40), DEEP_RUN_SCOUT_EVALS)
+  }
+  return Math.min(Math.max(totalConfigs, 24), 64)
+}
+
+const buildOptimizerPlan = ({
+  script,
+  gridDetails,
+  gridSource,
+  overrides,
+  totalConfigs,
+  depth,
+}: {
+  script: ScriptResponse
+  gridDetails: string[]
+  gridSource: SmartOptimizerPlan['gridSource']
+  overrides: Record<string, ParamRangeOverride>
+  totalConfigs: number
+  depth: SmartRunDepth
+}): SmartOptimizerPlan => {
+  const state = useAppStore.getState()
+  const effectiveTotalConfigs = Math.max(1, totalConfigs)
+  return {
+    gridDetails: gridDetails.length > 0
+      ? gridDetails
+      : ['fixed inputs: no tunable strategy parameters detected'],
+    gridSource,
+    totalConfigs: effectiveTotalConfigs,
+    request: {
+      script_id: script.id,
+      code: script.code,
+      symbols: [state.symbol],
+      timeframes: [state.timeframe],
+      lookback: { amount: depth === 'deep' ? 365 : 180, unit: 'day' },
+      param_overrides: overrides,
+      top_k: depth === 'deep' ? DEEP_RUN_TOP_K : 12,
+      sort_by: 'total_return',
+      execution_mode: 'cpu_adaptive',
+      adaptive_max_evals: adaptiveMaxEvals(effectiveTotalConfigs, depth),
+      adaptive_scout_evals: adaptiveScoutEvals(effectiveTotalConfigs, depth),
+      adaptive_quality: 'auto',
+    },
+  }
+}
+
+const buildAiGridOptimizerPlan = async (
+  script: ScriptResponse,
+  inputs: InputSchemaItem[],
+  inferredTitles: Map<string, string>,
+  callbacks: SmartRunCallbacks,
+): Promise<SmartOptimizerPlan | null> => {
+  const state = useAppStore.getState()
+  const aiInputs = optimizerInputsForAiGrid(inputs, inferredTitles)
+  if (aiInputs.length === 0) return null
+
+  callbacks.onUpdate?.({
+    stage: 'scan_prepare',
+    label: 'AI grid',
+    message: 'Checking AI settings before building the deep scan grid...',
+    progress: 0.49,
+  })
+
+  const settings = await api.getAiSettings().catch(() => null)
+  if (!settings?.openrouter_token) {
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'AI grid',
+      message: 'AI grid fill is not configured; using the safe local grid fallback...',
+      detail: 'OpenRouter token is missing in AI settings.',
+      progress: 0.51,
+    })
+    return null
+  }
+
+  const target = buildAiGridFillTarget({
+    symbols: [state.symbol],
+    timeframes: [state.timeframe],
+  })
+  let conversationId: string | null = null
+  try {
+    const conversation = await api.createConversation(`AI import scan grid - ${script.name}`)
+    conversationId = conversation.id
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'AI grid',
+      message: 'Generating a budgeted deep parameter grid with AI...',
+      detail: `${state.symbol} / ${state.timeframe} / target ${target.minInputCombinations}-${target.maxInputCombinations} input configs`,
+      progress: 0.52,
+    })
+
+    const response = await api.aiChat({
+      conversation_id: conversationId,
+      model: settings.selected_model || DEFAULT_MODEL_ID,
+      max_tokens: 1_000,
+      messages: buildAiGridFillMessages({
+        scriptName: script.name,
+        inputSchema: aiInputs,
+        scope: {
+          symbols: [state.symbol],
+          timeframes: [state.timeframe],
+          rangeFrom: '',
+          rangeTo: '',
+          sortBy: 'total_return',
+          topK: DEEP_RUN_TOP_K,
+        },
+        target,
+      }),
+    })
+    const aiResult = applyAiGridFillSuggestion(
+      aiInputs,
+      parseAiGridFillJson(response.message.content),
+      target,
+    )
+    const prepared = buildOptimizerOverrides(aiInputs, aiResult.overrides)
+    if (prepared.invalidReasons.length > 0 || prepared.enabled.length === 0) {
+      callbacks.onUpdate?.({
+        stage: 'scan_prepare',
+        label: 'AI grid',
+        message: 'AI grid needs manual cleanup; using the safe local grid fallback...',
+        detail: prepared.invalidReasons.join(' ') || 'No enabled parameters returned.',
+        progress: 0.53,
+      })
+      return null
+    }
+
+    const totalConfigs = Math.max(1, aiResult.inputCombinations * target.marketSlots)
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'AI grid',
+      message: `AI grid ready: ${prepared.enabled.length} parameters, ${totalConfigs} configs.`,
+      detail: aiResult.summary,
+      progress: 0.54,
+    })
+    return buildOptimizerPlan({
+      script,
+      depth: 'deep',
+      gridSource: 'ai',
+      gridDetails: [
+        aiResult.summary,
+        ...prepared.enabled.map((item) => `${item.label}: ${item.count} point${item.count === 1 ? '' : 's'}`),
+      ],
+      overrides: prepared.overrides,
+      totalConfigs,
+    })
+  } catch (error) {
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'AI grid',
+      message: 'AI grid generation failed; using the safe local grid fallback...',
+      detail: error instanceof Error ? error.message : 'AI grid failed',
+      progress: 0.53,
+    })
+    return null
+  } finally {
+    if (conversationId) {
+      api.deleteConversation(conversationId).catch(() => {})
+    }
+  }
+}
+
 const buildSmartOptimizerRequest = async (
   script: ScriptResponse,
-): Promise<{ gridDetails: string[]; request: GridOptimizeRequest; totalConfigs: number } | null> => {
+  options: SmartRunOptions = {},
+  callbacks: SmartRunCallbacks = {},
+): Promise<SmartOptimizerPlan | null> => {
+  const depth = options.depth ?? 'smart'
   const extracted = await api.extractInputs(script.code)
   if (!extracted.is_strategy) return null
 
   const inferredTitles = inferOptimizerInputTitlesFromCode(script.code)
+  if (depth === 'deep') {
+    const aiPlan = await buildAiGridOptimizerPlan(
+      script,
+      extracted.inputs,
+      inferredTitles,
+      callbacks,
+    )
+    if (aiPlan) return aiPlan
+  }
+
   const { gridDetails, overrides, totalConfigs } = buildSmartParamOverrides(
     extracted.inputs,
     inferredTitles,
   )
   const hasParamGrid = totalConfigs > 0
 
-  const state = useAppStore.getState()
-  return {
+  return buildOptimizerPlan({
+    script,
+    depth,
+    gridSource: hasParamGrid ? 'local' : 'fixed',
     gridDetails: hasParamGrid
       ? gridDetails
       : ['fixed inputs: no tunable strategy parameters detected'],
+    overrides: hasParamGrid ? overrides : {},
     totalConfigs: hasParamGrid ? totalConfigs : 1,
-    request: {
-      script_id: script.id,
-      code: script.code,
-      symbols: [state.symbol],
-      timeframes: [state.timeframe],
-      lookback: { amount: 180, unit: 'day' },
-      param_overrides: hasParamGrid ? overrides : {},
-      top_k: 12,
-      sort_by: 'total_return',
-      execution_mode: 'cpu_adaptive',
-      adaptive_max_evals: Math.min(Math.max((hasParamGrid ? totalConfigs : 1) * 3, 48), SMART_RUN_MAX_CONFIGS),
-      adaptive_scout_evals: Math.min(Math.max(hasParamGrid ? totalConfigs : 1, 24), 64),
-      adaptive_quality: 'auto',
-    },
-  }
+  })
 }
 
 const waitForCompile = async (
@@ -299,9 +506,10 @@ const waitForCompile = async (
 const waitForOptimizerRun = async (
   runId: string,
   callbacks: SmartRunCallbacks,
+  pollLimit = SMART_RUN_OPTIMIZER_POLLS,
 ): Promise<OptimizerRunDetailResponse | null> => {
   let run: OptimizerRunDetailResponse | null = null
-  for (let index = 0; index < SMART_RUN_OPTIMIZER_POLLS; index += 1) {
+  for (let index = 0; index < pollLimit; index += 1) {
     run = mergeLiveOptimizerUpdate(await api.optimizerGet(runId))
     callbacks.onUpdate?.({
       stage: 'scan_running',
@@ -421,7 +629,11 @@ const runningSmartRunResult = (
 export const runStrategySmartCheck = async (
   scriptId: string,
   callbacks: SmartRunCallbacks = {},
+  options: SmartRunOptions = {},
 ): Promise<SmartRunResult> => {
+  const depth = options.depth ?? 'smart'
+  const scanLabel = depth === 'deep' ? 'Deep scan' : 'Smart scan'
+  const scanNamePrefix = depth === 'deep' ? 'Deep import check' : 'Smart check'
   callbacks.onUpdate?.({
     stage: 'opening',
     label: 'Opening',
@@ -485,7 +697,7 @@ export const runStrategySmartCheck = async (
   if (existingActiveRunId) {
     callbacks.onUpdate?.({
       stage: 'scan_running',
-      label: 'Smart scan',
+      label: scanLabel,
       message: 'Reconnected to active optimizer run...',
       detail: `run ${existingActiveRunId}`,
       progress: 0.56,
@@ -523,7 +735,11 @@ export const runStrategySmartCheck = async (
       ? snapshot.latest_optimizer_run.id
       : null
   if (activeRunId) {
-    const run = await waitForOptimizerRun(activeRunId, callbacks)
+    const run = await waitForOptimizerRun(
+      activeRunId,
+      callbacks,
+      depth === 'deep' ? DEEP_RUN_OPTIMIZER_POLLS : SMART_RUN_OPTIMIZER_POLLS,
+    )
     snapshot = await api.strategyControlStatus(scriptId)
     if (run && !isTerminalOptimizerRun(run)) {
       return runningSmartRunResult(snapshot, run)
@@ -535,19 +751,23 @@ export const runStrategySmartCheck = async (
   ) {
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
-      label: 'Smart scan',
-      message: 'Extracting inputs and building a small safe grid...',
+      label: scanLabel,
+      message: depth === 'deep'
+        ? 'Extracting inputs and preparing the automatic deep scan grid...'
+        : 'Extracting inputs and building a small safe grid...',
       progress: 0.5,
     })
-    const smartRequest = await buildSmartOptimizerRequest(script)
+    const smartRequest = await buildSmartOptimizerRequest(script, { depth }, callbacks)
     if (smartRequest) {
       callbacks.onUpdate?.({
         stage: 'scan_prepare',
-        label: 'Smart scan',
-        message: `Running automatic smart grid (${smartRequest.totalConfigs} configs)...`,
+        label: scanLabel,
+        message: depth === 'deep'
+          ? `Running automatic deep scan (${smartRequest.totalConfigs} configs)...`
+          : `Running automatic smart grid (${smartRequest.totalConfigs} configs)...`,
         detail: [
           `${smartRequest.request.symbols.join(', ')} / ${smartRequest.request.timeframes.join(', ')}`,
-          `auto grid ${Object.keys(smartRequest.request.param_overrides ?? {}).length} params`,
+          `${smartRequest.gridSource === 'ai' ? 'AI grid' : 'auto grid'} ${Object.keys(smartRequest.request.param_overrides ?? {}).length} params`,
           `${smartRequest.totalConfigs} configs`,
           smartRequest.request.execution_mode,
           ...smartRequest.gridDetails,
@@ -556,17 +776,21 @@ export const runStrategySmartCheck = async (
       })
       const run = await api.optimizerRun({
         ...smartRequest.request,
-        name: `Smart check: ${script.name}`,
+        name: `${scanNamePrefix}: ${script.name}`,
       })
       callbacks.onUpdate?.({
         stage: 'scan_running',
-        label: 'Smart scan',
+        label: scanLabel,
         message: 'Optimizer run queued. Waiting for progress...',
         detail: `run ${run.run_id}`,
         progress: 0.56,
         runId: run.run_id,
       })
-      const watchedRun = await waitForOptimizerRun(run.run_id, callbacks)
+      const watchedRun = await waitForOptimizerRun(
+        run.run_id,
+        callbacks,
+        depth === 'deep' ? DEEP_RUN_OPTIMIZER_POLLS : SMART_RUN_OPTIMIZER_POLLS,
+      )
       snapshot = await api.strategyControlStatus(scriptId)
       if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
         return runningSmartRunResult(snapshot, watchedRun)
@@ -574,7 +798,7 @@ export const runStrategySmartCheck = async (
     } else {
       callbacks.onUpdate?.({
         stage: 'scan_prepare',
-        label: 'Smart scan',
+        label: scanLabel,
         message: 'No safe optimizer grid was found automatically. Passport refreshed only.',
         detail: 'Open Scan to define parameter ranges manually.',
         progress: 0.72,

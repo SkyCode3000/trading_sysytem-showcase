@@ -31,6 +31,7 @@ import {
 } from './strategyHub/strategyHubModel'
 import {
   runStrategySmartCheck,
+  type SmartRunDepth,
   type SmartRunStage,
   type SmartRunStatus,
   type SmartRunUpdate,
@@ -43,6 +44,7 @@ import {
 const STRATEGY_MODAL_KINDS = ['strategy'] as const
 type SmartRunState = {
   status: SmartRunStatus
+  depth?: SmartRunDepth
   stage?: SmartRunStage | string
   label?: string
   message?: string
@@ -187,7 +189,11 @@ export default function StrategyHubWorkspace({
   const summary = useMemo(() => summarizeHub(loadedSnapshots), [loadedSnapshots])
 
   const handleSmartRun = useCallback(
-    async (scriptId: string, options: { resume?: boolean } = {}) => {
+    async (
+      scriptId: string,
+      options: { depth?: SmartRunDepth; importRun?: boolean; resume?: boolean } = {},
+    ) => {
+      const depth = options.depth ?? 'smart'
       resumedSmartRunIdsRef.current.add(scriptId)
       const writeSmartRun = (patch: SmartRunState) => {
         setSmartRuns((current) => {
@@ -206,9 +212,22 @@ export default function StrategyHubWorkspace({
 
       writeSmartRun({
         status: 'running',
+        depth,
         stage: 'opening',
-        label: options.resume ? 'Resuming' : 'Starting',
-        message: options.resume ? 'Restoring smart check after page refresh...' : 'Starting smart check...',
+        label: options.resume
+          ? 'Resuming'
+          : options.importRun
+            ? 'Import passport'
+            : depth === 'deep'
+              ? 'Deep scan'
+              : 'Starting',
+        message: options.resume
+          ? 'Restoring strategy check after page refresh...'
+          : options.importRun
+            ? 'Import completed. Building passport and launching the automatic deep scan...'
+            : depth === 'deep'
+              ? 'Starting deep strategy scan...'
+              : 'Starting smart check...',
         progress: 0.03,
       })
       try {
@@ -230,7 +249,7 @@ export default function StrategyHubWorkspace({
               setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
             }
           },
-        })
+        }, { depth })
         setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
         writeSmartRun({
           status: result.status,
@@ -261,7 +280,7 @@ export default function StrategyHubWorkspace({
       if (state?.status !== 'running') continue
       if (resumedSmartRunIdsRef.current.has(script.id)) continue
       resumedSmartRunIdsRef.current.add(script.id)
-      void handleSmartRun(script.id, { resume: true })
+      void handleSmartRun(script.id, { depth: state.depth ?? 'smart', resume: true })
     }
   }, [handleSmartRun, smartRuns, workspaceScripts])
 
@@ -444,10 +463,13 @@ export default function StrategyHubWorkspace({
         open={isOpenStrategyModalOpen}
         scripts={scripts}
         activeScriptId={activeScriptId}
-        onSelect={(scriptId) => {
+        onSelect={(scriptId, _script, meta) => {
           setIsOpenStrategyModalOpen(false)
           onOpenStrategy(scriptId)
           void loadWorkspace()
+          if (meta?.importedFromLibrary) {
+            void handleSmartRun(scriptId, { depth: 'deep', importRun: true })
+          }
         }}
         onClose={() => setIsOpenStrategyModalOpen(false)}
         onOpenLibrary={onOpenLibrary}

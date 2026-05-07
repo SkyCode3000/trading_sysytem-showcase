@@ -6,6 +6,7 @@ import type {
   ScriptCatalogScope,
   ScriptKindFilter,
   ScriptOption,
+  ScriptSelectMeta,
   ScriptSelectableKind,
 } from './scriptSearchModel'
 import useScriptCompileDiagnostics from './useScriptCompileDiagnostics'
@@ -16,7 +17,7 @@ type UseScriptSearchControllerParams = {
   open: boolean
   scripts: ScriptOption[]
   activeScriptId: string | null
-  onSelect: (scriptId: string, script?: ScriptOption) => void
+  onSelect: (scriptId: string, script?: ScriptOption, meta?: ScriptSelectMeta) => void
   onClose: () => void
   onOpenLibrary?: () => void
   allowedKinds?: readonly ScriptSelectableKind[]
@@ -70,7 +71,10 @@ export default function useScriptSearchController({
         upsertCachedScript(imported)
         rememberRecentScript(imported.id)
         catalog.setRecentScriptIds(readRecentScriptIds())
-        onSelect(imported.id, imported)
+        onSelect(imported.id, imported, {
+          importedFromLibrary: true,
+          sourceScriptId: script.id,
+        })
         onClose()
       } catch (err) {
         setImportError(err instanceof Error ? err.message : 'Failed to import script')
@@ -83,7 +87,7 @@ export default function useScriptSearchController({
     const scriptId = script.id
     rememberRecentScript(scriptId)
     catalog.setRecentScriptIds(readRecentScriptIds())
-    onSelect(scriptId, script)
+    onSelect(scriptId, script, { importedFromLibrary: false })
     onClose()
   }
 

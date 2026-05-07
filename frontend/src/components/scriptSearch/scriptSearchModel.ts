@@ -10,6 +10,11 @@ export type ScriptOption = {
   updated_at?: number
 }
 
+export type ScriptSelectMeta = {
+  importedFromLibrary?: boolean
+  sourceScriptId?: string
+}
+
 export type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
 export type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
 export type ScriptSelectableKind = Exclude<ScriptKind, 'other'>
