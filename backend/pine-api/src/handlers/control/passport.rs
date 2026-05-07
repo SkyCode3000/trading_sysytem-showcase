@@ -20,7 +20,7 @@ pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassp
     let linked_bots = context.bots.len();
     let trust_score = passport_trust_score(context, exact_verified, linked_bots, running_bots);
     let risk_level = passport_risk_level(context, trust_score, exact_verified);
-    let readiness_state = passport_readiness_state(context);
+    let readiness_state = passport_readiness_state(context, exact_verified);
     let readiness_label = readiness_label(&readiness_state);
     let next_action = context.decision.action.clone();
     let next_action_label = action_label(&next_action);
@@ -113,7 +113,7 @@ fn stable_value_hash(value: &Value) -> String {
     hex::encode(hasher.finalize())[..12].to_string()
 }
 
-fn latest_exact_run_completed(run: Option<&OptimizerRunRecord>) -> bool {
+pub(super) fn latest_exact_run_completed(run: Option<&OptimizerRunRecord>) -> bool {
     let Some(run) = run else {
         return false;
     };
@@ -209,7 +209,7 @@ fn passport_risk_level(context: &ControlContext, trust_score: f64, exact_verifie
     }
 }
 
-fn passport_readiness_state(context: &ControlContext) -> String {
+fn passport_readiness_state(context: &ControlContext, exact_verified: bool) -> String {
     match context.decision.state.as_str() {
         "needs_compile" => "needs_compile",
         "preparing" => "preparing",
@@ -218,7 +218,10 @@ fn passport_readiness_state(context: &ControlContext) -> String {
         "needs_health_scan" => "needs_health",
         "stop_required" => "stop_required",
         "blocked" => "blocked",
-        "watchlist" => "needs_verification",
+        "watchlist" if context.decision.action == "verify_exact" && !exact_verified => {
+            "needs_verification"
+        }
+        "watchlist" => "watchlist",
         "running" => "running",
         "ready" if context.bots.is_empty() => "ready_to_connect",
         "ready" => "ready_for_paper",
@@ -235,6 +238,7 @@ fn readiness_label(state: &str) -> String {
         "scan_running" => "Scan running",
         "needs_health" => "Needs health",
         "needs_verification" => "Needs exact check",
+        "watchlist" => "Watchlist",
         "ready_to_connect" => "Ready to connect",
         "ready_for_paper" => "Ready for paper",
         "running" => "Running",
@@ -426,6 +430,7 @@ mod tests {
     fn readiness_label_keeps_safe_route_plain() {
         assert_eq!(readiness_label("ready_for_paper"), "Ready for paper");
         assert_eq!(readiness_label("stop_required"), "Stop required");
+        assert_eq!(readiness_label("watchlist"), "Watchlist");
     }
 
     #[test]

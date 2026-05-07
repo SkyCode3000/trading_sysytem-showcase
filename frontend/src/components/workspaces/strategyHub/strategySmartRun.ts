@@ -11,6 +11,7 @@ import { runBacktest } from '../../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../../lib/scriptCatalog'
 import { useAppEventsStore, type OptimizerRunUpdate } from '../../../store/appEventsStore'
 import { useAppStore } from '../../../store/appStore'
+import { inferOptimizerInputTitlesFromCode } from '../../../features/gridOptimizer/resultsInputLabels'
 import {
   optimizerRunDetail,
   optimizerRunLabel,
@@ -65,6 +66,10 @@ const SMART_RUN_POLL_MS = 1_200
 const SMART_RUN_COMPILE_POLLS = 300
 const SMART_RUN_OPTIMIZER_POLLS = 180
 const SMART_RUN_MAX_CONFIGS = 180
+const SMART_RUN_GRID_PARAM_LIMIT = 3
+const SMART_GRID_UTILITY_LABEL_PATTERN =
+  /\b(back\s*test|backtest|from|to|start|end|month|day|year|date|config)\b/i
+const SMART_GRID_EXACT_UTILITY_LABELS = new Set(['from', 'to', 'month', 'day', 'year', 'date', 'config'])
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
@@ -150,38 +155,96 @@ const optionOverrideForInput = (input: InputSchemaItem): ParamRangeOverride | nu
 const configCountForOverride = (override: ParamRangeOverride) => {
   if ('options' in override) return Math.max(1, override.options.length)
   if (override.step <= 0 || override.max < override.min) return 0
-  return Math.floor((override.max - override.min) / override.step) + 1
+  return Math.floor((override.max - override.min) / override.step + 1e-9) + 1
 }
 
-const buildSmartParamOverrides = (inputs: InputSchemaItem[]) => {
+const inputLabel = (input: InputSchemaItem, inferredTitles?: Map<string, string>) =>
+  String(input.title ?? '').trim() || inferredTitles?.get(input.id)?.trim() || input.id
+
+const formatOverrideDetail = (
+  input: InputSchemaItem,
+  override: ParamRangeOverride,
+  inferredTitles?: Map<string, string>,
+) => {
+  const label = inputLabel(input, inferredTitles)
+  if ('options' in override) {
+    return `${label}: ${override.options.map(String).join(', ')}`
+  }
+  return `${label}: ${override.min}..${override.max} step ${override.step}`
+}
+
+const isSmartGridUtilityInput = (
+  input: InputSchemaItem,
+  inferredTitles?: Map<string, string>,
+) => {
+  const label = inputLabel(input, inferredTitles)
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!label) return false
+  return SMART_GRID_EXACT_UTILITY_LABELS.has(label.toLowerCase()) ||
+    SMART_GRID_UTILITY_LABEL_PATTERN.test(label)
+}
+
+const smartGridInputPriority = (override: ParamRangeOverride) => {
+  if (!('options' in override)) return 0
+  return override.options.every((option) => typeof option === 'boolean') ? 2 : 1
+}
+
+export const buildSmartParamOverrides = (
+  inputs: InputSchemaItem[],
+  inferredTitles?: Map<string, string>,
+) => {
+  const candidates = inputs
+    .map((input, index) => {
+      if (isSmartGridUtilityInput(input, inferredTitles)) return null
+      const override = numericOverrideForInput(input) ?? optionOverrideForInput(input)
+      if (!override) return null
+      const count = configCountForOverride(override)
+      if (count <= 0) return null
+      return {
+        input,
+        override,
+        count,
+        detail: formatOverrideDetail(input, override, inferredTitles),
+        priority: smartGridInputPriority(override),
+        index,
+      }
+    })
+    .filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate))
+    .sort((left, right) => left.priority - right.priority || left.index - right.index)
   const overrides: Record<string, ParamRangeOverride> = {}
+  const gridDetails: string[] = []
   let totalConfigs = 1
 
-  for (const input of inputs) {
-    if (Object.keys(overrides).length >= 3) break
-    const override = numericOverrideForInput(input) ?? optionOverrideForInput(input)
-    if (!override) continue
-
-    const count = configCountForOverride(override)
+  for (const candidate of candidates) {
+    if (Object.keys(overrides).length >= SMART_RUN_GRID_PARAM_LIMIT) break
+    const { count, detail, input, override } = candidate
     if (count <= 0 || totalConfigs * count > SMART_RUN_MAX_CONFIGS) continue
     overrides[input.id] = override
+    gridDetails.push(detail)
     totalConfigs *= count
   }
 
-  return { overrides, totalConfigs: Object.keys(overrides).length > 0 ? totalConfigs : 0 }
+  return { gridDetails, overrides, totalConfigs: Object.keys(overrides).length > 0 ? totalConfigs : 0 }
 }
 
 const buildSmartOptimizerRequest = async (
   script: ScriptResponse,
-): Promise<{ request: GridOptimizeRequest; totalConfigs: number } | null> => {
+): Promise<{ gridDetails: string[]; request: GridOptimizeRequest; totalConfigs: number } | null> => {
   const extracted = await api.extractInputs(script.code)
   if (!extracted.is_strategy) return null
 
-  const { overrides, totalConfigs } = buildSmartParamOverrides(extracted.inputs)
+  const inferredTitles = inferOptimizerInputTitlesFromCode(script.code)
+  const { gridDetails, overrides, totalConfigs } = buildSmartParamOverrides(
+    extracted.inputs,
+    inferredTitles,
+  )
   if (totalConfigs === 0) return null
 
   const state = useAppStore.getState()
   return {
+    gridDetails,
     totalConfigs,
     request: {
       script_id: script.id,
@@ -291,6 +354,31 @@ const finalSmartRunMessage = (snapshot: StrategyControlSnapshot) => {
   }
   return snapshot.decision.reason || 'Strategy check completed.'
 }
+
+const needsScanFollowup = (snapshot: StrategyControlSnapshot) =>
+  snapshot.decision.state === 'needs_optimization' ||
+  snapshot.decision.state === 'needs_health_scan' ||
+  snapshot.decision.action === 'optimize' ||
+  snapshot.decision.action === 'rescan'
+
+const needsExactFollowup = (snapshot: StrategyControlSnapshot) =>
+  snapshot.decision.action === 'verify_exact'
+
+const pausedSmartRunResult = (
+  snapshot: StrategyControlSnapshot,
+  label: string,
+  progress: number,
+  detail?: string,
+  stage: SmartRunStage = 'scan_prepare',
+): SmartRunResult => ({
+  status: 'paused',
+  message: snapshot.decision.reason || label,
+  stage,
+  label,
+  detail: detail ?? snapshot.decision.label,
+  progress,
+  snapshot,
+})
 
 const runningSmartRunResult = (
   snapshot: StrategyControlSnapshot,
@@ -429,6 +517,7 @@ export const runStrategySmartCheck = async (
           `auto grid ${Object.keys(smartRequest.request.param_overrides ?? {}).length} params`,
           `${smartRequest.totalConfigs} configs`,
           smartRequest.request.execution_mode,
+          ...smartRequest.gridDetails,
         ].join(' / '),
         progress: 0.54,
       })
@@ -454,6 +543,7 @@ export const runStrategySmartCheck = async (
         stage: 'scan_prepare',
         label: 'Smart scan',
         message: 'No safe optimizer grid was found automatically. Passport refreshed only.',
+        detail: 'Open Scan to define parameter ranges manually.',
         progress: 0.72,
       })
     }
@@ -488,15 +578,36 @@ export const runStrategySmartCheck = async (
   }
 
   snapshot = await api.strategyControlStatus(scriptId)
-  const message = finalSmartRunMessage(snapshot)
-  const status: SmartRunStatus =
-    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-      ? 'running'
-      : 'done'
   const activeFinalRun =
     snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
       ? snapshot.latest_optimizer_run
       : null
+  if (!activeFinalRun && needsScanFollowup(snapshot)) {
+    const result = pausedSmartRunResult(
+      snapshot,
+      'Scan needed',
+      0.72,
+      snapshot.decision.label,
+      'scan_prepare',
+    )
+    callbacks.onUpdate?.(result)
+    return result
+  }
+  if (!activeFinalRun && needsExactFollowup(snapshot)) {
+    const result = pausedSmartRunResult(
+      snapshot,
+      'Exact check needed',
+      0.86,
+      snapshot.decision.label,
+      'verify_exact',
+    )
+    callbacks.onUpdate?.(result)
+    return result
+  }
+
+  const message = finalSmartRunMessage(snapshot)
+  const status: SmartRunStatus =
+    activeFinalRun ? 'running' : 'done'
   const stage: SmartRunStage =
     status === 'running'
       ? 'scan_running'

@@ -89,31 +89,62 @@ export function PassportListCard({
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
   const isActiveScan = Boolean(latestRun?.status && ACTIVE_SCAN_STATUSES.has(latestRun.status))
+  const needsScanFollowup = Boolean(
+    decision &&
+      (decision.state === 'needs_optimization' ||
+        decision.state === 'needs_health_scan' ||
+        decision.action === 'optimize' ||
+        decision.action === 'rescan'),
+  )
+  const needsExactFollowup = decision?.action === 'verify_exact'
+  const hasPendingFollowup = needsScanFollowup || needsExactFollowup
+  const effectiveSmartRunStatus =
+    smartRun?.status === 'done' && hasPendingFollowup ? 'paused' : smartRun?.status
+  const followupLabel = needsExactFollowup ? 'Exact check needed' : 'Scan needed'
+  const followupDetail = needsExactFollowup
+    ? 'Run CPU Exact verification'
+    : 'Run CPU Adaptive or CPU Exact scan'
+  const smartRunDetail =
+    smartRun?.status === 'done' && hasPendingFollowup
+      ? [followupDetail, smartRun.detail].filter(Boolean).join(' / ')
+      : smartRun?.detail
   const optimizerProgress = optimizerProgressFromSnapshot(latestRun)
   const rawSmartRunProgress =
-    typeof smartRun?.progress === 'number' && Number.isFinite(smartRun.progress)
-      ? Math.max(0, Math.min(1, smartRun.progress))
-      : null
+    smartRun?.status === 'done' && hasPendingFollowup
+      ? needsExactFollowup
+        ? 0.86
+        : 0.72
+      : typeof smartRun?.progress === 'number' && Number.isFinite(smartRun.progress)
+        ? Math.max(0, Math.min(1, smartRun.progress))
+        : null
   const smartRunProgress =
     smartRun?.isRunning && rawSmartRunProgress !== null
       ? Math.min(0.96, rawSmartRunProgress)
       : rawSmartRunProgress !== null
         ? rawSmartRunProgress
         : smartRun?.isRunning
-        ? 0.08
-        : isActiveScan && optimizerProgress !== null
-          ? Math.min(0.96, 0.55 + optimizerProgress * 0.38)
-          : undefined
-  const progressParts = progressDetailParts(smartRun, latestRun)
+          ? 0.08
+          : isActiveScan && optimizerProgress !== null
+            ? Math.min(0.96, 0.55 + optimizerProgress * 0.38)
+            : undefined
+  const progressParts = progressDetailParts(
+    smartRunDetail ? { detail: smartRunDetail } : smartRun,
+    latestRun,
+  )
   const progressMessage =
     smartRun?.error ??
-    smartRun?.message ??
+    (smartRun?.status === 'done' && hasPendingFollowup
+      ? decision?.reason ?? smartRun.message
+      : smartRun?.message) ??
     (isActiveScan
       ? `Optimizer ${latestRun?.status ?? 'running'}${
           optimizerProgress === null ? '' : ` ${Math.round(optimizerProgress * 100)}%`
         }`
       : null)
-  const progressLabel = smartRun?.label ?? (isActiveScan ? 'Active scan' : 'Smart run')
+  const progressLabel =
+    smartRun?.status === 'done' && hasPendingFollowup
+      ? followupLabel
+      : smartRun?.label ?? (isActiveScan ? 'Active scan' : 'Smart run')
   const reasons = [
     ...(passport?.blockers ?? []),
     ...(passport?.warnings ?? []),
@@ -294,10 +325,12 @@ export function PassportListCard({
             ? 'Checking...'
             : smartRun?.status === 'error'
               ? 'Retry check'
-              : smartRun?.status === 'running'
+              : effectiveSmartRunStatus === 'running'
                 ? 'Continue check'
-              : smartRun?.status === 'done'
+              : effectiveSmartRunStatus === 'done'
                 ? 'Check again'
+                : effectiveSmartRunStatus === 'paused'
+                  ? 'Continue check'
                 : 'Check strategy'}
         </button>
         {progressMessage ? (
@@ -315,7 +348,7 @@ export function PassportListCard({
                     'h-full rounded-full transition-all',
                     smartRun?.error
                       ? 'bg-[hsl(var(--tv-red)/0.86)]'
-                      : smartRun?.status === 'done'
+                      : effectiveSmartRunStatus === 'done'
                         ? 'bg-[hsl(var(--tv-green)/0.86)]'
                         : 'bg-[hsl(var(--primary)/0.86)]',
                   )}

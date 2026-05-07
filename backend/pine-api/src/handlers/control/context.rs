@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::decision::{
     build_control_decision, first_enabled_policy, is_running_bot, DecisionInput,
 };
-use super::passport::build_strategy_passport;
+use super::passport::{build_strategy_passport, latest_exact_run_completed};
 use super::types::*;
 use crate::compile_jobs::ScriptCompileStatus;
 use crate::error::ApiError;
@@ -107,6 +107,7 @@ pub(super) async fn load_control_context(
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
+    let exact_verified = latest_exact_run_completed(latest_run.as_ref());
     let decision = build_control_decision(DecisionInput {
         compile_status: &compile_status.status,
         optimizer_status: latest_run.as_ref().map(|run| run.status.as_str()),
@@ -122,6 +123,7 @@ pub(super) async fn load_control_context(
         has_bot: !bots.is_empty(),
         has_running_bot: bots.iter().any(is_running_bot),
         has_enabled_policy: policies.iter().any(|policy| policy.enabled),
+        exact_verified,
         start_threshold: first_enabled_policy(&policies)
             .map(|policy| policy.start_threshold)
             .unwrap_or(0.76),

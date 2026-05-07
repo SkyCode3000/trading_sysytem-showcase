@@ -14,6 +14,7 @@ pub(super) struct DecisionInput<'a> {
     pub has_bot: bool,
     pub has_running_bot: bool,
     pub has_enabled_policy: bool,
+    pub exact_verified: bool,
     pub start_threshold: f64,
     pub stop_threshold: f64,
     pub max_degradation: f64,
@@ -130,6 +131,16 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
     }
 
     if matches!(health_state, "watchlist" | "reduced") {
+        if input.exact_verified {
+            return decision(
+                "watchlist",
+                "rescan",
+                "Watchlist",
+                "Health is usable for investigation, but not strong enough for automatic control.",
+                Vec::new(),
+                vec![format_score_warning("Health", health_score)],
+            );
+        }
         return decision(
             "watchlist",
             "verify_exact",
@@ -239,6 +250,7 @@ mod tests {
             has_bot: true,
             has_running_bot: false,
             has_enabled_policy: true,
+            exact_verified: true,
             start_threshold: 0.76,
             stop_threshold: 0.45,
             max_degradation: 0.25,
@@ -279,6 +291,33 @@ mod tests {
 
         assert_eq!(decision.state, "watchlist");
         assert_eq!(decision.action, "rescan");
+    }
+
+    #[test]
+    fn decision_verifies_reduced_health_before_exact_check() {
+        let mut signal = input();
+        signal.health_state = Some("reduced");
+        signal.health_score = Some(0.68);
+        signal.exact_verified = false;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "watchlist");
+        assert_eq!(decision.action, "verify_exact");
+    }
+
+    #[test]
+    fn decision_does_not_repeat_exact_when_reduced_health_is_verified() {
+        let mut signal = input();
+        signal.health_state = Some("reduced");
+        signal.health_score = Some(0.68);
+        signal.exact_verified = true;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "watchlist");
+        assert_eq!(decision.action, "rescan");
+        assert_eq!(decision.label, "Watchlist");
     }
 
     #[test]
