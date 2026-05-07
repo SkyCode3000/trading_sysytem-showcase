@@ -633,7 +633,6 @@ impl ScriptRepository {
             r#"
             SELECT
                 s.owner_id,
-                s.is_public,
                 s.deleted_at,
                 EXISTS (
                     SELECT 1
@@ -661,11 +660,10 @@ impl ScriptRepository {
             return Ok(ScriptDeleteOutcome::NotFound);
         }
 
-        let is_public: bool = script.get("is_public");
         let has_source_metadata: bool = script.get("has_source_metadata");
-        if is_public || has_source_metadata {
+        if has_source_metadata {
             tx.rollback().await?;
-            return Ok(ScriptDeleteOutcome::PublicScript);
+            return Ok(ScriptDeleteOutcome::SharedLibrarySource);
         }
 
         let blockers = sqlx::query(

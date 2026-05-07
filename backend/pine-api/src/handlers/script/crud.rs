@@ -127,8 +127,8 @@ pub async fn delete_script(
     match outcome {
         ScriptDeleteOutcome::Deleted => Ok(StatusCode::NO_CONTENT),
         ScriptDeleteOutcome::NotFound => Err(script_not_found(&id)),
-        ScriptDeleteOutcome::PublicScript => Err(error_response(ApiError::conflict(
-            "Public library scripts cannot be deleted from the workspace. Import or fork a private copy first.",
+        ScriptDeleteOutcome::SharedLibrarySource => Err(error_response(ApiError::conflict(
+            "Shared library source scripts cannot be deleted from the workspace. Import or fork a private copy first.",
         ))),
         ScriptDeleteOutcome::Blocked(blockers) => Err(error_response(ApiError::conflict(
             delete_blockers_message(&blockers),

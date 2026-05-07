@@ -71,6 +71,6 @@ impl ScriptDeleteBlockers {
 pub enum ScriptDeleteOutcome {
     Deleted,
     NotFound,
-    PublicScript,
+    SharedLibrarySource,
     Blocked(ScriptDeleteBlockers),
 }
