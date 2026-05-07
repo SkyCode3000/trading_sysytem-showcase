@@ -1,5 +1,13 @@
 import type { AiChatRequestMessage, InputSchemaItem } from '../../lib/api'
 import { resolveInputParamType } from '../../lib/pineInputs'
+import {
+  AI_GRID_MAX_NUMERIC_POINTS,
+  buildAiGridFillTarget,
+  countEnabledGridOverrides,
+  countParamOverridesCombinations,
+  tuneGridToTarget,
+} from './aiGridFillDensity'
+import type { AiGridFillTarget } from './aiGridFillDensity'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 import {
   buildDefaultParamOverrides,
@@ -9,7 +17,12 @@ import {
   optionValueKey,
 } from './utils'
 
-const MAX_AI_NUMERIC_POINTS = 9
+export type { AiGridFillTarget } from './aiGridFillDensity'
+export {
+  buildAiGridFillTarget,
+  countOverrideCombinations,
+  countParamOverridesCombinations,
+} from './aiGridFillDensity'
 
 type AiGridFillScope = {
   symbols: string[]
@@ -24,6 +37,7 @@ type AiGridFillPromptOptions = {
   scriptName: string
   inputSchema: InputSchemaItem[]
   scope: AiGridFillScope
+  target?: AiGridFillTarget
 }
 
 type AiGridFillParamSuggestion = {
@@ -37,6 +51,7 @@ type AiGridFillParamSuggestion = {
 
 type AiGridFillApplyResult = {
   enabledCount: number
+  inputCombinations: number
   overrides: Record<string, ParamOverride>
   summary: string
 }
@@ -56,6 +71,11 @@ const toFiniteNumber = (value: unknown): number | null => {
 const asBoolean = (value: unknown, fallback = true) =>
   typeof value === 'boolean' ? value : fallback
 
+const formatCount = (value: number) =>
+  Number.isFinite(value) ? new Intl.NumberFormat('en-US').format(Math.max(0, Math.round(value))) : 'many'
+
+const DEFAULT_AI_GRID_FILL_TARGET = buildAiGridFillTarget({ symbols: [], timeframes: [] })
+
 const compactInputSchema = (inputSchema: InputSchemaItem[]) =>
   inputSchema.map((input) => ({
     id: input.id,
@@ -72,16 +92,27 @@ export function buildAiGridFillMessages({
   scriptName,
   inputSchema,
   scope,
+  target = buildAiGridFillTarget(scope),
 }: AiGridFillPromptOptions): AiChatRequestMessage[] {
   const payload = {
     task: 'Fill a safe optimizer parameter grid for a Pine strategy scan.',
     script_name: scriptName,
     scope,
+    target_grid_density: {
+      min_input_combinations: target.minInputCombinations,
+      preferred_input_combinations: target.preferredInputCombinations,
+      max_input_combinations: target.maxInputCombinations,
+      market_slots: target.marketSlots,
+      max_total_configs: target.maxTotalConfigs,
+    },
     rules: [
       'Return JSON only. No markdown.',
       'Choose only important strategy parameters.',
-      'Prefer 2 to 5 enabled parameters.',
-      'Target a safe local/coarse grid under about 2000 input combinations.',
+      'Prefer 2 to 6 enabled parameters.',
+      'Final enabled grid must land between min_input_combinations and max_input_combinations whenever possible.',
+      'Aim near preferred_input_combinations without exceeding max_input_combinations.',
+      'If the grid would be below min_input_combinations, widen min/max ranges or reduce numeric step.',
+      'Avoid single-value numeric params unless the parameter must be intentionally fixed.',
       'For numeric params return min, max, step.',
       'For enum/bool/timeframe params return options.',
       'Use only ids from inputs.',
@@ -89,6 +120,7 @@ export function buildAiGridFillMessages({
     ],
     response_schema: {
       summary: 'short explanation',
+      estimated_input_combinations: target.preferredInputCombinations,
       params: [
         {
           id: 'input_id',
@@ -196,8 +228,8 @@ const normalizeNumericSuggestion = (
   }
 
   const count = Math.floor((max - min) / step) + 1
-  if (count > MAX_AI_NUMERIC_POINTS && max > min) {
-    step = (max - min) / (MAX_AI_NUMERIC_POINTS - 1)
+  if (count > AI_GRID_MAX_NUMERIC_POINTS && max > min) {
+    step = (max - min) / (AI_GRID_MAX_NUMERIC_POINTS - 1)
     if (integerLike) step = Math.max(1, Math.ceil(step))
   }
 
@@ -236,6 +268,7 @@ const normalizeSelectSuggestion = (
 export function applyAiGridFillSuggestion(
   inputSchema: InputSchemaItem[],
   suggestion: unknown,
+  target: AiGridFillTarget = DEFAULT_AI_GRID_FILL_TARGET,
 ): AiGridFillApplyResult {
   const defaults = buildDefaultParamOverrides(inputSchema)
   const next = disabledDefaultOverrides(inputSchema)
@@ -263,14 +296,22 @@ export function applyAiGridFillSuggestion(
     throw new Error('AI did not produce any usable grid parameters')
   }
 
+  tuneGridToTarget(inputSchema, next, defaults, target)
+  enabledCount = countEnabledGridOverrides(next)
+  const inputCombinations = countParamOverridesCombinations(next)
+
   const summary =
     isRecord(suggestion) && typeof suggestion.summary === 'string' && suggestion.summary.trim()
       ? suggestion.summary.trim()
       : `AI filled ${enabledCount} scan parameter${enabledCount === 1 ? '' : 's'}.`
+  const densitySummary = `Grid: ${formatCount(inputCombinations)} input combinations (target ${formatCount(
+    target.minInputCombinations
+  )}-${formatCount(target.maxInputCombinations)}).`
 
   return {
     enabledCount,
+    inputCombinations,
     overrides: next,
-    summary,
+    summary: `${summary} ${densitySummary}`,
   }
 }

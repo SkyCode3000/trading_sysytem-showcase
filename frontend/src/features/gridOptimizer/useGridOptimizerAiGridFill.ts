@@ -6,6 +6,7 @@ import type { ParamOverride } from './types'
 import {
   applyAiGridFillSuggestion,
   buildAiGridFillMessages,
+  buildAiGridFillTarget,
   parseAiGridFillJson,
 } from './aiGridFillModel'
 
@@ -60,6 +61,10 @@ export default function useGridOptimizerAiGridFill({
       }
       const conversation = await api.createConversation(`AI scan grid - ${selectedScript.name}`)
       conversationId = conversation.id
+      const target = buildAiGridFillTarget({
+        symbols: selectedSymbols,
+        timeframes: selectedTimeframes,
+      })
       const response = await api.aiChat({
         conversation_id: conversationId,
         model: settings.selected_model || DEFAULT_MODEL_ID,
@@ -75,10 +80,11 @@ export default function useGridOptimizerAiGridFill({
             sortBy,
             topK,
           },
+          target,
         }),
       })
       const parsed = parseAiGridFillJson(response.message.content)
-      const result = applyAiGridFillSuggestion(inputSchema, parsed)
+      const result = applyAiGridFillSuggestion(inputSchema, parsed, target)
       replaceParamOverrides(result.overrides)
       setShowParams(true)
       setAiGridFillSummary(result.summary)
