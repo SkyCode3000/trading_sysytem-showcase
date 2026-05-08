@@ -118,6 +118,7 @@ export interface StrategyPassportArtifactListResponse {
 
 export interface StrategyPassportArtifactDetailResponse {
   artifact: StrategyPassportArtifactSummary
+  events: StrategyCertificationEventSummary[]
   evidence: unknown
   passport: unknown
   snapshot: unknown

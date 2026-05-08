@@ -22,6 +22,7 @@ import {
 } from './strategyHubModel'
 import {
   ArtifactListItem,
+  CertificationTimelinePanel,
   EvidenceChipsPanel,
   EvidenceGatesPanel,
   EvidenceHashTile,
@@ -251,6 +252,7 @@ export default function StrategyPassportArtifactModal({
 
                 <StaleEvidencePanel evidence={evidence} />
                 <EvidenceGatesPanel evidence={evidence} />
+                <CertificationTimelinePanel events={detail?.events ?? []} />
               </div>
             ) : (
               <div className="flex min-h-[320px] items-center justify-center text-sm text-muted-foreground">

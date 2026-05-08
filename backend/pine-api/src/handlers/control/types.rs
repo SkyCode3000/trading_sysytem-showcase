@@ -107,6 +107,7 @@ pub struct StrategyPassportArtifactListResponse {
 #[derive(Debug, Serialize)]
 pub struct StrategyPassportArtifactDetailResponse {
     pub artifact: StrategyPassportArtifactSummary,
+    pub events: Vec<StrategyCertificationEventSummary>,
     pub evidence: Value,
     pub passport: Value,
     pub snapshot: Value,
