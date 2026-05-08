@@ -1,0 +1,181 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  Hash,
+} from 'lucide-react'
+import type { StrategyPassportArtifactSummary } from '../../../lib/api'
+import { cn } from '../../../lib/cn'
+import {
+  formatCount,
+  formatPercent,
+  formatRelativeTime,
+  passportTone,
+  stageTone,
+  toneClassName,
+  type StrategyHubTone,
+} from './strategyHubModel'
+import type { EvidenceView } from './strategyPassportArtifactModalModel'
+import { shortPassportValue } from './strategyPassportArtifactModalModel'
+
+export function ArtifactListItem({
+  artifact,
+  active,
+  onSelect,
+}: {
+  artifact: StrategyPassportArtifactSummary
+  active: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        'w-full rounded-lg border px-3 py-2 text-left transition',
+        active
+          ? 'border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--primary)/0.10)]'
+          : 'border-border/55 bg-[hsl(var(--surface-soft)/0.16)] hover:border-[hsl(var(--primary)/0.22)] hover:bg-[hsl(var(--surface-soft)/0.28)]',
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-xs font-semibold text-foreground">
+            {artifact.readiness_state}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
+            <span>{formatRelativeTime(artifact.created_at)}</span>
+            <span>{formatCount(artifact.market_slots)} slots</span>
+          </div>
+        </div>
+        <div
+          className={cn(
+            'shrink-0 rounded-lg border px-2 py-1 text-right',
+            toneClassName[passportTone(artifact.readiness_state)],
+          )}
+        >
+          <div className="text-xs font-semibold">{formatPercent(artifact.trust_score)}</div>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+export function EvidenceMetric({
+  label,
+  value,
+  tone = 'neutral',
+}: {
+  label: string
+  value: string
+  tone?: StrategyHubTone
+}) {
+  return (
+    <div className={cn('rounded-lg border px-3 py-2', toneClassName[tone])}>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] opacity-75">
+        {label}
+      </div>
+      <div className="mt-1 truncate text-sm font-semibold" title={value}>
+        {value}
+      </div>
+    </div>
+  )
+}
+
+export function EvidenceHashTile({
+  icon,
+  label,
+  value,
+}: {
+  icon: 'artifact' | 'hash'
+  label: string
+  value?: string | null
+}) {
+  const Icon = icon === 'artifact' ? FileText : Hash
+  return (
+    <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-3 py-2">
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        <Icon size={11} />
+        {label}
+      </div>
+      <div className="mt-1 truncate font-mono text-[11px] text-foreground" title={value ?? ''}>
+        {shortPassportValue(value)}
+      </div>
+    </div>
+  )
+}
+
+export function EvidenceChipsPanel({
+  label,
+  items,
+}: {
+  label: string
+  items: string[]
+}) {
+  return (
+    <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
+      <div className="text-xs font-semibold text-foreground">{label}</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {items.length > 0 ? (
+          items.map((item) => (
+            <span
+              key={item}
+              className="rounded-full border border-border/55 bg-[hsl(var(--surface-soft)/0.22)] px-2 py-0.5 text-[10px] text-muted-foreground"
+            >
+              {item}
+            </span>
+          ))
+        ) : (
+          <span className="text-xs text-muted-foreground">-</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function StaleEvidencePanel({ evidence }: { evidence: EvidenceView }) {
+  if (!evidence.stale) return null
+  return (
+    <div className="rounded-lg border border-[hsl(var(--tv-red)/0.26)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-destructive">
+      <div className="flex items-center gap-2 font-semibold">
+        <AlertTriangle size={13} />
+        Stale evidence
+      </div>
+      {evidence.staleReasons.length > 0 ? (
+        <div className="mt-1 leading-5">{evidence.staleReasons[0]}</div>
+      ) : null}
+    </div>
+  )
+}
+
+export function EvidenceGatesPanel({ evidence }: { evidence: EvidenceView }) {
+  return (
+    <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
+      <div className="text-xs font-semibold text-foreground">Evidence gates</div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {evidence.gates.length > 0 ? (
+          evidence.gates.map((gate) => (
+            <div
+              key={gate.id}
+              className={cn(
+                'rounded-lg border px-2.5 py-2 text-[10px]',
+                toneClassName[stageTone(gate.status)],
+              )}
+              title={gate.detail}
+            >
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 size={11} />
+                <span className="truncate font-semibold">{gate.label}</span>
+              </div>
+              <div className="mt-1 truncate capitalize opacity-80">{gate.status}</div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
+            -
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
