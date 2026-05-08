@@ -43,6 +43,8 @@ use crate::state::AppState;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct CertificationPayload {
     #[serde(default)]
+    force_rescan: bool,
+    #[serde(default)]
     market_fit_attempted: bool,
     #[serde(default)]
     exact_attempted: bool,
@@ -78,6 +80,7 @@ pub async fn start_strategy_certification(
             let payload = json!({
                 "script_version": context.script.version,
                 "health_formula": "strategy_health_v2_market_coverage",
+                "force_rescan": force,
                 "market_fit_attempted": false,
                 "exact_attempted": false,
                 "queued_runs": [],
@@ -485,6 +488,9 @@ fn needs_backend_scan(context: &ControlContext, payload: &CertificationPayload) 
     if payload_has_run_depth(payload, CertificationScanDepth::Deep) {
         return false;
     }
+    if payload.force_rescan {
+        return true;
+    }
     context.latest_run.is_none()
         || context.latest_health.is_none()
         || matches!(
@@ -819,6 +825,7 @@ mod tests {
     #[test]
     fn certification_payload_tracks_queued_scan_depths() {
         let payload = CertificationPayload {
+            force_rescan: false,
             market_fit_attempted: false,
             exact_attempted: false,
             queued_runs: vec![CertificationQueuedRun {
@@ -836,5 +843,28 @@ mod tests {
             CertificationScanDepth::MarketFit
         ));
         assert!(payload_has_any_scan(&payload));
+    }
+
+    #[test]
+    fn forced_rescan_stays_pending_until_deep_scan_is_queued() {
+        let mut payload = CertificationPayload {
+            force_rescan: true,
+            market_fit_attempted: false,
+            exact_attempted: false,
+            queued_runs: Vec::new(),
+        };
+
+        assert!(!payload_has_run_depth(
+            &payload,
+            CertificationScanDepth::Deep
+        ));
+        payload.queued_runs.push(CertificationQueuedRun {
+            run_id: "run-2".to_string(),
+            depth: "deep".to_string(),
+        });
+        assert!(payload_has_run_depth(
+            &payload,
+            CertificationScanDepth::Deep
+        ));
     }
 }

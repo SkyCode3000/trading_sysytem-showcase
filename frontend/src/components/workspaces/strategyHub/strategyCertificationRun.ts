@@ -64,6 +64,7 @@ type SmartRunCallbacks = {
 
 type SmartRunOptions = {
   depth?: SmartRunDepth
+  force?: boolean
   marketFitAttempted?: boolean
   resume?: boolean
 }
@@ -144,14 +145,16 @@ const certificationResult = (response: StrategyCertificationResponse): SmartRunR
 const startOrResumeCertification = async (
   scriptId: string,
   resume: boolean,
+  force: boolean,
 ): Promise<StrategyCertificationResponse> => {
+  const request = force ? { force: true } : {}
   if (!resume) {
-    return api.startStrategyCertification(scriptId)
+    return api.startStrategyCertification(scriptId, request)
   }
   try {
     return await api.strategyCertificationStatus(scriptId)
   } catch {
-    return api.startStrategyCertification(scriptId)
+    return api.startStrategyCertification(scriptId, request)
   }
 }
 
@@ -174,7 +177,11 @@ export const runStrategyCertificationCheck = async (
   state.setCurrentScript(toScriptListItem(script))
   state.setCode(script.code)
 
-  let response = await startOrResumeCertification(scriptId, Boolean(options.resume))
+  let response = await startOrResumeCertification(
+    scriptId,
+    Boolean(options.resume),
+    Boolean(options.force),
+  )
   callbacks.onUpdate?.(certificationUpdate(response))
 
   for (let index = 0; index < CERTIFICATION_MAX_POLLS; index += 1) {

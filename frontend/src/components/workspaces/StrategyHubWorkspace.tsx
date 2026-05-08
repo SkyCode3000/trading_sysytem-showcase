@@ -199,6 +199,7 @@ export default function StrategyHubWorkspace({
       scriptId: string,
       options: {
         depth?: SmartRunDepth
+        force?: boolean
         importRun?: boolean
         resume?: boolean
         marketFitAttempted?: boolean
@@ -270,6 +271,7 @@ export default function StrategyHubWorkspace({
           },
           {
             depth,
+            force: options.force,
             marketFitAttempted: options.marketFitAttempted,
             resume: options.resume,
           },
@@ -471,6 +473,7 @@ export default function StrategyHubWorkspace({
                   onSmartRun={() =>
                     void handleSmartRun(script.id, {
                       depth: 'deep',
+                      force: ['done', 'error'].includes(smartRuns[script.id]?.status ?? ''),
                       marketFitAttempted: smartRuns[script.id]?.marketFitAttempted ?? false,
                     })
                   }
