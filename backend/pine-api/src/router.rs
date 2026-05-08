@@ -112,6 +112,11 @@ fn control_routes() -> Router<AppState> {
             get(handlers::strategy_control_status),
         )
         .route(
+            "/v1/control/strategies/:script_id/certification",
+            get(handlers::strategy_certification_status)
+                .post(handlers::start_strategy_certification),
+        )
+        .route(
             "/v1/control/strategies/:script_id/actions",
             post(handlers::strategy_control_action),
         )

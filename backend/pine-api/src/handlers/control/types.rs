@@ -32,6 +32,36 @@ pub struct StrategyControlBatchStatusResponse {
     pub items: Vec<StrategyControlBatchStatusItem>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct StrategyCertificationStartRequest {
+    pub force: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyCertificationResponse {
+    pub job: StrategyCertificationJobSummary,
+    pub snapshot: StrategyControlSnapshot,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyCertificationJobSummary {
+    pub id: String,
+    pub script_id: String,
+    pub status: String,
+    pub stage: String,
+    pub stage_label: String,
+    pub message: String,
+    pub detail: Option<String>,
+    pub progress: f64,
+    pub stage_progress: Option<f64>,
+    pub current_optimizer_run_id: Option<String>,
+    pub compile_job_id: Option<String>,
+    pub error: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub finished_at: Option<i64>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct StrategyPassportSummary {
     pub key: String,

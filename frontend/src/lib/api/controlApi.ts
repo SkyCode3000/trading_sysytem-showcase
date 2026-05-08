@@ -4,6 +4,8 @@ import type {
   StrategyControlActionResponse,
   StrategyControlBatchStatusRequest,
   StrategyControlBatchStatusResponse,
+  StrategyCertificationResponse,
+  StrategyCertificationStartRequest,
   StrategyControlObserverCheckResponse,
   StrategyControlObserverStatus,
   StrategyControlSnapshot,
@@ -60,6 +62,24 @@ export const controlApi = {
     const res = await client.post<StrategyControlActionResponse>(
       `/v1/control/strategies/${encodeURIComponent(scriptId)}/actions`,
       request,
+    )
+    return res.data
+  },
+
+  async startStrategyCertification(
+    scriptId: string,
+    request: StrategyCertificationStartRequest = {},
+  ): Promise<StrategyCertificationResponse> {
+    const res = await client.post<StrategyCertificationResponse>(
+      `/v1/control/strategies/${encodeURIComponent(scriptId)}/certification`,
+      request,
+    )
+    return res.data
+  },
+
+  async strategyCertificationStatus(scriptId: string): Promise<StrategyCertificationResponse> {
+    const res = await client.get<StrategyCertificationResponse>(
+      `/v1/control/strategies/${encodeURIComponent(scriptId)}/certification`,
     )
     return res.data
   },

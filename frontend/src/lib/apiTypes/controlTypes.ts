@@ -51,6 +51,33 @@ export interface StrategyControlBatchStatusResponse {
   items: StrategyControlBatchStatusItem[]
 }
 
+export interface StrategyCertificationStartRequest {
+  force?: boolean
+}
+
+export interface StrategyCertificationResponse {
+  job: StrategyCertificationJobSummary
+  snapshot: StrategyControlSnapshot
+}
+
+export interface StrategyCertificationJobSummary {
+  id: string
+  script_id: string
+  status: string
+  stage: string
+  stage_label: string
+  message: string
+  detail?: string | null
+  progress: number
+  stage_progress?: number | null
+  current_optimizer_run_id?: string | null
+  compile_job_id?: string | null
+  error?: string | null
+  created_at: number
+  updated_at: number
+  finished_at?: number | null
+}
+
 export interface StrategyScoutResponse {
   scanned_at: number
   total_strategies: number

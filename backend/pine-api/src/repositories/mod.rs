@@ -14,6 +14,7 @@ pub mod script_repo;
 pub mod script_source_comment_repo;
 pub mod script_source_metadata_repo;
 pub mod session_repo;
+pub mod strategy_certification_job_repo;
 pub mod strategy_control_action_repo;
 pub mod tradingview_collector_repo;
 pub mod tradingview_ignored_attempt_repo;

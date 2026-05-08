@@ -199,7 +199,7 @@ export default function StrategyHubWorkspace({
         marketFitAttempted?: boolean
       } = {},
     ) => {
-      const depth = options.depth ?? 'smart'
+      const depth = options.depth ?? 'deep'
       resumedSmartRunIdsRef.current.add(scriptId)
       const writeSmartRun = (patch: Partial<SmartRunState>) => {
         setSmartRuns((current) => {
@@ -225,15 +225,15 @@ export default function StrategyHubWorkspace({
           : options.importRun
             ? 'Import passport'
             : depth === 'deep'
-              ? 'Deep scan'
+              ? 'Full check'
               : 'Starting',
         message: options.resume
           ? 'Restoring strategy check after page refresh...'
           : options.importRun
             ? 'Import completed. Building passport and launching the automatic deep scan...'
             : depth === 'deep'
-              ? 'Starting deep strategy scan...'
-              : 'Starting smart check...',
+              ? 'Starting automatic full strategy check...'
+              : 'Starting automatic strategy check...',
         progress: 0.03,
         marketFitAttempted: options.marketFitAttempted ?? false,
       })
@@ -291,7 +291,7 @@ export default function StrategyHubWorkspace({
       if (resumedSmartRunIdsRef.current.has(script.id)) continue
       resumedSmartRunIdsRef.current.add(script.id)
       void handleSmartRun(script.id, {
-        depth: state.depth ?? 'smart',
+        depth: state.depth === 'market_fit' ? 'market_fit' : 'deep',
         marketFitAttempted: state.marketFitAttempted ?? false,
         resume: true,
       })
@@ -449,7 +449,12 @@ export default function StrategyHubWorkspace({
                   onOpenScan={() => onOpenScan(script.id)}
                   onOpenStudio={() => onOpenStudio(script.id)}
                   onRemoveFromWorkspace={() => void deleteFromWorkspace(script)}
-                  onSmartRun={() => void handleSmartRun(script.id)}
+                  onSmartRun={() =>
+                    void handleSmartRun(script.id, {
+                      depth: 'deep',
+                      marketFitAttempted: smartRuns[script.id]?.marketFitAttempted ?? false,
+                    })
+                  }
                   isRemovingFromWorkspace={deletingScriptIds.has(script.id)}
                   script={script}
                   smartRun={

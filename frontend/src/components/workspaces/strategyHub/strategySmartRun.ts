@@ -108,7 +108,7 @@ const DEEP_RUN_TOP_K = 20
 const DEEP_RUN_SYMBOL_LIMIT = 4
 const DEEP_RUN_TIMEFRAME_LIMIT = 4
 const DEEP_RUN_SYMBOL_PRIORITY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT']
-const DEEP_RUN_TIMEFRAME_PRIORITY = ['15m', '1h', '4h', '1d']
+const DEEP_RUN_TIMEFRAME_PRIORITY = ['5m', '15m', '1h', '4h']
 const MARKET_FIT_RUN_MAX_EVALS = 1_200
 const MARKET_FIT_RUN_SCOUT_EVALS = 300
 const MARKET_FIT_RUN_SYMBOL_LIMIT = 12
@@ -266,16 +266,22 @@ const selectSupportedMarkets = ({
   current,
   fallback,
   limit,
+  preferCurrent,
   priority,
 }: {
   available?: string[] | null
   current: string
   fallback: string[]
   limit: number
+  preferCurrent?: boolean
   priority: string[]
 }) => {
   const supported = available && available.length > 0 ? new Set(available) : null
-  const candidates = dedupeNonEmpty([current, ...priority, ...fallback])
+  const candidates = dedupeNonEmpty(
+    preferCurrent === false
+      ? [...priority, current, ...fallback]
+      : [current, ...priority, ...fallback],
+  )
   const selected = candidates
     .filter((value) => !supported || supported.has(value))
     .slice(0, limit)
@@ -330,6 +336,7 @@ const optimizerMarketScope = async (depth: SmartRunDepth) => {
       current: state.symbol,
       fallback: DEFAULT_SYMBOLS,
       limit: depth === 'market_fit' ? MARKET_FIT_RUN_SYMBOL_LIMIT : DEEP_RUN_SYMBOL_LIMIT,
+      preferCurrent: false,
       priority: symbolPriority,
     }),
     timeframes: selectSupportedMarkets({
@@ -337,6 +344,7 @@ const optimizerMarketScope = async (depth: SmartRunDepth) => {
       current: state.timeframe,
       fallback: DEFAULT_TIMEFRAMES,
       limit: depth === 'market_fit' ? MARKET_FIT_RUN_TIMEFRAME_LIMIT : DEEP_RUN_TIMEFRAME_LIMIT,
+      preferCurrent: false,
       priority: timeframePriority,
     }),
   }
@@ -883,7 +891,7 @@ export const runStrategySmartCheck = async (
   callbacks: SmartRunCallbacks = {},
   options: SmartRunOptions = {},
 ): Promise<SmartRunResult> => {
-  const depth = options.depth ?? 'smart'
+  const depth = options.depth ?? 'deep'
   let marketFitAttempted = Boolean(options.marketFitAttempted)
   const scanLabel = scanLabelForDepth(depth)
   callbacks.onUpdate?.({

@@ -172,7 +172,7 @@ export function PassportListCard({
   const followupButtonLabel = needsExactFollowup
     ? 'Verify exact'
     : needsScanFollowup
-      ? 'Run smart scan'
+      ? 'Continue check'
       : isSettledWatchlist
         ? 'Refresh status'
         : 'Run rescan'
