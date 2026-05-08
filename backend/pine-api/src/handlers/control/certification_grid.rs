@@ -1,5 +1,7 @@
 use serde_json::Value;
+use uuid::Uuid;
 
+use super::certification_grid_ai::{maybe_build_ai_grid_plan, AiGridPlan};
 use super::context::ControlContext;
 use crate::error::ApiError;
 use crate::handlers::gpu::{
@@ -38,25 +40,54 @@ pub(super) enum CertificationScanDepth {
     MarketFit,
 }
 
+pub(super) struct CertificationScanPlan {
+    pub request: GridOptimizeApiRequest,
+    pub grid_source: String,
+    pub input_configs: usize,
+    pub param_count: usize,
+    pub grid_summary: String,
+}
+
 struct LocalGridPlan {
     overrides: std::collections::HashMap<String, ParamRangeOverride>,
     input_configs: usize,
+    summary: String,
+}
+
+struct SelectedGridPlan {
+    overrides: std::collections::HashMap<String, ParamRangeOverride>,
+    input_configs: usize,
+    source: String,
+    summary: String,
 }
 
 pub(super) async fn build_certification_scan_request(
     state: &AppState,
+    user_id: Uuid,
     context: &ControlContext,
     depth: CertificationScanDepth,
-) -> Result<GridOptimizeApiRequest, String> {
+) -> Result<CertificationScanPlan, String> {
     let extracted = extract_inputs_for_code(state, &context.script.code)
         .await
         .map_err(ai_or_compile_error)?;
     if !extracted.is_strategy {
         return Err("Compiled script is not a strategy.".to_string());
     }
-    let grid = build_local_grid_plan(&extracted.inputs);
     let (symbols, timeframes) = certification_market_scope(state, depth).await;
-    Ok(GridOptimizeApiRequest {
+    let local_grid = build_local_grid_plan(&extracted.inputs);
+    let ai_grid = maybe_build_ai_grid_plan(
+        state,
+        user_id,
+        &context.script.script.name,
+        &extracted.inputs,
+        &symbols,
+        &timeframes,
+        depth,
+    )
+    .await;
+    let grid = selected_grid_plan(local_grid, ai_grid);
+    let param_count = grid.overrides.len();
+    let request = GridOptimizeApiRequest {
         script_id: Some(context.script_uuid.to_string()),
         code: context.script.code.clone(),
         symbols,
@@ -93,6 +124,13 @@ pub(super) async fn build_certification_scan_request(
         adaptive_seed: None,
         adaptive_quality: OptimizerAdaptiveQualityPolicy::Auto,
         adaptive_profile: None,
+    };
+    Ok(CertificationScanPlan {
+        request,
+        grid_source: grid.source,
+        input_configs: grid.input_configs,
+        param_count,
+        grid_summary: grid.summary,
     })
 }
 
@@ -250,6 +288,7 @@ fn build_local_grid_plan(inputs: &[InputSchemaItem]) -> LocalGridPlan {
 
     let mut overrides = std::collections::HashMap::new();
     let mut input_configs = 1usize;
+    let mut detail_parts = Vec::new();
     for (_, _, input, override_value, count) in candidates {
         if overrides.len() >= LOCAL_GRID_PARAM_LIMIT {
             break;
@@ -258,14 +297,62 @@ fn build_local_grid_plan(inputs: &[InputSchemaItem]) -> LocalGridPlan {
             continue;
         }
         input_configs = input_configs.saturating_mul(count);
+        detail_parts.push(local_grid_detail(input, &override_value, count));
         overrides.insert(input.id.clone(), override_value);
     }
     if overrides.is_empty() {
         input_configs = 1;
     }
+    let summary = if detail_parts.is_empty() {
+        "Safe local grid: fixed inputs, no tunable certification parameters detected.".to_string()
+    } else {
+        format!("Safe local grid: {}.", detail_parts.join(" / "))
+    };
     LocalGridPlan {
         overrides,
         input_configs,
+        summary,
+    }
+}
+
+fn selected_grid_plan(local: LocalGridPlan, ai: Option<AiGridPlan>) -> SelectedGridPlan {
+    if let Some(ai) = ai {
+        return SelectedGridPlan {
+            overrides: ai.overrides,
+            input_configs: ai.input_configs,
+            source: "ai".to_string(),
+            summary: ai.summary,
+        };
+    }
+    SelectedGridPlan {
+        overrides: local.overrides,
+        input_configs: local.input_configs,
+        source: "local".to_string(),
+        summary: local.summary,
+    }
+}
+
+fn local_grid_detail(
+    input: &InputSchemaItem,
+    override_value: &ParamRangeOverride,
+    count: usize,
+) -> String {
+    let label = if input.title.trim().is_empty() {
+        input.id.as_str()
+    } else {
+        input.title.as_str()
+    };
+    match override_value {
+        ParamRangeOverride::Numeric { min, max, step } => {
+            format!("{label}: {min}..{max} step {step} ({count})")
+        }
+        ParamRangeOverride::Select { options } => {
+            format!(
+                "{label}: {} option{}",
+                options.len(),
+                if options.len() == 1 { "" } else { "s" }
+            )
+        }
     }
 }
 

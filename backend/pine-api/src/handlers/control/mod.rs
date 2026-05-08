@@ -2,6 +2,7 @@ mod actions;
 mod autopilot;
 mod certification;
 mod certification_grid;
+mod certification_grid_ai;
 mod context;
 mod decision;
 mod passport;

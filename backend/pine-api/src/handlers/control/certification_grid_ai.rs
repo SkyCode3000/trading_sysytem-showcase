@@ -1,0 +1,499 @@
+use serde_json::Value;
+use std::collections::HashMap;
+use uuid::Uuid;
+
+use super::certification_grid::CertificationScanDepth;
+use crate::handlers::gpu::{InputSchemaItem, ParamRangeOverride};
+use crate::services::ai as ai_service;
+use crate::state::AppState;
+
+const DEFAULT_AI_GRID_MODEL: &str = "google/gemini-2.5-pro-exp-03-25";
+const AI_GRID_MAX_NUMERIC_POINTS: usize = 41;
+const AI_GRID_MAX_ENABLED_PARAMS: usize = 6;
+const AI_GRID_TARGET_MIN_INPUT_COMBINATIONS: usize = 500;
+const AI_GRID_TARGET_PREFERRED_INPUT_COMBINATIONS: usize = 2_000;
+const AI_GRID_TARGET_MAX_INPUT_COMBINATIONS: usize = 8_000;
+const AI_GRID_TARGET_MAX_TOTAL_CONFIGS: usize = 50_000;
+
+#[derive(Debug, Clone)]
+pub(super) struct AiGridPlan {
+    pub overrides: HashMap<String, ParamRangeOverride>,
+    pub input_configs: usize,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct AiGridTarget {
+    min_input_combinations: usize,
+    preferred_input_combinations: usize,
+    max_input_combinations: usize,
+    market_slots: usize,
+    max_total_configs: usize,
+}
+
+pub(super) async fn maybe_build_ai_grid_plan(
+    state: &AppState,
+    user_id: Uuid,
+    script_name: &str,
+    inputs: &[InputSchemaItem],
+    symbols: &[String],
+    timeframes: &[String],
+    depth: CertificationScanDepth,
+) -> Option<AiGridPlan> {
+    let candidates = inputs
+        .iter()
+        .filter(|input| !is_utility_input(input))
+        .cloned()
+        .collect::<Vec<_>>();
+    if candidates.is_empty() {
+        return None;
+    }
+    let settings = ai_service::get_settings(state, user_id).await.ok()?;
+    let token = settings.openrouter_token?;
+    let model = settings
+        .selected_model
+        .filter(|model| !model.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_AI_GRID_MODEL.to_string());
+    let target = ai_grid_target(symbols, timeframes);
+    let messages = ai_grid_messages(script_name, &candidates, symbols, timeframes, depth, target);
+    let completion = ai_service::complete_chat(
+        &token,
+        ai_service::OpenRouterChatCompletionRequest {
+            model,
+            messages,
+            tools: None,
+            max_tokens: Some(1_000),
+        },
+    )
+    .await
+    .ok()?;
+    let value = parse_json_object(&completion.content).ok()?;
+    normalize_ai_grid(&candidates, &value, target)
+}
+
+fn ai_grid_target(symbols: &[String], timeframes: &[String]) -> AiGridTarget {
+    let market_slots = symbols.len().max(1).saturating_mul(timeframes.len().max(1));
+    let max_by_total = (AI_GRID_TARGET_MAX_TOTAL_CONFIGS / market_slots).max(1);
+    let max_input_combinations = AI_GRID_TARGET_MAX_INPUT_COMBINATIONS
+        .min(max_by_total)
+        .max(1);
+    let min_input_combinations = AI_GRID_TARGET_MIN_INPUT_COMBINATIONS
+        .min((max_input_combinations as f64 * 0.35).floor().max(1.0) as usize);
+    let preferred_input_combinations = AI_GRID_TARGET_PREFERRED_INPUT_COMBINATIONS
+        .clamp(min_input_combinations, max_input_combinations);
+    AiGridTarget {
+        min_input_combinations,
+        preferred_input_combinations,
+        max_input_combinations,
+        market_slots,
+        max_total_configs: AI_GRID_TARGET_MAX_TOTAL_CONFIGS,
+    }
+}
+
+fn ai_grid_messages(
+    script_name: &str,
+    inputs: &[InputSchemaItem],
+    symbols: &[String],
+    timeframes: &[String],
+    depth: CertificationScanDepth,
+    target: AiGridTarget,
+) -> Vec<Value> {
+    let payload = serde_json::json!({
+        "task": "Fill a safe optimizer parameter grid for automatic Pine strategy certification.",
+        "script_name": script_name,
+        "scan_depth": match depth {
+            CertificationScanDepth::Deep => "deep",
+            CertificationScanDepth::MarketFit => "market_fit",
+        },
+        "scope": {
+            "symbols": symbols,
+            "timeframes": timeframes,
+            "sort_by": "total_return",
+            "execution_mode": "cpu_adaptive",
+        },
+        "target_grid_density": {
+            "min_input_combinations": target.min_input_combinations,
+            "preferred_input_combinations": target.preferred_input_combinations,
+            "max_input_combinations": target.max_input_combinations,
+            "market_slots": target.market_slots,
+            "max_total_configs": target.max_total_configs,
+        },
+        "rules": [
+            "Return JSON only. No markdown.",
+            "Use only ids from inputs.",
+            "Choose only important strategy parameters.",
+            "Prefer 2 to 6 enabled parameters.",
+            "Final enabled grid must stay under max_input_combinations.",
+            "Aim near preferred_input_combinations without exceeding max_input_combinations.",
+            "For numeric params return min, max, step.",
+            "For enum and bool params return options.",
+            "Avoid date, source, color, and display-only controls.",
+            "Avoid single-value numeric params unless intentionally fixed."
+        ],
+        "response_schema": {
+            "summary": "short explanation",
+            "params": [{
+                "id": "input_id",
+                "enabled": true,
+                "min": 1,
+                "max": 10,
+                "step": 1,
+                "options": ["optional for enum/bool"]
+            }]
+        },
+        "inputs": compact_inputs(inputs),
+    });
+    vec![
+        serde_json::json!({
+            "role": "system",
+            "content": "You are a cautious quant optimization assistant. Produce compact JSON for an optimizer grid. Never return prose outside JSON."
+        }),
+        serde_json::json!({
+            "role": "user",
+            "content": payload.to_string(),
+        }),
+    ]
+}
+
+fn compact_inputs(inputs: &[InputSchemaItem]) -> Vec<Value> {
+    inputs
+        .iter()
+        .take(40)
+        .map(|input| {
+            serde_json::json!({
+                "id": input.id,
+                "title": input.title,
+                "type": input.param_type,
+                "default": input.default_value,
+                "min": input.min,
+                "max": input.max,
+                "step": input.step,
+                "options": input.options,
+            })
+        })
+        .collect()
+}
+
+fn parse_json_object(content: &str) -> Result<Value, serde_json::Error> {
+    let trimmed = content.trim();
+    serde_json::from_str(trimmed).or_else(|_| {
+        let start = trimmed.find('{').unwrap_or(0);
+        let end = trimmed
+            .rfind('}')
+            .map(|index| index + 1)
+            .unwrap_or(trimmed.len());
+        serde_json::from_str(&trimmed[start..end])
+    })
+}
+
+fn normalize_ai_grid(
+    inputs: &[InputSchemaItem],
+    suggestion: &Value,
+    target: AiGridTarget,
+) -> Option<AiGridPlan> {
+    let suggestions = read_param_suggestions(suggestion);
+    let input_by_id = inputs
+        .iter()
+        .map(|input| (input.id.as_str(), input))
+        .collect::<HashMap<_, _>>();
+    let mut overrides = HashMap::new();
+    let mut input_configs = 1usize;
+    for suggestion in suggestions.iter() {
+        if overrides.len() >= AI_GRID_MAX_ENABLED_PARAMS {
+            break;
+        }
+        if suggestion
+            .get("enabled")
+            .and_then(Value::as_bool)
+            .is_some_and(|enabled| !enabled)
+        {
+            continue;
+        }
+        let Some(id) = suggestion.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(input) = input_by_id.get(id) else {
+            continue;
+        };
+        let Some((override_value, count)) = normalize_override(input, suggestion) else {
+            continue;
+        };
+        if count == 0 || input_configs.saturating_mul(count) > target.max_input_combinations {
+            continue;
+        }
+        input_configs = input_configs.saturating_mul(count);
+        overrides.insert(input.id.clone(), override_value);
+    }
+    if overrides.is_empty() {
+        return None;
+    }
+    let summary = suggestion
+        .get("summary")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::trim)
+        .unwrap_or("AI selected certification grid parameters.");
+    Some(AiGridPlan {
+        overrides,
+        input_configs,
+        summary: format!(
+            "{} Grid: {} input combinations across {} market slots.",
+            summary, input_configs, target.market_slots
+        ),
+    })
+}
+
+fn read_param_suggestions(value: &Value) -> Vec<serde_json::Map<String, Value>> {
+    let raw = value
+        .get("params")
+        .or_else(|| value.get("parameters"))
+        .or_else(|| value.get("overrides"))
+        .or_else(|| value.get("grid").and_then(|grid| grid.get("params")))
+        .or_else(|| value.get("grid").and_then(|grid| grid.get("inputs")));
+    match raw {
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_object).cloned().collect(),
+        Some(Value::Object(map)) => map
+            .iter()
+            .filter_map(|(id, value)| {
+                let mut object = value.as_object()?.clone();
+                object
+                    .entry("id")
+                    .or_insert_with(|| Value::String(id.clone()));
+                Some(object)
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn normalize_override(
+    input: &InputSchemaItem,
+    suggestion: &serde_json::Map<String, Value>,
+) -> Option<(ParamRangeOverride, usize)> {
+    let param_type = input.param_type.to_lowercase();
+    if matches!(
+        param_type.as_str(),
+        "int" | "integer" | "float" | "float64" | "number"
+    ) {
+        return normalize_numeric_override(
+            input,
+            suggestion,
+            matches!(param_type.as_str(), "int" | "integer"),
+        );
+    }
+    normalize_select_override(input, suggestion)
+}
+
+fn normalize_numeric_override(
+    input: &InputSchemaItem,
+    suggestion: &serde_json::Map<String, Value>,
+    integer_like: bool,
+) -> Option<(ParamRangeOverride, usize)> {
+    let default = finite_json_number(&input.default_value).unwrap_or(1.0);
+    let fallback_step = input.step.unwrap_or_else(|| {
+        if integer_like {
+            1.0
+        } else {
+            (default.abs() * 0.10).max(0.10)
+        }
+    });
+    let suggested_step = suggestion
+        .get("step")
+        .and_then(finite_json_number)
+        .map(f64::abs)
+        .filter(|value| *value > f64::EPSILON);
+    let fallback_span = suggested_step.unwrap_or(fallback_step);
+    let mut min = suggestion
+        .get("min")
+        .and_then(finite_json_number)
+        .unwrap_or(default - fallback_span);
+    let mut max = suggestion
+        .get("max")
+        .and_then(finite_json_number)
+        .unwrap_or(default + fallback_span);
+    if max < min {
+        std::mem::swap(&mut min, &mut max);
+    }
+    min = min.max(input.min.unwrap_or(f64::NEG_INFINITY));
+    max = max.min(input.max.unwrap_or(f64::INFINITY));
+    if integer_like {
+        min = min.round();
+        max = max.round();
+    }
+    let mut step = suggested_step
+        .unwrap_or(fallback_step)
+        .abs()
+        .max(f64::EPSILON);
+    if integer_like {
+        step = step.round().max(1.0);
+    }
+    if !min.is_finite() || !max.is_finite() || max < min {
+        return None;
+    }
+    let mut count = numeric_count(min, max, step);
+    if count > AI_GRID_MAX_NUMERIC_POINTS && max > min {
+        step = ((max - min) / (AI_GRID_MAX_NUMERIC_POINTS - 1) as f64).max(f64::EPSILON);
+        if integer_like {
+            step = step.ceil().max(1.0);
+        }
+        count = numeric_count(min, max, step);
+    }
+    Some((ParamRangeOverride::Numeric { min, max, step }, count.max(1)))
+}
+
+fn normalize_select_override(
+    input: &InputSchemaItem,
+    suggestion: &serde_json::Map<String, Value>,
+) -> Option<(ParamRangeOverride, usize)> {
+    let options = suggestion.get("options").and_then(Value::as_array)?;
+    let param_type = input.param_type.to_lowercase();
+    let available = input.options.clone().unwrap_or_else(|| {
+        if matches!(param_type.as_str(), "bool" | "boolean") {
+            vec![Value::Bool(true), Value::Bool(false)]
+        } else {
+            Vec::new()
+        }
+    });
+    if available.is_empty() {
+        return None;
+    }
+    let mut selected = Vec::new();
+    for option in options {
+        if available.iter().any(|candidate| candidate == option)
+            && !selected.iter().any(|value| value == option)
+        {
+            selected.push(option.clone());
+        }
+    }
+    if selected.is_empty() {
+        return None;
+    }
+    let count = selected.len();
+    Some((ParamRangeOverride::Select { options: selected }, count))
+}
+
+fn numeric_count(min: f64, max: f64, step: f64) -> usize {
+    if step <= 0.0 || max < min {
+        return 0;
+    }
+    (((max - min) / step) + 1e-9).floor() as usize + 1
+}
+
+fn finite_json_number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str().and_then(|value| value.parse::<f64>().ok()))
+        .filter(|value| value.is_finite())
+}
+
+fn is_utility_input(input: &InputSchemaItem) -> bool {
+    let label = format!("{} {}", input.id, input.title).to_lowercase();
+    [
+        "backtest",
+        "back test",
+        "from",
+        "to",
+        "start",
+        "end",
+        "month",
+        "day",
+        "year",
+        "date",
+        "config",
+        "source",
+        "color",
+    ]
+    .iter()
+    .any(|needle| label.contains(needle))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn input(id: &str, title: &str, param_type: &str, default_value: Value) -> InputSchemaItem {
+        InputSchemaItem {
+            id: id.to_string(),
+            title: title.to_string(),
+            param_type: param_type.to_string(),
+            input_kind: "input".to_string(),
+            default_value,
+            min: None,
+            max: None,
+            step: None,
+            options: None,
+            tooltip: None,
+            inline: None,
+            group: None,
+            display: None,
+            confirm: None,
+            active: None,
+        }
+    }
+
+    #[test]
+    fn ai_grid_normalizes_safe_numeric_and_bool_params() {
+        let mut fast = input("fast", "Fast", "int", json!(10));
+        fast.min = Some(1.0);
+        fast.max = Some(100.0);
+        let enabled = input("enabled", "Enabled", "bool", json!(true));
+        let suggestion = json!({
+            "summary": "Use trend controls.",
+            "params": [
+                {"id": "fast", "enabled": true, "min": 5, "max": 25, "step": 5},
+                {"id": "enabled", "enabled": true, "options": [true, false]}
+            ]
+        });
+        let plan = normalize_ai_grid(
+            &[fast, enabled],
+            &suggestion,
+            AiGridTarget {
+                min_input_combinations: 1,
+                preferred_input_combinations: 20,
+                max_input_combinations: 100,
+                market_slots: 16,
+                max_total_configs: 50_000,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(plan.input_configs, 10);
+        assert!(plan.overrides.contains_key("fast"));
+        assert!(plan.overrides.contains_key("enabled"));
+        assert!(plan.summary.contains("Use trend controls."));
+    }
+
+    #[test]
+    fn ai_grid_falls_back_around_default_for_incomplete_numeric_bounds() {
+        let mut length = input("length", "Length", "int", json!(20));
+        length.min = Some(1.0);
+        length.max = Some(100.0);
+        let suggestion = json!({
+            "params": [{"id": "length", "step": 5}]
+        });
+
+        let plan = normalize_ai_grid(
+            &[length],
+            &suggestion,
+            ai_grid_target(&["BTCUSDT".to_string()], &["1h".to_string()]),
+        )
+        .unwrap();
+
+        assert_eq!(plan.input_configs, 3);
+        assert!(plan.overrides.contains_key("length"));
+    }
+
+    #[test]
+    fn ai_grid_rejects_unknown_params() {
+        let suggestion = json!({
+            "params": [{"id": "missing", "min": 1, "max": 2, "step": 1}]
+        });
+        assert!(normalize_ai_grid(
+            &[input("fast", "Fast", "int", json!(10))],
+            &suggestion,
+            ai_grid_target(&["BTCUSDT".to_string()], &["1h".to_string()])
+        )
+        .is_none());
+    }
+}

@@ -314,9 +314,10 @@ async fn queue_certification_scan(
     payload: &mut CertificationPayload,
     depth: CertificationScanDepth,
 ) -> Result<StrategyCertificationJobRecord, (StatusCode, Json<ErrorResponse>)> {
-    let request = build_certification_scan_request(state, context, depth)
+    let plan = build_certification_scan_request(state, user_id, context, depth)
         .await
         .map_err(|message| error_response(ApiError::internal(message)))?;
+    let request = plan.request;
     let name = match depth {
         CertificationScanDepth::Deep => {
             format!("Certification deep scan: {}", context.script.script.name)
@@ -346,10 +347,13 @@ async fn queue_certification_scan(
         },
         "Queued optimizer run for automatic certification.",
         Some(format!(
-            "{} symbols / {} timeframes / {} params",
+            "{} symbols / {} timeframes / {} params / {} grid / {} input configs / {}",
             request.symbols.len(),
             request.timeframes.len(),
-            request.param_overrides.len()
+            plan.param_count,
+            plan.grid_source,
+            plan.input_configs,
+            plan.grid_summary
         )),
         match depth {
             CertificationScanDepth::Deep => 0.36,
