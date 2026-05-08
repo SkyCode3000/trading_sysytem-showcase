@@ -7,6 +7,7 @@ import {
   FileText,
   Gauge,
   Loader2,
+  Radar,
   Trash2,
 } from 'lucide-react'
 import type { StrategyControlSnapshot } from '../../../lib/api'
@@ -99,6 +100,7 @@ export function PassportListCard({
   const decision = snapshot?.decision
   const latestRun = snapshot?.latest_optimizer_run
   const latestHealth = snapshot?.latest_health
+  const radar = snapshot?.opportunity_radar
   const evidence = passport?.evidence
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
@@ -204,6 +206,8 @@ export function PassportListCard({
     ...(latestHealth?.reasons ?? []),
     ...(evidence?.stale_reasons ?? []),
   ].slice(0, 2)
+  const radarTone = radar ? radarToneForStatus(radar.status) : 'neutral'
+  const radarTiming = formatRadarTiming(radar?.status === 'running' ? null : radar?.next_run_at)
 
   return (
     <article
@@ -353,6 +357,36 @@ export function PassportListCard({
                 <span className="truncate">{reason}</span>
               </span>
             ))}
+          </div>
+        ) : null}
+
+        {radar ? (
+          <div
+            className={cn(
+              'grid gap-2 rounded-lg border px-3 py-2 text-[11px] sm:grid-cols-[auto_minmax(0,1fr)]',
+              toneClassName[radarTone],
+            )}
+            title={radar.detail}
+          >
+            <div className="flex items-center gap-1.5 font-semibold">
+              <Radar size={12} />
+              <span>{radar.label}</span>
+            </div>
+            <div className="flex min-w-0 flex-wrap gap-1.5 sm:justify-end">
+              {radar.action_mode ? (
+                <span className="rounded-full border border-current/25 px-2 py-0.5">
+                  {radar.action_mode}
+                </span>
+              ) : null}
+              <span className="rounded-full border border-current/25 px-2 py-0.5">
+                exact {radar.requires_exact_verification ? 'gate' : 'manual'}
+              </span>
+              {radarTiming ? (
+                <span className="rounded-full border border-current/25 px-2 py-0.5">
+                  next {radarTiming}
+                </span>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </div>
@@ -529,4 +563,24 @@ export function PassportListCard({
       </div>
     </article>
   )
+}
+
+const radarToneForStatus = (status?: string | null): StrategyHubTone => {
+  if (status === 'running') return 'running'
+  if (status === 'observing' || status === 'scheduled') return 'good'
+  if (status === 'error') return 'bad'
+  if (status === 'paused' || status === 'missing') return 'warn'
+  return 'neutral'
+}
+
+const formatRadarTiming = (value?: number | null) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  const diffMs = value - Date.now()
+  const absMs = Math.abs(diffMs)
+  const suffix = diffMs < 0 ? ' ago' : ''
+  const prefix = diffMs >= 0 ? 'in ' : ''
+  if (absMs < 60_000) return diffMs >= 0 ? 'soon' : 'now'
+  if (absMs < 3_600_000) return `${prefix}${Math.max(1, Math.round(absMs / 60_000))}m${suffix}`
+  if (absMs < 86_400_000) return `${prefix}${Math.round(absMs / 3_600_000)}h${suffix}`
+  return `${prefix}${Math.round(absMs / 86_400_000)}d${suffix}`
 }

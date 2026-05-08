@@ -204,8 +204,10 @@ fn passport_readiness_state(
     match context.decision.state.as_str() {
         "needs_compile" => "needs_compile",
         "preparing" => "preparing",
+        "needs_optimization" if context.decision.action == "enable_radar" => "needs_radar",
         "needs_optimization" => "needs_scan",
         "optimizing" => "scan_running",
+        "needs_health_scan" if context.decision.action == "enable_radar" => "needs_radar",
         "needs_health_scan" => "needs_health",
         "stop_required" => "stop_required",
         "blocked" => "blocked",
@@ -229,6 +231,7 @@ fn readiness_label(state: &str) -> String {
     match state {
         "needs_compile" => "Needs compile",
         "preparing" => "Preparing",
+        "needs_radar" => "Needs radar",
         "needs_scan" => "Needs scan",
         "scan_running" => "Scan running",
         "needs_health" => "Needs health",
@@ -250,6 +253,7 @@ fn action_label(action: &str) -> String {
     match action {
         "compile" => "Compile",
         "optimize" => "Run scan",
+        "enable_radar" => "Enable radar",
         "rescan" => "Rescan",
         "verify_exact" => "Verify exact",
         "create_bot" => "Create bot",
@@ -445,9 +449,15 @@ mod tests {
     #[test]
     fn readiness_label_keeps_safe_route_plain() {
         assert_eq!(readiness_label("ready_for_paper"), "Ready for paper");
+        assert_eq!(readiness_label("needs_radar"), "Needs radar");
         assert_eq!(readiness_label("needs_market_fit"), "Needs market fit");
         assert_eq!(readiness_label("stale"), "Stale passport");
         assert_eq!(readiness_label("stop_required"), "Stop required");
         assert_eq!(readiness_label("watchlist"), "Watchlist");
+    }
+
+    #[test]
+    fn action_label_names_radar_plainly() {
+        assert_eq!(action_label("enable_radar"), "Enable radar");
     }
 }

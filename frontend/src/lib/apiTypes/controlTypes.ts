@@ -30,6 +30,7 @@ export interface StrategyControlSnapshot {
   compile: StrategyControlCompileSummary
   latest_optimizer_run?: StrategyControlOptimizerRunSummary | null
   latest_health?: StrategyControlHealthSummary | null
+  opportunity_radar: StrategyOpportunityRadarSummary
   schedules: StrategyControlScheduleSummary[]
   policies: StrategyControlPolicySummary[]
   bots: StrategyControlBotSummary[]
@@ -391,6 +392,24 @@ export interface StrategyControlHealthSummary {
   created_at: number
 }
 
+export interface StrategyOpportunityRadarSummary {
+  enabled: boolean
+  status: string
+  label: string
+  detail: string
+  schedule_id?: string | null
+  run_id?: string | null
+  next_run_at?: number | null
+  last_run_at?: number | null
+  last_error?: string | null
+  action_mode?: string | null
+  start_threshold?: number | null
+  stop_threshold?: number | null
+  requires_exact_verification: boolean
+  last_action?: string | null
+  last_action_at?: number | null
+}
+
 export interface StrategyControlScheduleSummary {
   id: string
   name: string
@@ -411,6 +430,10 @@ export interface StrategyControlPolicySummary {
   start_threshold: number
   stop_threshold: number
   max_degradation: number
+  pre_start_verification: boolean
+  min_verification_score_ratio: number
+  min_verification_trades: number
+  min_regime_score?: number | null
   last_action?: string | null
   last_action_at?: number | null
   last_error?: string | null

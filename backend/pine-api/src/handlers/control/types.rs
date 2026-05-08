@@ -8,6 +8,7 @@ pub struct StrategyControlSnapshot {
     pub compile: StrategyControlCompileSummary,
     pub latest_optimizer_run: Option<StrategyControlOptimizerRunSummary>,
     pub latest_health: Option<StrategyControlHealthSummary>,
+    pub opportunity_radar: StrategyOpportunityRadarSummary,
     pub schedules: Vec<StrategyControlScheduleSummary>,
     pub policies: Vec<StrategyControlPolicySummary>,
     pub bots: Vec<StrategyControlBotSummary>,
@@ -298,6 +299,25 @@ pub struct StrategyControlHealthSummary {
 }
 
 #[derive(Debug, Serialize)]
+pub struct StrategyOpportunityRadarSummary {
+    pub enabled: bool,
+    pub status: String,
+    pub label: String,
+    pub detail: String,
+    pub schedule_id: Option<String>,
+    pub run_id: Option<String>,
+    pub next_run_at: Option<i64>,
+    pub last_run_at: Option<i64>,
+    pub last_error: Option<String>,
+    pub action_mode: Option<String>,
+    pub start_threshold: Option<f64>,
+    pub stop_threshold: Option<f64>,
+    pub requires_exact_verification: bool,
+    pub last_action: Option<String>,
+    pub last_action_at: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct StrategyControlScheduleSummary {
     pub id: String,
     pub name: String,
@@ -319,6 +339,10 @@ pub struct StrategyControlPolicySummary {
     pub start_threshold: f64,
     pub stop_threshold: f64,
     pub max_degradation: f64,
+    pub pre_start_verification: bool,
+    pub min_verification_score_ratio: f64,
+    pub min_verification_trades: i32,
+    pub min_regime_score: Option<f64>,
     pub last_action: Option<String>,
     pub last_action_at: Option<i64>,
     pub last_error: Option<String>,

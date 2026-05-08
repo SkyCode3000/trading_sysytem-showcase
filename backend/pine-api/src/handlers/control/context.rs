@@ -155,12 +155,14 @@ pub(super) async fn load_control_context(
 
 pub(super) fn snapshot_from_context(context: ControlContext) -> StrategyControlSnapshot {
     let passport = build_strategy_passport(&context);
+    let opportunity_radar = opportunity_radar_summary(&context);
     StrategyControlSnapshot {
         script: script_summary(&context.script),
         passport,
         compile: compile_summary(&context.compile_status),
         latest_optimizer_run: context.latest_run.map(run_summary),
         latest_health: context.latest_health.map(health_summary),
+        opportunity_radar,
         schedules: context
             .schedules
             .into_iter()
@@ -272,6 +274,98 @@ fn health_summary(record: OptimizerHealthSnapshotRecord) -> StrategyControlHealt
     }
 }
 
+fn opportunity_radar_summary(context: &ControlContext) -> StrategyOpportunityRadarSummary {
+    let radar_schedule = context
+        .schedules
+        .iter()
+        .find(|schedule| schedule.name.starts_with("Opportunity radar"));
+    let Some(schedule) = radar_schedule else {
+        return StrategyOpportunityRadarSummary {
+            enabled: false,
+            status: "missing".to_string(),
+            label: "Radar not enabled".to_string(),
+            detail: "Enable radar to run recurring CPU Adaptive market-fit scans.".to_string(),
+            schedule_id: None,
+            run_id: None,
+            next_run_at: None,
+            last_run_at: None,
+            last_error: None,
+            action_mode: None,
+            start_threshold: None,
+            stop_threshold: None,
+            requires_exact_verification: false,
+            last_action: None,
+            last_action_at: None,
+        };
+    };
+
+    let policy = context
+        .policies
+        .iter()
+        .find(|policy| policy.schedule_id == schedule.id);
+    let active_radar_run = context.latest_run.as_ref().filter(|run| {
+        run.schedule_id == Some(schedule.id)
+            && matches!(run.status.as_str(), "queued" | "running" | "canceling")
+    });
+    let latest_radar_health = context
+        .latest_health
+        .as_ref()
+        .filter(|health| health.schedule_id == Some(schedule.id));
+
+    let (status, label, detail) = if let Some(run) = active_radar_run {
+        (
+            "running",
+            "Radar running",
+            format!("CPU Adaptive scan is {}.", run.status),
+        )
+    } else if let Some(error) = schedule.last_error.as_ref() {
+        (
+            "error",
+            "Radar needs attention",
+            format!("Last scheduled radar scan failed: {error}"),
+        )
+    } else if !schedule.enabled {
+        (
+            "paused",
+            "Radar paused",
+            "Recurring market-fit scans are paused.".to_string(),
+        )
+    } else if latest_radar_health.is_some() {
+        (
+            "observing",
+            "Radar observing",
+            "Latest market-fit health came from the opportunity radar.".to_string(),
+        )
+    } else {
+        (
+            "scheduled",
+            "Radar scheduled",
+            "Recurring CPU Adaptive market-fit scans are enabled.".to_string(),
+        )
+    };
+
+    StrategyOpportunityRadarSummary {
+        enabled: schedule.enabled,
+        status: status.to_string(),
+        label: label.to_string(),
+        detail,
+        schedule_id: Some(schedule.id.to_string()),
+        run_id: active_radar_run.map(|run| run.id.to_string()),
+        next_run_at: schedule.next_run_at.map(|value| value.timestamp_millis()),
+        last_run_at: schedule.last_run_at.map(|value| value.timestamp_millis()),
+        last_error: schedule.last_error.clone(),
+        action_mode: policy.map(|value| value.action_mode.clone()),
+        start_threshold: policy.map(|value| value.start_threshold),
+        stop_threshold: policy.map(|value| value.stop_threshold),
+        requires_exact_verification: policy
+            .map(|value| value.pre_start_verification)
+            .unwrap_or(false),
+        last_action: policy.and_then(|value| value.last_action.clone()),
+        last_action_at: policy
+            .and_then(|value| value.last_action_at.map(|time| time.timestamp_millis())),
+    }
+}
+
 fn schedule_summary(record: OptimizerScheduleRecord) -> StrategyControlScheduleSummary {
     let is_opportunity_radar = record.name.starts_with("Opportunity radar");
     StrategyControlScheduleSummary {
@@ -296,6 +390,10 @@ fn policy_summary(record: OptimizerHealthPolicyRecord) -> StrategyControlPolicyS
         start_threshold: record.start_threshold,
         stop_threshold: record.stop_threshold,
         max_degradation: record.max_degradation,
+        pre_start_verification: record.pre_start_verification,
+        min_verification_score_ratio: record.min_verification_score_ratio,
+        min_verification_trades: record.min_verification_trades,
+        min_regime_score: Some(record.min_regime_score),
         last_action: record.last_action,
         last_action_at: record.last_action_at.map(|value| value.timestamp_millis()),
         last_error: record.last_error,
