@@ -24,6 +24,9 @@ import {
 } from '../../../features/gridOptimizer/optimizerConstants'
 import { buildOptimizerOverrides } from '../../../features/gridOptimizer/inputOverrides'
 import {
+  loadSymbolMarketStats,
+  loadSymbols,
+  loadTimeframes,
   peekCachedSymbols,
   peekCachedTimeframes,
 } from '../../../lib/marketMetadata'
@@ -56,6 +59,7 @@ export type SmartRunUpdate = {
   label: string
   message: string
   detail?: string
+  marketFitAttempted?: boolean
   progress?: number
   runId?: string | null
   snapshot?: StrategyControlSnapshot
@@ -76,10 +80,11 @@ type SmartRunCallbacks = {
   onUpdate?: (update: SmartRunUpdate) => void
 }
 
-export type SmartRunDepth = 'smart' | 'deep'
+export type SmartRunDepth = 'smart' | 'deep' | 'market_fit'
 
 type SmartRunOptions = {
   depth?: SmartRunDepth
+  marketFitAttempted?: boolean
 }
 
 type SmartOptimizerPlan = {
@@ -104,6 +109,29 @@ const DEEP_RUN_SYMBOL_LIMIT = 4
 const DEEP_RUN_TIMEFRAME_LIMIT = 4
 const DEEP_RUN_SYMBOL_PRIORITY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT']
 const DEEP_RUN_TIMEFRAME_PRIORITY = ['15m', '1h', '4h', '1d']
+const MARKET_FIT_RUN_MAX_EVALS = 1_200
+const MARKET_FIT_RUN_SCOUT_EVALS = 300
+const MARKET_FIT_RUN_SYMBOL_LIMIT = 12
+const MARKET_FIT_RUN_TIMEFRAME_LIMIT = 6
+const MARKET_FIT_RUN_TOP_K = 30
+const MARKET_FIT_MIN_HEALTH_SCORE = 0.76
+const MARKET_FIT_STRONG_HEALTH_SCORE = 0.86
+const MARKET_FIT_MIN_MARKET_SLOTS = 24
+const MARKET_FIT_SYMBOL_PRIORITY = [
+  'BTCUSDT',
+  'ETHUSDT',
+  'SOLUSDT',
+  'BNBUSDT',
+  'XRPUSDT',
+  'ADAUSDT',
+  'DOGEUSDT',
+  'LINKUSDT',
+  'AVAXUSDT',
+  'DOTUSDT',
+  'LTCUSDT',
+  'MATICUSDT',
+]
+const MARKET_FIT_TIMEFRAME_PRIORITY = ['5m', '15m', '30m', '1h', '4h', '1d']
 const SMART_GRID_UTILITY_LABEL_PATTERN =
   /\b(back\s*test|backtest|from|to|start|end|month|day|year|date|config)\b/i
 const SMART_GRID_EXACT_UTILITY_LABELS = new Set(['from', 'to', 'month', 'day', 'year', 'date', 'config'])
@@ -255,29 +283,61 @@ const selectSupportedMarkets = ({
   return [current.trim() || fallback[0] || priority[0]]
 }
 
-const optimizerMarketScope = (depth: SmartRunDepth) => {
+const loadMarketUniverse = async (depth: SmartRunDepth) => {
+  if (depth === 'smart') {
+    return {
+      symbols: peekCachedSymbols(),
+      timeframes: peekCachedTimeframes(),
+      rankedSymbols: [] as string[],
+    }
+  }
+
+  const [symbols, timeframes, marketStats] = await Promise.all([
+    loadSymbols().catch(() => peekCachedSymbols() ?? []),
+    loadTimeframes().catch(() => peekCachedTimeframes() ?? []),
+    depth === 'market_fit' ? loadSymbolMarketStats().catch(() => []) : Promise.resolve([]),
+  ])
+  return {
+    symbols,
+    timeframes,
+    rankedSymbols: marketStats
+      .filter((item) => typeof item.symbol === 'string' && item.symbol.trim().length > 0)
+      .sort((left, right) => (right.quote_volume ?? 0) - (left.quote_volume ?? 0))
+      .map((item) => item.symbol),
+  }
+}
+
+const optimizerMarketScope = async (depth: SmartRunDepth) => {
   const state = useAppStore.getState()
-  if (depth !== 'deep') {
+  if (depth === 'smart') {
     return {
       symbols: [state.symbol],
       timeframes: [state.timeframe],
     }
   }
 
+  const marketUniverse = await loadMarketUniverse(depth)
+  const symbolPriority =
+    depth === 'market_fit'
+      ? [...MARKET_FIT_SYMBOL_PRIORITY, ...marketUniverse.rankedSymbols]
+      : DEEP_RUN_SYMBOL_PRIORITY
+  const timeframePriority =
+    depth === 'market_fit' ? MARKET_FIT_TIMEFRAME_PRIORITY : DEEP_RUN_TIMEFRAME_PRIORITY
+
   return {
     symbols: selectSupportedMarkets({
-      available: peekCachedSymbols(),
+      available: marketUniverse.symbols,
       current: state.symbol,
       fallback: DEFAULT_SYMBOLS,
-      limit: DEEP_RUN_SYMBOL_LIMIT,
-      priority: DEEP_RUN_SYMBOL_PRIORITY,
+      limit: depth === 'market_fit' ? MARKET_FIT_RUN_SYMBOL_LIMIT : DEEP_RUN_SYMBOL_LIMIT,
+      priority: symbolPriority,
     }),
     timeframes: selectSupportedMarkets({
-      available: peekCachedTimeframes(),
+      available: marketUniverse.timeframes,
       current: state.timeframe,
       fallback: DEFAULT_TIMEFRAMES,
-      limit: DEEP_RUN_TIMEFRAME_LIMIT,
-      priority: DEEP_RUN_TIMEFRAME_PRIORITY,
+      limit: depth === 'market_fit' ? MARKET_FIT_RUN_TIMEFRAME_LIMIT : DEEP_RUN_TIMEFRAME_LIMIT,
+      priority: timeframePriority,
     }),
   }
 }
@@ -333,19 +393,35 @@ const optimizerInputsForAiGrid = (
 
 const adaptiveMaxEvals = (totalConfigs: number, depth: SmartRunDepth) => {
   if (totalConfigs <= 1) return 1
+  if (depth === 'market_fit') return Math.min(Math.max(totalConfigs, 240), MARKET_FIT_RUN_MAX_EVALS)
   if (depth === 'deep') return Math.min(Math.max(totalConfigs, 120), DEEP_RUN_MAX_EVALS)
   return Math.min(Math.max(totalConfigs * 3, 48), SMART_RUN_MAX_CONFIGS)
 }
 
 const adaptiveScoutEvals = (totalConfigs: number, depth: SmartRunDepth) => {
   if (totalConfigs <= 1) return 1
+  if (depth === 'market_fit') {
+    return Math.min(Math.max(Math.ceil(totalConfigs * 0.18), 80), MARKET_FIT_RUN_SCOUT_EVALS)
+  }
   if (depth === 'deep') {
     return Math.min(Math.max(Math.ceil(totalConfigs * 0.2), 40), DEEP_RUN_SCOUT_EVALS)
   }
   return Math.min(Math.max(totalConfigs, 24), 64)
 }
 
-const buildOptimizerPlan = ({
+const lookbackForDepth = (depth: SmartRunDepth) => {
+  if (depth === 'market_fit') return { amount: 540, unit: 'day' as const }
+  if (depth === 'deep') return { amount: 365, unit: 'day' as const }
+  return { amount: 180, unit: 'day' as const }
+}
+
+const topKForDepth = (depth: SmartRunDepth) => {
+  if (depth === 'market_fit') return MARKET_FIT_RUN_TOP_K
+  if (depth === 'deep') return DEEP_RUN_TOP_K
+  return 12
+}
+
+const buildOptimizerPlan = async ({
   script,
   gridDetails,
   gridSource,
@@ -359,8 +435,8 @@ const buildOptimizerPlan = ({
   overrides: Record<string, ParamRangeOverride>
   totalConfigs: number
   depth: SmartRunDepth
-}): SmartOptimizerPlan => {
-  const scope = optimizerMarketScope(depth)
+}): Promise<SmartOptimizerPlan> => {
+  const scope = await optimizerMarketScope(depth)
   const effectiveTotalConfigs = Math.max(1, totalConfigs)
   return {
     gridDetails: gridDetails.length > 0
@@ -373,9 +449,9 @@ const buildOptimizerPlan = ({
       code: script.code,
       symbols: scope.symbols,
       timeframes: scope.timeframes,
-      lookback: { amount: depth === 'deep' ? 365 : 180, unit: 'day' },
+      lookback: lookbackForDepth(depth),
       param_overrides: overrides,
-      top_k: depth === 'deep' ? DEEP_RUN_TOP_K : 12,
+      top_k: topKForDepth(depth),
       sort_by: 'total_return',
       execution_mode: 'cpu_adaptive',
       adaptive_max_evals: adaptiveMaxEvals(effectiveTotalConfigs, depth),
@@ -389,6 +465,7 @@ const buildAiGridOptimizerPlan = async (
   script: ScriptResponse,
   inputs: InputSchemaItem[],
   inferredTitles: Map<string, string>,
+  depth: Extract<SmartRunDepth, 'deep' | 'market_fit'>,
   callbacks: SmartRunCallbacks,
 ): Promise<SmartOptimizerPlan | null> => {
   const aiInputs = optimizerInputsForAiGrid(inputs, inferredTitles)
@@ -396,8 +473,10 @@ const buildAiGridOptimizerPlan = async (
 
   callbacks.onUpdate?.({
     stage: 'scan_prepare',
-    label: 'AI grid',
-    message: 'Checking AI settings before building the deep scan grid...',
+    label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
+    message: depth === 'market_fit'
+      ? 'Checking AI settings before building the market-fit grid...'
+      : 'Checking AI settings before building the deep scan grid...',
     progress: 0.49,
   })
 
@@ -405,7 +484,7 @@ const buildAiGridOptimizerPlan = async (
   if (!settings?.openrouter_token) {
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
-      label: 'AI grid',
+      label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
       message: 'AI grid fill is not configured; using the safe local grid fallback...',
       detail: 'OpenRouter token is missing in AI settings.',
       progress: 0.51,
@@ -413,16 +492,22 @@ const buildAiGridOptimizerPlan = async (
     return null
   }
 
-  const scope = optimizerMarketScope('deep')
+  const scope = await optimizerMarketScope(depth)
   const target = buildAiGridFillTarget(scope)
   let conversationId: string | null = null
   try {
-    const conversation = await api.createConversation(`AI import scan grid - ${script.name}`)
+    const conversation = await api.createConversation(
+      depth === 'market_fit'
+        ? `AI market fit grid - ${script.name}`
+        : `AI import scan grid - ${script.name}`,
+    )
     conversationId = conversation.id
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
-      label: 'AI grid',
-      message: 'Generating a budgeted deep parameter grid with AI...',
+      label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
+      message: depth === 'market_fit'
+        ? 'Generating a wider market-fit parameter grid with AI...'
+        : 'Generating a budgeted deep parameter grid with AI...',
       detail: `${scope.symbols.join(', ')} / ${scope.timeframes.join(', ')} / target ${target.minInputCombinations}-${target.maxInputCombinations} input configs`,
       progress: 0.52,
     })
@@ -440,7 +525,7 @@ const buildAiGridOptimizerPlan = async (
           rangeFrom: '',
           rangeTo: '',
           sortBy: 'total_return',
-          topK: DEEP_RUN_TOP_K,
+          topK: topKForDepth(depth),
         },
         target,
       }),
@@ -465,14 +550,14 @@ const buildAiGridOptimizerPlan = async (
     const totalConfigs = Math.max(1, aiResult.inputCombinations * target.marketSlots)
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
-      label: 'AI grid',
+      label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
       message: `AI grid ready: ${prepared.enabled.length} parameters, ${totalConfigs} configs.`,
       detail: aiResult.summary,
       progress: 0.54,
     })
-    return buildOptimizerPlan({
+    return await buildOptimizerPlan({
       script,
-      depth: 'deep',
+      depth,
       gridSource: 'ai',
       gridDetails: [
         aiResult.summary,
@@ -484,7 +569,7 @@ const buildAiGridOptimizerPlan = async (
   } catch (error) {
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
-      label: 'AI grid',
+      label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
       message: 'AI grid generation failed; using the safe local grid fallback...',
       detail: error instanceof Error ? error.message : 'AI grid failed',
       progress: 0.53,
@@ -507,11 +592,12 @@ const buildSmartOptimizerRequest = async (
   if (!extracted.is_strategy) return null
 
   const inferredTitles = inferOptimizerInputTitlesFromCode(script.code)
-  if (depth === 'deep') {
+  if (depth === 'deep' || depth === 'market_fit') {
     const aiPlan = await buildAiGridOptimizerPlan(
       script,
       extracted.inputs,
       inferredTitles,
+      depth,
       callbacks,
     )
     if (aiPlan) return aiPlan
@@ -523,7 +609,7 @@ const buildSmartOptimizerRequest = async (
   )
   const hasParamGrid = totalConfigs > 0
 
-  return buildOptimizerPlan({
+  return await buildOptimizerPlan({
     script,
     depth,
     gridSource: hasParamGrid ? 'local' : 'fixed',
@@ -689,14 +775,117 @@ const runningSmartRunResult = (
   }
 }
 
+const scanLabelForDepth = (depth: SmartRunDepth) => {
+  if (depth === 'market_fit') return 'Market fit'
+  if (depth === 'deep') return 'Deep scan'
+  return 'Smart scan'
+}
+
+const scanNamePrefixForDepth = (depth: SmartRunDepth) => {
+  if (depth === 'market_fit') return 'Market fit'
+  if (depth === 'deep') return 'Deep import check'
+  return 'Smart check'
+}
+
+const optimizerPollLimitForDepth = (depth: SmartRunDepth) =>
+  depth === 'smart' ? SMART_RUN_OPTIMIZER_POLLS : DEEP_RUN_OPTIMIZER_POLLS
+
+const optimizerPlanDetail = (plan: SmartOptimizerPlan) =>
+  [
+    `${plan.request.symbols.join(', ')} / ${plan.request.timeframes.join(', ')}`,
+    `${plan.gridSource === 'ai' ? 'AI grid' : 'auto grid'} ${Object.keys(plan.request.param_overrides ?? {}).length} params`,
+    `${plan.totalConfigs} configs`,
+    plan.request.execution_mode,
+    ...plan.gridDetails,
+  ].join(' / ')
+
+const runOptimizerPlanAndWait = async ({
+  callbacks,
+  depth,
+  plan,
+  script,
+}: {
+  callbacks: SmartRunCallbacks
+  depth: SmartRunDepth
+  plan: SmartOptimizerPlan
+  script: ScriptResponse
+}) => {
+  const scanLabel = scanLabelForDepth(depth)
+  callbacks.onUpdate?.({
+    stage: 'scan_prepare',
+    label: scanLabel,
+    message: depth === 'market_fit'
+      ? `Searching market fit (${plan.totalConfigs} configs)...`
+      : depth === 'deep'
+        ? `Running automatic deep scan (${plan.totalConfigs} configs)...`
+        : `Running automatic smart grid (${plan.totalConfigs} configs)...`,
+    detail: optimizerPlanDetail(plan),
+    marketFitAttempted: depth === 'market_fit' ? true : undefined,
+    progress: depth === 'market_fit' ? 0.76 : 0.54,
+  })
+  const run = await api.optimizerRun({
+    ...plan.request,
+    name: `${scanNamePrefixForDepth(depth)}: ${script.name}`,
+  })
+  callbacks.onUpdate?.({
+    stage: 'scan_running',
+    label: scanLabel,
+    message: 'Optimizer run queued. Waiting for progress...',
+    detail: `run ${run.run_id}`,
+    marketFitAttempted: depth === 'market_fit' ? true : undefined,
+    progress: depth === 'market_fit' ? 0.78 : 0.56,
+    runId: run.run_id,
+  })
+  return await waitForOptimizerRun(
+    run.run_id,
+    callbacks,
+    optimizerPollLimitForDepth(depth),
+  )
+}
+
+const needsMarketFitFollowup = (
+  snapshot: StrategyControlSnapshot,
+  depth: SmartRunDepth,
+  marketFitAttempted: boolean,
+) => {
+  if (depth !== 'deep' || marketFitAttempted) return false
+  if (snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)) return false
+  const health = snapshot.latest_health?.health_score
+  const hasFiniteHealth = typeof health === 'number' && Number.isFinite(health)
+  const request = snapshot.latest_optimizer_run?.request
+  const marketSlots =
+    request && request.symbols.length > 0 && request.timeframes.length > 0
+      ? request.symbols.length * request.timeframes.length
+      : 0
+  const scopeIsStillCompact = marketSlots > 0 && marketSlots < MARKET_FIT_MIN_MARKET_SLOTS
+  if (
+    scopeIsStillCompact &&
+    (!snapshot.passport.metrics.exact_verified ||
+      !hasFiniteHealth ||
+      health < MARKET_FIT_STRONG_HEALTH_SCORE)
+  ) {
+    return true
+  }
+  if (
+    snapshot.decision.state === 'blocked' ||
+    snapshot.decision.state === 'watchlist' ||
+    snapshot.decision.state === 'needs_health_scan' ||
+    snapshot.decision.state === 'needs_optimization'
+  ) {
+    return true
+  }
+  if (['verify_exact', 'rescan', 'optimize'].includes(snapshot.decision.action)) return true
+  return hasFiniteHealth && health < MARKET_FIT_MIN_HEALTH_SCORE
+}
+
 export const runStrategySmartCheck = async (
   scriptId: string,
   callbacks: SmartRunCallbacks = {},
   options: SmartRunOptions = {},
 ): Promise<SmartRunResult> => {
   const depth = options.depth ?? 'smart'
-  const scanLabel = depth === 'deep' ? 'Deep scan' : 'Smart scan'
-  const scanNamePrefix = depth === 'deep' ? 'Deep import check' : 'Smart check'
+  let marketFitAttempted = Boolean(options.marketFitAttempted)
+  const scanLabel = scanLabelForDepth(depth)
   callbacks.onUpdate?.({
     stage: 'opening',
     label: 'Opening',
@@ -801,7 +990,7 @@ export const runStrategySmartCheck = async (
     const run = await waitForOptimizerRun(
       activeRunId,
       callbacks,
-      depth === 'deep' ? DEEP_RUN_OPTIMIZER_POLLS : SMART_RUN_OPTIMIZER_POLLS,
+      optimizerPollLimitForDepth(depth),
     )
     snapshot = await api.strategyControlStatus(scriptId)
     if (run && !isTerminalOptimizerRun(run)) {
@@ -822,38 +1011,12 @@ export const runStrategySmartCheck = async (
     })
     const smartRequest = await buildSmartOptimizerRequest(script, { depth }, callbacks)
     if (smartRequest) {
-      callbacks.onUpdate?.({
-        stage: 'scan_prepare',
-        label: scanLabel,
-        message: depth === 'deep'
-          ? `Running automatic deep scan (${smartRequest.totalConfigs} configs)...`
-          : `Running automatic smart grid (${smartRequest.totalConfigs} configs)...`,
-        detail: [
-          `${smartRequest.request.symbols.join(', ')} / ${smartRequest.request.timeframes.join(', ')}`,
-          `${smartRequest.gridSource === 'ai' ? 'AI grid' : 'auto grid'} ${Object.keys(smartRequest.request.param_overrides ?? {}).length} params`,
-          `${smartRequest.totalConfigs} configs`,
-          smartRequest.request.execution_mode,
-          ...smartRequest.gridDetails,
-        ].join(' / '),
-        progress: 0.54,
-      })
-      const run = await api.optimizerRun({
-        ...smartRequest.request,
-        name: `${scanNamePrefix}: ${script.name}`,
-      })
-      callbacks.onUpdate?.({
-        stage: 'scan_running',
-        label: scanLabel,
-        message: 'Optimizer run queued. Waiting for progress...',
-        detail: `run ${run.run_id}`,
-        progress: 0.56,
-        runId: run.run_id,
-      })
-      const watchedRun = await waitForOptimizerRun(
-        run.run_id,
+      const watchedRun = await runOptimizerPlanAndWait({
         callbacks,
-        depth === 'deep' ? DEEP_RUN_OPTIMIZER_POLLS : SMART_RUN_OPTIMIZER_POLLS,
-      )
+        depth,
+        plan: smartRequest,
+        script,
+      })
       snapshot = await api.strategyControlStatus(scriptId)
       if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
         return runningSmartRunResult(snapshot, watchedRun)
@@ -874,11 +1037,60 @@ export const runStrategySmartCheck = async (
         ? snapshot.latest_optimizer_run.id
         : null
     if (rescanRunId) {
-      const run = await waitForOptimizerRun(rescanRunId, callbacks)
+      const run = await waitForOptimizerRun(
+        rescanRunId,
+        callbacks,
+        optimizerPollLimitForDepth(depth),
+      )
       snapshot = await api.strategyControlStatus(scriptId)
       if (run && !isTerminalOptimizerRun(run)) {
         return runningSmartRunResult(snapshot, run)
       }
+    }
+  }
+
+  if (needsMarketFitFollowup(snapshot, depth, marketFitAttempted)) {
+    marketFitAttempted = true
+    callbacks.onUpdate?.({
+      stage: 'scan_prepare',
+      label: 'Market fit',
+      message: 'Initial passport needs a wider market-fit check before the final health decision...',
+      detail: [
+        snapshot.decision.reason,
+        snapshot.latest_optimizer_run?.request
+          ? `${snapshot.latest_optimizer_run.request.symbols.join(', ')} / ${snapshot.latest_optimizer_run.request.timeframes.join(', ')}`
+          : null,
+      ].filter(Boolean).join(' / '),
+      marketFitAttempted: true,
+      progress: 0.74,
+      snapshot,
+    })
+    const marketFitRequest = await buildSmartOptimizerRequest(
+      script,
+      { depth: 'market_fit' },
+      callbacks,
+    )
+    if (marketFitRequest) {
+      const watchedMarketFitRun = await runOptimizerPlanAndWait({
+        callbacks,
+        depth: 'market_fit',
+        plan: marketFitRequest,
+        script,
+      })
+      snapshot = await api.strategyControlStatus(scriptId)
+      if (watchedMarketFitRun && !isTerminalOptimizerRun(watchedMarketFitRun)) {
+        return runningSmartRunResult(snapshot, watchedMarketFitRun)
+      }
+    } else {
+      callbacks.onUpdate?.({
+        stage: 'scan_prepare',
+        label: 'Market fit',
+        message: 'Market-fit grid could not be built automatically. Continuing with the current passport.',
+        detail: 'Open Scan to define a wider symbol/timeframe grid manually.',
+        marketFitAttempted: true,
+        progress: 0.82,
+        snapshot,
+      })
     }
   }
 
@@ -889,7 +1101,11 @@ export const runStrategySmartCheck = async (
         ? snapshot.latest_optimizer_run.id
         : null
     if (verifyRunId) {
-      const run = await waitForOptimizerRun(verifyRunId, callbacks)
+      const run = await waitForOptimizerRun(
+        verifyRunId,
+        callbacks,
+        optimizerPollLimitForDepth(depth),
+      )
       snapshot = await api.strategyControlStatus(scriptId)
       if (run && !isTerminalOptimizerRun(run)) {
         return runningSmartRunResult(snapshot, run)

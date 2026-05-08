@@ -52,6 +52,7 @@ type SmartRunState = {
   error?: string
   progress?: number
   runId?: string | null
+  marketFitAttempted?: boolean
   updatedAt?: number
 }
 
@@ -191,11 +192,16 @@ export default function StrategyHubWorkspace({
   const handleSmartRun = useCallback(
     async (
       scriptId: string,
-      options: { depth?: SmartRunDepth; importRun?: boolean; resume?: boolean } = {},
+      options: {
+        depth?: SmartRunDepth
+        importRun?: boolean
+        resume?: boolean
+        marketFitAttempted?: boolean
+      } = {},
     ) => {
       const depth = options.depth ?? 'smart'
       resumedSmartRunIdsRef.current.add(scriptId)
-      const writeSmartRun = (patch: SmartRunState) => {
+      const writeSmartRun = (patch: Partial<SmartRunState>) => {
         setSmartRuns((current) => {
           const next = {
             ...current,
@@ -229,6 +235,7 @@ export default function StrategyHubWorkspace({
               ? 'Starting deep strategy scan...'
               : 'Starting smart check...',
         progress: 0.03,
+        marketFitAttempted: options.marketFitAttempted ?? false,
       })
       try {
         const result = await runStrategySmartCheck(scriptId, {
@@ -241,6 +248,9 @@ export default function StrategyHubWorkspace({
               detail: update.detail,
               progress: update.progress,
               runId: update.runId,
+              ...(update.marketFitAttempted === undefined
+                ? {}
+                : { marketFitAttempted: update.marketFitAttempted }),
               error: undefined,
             })
 
@@ -249,7 +259,7 @@ export default function StrategyHubWorkspace({
               setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
             }
           },
-        }, { depth })
+        }, { depth, marketFitAttempted: options.marketFitAttempted })
         setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
         writeSmartRun({
           status: result.status,
@@ -280,7 +290,11 @@ export default function StrategyHubWorkspace({
       if (state?.status !== 'running') continue
       if (resumedSmartRunIdsRef.current.has(script.id)) continue
       resumedSmartRunIdsRef.current.add(script.id)
-      void handleSmartRun(script.id, { depth: state.depth ?? 'smart', resume: true })
+      void handleSmartRun(script.id, {
+        depth: state.depth ?? 'smart',
+        marketFitAttempted: state.marketFitAttempted ?? false,
+        resume: true,
+      })
     }
   }, [handleSmartRun, smartRuns, workspaceScripts])
 
