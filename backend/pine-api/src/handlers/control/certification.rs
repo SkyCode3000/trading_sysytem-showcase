@@ -227,7 +227,7 @@ async fn advance_certification_job(
     }
 
     let mut payload = certification_payload(&job);
-    if needs_backend_scan(&context) {
+    if needs_backend_scan(&context, &payload) {
         return queue_certification_scan(
             state,
             user_id,
@@ -248,6 +248,29 @@ async fn advance_certification_job(
             &context,
             &mut payload,
             CertificationScanDepth::MarketFit,
+        )
+        .await;
+    }
+
+    if context.latest_health.is_none() && payload_has_any_scan(&payload) {
+        return update_job(
+            state,
+            job,
+            "blocked",
+            "health_snapshot",
+            "Health evidence",
+            "Certification scan finished, but no health snapshot was recorded.",
+            Some(
+                "The optimizer run completed without usable health evidence. Check the scan history for errors or retry a fresh certification."
+                    .to_string(),
+            ),
+            1.0,
+            Some(1.0),
+            None,
+            None,
+            Some(json!(payload)),
+            Some("health_snapshot_missing".to_string()),
+            true,
         )
         .await;
     }
@@ -458,7 +481,10 @@ async fn enqueue_certification_optimizer_run(
     Ok(record.id)
 }
 
-fn needs_backend_scan(context: &ControlContext) -> bool {
+fn needs_backend_scan(context: &ControlContext, payload: &CertificationPayload) -> bool {
+    if payload_has_run_depth(payload, CertificationScanDepth::Deep) {
+        return false;
+    }
     context.latest_run.is_none()
         || context.latest_health.is_none()
         || matches!(
@@ -466,6 +492,19 @@ fn needs_backend_scan(context: &ControlContext) -> bool {
             "needs_optimization" | "needs_health_scan"
         )
         || context.decision.action == "optimize"
+}
+
+fn payload_has_run_depth(payload: &CertificationPayload, depth: CertificationScanDepth) -> bool {
+    let depth_label = scan_depth_label(depth);
+    payload
+        .queued_runs
+        .iter()
+        .any(|run| run.depth == depth_label)
+}
+
+fn payload_has_any_scan(payload: &CertificationPayload) -> bool {
+    payload_has_run_depth(payload, CertificationScanDepth::Deep)
+        || payload_has_run_depth(payload, CertificationScanDepth::MarketFit)
 }
 
 fn needs_market_fit(context: &ControlContext, payload: &CertificationPayload) -> bool {
@@ -770,5 +809,32 @@ fn job_summary(job: StrategyCertificationJobRecord) -> StrategyCertificationJobS
         created_at: job.created_at.timestamp_millis(),
         updated_at: job.updated_at.timestamp_millis(),
         finished_at: job.finished_at.map(|value| value.timestamp_millis()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn certification_payload_tracks_queued_scan_depths() {
+        let payload = CertificationPayload {
+            market_fit_attempted: false,
+            exact_attempted: false,
+            queued_runs: vec![CertificationQueuedRun {
+                run_id: "run-1".to_string(),
+                depth: "deep".to_string(),
+            }],
+        };
+
+        assert!(payload_has_run_depth(
+            &payload,
+            CertificationScanDepth::Deep
+        ));
+        assert!(!payload_has_run_depth(
+            &payload,
+            CertificationScanDepth::MarketFit
+        ));
+        assert!(payload_has_any_scan(&payload));
     }
 }
