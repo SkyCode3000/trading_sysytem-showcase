@@ -18,7 +18,15 @@ import {
   buildAiGridFillTarget,
   parseAiGridFillJson,
 } from '../../../features/gridOptimizer/aiGridFillModel'
+import {
+  DEFAULT_SYMBOLS,
+  DEFAULT_TIMEFRAMES,
+} from '../../../features/gridOptimizer/optimizerConstants'
 import { buildOptimizerOverrides } from '../../../features/gridOptimizer/inputOverrides'
+import {
+  peekCachedSymbols,
+  peekCachedTimeframes,
+} from '../../../lib/marketMetadata'
 import { inferOptimizerInputTitlesFromCode } from '../../../features/gridOptimizer/resultsInputLabels'
 import {
   optimizerRunDetail,
@@ -92,6 +100,10 @@ const SMART_RUN_GRID_PARAM_LIMIT = 3
 const DEEP_RUN_MAX_EVALS = 600
 const DEEP_RUN_SCOUT_EVALS = 160
 const DEEP_RUN_TOP_K = 20
+const DEEP_RUN_SYMBOL_LIMIT = 4
+const DEEP_RUN_TIMEFRAME_LIMIT = 4
+const DEEP_RUN_SYMBOL_PRIORITY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT']
+const DEEP_RUN_TIMEFRAME_PRIORITY = ['15m', '1h', '4h', '1d']
 const SMART_GRID_UTILITY_LABEL_PATTERN =
   /\b(back\s*test|backtest|from|to|start|end|month|day|year|date|config)\b/i
 const SMART_GRID_EXACT_UTILITY_LABELS = new Set(['from', 'to', 'month', 'day', 'year', 'date', 'config'])
@@ -216,6 +228,60 @@ const smartGridInputPriority = (override: ParamRangeOverride) => {
   return override.options.every((option) => typeof option === 'boolean') ? 2 : 1
 }
 
+const dedupeNonEmpty = (values: string[]) =>
+  values
+    .map((value) => value.trim())
+    .filter((value, index, all) => value.length > 0 && all.indexOf(value) === index)
+
+const selectSupportedMarkets = ({
+  available,
+  current,
+  fallback,
+  limit,
+  priority,
+}: {
+  available?: string[] | null
+  current: string
+  fallback: string[]
+  limit: number
+  priority: string[]
+}) => {
+  const supported = available && available.length > 0 ? new Set(available) : null
+  const candidates = dedupeNonEmpty([current, ...priority, ...fallback])
+  const selected = candidates
+    .filter((value) => !supported || supported.has(value))
+    .slice(0, limit)
+  if (selected.length > 0) return selected
+  return [current.trim() || fallback[0] || priority[0]]
+}
+
+const optimizerMarketScope = (depth: SmartRunDepth) => {
+  const state = useAppStore.getState()
+  if (depth !== 'deep') {
+    return {
+      symbols: [state.symbol],
+      timeframes: [state.timeframe],
+    }
+  }
+
+  return {
+    symbols: selectSupportedMarkets({
+      available: peekCachedSymbols(),
+      current: state.symbol,
+      fallback: DEFAULT_SYMBOLS,
+      limit: DEEP_RUN_SYMBOL_LIMIT,
+      priority: DEEP_RUN_SYMBOL_PRIORITY,
+    }),
+    timeframes: selectSupportedMarkets({
+      available: peekCachedTimeframes(),
+      current: state.timeframe,
+      fallback: DEFAULT_TIMEFRAMES,
+      limit: DEEP_RUN_TIMEFRAME_LIMIT,
+      priority: DEEP_RUN_TIMEFRAME_PRIORITY,
+    }),
+  }
+}
+
 export const buildSmartParamOverrides = (
   inputs: InputSchemaItem[],
   inferredTitles?: Map<string, string>,
@@ -294,7 +360,7 @@ const buildOptimizerPlan = ({
   totalConfigs: number
   depth: SmartRunDepth
 }): SmartOptimizerPlan => {
-  const state = useAppStore.getState()
+  const scope = optimizerMarketScope(depth)
   const effectiveTotalConfigs = Math.max(1, totalConfigs)
   return {
     gridDetails: gridDetails.length > 0
@@ -305,8 +371,8 @@ const buildOptimizerPlan = ({
     request: {
       script_id: script.id,
       code: script.code,
-      symbols: [state.symbol],
-      timeframes: [state.timeframe],
+      symbols: scope.symbols,
+      timeframes: scope.timeframes,
       lookback: { amount: depth === 'deep' ? 365 : 180, unit: 'day' },
       param_overrides: overrides,
       top_k: depth === 'deep' ? DEEP_RUN_TOP_K : 12,
@@ -325,7 +391,6 @@ const buildAiGridOptimizerPlan = async (
   inferredTitles: Map<string, string>,
   callbacks: SmartRunCallbacks,
 ): Promise<SmartOptimizerPlan | null> => {
-  const state = useAppStore.getState()
   const aiInputs = optimizerInputsForAiGrid(inputs, inferredTitles)
   if (aiInputs.length === 0) return null
 
@@ -348,10 +413,8 @@ const buildAiGridOptimizerPlan = async (
     return null
   }
 
-  const target = buildAiGridFillTarget({
-    symbols: [state.symbol],
-    timeframes: [state.timeframe],
-  })
+  const scope = optimizerMarketScope('deep')
+  const target = buildAiGridFillTarget(scope)
   let conversationId: string | null = null
   try {
     const conversation = await api.createConversation(`AI import scan grid - ${script.name}`)
@@ -360,7 +423,7 @@ const buildAiGridOptimizerPlan = async (
       stage: 'scan_prepare',
       label: 'AI grid',
       message: 'Generating a budgeted deep parameter grid with AI...',
-      detail: `${state.symbol} / ${state.timeframe} / target ${target.minInputCombinations}-${target.maxInputCombinations} input configs`,
+      detail: `${scope.symbols.join(', ')} / ${scope.timeframes.join(', ')} / target ${target.minInputCombinations}-${target.maxInputCombinations} input configs`,
       progress: 0.52,
     })
 
@@ -372,8 +435,8 @@ const buildAiGridOptimizerPlan = async (
         scriptName: script.name,
         inputSchema: aiInputs,
         scope: {
-          symbols: [state.symbol],
-          timeframes: [state.timeframe],
+          symbols: scope.symbols,
+          timeframes: scope.timeframes,
           rangeFrom: '',
           rangeTo: '',
           sortBy: 'total_return',
