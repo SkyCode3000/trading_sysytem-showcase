@@ -41,6 +41,7 @@ pub struct StrategyCertificationStartRequest {
 #[derive(Debug, Serialize)]
 pub struct StrategyCertificationResponse {
     pub job: StrategyCertificationJobSummary,
+    pub events: Vec<StrategyCertificationEventSummary>,
     pub snapshot: StrategyControlSnapshot,
     pub artifact: Option<StrategyPassportArtifactSummary>,
 }
@@ -62,6 +63,23 @@ pub struct StrategyCertificationJobSummary {
     pub created_at: i64,
     pub updated_at: i64,
     pub finished_at: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyCertificationEventSummary {
+    pub id: String,
+    pub certification_job_id: String,
+    pub event_type: String,
+    pub status: String,
+    pub stage: String,
+    pub stage_label: String,
+    pub message: String,
+    pub detail: Option<String>,
+    pub progress: f64,
+    pub stage_progress: Option<f64>,
+    pub optimizer_run_id: Option<String>,
+    pub compile_job_id: Option<String>,
+    pub created_at: i64,
 }
 
 #[derive(Debug, Serialize)]

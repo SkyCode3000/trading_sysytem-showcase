@@ -137,6 +137,7 @@ export type {
   StrategyControlBatchStatusItem,
   StrategyControlBatchStatusRequest,
   StrategyControlBatchStatusResponse,
+  StrategyCertificationEventSummary,
   StrategyCertificationJobSummary,
   StrategyCertificationResponse,
   StrategyCertificationStartRequest,

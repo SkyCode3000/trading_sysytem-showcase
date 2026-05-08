@@ -57,6 +57,7 @@ export interface StrategyCertificationStartRequest {
 
 export interface StrategyCertificationResponse {
   job: StrategyCertificationJobSummary
+  events: StrategyCertificationEventSummary[]
   snapshot: StrategyControlSnapshot
   artifact?: StrategyPassportArtifactSummary | null
 }
@@ -77,6 +78,22 @@ export interface StrategyCertificationJobSummary {
   created_at: number
   updated_at: number
   finished_at?: number | null
+}
+
+export interface StrategyCertificationEventSummary {
+  id: string
+  certification_job_id: string
+  event_type: string
+  status: string
+  stage: string
+  stage_label: string
+  message: string
+  detail?: string | null
+  progress: number
+  stage_progress?: number | null
+  optimizer_run_id?: string | null
+  compile_job_id?: string | null
+  created_at: number
 }
 
 export interface StrategyPassportArtifactSummary {
