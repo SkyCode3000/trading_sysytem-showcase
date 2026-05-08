@@ -31,12 +31,12 @@ import {
   summarizeHub,
 } from './strategyHub/strategyHubModel'
 import {
-  runStrategySmartCheck,
+  runStrategyCertificationCheck,
   type SmartRunDepth,
   type SmartRunStage,
   type SmartRunStatus,
   type SmartRunUpdate,
-} from './strategyHub/strategySmartRun'
+} from './strategyHub/strategyCertificationRun'
 import {
   persistWorkspaceSmartRuns,
   readWorkspaceSmartRuns,
@@ -241,28 +241,36 @@ export default function StrategyHubWorkspace({
         marketFitAttempted: options.marketFitAttempted ?? false,
       })
       try {
-        const result = await runStrategySmartCheck(scriptId, {
-          onUpdate: (update: SmartRunUpdate) => {
-            writeSmartRun({
-              status: update.status ?? 'running',
-              stage: update.stage,
-              label: update.label,
-              message: update.message,
-              detail: update.detail,
-              progress: update.progress,
-              runId: update.runId,
-              ...(update.marketFitAttempted === undefined
-                ? {}
-                : { marketFitAttempted: update.marketFitAttempted }),
-              error: undefined,
-            })
+        const result = await runStrategyCertificationCheck(
+          scriptId,
+          {
+            onUpdate: (update: SmartRunUpdate) => {
+              writeSmartRun({
+                status: update.status ?? 'running',
+                stage: update.stage,
+                label: update.label,
+                message: update.message,
+                detail: update.detail,
+                progress: update.progress,
+                runId: update.runId,
+                ...(update.marketFitAttempted === undefined
+                  ? {}
+                  : { marketFitAttempted: update.marketFitAttempted }),
+                error: undefined,
+              })
 
-            const snapshot = update.snapshot
-            if (snapshot) {
-              setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
-            }
+              const snapshot = update.snapshot
+              if (snapshot) {
+                setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
+              }
+            },
           },
-        }, { depth, marketFitAttempted: options.marketFitAttempted })
+          {
+            depth,
+            marketFitAttempted: options.marketFitAttempted,
+            resume: options.resume,
+          },
+        )
         setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
         writeSmartRun({
           status: result.status,
