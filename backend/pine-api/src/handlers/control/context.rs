@@ -12,7 +12,7 @@ use super::types::*;
 use crate::compile_jobs::ScriptCompileStatus;
 use crate::error::ApiError;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::GridOptimizeApiRequest;
+use crate::handlers::gpu::{GridOptimizeApiRequest, GridResultApi};
 use crate::handlers::script::script_compile_status_or_default;
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::optimizer_health_policy_repo::{
@@ -285,6 +285,7 @@ fn opportunity_radar_summary(context: &ControlContext) -> StrategyOpportunityRad
             status: "missing".to_string(),
             label: "Radar not enabled".to_string(),
             detail: "Enable radar to run recurring CPU Adaptive market-fit scans.".to_string(),
+            best_opportunity: None,
             schedule_id: None,
             run_id: None,
             next_run_at: None,
@@ -349,6 +350,7 @@ fn opportunity_radar_summary(context: &ControlContext) -> StrategyOpportunityRad
         status: status.to_string(),
         label: label.to_string(),
         detail,
+        best_opportunity: latest_radar_health.and_then(radar_best_opportunity_summary),
         schedule_id: Some(schedule.id.to_string()),
         run_id: active_radar_run.map(|run| run.id.to_string()),
         next_run_at: schedule.next_run_at.map(|value| value.timestamp_millis()),
@@ -363,6 +365,93 @@ fn opportunity_radar_summary(context: &ControlContext) -> StrategyOpportunityRad
         last_action: policy.and_then(|value| value.last_action.clone()),
         last_action_at: policy
             .and_then(|value| value.last_action_at.map(|time| time.timestamp_millis())),
+    }
+}
+
+fn radar_best_opportunity_summary(
+    health: &OptimizerHealthSnapshotRecord,
+) -> Option<StrategyRadarOpportunitySummary> {
+    let best_result = health.best_result.as_ref()?;
+    let result = serde_json::from_value::<GridResultApi>(best_result.clone()).ok()?;
+    let score_metric = normalized_radar_score_metric(&health.sort_by);
+    let score = radar_result_score(&result, &score_metric);
+    Some(StrategyRadarOpportunitySummary {
+        symbol: result.symbol,
+        timeframe: result.timeframe,
+        score: finite_or_zero(score),
+        score_metric,
+        health_score: finite_or_zero(health.health_score),
+        monitor_state: health.monitor_state.clone(),
+        total_return_pct: finite_or_zero(result.total_return_pct),
+        net_profit: finite_or_zero(result.net_profit),
+        num_trades: result.num_trades,
+        win_rate: finite_or_zero(result.win_rate),
+        max_drawdown_pct: finite_or_zero(result.max_drawdown_pct),
+        sharpe_ratio: finite_or_zero(result.sharpe_ratio),
+        profit_factor: finite_or_zero(result.profit_factor),
+        inputs: radar_input_summaries(&result.inputs, 8),
+    })
+}
+
+fn normalized_radar_score_metric(sort_by: &str) -> String {
+    match sort_by.trim() {
+        "sharpe" | "profit_factor" | "win_rate" | "min_drawdown" | "total_return"
+        | "total_return_pct" => sort_by.trim().to_string(),
+        _ => "total_return".to_string(),
+    }
+}
+
+fn radar_result_score(result: &GridResultApi, sort_by: &str) -> f64 {
+    match sort_by {
+        "sharpe" => result.sharpe_ratio,
+        "profit_factor" => result.profit_factor,
+        "win_rate" => result.win_rate,
+        "min_drawdown" => -result.max_drawdown_pct,
+        _ => result.total_return_pct,
+    }
+}
+
+fn radar_input_summaries(
+    inputs: &serde_json::Value,
+    limit: usize,
+) -> Vec<StrategyRadarOpportunityInputSummary> {
+    let Some(object) = inputs.as_object() else {
+        return Vec::new();
+    };
+    let mut pairs = object.iter().collect::<Vec<_>>();
+    pairs.sort_by(|(lhs, _), (rhs, _)| lhs.cmp(rhs));
+    pairs
+        .into_iter()
+        .take(limit)
+        .map(|(id, value)| StrategyRadarOpportunityInputSummary {
+            id: id.clone(),
+            value: compact_json_value(value),
+        })
+        .collect()
+}
+
+fn compact_json_value(value: &serde_json::Value) -> String {
+    let text = match value {
+        serde_json::Value::String(value) => value.clone(),
+        serde_json::Value::Number(value) => value.to_string(),
+        serde_json::Value::Bool(value) => value.to_string(),
+        serde_json::Value::Null => "null".to_string(),
+        _ => value.to_string(),
+    };
+    const MAX_VALUE_CHARS: usize = 44;
+    if text.chars().count() <= MAX_VALUE_CHARS {
+        return text;
+    }
+    let mut compact = text.chars().take(MAX_VALUE_CHARS - 3).collect::<String>();
+    compact.push_str("...");
+    compact
+}
+
+fn finite_or_zero(value: f64) -> f64 {
+    if value.is_finite() {
+        value
+    } else {
+        0.0
     }
 }
 
@@ -454,4 +543,54 @@ fn not_found(message: &str) -> (StatusCode, Json<ErrorResponse>) {
         message.to_string(),
         ErrorMetadata::default(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn result() -> GridResultApi {
+        GridResultApi {
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "1h".to_string(),
+            inputs: json!({
+                "slow": 34,
+                "fast": 8,
+                "label": "trend-following profile with a deliberately long value"
+            }),
+            net_profit: 120.0,
+            total_return_pct: 18.5,
+            num_trades: 42,
+            win_rate: 0.61,
+            max_drawdown_pct: 7.2,
+            sharpe_ratio: 1.84,
+            profit_factor: 2.1,
+        }
+    }
+
+    #[test]
+    fn radar_result_score_uses_selected_metric() {
+        let result = result();
+
+        assert_eq!(normalized_radar_score_metric(""), "total_return");
+        assert_eq!(normalized_radar_score_metric("sharpe"), "sharpe");
+        assert_eq!(radar_result_score(&result, "sharpe"), 1.84);
+        assert_eq!(radar_result_score(&result, "profit_factor"), 2.1);
+        assert_eq!(radar_result_score(&result, "win_rate"), 0.61);
+        assert_eq!(radar_result_score(&result, "min_drawdown"), -7.2);
+        assert_eq!(radar_result_score(&result, "total_return"), 18.5);
+    }
+
+    #[test]
+    fn radar_input_summaries_are_sorted_and_compact() {
+        let summaries = radar_input_summaries(&result().inputs, 2);
+
+        assert_eq!(summaries.len(), 2);
+        assert_eq!(summaries[0].id, "fast");
+        assert_eq!(summaries[0].value, "8");
+        assert_eq!(summaries[1].id, "label");
+        assert!(summaries[1].value.ends_with("..."));
+        assert!(summaries[1].value.len() <= 44);
+    }
 }

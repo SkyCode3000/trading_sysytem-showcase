@@ -304,6 +304,7 @@ pub struct StrategyOpportunityRadarSummary {
     pub status: String,
     pub label: String,
     pub detail: String,
+    pub best_opportunity: Option<StrategyRadarOpportunitySummary>,
     pub schedule_id: Option<String>,
     pub run_id: Option<String>,
     pub next_run_at: Option<i64>,
@@ -315,6 +316,30 @@ pub struct StrategyOpportunityRadarSummary {
     pub requires_exact_verification: bool,
     pub last_action: Option<String>,
     pub last_action_at: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyRadarOpportunitySummary {
+    pub symbol: String,
+    pub timeframe: String,
+    pub score: f64,
+    pub score_metric: String,
+    pub health_score: f64,
+    pub monitor_state: String,
+    pub total_return_pct: f64,
+    pub net_profit: f64,
+    pub num_trades: usize,
+    pub win_rate: f64,
+    pub max_drawdown_pct: f64,
+    pub sharpe_ratio: f64,
+    pub profit_factor: f64,
+    pub inputs: Vec<StrategyRadarOpportunityInputSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyRadarOpportunityInputSummary {
+    pub id: String,
+    pub value: String,
 }
 
 #[derive(Debug, Serialize)]

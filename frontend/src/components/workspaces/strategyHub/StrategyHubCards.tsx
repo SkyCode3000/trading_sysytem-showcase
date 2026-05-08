@@ -101,6 +101,7 @@ export function PassportListCard({
   const latestRun = snapshot?.latest_optimizer_run
   const latestHealth = snapshot?.latest_health
   const radar = snapshot?.opportunity_radar
+  const bestOpportunity = radar?.best_opportunity
   const evidence = passport?.evidence
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
@@ -387,6 +388,40 @@ export function PassportListCard({
                 </span>
               ) : null}
             </div>
+            {bestOpportunity ? (
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-foreground">
+                  <span className="font-semibold">
+                    {bestOpportunity.symbol} / {bestOpportunity.timeframe}
+                  </span>
+                  <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px]">
+                    {formatOpportunityMetric(bestOpportunity.score, bestOpportunity.score_metric)}
+                  </span>
+                  <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px]">
+                    health {formatPercent(bestOpportunity.health_score)}
+                  </span>
+                  <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px]">
+                    {bestOpportunity.num_trades} trades
+                  </span>
+                  <span className="rounded-full border border-current/20 px-2 py-0.5 text-[10px]">
+                    DD {bestOpportunity.max_drawdown_pct.toFixed(1)}%
+                  </span>
+                </div>
+                {bestOpportunity.inputs.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 text-muted-foreground">
+                    {bestOpportunity.inputs.slice(0, 4).map((input) => (
+                      <span
+                        key={input.id}
+                        className="max-w-full truncate rounded-full border border-border/45 bg-[hsl(var(--surface-soft)/0.20)] px-2 py-0.5 text-[10px]"
+                        title={`${input.id}: ${input.value}`}
+                      >
+                        {input.id}: {input.value}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -583,4 +618,37 @@ const formatRadarTiming = (value?: number | null) => {
   if (absMs < 3_600_000) return `${prefix}${Math.max(1, Math.round(absMs / 60_000))}m${suffix}`
   if (absMs < 86_400_000) return `${prefix}${Math.round(absMs / 3_600_000)}h${suffix}`
   return `${prefix}${Math.round(absMs / 86_400_000)}d${suffix}`
+}
+
+const formatOpportunityMetric = (value: number, metric: string) => {
+  const label = metricLabel(metric)
+  if (!Number.isFinite(value)) return `${label} -`
+  if (metric === 'win_rate') {
+    return `${label} ${(value > 1 ? value : value * 100).toFixed(1)}%`
+  }
+  if (metric === 'total_return' || metric === 'total_return_pct') {
+    return `${label} ${value.toFixed(1)}%`
+  }
+  if (metric === 'min_drawdown') {
+    return `${label} ${Math.abs(value).toFixed(1)}%`
+  }
+  return `${label} ${value.toFixed(2)}`
+}
+
+const metricLabel = (metric: string) => {
+  switch (metric) {
+    case 'sharpe':
+      return 'Sharpe'
+    case 'profit_factor':
+      return 'PF'
+    case 'win_rate':
+      return 'Win'
+    case 'min_drawdown':
+      return 'Drawdown'
+    case 'total_return':
+    case 'total_return_pct':
+      return 'Return'
+    default:
+      return metric
+  }
 }

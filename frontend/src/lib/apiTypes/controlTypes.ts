@@ -397,6 +397,7 @@ export interface StrategyOpportunityRadarSummary {
   status: string
   label: string
   detail: string
+  best_opportunity?: StrategyRadarOpportunitySummary | null
   schedule_id?: string | null
   run_id?: string | null
   next_run_at?: number | null
@@ -408,6 +409,28 @@ export interface StrategyOpportunityRadarSummary {
   requires_exact_verification: boolean
   last_action?: string | null
   last_action_at?: number | null
+}
+
+export interface StrategyRadarOpportunitySummary {
+  symbol: string
+  timeframe: string
+  score: number
+  score_metric: string
+  health_score: number
+  monitor_state: string
+  total_return_pct: number
+  net_profit: number
+  num_trades: number
+  win_rate: number
+  max_drawdown_pct: number
+  sharpe_ratio: number
+  profit_factor: number
+  inputs: StrategyRadarOpportunityInputSummary[]
+}
+
+export interface StrategyRadarOpportunityInputSummary {
+  id: string
+  value: string
 }
 
 export interface StrategyControlScheduleSummary {
