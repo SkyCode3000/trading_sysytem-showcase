@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   Code2,
+  FileText,
   Gauge,
   Loader2,
   Trash2,
@@ -54,6 +55,7 @@ export function PassportListCard({
   onOpenBots,
   onOpenScan,
   onOpenStudio,
+  onOpenPassport,
   onRemoveFromWorkspace,
   onSmartRun,
   isRemovingFromWorkspace,
@@ -67,6 +69,7 @@ export function PassportListCard({
   onOpenBots: () => void
   onOpenScan: () => void
   onOpenStudio: () => void
+  onOpenPassport: () => void
   onRemoveFromWorkspace: () => void
   onSmartRun: () => void
   isRemovingFromWorkspace?: boolean
@@ -441,7 +444,15 @@ export function PassportListCard({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 border-t border-border/45 px-4 py-3">
+      <div className="grid grid-cols-2 gap-2 border-t border-border/45 px-4 py-3 sm:grid-cols-4">
+        <button
+          type="button"
+          onClick={onOpenPassport}
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]"
+        >
+          <FileText size={12} />
+          Passport
+        </button>
         <button
           type="button"
           onClick={onOpenStudio}

@@ -22,6 +22,7 @@ import {
   HubStat,
   PassportListCard,
 } from './strategyHub/StrategyHubCards'
+import StrategyPassportArtifactModal from './strategyHub/StrategyPassportArtifactModal'
 import {
   PASSPORT_STATUS_LIMIT,
   STRATEGY_LIMIT,
@@ -91,6 +92,8 @@ export default function StrategyHubWorkspace({
   const [snapshotErrors, setSnapshotErrors] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
   const [isOpenStrategyModalOpen, setIsOpenStrategyModalOpen] = useState(false)
+  const [passportArtifactScript, setPassportArtifactScript] =
+    useState<SavedScriptListItem | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [deletingScriptIds, setDeletingScriptIds] = useState<Set<string>>(() => new Set())
@@ -342,8 +345,11 @@ export default function StrategyHubWorkspace({
       if (selectedScriptId === script.id) {
         onDeletedActiveStrategy()
       }
+      if (passportArtifactScript?.id === script.id) {
+        setPassportArtifactScript(null)
+      }
     },
-    [onDeletedActiveStrategy, scripts, selectedScriptId, setScripts],
+    [onDeletedActiveStrategy, passportArtifactScript?.id, scripts, selectedScriptId, setScripts],
   )
 
   return (
@@ -446,6 +452,7 @@ export default function StrategyHubWorkspace({
                   error={snapshotErrors[script.id]}
                   onOpen={() => onOpenStrategy(script.id)}
                   onOpenBots={() => onOpenBots(script.id)}
+                  onOpenPassport={() => setPassportArtifactScript(script)}
                   onOpenScan={() => onOpenScan(script.id)}
                   onOpenStudio={() => onOpenStudio(script.id)}
                   onRemoveFromWorkspace={() => void deleteFromWorkspace(script)}
@@ -495,6 +502,12 @@ export default function StrategyHubWorkspace({
         title="Open strategy"
         allowedKinds={STRATEGY_MODAL_KINDS}
         defaultKindFilter="strategy"
+      />
+      <StrategyPassportArtifactModal
+        open={Boolean(passportArtifactScript)}
+        scriptId={passportArtifactScript?.id ?? null}
+        scriptName={passportArtifactScript?.name ?? null}
+        onClose={() => setPassportArtifactScript(null)}
       />
     </main>
   )
