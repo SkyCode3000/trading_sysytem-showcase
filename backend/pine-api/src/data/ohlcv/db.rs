@@ -1,5 +1,9 @@
 use super::*;
 
+const POSTGRES_SAFE_BIND_LIMIT: usize = 60_000;
+const OHLCV_BINDS_PER_ROW: usize = 8;
+const TICK_BINDS_PER_ROW: usize = 5;
+
 impl DataProvider {
     pub(super) async fn load_ohlcv_from_db(
         &self,
@@ -74,28 +78,30 @@ impl DataProvider {
         if bars.is_empty() {
             return Ok(());
         }
-        let mut builder = QueryBuilder::new(
-            "INSERT INTO ohlcv (symbol, timeframe, time, open, high, low, close, volume) ",
-        );
-        builder.push_values(bars, |mut row, bar| {
-            row.push_bind(symbol)
-                .push_bind(timeframe)
-                .push_bind(bar.time)
-                .push_bind(bar.open)
-                .push_bind(bar.high)
-                .push_bind(bar.low)
-                .push_bind(bar.close)
-                .push_bind(bar.volume);
-        });
-        builder.push(
-            " ON CONFLICT (symbol, timeframe, time) DO UPDATE SET \
+        for chunk in bars.chunks(max_bulk_rows(OHLCV_BINDS_PER_ROW)) {
+            let mut builder = QueryBuilder::new(
+                "INSERT INTO ohlcv (symbol, timeframe, time, open, high, low, close, volume) ",
+            );
+            builder.push_values(chunk, |mut row, bar| {
+                row.push_bind(symbol)
+                    .push_bind(timeframe)
+                    .push_bind(bar.time)
+                    .push_bind(bar.open)
+                    .push_bind(bar.high)
+                    .push_bind(bar.low)
+                    .push_bind(bar.close)
+                    .push_bind(bar.volume);
+            });
+            builder.push(
+                " ON CONFLICT (symbol, timeframe, time) DO UPDATE SET \
 open = EXCLUDED.open, \
 high = EXCLUDED.high, \
 low = EXCLUDED.low, \
 close = EXCLUDED.close, \
 volume = EXCLUDED.volume",
-        );
-        builder.build().execute(pool).await?;
+            );
+            builder.build().execute(pool).await?;
+        }
         Ok(())
     }
 
@@ -168,17 +174,23 @@ volume = EXCLUDED.volume",
         if trades.is_empty() {
             return Ok(());
         }
-        let mut builder =
-            QueryBuilder::new("INSERT INTO ticks (symbol, time, price, volume, agg_id) ");
-        builder.push_values(trades, |mut row, trade| {
-            row.push_bind(symbol)
-                .push_bind(trade.time)
-                .push_bind(trade.price)
-                .push_bind(trade.qty)
-                .push_bind(trade.agg_id);
-        });
-        builder.push(" ON CONFLICT DO NOTHING");
-        builder.build().execute(pool).await?;
+        for chunk in trades.chunks(max_bulk_rows(TICK_BINDS_PER_ROW)) {
+            let mut builder =
+                QueryBuilder::new("INSERT INTO ticks (symbol, time, price, volume, agg_id) ");
+            builder.push_values(chunk, |mut row, trade| {
+                row.push_bind(symbol)
+                    .push_bind(trade.time)
+                    .push_bind(trade.price)
+                    .push_bind(trade.qty)
+                    .push_bind(trade.agg_id);
+            });
+            builder.push(" ON CONFLICT DO NOTHING");
+            builder.build().execute(pool).await?;
+        }
         Ok(())
     }
+}
+
+fn max_bulk_rows(binds_per_row: usize) -> usize {
+    (POSTGRES_SAFE_BIND_LIMIT / binds_per_row.max(1)).max(1)
 }

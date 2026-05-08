@@ -33,6 +33,16 @@ pub(super) const MARKET_FIT_MIN_HEALTH_SCORE: f64 = 0.76;
 pub(super) const MARKET_FIT_STRONG_HEALTH_SCORE: f64 = 0.86;
 const LOCAL_GRID_PARAM_LIMIT: usize = 4;
 const LOCAL_GRID_MAX_INPUT_CONFIGS: usize = 360;
+const DEEP_SYMBOL_LIMIT: usize = 4;
+const DEEP_TIMEFRAME_LIMIT: usize = 4;
+const DEEP_MAX_EVALS: usize = 600;
+const DEEP_SCOUT_MIN_EVALS: usize = 40;
+const DEEP_SCOUT_MAX_EVALS: usize = 160;
+const MARKET_FIT_SYMBOL_LIMIT: usize = 12;
+const MARKET_FIT_TIMEFRAME_LIMIT: usize = 6;
+const MARKET_FIT_MAX_EVALS: usize = 1200;
+const MARKET_FIT_SCOUT_MIN_EVALS: usize = 80;
+const MARKET_FIT_SCOUT_MAX_EVALS: usize = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CertificationScanDepth {
@@ -107,19 +117,28 @@ pub(super) async fn build_certification_scan_request(
         },
         sort_by: "total_return".to_string(),
         execution_mode: "cpu_adaptive".to_string(),
-        adaptive_max_evals: Some(match depth {
-            CertificationScanDepth::Deep => grid.input_configs.max(120).min(600),
-            CertificationScanDepth::MarketFit => grid.input_configs.max(240).min(1200),
-        }),
+        adaptive_max_evals: Some(adaptive_max_evals(depth, grid.input_configs)),
         adaptive_scout_evals: Some(match depth {
             CertificationScanDepth::Deep => ((grid.input_configs as f64) * 0.20)
                 .ceil()
-                .max(40.0)
-                .min(160.0) as usize,
+                .max(env_usize(
+                    "PINE_CERTIFICATION_DEEP_SCOUT_MIN_EVALS",
+                    DEEP_SCOUT_MIN_EVALS,
+                ) as f64)
+                .min(env_usize(
+                    "PINE_CERTIFICATION_DEEP_SCOUT_MAX_EVALS",
+                    DEEP_SCOUT_MAX_EVALS,
+                ) as f64) as usize,
             CertificationScanDepth::MarketFit => ((grid.input_configs as f64) * 0.18)
                 .ceil()
-                .max(80.0)
-                .min(300.0) as usize,
+                .max(env_usize(
+                    "PINE_CERTIFICATION_MARKET_FIT_SCOUT_MIN_EVALS",
+                    MARKET_FIT_SCOUT_MIN_EVALS,
+                ) as f64)
+                .min(env_usize(
+                    "PINE_CERTIFICATION_MARKET_FIT_SCOUT_MAX_EVALS",
+                    MARKET_FIT_SCOUT_MAX_EVALS,
+                ) as f64) as usize,
         }),
         adaptive_seed: None,
         adaptive_quality: OptimizerAdaptiveQualityPolicy::Auto,
@@ -225,12 +244,23 @@ async fn certification_market_scope(
         .collect::<Vec<_>>();
     symbol_candidates.extend(ranked_symbols);
     let symbol_limit = match depth {
-        CertificationScanDepth::Deep => 4,
-        CertificationScanDepth::MarketFit => 12,
+        CertificationScanDepth::Deep => {
+            env_usize("PINE_CERTIFICATION_DEEP_SYMBOL_LIMIT", DEEP_SYMBOL_LIMIT)
+        }
+        CertificationScanDepth::MarketFit => env_usize(
+            "PINE_CERTIFICATION_MARKET_FIT_SYMBOL_LIMIT",
+            MARKET_FIT_SYMBOL_LIMIT,
+        ),
     };
     let timeframe_limit = match depth {
-        CertificationScanDepth::Deep => 4,
-        CertificationScanDepth::MarketFit => 6,
+        CertificationScanDepth::Deep => env_usize(
+            "PINE_CERTIFICATION_DEEP_TIMEFRAME_LIMIT",
+            DEEP_TIMEFRAME_LIMIT,
+        ),
+        CertificationScanDepth::MarketFit => env_usize(
+            "PINE_CERTIFICATION_MARKET_FIT_TIMEFRAME_LIMIT",
+            MARKET_FIT_TIMEFRAME_LIMIT,
+        ),
     };
     (
         select_supported(symbol_candidates, symbols, symbol_limit),
@@ -272,6 +302,27 @@ fn select_supported(candidates: Vec<String>, available: Vec<String>, limit: usiz
         output.push("BTCUSDT".to_string());
     }
     output
+}
+
+fn adaptive_max_evals(depth: CertificationScanDepth, input_configs: usize) -> usize {
+    match depth {
+        CertificationScanDepth::Deep => input_configs.max(120).min(env_usize(
+            "PINE_CERTIFICATION_DEEP_MAX_EVALS",
+            DEEP_MAX_EVALS,
+        )),
+        CertificationScanDepth::MarketFit => input_configs.max(240).min(env_usize(
+            "PINE_CERTIFICATION_MARKET_FIT_MAX_EVALS",
+            MARKET_FIT_MAX_EVALS,
+        )),
+    }
+}
+
+fn env_usize(name: &str, default_value: usize) -> usize {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(default_value)
 }
 
 fn build_local_grid_plan(inputs: &[InputSchemaItem]) -> LocalGridPlan {

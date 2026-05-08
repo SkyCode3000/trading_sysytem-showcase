@@ -26,7 +26,7 @@ use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::handlers::gpu::GridOptimizeApiRequest;
 use crate::handlers::script::queue_owned_script_compile;
-use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::repositories::optimizer_repo::{OptimizerRepository, OptimizerRunRecord};
 use crate::repositories::strategy_certification_event_repo::{
     NewStrategyCertificationEvent, StrategyCertificationEventRecord,
     StrategyCertificationEventRepository,
@@ -199,34 +199,131 @@ async fn advance_certification_job(
         .await;
     }
 
-    if let Some(run) = context
-        .latest_run
-        .as_ref()
-        .filter(|run| matches!(run.status.as_str(), "queued" | "running" | "canceling"))
-    {
-        let progress = run.progress.unwrap_or(0.0).clamp(0.0, 1.0);
+    let tracked_run = if let Some(run_id) = job.current_optimizer_run_id {
+        OptimizerRepository::new(state.db().pool().clone())
+            .get_run(user_id, run_id)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+    } else {
+        None
+    };
+    if job.current_optimizer_run_id.is_some() && tracked_run.is_none() {
         return update_job(
             state,
             job,
-            "running",
-            "scan_running",
+            "failed",
+            "optimizer_missing",
             "Optimizer scan",
-            "Waiting for the active optimizer run to finish.",
-            Some(format!(
-                "{} / processed {} of {} configs",
-                run.name.as_deref().unwrap_or("optimizer run"),
-                run.processed_configs.unwrap_or_default(),
-                run.total_configs.unwrap_or_default()
-            )),
-            0.32 + 0.42 * progress,
-            Some(progress),
-            Some(run.id),
+            "Certification stopped because the tracked optimizer run no longer exists.",
+            None,
+            1.0,
+            Some(1.0),
             None,
             None,
             None,
-            false,
+            Some("optimizer_run_missing".to_string()),
+            true,
         )
         .await;
+    }
+    if let Some(run) = tracked_run.as_ref() {
+        if matches!(run.status.as_str(), "queued" | "running" | "canceling") {
+            let progress = run.progress.unwrap_or(0.0).clamp(0.0, 1.0);
+            return update_job(
+                state,
+                job,
+                "running",
+                "scan_running",
+                if run.status == "canceling" {
+                    "Canceling scan"
+                } else {
+                    "Optimizer scan"
+                },
+                if run.status == "queued" {
+                    "Waiting for the queued optimizer run to start."
+                } else if run.status == "canceling" {
+                    "Cancel requested. Waiting for the optimizer worker to stop."
+                } else {
+                    "Waiting for the active optimizer run to finish."
+                },
+                Some(optimizer_run_progress_detail(run)),
+                0.32 + 0.42 * progress,
+                Some(progress),
+                Some(run.id),
+                None,
+                None,
+                None,
+                false,
+            )
+            .await;
+        }
+        if run.status == "failed" {
+            return update_job(
+                state,
+                job,
+                "failed",
+                "optimizer_failed",
+                "Optimizer scan",
+                "Certification stopped because the optimizer run failed.",
+                Some(optimizer_run_progress_detail(run)),
+                1.0,
+                Some(1.0),
+                Some(run.id),
+                None,
+                None,
+                run.error
+                    .clone()
+                    .or_else(|| Some("optimizer_run_failed".to_string())),
+                true,
+            )
+            .await;
+        }
+        if run.status == "canceled" {
+            return update_job(
+                state,
+                job,
+                "canceled",
+                "optimizer_canceled",
+                "Optimizer scan",
+                "Certification stopped because the optimizer run was canceled.",
+                Some(optimizer_run_progress_detail(run)),
+                1.0,
+                Some(1.0),
+                Some(run.id),
+                None,
+                None,
+                run.error.clone(),
+                true,
+            )
+            .await;
+        }
+    }
+
+    if job.current_optimizer_run_id.is_none() {
+        if let Some(run) = context
+            .latest_run
+            .as_ref()
+            .filter(|run| matches!(run.status.as_str(), "queued" | "running" | "canceling"))
+        {
+            let progress = run.progress.unwrap_or(0.0).clamp(0.0, 1.0);
+            return update_job(
+                state,
+                job,
+                "running",
+                "scan_running",
+                "Optimizer scan",
+                "Waiting for the active optimizer run to finish.",
+                Some(optimizer_run_progress_detail(run)),
+                0.32 + 0.42 * progress,
+                Some(progress),
+                Some(run.id),
+                None,
+                None,
+                None,
+                false,
+            )
+            .await;
+        }
     }
 
     let mut payload = certification_payload(&job);
@@ -352,9 +449,16 @@ async fn queue_certification_scan(
             format!("Certification market fit: {}", context.script.script.name)
         }
     };
-    let run_id = enqueue_certification_optimizer_run(state, user_id, Some(&name), &request)
-        .await
-        .map_err(|message| error_response(ApiError::internal(message)))?;
+    let estimated_total_configs = estimated_adaptive_progress_total(&request, plan.input_configs);
+    let run_id = enqueue_certification_optimizer_run(
+        state,
+        user_id,
+        Some(&name),
+        &request,
+        Some(estimated_total_configs),
+    )
+    .await
+    .map_err(|message| error_response(ApiError::internal(message)))?;
     payload.queued_runs.push(CertificationQueuedRun {
         run_id: run_id.to_string(),
         depth: scan_depth_label(depth).to_string(),
@@ -405,9 +509,10 @@ async fn queue_exact_verification(
     let request = build_exact_verification_request(context)
         .map_err(|message| error_response(ApiError::internal(message)))?;
     let name = format!("Certification exact verify: {}", context.script.script.name);
-    let run_id = enqueue_certification_optimizer_run(state, user_id, Some(&name), &request)
-        .await
-        .map_err(|message| error_response(ApiError::internal(message)))?;
+    let run_id =
+        enqueue_certification_optimizer_run(state, user_id, Some(&name), &request, Some(1))
+            .await
+            .map_err(|message| error_response(ApiError::internal(message)))?;
     payload.queued_runs.push(CertificationQueuedRun {
         run_id: run_id.to_string(),
         depth: "exact".to_string(),
@@ -436,11 +541,19 @@ async fn enqueue_certification_optimizer_run(
     user_id: Uuid,
     name: Option<&str>,
     request: &GridOptimizeApiRequest,
+    total_configs: Option<i64>,
 ) -> Result<Uuid, String> {
     let request_json = serde_json::to_value(request).map_err(|error| error.to_string())?;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let record = repo
-        .create_run(user_id, name, "certification", None, &request_json, None)
+        .create_run(
+            user_id,
+            name,
+            "certification",
+            None,
+            &request_json,
+            total_configs,
+        )
         .await
         .map_err(|error| error.to_string())?;
     if let Err(error) = state
@@ -482,6 +595,30 @@ async fn enqueue_certification_optimizer_run(
         },
     ));
     Ok(record.id)
+}
+
+fn estimated_adaptive_progress_total(
+    request: &GridOptimizeApiRequest,
+    input_configs: usize,
+) -> i64 {
+    let market_slots = request
+        .symbols
+        .len()
+        .saturating_mul(request.timeframes.len());
+    if market_slots == 0 || input_configs == 0 {
+        return 0;
+    }
+    let full_total = input_configs.saturating_mul(market_slots);
+    let max_evals = request
+        .adaptive_max_evals
+        .filter(|value| *value > 0)
+        .unwrap_or(full_total)
+        .min(full_total)
+        .max(1);
+    let target_combinations = max_evals.div_ceil(market_slots).min(input_configs).max(1);
+    target_combinations
+        .saturating_mul(market_slots)
+        .min(i64::MAX as usize) as i64
 }
 
 fn needs_backend_scan(context: &ControlContext, payload: &CertificationPayload) -> bool {
@@ -556,6 +693,15 @@ fn certification_payload(job: &StrategyCertificationJobRecord) -> CertificationP
 
 fn is_terminal_job(status: &str) -> bool {
     matches!(status, "completed" | "blocked" | "failed" | "canceled")
+}
+
+fn optimizer_run_progress_detail(run: &OptimizerRunRecord) -> String {
+    format!(
+        "{} / processed {} of {} configs",
+        run.name.as_deref().unwrap_or("optimizer run"),
+        run.processed_configs.unwrap_or_default(),
+        run.total_configs.unwrap_or_default()
+    )
 }
 
 async fn update_job(

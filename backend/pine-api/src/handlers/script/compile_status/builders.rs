@@ -36,7 +36,24 @@ pub(in crate::handlers::script) fn build_status(
 }
 
 pub(crate) fn script_compile_status_or_default(script: &ScriptWithCode) -> ScriptCompileStatus {
-    load_compile_status_from_disk(script.script.id, script.version).unwrap_or_else(|| {
+    if let Some(mut status) = load_compile_status_from_disk(script.script.id, script.version) {
+        if matches!(status.status.as_str(), "queued" | "running") {
+            let now = Utc::now().timestamp_millis();
+            status.status = "not_started".to_string();
+            status.stage = "interrupted".to_string();
+            status.progress = Some(0.0);
+            status.message = Some(
+                "Previous background compilation was interrupted before it finished.".to_string(),
+            );
+            status.updated_at = now;
+            status.started_at = None;
+            status.finished_at = None;
+            status.error = None;
+        }
+        return status;
+    }
+
+    {
         let now = Utc::now().timestamp_millis();
         ScriptCompileStatus {
             job_id: String::new(),
@@ -64,5 +81,5 @@ pub(crate) fn script_compile_status_or_default(script: &ScriptWithCode) -> Scrip
             finished_at: None,
             error: None,
         }
-    })
+    }
 }
