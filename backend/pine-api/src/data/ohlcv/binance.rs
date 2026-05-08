@@ -125,28 +125,20 @@ impl DataProvider {
         if symbol.is_empty() {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
-        let mut url = format!(
-            "{}?symbol={}&interval={}",
-            self.binance_url("api/v3/klines"),
-            symbol,
-            timeframe
-        );
+        let mut path = format!("api/v3/klines?symbol={}&interval={}", symbol, timeframe);
 
         if let Some(start) = start_time {
-            url.push_str(&format!("&startTime={}", start));
+            path.push_str(&format!("&startTime={}", start));
         }
         if let Some(end) = end_time {
-            url.push_str(&format!("&endTime={}", end));
+            path.push_str(&format!("&endTime={}", end));
         }
-        url.push_str(&format!("&limit={}", limit.unwrap_or(1000)));
+        path.push_str(&format!("&limit={}", limit.unwrap_or(1000)));
 
-        tracing::debug!("Fetching data from Binance: {}", url);
+        tracing::debug!("Fetching data from Binance: {}", path);
 
         let start = Instant::now();
-        let response = match self
-            .request_with_retry(|| self.inner.client.get(&url))
-            .await
-        {
+        let response = match self.request_binance_with_retry(&path).await {
             Ok(response) => {
                 record_external_latency("binance", "klines", "ok", start.elapsed().as_secs_f64());
                 response

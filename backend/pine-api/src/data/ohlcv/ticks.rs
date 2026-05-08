@@ -152,20 +152,17 @@ impl DataProvider {
         let request_limit = max_trades.min(1000);
         let mut cursor = start_time;
         loop {
-            let mut url = format!("{}?symbol={}", self.binance_url("api/v3/aggTrades"), symbol);
+            let mut path = format!("api/v3/aggTrades?symbol={}", symbol);
             if let Some(start) = cursor {
-                url.push_str(&format!("&startTime={}", start));
+                path.push_str(&format!("&startTime={}", start));
             }
             if let Some(end) = end_time {
-                url.push_str(&format!("&endTime={}", end));
+                path.push_str(&format!("&endTime={}", end));
             }
-            url.push_str(&format!("&limit={}", request_limit));
+            path.push_str(&format!("&limit={}", request_limit));
 
             let start = Instant::now();
-            let response = match self
-                .request_with_retry(|| self.inner.client.get(&url))
-                .await
-            {
+            let response = match self.request_binance_with_retry(&path).await {
                 Ok(response) => {
                     record_external_latency(
                         "binance",

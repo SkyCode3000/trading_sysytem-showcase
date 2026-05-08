@@ -1,6 +1,7 @@
 //! Real data provider - fetches from exchange APIs (NO MOCKS)
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
 use tokio::sync::{Mutex, RwLock};
@@ -102,6 +103,8 @@ struct DataProviderInner {
     db_pool: Option<PgPool>,
     /// HTTP client
     client: reqwest::Client,
-    /// Binance API base URL
-    binance_api_url: String,
+    /// Binance-compatible API base URLs, ordered by preference
+    binance_api_urls: Vec<String>,
+    /// Last successful Binance-compatible endpoint index
+    binance_api_url_cursor: AtomicUsize,
 }

@@ -17,9 +17,8 @@ impl DataProvider {
         }
         record_cache_result("symbol_market_stats", "cache_store", false);
 
-        let exchange_info_url = self.binance_url("api/v3/exchangeInfo");
         let exchange_info_response = self
-            .request_with_retry(|| self.inner.client.get(&exchange_info_url))
+            .request_binance_with_retry("api/v3/exchangeInfo")
             .await?;
 
         if !exchange_info_response.status().is_success() {
@@ -48,13 +47,8 @@ impl DataProvider {
             .collect();
         let allowed_symbols: HashSet<String> = metadata_by_symbol.keys().cloned().collect();
 
-        let url = self.binance_url("api/v3/ticker/24hr");
-
         let start = Instant::now();
-        let response = match self
-            .request_with_retry(|| self.inner.client.get(&url))
-            .await
-        {
+        let response = match self.request_binance_with_retry("api/v3/ticker/24hr").await {
             Ok(response) => {
                 record_external_latency(
                     "binance",
@@ -89,9 +83,8 @@ impl DataProvider {
             .await
             .map_err(|err| DataError::ParseError(err.to_string()))?;
 
-        let book_ticker_url = self.binance_url("api/v3/ticker/bookTicker");
         let book_ticker_response = self
-            .request_with_retry(|| self.inner.client.get(&book_ticker_url))
+            .request_binance_with_retry("api/v3/ticker/bookTicker")
             .await?;
 
         if !book_ticker_response.status().is_success() {

@@ -10,21 +10,14 @@ impl DataProvider {
         if symbol.is_empty() {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
-        let url = format!(
-            "{}?symbol={}",
-            self.binance_url("api/v3/exchangeInfo"),
-            symbol
-        );
+        let path = format!("api/v3/exchangeInfo?symbol={}", symbol);
 
         let start = Instant::now();
-        let response = match self
-            .request_with_retry(|| self.inner.client.get(&url))
-            .await
-        {
+        let response = match self.request_binance_with_retry(&path).await {
             Ok(response) => {
                 record_external_latency(
-                    "yahoo",
-                    "quote_summary",
+                    "binance",
+                    "exchange_info",
                     "ok",
                     start.elapsed().as_secs_f64(),
                 );
@@ -32,8 +25,8 @@ impl DataProvider {
             }
             Err(err) => {
                 record_external_latency(
-                    "yahoo",
-                    "quote_summary",
+                    "binance",
+                    "exchange_info",
                     "error",
                     start.elapsed().as_secs_f64(),
                 );

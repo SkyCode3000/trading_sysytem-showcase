@@ -20,13 +20,8 @@ impl DataProvider {
             record_cache_result("exchange_symbols", "cache_store", false);
         }
 
-        let url = self.binance_url("api/v3/exchangeInfo");
-
         let start = Instant::now();
-        let response = match self
-            .request_with_retry(|| self.inner.client.get(&url))
-            .await
-        {
+        let response = match self.request_binance_with_retry("api/v3/exchangeInfo").await {
             Ok(response) => {
                 record_external_latency(
                     "binance",
