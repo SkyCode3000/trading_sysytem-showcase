@@ -2,8 +2,11 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::context::ControlContext;
-use super::types::{StrategyPassportEvidenceGateSummary, StrategyPassportEvidenceSummary};
-use crate::handlers::gpu::GridOptimizeApiRequest;
+use super::types::{
+    StrategyPassportEvidenceGateSummary, StrategyPassportEvidenceSummary,
+    StrategyPassportGridParamSummary,
+};
+use crate::handlers::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
 use crate::repositories::optimizer_repo::OptimizerRunRecord;
 
 pub(super) const PASSPORT_EVIDENCE_VERSION: &str = "passport_v2_evidence_ledger";
@@ -46,6 +49,10 @@ pub(super) fn build_passport_evidence(
     let input_param_count = request
         .as_ref()
         .map(|request| request.param_overrides.len());
+    let parameter_grid = request
+        .as_ref()
+        .map(grid_param_summaries)
+        .unwrap_or_default();
     let top_k = request.as_ref().map(|request| request.top_k);
     let execution_mode = request
         .as_ref()
@@ -85,6 +92,7 @@ pub(super) fn build_passport_evidence(
         timeframes,
         market_slots,
         input_param_count,
+        parameter_grid,
         top_k,
         execution_mode,
         confidence_score,
@@ -202,6 +210,71 @@ fn coverage_score(market_slots: usize) -> f64 {
         16..=23 => 0.78,
         _ => 1.0,
     }
+}
+
+fn grid_param_summaries(request: &GridOptimizeApiRequest) -> Vec<StrategyPassportGridParamSummary> {
+    let mut params = request
+        .param_overrides
+        .iter()
+        .map(|(id, override_value)| match override_value {
+            ParamRangeOverride::Numeric { min, max, step } => StrategyPassportGridParamSummary {
+                id: id.clone(),
+                label: humanize_param_id(id),
+                kind: "numeric".to_string(),
+                min: Some(*min),
+                max: Some(*max),
+                step: Some(*step),
+                options: Vec::new(),
+                points: numeric_points(*min, *max, *step),
+            },
+            ParamRangeOverride::Select { options } => StrategyPassportGridParamSummary {
+                id: id.clone(),
+                label: humanize_param_id(id),
+                kind: "select".to_string(),
+                min: None,
+                max: None,
+                step: None,
+                options: options.iter().map(display_json_value).collect(),
+                points: Some(options.len()),
+            },
+        })
+        .collect::<Vec<_>>();
+    params.sort_by(|left, right| left.id.cmp(&right.id));
+    params
+}
+
+fn humanize_param_id(id: &str) -> String {
+    let label = id
+        .replace(['_', '-'], " ")
+        .split_whitespace()
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    if label.is_empty() {
+        id.to_string()
+    } else {
+        label
+    }
+}
+
+fn numeric_points(min: f64, max: f64, step: f64) -> Option<usize> {
+    if !min.is_finite() || !max.is_finite() || !step.is_finite() || step <= 0.0 || max < min {
+        return None;
+    }
+    Some((((max - min) / step) + 1e-9).floor() as usize + 1)
+}
+
+fn display_json_value(value: &Value) -> String {
+    value
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| value.to_string())
 }
 
 fn stale_reasons(
@@ -457,6 +530,37 @@ mod tests {
     fn adaptive_run_does_not_count_as_exact() {
         let run = optimizer_run("certification", "completed", "cpu_adaptive", 1);
         assert!(!latest_exact_run_completed(Some(&run)));
+    }
+
+    #[test]
+    fn grid_param_summaries_explain_numeric_and_select_ranges() {
+        let mut run = optimizer_run("certification", "completed", "cpu_adaptive", 20);
+        let mut request =
+            serde_json::from_value::<GridOptimizeApiRequest>(run.request.take()).unwrap();
+        request.param_overrides.insert(
+            "fast_length".to_string(),
+            ParamRangeOverride::Numeric {
+                min: 5.0,
+                max: 15.0,
+                step: 5.0,
+            },
+        );
+        request.param_overrides.insert(
+            "trade_side".to_string(),
+            ParamRangeOverride::Select {
+                options: vec![
+                    Value::String("long".to_string()),
+                    Value::String("short".to_string()),
+                ],
+            },
+        );
+
+        let params = grid_param_summaries(&request);
+
+        assert_eq!(params.len(), 2);
+        assert_eq!(params[0].id, "fast_length");
+        assert_eq!(params[0].points, Some(3));
+        assert_eq!(params[1].options, vec!["long", "short"]);
     }
 
     fn optimizer_run(

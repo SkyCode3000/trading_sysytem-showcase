@@ -27,6 +27,7 @@ import {
   EvidenceGatesPanel,
   EvidenceHashTile,
   EvidenceMetric,
+  EvidenceParameterGridPanel,
   StaleEvidencePanel,
 } from './StrategyPassportArtifactModalPieces'
 import {
@@ -251,6 +252,7 @@ export default function StrategyPassportArtifactModal({
                 </div>
 
                 <StaleEvidencePanel evidence={evidence} />
+                <EvidenceParameterGridPanel evidence={evidence} />
                 <EvidenceGatesPanel evidence={evidence} />
                 <CertificationTimelinePanel events={detail?.events ?? []} />
               </div>

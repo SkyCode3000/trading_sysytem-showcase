@@ -266,6 +266,7 @@ export interface StrategyPassportEvidenceSummary {
   timeframes: string[]
   market_slots: number
   input_param_count?: number | null
+  parameter_grid?: StrategyPassportGridParamSummary[]
   top_k?: number | null
   execution_mode?: string | null
   confidence_score?: number | null
@@ -273,6 +274,17 @@ export interface StrategyPassportEvidenceSummary {
   stale: boolean
   stale_reasons: string[]
   gates: StrategyPassportEvidenceGateSummary[]
+}
+
+export interface StrategyPassportGridParamSummary {
+  id: string
+  label: string
+  kind: string
+  min?: number | null
+  max?: number | null
+  step?: number | null
+  options: string[]
+  points?: number | null
 }
 
 export interface StrategyPassportEvidenceGateSummary {

@@ -164,6 +164,7 @@ pub struct StrategyPassportEvidenceSummary {
     pub timeframes: Vec<String>,
     pub market_slots: usize,
     pub input_param_count: Option<usize>,
+    pub parameter_grid: Vec<StrategyPassportGridParamSummary>,
     pub top_k: Option<usize>,
     pub execution_mode: Option<String>,
     pub confidence_score: Option<f64>,
@@ -171,6 +172,18 @@ pub struct StrategyPassportEvidenceSummary {
     pub stale: bool,
     pub stale_reasons: Vec<String>,
     pub gates: Vec<StrategyPassportEvidenceGateSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportGridParamSummary {
+    pub id: String,
+    pub label: String,
+    pub kind: String,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub step: Option<f64>,
+    pub options: Vec<String>,
+    pub points: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
