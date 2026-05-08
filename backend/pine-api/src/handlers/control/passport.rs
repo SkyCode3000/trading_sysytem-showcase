@@ -1,14 +1,16 @@
-use serde_json::Value;
-use sha2::{Digest, Sha256};
-
 use super::context::ControlContext;
 use super::decision::is_running_bot;
+pub(super) use super::passport_evidence::latest_exact_run_completed;
+use super::passport_evidence::{
+    build_passport_evidence, latest_exact_run_active, stable_value_hash, READY_MIN_CONFIDENCE,
+    READY_MIN_MARKET_SLOTS,
+};
 use super::types::{
-    StrategyPassportMetricsSummary, StrategyPassportStageSummary, StrategyPassportSummary,
+    StrategyPassportEvidenceSummary, StrategyPassportMetricsSummary, StrategyPassportStageSummary,
+    StrategyPassportSummary,
 };
 use crate::handlers::gpu::GridOptimizeApiRequest;
 use crate::repositories::optimizer_health_repo::OptimizerHealthSnapshotRecord;
-use crate::repositories::optimizer_repo::OptimizerRunRecord;
 
 pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassportSummary {
     let exact_verified = latest_exact_run_completed(context.latest_run.as_ref());
@@ -18,9 +20,16 @@ pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassp
         .filter(|bot| is_running_bot(bot))
         .count();
     let linked_bots = context.bots.len();
-    let trust_score = passport_trust_score(context, exact_verified, linked_bots, running_bots);
+    let evidence = build_passport_evidence(context, exact_verified);
+    let trust_score = passport_trust_score(
+        context,
+        &evidence,
+        exact_verified,
+        linked_bots,
+        running_bots,
+    );
     let risk_level = passport_risk_level(context, trust_score, exact_verified);
-    let readiness_state = passport_readiness_state(context, exact_verified);
+    let readiness_state = passport_readiness_state(context, &evidence, exact_verified);
     let readiness_label = readiness_label(&readiness_state);
     let next_action = context.decision.action.clone();
     let next_action_label = action_label(&next_action);
@@ -35,7 +44,7 @@ pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassp
         next_action_label,
         reason: context.decision.reason.clone(),
         blockers: context.decision.blockers.clone(),
-        warnings: passport_warnings(context, exact_verified),
+        warnings: passport_warnings(context, &evidence, exact_verified),
         stages: passport_stages(context, exact_verified, linked_bots, running_bots),
         metrics: StrategyPassportMetricsSummary {
             historical_health_score: context
@@ -52,6 +61,7 @@ pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassp
             linked_bots,
             running_bots,
         },
+        evidence,
     }
 }
 
@@ -106,41 +116,9 @@ fn params_hash_from_health(health: &OptimizerHealthSnapshotRecord) -> Option<Str
     Some(format!("p{}", stable_value_hash(inputs)))
 }
 
-fn stable_value_hash(value: &Value) -> String {
-    let encoded = serde_json::to_string(value).unwrap_or_else(|_| "null".to_string());
-    let mut hasher = Sha256::new();
-    hasher.update(encoded.as_bytes());
-    hex::encode(hasher.finalize())[..12].to_string()
-}
-
-pub(super) fn latest_exact_run_completed(run: Option<&OptimizerRunRecord>) -> bool {
-    let Some(run) = run else {
-        return false;
-    };
-    if run.status != "completed" {
-        return false;
-    }
-    is_exact_control_run(run)
-}
-
-fn latest_exact_run_active(run: Option<&OptimizerRunRecord>) -> bool {
-    let Some(run) = run else {
-        return false;
-    };
-    matches!(run.status.as_str(), "queued" | "running" | "canceling") && is_exact_control_run(run)
-}
-
-fn is_exact_control_run(run: &OptimizerRunRecord) -> bool {
-    if run.trigger_source != "control" {
-        return false;
-    }
-    serde_json::from_value::<GridOptimizeApiRequest>(run.request.clone())
-        .map(|request| request.execution_mode == "cpu" && request.top_k == 1)
-        .unwrap_or(false)
-}
-
 fn passport_trust_score(
     context: &ControlContext,
+    evidence: &StrategyPassportEvidenceSummary,
     exact_verified: bool,
     linked_bots: usize,
     running_bots: usize,
@@ -177,6 +155,15 @@ fn passport_trust_score(
     if context.decision.state == "blocked" || context.decision.state == "stop_required" {
         score = score.min(0.44);
     }
+    if evidence.stale {
+        score = score.min(0.42);
+    }
+    if evidence.market_slots > 0 && evidence.market_slots < READY_MIN_MARKET_SLOTS {
+        score = score.min(0.64);
+    }
+    if evidence.confidence_score.unwrap_or(1.0) < 0.45 {
+        score = score.min(0.56);
+    }
     score.clamp(0.0, 0.95)
 }
 
@@ -209,7 +196,11 @@ fn passport_risk_level(context: &ControlContext, trust_score: f64, exact_verifie
     }
 }
 
-fn passport_readiness_state(context: &ControlContext, exact_verified: bool) -> String {
+fn passport_readiness_state(
+    context: &ControlContext,
+    evidence: &StrategyPassportEvidenceSummary,
+    exact_verified: bool,
+) -> String {
     match context.decision.state.as_str() {
         "needs_compile" => "needs_compile",
         "preparing" => "preparing",
@@ -223,6 +214,10 @@ fn passport_readiness_state(context: &ControlContext, exact_verified: bool) -> S
         }
         "watchlist" => "watchlist",
         "running" => "running",
+        "ready" if evidence.stale => "stale",
+        "ready" if evidence.market_slots < READY_MIN_MARKET_SLOTS => "needs_market_fit",
+        "ready" if evidence.confidence_score.unwrap_or(0.0) < READY_MIN_CONFIDENCE => "watchlist",
+        "ready" if !exact_verified => "needs_verification",
         "ready" if context.bots.is_empty() => "ready_to_connect",
         "ready" => "ready_for_paper",
         _ => "watching",
@@ -238,6 +233,8 @@ fn readiness_label(state: &str) -> String {
         "scan_running" => "Scan running",
         "needs_health" => "Needs health",
         "needs_verification" => "Needs exact check",
+        "needs_market_fit" => "Needs market fit",
+        "stale" => "Stale passport",
         "watchlist" => "Watchlist",
         "ready_to_connect" => "Ready to connect",
         "ready_for_paper" => "Ready for paper",
@@ -265,12 +262,31 @@ fn action_label(action: &str) -> String {
     .to_string()
 }
 
-fn passport_warnings(context: &ControlContext, exact_verified: bool) -> Vec<String> {
+fn passport_warnings(
+    context: &ControlContext,
+    evidence: &StrategyPassportEvidenceSummary,
+    exact_verified: bool,
+) -> Vec<String> {
     let mut warnings = context.decision.warnings.clone();
     if context.latest_health.is_some() && !exact_verified {
-        warnings
-            .push("Exact CPU verification is not the latest completed control run.".to_string());
+        warnings.push(
+            "Exact CPU verification is not the latest completed certification/control run."
+                .to_string(),
+        );
     }
+    if evidence.market_slots > 0 && evidence.market_slots < READY_MIN_MARKET_SLOTS {
+        warnings.push(format!(
+            "Market evidence is narrow: {} slots; Ready requires at least {}.",
+            evidence.market_slots, READY_MIN_MARKET_SLOTS
+        ));
+    }
+    if evidence.confidence_score.unwrap_or(1.0) < READY_MIN_CONFIDENCE {
+        warnings.push(format!(
+            "Confidence is below Ready target: {}%.",
+            (evidence.confidence_score.unwrap_or(0.0) * 100.0).round()
+        ));
+    }
+    warnings.extend(evidence.stale_reasons.iter().cloned());
     warnings.push(
         "Forward shadow data is not collected yet; live readiness remains locked.".to_string(),
     );
@@ -429,14 +445,9 @@ mod tests {
     #[test]
     fn readiness_label_keeps_safe_route_plain() {
         assert_eq!(readiness_label("ready_for_paper"), "Ready for paper");
+        assert_eq!(readiness_label("needs_market_fit"), "Needs market fit");
+        assert_eq!(readiness_label("stale"), "Stale passport");
         assert_eq!(readiness_label("stop_required"), "Stop required");
         assert_eq!(readiness_label("watchlist"), "Watchlist");
-    }
-
-    #[test]
-    fn stable_value_hash_is_short_and_repeatable() {
-        let value = serde_json::json!({"a": 1, "b": true});
-        assert_eq!(stable_value_hash(&value), stable_value_hash(&value));
-        assert_eq!(stable_value_hash(&value).len(), 12);
     }
 }

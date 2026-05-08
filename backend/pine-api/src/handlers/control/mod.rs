@@ -5,6 +5,7 @@ mod certification_grid;
 mod context;
 mod decision;
 mod passport;
+mod passport_evidence;
 mod response;
 mod scout;
 mod types;

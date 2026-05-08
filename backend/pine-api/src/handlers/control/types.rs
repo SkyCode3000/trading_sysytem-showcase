@@ -76,6 +76,7 @@ pub struct StrategyPassportSummary {
     pub warnings: Vec<String>,
     pub stages: Vec<StrategyPassportStageSummary>,
     pub metrics: StrategyPassportMetricsSummary,
+    pub evidence: StrategyPassportEvidenceSummary,
 }
 
 #[derive(Debug, Serialize)]
@@ -95,6 +96,38 @@ pub struct StrategyPassportMetricsSummary {
     pub exact_verified: bool,
     pub linked_bots: usize,
     pub running_bots: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportEvidenceSummary {
+    pub version: String,
+    pub health_formula: String,
+    pub artifact_key: String,
+    pub code_checksum: String,
+    pub script_version: i32,
+    pub health_snapshot_id: Option<String>,
+    pub optimizer_run_id: Option<String>,
+    pub exact_run_id: Option<String>,
+    pub grid_hash: Option<String>,
+    pub symbols: Vec<String>,
+    pub timeframes: Vec<String>,
+    pub market_slots: usize,
+    pub input_param_count: Option<usize>,
+    pub top_k: Option<usize>,
+    pub execution_mode: Option<String>,
+    pub confidence_score: Option<f64>,
+    pub coverage_score: f64,
+    pub stale: bool,
+    pub stale_reasons: Vec<String>,
+    pub gates: Vec<StrategyPassportEvidenceGateSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportEvidenceGateSummary {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub detail: String,
 }
 
 #[derive(Debug, Serialize)]

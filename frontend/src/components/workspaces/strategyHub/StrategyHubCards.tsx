@@ -86,6 +86,7 @@ export function PassportListCard({
   const decision = snapshot?.decision
   const latestRun = snapshot?.latest_optimizer_run
   const latestHealth = snapshot?.latest_health
+  const evidence = passport?.evidence
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
   const activeTone = passport ? passportTone(passport.readiness_state) : decisionTone(decision?.state)
   const isActiveScan = Boolean(latestRun?.status && ACTIVE_SCAN_STATUSES.has(latestRun.status))
@@ -180,6 +181,7 @@ export function PassportListCard({
     ...(passport?.blockers ?? []),
     ...(passport?.warnings ?? []),
     ...(latestHealth?.reasons ?? []),
+    ...(evidence?.stale_reasons ?? []),
   ].slice(0, 2)
 
   return (
@@ -274,10 +276,10 @@ export function PassportListCard({
         </div>
         <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
           <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Jobs
+            Evidence
           </div>
           <div className="mt-1 font-semibold text-foreground">
-            {formatCount(latestRun?.total_configs)}
+            {formatCount(evidence?.market_slots)}
           </div>
         </div>
         <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
@@ -407,6 +409,32 @@ export function PassportListCard({
                     {part}
                   </span>
                 ))}
+              </div>
+            ) : null}
+            {evidence ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  className="max-w-full truncate rounded-full border border-border/55 bg-[hsl(var(--surface-soft)/0.24)] px-2 py-0.5 text-[10px] leading-4 text-muted-foreground/85"
+                  title={`${evidence.market_slots} checked symbol/timeframe slots`}
+                >
+                  coverage {formatPercent(evidence.coverage_score)}
+                </span>
+                {typeof evidence.confidence_score === 'number' ? (
+                  <span
+                    className="max-w-full truncate rounded-full border border-border/55 bg-[hsl(var(--surface-soft)/0.24)] px-2 py-0.5 text-[10px] leading-4 text-muted-foreground/85"
+                    title="Health confidence"
+                  >
+                    confidence {formatPercent(evidence.confidence_score)}
+                  </span>
+                ) : null}
+                {evidence.stale ? (
+                  <span
+                    className="max-w-full truncate rounded-full border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.08)] px-2 py-0.5 text-[10px] leading-4 text-destructive"
+                    title={evidence.stale_reasons.join(' / ')}
+                  >
+                    stale evidence
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>

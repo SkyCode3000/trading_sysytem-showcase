@@ -86,26 +86,57 @@ export default function StrategyControlPassportPanel({
       </div>
 
       {!compact ? (
-        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
-          {[
-            ['Historical', passport.metrics.historical_health_score],
-            ['Forward', passport.metrics.forward_health_score],
-            ['Regime', passport.metrics.regime_match_score],
-            ['Drift', passport.metrics.drift_score],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded-lg border border-border/45 bg-[hsl(var(--surface)/0.22)] px-3 py-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-muted-foreground">{label}</span>
-                <span className="font-medium text-foreground">
-                  {typeof value === 'number' ? formatPercent(value) : '-'}
-                </span>
+        <>
+          <div className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
+            {[
+              ['Historical', passport.metrics.historical_health_score],
+              ['Coverage', passport.evidence.coverage_score],
+              ['Confidence', passport.evidence.confidence_score],
+              ['Regime', passport.metrics.regime_match_score],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                className="rounded-lg border border-border/45 bg-[hsl(var(--surface)/0.22)] px-3 py-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-muted-foreground">{label}</span>
+                  <span className="font-medium text-foreground">
+                    {typeof value === 'number' ? formatPercent(value) : '-'}
+                  </span>
+                </div>
               </div>
+            ))}
+          </div>
+
+          <div className="mt-3 rounded-lg border border-border/45 bg-[hsl(var(--surface)/0.18)] px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="font-semibold text-foreground">Evidence</span>
+              <span className="truncate">
+                {passport.evidence.market_slots} slots / {passport.evidence.execution_mode ?? 'mode pending'} / {passport.evidence.grid_hash ?? 'grid pending'}
+              </span>
             </div>
-          ))}
-        </div>
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+              {passport.evidence.gates.slice(0, 6).map((gate) => (
+                <div
+                  key={gate.id}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-2 text-[10px]',
+                    toneClassName[stageTone(gate.status)],
+                  )}
+                  title={gate.detail}
+                >
+                  <div className="truncate font-semibold">{gate.label}</div>
+                  <div className="mt-0.5 truncate capitalize opacity-80">{gate.status}</div>
+                </div>
+              ))}
+            </div>
+            {passport.evidence.stale_reasons.length > 0 ? (
+              <div className="mt-2 text-[11px] leading-5 text-destructive">
+                {passport.evidence.stale_reasons[0]}
+              </div>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </div>
   )

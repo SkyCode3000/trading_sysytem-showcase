@@ -149,6 +149,8 @@ export type {
   StrategyControlDecision,
   StrategyControlHealthSummary,
   StrategyControlOptimizerRunSummary,
+  StrategyPassportEvidenceGateSummary,
+  StrategyPassportEvidenceSummary,
   StrategyPassportMetricsSummary,
   StrategyPassportStageSummary,
   StrategyPassportSummary,

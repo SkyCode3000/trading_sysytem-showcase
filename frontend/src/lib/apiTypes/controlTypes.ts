@@ -186,6 +186,7 @@ export interface StrategyPassportSummary {
   warnings: string[]
   stages: StrategyPassportStageSummary[]
   metrics: StrategyPassportMetricsSummary
+  evidence: StrategyPassportEvidenceSummary
 }
 
 export interface StrategyPassportStageSummary {
@@ -203,6 +204,36 @@ export interface StrategyPassportMetricsSummary {
   exact_verified: boolean
   linked_bots: number
   running_bots: number
+}
+
+export interface StrategyPassportEvidenceSummary {
+  version: string
+  health_formula: string
+  artifact_key: string
+  code_checksum: string
+  script_version: number
+  health_snapshot_id?: string | null
+  optimizer_run_id?: string | null
+  exact_run_id?: string | null
+  grid_hash?: string | null
+  symbols: string[]
+  timeframes: string[]
+  market_slots: number
+  input_param_count?: number | null
+  top_k?: number | null
+  execution_mode?: string | null
+  confidence_score?: number | null
+  coverage_score: number
+  stale: boolean
+  stale_reasons: string[]
+  gates: StrategyPassportEvidenceGateSummary[]
+}
+
+export interface StrategyPassportEvidenceGateSummary {
+  id: string
+  label: string
+  status: string
+  detail: string
 }
 
 export interface StrategyControlScriptSummary {
