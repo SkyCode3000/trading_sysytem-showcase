@@ -239,7 +239,10 @@ export const isReadyForOneToOne = (item: TradingViewImportedScript) => {
     (matrix.cpuGpuFastStatus === 'pass' ||
       matrix.cpuGpuFastStatus === 'not_run' ||
       matrix.cpuGpuFastStatus === 'not_comparable') &&
-    (matrix.perfStatus === 'pass' || matrix.perfStatus === 'not_run')
+    (matrix.perfStatus === 'pass' ||
+      matrix.perfStatus === 'warn' ||
+      matrix.perfStatus === 'not_run' ||
+      matrix.perfStatus === 'not_comparable')
   )
 }
 
