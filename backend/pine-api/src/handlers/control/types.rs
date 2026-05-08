@@ -41,6 +41,7 @@ pub struct StrategyCertificationStartRequest {
 pub struct StrategyCertificationResponse {
     pub job: StrategyCertificationJobSummary,
     pub snapshot: StrategyControlSnapshot,
+    pub artifact: Option<StrategyPassportArtifactSummary>,
 }
 
 #[derive(Debug, Serialize)]
@@ -60,6 +61,23 @@ pub struct StrategyCertificationJobSummary {
     pub created_at: i64,
     pub updated_at: i64,
     pub finished_at: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportArtifactSummary {
+    pub id: String,
+    pub script_id: String,
+    pub certification_job_id: Option<String>,
+    pub artifact_key: String,
+    pub readiness_state: String,
+    pub trust_score: f64,
+    pub risk_level: String,
+    pub code_checksum: String,
+    pub grid_hash: Option<String>,
+    pub market_slots: i32,
+    pub coverage_score: f64,
+    pub confidence_score: Option<f64>,
+    pub created_at: i64,
 }
 
 #[derive(Debug, Serialize)]

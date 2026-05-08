@@ -58,6 +58,7 @@ export interface StrategyCertificationStartRequest {
 export interface StrategyCertificationResponse {
   job: StrategyCertificationJobSummary
   snapshot: StrategyControlSnapshot
+  artifact?: StrategyPassportArtifactSummary | null
 }
 
 export interface StrategyCertificationJobSummary {
@@ -76,6 +77,22 @@ export interface StrategyCertificationJobSummary {
   created_at: number
   updated_at: number
   finished_at?: number | null
+}
+
+export interface StrategyPassportArtifactSummary {
+  id: string
+  script_id: string
+  certification_job_id?: string | null
+  artifact_key: string
+  readiness_state: string
+  trust_score: number
+  risk_level: string
+  code_checksum: string
+  grid_hash?: string | null
+  market_slots: number
+  coverage_score: number
+  confidence_score?: number | null
+  created_at: number
 }
 
 export interface StrategyScoutResponse {

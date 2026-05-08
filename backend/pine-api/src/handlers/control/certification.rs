@@ -16,7 +16,7 @@ use super::context::{load_control_context, parse_uuid, snapshot_from_context, Co
 use super::passport::latest_exact_run_completed;
 use super::types::{
     StrategyCertificationJobSummary, StrategyCertificationResponse,
-    StrategyCertificationStartRequest,
+    StrategyCertificationStartRequest, StrategyPassportArtifactSummary,
 };
 use crate::auth::AuthUser;
 use crate::error::ApiError;
@@ -28,6 +28,9 @@ use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::strategy_certification_job_repo::{
     StrategyCertificationJobRecord, StrategyCertificationJobRepository,
     StrategyCertificationJobUpdate,
+};
+use crate::repositories::strategy_passport_artifact_repo::{
+    NewStrategyPassportArtifact, StrategyPassportArtifactRecord, StrategyPassportArtifactRepository,
 };
 use crate::state::AppState;
 
@@ -80,11 +83,7 @@ pub async fn start_strategy_certification(
     };
 
     let job = advance_certification_job(&state, auth.id, &script_id, job).await?;
-    let next_context = load_control_context(&state, auth.id, &script_id).await?;
-    Ok(Json(StrategyCertificationResponse {
-        job: job_summary(job),
-        snapshot: snapshot_from_context(next_context),
-    }))
+    certification_response(&state, auth.id, &script_id, job).await
 }
 
 pub async fn strategy_certification_status(
@@ -104,11 +103,7 @@ pub async fn strategy_certification_status(
             ))
         })?;
     let job = advance_certification_job(&state, auth.id, &script_id, job).await?;
-    let context = load_control_context(&state, auth.id, &script_id).await?;
-    Ok(Json(StrategyCertificationResponse {
-        job: job_summary(job),
-        snapshot: snapshot_from_context(context),
-    }))
+    certification_response(&state, auth.id, &script_id, job).await
 }
 
 async fn advance_certification_job(
@@ -118,6 +113,7 @@ async fn advance_certification_job(
     job: StrategyCertificationJobRecord,
 ) -> Result<StrategyCertificationJobRecord, (StatusCode, Json<ErrorResponse>)> {
     if is_terminal_job(&job.status) {
+        ensure_passport_artifact(state, user_id, script_id, &job).await?;
         return Ok(job);
     }
 
@@ -521,25 +517,125 @@ async fn update_job(
     finished: bool,
 ) -> Result<StrategyCertificationJobRecord, (StatusCode, Json<ErrorResponse>)> {
     let repo = StrategyCertificationJobRepository::new(state.db().pool().clone());
-    repo.update(
-        job.id,
-        StrategyCertificationJobUpdate {
-            status: status.to_string(),
-            stage: stage.to_string(),
-            stage_label: stage_label.to_string(),
-            message: message.into(),
-            detail,
-            progress,
-            stage_progress,
-            current_optimizer_run_id,
-            compile_job_id,
-            payload: payload.unwrap_or(job.payload),
-            error,
-            finished,
-        },
-    )
-    .await
-    .map_err(|e| error_response(ApiError::internal(e.to_string())))
+    let updated = repo
+        .update(
+            job.id,
+            StrategyCertificationJobUpdate {
+                status: status.to_string(),
+                stage: stage.to_string(),
+                stage_label: stage_label.to_string(),
+                message: message.into(),
+                detail,
+                progress,
+                stage_progress,
+                current_optimizer_run_id,
+                compile_job_id,
+                payload: payload.unwrap_or(job.payload),
+                error,
+                finished,
+            },
+        )
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    if finished {
+        ensure_passport_artifact(
+            state,
+            updated.user_id,
+            &updated.script_id.to_string(),
+            &updated,
+        )
+        .await?;
+    }
+    Ok(updated)
+}
+
+async fn certification_response(
+    state: &AppState,
+    user_id: Uuid,
+    script_id: &str,
+    job: StrategyCertificationJobRecord,
+) -> Result<Json<StrategyCertificationResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let context = load_control_context(state, user_id, script_id).await?;
+    let snapshot = snapshot_from_context(context);
+    let artifact = artifact_for_job(state, job.id).await?;
+    Ok(Json(StrategyCertificationResponse {
+        job: job_summary(job),
+        snapshot,
+        artifact,
+    }))
+}
+
+async fn ensure_passport_artifact(
+    state: &AppState,
+    user_id: Uuid,
+    script_id: &str,
+    job: &StrategyCertificationJobRecord,
+) -> Result<Option<StrategyPassportArtifactRecord>, (StatusCode, Json<ErrorResponse>)> {
+    let repo = StrategyPassportArtifactRepository::new(state.db().pool().clone());
+    if let Some(existing) = repo
+        .for_certification_job(job.id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+    {
+        return Ok(Some(existing));
+    }
+
+    let context = load_control_context(state, user_id, script_id).await?;
+    let snapshot = snapshot_from_context(context);
+    let evidence = &snapshot.passport.evidence;
+    let artifact = NewStrategyPassportArtifact {
+        user_id,
+        script_id: job.script_id,
+        certification_job_id: job.id,
+        artifact_key: evidence.artifact_key.clone(),
+        readiness_state: snapshot.passport.readiness_state.clone(),
+        trust_score: snapshot.passport.trust_score,
+        risk_level: snapshot.passport.risk_level.clone(),
+        code_checksum: evidence.code_checksum.clone(),
+        grid_hash: evidence.grid_hash.clone(),
+        market_slots: evidence.market_slots.min(i32::MAX as usize) as i32,
+        coverage_score: evidence.coverage_score,
+        confidence_score: evidence.confidence_score,
+        evidence: serde_json::to_value(evidence)
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        passport: serde_json::to_value(&snapshot.passport)
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+        snapshot: serde_json::to_value(&snapshot)
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
+    };
+    repo.create_for_job(artifact)
+        .await
+        .map(Some)
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))
+}
+
+async fn artifact_for_job(
+    state: &AppState,
+    job_id: Uuid,
+) -> Result<Option<StrategyPassportArtifactSummary>, (StatusCode, Json<ErrorResponse>)> {
+    let repo = StrategyPassportArtifactRepository::new(state.db().pool().clone());
+    repo.for_certification_job(job_id)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))
+        .map(|record| record.map(artifact_summary))
+}
+
+fn artifact_summary(record: StrategyPassportArtifactRecord) -> StrategyPassportArtifactSummary {
+    StrategyPassportArtifactSummary {
+        id: record.id.to_string(),
+        script_id: record.script_id.to_string(),
+        certification_job_id: record.certification_job_id.map(|value| value.to_string()),
+        artifact_key: record.artifact_key,
+        readiness_state: record.readiness_state,
+        trust_score: record.trust_score,
+        risk_level: record.risk_level,
+        code_checksum: record.code_checksum,
+        grid_hash: record.grid_hash,
+        market_slots: record.market_slots,
+        coverage_score: record.coverage_score,
+        confidence_score: record.confidence_score,
+        created_at: record.created_at.timestamp_millis(),
+    }
 }
 
 fn job_summary(job: StrategyCertificationJobRecord) -> StrategyCertificationJobSummary {
