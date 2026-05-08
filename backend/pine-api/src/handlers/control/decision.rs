@@ -208,6 +208,17 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
         );
     }
 
+    if !input.exact_verified {
+        return decision(
+            "ready",
+            "verify_exact",
+            "Verify exact",
+            "Health is acceptable; verify the radar candidate exactly before creating or starting a paper bot.",
+            Vec::new(),
+            policy_warning(input.has_enabled_policy),
+        );
+    }
+
     if input.has_bot {
         return decision(
             "ready",
@@ -403,5 +414,18 @@ mod tests {
 
         assert_eq!(decision.state, "ready");
         assert_eq!(decision.action, "start_bot");
+    }
+
+    #[test]
+    fn decision_verifies_healthy_candidate_before_bot_creation() {
+        let mut signal = input();
+        signal.exact_verified = false;
+        signal.has_bot = false;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "ready");
+        assert_eq!(decision.action, "verify_exact");
+        assert_eq!(decision.label, "Verify exact");
     }
 }

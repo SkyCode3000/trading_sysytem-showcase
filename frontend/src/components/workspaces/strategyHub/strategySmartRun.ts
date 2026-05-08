@@ -47,6 +47,7 @@ export type SmartRunStage =
   | 'scan_prepare'
   | 'scan_running'
   | 'verify_exact'
+  | 'bot_draft'
   | 'done'
   | 'blocked'
   | 'error'
@@ -689,19 +690,20 @@ const maybeRunControlAction = async (
 ) => {
   const isExact = action === 'verify_exact'
   const isRadar = action === 'enable_radar'
+  const isBotDraft = action === 'create_bot'
   callbacks.onUpdate?.({
-    stage: isExact ? 'verify_exact' : 'scan_prepare',
-    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : 'Control action',
+    stage: isExact ? 'verify_exact' : isBotDraft ? 'bot_draft' : 'scan_prepare',
+    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : isBotDraft ? 'Bot draft' : 'Control action',
     message: `Queueing ${action.replace('_', ' ')}...`,
-    progress: isExact ? 0.9 : isRadar ? 0.5 : 0.52,
+    progress: isExact ? 0.9 : isBotDraft ? 0.94 : isRadar ? 0.5 : 0.52,
   })
   const response = await api.strategyControlAction(scriptId, { action })
   callbacks.onUpdate?.({
-    stage: isExact ? 'verify_exact' : 'scan_prepare',
-    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : 'Control action',
+    stage: isExact ? 'verify_exact' : isBotDraft ? 'bot_draft' : 'scan_prepare',
+    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : isBotDraft ? 'Bot draft' : 'Control action',
     message: response.action.reason,
     detail: response.action.outcome,
-    progress: isExact ? 0.92 : isRadar ? 0.56 : 0.55,
+    progress: isExact ? 0.92 : isBotDraft ? 0.97 : isRadar ? 0.56 : 0.55,
     runId: response.action.optimizer_run_id ?? null,
     snapshot: response.snapshot,
   })
@@ -1142,6 +1144,11 @@ export const runStrategySmartCheck = async (
         return runningSmartRunResult(snapshot, run)
       }
     }
+  }
+
+  snapshot = await api.strategyControlStatus(scriptId)
+  if (snapshot.decision.action === 'create_bot' && snapshot.passport.metrics.exact_verified) {
+    snapshot = await maybeRunControlAction(scriptId, 'create_bot', callbacks)
   }
 
   snapshot = await api.strategyControlStatus(scriptId)
