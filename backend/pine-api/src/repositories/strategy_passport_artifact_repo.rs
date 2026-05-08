@@ -154,4 +154,53 @@ impl StrategyPassportArtifactRepository {
         .fetch_optional(&self.pool)
         .await
     }
+
+    pub async fn list_for_script(
+        &self,
+        user_id: Uuid,
+        script_id: Uuid,
+        limit: i64,
+    ) -> Result<Vec<StrategyPassportArtifactRecord>, sqlx::Error> {
+        sqlx::query_as::<_, StrategyPassportArtifactRecord>(
+            r#"
+            SELECT id, user_id, script_id, certification_job_id, artifact_key,
+                   readiness_state, trust_score, risk_level, code_checksum, grid_hash,
+                   market_slots, coverage_score, confidence_score,
+                   evidence, passport, snapshot, created_at
+            FROM strategy_passport_artifacts
+            WHERE user_id = $1 AND script_id = $2
+            ORDER BY created_at DESC
+            LIMIT $3
+            "#,
+        )
+        .bind(user_id)
+        .bind(script_id)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    pub async fn get_for_script(
+        &self,
+        user_id: Uuid,
+        script_id: Uuid,
+        artifact_id: Uuid,
+    ) -> Result<Option<StrategyPassportArtifactRecord>, sqlx::Error> {
+        sqlx::query_as::<_, StrategyPassportArtifactRecord>(
+            r#"
+            SELECT id, user_id, script_id, certification_job_id, artifact_key,
+                   readiness_state, trust_score, risk_level, code_checksum, grid_hash,
+                   market_slots, coverage_score, confidence_score,
+                   evidence, passport, snapshot, created_at
+            FROM strategy_passport_artifacts
+            WHERE user_id = $1 AND script_id = $2 AND id = $3
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(script_id)
+        .bind(artifact_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
 }

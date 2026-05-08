@@ -117,6 +117,14 @@ fn control_routes() -> Router<AppState> {
                 .post(handlers::start_strategy_certification),
         )
         .route(
+            "/v1/control/strategies/:script_id/passport-artifacts",
+            get(handlers::list_strategy_passport_artifacts),
+        )
+        .route(
+            "/v1/control/strategies/:script_id/passport-artifacts/:artifact_id",
+            get(handlers::strategy_passport_artifact_detail),
+        )
+        .route(
             "/v1/control/strategies/:script_id/actions",
             post(handlers::strategy_control_action),
         )

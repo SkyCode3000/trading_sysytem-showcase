@@ -9,6 +9,8 @@ import type {
   StrategyControlObserverCheckResponse,
   StrategyControlObserverStatus,
   StrategyControlSnapshot,
+  StrategyPassportArtifactDetailResponse,
+  StrategyPassportArtifactListResponse,
   StrategyScoutResponse,
 } from '../apiTypes'
 
@@ -80,6 +82,29 @@ export const controlApi = {
   async strategyCertificationStatus(scriptId: string): Promise<StrategyCertificationResponse> {
     const res = await client.get<StrategyCertificationResponse>(
       `/v1/control/strategies/${encodeURIComponent(scriptId)}/certification`,
+    )
+    return res.data
+  },
+
+  async strategyPassportArtifacts(
+    scriptId: string,
+    params: { limit?: number } = {},
+  ): Promise<StrategyPassportArtifactListResponse> {
+    const res = await client.get<StrategyPassportArtifactListResponse>(
+      `/v1/control/strategies/${encodeURIComponent(scriptId)}/passport-artifacts`,
+      { params },
+    )
+    return res.data
+  },
+
+  async strategyPassportArtifactDetail(
+    scriptId: string,
+    artifactId: string,
+  ): Promise<StrategyPassportArtifactDetailResponse> {
+    const res = await client.get<StrategyPassportArtifactDetailResponse>(
+      `/v1/control/strategies/${encodeURIComponent(scriptId)}/passport-artifacts/${encodeURIComponent(
+        artifactId,
+      )}`,
     )
     return res.data
   },

@@ -95,6 +95,17 @@ export interface StrategyPassportArtifactSummary {
   created_at: number
 }
 
+export interface StrategyPassportArtifactListResponse {
+  items: StrategyPassportArtifactSummary[]
+}
+
+export interface StrategyPassportArtifactDetailResponse {
+  artifact: StrategyPassportArtifactSummary
+  evidence: unknown
+  passport: unknown
+  snapshot: unknown
+}
+
 export interface StrategyScoutResponse {
   scanned_at: number
   total_strategies: number

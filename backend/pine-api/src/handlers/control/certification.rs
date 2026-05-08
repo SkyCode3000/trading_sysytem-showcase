@@ -14,6 +14,7 @@ use super::certification_grid::{
 };
 use super::context::{load_control_context, parse_uuid, snapshot_from_context, ControlContext};
 use super::passport::latest_exact_run_completed;
+use super::passport_artifacts::artifact_summary;
 use super::types::{
     StrategyCertificationJobSummary, StrategyCertificationResponse,
     StrategyCertificationStartRequest, StrategyPassportArtifactSummary,
@@ -617,25 +618,7 @@ async fn artifact_for_job(
     repo.for_certification_job(job_id)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))
-        .map(|record| record.map(artifact_summary))
-}
-
-fn artifact_summary(record: StrategyPassportArtifactRecord) -> StrategyPassportArtifactSummary {
-    StrategyPassportArtifactSummary {
-        id: record.id.to_string(),
-        script_id: record.script_id.to_string(),
-        certification_job_id: record.certification_job_id.map(|value| value.to_string()),
-        artifact_key: record.artifact_key,
-        readiness_state: record.readiness_state,
-        trust_score: record.trust_score,
-        risk_level: record.risk_level,
-        code_checksum: record.code_checksum,
-        grid_hash: record.grid_hash,
-        market_slots: record.market_slots,
-        coverage_score: record.coverage_score,
-        confidence_score: record.confidence_score,
-        created_at: record.created_at.timestamp_millis(),
-    }
+        .map(|record| record.map(|record| artifact_summary(&record)))
 }
 
 fn job_summary(job: StrategyCertificationJobRecord) -> StrategyCertificationJobSummary {

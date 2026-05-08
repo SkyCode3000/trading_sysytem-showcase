@@ -5,6 +5,7 @@ mod certification_grid;
 mod context;
 mod decision;
 mod passport;
+mod passport_artifacts;
 mod passport_evidence;
 mod response;
 mod scout;
@@ -16,5 +17,6 @@ pub use autopilot::{
     autopilot_dry_run_status, process_autopilot_dry_run_once,
 };
 pub use certification::{start_strategy_certification, strategy_certification_status};
+pub use passport_artifacts::{list_strategy_passport_artifacts, strategy_passport_artifact_detail};
 pub use response::{strategy_control_status, strategy_control_status_batch};
 pub use scout::strategy_scout;

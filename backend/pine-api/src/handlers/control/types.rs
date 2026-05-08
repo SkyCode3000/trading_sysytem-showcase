@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Debug, Serialize)]
 pub struct StrategyControlSnapshot {
@@ -78,6 +79,19 @@ pub struct StrategyPassportArtifactSummary {
     pub coverage_score: f64,
     pub confidence_score: Option<f64>,
     pub created_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportArtifactListResponse {
+    pub items: Vec<StrategyPassportArtifactSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportArtifactDetailResponse {
+    pub artifact: StrategyPassportArtifactSummary,
+    pub evidence: Value,
+    pub passport: Value,
+    pub snapshot: Value,
 }
 
 #[derive(Debug, Serialize)]

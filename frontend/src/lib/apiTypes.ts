@@ -140,6 +140,8 @@ export type {
   StrategyCertificationJobSummary,
   StrategyCertificationResponse,
   StrategyCertificationStartRequest,
+  StrategyPassportArtifactDetailResponse,
+  StrategyPassportArtifactListResponse,
   StrategyPassportArtifactSummary,
   StrategyAutopilotDryRunScanResponse,
   StrategyAutopilotDryRunStatus,
