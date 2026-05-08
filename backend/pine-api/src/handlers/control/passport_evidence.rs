@@ -5,6 +5,7 @@ use super::context::ControlContext;
 use super::types::{
     StrategyPassportEvidenceGateSummary, StrategyPassportEvidenceSummary,
     StrategyPassportGridParamSummary, StrategyPassportQualitySignalSummary,
+    StrategyPassportValidationWindowSummary,
 };
 use crate::handlers::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
 use crate::repositories::optimizer_repo::OptimizerRunRecord;
@@ -70,6 +71,7 @@ pub(super) fn build_passport_evidence(
         confidence_score,
         stale,
     );
+    let validation_windows = validation_window_summaries(context);
     let artifact_key = passport_artifact_key(
         context,
         &code_checksum,
@@ -105,6 +107,7 @@ pub(super) fn build_passport_evidence(
         input_param_count,
         parameter_grid,
         quality_signals,
+        validation_windows,
         top_k,
         execution_mode,
         confidence_score,
@@ -502,6 +505,129 @@ fn clamp01(value: f64) -> f64 {
     value.clamp(0.0, 1.0)
 }
 
+fn validation_window_summaries(
+    context: &ControlContext,
+) -> Vec<StrategyPassportValidationWindowSummary> {
+    let Some(health) = context.latest_health.as_ref() else {
+        return Vec::new();
+    };
+    let Some(windows) = health.health.get("windows").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+
+    ["short", "mid", "long"]
+        .into_iter()
+        .filter_map(|id| {
+            windows
+                .get(id)
+                .and_then(|window| validation_window_summary(id, window))
+        })
+        .collect()
+}
+
+fn validation_window_summary(
+    id: &str,
+    window: &Value,
+) -> Option<StrategyPassportValidationWindowSummary> {
+    let label = string_field(window, "label").unwrap_or_else(|| humanize_param_id(id));
+    let score = number_field(window, "health_score");
+    let markets = usize_field(window, "markets");
+    let candidates = usize_field(window, "candidates");
+    let min_bars = usize_field(window, "min_bars");
+    let max_bars = usize_field(window, "max_bars");
+    let confidence_score = number_field(window, "confidence_score");
+    let stability_score = number_field(window, "stability_score");
+    let execution_score = number_field(window, "execution_score");
+    let trade_p90 = number_field(window, "trade_p90");
+    let drawdown_p90 = number_field(window, "drawdown_p90");
+    let regime_label = string_field(window, "regime_label");
+    let status = validation_window_status(score, markets, min_bars);
+    let detail = format!(
+        "{} candidates / {} markets / {}-{} bars / confidence {} / stability {}{}.",
+        display_optional_usize(candidates),
+        display_optional_usize(markets),
+        display_optional_usize(min_bars),
+        display_optional_usize(max_bars),
+        display_optional_percent(confidence_score),
+        display_optional_percent(stability_score),
+        regime_label
+            .as_ref()
+            .map(|label| format!(" / regime {label}"))
+            .unwrap_or_default()
+    );
+
+    Some(StrategyPassportValidationWindowSummary {
+        id: id.to_string(),
+        label,
+        status: status.to_string(),
+        score,
+        markets,
+        candidates,
+        min_bars,
+        max_bars,
+        confidence_score,
+        stability_score,
+        execution_score,
+        trade_p90,
+        drawdown_p90,
+        regime_label,
+        detail,
+    })
+}
+
+fn validation_window_status(
+    score: Option<f64>,
+    markets: Option<usize>,
+    min_bars: Option<usize>,
+) -> &'static str {
+    let Some(score) = score else {
+        return "pending";
+    };
+    let market_count = markets.unwrap_or_default();
+    let enough_history = min_bars.unwrap_or_default() >= 80;
+    if score >= READY_MIN_WALK_FORWARD && market_count >= 4 && enough_history {
+        "passed"
+    } else if score >= 0.45 && enough_history {
+        "current"
+    } else {
+        "blocked"
+    }
+}
+
+fn number_field(value: &Value, field: &str) -> Option<f64> {
+    value
+        .get(field)
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
+}
+
+fn usize_field(value: &Value, field: &str) -> Option<usize> {
+    value
+        .get(field)
+        .and_then(Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())
+}
+
+fn string_field(value: &Value, field: &str) -> Option<String> {
+    value
+        .get(field)
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_string)
+}
+
+fn display_optional_usize(value: Option<usize>) -> String {
+    value
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn display_optional_percent(value: Option<f64>) -> String {
+    value
+        .map(|value| format!("{}%", (value * 100.0).round()))
+        .unwrap_or_else(|| "-".to_string())
+}
+
 fn stale_reasons(
     context: &ControlContext,
     request_code_checksum: Option<&str>,
@@ -802,6 +928,50 @@ mod tests {
             "strategy(\"x\", commission_type=strategy.commission.percent, commission_value=0.1, slippage=1)"
         ));
         assert!(!strategy_declares_cost_model("strategy(\"x\")"));
+    }
+
+    #[test]
+    fn validation_window_summary_marks_narrow_market_as_current() {
+        let window = serde_json::json!({
+            "label": "Short",
+            "candidates": 8,
+            "markets": 1,
+            "min_bars": 240,
+            "max_bars": 960,
+            "health_score": 0.81,
+            "confidence_score": 0.62,
+            "stability_score": 0.73,
+            "execution_score": 0.58,
+            "trade_p90": 42.0,
+            "drawdown_p90": 12.5,
+            "regime_label": "trend"
+        });
+
+        let summary = validation_window_summary("short", &window).unwrap();
+
+        assert_eq!(summary.status, "current");
+        assert_eq!(summary.markets, Some(1));
+        assert!(summary.detail.contains("240-960 bars"));
+        assert_eq!(summary.regime_label.as_deref(), Some("trend"));
+    }
+
+    #[test]
+    fn validation_window_summary_passes_with_diverse_history() {
+        let window = serde_json::json!({
+            "label": "Long",
+            "candidates": 16,
+            "markets": 12,
+            "min_bars": 720,
+            "max_bars": 2000,
+            "health_score": 0.72,
+            "confidence_score": 0.78,
+            "stability_score": 0.69
+        });
+
+        let summary = validation_window_summary("long", &window).unwrap();
+
+        assert_eq!(summary.status, "passed");
+        assert_eq!(summary.score, Some(0.72));
     }
 
     fn optimizer_run(

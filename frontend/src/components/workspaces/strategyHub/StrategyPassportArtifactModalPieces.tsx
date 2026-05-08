@@ -280,6 +280,67 @@ export function EvidenceQualitySignalsPanel({ evidence }: { evidence: EvidenceVi
   )
 }
 
+export function EvidenceValidationWindowsPanel({ evidence }: { evidence: EvidenceView }) {
+  return (
+    <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-semibold text-foreground">Validation windows</div>
+        <div className="text-[10px] text-muted-foreground">
+          {formatCount(evidence.validationWindows.length)}
+        </div>
+      </div>
+      <div className="mt-2 grid gap-2 xl:grid-cols-3">
+        {evidence.validationWindows.length > 0 ? (
+          evidence.validationWindows.map((validationWindow) => (
+            <div
+              key={validationWindow.id}
+              className={cn(
+                'rounded-lg border px-2.5 py-2 text-[10px]',
+                toneClassName[stageTone(validationWindow.status)],
+              )}
+              title={validationWindow.detail}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-semibold">{validationWindow.label}</span>
+                <span className="shrink-0">{formatPercent(validationWindow.score)}</span>
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-1 opacity-80">
+                <span>{formatCount(validationWindow.markets)} markets</span>
+                <span>{formatCount(validationWindow.candidates)} candidates</span>
+                <span>
+                  {formatCount(validationWindow.minBars)}-{formatCount(validationWindow.maxBars)} bars
+                </span>
+                <span className="capitalize">{validationWindow.status}</span>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <span className="rounded-full border border-current/20 px-1.5 py-0.5">
+                  C {formatPercent(validationWindow.confidenceScore)}
+                </span>
+                <span className="rounded-full border border-current/20 px-1.5 py-0.5">
+                  S {formatPercent(validationWindow.stabilityScore)}
+                </span>
+                <span className="rounded-full border border-current/20 px-1.5 py-0.5">
+                  E {formatPercent(validationWindow.executionScore)}
+                </span>
+              </div>
+              <div className="mt-1 line-clamp-2 leading-4 opacity-75">
+                {validationWindow.regimeLabel ? `Regime ${validationWindow.regimeLabel}. ` : ''}
+                Trades p90 {formatCount(validationWindow.tradeP90)}, drawdown p90{' '}
+                {formatCount(validationWindow.drawdownP90)}
+                {typeof validationWindow.drawdownP90 === 'number' ? '%' : ''}.
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
+            Validation windows will appear after a health scan with window diagnostics.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function CertificationTimelinePanel({
   events,
 }: {

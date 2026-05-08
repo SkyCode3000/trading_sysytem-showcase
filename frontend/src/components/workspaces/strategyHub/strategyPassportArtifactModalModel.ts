@@ -26,12 +26,31 @@ export type EvidenceQualitySignal = {
   detail: string
 }
 
+export type EvidenceValidationWindow = {
+  id: string
+  label: string
+  status: string
+  score: number | null
+  markets: number | null
+  candidates: number | null
+  minBars: number | null
+  maxBars: number | null
+  confidenceScore: number | null
+  stabilityScore: number | null
+  executionScore: number | null
+  tradeP90: number | null
+  drawdownP90: number | null
+  regimeLabel: string | null
+  detail: string
+}
+
 export type EvidenceView = {
   artifactKey: string
   codeChecksum: string
   gridHash: string | null
   parameterGrid: EvidenceGridParam[]
   qualitySignals: EvidenceQualitySignal[]
+  validationWindows: EvidenceValidationWindow[]
   symbols: string[]
   timeframes: string[]
   marketSlots: number | null
@@ -74,6 +93,9 @@ export const evidenceViewFromDetail = (
   const rawQualitySignals = Array.isArray(evidence.quality_signals)
     ? evidence.quality_signals
     : []
+  const rawValidationWindows = Array.isArray(evidence.validation_windows)
+    ? evidence.validation_windows
+    : []
   const gates = rawGates.map((item, index) => {
     const gate = asRecord(item)
     return {
@@ -108,6 +130,27 @@ export const evidenceViewFromDetail = (
       detail: asString(signal.detail) ?? '',
     }
   })
+  const validationWindows = rawValidationWindows.map((item, index) => {
+    const window = asRecord(item)
+    const id = asString(window.id) ?? `window-${index}`
+    return {
+      id,
+      label: asString(window.label) ?? id,
+      status: asString(window.status) ?? 'pending',
+      score: asNumber(window.score),
+      markets: asNumber(window.markets),
+      candidates: asNumber(window.candidates),
+      minBars: asNumber(window.min_bars),
+      maxBars: asNumber(window.max_bars),
+      confidenceScore: asNumber(window.confidence_score),
+      stabilityScore: asNumber(window.stability_score),
+      executionScore: asNumber(window.execution_score),
+      tradeP90: asNumber(window.trade_p90),
+      drawdownP90: asNumber(window.drawdown_p90),
+      regimeLabel: asString(window.regime_label),
+      detail: asString(window.detail) ?? '',
+    }
+  })
 
   return {
     artifactKey: asString(evidence.artifact_key) ?? detail?.artifact.artifact_key ?? '-',
@@ -115,6 +158,7 @@ export const evidenceViewFromDetail = (
     gridHash: asString(evidence.grid_hash) ?? detail?.artifact.grid_hash ?? null,
     parameterGrid,
     qualitySignals,
+    validationWindows,
     symbols: asStringArray(evidence.symbols),
     timeframes: asStringArray(evidence.timeframes),
     marketSlots: asNumber(evidence.market_slots) ?? detail?.artifact.market_slots ?? null,

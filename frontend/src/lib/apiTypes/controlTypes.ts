@@ -268,6 +268,7 @@ export interface StrategyPassportEvidenceSummary {
   input_param_count?: number | null
   parameter_grid?: StrategyPassportGridParamSummary[]
   quality_signals?: StrategyPassportQualitySignalSummary[]
+  validation_windows?: StrategyPassportValidationWindowSummary[]
   top_k?: number | null
   execution_mode?: string | null
   confidence_score?: number | null
@@ -293,6 +294,24 @@ export interface StrategyPassportQualitySignalSummary {
   label: string
   status: string
   score?: number | null
+  detail: string
+}
+
+export interface StrategyPassportValidationWindowSummary {
+  id: string
+  label: string
+  status: string
+  score?: number | null
+  markets?: number | null
+  candidates?: number | null
+  min_bars?: number | null
+  max_bars?: number | null
+  confidence_score?: number | null
+  stability_score?: number | null
+  execution_score?: number | null
+  trade_p90?: number | null
+  drawdown_p90?: number | null
+  regime_label?: string | null
   detail: string
 }
 

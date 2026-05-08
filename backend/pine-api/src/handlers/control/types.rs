@@ -166,6 +166,7 @@ pub struct StrategyPassportEvidenceSummary {
     pub input_param_count: Option<usize>,
     pub parameter_grid: Vec<StrategyPassportGridParamSummary>,
     pub quality_signals: Vec<StrategyPassportQualitySignalSummary>,
+    pub validation_windows: Vec<StrategyPassportValidationWindowSummary>,
     pub top_k: Option<usize>,
     pub execution_mode: Option<String>,
     pub confidence_score: Option<f64>,
@@ -193,6 +194,25 @@ pub struct StrategyPassportQualitySignalSummary {
     pub label: String,
     pub status: String,
     pub score: Option<f64>,
+    pub detail: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportValidationWindowSummary {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub score: Option<f64>,
+    pub markets: Option<usize>,
+    pub candidates: Option<usize>,
+    pub min_bars: Option<usize>,
+    pub max_bars: Option<usize>,
+    pub confidence_score: Option<f64>,
+    pub stability_score: Option<f64>,
+    pub execution_score: Option<f64>,
+    pub trade_p90: Option<f64>,
+    pub drawdown_p90: Option<f64>,
+    pub regime_label: Option<String>,
     pub detail: String,
 }
 
