@@ -267,6 +267,7 @@ export interface StrategyPassportEvidenceSummary {
   market_slots: number
   input_param_count?: number | null
   parameter_grid?: StrategyPassportGridParamSummary[]
+  quality_signals?: StrategyPassportQualitySignalSummary[]
   top_k?: number | null
   execution_mode?: string | null
   confidence_score?: number | null
@@ -285,6 +286,14 @@ export interface StrategyPassportGridParamSummary {
   step?: number | null
   options: string[]
   points?: number | null
+}
+
+export interface StrategyPassportQualitySignalSummary {
+  id: string
+  label: string
+  status: string
+  score?: number | null
+  detail: string
 }
 
 export interface StrategyPassportEvidenceGateSummary {

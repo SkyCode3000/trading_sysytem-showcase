@@ -238,6 +238,48 @@ export function EvidenceParameterGridPanel({ evidence }: { evidence: EvidenceVie
   )
 }
 
+export function EvidenceQualitySignalsPanel({ evidence }: { evidence: EvidenceView }) {
+  return (
+    <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-semibold text-foreground">Quality signals</div>
+        <div className="text-[10px] text-muted-foreground">
+          {formatCount(evidence.qualitySignals.length)}
+        </div>
+      </div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {evidence.qualitySignals.length > 0 ? (
+          evidence.qualitySignals.map((signal) => (
+            <div
+              key={signal.id}
+              className={cn(
+                'rounded-lg border px-2.5 py-2 text-[10px]',
+                toneClassName[stageTone(signal.status)],
+              )}
+              title={signal.detail}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-semibold">{signal.label}</span>
+                {typeof signal.score === 'number' ? (
+                  <span className="shrink-0">{formatPercent(signal.score)}</span>
+                ) : null}
+              </div>
+              <div className="mt-1 truncate capitalize opacity-80">{signal.status}</div>
+              <div className="mt-1 line-clamp-2 leading-4 opacity-75">
+                {signal.detail || '-'}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
+            Quality signals will appear after the next certification scan.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function CertificationTimelinePanel({
   events,
 }: {

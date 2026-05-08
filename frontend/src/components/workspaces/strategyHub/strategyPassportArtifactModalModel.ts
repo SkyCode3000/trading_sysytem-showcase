@@ -18,11 +18,20 @@ export type EvidenceGridParam = {
   points: number | null
 }
 
+export type EvidenceQualitySignal = {
+  id: string
+  label: string
+  status: string
+  score: number | null
+  detail: string
+}
+
 export type EvidenceView = {
   artifactKey: string
   codeChecksum: string
   gridHash: string | null
   parameterGrid: EvidenceGridParam[]
+  qualitySignals: EvidenceQualitySignal[]
   symbols: string[]
   timeframes: string[]
   marketSlots: number | null
@@ -62,6 +71,9 @@ export const evidenceViewFromDetail = (
   const rawParameterGrid = Array.isArray(evidence.parameter_grid)
     ? evidence.parameter_grid
     : []
+  const rawQualitySignals = Array.isArray(evidence.quality_signals)
+    ? evidence.quality_signals
+    : []
   const gates = rawGates.map((item, index) => {
     const gate = asRecord(item)
     return {
@@ -85,12 +97,24 @@ export const evidenceViewFromDetail = (
       points: asNumber(param.points),
     }
   })
+  const qualitySignals = rawQualitySignals.map((item, index) => {
+    const signal = asRecord(item)
+    const id = asString(signal.id) ?? `signal-${index}`
+    return {
+      id,
+      label: asString(signal.label) ?? id,
+      status: asString(signal.status) ?? 'pending',
+      score: asNumber(signal.score),
+      detail: asString(signal.detail) ?? '',
+    }
+  })
 
   return {
     artifactKey: asString(evidence.artifact_key) ?? detail?.artifact.artifact_key ?? '-',
     codeChecksum: asString(evidence.code_checksum) ?? detail?.artifact.code_checksum ?? '-',
     gridHash: asString(evidence.grid_hash) ?? detail?.artifact.grid_hash ?? null,
     parameterGrid,
+    qualitySignals,
     symbols: asStringArray(evidence.symbols),
     timeframes: asStringArray(evidence.timeframes),
     marketSlots: asNumber(evidence.market_slots) ?? detail?.artifact.market_slots ?? null,

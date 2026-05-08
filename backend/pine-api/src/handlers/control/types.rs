@@ -165,6 +165,7 @@ pub struct StrategyPassportEvidenceSummary {
     pub market_slots: usize,
     pub input_param_count: Option<usize>,
     pub parameter_grid: Vec<StrategyPassportGridParamSummary>,
+    pub quality_signals: Vec<StrategyPassportQualitySignalSummary>,
     pub top_k: Option<usize>,
     pub execution_mode: Option<String>,
     pub confidence_score: Option<f64>,
@@ -184,6 +185,15 @@ pub struct StrategyPassportGridParamSummary {
     pub step: Option<f64>,
     pub options: Vec<String>,
     pub points: Option<usize>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StrategyPassportQualitySignalSummary {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub score: Option<f64>,
+    pub detail: String,
 }
 
 #[derive(Debug, Serialize)]

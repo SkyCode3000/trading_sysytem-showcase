@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use super::context::ControlContext;
 use super::types::{
     StrategyPassportEvidenceGateSummary, StrategyPassportEvidenceSummary,
-    StrategyPassportGridParamSummary,
+    StrategyPassportGridParamSummary, StrategyPassportQualitySignalSummary,
 };
 use crate::handlers::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
 use crate::repositories::optimizer_repo::OptimizerRunRecord;
@@ -14,6 +14,9 @@ pub(super) const HEALTH_FORMULA_VERSION: &str = "strategy_health_v2_market_cover
 pub(super) const READY_MIN_MARKET_SLOTS: usize = 24;
 pub(super) const READY_MIN_CONFIDENCE: f64 = 0.70;
 pub(super) const READY_MIN_STABILITY: f64 = 0.55;
+const READY_MIN_EXECUTION: f64 = 0.60;
+const READY_MIN_WALK_FORWARD: f64 = 0.62;
+const READY_MIN_OVERFIT_RESISTANCE: f64 = 0.62;
 
 pub(super) fn build_passport_evidence(
     context: &ControlContext,
@@ -59,6 +62,14 @@ pub(super) fn build_passport_evidence(
         .map(|request| request.execution_mode.clone());
     let stale_reasons = stale_reasons(context, request_code_checksum.as_deref(), &code_checksum);
     let stale = !stale_reasons.is_empty();
+    let quality_signals = quality_signals(
+        context,
+        exact_verified,
+        market_slots,
+        coverage_score,
+        confidence_score,
+        stale,
+    );
     let artifact_key = passport_artifact_key(
         context,
         &code_checksum,
@@ -93,6 +104,7 @@ pub(super) fn build_passport_evidence(
         market_slots,
         input_param_count,
         parameter_grid,
+        quality_signals,
         top_k,
         execution_mode,
         confidence_score,
@@ -275,6 +287,219 @@ fn display_json_value(value: &Value) -> String {
         .as_str()
         .map(str::to_string)
         .unwrap_or_else(|| value.to_string())
+}
+
+fn quality_signals(
+    context: &ControlContext,
+    exact_verified: bool,
+    market_slots: usize,
+    coverage_score: f64,
+    confidence_score: Option<f64>,
+    stale: bool,
+) -> Vec<StrategyPassportQualitySignalSummary> {
+    vec![
+        data_quality_signal(
+            context,
+            market_slots,
+            coverage_score,
+            confidence_score,
+            stale,
+        ),
+        execution_reality_signal(context, exact_verified),
+        walk_forward_signal(context),
+        overfit_resistance_signal(context, coverage_score, confidence_score),
+    ]
+}
+
+fn data_quality_signal(
+    context: &ControlContext,
+    market_slots: usize,
+    coverage_score: f64,
+    confidence_score: Option<f64>,
+    stale: bool,
+) -> StrategyPassportQualitySignalSummary {
+    let freshness = if stale { 0.0 } else { 1.0 };
+    let run_score = match context.latest_run.as_ref().map(|run| run.status.as_str()) {
+        Some("completed") => 1.0,
+        Some("queued" | "running" | "canceling") => 0.45,
+        Some("failed" | "canceled") => 0.0,
+        Some(_) => 0.25,
+        None => 0.0,
+    };
+    let confidence = confidence_score.unwrap_or(0.0);
+    let score =
+        clamp01(coverage_score * 0.45 + freshness * 0.20 + run_score * 0.20 + confidence * 0.15);
+    quality_signal(
+        "data_quality",
+        "Data quality",
+        Some(score),
+        &format!(
+            "{} market slots, coverage {}%, freshness {}, confidence {}%.",
+            market_slots,
+            (coverage_score * 100.0).round(),
+            if stale { "stale" } else { "current" },
+            (confidence * 100.0).round()
+        ),
+    )
+}
+
+fn execution_reality_signal(
+    context: &ControlContext,
+    exact_verified: bool,
+) -> StrategyPassportQualitySignalSummary {
+    let execution_score = context
+        .latest_health
+        .as_ref()
+        .and_then(|health| health.execution_score)
+        .unwrap_or(0.0);
+    let has_cost_model = strategy_declares_cost_model(&context.script.code);
+    let score = clamp01(
+        execution_score * 0.65
+            + if has_cost_model { 0.20 } else { 0.0 }
+            + if exact_verified { 0.15 } else { 0.0 },
+    );
+    quality_signal(
+        "execution_reality",
+        "Execution reality",
+        Some(score),
+        &format!(
+            "Execution score {}%, cost model {}, exact verification {}.",
+            (execution_score * 100.0).round(),
+            if has_cost_model {
+                "declared"
+            } else {
+                "not detected"
+            },
+            if exact_verified { "passed" } else { "pending" }
+        ),
+    )
+}
+
+fn walk_forward_signal(context: &ControlContext) -> StrategyPassportQualitySignalSummary {
+    let Some(health) = context.latest_health.as_ref() else {
+        return quality_signal(
+            "walk_forward",
+            "Walk-forward",
+            None,
+            "Multi-window health is not available yet.",
+        );
+    };
+    let windows = [health.short_health, health.mid_health, health.long_health]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+    if windows.len() < 3 {
+        return quality_signal(
+            "walk_forward",
+            "Walk-forward",
+            None,
+            "Short/mid/long validation windows are incomplete.",
+        );
+    }
+    let window_score = health
+        .weighted_window_score
+        .unwrap_or_else(|| windows.iter().sum::<f64>() / windows.len() as f64);
+    let stability_ratio = health.stability_ratio.unwrap_or(0.0);
+    let score = clamp01(
+        window_score * 0.65 + stability_ratio * 0.25 - health.degradation_penalty * 0.50 + 0.10,
+    );
+    quality_signal(
+        "walk_forward",
+        "Walk-forward",
+        Some(score),
+        &format!(
+            "Short {}%, mid {}%, long {}%, stability ratio {}%, degradation penalty {}%.",
+            (health.short_health.unwrap_or(0.0) * 100.0).round(),
+            (health.mid_health.unwrap_or(0.0) * 100.0).round(),
+            (health.long_health.unwrap_or(0.0) * 100.0).round(),
+            (stability_ratio * 100.0).round(),
+            (health.degradation_penalty * 100.0).round()
+        ),
+    )
+}
+
+fn overfit_resistance_signal(
+    context: &ControlContext,
+    coverage_score: f64,
+    confidence_score: Option<f64>,
+) -> StrategyPassportQualitySignalSummary {
+    let Some(health) = context.latest_health.as_ref() else {
+        return quality_signal(
+            "overfit_resistance",
+            "Overfit resistance",
+            None,
+            "Health diagnostics are required before overfit risk can be scored.",
+        );
+    };
+    let penalty_resistance = clamp01(1.0 - health.fragility_penalty - health.degradation_penalty);
+    let confidence = confidence_score.unwrap_or(health.confidence_score);
+    let score = clamp01(
+        health.stability_score * 0.35
+            + confidence * 0.20
+            + coverage_score * 0.20
+            + penalty_resistance * 0.25,
+    );
+    quality_signal(
+        "overfit_resistance",
+        "Overfit resistance",
+        Some(score),
+        &format!(
+            "Stability {}%, confidence {}%, coverage {}%, fragility penalty {}%, degradation penalty {}%.",
+            (health.stability_score * 100.0).round(),
+            (confidence * 100.0).round(),
+            (coverage_score * 100.0).round(),
+            (health.fragility_penalty * 100.0).round(),
+            (health.degradation_penalty * 100.0).round()
+        ),
+    )
+}
+
+fn quality_signal(
+    id: &str,
+    label: &str,
+    score: Option<f64>,
+    detail: &str,
+) -> StrategyPassportQualitySignalSummary {
+    let status = match score {
+        Some(score) if score >= quality_ready_threshold(id) => "passed",
+        Some(score) if score >= 0.45 => "current",
+        Some(_) => "blocked",
+        None => "pending",
+    };
+    StrategyPassportQualitySignalSummary {
+        id: id.to_string(),
+        label: label.to_string(),
+        status: status.to_string(),
+        score,
+        detail: detail.to_string(),
+    }
+}
+
+fn quality_ready_threshold(id: &str) -> f64 {
+    match id {
+        "execution_reality" => READY_MIN_EXECUTION,
+        "walk_forward" => READY_MIN_WALK_FORWARD,
+        "overfit_resistance" => READY_MIN_OVERFIT_RESISTANCE,
+        _ => READY_MIN_CONFIDENCE,
+    }
+}
+
+fn strategy_declares_cost_model(code: &str) -> bool {
+    let code = code.to_lowercase();
+    [
+        "commission_type",
+        "commission_value",
+        "commission=",
+        "commission =",
+        "slippage=",
+        "slippage =",
+    ]
+    .iter()
+    .any(|needle| code.contains(needle))
+}
+
+fn clamp01(value: f64) -> f64 {
+    value.clamp(0.0, 1.0)
 }
 
 fn stale_reasons(
@@ -561,6 +786,22 @@ mod tests {
         assert_eq!(params[0].id, "fast_length");
         assert_eq!(params[0].points, Some(3));
         assert_eq!(params[1].options, vec!["long", "short"]);
+    }
+
+    #[test]
+    fn quality_signal_marks_pending_without_score() {
+        let signal = quality_signal("walk_forward", "Walk-forward", None, "not ready");
+
+        assert_eq!(signal.status, "pending");
+        assert!(signal.score.is_none());
+    }
+
+    #[test]
+    fn strategy_cost_model_detection_accepts_commission_and_slippage() {
+        assert!(strategy_declares_cost_model(
+            "strategy(\"x\", commission_type=strategy.commission.percent, commission_value=0.1, slippage=1)"
+        ));
+        assert!(!strategy_declares_cost_model("strategy(\"x\")"));
     }
 
     fn optimizer_run(
