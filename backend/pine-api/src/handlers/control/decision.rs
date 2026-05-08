@@ -14,6 +14,7 @@ pub(super) struct DecisionInput<'a> {
     pub has_bot: bool,
     pub has_running_bot: bool,
     pub has_enabled_policy: bool,
+    pub has_opportunity_radar: bool,
     pub exact_verified: bool,
     pub start_threshold: f64,
     pub stop_threshold: f64,
@@ -71,9 +72,21 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
     if !input.has_run {
         return decision(
             "needs_optimization",
-            "optimize",
-            "Scan needed",
-            "Run CPU Adaptive or CPU Exact scan to find a verified parameter region.",
+            if input.has_opportunity_radar {
+                "rescan"
+            } else {
+                "enable_radar"
+            },
+            if input.has_opportunity_radar {
+                "Radar scan needed"
+            } else {
+                "Radar needed"
+            },
+            if input.has_opportunity_radar {
+                "Run the opportunity radar to find a verified parameter and market region."
+            } else {
+                "Enable the opportunity radar to scan markets and parameters automatically."
+            },
             Vec::new(),
             Vec::new(),
         );
@@ -93,9 +106,21 @@ pub(super) fn build_control_decision(input: DecisionInput<'_>) -> StrategyContro
     if !input.has_health {
         return decision(
             "needs_health_scan",
-            "rescan",
-            "Health scan needed",
-            "Run a health-aware optimizer pass so the control plane can judge stability.",
+            if input.has_opportunity_radar {
+                "rescan"
+            } else {
+                "enable_radar"
+            },
+            if input.has_opportunity_radar {
+                "Health scan needed"
+            } else {
+                "Radar needed"
+            },
+            if input.has_opportunity_radar {
+                "Run a health-aware optimizer pass so the control plane can judge stability."
+            } else {
+                "Enable the opportunity radar to run recurring CPU adaptive health scans."
+            },
             Vec::new(),
             Vec::new(),
         );
@@ -260,6 +285,7 @@ mod tests {
             has_bot: true,
             has_running_bot: false,
             has_enabled_policy: true,
+            has_opportunity_radar: true,
             exact_verified: true,
             start_threshold: 0.76,
             stop_threshold: 0.45,
@@ -276,7 +302,21 @@ mod tests {
         let decision = build_control_decision(signal);
 
         assert_eq!(decision.state, "needs_optimization");
-        assert_eq!(decision.action, "optimize");
+        assert_eq!(decision.action, "rescan");
+    }
+
+    #[test]
+    fn decision_enables_radar_before_first_scan_when_missing() {
+        let mut signal = input();
+        signal.has_run = false;
+        signal.optimizer_status = None;
+        signal.has_opportunity_radar = false;
+
+        let decision = build_control_decision(signal);
+
+        assert_eq!(decision.state, "needs_optimization");
+        assert_eq!(decision.action, "enable_radar");
+        assert_eq!(decision.label, "Radar needed");
     }
 
     #[test]

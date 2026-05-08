@@ -45,12 +45,12 @@ const MARKET_FIT_SCOUT_MIN_EVALS: usize = 80;
 const MARKET_FIT_SCOUT_MAX_EVALS: usize = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum CertificationScanDepth {
+pub(in crate::handlers::control) enum CertificationScanDepth {
     Deep,
     MarketFit,
 }
 
-pub(super) struct CertificationScanPlan {
+pub(in crate::handlers::control) struct CertificationScanPlan {
     pub request: GridOptimizeApiRequest,
     pub grid_source: String,
     pub input_configs: usize,
@@ -71,7 +71,7 @@ struct SelectedGridPlan {
     summary: String,
 }
 
-pub(super) async fn build_certification_scan_request(
+pub(in crate::handlers::control) async fn build_certification_scan_request(
     state: &AppState,
     user_id: Uuid,
     context: &ControlContext,

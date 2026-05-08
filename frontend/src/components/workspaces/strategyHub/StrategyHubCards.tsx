@@ -107,6 +107,7 @@ export function PassportListCard({
     decision &&
       (decision.state === 'needs_optimization' ||
         decision.state === 'needs_health_scan' ||
+        decision.action === 'enable_radar' ||
         decision.action === 'optimize'),
   )
   const needsExactFollowup = decision?.action === 'verify_exact'
@@ -126,14 +127,18 @@ export function PassportListCard({
       : smartRun?.status
   const followupLabel = needsExactFollowup
     ? 'Exact check needed'
-    : needsScanFollowup
+    : decision?.action === 'enable_radar'
+      ? 'Radar needed'
+      : needsScanFollowup
       ? 'Scan needed'
       : isSettledWatchlist
         ? 'Watchlist'
         : 'Rescan needed'
   const followupDetail = needsExactFollowup
     ? 'Run CPU Exact verification'
-    : needsScanFollowup
+    : decision?.action === 'enable_radar'
+      ? 'Enable recurring CPU Adaptive market radar'
+      : needsScanFollowup
       ? 'Run CPU Adaptive or CPU Exact scan'
       : isSettledWatchlist
         ? 'Exact verified / forward shadow pending / open Scan for a deeper rescan'
@@ -186,7 +191,9 @@ export function PassportListCard({
   const timelineItems = smartRun?.timeline?.slice(-3) ?? []
   const followupButtonLabel = needsExactFollowup
     ? 'Verify exact'
-    : needsScanFollowup
+    : decision?.action === 'enable_radar'
+      ? 'Enable radar'
+      : needsScanFollowup
       ? 'Continue check'
       : isSettledWatchlist
         ? 'Refresh status'

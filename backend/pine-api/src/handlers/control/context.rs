@@ -81,6 +81,9 @@ pub(super) async fn load_control_context(
         .list_for_script(user_id, script_uuid)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    let has_opportunity_radar = schedules
+        .iter()
+        .any(|schedule| schedule.name.starts_with("Opportunity radar"));
     let schedule_ids = schedules
         .iter()
         .map(|schedule| schedule.id)
@@ -123,6 +126,7 @@ pub(super) async fn load_control_context(
         has_bot: !bots.is_empty(),
         has_running_bot: bots.iter().any(is_running_bot),
         has_enabled_policy: policies.iter().any(|policy| policy.enabled),
+        has_opportunity_radar,
         exact_verified,
         start_threshold: first_enabled_policy(&policies)
             .map(|policy| policy.start_threshold)
@@ -269,6 +273,7 @@ fn health_summary(record: OptimizerHealthSnapshotRecord) -> StrategyControlHealt
 }
 
 fn schedule_summary(record: OptimizerScheduleRecord) -> StrategyControlScheduleSummary {
+    let is_opportunity_radar = record.name.starts_with("Opportunity radar");
     StrategyControlScheduleSummary {
         id: record.id.to_string(),
         name: record.name,
@@ -276,6 +281,7 @@ fn schedule_summary(record: OptimizerScheduleRecord) -> StrategyControlScheduleS
         next_run_at: record.next_run_at.map(|value| value.timestamp_millis()),
         last_run_at: record.last_run_at.map(|value| value.timestamp_millis()),
         last_error: record.last_error,
+        is_opportunity_radar,
         updated_at: record.updated_at.timestamp_millis(),
     }
 }

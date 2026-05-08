@@ -14,6 +14,7 @@ export type StrategyControlState =
 export type StrategyControlAction =
   | 'compile'
   | 'optimize'
+  | 'enable_radar'
   | 'wait'
   | 'rescan'
   | 'verify_exact'
@@ -397,6 +398,7 @@ export interface StrategyControlScheduleSummary {
   next_run_at?: number | null
   last_run_at?: number | null
   last_error?: string | null
+  is_opportunity_radar: boolean
   updated_at: number
 }
 

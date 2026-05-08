@@ -1,4 +1,6 @@
 use super::*;
+use crate::handlers::gpu::OptimizerAdaptiveDiagnostics;
+use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 
 pub(crate) async fn enqueue_schedule_run(
     state: &AppState,
@@ -7,8 +9,9 @@ pub(crate) async fn enqueue_schedule_run(
     name: &str,
     request: &GridOptimizeApiRequest,
 ) -> Result<Uuid, ApiError> {
-    let resolved_request =
+    let mut resolved_request =
         materialize_schedule_request(request, Utc::now()).map_err(ApiError::invalid_request)?;
+    hydrate_cpu_adaptive_profile(state, user_id, schedule_id, &mut resolved_request).await;
     let repo = OptimizerRepository::new(state.db().pool().clone());
     let request_json =
         serde_json::to_value(&resolved_request).map_err(|e| ApiError::internal(e.to_string()))?;
@@ -65,6 +68,48 @@ pub(crate) async fn enqueue_schedule_run(
     ));
 
     Ok(record.id)
+}
+
+async fn hydrate_cpu_adaptive_profile(
+    state: &AppState,
+    user_id: Uuid,
+    schedule_id: Uuid,
+    request: &mut GridOptimizeApiRequest,
+) {
+    if request.execution_mode.trim() != "cpu_adaptive" || request.adaptive_profile.is_some() {
+        return;
+    }
+
+    let repo = OptimizerHealthRepository::new(state.db().pool().clone());
+    let snapshot = match repo.latest_for_schedule(user_id, schedule_id).await {
+        Ok(Some(value)) => value,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                schedule_id = %schedule_id,
+                "Failed to load adaptive profile seed for scheduled optimizer run: {}",
+                error
+            );
+            return;
+        }
+    };
+
+    let Some(adaptive_diagnostics) = snapshot.adaptive_diagnostics else {
+        return;
+    };
+    let Ok(diagnostics) =
+        serde_json::from_value::<OptimizerAdaptiveDiagnostics>(adaptive_diagnostics)
+    else {
+        return;
+    };
+    if diagnostics.sort_by != request.sort_by {
+        return;
+    }
+    let Some(profile) = diagnostics.profile.and_then(|profile| profile.generated) else {
+        return;
+    };
+
+    request.adaptive_profile = Some(profile);
 }
 
 pub(crate) async fn process_due_optimizer_schedules(state: &AppState) {

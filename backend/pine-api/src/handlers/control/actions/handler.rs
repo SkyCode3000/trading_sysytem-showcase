@@ -7,6 +7,7 @@ use axum::{
 use super::bot::{execute_create_bot, execute_start_bot, execute_stop_bot};
 use super::compile::execute_compile;
 use super::optimizer::{execute_rescan, execute_verify_exact};
+use super::radar::execute_enable_radar;
 use super::types::ActionExecution;
 use crate::auth::AuthUser;
 use crate::error::ApiError;
@@ -51,6 +52,7 @@ pub async fn strategy_control_action(
     let execution = match requested_action.as_str() {
         "compile" => execute_compile(&state, auth.id, &context).await,
         "optimize" | "rescan" => execute_rescan(&state, auth.id, &context, &requested_action).await,
+        "enable_radar" => execute_enable_radar(&state, auth.id, &context).await,
         "verify_exact" => execute_verify_exact(&state, auth.id, &context).await,
         "create_bot" => execute_create_bot(&state, auth.id, &context).await,
         "start_bot" => execute_start_bot(&state, auth.id, &context, selected_bot_id).await,

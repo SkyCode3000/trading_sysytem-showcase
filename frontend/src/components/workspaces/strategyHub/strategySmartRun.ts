@@ -687,19 +687,21 @@ const maybeRunControlAction = async (
   action: string,
   callbacks: SmartRunCallbacks,
 ) => {
+  const isExact = action === 'verify_exact'
+  const isRadar = action === 'enable_radar'
   callbacks.onUpdate?.({
-    stage: action === 'verify_exact' ? 'verify_exact' : 'scan_prepare',
-    label: action === 'verify_exact' ? 'Exact verify' : 'Control action',
+    stage: isExact ? 'verify_exact' : 'scan_prepare',
+    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : 'Control action',
     message: `Queueing ${action.replace('_', ' ')}...`,
-    progress: action === 'verify_exact' ? 0.9 : 0.52,
+    progress: isExact ? 0.9 : isRadar ? 0.5 : 0.52,
   })
   const response = await api.strategyControlAction(scriptId, { action })
   callbacks.onUpdate?.({
-    stage: action === 'verify_exact' ? 'verify_exact' : 'scan_prepare',
-    label: action === 'verify_exact' ? 'Exact verify' : 'Control action',
+    stage: isExact ? 'verify_exact' : 'scan_prepare',
+    label: isExact ? 'Exact verify' : isRadar ? 'Opportunity radar' : 'Control action',
     message: response.action.reason,
     detail: response.action.outcome,
-    progress: action === 'verify_exact' ? 0.92 : 0.55,
+    progress: isExact ? 0.92 : isRadar ? 0.56 : 0.55,
     runId: response.action.optimizer_run_id ?? null,
     snapshot: response.snapshot,
   })
@@ -725,6 +727,7 @@ const finalSmartRunMessage = (snapshot: StrategyControlSnapshot) => {
 const needsScanFollowup = (snapshot: StrategyControlSnapshot) =>
   snapshot.decision.state === 'needs_optimization' ||
   snapshot.decision.state === 'needs_health_scan' ||
+  snapshot.decision.action === 'enable_radar' ||
   snapshot.decision.action === 'optimize'
 
 const needsExactFollowup = (snapshot: StrategyControlSnapshot) =>
@@ -1009,34 +1012,54 @@ export const runStrategySmartCheck = async (
     snapshot.decision.state === 'needs_health_scan' ||
     (!snapshot.latest_optimizer_run && !snapshot.latest_health)
   ) {
-    callbacks.onUpdate?.({
-      stage: 'scan_prepare',
-      label: scanLabel,
-      message: depth === 'deep'
-        ? 'Extracting inputs and preparing the automatic deep scan grid...'
-        : 'Extracting inputs and building a small safe grid...',
-      progress: 0.5,
-    })
-    const smartRequest = await buildSmartOptimizerRequest(script, { depth }, callbacks)
-    if (smartRequest) {
-      const watchedRun = await runOptimizerPlanAndWait({
-        callbacks,
-        depth,
-        plan: smartRequest,
-        script,
-      })
-      snapshot = await api.strategyControlStatus(scriptId)
-      if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
-        return runningSmartRunResult(snapshot, watchedRun)
+    if (snapshot.decision.action === 'enable_radar') {
+      marketFitAttempted = true
+      snapshot = await maybeRunControlAction(scriptId, 'enable_radar', callbacks)
+      const radarRunId =
+        snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
+          ? snapshot.latest_optimizer_run.id
+          : null
+      if (radarRunId) {
+        const run = await waitForOptimizerRun(
+          radarRunId,
+          callbacks,
+          optimizerPollLimitForDepth('market_fit'),
+        )
+        snapshot = await api.strategyControlStatus(scriptId)
+        if (run && !isTerminalOptimizerRun(run)) {
+          return runningSmartRunResult(snapshot, run)
+        }
       }
     } else {
       callbacks.onUpdate?.({
         stage: 'scan_prepare',
         label: scanLabel,
-        message: 'No safe optimizer grid was found automatically. Passport refreshed only.',
-        detail: 'Open Scan to define parameter ranges manually.',
-        progress: 0.72,
+        message: depth === 'deep'
+          ? 'Extracting inputs and preparing the automatic deep scan grid...'
+          : 'Extracting inputs and building a small safe grid...',
+        progress: 0.5,
       })
+      const smartRequest = await buildSmartOptimizerRequest(script, { depth }, callbacks)
+      if (smartRequest) {
+        const watchedRun = await runOptimizerPlanAndWait({
+          callbacks,
+          depth,
+          plan: smartRequest,
+          script,
+        })
+        snapshot = await api.strategyControlStatus(scriptId)
+        if (watchedRun && !isTerminalOptimizerRun(watchedRun)) {
+          return runningSmartRunResult(snapshot, watchedRun)
+        }
+      } else {
+        callbacks.onUpdate?.({
+          stage: 'scan_prepare',
+          label: scanLabel,
+          message: 'No safe optimizer grid was found automatically. Passport refreshed only.',
+          detail: 'Open Scan to define parameter ranges manually.',
+          progress: 0.72,
+        })
+      }
     }
   } else if (snapshot.decision.action === 'rescan') {
     snapshot = await maybeRunControlAction(scriptId, 'rescan', callbacks)

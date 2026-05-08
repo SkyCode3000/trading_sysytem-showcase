@@ -305,6 +305,7 @@ pub struct StrategyControlScheduleSummary {
     pub next_run_at: Option<i64>,
     pub last_run_at: Option<i64>,
     pub last_error: Option<String>,
+    pub is_opportunity_radar: bool,
     pub updated_at: i64,
 }
 
