@@ -35,6 +35,7 @@ import {
   type SmartRunDepth,
   type SmartRunStage,
   type SmartRunStatus,
+  type SmartRunTimelineItem,
   type SmartRunUpdate,
 } from './strategyHub/strategyCertificationRun'
 import {
@@ -53,6 +54,7 @@ type SmartRunState = {
   error?: string
   progress?: number
   runId?: string | null
+  timeline?: SmartRunTimelineItem[]
   marketFitAttempted?: boolean
   updatedAt?: number
 }
@@ -253,6 +255,7 @@ export default function StrategyHubWorkspace({
                 detail: update.detail,
                 progress: update.progress,
                 runId: update.runId,
+                timeline: update.timeline,
                 ...(update.marketFitAttempted === undefined
                   ? {}
                   : { marketFitAttempted: update.marketFitAttempted }),
@@ -280,6 +283,7 @@ export default function StrategyHubWorkspace({
           detail: result.detail ?? result.snapshot.decision.reason,
           progress: result.progress,
           runId: result.runId,
+          timeline: result.timeline,
           error: undefined,
         })
       } catch (err) {
@@ -482,6 +486,7 @@ export default function StrategyHubWorkspace({
                           detail: smartRuns[script.id].detail,
                           error: smartRuns[script.id].error,
                           progress: smartRuns[script.id].progress,
+                          timeline: smartRuns[script.id].timeline,
                         }
                       : undefined
                   }

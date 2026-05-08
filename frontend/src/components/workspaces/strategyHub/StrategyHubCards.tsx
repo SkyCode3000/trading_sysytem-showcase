@@ -26,6 +26,7 @@ import {
 import {
   ACTIVE_SCAN_STATUSES,
   optimizerProgressFromSnapshot,
+  progressPct,
   progressDetailParts,
 } from './strategySmartProgress'
 
@@ -82,6 +83,15 @@ export function PassportListCard({
     detail?: string
     error?: string
     progress?: number
+    timeline?: {
+      id?: string
+      status?: string
+      stageLabel?: string
+      message?: string
+      detail?: string
+      progress?: number
+      createdAt?: number
+    }[]
   }
   snapshot?: StrategyControlSnapshot
 }) {
@@ -173,6 +183,7 @@ export function PassportListCard({
     shouldReflectDecisionFollowup
       ? followupLabel
       : smartRun?.label ?? (isActiveScan ? 'Active scan' : 'Smart run')
+  const timelineItems = smartRun?.timeline?.slice(-3) ?? []
   const followupButtonLabel = needsExactFollowup
     ? 'Verify exact'
     : needsScanFollowup
@@ -412,6 +423,37 @@ export function PassportListCard({
                     {part}
                   </span>
                 ))}
+              </div>
+            ) : null}
+            {timelineItems.length > 0 ? (
+              <div className="mt-2 space-y-1.5 border-t border-border/45 pt-2">
+                {timelineItems.map((item, index) => {
+                  const pct = progressPct(item.progress)
+                  const title = [item.stageLabel, item.status].filter(Boolean).join(' · ')
+                  const body = item.detail ?? item.message
+                  return (
+                    <div
+                      key={item.id ?? `${item.stageLabel ?? 'event'}-${index}`}
+                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 text-[10px] leading-4"
+                      title={body}
+                    >
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-[hsl(var(--primary)/0.82)]" />
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-foreground/80">
+                          {title || 'Certification event'}
+                        </span>
+                        {body ? (
+                          <span className="block truncate text-muted-foreground">
+                            {body}
+                          </span>
+                        ) : null}
+                      </span>
+                      {pct === null ? null : (
+                        <span className="text-muted-foreground/80">{pct}%</span>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ) : null}
             {evidence ? (

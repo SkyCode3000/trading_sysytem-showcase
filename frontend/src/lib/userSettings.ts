@@ -11,6 +11,15 @@ export type StrategyReportMetricsTab =
   | 'capital'
   | 'runups'
 export type StrategyWorkspaceSmartRunStatus = 'running' | 'done' | 'error' | 'paused'
+export type StrategyWorkspaceSmartRunTimelineItem = {
+  id?: string
+  status?: string
+  stageLabel?: string
+  message?: string
+  detail?: string
+  progress?: number
+  createdAt?: number
+}
 export type StrategyWorkspaceSmartRunState = {
   status?: StrategyWorkspaceSmartRunStatus
   stage?: string
@@ -19,6 +28,7 @@ export type StrategyWorkspaceSmartRunState = {
   detail?: string
   progress?: number
   runId?: string | null
+  timeline?: StrategyWorkspaceSmartRunTimelineItem[]
   updatedAt?: number
 }
 export type SystemMonitorTab = 'performance' | 'system'
@@ -168,6 +178,29 @@ const asSmartRunStatus = (value: unknown): StrategyWorkspaceSmartRunStatus | und
     ? value
     : undefined
 
+const sanitizeSmartRunTimeline = (
+  value: unknown
+): StrategyWorkspaceSmartRunTimelineItem[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const items = value
+    .slice(-6)
+    .map((raw) => {
+      if (!isPlainObject(raw)) return null
+      const item: StrategyWorkspaceSmartRunTimelineItem = {
+        id: asTrimmedString(raw.id),
+        status: asTrimmedString(raw.status),
+        stageLabel: asTrimmedString(raw.stageLabel),
+        message: asTrimmedString(raw.message),
+        detail: asTrimmedString(raw.detail),
+        progress: asClampedProgress(raw.progress),
+        createdAt: asFiniteNumber(raw.createdAt),
+      }
+      return item
+    })
+    .filter((item): item is StrategyWorkspaceSmartRunTimelineItem => Boolean(item))
+  return items.length > 0 ? items : undefined
+}
+
 const sanitizeSmartRuns = (
   value: unknown
 ): Record<string, StrategyWorkspaceSmartRunState> | undefined => {
@@ -184,6 +217,7 @@ const sanitizeSmartRuns = (
         detail: asTrimmedString(raw.detail),
         progress: asClampedProgress(raw.progress),
         runId: asNullableString(raw.runId),
+        timeline: sanitizeSmartRunTimeline(raw.timeline),
         updatedAt: asFiniteNumber(raw.updatedAt),
       }
       return [normalizedScriptId, state] as const

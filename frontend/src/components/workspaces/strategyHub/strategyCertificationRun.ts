@@ -1,4 +1,5 @@
 import type {
+  StrategyCertificationEventSummary,
   StrategyCertificationResponse,
   StrategyControlSnapshot,
 } from '../../../lib/api'
@@ -22,6 +23,16 @@ export type SmartRunStatus = 'running' | 'done' | 'error' | 'paused'
 
 export type SmartRunDepth = 'smart' | 'deep' | 'market_fit'
 
+export type SmartRunTimelineItem = {
+  id?: string
+  status?: string
+  stageLabel?: string
+  message?: string
+  detail?: string
+  progress?: number
+  createdAt?: number
+}
+
 export type SmartRunUpdate = {
   status?: SmartRunStatus
   stage: SmartRunStage
@@ -31,6 +42,7 @@ export type SmartRunUpdate = {
   marketFitAttempted?: boolean
   progress?: number
   runId?: string | null
+  timeline?: SmartRunTimelineItem[]
   snapshot?: StrategyControlSnapshot
 }
 
@@ -42,6 +54,7 @@ export type SmartRunResult = {
   detail?: string
   progress: number
   runId?: string | null
+  timeline?: SmartRunTimelineItem[]
   snapshot: StrategyControlSnapshot
 }
 
@@ -85,6 +98,21 @@ const certificationStatus = (response: StrategyCertificationResponse): SmartRunS
 const latestEventDetail = (response: StrategyCertificationResponse) =>
   response.events.at(-1)?.detail ?? response.job.detail ?? response.snapshot.decision.label
 
+const certificationTimelineItem = (
+  event: StrategyCertificationEventSummary,
+): SmartRunTimelineItem => ({
+  id: event.id,
+  status: event.status,
+  stageLabel: event.stage_label,
+  message: event.message,
+  detail: event.detail ?? undefined,
+  progress: event.progress,
+  createdAt: event.created_at,
+})
+
+const certificationTimeline = (response: StrategyCertificationResponse) =>
+  response.events.slice(-6).map(certificationTimelineItem)
+
 const certificationUpdate = (response: StrategyCertificationResponse): SmartRunUpdate => ({
   status: certificationStatus(response),
   stage: certificationStage(response.job.stage, response.job.status),
@@ -93,6 +121,7 @@ const certificationUpdate = (response: StrategyCertificationResponse): SmartRunU
   detail: latestEventDetail(response),
   progress: response.job.progress,
   runId: response.job.current_optimizer_run_id ?? null,
+  timeline: certificationTimeline(response),
   marketFitAttempted: response.events.some((event) => event.stage.includes('market_fit')),
   snapshot: response.snapshot,
 })
@@ -107,6 +136,7 @@ const certificationResult = (response: StrategyCertificationResponse): SmartRunR
     detail: update.detail,
     progress: update.progress ?? response.job.progress,
     runId: update.runId,
+    timeline: update.timeline,
     snapshot: response.snapshot,
   }
 }
