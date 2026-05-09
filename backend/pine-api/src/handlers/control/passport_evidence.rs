@@ -147,7 +147,12 @@ pub(super) fn latest_exact_run_active(run: Option<&OptimizerRunRecord>) -> bool 
 fn is_exact_verification_run(run: &OptimizerRunRecord) -> bool {
     if !matches!(
         run.trigger_source.as_str(),
-        "control" | "certification" | "green_launch_scan_exact" | "green_launch_deep_exact"
+        "control"
+            | "certification"
+            | "green_launch_scan_exact"
+            | "green_launch_deep_exact"
+            | "green_launch_pocket_exact"
+            | "green_launch_deep_pocket_exact"
     ) {
         return false;
     }
@@ -883,6 +888,12 @@ mod tests {
     #[test]
     fn green_launch_deep_exact_run_counts_as_verified() {
         let run = optimizer_run("green_launch_deep_exact", "completed", "cpu", 1);
+        assert!(latest_exact_run_completed(Some(&run)));
+    }
+
+    #[test]
+    fn green_launch_pocket_exact_run_counts_as_verified() {
+        let run = optimizer_run("green_launch_pocket_exact", "completed", "cpu", 1);
         assert!(latest_exact_run_completed(Some(&run)));
     }
 

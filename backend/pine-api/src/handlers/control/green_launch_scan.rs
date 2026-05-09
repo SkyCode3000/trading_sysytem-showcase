@@ -27,10 +27,21 @@ const GREEN_STRATEGY_LIMIT_DEFAULT: i64 = 10_000;
 const PROGRESS_PERSIST_INTERVAL: Duration = Duration::from_millis(750);
 const GREEN_LAUNCH_DEFAULT_SYMBOLS: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"];
 const GREEN_LAUNCH_DEFAULT_TIMEFRAMES: &[&str] = &["5m", "15m", "30m", "1h", "4h", "1d"];
+const GREEN_LAUNCH_DISCOVERY_DEFAULT_SYMBOLS: &[&str] = &[
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "LINKUSDT",
+    "AVAXUSDT", "DOTUSDT", "LTCUSDT", "TRXUSDT",
+];
+const GREEN_LAUNCH_DISCOVERY_DEFAULT_TIMEFRAMES: &[&str] = &["5m", "15m", "30m", "1h", "4h", "1d"];
 const GREEN_LAUNCH_DEFAULT_MAX_EVALS: usize = 240;
 const GREEN_LAUNCH_DEFAULT_SCOUT_EVALS: usize = 80;
 const GREEN_LAUNCH_DEFAULT_TOP_K: usize = 20;
 const GREEN_LAUNCH_DEFAULT_LOOKBACK_DAYS: i64 = 180;
+const GREEN_LAUNCH_DISCOVERY_TOP_K_MULTIPLIER: usize = 12;
+const GREEN_LAUNCH_POCKET_DEFAULT_MAX_EVALS: usize = 900;
+const GREEN_LAUNCH_POCKET_DEFAULT_SCOUT_EVALS: usize = 160;
+const GREEN_LAUNCH_POCKET_DEFAULT_TOP_K: usize = 20;
+const GREEN_LAUNCH_POCKET_MIN_TRADES: usize = 8;
+const GREEN_LAUNCH_POCKET_MAX_DRAWDOWN_PCT: f64 = 45.0;
 
 #[derive(Debug, Clone)]
 pub struct GreenLaunchScanOptions {
@@ -39,6 +50,8 @@ pub struct GreenLaunchScanOptions {
     pub offset: i64,
     pub script_ids: Vec<Uuid>,
     depth: CertificationScanDepth,
+    pub wide_market: bool,
+    pub discover_pockets: usize,
     pub dry_run: bool,
     pub skip_exact: bool,
     pub report_path: Option<PathBuf>,
@@ -54,6 +67,8 @@ impl GreenLaunchScanOptions {
         let mut offset = 0_i64;
         let mut script_ids = Vec::new();
         let mut depth = CertificationScanDepth::MarketFit;
+        let mut wide_market = false;
+        let mut discover_pockets = env_usize_allow_zero("PINE_GREEN_DISCOVERY_POCKETS", 0);
         let mut dry_run = false;
         let mut skip_exact = false;
         let mut report_path = None;
@@ -100,6 +115,13 @@ impl GreenLaunchScanOptions {
                         .ok_or_else(|| anyhow::anyhow!("--depth requires deep or market-fit"))?;
                     depth = parse_depth(&value)?;
                 }
+                "--wide-market" => wide_market = true,
+                "--discover-pockets" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--discover-pockets requires a value"))?;
+                    discover_pockets = value.parse::<usize>()?;
+                }
                 "--dry-run" => dry_run = true,
                 "--skip-exact" => skip_exact = true,
                 "--report" => {
@@ -110,7 +132,7 @@ impl GreenLaunchScanOptions {
                 }
                 "--help" | "-h" => {
                     return Err(anyhow::anyhow!(
-                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--dry-run] [--skip-exact] [--report PATH]"
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--wide-market] [--discover-pockets N] [--dry-run] [--skip-exact] [--report PATH]"
                     ));
                 }
                 other => return Err(anyhow::anyhow!("unknown argument: {other}")),
@@ -127,6 +149,8 @@ impl GreenLaunchScanOptions {
             offset,
             script_ids: dedupe_uuids(script_ids),
             depth,
+            wide_market: wide_market || discover_pockets > 0,
+            discover_pockets,
             dry_run,
             skip_exact,
             report_path,
@@ -164,6 +188,8 @@ pub struct GreenLaunchScanReport {
     pub offset: i64,
     pub depth: String,
     pub targeted_script_ids: Vec<Uuid>,
+    pub wide_market: bool,
+    pub discover_pockets: usize,
     pub scanned: usize,
     pub dry_run: bool,
     pub launch_ready: usize,
@@ -195,11 +221,37 @@ pub struct GreenLaunchScanItem {
     pub param_count: Option<usize>,
     pub symbols: Vec<String>,
     pub timeframes: Vec<String>,
+    pub pockets: Vec<GreenLaunchPocketResult>,
     pub best: Option<GreenLaunchBestResult>,
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+struct DiscoveryPocketCandidate {
+    result: GridResultApi,
+}
+
 #[derive(Debug, Serialize)]
+pub struct GreenLaunchPocketResult {
+    pub symbol: String,
+    pub timeframe: String,
+    pub status: String,
+    pub launch_ready: bool,
+    pub exact_verified: bool,
+    pub health_score: Option<f64>,
+    pub monitor_state: Option<String>,
+    pub raw_health_state: Option<String>,
+    pub decision_state: Option<String>,
+    pub decision_action: Option<String>,
+    pub decision_reason: Option<String>,
+    pub pocket_run_id: Option<Uuid>,
+    pub exact_run_id: Option<Uuid>,
+    pub broad_best: GreenLaunchBestResult,
+    pub best: Option<GreenLaunchBestResult>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct GreenLaunchBestResult {
     pub symbol: String,
     pub timeframe: String,
@@ -241,12 +293,14 @@ pub async fn run_green_launch_scan(
     let mut items = Vec::with_capacity(total_green);
 
     log_line(format!(
-        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} dry_run={} skip_exact={}",
+        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} wide_market={} discover_pockets={} dry_run={} skip_exact={}",
         options.user_email,
         total_green,
         options.offset,
         scan_depth_label(options.depth),
         options.script_ids.len(),
+        options.wide_market,
+        options.discover_pockets,
         options.dry_run,
         options.skip_exact
     ));
@@ -279,6 +333,7 @@ pub async fn run_green_launch_scan(
                 param_count: None,
                 symbols: Vec::new(),
                 timeframes: Vec::new(),
+                pockets: Vec::new(),
                 best: None,
                 error: None,
             }
@@ -308,6 +363,7 @@ pub async fn run_green_launch_scan(
                     param_count: None,
                     symbols: Vec::new(),
                     timeframes: Vec::new(),
+                    pockets: Vec::new(),
                     best: None,
                     error: Some(error.to_string()),
                 },
@@ -335,6 +391,8 @@ pub async fn run_green_launch_scan(
         offset: options.offset,
         depth: scan_depth_label(options.depth).to_string(),
         targeted_script_ids: options.script_ids.clone(),
+        wide_market: options.wide_market,
+        discover_pockets: options.discover_pockets,
         scanned: items
             .iter()
             .filter(|item| matches!(item.status.as_str(), "scanned" | "launch_ready"))
@@ -380,8 +438,22 @@ async fn scan_one_green_strategy(
         .map_err(|error| anyhow::anyhow!(error))?;
     let mut request = plan.request;
     if options.depth == CertificationScanDepth::MarketFit {
-        apply_opportunity_radar_defaults(&mut request);
-        apply_green_launch_defaults(&mut request);
+        if options.wide_market {
+            apply_green_discovery_market_defaults(&mut request);
+        } else {
+            apply_opportunity_radar_defaults(&mut request);
+            apply_green_launch_defaults(&mut request);
+        }
+    }
+    if options.discover_pockets > 0 {
+        request.top_k = request
+            .top_k
+            .max(
+                options
+                    .discover_pockets
+                    .saturating_mul(GREEN_LAUNCH_DISCOVERY_TOP_K_MULTIPLIER),
+            )
+            .clamp(1, 300);
     }
 
     log_line(format!(
@@ -410,6 +482,37 @@ async fn scan_one_green_strategy(
         Some((index, total)),
     )
     .await?;
+
+    let mut pockets = Vec::new();
+    if options.discover_pockets > 0 {
+        let candidates =
+            select_discovery_pockets(&market_run.response.results, options.discover_pockets);
+        log_line(format!(
+            "    discovered {} viable pocket(s) from {} top result(s)",
+            candidates.len(),
+            market_run.response.results.len()
+        ));
+        for candidate in candidates.iter().rev() {
+            let pocket = match certify_discovery_pocket(
+                state,
+                user_id,
+                index,
+                total,
+                strategy,
+                &request,
+                plan.input_configs,
+                candidate,
+                options,
+            )
+            .await
+            {
+                Ok(pocket) => pocket,
+                Err(error) => failed_pocket(candidate, error.to_string()),
+            };
+            pockets.push(pocket);
+        }
+        pockets.reverse();
+    }
 
     let context = load_control_context(state, user_id, &script_id)
         .await
@@ -440,18 +543,28 @@ async fn scan_one_green_strategy(
         .await
         .map_err(http_error)?;
     let exact_verified = latest_exact_run_completed(final_context.latest_run.as_ref());
-    let launch_ready = matches!(
-        final_context.decision.action.as_str(),
-        "create_bot" | "start_bot"
-    );
+    let launch_ready = pockets.iter().any(|pocket| pocket.launch_ready)
+        || matches!(
+            final_context.decision.action.as_str(),
+            "create_bot" | "start_bot"
+        );
     let health = final_context.latest_health.as_ref();
-    let best = health.and_then(|snapshot| {
-        snapshot
-            .best_result
-            .as_ref()
-            .and_then(|value| serde_json::from_value::<GridResultApi>(value.clone()).ok())
-            .map(best_result_summary)
-    });
+    let best_pocket = pockets
+        .iter()
+        .filter_map(|pocket| pocket.health_score.map(|score| (score, pocket)))
+        .max_by(|(lhs, _), (rhs, _)| lhs.partial_cmp(rhs).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, pocket)| pocket);
+    let best = best_pocket
+        .and_then(|pocket| pocket.best.clone())
+        .or_else(|| {
+            health.and_then(|snapshot| {
+                snapshot
+                    .best_result
+                    .as_ref()
+                    .and_then(|value| serde_json::from_value::<GridResultApi>(value.clone()).ok())
+                    .map(best_result_summary)
+            })
+        });
     Ok(GreenLaunchScanItem {
         index,
         script_id: strategy.id,
@@ -465,10 +578,16 @@ async fn scan_one_green_strategy(
         decision_action: Some(final_context.decision.action.clone()),
         decision_reason: Some(final_context.decision.reason.clone()),
         launch_ready,
-        exact_verified,
-        health_score: health.map(|value| finite_or_zero(value.health_score)),
-        monitor_state: health.map(|value| value.monitor_state.clone()),
-        raw_health_state: health.map(|value| value.raw_health_state.clone()),
+        exact_verified: exact_verified || pockets.iter().any(|pocket| pocket.exact_verified),
+        health_score: best_pocket
+            .and_then(|pocket| pocket.health_score)
+            .or_else(|| health.map(|value| finite_or_zero(value.health_score))),
+        monitor_state: best_pocket
+            .and_then(|pocket| pocket.monitor_state.clone())
+            .or_else(|| health.map(|value| value.monitor_state.clone())),
+        raw_health_state: best_pocket
+            .and_then(|pocket| pocket.raw_health_state.clone())
+            .or_else(|| health.map(|value| value.raw_health_state.clone())),
         market_run_id: Some(market_run.run_id),
         exact_run_id,
         grid_source: Some(plan.grid_source),
@@ -477,9 +596,195 @@ async fn scan_one_green_strategy(
         param_count: Some(plan.param_count),
         symbols: request.symbols,
         timeframes: request.timeframes,
+        pockets,
         best,
         error: None,
     })
+}
+
+async fn certify_discovery_pocket(
+    state: &AppState,
+    user_id: Uuid,
+    index: usize,
+    total: usize,
+    strategy: &GreenStrategyRow,
+    base_request: &GridOptimizeApiRequest,
+    input_configs: usize,
+    candidate: &DiscoveryPocketCandidate,
+    options: &GreenLaunchScanOptions,
+) -> anyhow::Result<GreenLaunchPocketResult> {
+    let request = build_pocket_request(base_request, input_configs, &candidate.result);
+    let symbol = candidate.result.symbol.clone();
+    let timeframe = candidate.result.timeframe.clone();
+    log_line(format!("    certify pocket {symbol}/{timeframe}"));
+    let pocket_run = persist_optimizer_run(
+        state,
+        user_id,
+        Some(&format!(
+            "Green launch {} pocket: {} {symbol}/{timeframe}",
+            scan_depth_label(options.depth),
+            strategy.name
+        )),
+        pocket_trigger_source(options.depth),
+        &request,
+        Some(estimated_adaptive_progress_total(&request, input_configs)),
+        Some((index, total)),
+    )
+    .await?;
+
+    let script_id = strategy.id.to_string();
+    let context = load_control_context(state, user_id, &script_id)
+        .await
+        .map_err(http_error)?;
+    let mut exact_run_id = None;
+    if !options.skip_exact && should_run_exact_for_launch_candidate(&context) {
+        let exact_request =
+            build_exact_verification_request(&context).map_err(|error| anyhow::anyhow!(error))?;
+        log_line(format!("    exact-verify pocket {symbol}/{timeframe}"));
+        let exact_run = persist_optimizer_run(
+            state,
+            user_id,
+            Some(&format!(
+                "Green launch {} pocket exact verify: {} {symbol}/{timeframe}",
+                scan_depth_label(options.depth),
+                strategy.name
+            )),
+            pocket_exact_trigger_source(options.depth),
+            &exact_request,
+            Some(1),
+            Some((index, total)),
+        )
+        .await?;
+        exact_run_id = Some(exact_run.run_id);
+    }
+
+    let final_context = load_control_context(state, user_id, &script_id)
+        .await
+        .map_err(http_error)?;
+    let health = final_context.latest_health.as_ref();
+    let exact_verified = latest_exact_run_completed(final_context.latest_run.as_ref());
+    let launch_ready = matches!(
+        final_context.decision.action.as_str(),
+        "create_bot" | "start_bot"
+    );
+    let best = health.and_then(|snapshot| {
+        snapshot
+            .best_result
+            .as_ref()
+            .and_then(|value| serde_json::from_value::<GridResultApi>(value.clone()).ok())
+            .map(best_result_summary)
+    });
+    Ok(GreenLaunchPocketResult {
+        symbol,
+        timeframe,
+        status: if launch_ready {
+            "launch_ready".to_string()
+        } else {
+            "scanned".to_string()
+        },
+        launch_ready,
+        exact_verified,
+        health_score: health.map(|value| finite_or_zero(value.health_score)),
+        monitor_state: health.map(|value| value.monitor_state.clone()),
+        raw_health_state: health.map(|value| value.raw_health_state.clone()),
+        decision_state: Some(final_context.decision.state.clone()),
+        decision_action: Some(final_context.decision.action.clone()),
+        decision_reason: Some(final_context.decision.reason.clone()),
+        pocket_run_id: Some(pocket_run.run_id),
+        exact_run_id,
+        broad_best: best_result_summary(candidate.result.clone()),
+        best,
+        error: None,
+    })
+}
+
+fn build_pocket_request(
+    base_request: &GridOptimizeApiRequest,
+    input_configs: usize,
+    best_result: &GridResultApi,
+) -> GridOptimizeApiRequest {
+    let mut request = base_request.clone();
+    request.symbols = vec![best_result.symbol.clone()];
+    request.timeframes = vec![best_result.timeframe.clone()];
+    request.execution_mode = "cpu_adaptive".to_string();
+    request.adaptive_profile = None;
+    let max_evals = env_usize(
+        "PINE_GREEN_POCKET_MAX_EVALS",
+        GREEN_LAUNCH_POCKET_DEFAULT_MAX_EVALS,
+    )
+    .clamp(24, 50_000);
+    let bounded_max_evals = input_configs.max(1).min(max_evals).max(1);
+    request.adaptive_max_evals = Some(bounded_max_evals);
+    request.adaptive_scout_evals = Some(
+        env_usize(
+            "PINE_GREEN_POCKET_SCOUT_EVALS",
+            GREEN_LAUNCH_POCKET_DEFAULT_SCOUT_EVALS,
+        )
+        .clamp(8, bounded_max_evals),
+    );
+    request.top_k =
+        env_usize("PINE_GREEN_POCKET_TOP_K", GREEN_LAUNCH_POCKET_DEFAULT_TOP_K).clamp(1, 100);
+    request
+}
+
+fn failed_pocket(candidate: &DiscoveryPocketCandidate, error: String) -> GreenLaunchPocketResult {
+    GreenLaunchPocketResult {
+        symbol: candidate.result.symbol.clone(),
+        timeframe: candidate.result.timeframe.clone(),
+        status: "failed".to_string(),
+        launch_ready: false,
+        exact_verified: false,
+        health_score: None,
+        monitor_state: None,
+        raw_health_state: None,
+        decision_state: None,
+        decision_action: None,
+        decision_reason: None,
+        pocket_run_id: None,
+        exact_run_id: None,
+        broad_best: best_result_summary(candidate.result.clone()),
+        best: None,
+        error: Some(error),
+    }
+}
+
+fn select_discovery_pockets(
+    results: &[GridResultApi],
+    limit: usize,
+) -> Vec<DiscoveryPocketCandidate> {
+    let mut pockets = Vec::new();
+    for result in results {
+        if pockets.len() >= limit {
+            break;
+        }
+        if !is_viable_discovery_result(result) {
+            continue;
+        }
+        if pockets.iter().any(|pocket: &DiscoveryPocketCandidate| {
+            pocket.result.symbol == result.symbol && pocket.result.timeframe == result.timeframe
+        }) {
+            continue;
+        }
+        pockets.push(DiscoveryPocketCandidate {
+            result: result.clone(),
+        });
+    }
+    pockets
+}
+
+fn is_viable_discovery_result(result: &GridResultApi) -> bool {
+    result.num_trades
+        >= env_usize(
+            "PINE_GREEN_POCKET_MIN_TRADES",
+            GREEN_LAUNCH_POCKET_MIN_TRADES,
+        )
+        && finite_or_zero(result.net_profit) > 0.0
+        && finite_or_zero(result.total_return_pct) > 0.0
+        && finite_or_zero(result.max_drawdown_pct)
+            <= env_f64(
+                "PINE_GREEN_POCKET_MAX_DRAWDOWN_PCT",
+                GREEN_LAUNCH_POCKET_MAX_DRAWDOWN_PCT,
+            )
 }
 
 fn should_run_exact_for_launch_candidate(context: &super::context::ControlContext) -> bool {
@@ -698,6 +1003,20 @@ fn exact_trigger_source(depth: CertificationScanDepth) -> &'static str {
     }
 }
 
+fn pocket_trigger_source(depth: CertificationScanDepth) -> &'static str {
+    match depth {
+        CertificationScanDepth::Deep => "green_launch_deep_pocket",
+        CertificationScanDepth::MarketFit => "green_launch_pocket",
+    }
+}
+
+fn pocket_exact_trigger_source(depth: CertificationScanDepth) -> &'static str {
+    match depth {
+        CertificationScanDepth::Deep => "green_launch_deep_pocket_exact",
+        CertificationScanDepth::MarketFit => "green_launch_pocket_exact",
+    }
+}
+
 fn estimated_adaptive_progress_total(
     request: &GridOptimizeApiRequest,
     input_configs: usize,
@@ -767,6 +1086,23 @@ fn apply_green_launch_defaults(request: &mut GridOptimizeApiRequest) {
     request.top_k = env_usize("PINE_GREEN_LAUNCH_TOP_K", GREEN_LAUNCH_DEFAULT_TOP_K).clamp(1, 100);
 }
 
+fn apply_green_discovery_market_defaults(request: &mut GridOptimizeApiRequest) {
+    let symbols = env_list("PINE_GREEN_DISCOVERY_SYMBOLS").unwrap_or_else(|| {
+        GREEN_LAUNCH_DISCOVERY_DEFAULT_SYMBOLS
+            .iter()
+            .map(|value| (*value).to_string())
+            .collect()
+    });
+    let timeframes = env_list("PINE_GREEN_DISCOVERY_TIMEFRAMES").unwrap_or_else(|| {
+        GREEN_LAUNCH_DISCOVERY_DEFAULT_TIMEFRAMES
+            .iter()
+            .map(|value| (*value).to_string())
+            .collect()
+    });
+    request.symbols = select_existing_priority(&symbols, &request.symbols);
+    request.timeframes = select_existing_priority(&timeframes, &request.timeframes);
+}
+
 fn select_existing_priority(priority: &[String], available: &[String]) -> Vec<String> {
     let mut selected = priority
         .iter()
@@ -798,10 +1134,25 @@ fn env_usize(name: &str, default_value: usize) -> usize {
         .unwrap_or(default_value)
 }
 
+fn env_usize_allow_zero(name: &str, default_value: usize) -> usize {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(default_value)
+}
+
 fn env_i64(name: &str, default_value: i64) -> i64 {
     std::env::var(name)
         .ok()
         .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(default_value)
+}
+
+fn env_f64(name: &str, default_value: f64) -> f64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
         .unwrap_or(default_value)
 }
 
@@ -852,4 +1203,80 @@ async fn write_report(path: &PathBuf, report: &GreenLaunchScanReport) -> anyhow:
     let body = serde_json::to_string_pretty(report)?;
     tokio::fs::write(path, body).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn discovery_pockets_keep_best_unique_viable_markets() {
+        let results = vec![
+            result("BTCUSDT", "5m", 120.0, 12.0, 30),
+            result("BTCUSDT", "5m", 90.0, 10.0, 22),
+            result("ETHUSDT", "15m", -1.0, 1.0, 40),
+            result("SOLUSDT", "1h", 80.0, 50.0, 40),
+            result("BNBUSDT", "4h", 75.0, 8.0, 20),
+        ];
+
+        let pockets = select_discovery_pockets(&results, 3);
+
+        assert_eq!(pockets.len(), 2);
+        assert_eq!(pockets[0].result.symbol, "BTCUSDT");
+        assert_eq!(pockets[0].result.timeframe, "5m");
+        assert_eq!(pockets[1].result.symbol, "BNBUSDT");
+        assert_eq!(pockets[1].result.timeframe, "4h");
+    }
+
+    #[test]
+    fn discovery_market_defaults_prefer_curated_crypto_universe() {
+        let mut request = GridOptimizeApiRequest {
+            script_id: Some(Uuid::new_v4().to_string()),
+            code: "strategy('x')".to_string(),
+            symbols: vec![
+                "BTCUSDT".to_string(),
+                "ETHUSDT".to_string(),
+                "USDTIDR".to_string(),
+            ],
+            timeframes: vec!["5m".to_string(), "1h".to_string()],
+            range: None,
+            lookback: None,
+            param_overrides: std::collections::HashMap::new(),
+            top_k: 20,
+            sort_by: "total_return".to_string(),
+            execution_mode: "cpu_adaptive".to_string(),
+            adaptive_max_evals: None,
+            adaptive_scout_evals: None,
+            adaptive_seed: None,
+            adaptive_quality: crate::handlers::gpu::OptimizerAdaptiveQualityPolicy::Auto,
+            adaptive_profile: None,
+        };
+
+        apply_green_discovery_market_defaults(&mut request);
+
+        assert_eq!(request.symbols, vec!["BTCUSDT", "ETHUSDT"]);
+        assert_eq!(request.timeframes, vec!["5m", "1h"]);
+    }
+
+    fn result(
+        symbol: &str,
+        timeframe: &str,
+        net_profit: f64,
+        max_drawdown_pct: f64,
+        num_trades: usize,
+    ) -> GridResultApi {
+        GridResultApi {
+            symbol: symbol.to_string(),
+            timeframe: timeframe.to_string(),
+            inputs: json!({}),
+            net_profit,
+            total_return_pct: net_profit,
+            num_trades,
+            win_rate: 55.0,
+            max_drawdown_pct,
+            sharpe_ratio: 1.2,
+            profit_factor: 1.4,
+        }
+    }
 }
