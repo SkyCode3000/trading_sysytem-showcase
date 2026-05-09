@@ -35,6 +35,7 @@ const GREEN_LAUNCH_DEFAULT_LOOKBACK_DAYS: i64 = 180;
 pub struct GreenLaunchScanOptions {
     pub user_email: String,
     pub limit: Option<i64>,
+    pub offset: i64,
     pub dry_run: bool,
     pub skip_exact: bool,
     pub report_path: Option<PathBuf>,
@@ -47,6 +48,7 @@ impl GreenLaunchScanOptions {
     {
         let mut user_email = std::env::var("PINE_GREEN_SCAN_USER_EMAIL").unwrap_or_default();
         let mut limit = None;
+        let mut offset = 0_i64;
         let mut dry_run = false;
         let mut skip_exact = false;
         let mut report_path = None;
@@ -64,6 +66,12 @@ impl GreenLaunchScanOptions {
                         .ok_or_else(|| anyhow::anyhow!("--limit requires a value"))?;
                     limit = Some(value.parse::<i64>()?.max(1));
                 }
+                "--offset" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--offset requires a value"))?;
+                    offset = value.parse::<i64>()?.max(0);
+                }
                 "--dry-run" => dry_run = true,
                 "--skip-exact" => skip_exact = true,
                 "--report" => {
@@ -74,7 +82,7 @@ impl GreenLaunchScanOptions {
                 }
                 "--help" | "-h" => {
                     return Err(anyhow::anyhow!(
-                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--dry-run] [--skip-exact] [--report PATH]"
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--dry-run] [--skip-exact] [--report PATH]"
                     ));
                 }
                 other => return Err(anyhow::anyhow!("unknown argument: {other}")),
@@ -88,6 +96,7 @@ impl GreenLaunchScanOptions {
         Ok(Self {
             user_email,
             limit,
+            offset,
             dry_run,
             skip_exact,
             report_path,
@@ -102,6 +111,7 @@ pub struct GreenLaunchScanReport {
     pub started_at: DateTime<Utc>,
     pub finished_at: DateTime<Utc>,
     pub total_green: usize,
+    pub offset: i64,
     pub scanned: usize,
     pub dry_run: bool,
     pub launch_ready: usize,
@@ -168,13 +178,13 @@ pub async fn run_green_launch_scan(
 ) -> anyhow::Result<GreenLaunchScanReport> {
     let started_at = Utc::now();
     let user_id = resolve_user_id(state, &options.user_email).await?;
-    let strategies = load_green_strategies(state, options.limit).await?;
+    let strategies = load_green_strategies(state, options.limit, options.offset).await?;
     let total_green = strategies.len();
     let mut items = Vec::with_capacity(total_green);
 
     log_line(format!(
-        "green_launch_scan user={} total_green={} dry_run={} skip_exact={}",
-        options.user_email, total_green, options.dry_run, options.skip_exact
+        "green_launch_scan user={} total_green={} offset={} dry_run={} skip_exact={}",
+        options.user_email, total_green, options.offset, options.dry_run, options.skip_exact
     ));
 
     for (offset, strategy) in strategies.iter().enumerate() {
@@ -258,6 +268,7 @@ pub async fn run_green_launch_scan(
         started_at,
         finished_at,
         total_green,
+        offset: options.offset,
         scanned: items
             .iter()
             .filter(|item| matches!(item.status.as_str(), "scanned" | "launch_ready"))
@@ -524,10 +535,12 @@ async fn resolve_user_id(state: &AppState, email: &str) -> anyhow::Result<Uuid> 
 async fn load_green_strategies(
     state: &AppState,
     limit: Option<i64>,
+    offset: i64,
 ) -> anyhow::Result<Vec<GreenStrategyRow>> {
     let limit = limit
         .unwrap_or(GREEN_STRATEGY_LIMIT_DEFAULT)
         .clamp(1, 100_000);
+    let offset = offset.max(0);
     sqlx::query_as::<_, GreenStrategyRow>(
         r#"
         SELECT DISTINCT s.id, s.name
@@ -549,9 +562,11 @@ async fn load_green_strategies(
           AND tv.capture_status = 'usable'
         ORDER BY s.name ASC, s.id ASC
         LIMIT $1
+        OFFSET $2
         "#,
     )
     .bind(limit)
+    .bind(offset)
     .fetch_all(state.db().pool())
     .await
     .map_err(Into::into)
