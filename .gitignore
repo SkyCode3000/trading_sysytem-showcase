@@ -12,6 +12,7 @@
 # Rust
 # ===================
 **/target/
+**/target-*/
 /backend/target_recheck/
 **/*.rs.bk
 
