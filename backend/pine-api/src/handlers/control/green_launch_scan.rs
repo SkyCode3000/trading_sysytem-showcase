@@ -489,8 +489,10 @@ fn should_run_exact_for_launch_candidate(context: &super::context::ControlContex
     let Some(health) = context.latest_health.as_ref() else {
         return false;
     };
-    matches!(health.monitor_state.as_str(), "enabled" | "reduced")
-        || health.health_score >= super::certification_grid::MARKET_FIT_MIN_HEALTH_SCORE
+    matches!(
+        health.monitor_state.as_str(),
+        "enabled" | "reduced" | "watchlist"
+    ) || health.health_score >= super::certification_grid::MARKET_FIT_MIN_HEALTH_SCORE
 }
 
 async fn persist_optimizer_run(
