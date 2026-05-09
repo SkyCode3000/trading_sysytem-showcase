@@ -220,6 +220,7 @@ pub struct GreenLaunchScanItem {
     pub script_id: Uuid,
     pub name: String,
     pub status: String,
+    pub duration_ms: i64,
     pub decision_state: Option<String>,
     pub decision_action: Option<String>,
     pub decision_reason: Option<String>,
@@ -370,16 +371,18 @@ async fn run_green_launch_scan_inner(
 
     for (offset, strategy) in strategies.iter().enumerate() {
         let index = offset + 1;
+        let item_started_at = Instant::now();
         log_line(format!(
             "[{index}/{total_green}] {} ({})",
             strategy.name, strategy.id
         ));
-        let item = if options.dry_run {
+        let mut item = if options.dry_run {
             GreenLaunchScanItem {
                 index,
                 script_id: strategy.id,
                 name: strategy.name.clone(),
                 status: "dry_run".to_string(),
+                duration_ms: 0,
                 decision_state: None,
                 decision_action: None,
                 decision_reason: None,
@@ -410,6 +413,7 @@ async fn run_green_launch_scan_inner(
                     script_id: strategy.id,
                     name: strategy.name.clone(),
                     status: "failed".to_string(),
+                    duration_ms: 0,
                     decision_state: None,
                     decision_action: None,
                     decision_reason: None,
@@ -432,9 +436,11 @@ async fn run_green_launch_scan_inner(
                 },
             }
         };
+        item.duration_ms = duration_millis(item_started_at);
         log_line(format!(
-            "    -> status={} health={:?} decision={:?}/{:?} launch_ready={} exact_verified={}",
+            "    -> status={} duration_ms={} health={:?} decision={:?}/{:?} launch_ready={} exact_verified={}",
             item.status,
+            item.duration_ms,
             item.health_score,
             item.decision_state,
             item.decision_action,
@@ -637,6 +643,7 @@ async fn scan_one_green_strategy(
         } else {
             "scanned".to_string()
         },
+        duration_ms: 0,
         decision_state: Some(final_context.decision.state.clone()),
         decision_action: Some(final_context.decision.action.clone()),
         decision_reason: Some(final_context.decision.reason.clone()),
@@ -1103,6 +1110,10 @@ fn estimated_adaptive_progress_total(
     target_combinations
         .saturating_mul(market_slots)
         .min(i64::MAX as usize) as i64
+}
+
+fn duration_millis(started_at: Instant) -> i64 {
+    started_at.elapsed().as_millis().min(i64::MAX as u128) as i64
 }
 
 fn apply_green_launch_defaults(request: &mut GridOptimizeApiRequest) {
