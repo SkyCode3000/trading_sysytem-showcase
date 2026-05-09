@@ -8,7 +8,8 @@ use uuid::Uuid;
 
 use super::actions::radar::apply_opportunity_radar_defaults;
 use super::certification_grid::{
-    build_certification_scan_request, build_exact_verification_request, CertificationScanDepth,
+    build_certification_scan_request, build_exact_verification_request, scan_depth_label,
+    CertificationScanDepth,
 };
 use super::context::load_control_context;
 use super::passport::latest_exact_run_completed;
@@ -36,6 +37,8 @@ pub struct GreenLaunchScanOptions {
     pub user_email: String,
     pub limit: Option<i64>,
     pub offset: i64,
+    pub script_ids: Vec<Uuid>,
+    depth: CertificationScanDepth,
     pub dry_run: bool,
     pub skip_exact: bool,
     pub report_path: Option<PathBuf>,
@@ -49,6 +52,8 @@ impl GreenLaunchScanOptions {
         let mut user_email = std::env::var("PINE_GREEN_SCAN_USER_EMAIL").unwrap_or_default();
         let mut limit = None;
         let mut offset = 0_i64;
+        let mut script_ids = Vec::new();
+        let mut depth = CertificationScanDepth::MarketFit;
         let mut dry_run = false;
         let mut skip_exact = false;
         let mut report_path = None;
@@ -72,6 +77,29 @@ impl GreenLaunchScanOptions {
                         .ok_or_else(|| anyhow::anyhow!("--offset requires a value"))?;
                     offset = value.parse::<i64>()?.max(0);
                 }
+                "--script-id" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--script-id requires a UUID value"))?;
+                    script_ids.push(value.trim().parse::<Uuid>()?);
+                }
+                "--script-ids" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--script-ids requires UUID values"))?;
+                    for item in value.split(',') {
+                        let item = item.trim();
+                        if !item.is_empty() {
+                            script_ids.push(item.parse::<Uuid>()?);
+                        }
+                    }
+                }
+                "--depth" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--depth requires deep or market-fit"))?;
+                    depth = parse_depth(&value)?;
+                }
                 "--dry-run" => dry_run = true,
                 "--skip-exact" => skip_exact = true,
                 "--report" => {
@@ -82,7 +110,7 @@ impl GreenLaunchScanOptions {
                 }
                 "--help" | "-h" => {
                     return Err(anyhow::anyhow!(
-                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--dry-run] [--skip-exact] [--report PATH]"
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--dry-run] [--skip-exact] [--report PATH]"
                     ));
                 }
                 other => return Err(anyhow::anyhow!("unknown argument: {other}")),
@@ -97,11 +125,33 @@ impl GreenLaunchScanOptions {
             user_email,
             limit,
             offset,
+            script_ids: dedupe_uuids(script_ids),
+            depth,
             dry_run,
             skip_exact,
             report_path,
         })
     }
+}
+
+fn parse_depth(value: &str) -> anyhow::Result<CertificationScanDepth> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "deep" => Ok(CertificationScanDepth::Deep),
+        "market-fit" | "market_fit" | "marketfit" => Ok(CertificationScanDepth::MarketFit),
+        other => Err(anyhow::anyhow!(
+            "unsupported --depth value {other}; expected deep or market-fit"
+        )),
+    }
+}
+
+fn dedupe_uuids(values: Vec<Uuid>) -> Vec<Uuid> {
+    let mut output = Vec::with_capacity(values.len());
+    for value in values {
+        if !output.contains(&value) {
+            output.push(value);
+        }
+    }
+    output
 }
 
 #[derive(Debug, Serialize)]
@@ -112,6 +162,8 @@ pub struct GreenLaunchScanReport {
     pub finished_at: DateTime<Utc>,
     pub total_green: usize,
     pub offset: i64,
+    pub depth: String,
+    pub targeted_script_ids: Vec<Uuid>,
     pub scanned: usize,
     pub dry_run: bool,
     pub launch_ready: usize,
@@ -178,13 +230,25 @@ pub async fn run_green_launch_scan(
 ) -> anyhow::Result<GreenLaunchScanReport> {
     let started_at = Utc::now();
     let user_id = resolve_user_id(state, &options.user_email).await?;
-    let strategies = load_green_strategies(state, options.limit, options.offset).await?;
+    let strategies = load_green_strategies(
+        state,
+        options.limit,
+        options.offset,
+        options.script_ids.as_slice(),
+    )
+    .await?;
     let total_green = strategies.len();
     let mut items = Vec::with_capacity(total_green);
 
     log_line(format!(
-        "green_launch_scan user={} total_green={} offset={} dry_run={} skip_exact={}",
-        options.user_email, total_green, options.offset, options.dry_run, options.skip_exact
+        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} dry_run={} skip_exact={}",
+        options.user_email,
+        total_green,
+        options.offset,
+        scan_depth_label(options.depth),
+        options.script_ids.len(),
+        options.dry_run,
+        options.skip_exact
     ));
 
     for (offset, strategy) in strategies.iter().enumerate() {
@@ -269,6 +333,8 @@ pub async fn run_green_launch_scan(
         finished_at,
         total_green,
         offset: options.offset,
+        depth: scan_depth_label(options.depth).to_string(),
+        targeted_script_ids: options.script_ids.clone(),
         scanned: items
             .iter()
             .filter(|item| matches!(item.status.as_str(), "scanned" | "launch_ready"))
@@ -309,20 +375,18 @@ async fn scan_one_green_strategy(
     let context = load_control_context(state, user_id, &script_id)
         .await
         .map_err(http_error)?;
-    let plan = build_certification_scan_request(
-        state,
-        user_id,
-        &context,
-        CertificationScanDepth::MarketFit,
-    )
-    .await
-    .map_err(|error| anyhow::anyhow!(error))?;
+    let plan = build_certification_scan_request(state, user_id, &context, options.depth)
+        .await
+        .map_err(|error| anyhow::anyhow!(error))?;
     let mut request = plan.request;
-    apply_opportunity_radar_defaults(&mut request);
-    apply_green_launch_defaults(&mut request);
+    if options.depth == CertificationScanDepth::MarketFit {
+        apply_opportunity_radar_defaults(&mut request);
+        apply_green_launch_defaults(&mut request);
+    }
 
     log_line(format!(
-        "    market-fit {} symbols / {} timeframes / {} params / {} configs / {}",
+        "    {} {} symbols / {} timeframes / {} params / {} configs / {}",
+        scan_depth_label(options.depth),
         request.symbols.len(),
         request.timeframes.len(),
         plan.param_count,
@@ -332,8 +396,12 @@ async fn scan_one_green_strategy(
     let market_run = persist_optimizer_run(
         state,
         user_id,
-        Some(&format!("Green launch market-fit: {}", strategy.name)),
-        "green_launch_scan",
+        Some(&format!(
+            "Green launch {}: {}",
+            scan_depth_label(options.depth),
+            strategy.name
+        )),
+        scan_trigger_source(options.depth),
         &request,
         Some(estimated_adaptive_progress_total(
             &request,
@@ -354,8 +422,12 @@ async fn scan_one_green_strategy(
         let exact_run = persist_optimizer_run(
             state,
             user_id,
-            Some(&format!("Green launch exact verify: {}", strategy.name)),
-            "green_launch_scan_exact",
+            Some(&format!(
+                "Green launch {} exact verify: {}",
+                scan_depth_label(options.depth),
+                strategy.name
+            )),
+            exact_trigger_source(options.depth),
             &exact_request,
             Some(1),
             Some((index, total)),
@@ -536,7 +608,11 @@ async fn load_green_strategies(
     state: &AppState,
     limit: Option<i64>,
     offset: i64,
+    script_ids: &[Uuid],
 ) -> anyhow::Result<Vec<GreenStrategyRow>> {
+    if !script_ids.is_empty() {
+        return load_target_green_strategies(state, script_ids).await;
+    }
     let limit = limit
         .unwrap_or(GREEN_STRATEGY_LIMIT_DEFAULT)
         .clamp(1, 100_000);
@@ -570,6 +646,53 @@ async fn load_green_strategies(
     .fetch_all(state.db().pool())
     .await
     .map_err(Into::into)
+}
+
+async fn load_target_green_strategies(
+    state: &AppState,
+    script_ids: &[Uuid],
+) -> anyhow::Result<Vec<GreenStrategyRow>> {
+    sqlx::query_as::<_, GreenStrategyRow>(
+        r#"
+        SELECT DISTINCT s.id, s.name
+        FROM scripts s
+        JOIN script_engine_status es
+          ON es.script_id = s.id
+         AND es.last_version = s.current_version
+        JOIN tradingview_golden_captures tv
+          ON tv.script_id = s.id
+         AND tv.script_version = s.current_version
+        WHERE s.id = ANY($1::uuid[])
+          AND s.kind = 'strategy'
+          AND s.deleted_at IS NULL
+          AND es.last_status = 'completed'
+          AND es.tv_parity_status = 'matched'
+          AND es.xlsx_parity_status = 'matched'
+          AND es.table_parity_status = 'matched'
+          AND es.cpu_gpu_exact_parity_status = 'matched'
+          AND es.cpu_gpu_fast_parity_status = 'matched'
+          AND tv.capture_status = 'usable'
+        ORDER BY array_position($1::uuid[], s.id), s.name ASC, s.id ASC
+        "#,
+    )
+    .bind(script_ids)
+    .fetch_all(state.db().pool())
+    .await
+    .map_err(Into::into)
+}
+
+fn scan_trigger_source(depth: CertificationScanDepth) -> &'static str {
+    match depth {
+        CertificationScanDepth::Deep => "green_launch_deep",
+        CertificationScanDepth::MarketFit => "green_launch_scan",
+    }
+}
+
+fn exact_trigger_source(depth: CertificationScanDepth) -> &'static str {
+    match depth {
+        CertificationScanDepth::Deep => "green_launch_deep_exact",
+        CertificationScanDepth::MarketFit => "green_launch_scan_exact",
+    }
 }
 
 fn estimated_adaptive_progress_total(
