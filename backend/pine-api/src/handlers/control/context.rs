@@ -1,5 +1,5 @@
 use axum::{http::StatusCode, Json};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use pine_ir::{ErrorCode, ErrorMetadata};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -9,7 +9,7 @@ use super::decision::{
 };
 use super::passport::{build_strategy_passport, latest_exact_run_completed};
 use super::types::*;
-use crate::compile_jobs::ScriptCompileStatus;
+use crate::compile_jobs::{ScriptCompileArtifact, ScriptCompileStatus};
 use crate::error::ApiError;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 use crate::handlers::gpu::{GridOptimizeApiRequest, GridResultApi};
@@ -63,6 +63,9 @@ pub(super) async fn load_control_context(
         .get(script_uuid)
         .await
         .unwrap_or_else(|| script_compile_status_or_default(&script));
+    let compile_status = persisted_completed_compile_status(state, &script, compile_status)
+        .await
+        .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
     let optimizer_repo = OptimizerRepository::new(state.db().pool().clone());
     let latest_run = optimizer_repo
@@ -151,6 +154,93 @@ pub(super) async fn load_control_context(
         actions,
         decision,
     })
+}
+
+async fn persisted_completed_compile_status(
+    state: &AppState,
+    script: &ScriptWithCode,
+    fallback: ScriptCompileStatus,
+) -> Result<ScriptCompileStatus, sqlx::Error> {
+    if fallback.status == "completed" {
+        return Ok(fallback);
+    }
+    let record = sqlx::query_as::<_, PersistedCompileStatusRow>(
+        r#"
+        SELECT
+            last_job_id,
+            last_ir_id,
+            last_ir_hash,
+            last_started_at,
+            last_finished_at,
+            last_status_updated_at,
+            last_message,
+            cpu_gpu_exact_parity_status,
+            cpu_gpu_fast_parity_status
+        FROM script_engine_status
+        WHERE script_id = $1
+          AND last_version = $2
+          AND last_status = 'completed'
+        LIMIT 1
+        "#,
+    )
+    .bind(script.script.id)
+    .bind(script.version)
+    .fetch_optional(state.db().pool())
+    .await?;
+
+    let Some(record) = record else {
+        return Ok(fallback);
+    };
+    let updated_at = record
+        .last_status_updated_at
+        .unwrap_or_else(Utc::now)
+        .timestamp_millis();
+    let cuda_ready = record.cpu_gpu_exact_parity_status.as_deref() == Some("matched");
+    let cuda_fast_ready = record.cpu_gpu_fast_parity_status.as_deref() == Some("matched");
+    Ok(ScriptCompileStatus {
+        job_id: record.last_job_id.unwrap_or_default(),
+        script_id: script.script.id.to_string(),
+        script_name: script.script.name.clone(),
+        version: script.version,
+        status: "completed".to_string(),
+        stage: "persisted_engine_status".to_string(),
+        progress: Some(1.0),
+        message: record
+            .last_message
+            .or_else(|| Some("Compile completed in persisted engine status.".to_string())),
+        ir_id: record.last_ir_id,
+        ir_hash: record.last_ir_hash,
+        cuda_ready,
+        cuda_fast_ready,
+        cuda_supported: Some(cuda_ready || cuda_fast_ready),
+        cuda_reason: (!cuda_ready).then(|| "CUDA exact parity is not matched yet.".to_string()),
+        cuda_fast_reason: (!cuda_fast_ready)
+            .then(|| "CUDA fast parity is not matched yet.".to_string()),
+        artifacts: Vec::<ScriptCompileArtifact>::new(),
+        created_at: record
+            .last_started_at
+            .map(|value| value.timestamp_millis())
+            .unwrap_or(updated_at),
+        updated_at,
+        started_at: record.last_started_at.map(|value| value.timestamp_millis()),
+        finished_at: record
+            .last_finished_at
+            .map(|value| value.timestamp_millis()),
+        error: None,
+    })
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct PersistedCompileStatusRow {
+    last_job_id: Option<String>,
+    last_ir_id: Option<String>,
+    last_ir_hash: Option<String>,
+    last_started_at: Option<DateTime<Utc>>,
+    last_finished_at: Option<DateTime<Utc>>,
+    last_status_updated_at: Option<DateTime<Utc>>,
+    last_message: Option<String>,
+    cpu_gpu_exact_parity_status: Option<String>,
+    cpu_gpu_fast_parity_status: Option<String>,
 }
 
 pub(super) fn snapshot_from_context(context: ControlContext) -> StrategyControlSnapshot {

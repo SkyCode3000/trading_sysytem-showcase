@@ -33,6 +33,7 @@ impl DataProvider {
                 quandl_cache: RwLock::new(HashMap::new()),
                 currency_cache: RwLock::new(HashMap::new()),
                 seed_cache: RwLock::new(HashMap::new()),
+                invalid_binance_symbols: RwLock::new(HashSet::new()),
                 cache_store,
                 cache_config,
                 max_retries: config.max_retries.max(1),

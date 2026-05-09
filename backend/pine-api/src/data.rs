@@ -91,6 +91,8 @@ struct DataProviderInner {
     currency_cache: RwLock<HashMap<String, Vec<TimeSeriesData>>>,
     /// Cache for seed bars
     seed_cache: RwLock<HashMap<String, Vec<Bar>>>,
+    /// Negative cache for symbols Binance has explicitly rejected.
+    invalid_binance_symbols: RwLock<HashSet<String>>,
     /// Cache store (redis + local)
     cache_store: Arc<CacheStore>,
     /// Cache settings

@@ -1,0 +1,714 @@
+use axum::Json;
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+use std::path::PathBuf;
+use tokio::sync::mpsc;
+use tokio::time::{Duration, Instant};
+use uuid::Uuid;
+
+use super::actions::radar::apply_opportunity_radar_defaults;
+use super::certification_grid::{
+    build_certification_scan_request, build_exact_verification_request, CertificationScanDepth,
+};
+use super::context::load_control_context;
+use super::passport::latest_exact_run_completed;
+use crate::handlers::common::ErrorResponse;
+use crate::handlers::gpu::{
+    run_grid_optimize_with_hooks, GridOptimizeApiRequest, GridOptimizeApiResponse,
+    GridOptimizeHooks, GridResultApi, ProgressUpdate,
+};
+use crate::optimizer_health::record_optimizer_health_snapshot;
+use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
+use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::state::AppState;
+
+const GREEN_STRATEGY_LIMIT_DEFAULT: i64 = 10_000;
+const PROGRESS_PERSIST_INTERVAL: Duration = Duration::from_millis(750);
+const GREEN_LAUNCH_DEFAULT_SYMBOLS: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"];
+const GREEN_LAUNCH_DEFAULT_TIMEFRAMES: &[&str] = &["5m", "15m", "30m", "1h", "4h", "1d"];
+const GREEN_LAUNCH_DEFAULT_MAX_EVALS: usize = 240;
+const GREEN_LAUNCH_DEFAULT_SCOUT_EVALS: usize = 80;
+const GREEN_LAUNCH_DEFAULT_TOP_K: usize = 20;
+const GREEN_LAUNCH_DEFAULT_LOOKBACK_DAYS: i64 = 180;
+
+#[derive(Debug, Clone)]
+pub struct GreenLaunchScanOptions {
+    pub user_email: String,
+    pub limit: Option<i64>,
+    pub dry_run: bool,
+    pub skip_exact: bool,
+    pub report_path: Option<PathBuf>,
+}
+
+impl GreenLaunchScanOptions {
+    pub fn from_args<I>(args: I) -> anyhow::Result<Self>
+    where
+        I: IntoIterator<Item = String>,
+    {
+        let mut user_email = std::env::var("PINE_GREEN_SCAN_USER_EMAIL").unwrap_or_default();
+        let mut limit = None;
+        let mut dry_run = false;
+        let mut skip_exact = false;
+        let mut report_path = None;
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--user-email" => {
+                    user_email = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--user-email requires a value"))?;
+                }
+                "--limit" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--limit requires a value"))?;
+                    limit = Some(value.parse::<i64>()?.max(1));
+                }
+                "--dry-run" => dry_run = true,
+                "--skip-exact" => skip_exact = true,
+                "--report" => {
+                    report_path =
+                        Some(PathBuf::from(args.next().ok_or_else(|| {
+                            anyhow::anyhow!("--report requires a path value")
+                        })?));
+                }
+                "--help" | "-h" => {
+                    return Err(anyhow::anyhow!(
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--dry-run] [--skip-exact] [--report PATH]"
+                    ));
+                }
+                other => return Err(anyhow::anyhow!("unknown argument: {other}")),
+            }
+        }
+        if user_email.trim().is_empty() {
+            return Err(anyhow::anyhow!(
+                "missing --user-email EMAIL or PINE_GREEN_SCAN_USER_EMAIL"
+            ));
+        }
+        Ok(Self {
+            user_email,
+            limit,
+            dry_run,
+            skip_exact,
+            report_path,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct GreenLaunchScanReport {
+    pub user_email: String,
+    pub user_id: Uuid,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: DateTime<Utc>,
+    pub total_green: usize,
+    pub scanned: usize,
+    pub dry_run: bool,
+    pub launch_ready: usize,
+    pub exact_verified: usize,
+    pub failed: usize,
+    pub skipped: usize,
+    pub items: Vec<GreenLaunchScanItem>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GreenLaunchScanItem {
+    pub index: usize,
+    pub script_id: Uuid,
+    pub name: String,
+    pub status: String,
+    pub decision_state: Option<String>,
+    pub decision_action: Option<String>,
+    pub decision_reason: Option<String>,
+    pub launch_ready: bool,
+    pub exact_verified: bool,
+    pub health_score: Option<f64>,
+    pub monitor_state: Option<String>,
+    pub raw_health_state: Option<String>,
+    pub market_run_id: Option<Uuid>,
+    pub exact_run_id: Option<Uuid>,
+    pub grid_source: Option<String>,
+    pub grid_summary: Option<String>,
+    pub input_configs: Option<usize>,
+    pub param_count: Option<usize>,
+    pub symbols: Vec<String>,
+    pub timeframes: Vec<String>,
+    pub best: Option<GreenLaunchBestResult>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GreenLaunchBestResult {
+    pub symbol: String,
+    pub timeframe: String,
+    pub total_return_pct: f64,
+    pub net_profit: f64,
+    pub num_trades: usize,
+    pub win_rate: f64,
+    pub max_drawdown_pct: f64,
+    pub sharpe_ratio: f64,
+    pub profit_factor: f64,
+    pub inputs: serde_json::Value,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct GreenStrategyRow {
+    id: Uuid,
+    name: String,
+}
+
+struct PersistedRun {
+    run_id: Uuid,
+    response: GridOptimizeApiResponse,
+}
+
+pub async fn run_green_launch_scan(
+    state: &AppState,
+    options: GreenLaunchScanOptions,
+) -> anyhow::Result<GreenLaunchScanReport> {
+    let started_at = Utc::now();
+    let user_id = resolve_user_id(state, &options.user_email).await?;
+    let strategies = load_green_strategies(state, options.limit).await?;
+    let total_green = strategies.len();
+    let mut items = Vec::with_capacity(total_green);
+
+    log_line(format!(
+        "green_launch_scan user={} total_green={} dry_run={} skip_exact={}",
+        options.user_email, total_green, options.dry_run, options.skip_exact
+    ));
+
+    for (offset, strategy) in strategies.iter().enumerate() {
+        let index = offset + 1;
+        log_line(format!(
+            "[{index}/{total_green}] {} ({})",
+            strategy.name, strategy.id
+        ));
+        let item = if options.dry_run {
+            GreenLaunchScanItem {
+                index,
+                script_id: strategy.id,
+                name: strategy.name.clone(),
+                status: "dry_run".to_string(),
+                decision_state: None,
+                decision_action: None,
+                decision_reason: None,
+                launch_ready: false,
+                exact_verified: false,
+                health_score: None,
+                monitor_state: None,
+                raw_health_state: None,
+                market_run_id: None,
+                exact_run_id: None,
+                grid_source: None,
+                grid_summary: None,
+                input_configs: None,
+                param_count: None,
+                symbols: Vec::new(),
+                timeframes: Vec::new(),
+                best: None,
+                error: None,
+            }
+        } else {
+            match scan_one_green_strategy(state, user_id, index, total_green, strategy, &options)
+                .await
+            {
+                Ok(item) => item,
+                Err(error) => GreenLaunchScanItem {
+                    index,
+                    script_id: strategy.id,
+                    name: strategy.name.clone(),
+                    status: "failed".to_string(),
+                    decision_state: None,
+                    decision_action: None,
+                    decision_reason: None,
+                    launch_ready: false,
+                    exact_verified: false,
+                    health_score: None,
+                    monitor_state: None,
+                    raw_health_state: None,
+                    market_run_id: None,
+                    exact_run_id: None,
+                    grid_source: None,
+                    grid_summary: None,
+                    input_configs: None,
+                    param_count: None,
+                    symbols: Vec::new(),
+                    timeframes: Vec::new(),
+                    best: None,
+                    error: Some(error.to_string()),
+                },
+            }
+        };
+        log_line(format!(
+            "    -> status={} health={:?} decision={:?}/{:?} launch_ready={} exact_verified={}",
+            item.status,
+            item.health_score,
+            item.decision_state,
+            item.decision_action,
+            item.launch_ready,
+            item.exact_verified
+        ));
+        items.push(item);
+    }
+
+    let finished_at = Utc::now();
+    let report = GreenLaunchScanReport {
+        user_email: options.user_email.clone(),
+        user_id,
+        started_at,
+        finished_at,
+        total_green,
+        scanned: items
+            .iter()
+            .filter(|item| matches!(item.status.as_str(), "scanned" | "launch_ready"))
+            .count(),
+        dry_run: options.dry_run,
+        launch_ready: items.iter().filter(|item| item.launch_ready).count(),
+        exact_verified: items.iter().filter(|item| item.exact_verified).count(),
+        failed: items.iter().filter(|item| item.status == "failed").count(),
+        skipped: items
+            .iter()
+            .filter(|item| item.status == "skipped" || item.status == "dry_run")
+            .count(),
+        items,
+    };
+
+    let report_path = options
+        .report_path
+        .clone()
+        .unwrap_or_else(|| default_report_path(started_at));
+    write_report(&report_path, &report).await?;
+    log_line(format!(
+        "green_launch_scan report={}",
+        report_path.display()
+    ));
+
+    Ok(report)
+}
+
+async fn scan_one_green_strategy(
+    state: &AppState,
+    user_id: Uuid,
+    index: usize,
+    total: usize,
+    strategy: &GreenStrategyRow,
+    options: &GreenLaunchScanOptions,
+) -> anyhow::Result<GreenLaunchScanItem> {
+    let script_id = strategy.id.to_string();
+    let context = load_control_context(state, user_id, &script_id)
+        .await
+        .map_err(http_error)?;
+    let plan = build_certification_scan_request(
+        state,
+        user_id,
+        &context,
+        CertificationScanDepth::MarketFit,
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!(error))?;
+    let mut request = plan.request;
+    apply_opportunity_radar_defaults(&mut request);
+    apply_green_launch_defaults(&mut request);
+
+    log_line(format!(
+        "    market-fit {} symbols / {} timeframes / {} params / {} configs / {}",
+        request.symbols.len(),
+        request.timeframes.len(),
+        plan.param_count,
+        plan.input_configs,
+        plan.grid_source
+    ));
+    let market_run = persist_optimizer_run(
+        state,
+        user_id,
+        Some(&format!("Green launch market-fit: {}", strategy.name)),
+        "green_launch_scan",
+        &request,
+        Some(estimated_adaptive_progress_total(
+            &request,
+            plan.input_configs,
+        )),
+        Some((index, total)),
+    )
+    .await?;
+
+    let context = load_control_context(state, user_id, &script_id)
+        .await
+        .map_err(http_error)?;
+    let mut exact_run_id = None;
+    if !options.skip_exact && should_run_exact_for_launch_candidate(&context) {
+        let exact_request =
+            build_exact_verification_request(&context).map_err(|error| anyhow::anyhow!(error))?;
+        log_line("    exact-verify best candidate".to_string());
+        let exact_run = persist_optimizer_run(
+            state,
+            user_id,
+            Some(&format!("Green launch exact verify: {}", strategy.name)),
+            "green_launch_scan_exact",
+            &exact_request,
+            Some(1),
+            Some((index, total)),
+        )
+        .await?;
+        exact_run_id = Some(exact_run.run_id);
+    }
+
+    let final_context = load_control_context(state, user_id, &script_id)
+        .await
+        .map_err(http_error)?;
+    let exact_verified = latest_exact_run_completed(final_context.latest_run.as_ref());
+    let launch_ready = matches!(
+        final_context.decision.action.as_str(),
+        "create_bot" | "start_bot"
+    );
+    let health = final_context.latest_health.as_ref();
+    let best = health.and_then(|snapshot| {
+        snapshot
+            .best_result
+            .as_ref()
+            .and_then(|value| serde_json::from_value::<GridResultApi>(value.clone()).ok())
+            .map(best_result_summary)
+    });
+    Ok(GreenLaunchScanItem {
+        index,
+        script_id: strategy.id,
+        name: strategy.name.clone(),
+        status: if launch_ready {
+            "launch_ready".to_string()
+        } else {
+            "scanned".to_string()
+        },
+        decision_state: Some(final_context.decision.state.clone()),
+        decision_action: Some(final_context.decision.action.clone()),
+        decision_reason: Some(final_context.decision.reason.clone()),
+        launch_ready,
+        exact_verified,
+        health_score: health.map(|value| finite_or_zero(value.health_score)),
+        monitor_state: health.map(|value| value.monitor_state.clone()),
+        raw_health_state: health.map(|value| value.raw_health_state.clone()),
+        market_run_id: Some(market_run.run_id),
+        exact_run_id,
+        grid_source: Some(plan.grid_source),
+        grid_summary: Some(plan.grid_summary),
+        input_configs: Some(plan.input_configs),
+        param_count: Some(plan.param_count),
+        symbols: request.symbols,
+        timeframes: request.timeframes,
+        best,
+        error: None,
+    })
+}
+
+fn should_run_exact_for_launch_candidate(context: &super::context::ControlContext) -> bool {
+    if context.decision.action != "verify_exact" {
+        return false;
+    }
+    let Some(health) = context.latest_health.as_ref() else {
+        return false;
+    };
+    matches!(health.monitor_state.as_str(), "enabled" | "reduced")
+        || health.health_score >= super::certification_grid::MARKET_FIT_MIN_HEALTH_SCORE
+}
+
+async fn persist_optimizer_run(
+    state: &AppState,
+    user_id: Uuid,
+    name: Option<&str>,
+    trigger_source: &str,
+    request: &GridOptimizeApiRequest,
+    estimated_total: Option<i64>,
+    progress_label: Option<(usize, usize)>,
+) -> anyhow::Result<PersistedRun> {
+    let request_json = serde_json::to_value(request)?;
+    let repo = OptimizerRepository::new(state.db().pool().clone());
+    let run = repo
+        .create_run(
+            user_id,
+            name,
+            trigger_source,
+            None,
+            &request_json,
+            estimated_total,
+        )
+        .await?;
+    repo.update_status(run.id, "running", Some(Utc::now()), None, None)
+        .await?;
+
+    let (progress_tx, mut progress_rx) = mpsc::channel::<ProgressUpdate>(64);
+    let repo_for_progress = OptimizerRepository::new(state.db().pool().clone());
+    let run_id = run.id;
+    let progress_task = tokio::spawn(async move {
+        let mut last_persist_at = Instant::now() - PROGRESS_PERSIST_INTERVAL;
+        while let Some(update) = progress_rx.recv().await {
+            let is_terminal = update.total > 0 && update.processed >= update.total;
+            if is_terminal || last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL {
+                let _ = repo_for_progress
+                    .update_progress(run_id, update.processed as i64, Some(update.total as i64))
+                    .await;
+                if let Some((index, total)) = progress_label {
+                    let pct = if update.total > 0 {
+                        (update.processed as f64 / update.total as f64 * 100.0).clamp(0.0, 100.0)
+                    } else {
+                        0.0
+                    };
+                    let stage = update.stage.as_deref().unwrap_or("running");
+                    let message = update.message.as_deref().unwrap_or("");
+                    log_line(format!(
+                        "      [{index}/{total}] {stage} {:.0}% ({}/{}) {}",
+                        pct, update.processed, update.total, message
+                    ));
+                }
+                last_persist_at = Instant::now();
+            }
+        }
+    });
+
+    let hooks = GridOptimizeHooks {
+        progress_tx: Some(progress_tx),
+        cancel_flag: None,
+        resume: None,
+    };
+    let result = run_grid_optimize_with_hooks(state, request, Some(hooks)).await;
+    let _ = progress_task.await;
+
+    match result {
+        Ok(response) => {
+            let processed_configs = response.evaluated_configs.unwrap_or(response.total_configs);
+            let progress_total_configs = if response.search_exhaustive == Some(false) {
+                processed_configs.max(1)
+            } else {
+                response.total_configs
+            };
+            let result_json = serde_json::to_value(&response)?;
+            repo.complete_run(
+                run.id,
+                &result_json,
+                processed_configs as i64,
+                progress_total_configs as i64,
+                response.execution_time_ms as i64,
+            )
+            .await?;
+            let health_repo = OptimizerHealthRepository::new(state.db().pool().clone());
+            let _ = record_optimizer_health_snapshot(
+                &health_repo,
+                user_id,
+                run.id,
+                None,
+                name,
+                request,
+                &response,
+            )
+            .await?;
+            Ok(PersistedRun {
+                run_id: run.id,
+                response,
+            })
+        }
+        Err(error) => {
+            let message = http_error(error).to_string();
+            repo.update_status(run.id, "failed", None, Some(Utc::now()), Some(&message))
+                .await?;
+            Err(anyhow::anyhow!(message))
+        }
+    }
+}
+
+async fn resolve_user_id(state: &AppState, email: &str) -> anyhow::Result<Uuid> {
+    sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1")
+        .bind(email.trim())
+        .fetch_optional(state.db().pool())
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("user not found for email {}", email.trim()))
+}
+
+async fn load_green_strategies(
+    state: &AppState,
+    limit: Option<i64>,
+) -> anyhow::Result<Vec<GreenStrategyRow>> {
+    let limit = limit
+        .unwrap_or(GREEN_STRATEGY_LIMIT_DEFAULT)
+        .clamp(1, 100_000);
+    sqlx::query_as::<_, GreenStrategyRow>(
+        r#"
+        SELECT DISTINCT s.id, s.name
+        FROM scripts s
+        JOIN script_engine_status es
+          ON es.script_id = s.id
+         AND es.last_version = s.current_version
+        JOIN tradingview_golden_captures tv
+          ON tv.script_id = s.id
+         AND tv.script_version = s.current_version
+        WHERE s.kind = 'strategy'
+          AND s.deleted_at IS NULL
+          AND es.last_status = 'completed'
+          AND es.tv_parity_status = 'matched'
+          AND es.xlsx_parity_status = 'matched'
+          AND es.table_parity_status = 'matched'
+          AND es.cpu_gpu_exact_parity_status = 'matched'
+          AND es.cpu_gpu_fast_parity_status = 'matched'
+          AND tv.capture_status = 'usable'
+        ORDER BY s.name ASC, s.id ASC
+        LIMIT $1
+        "#,
+    )
+    .bind(limit)
+    .fetch_all(state.db().pool())
+    .await
+    .map_err(Into::into)
+}
+
+fn estimated_adaptive_progress_total(
+    request: &GridOptimizeApiRequest,
+    input_configs: usize,
+) -> i64 {
+    let market_slots = request
+        .symbols
+        .len()
+        .saturating_mul(request.timeframes.len());
+    if market_slots == 0 || input_configs == 0 {
+        return 0;
+    }
+    let full_total = input_configs.saturating_mul(market_slots);
+    let max_evals = request
+        .adaptive_max_evals
+        .filter(|value| *value > 0)
+        .unwrap_or(full_total)
+        .min(full_total)
+        .max(1);
+    let target_combinations = max_evals.div_ceil(market_slots).min(input_configs).max(1);
+    target_combinations
+        .saturating_mul(market_slots)
+        .min(i64::MAX as usize) as i64
+}
+
+fn apply_green_launch_defaults(request: &mut GridOptimizeApiRequest) {
+    let symbols = env_list("PINE_GREEN_LAUNCH_SYMBOLS").unwrap_or_else(|| {
+        GREEN_LAUNCH_DEFAULT_SYMBOLS
+            .iter()
+            .map(|value| (*value).to_string())
+            .collect()
+    });
+    let timeframes = env_list("PINE_GREEN_LAUNCH_TIMEFRAMES").unwrap_or_else(|| {
+        GREEN_LAUNCH_DEFAULT_TIMEFRAMES
+            .iter()
+            .map(|value| (*value).to_string())
+            .collect()
+    });
+    request.symbols = select_existing_priority(&symbols, &request.symbols);
+    request.timeframes = select_existing_priority(&timeframes, &request.timeframes);
+    request.lookback = Some(crate::handlers::gpu::RelativeTimeRange {
+        amount: env_i64(
+            "PINE_GREEN_LAUNCH_LOOKBACK_DAYS",
+            GREEN_LAUNCH_DEFAULT_LOOKBACK_DAYS,
+        )
+        .clamp(30, 540),
+        unit: crate::handlers::gpu::RelativeTimeRangeUnit::Day,
+    });
+    request.adaptive_max_evals = Some(
+        env_usize(
+            "PINE_GREEN_LAUNCH_MAX_EVALS",
+            GREEN_LAUNCH_DEFAULT_MAX_EVALS,
+        )
+        .clamp(24, 50_000),
+    );
+    request.adaptive_scout_evals = Some(
+        env_usize(
+            "PINE_GREEN_LAUNCH_SCOUT_EVALS",
+            GREEN_LAUNCH_DEFAULT_SCOUT_EVALS,
+        )
+        .clamp(
+            8,
+            request
+                .adaptive_max_evals
+                .unwrap_or(GREEN_LAUNCH_DEFAULT_MAX_EVALS),
+        ),
+    );
+    request.top_k = env_usize("PINE_GREEN_LAUNCH_TOP_K", GREEN_LAUNCH_DEFAULT_TOP_K).clamp(1, 100);
+}
+
+fn select_existing_priority(priority: &[String], available: &[String]) -> Vec<String> {
+    let mut selected = priority
+        .iter()
+        .filter(|value| available.iter().any(|item| item == *value))
+        .cloned()
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        selected = priority.to_vec();
+    }
+    selected
+}
+
+fn env_list(name: &str) -> Option<Vec<String>> {
+    let values = std::env::var(name).ok()?;
+    let parsed = values
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    (!parsed.is_empty()).then_some(parsed)
+}
+
+fn env_usize(name: &str, default_value: usize) -> usize {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(default_value)
+}
+
+fn env_i64(name: &str, default_value: i64) -> i64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(default_value)
+}
+
+fn best_result_summary(result: GridResultApi) -> GreenLaunchBestResult {
+    GreenLaunchBestResult {
+        symbol: result.symbol,
+        timeframe: result.timeframe,
+        total_return_pct: finite_or_zero(result.total_return_pct),
+        net_profit: finite_or_zero(result.net_profit),
+        num_trades: result.num_trades,
+        win_rate: finite_or_zero(result.win_rate),
+        max_drawdown_pct: finite_or_zero(result.max_drawdown_pct),
+        sharpe_ratio: finite_or_zero(result.sharpe_ratio),
+        profit_factor: finite_or_zero(result.profit_factor),
+        inputs: result.inputs,
+    }
+}
+
+fn finite_or_zero(value: f64) -> f64 {
+    if value.is_finite() {
+        value
+    } else {
+        0.0
+    }
+}
+
+fn http_error(
+    (status, Json(error)): (axum::http::StatusCode, Json<ErrorResponse>),
+) -> anyhow::Error {
+    anyhow::anyhow!("{}: {}", status, error.message)
+}
+
+fn log_line(message: String) {
+    use std::io::Write;
+
+    let _ = writeln!(std::io::stdout(), "{message}");
+}
+
+fn default_report_path(started_at: DateTime<Utc>) -> PathBuf {
+    let stamp = started_at.format("%Y%m%d_%H%M%S");
+    PathBuf::from(format!(".tmp/green-launch-scan-{stamp}.json"))
+}
+
+async fn write_report(path: &PathBuf, report: &GreenLaunchScanReport) -> anyhow::Result<()> {
+    if let Some(parent) = path.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    let body = serde_json::to_string_pretty(report)?;
+    tokio::fs::write(path, body).await?;
+    Ok(())
+}

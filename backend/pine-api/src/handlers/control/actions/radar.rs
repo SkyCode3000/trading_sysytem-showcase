@@ -213,7 +213,9 @@ pub(super) async fn execute_enable_radar(
     execution
 }
 
-fn apply_opportunity_radar_defaults(request: &mut GridOptimizeApiRequest) {
+pub(in crate::handlers::control) fn apply_opportunity_radar_defaults(
+    request: &mut GridOptimizeApiRequest,
+) {
     let lookback_days = env_i64(
         "PINE_OPPORTUNITY_RADAR_LOOKBACK_DAYS",
         DEFAULT_RADAR_LOOKBACK_DAYS,

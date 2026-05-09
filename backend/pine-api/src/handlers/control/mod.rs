@@ -5,6 +5,7 @@ mod certification_grid;
 mod certification_grid_ai;
 mod context;
 mod decision;
+mod green_launch_scan;
 mod passport;
 mod passport_artifacts;
 mod passport_evidence;
@@ -18,6 +19,7 @@ pub use autopilot::{
     autopilot_dry_run_status, process_autopilot_dry_run_once,
 };
 pub use certification::{start_strategy_certification, strategy_certification_status};
+pub use green_launch_scan::{run_green_launch_scan, GreenLaunchScanOptions, GreenLaunchScanReport};
 pub use passport_artifacts::{list_strategy_passport_artifacts, strategy_passport_artifact_detail};
 pub use response::{strategy_control_status, strategy_control_status_batch};
 pub use scout::strategy_scout;

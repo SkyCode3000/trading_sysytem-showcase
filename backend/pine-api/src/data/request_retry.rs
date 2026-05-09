@@ -43,6 +43,14 @@ impl DataProvider {
                     return Ok(response);
                 }
                 Err(err) => {
+                    if non_fallback_binance_error(&err) {
+                        tracing::warn!(
+                            url = %url,
+                            error = %err,
+                            "Binance request failed with a non-fallback error"
+                        );
+                        return Err(err);
+                    }
                     tracing::warn!(
                         url = %url,
                         fallback_index = attempt_index,
@@ -106,5 +114,40 @@ impl DataProvider {
         Err(DataError::FetchError(
             last_error.unwrap_or_else(|| "Request failed".to_string()),
         ))
+    }
+}
+
+fn non_fallback_binance_error(error: &DataError) -> bool {
+    matches!(
+        error,
+        DataError::ApiError {
+            status: 400 | 404,
+            ..
+        }
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn binance_400_errors_do_not_try_all_fallback_hosts() {
+        let error = DataError::ApiError {
+            status: 400,
+            message: r#"{"code":-1121,"msg":"Invalid symbol."}"#.to_string(),
+        };
+
+        assert!(non_fallback_binance_error(&error));
+    }
+
+    #[test]
+    fn binance_rate_limits_can_try_fallback_hosts() {
+        let error = DataError::ApiError {
+            status: 429,
+            message: "rate limited".to_string(),
+        };
+
+        assert!(!non_fallback_binance_error(&error));
     }
 }

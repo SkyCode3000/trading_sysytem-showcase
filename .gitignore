@@ -180,6 +180,7 @@ test_output.txt
 /backend/target_tvjobs/
 /backend/target_perf_compare/
 /tmp/
+/backend/.tmp/
 /build_check.txt
 /runtime_logs*.txt
 /Screenshot_*.png

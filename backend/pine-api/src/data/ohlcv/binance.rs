@@ -125,6 +125,9 @@ impl DataProvider {
         if symbol.is_empty() {
             return Err(DataError::InvalidRequest("Symbol is empty".to_string()));
         }
+        if self.is_invalid_binance_symbol(&symbol).await {
+            return Err(DataError::SymbolNotFound(symbol));
+        }
         let mut path = format!("api/v3/klines?symbol={}&interval={}", symbol, timeframe);
 
         if let Some(start) = start_time {
@@ -144,6 +147,9 @@ impl DataProvider {
                 response
             }
             Err(err) => {
+                if binance_invalid_symbol_error(&err) {
+                    self.remember_invalid_binance_symbol(&symbol).await;
+                }
                 record_external_latency(
                     "binance",
                     "klines",
@@ -204,5 +210,46 @@ impl DataProvider {
         tracing::info!("Fetched {} bars for {}/{}", bars.len(), symbol, timeframe);
 
         Ok(bars)
+    }
+
+    async fn is_invalid_binance_symbol(&self, symbol: &str) -> bool {
+        self.inner
+            .invalid_binance_symbols
+            .read()
+            .await
+            .contains(symbol)
+    }
+
+    async fn remember_invalid_binance_symbol(&self, symbol: &str) {
+        self.inner
+            .invalid_binance_symbols
+            .write()
+            .await
+            .insert(symbol.to_string());
+    }
+}
+
+fn binance_invalid_symbol_error(error: &DataError) -> bool {
+    match error {
+        DataError::ApiError {
+            status: 400,
+            message,
+        } => message.contains("\"code\":-1121") || message.contains("Invalid symbol"),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_binance_invalid_symbol_error() {
+        let error = DataError::ApiError {
+            status: 400,
+            message: r#"{"code":-1121,"msg":"Invalid symbol."}"#.to_string(),
+        };
+
+        assert!(binance_invalid_symbol_error(&error));
     }
 }
