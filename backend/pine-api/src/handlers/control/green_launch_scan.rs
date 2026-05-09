@@ -1,6 +1,7 @@
 use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::{pool::PoolConnection, Postgres};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 use tokio::time::{Duration, Instant};
@@ -42,6 +43,7 @@ const GREEN_LAUNCH_POCKET_DEFAULT_SCOUT_EVALS: usize = 160;
 const GREEN_LAUNCH_POCKET_DEFAULT_TOP_K: usize = 20;
 const GREEN_LAUNCH_POCKET_MIN_TRADES: usize = 8;
 const GREEN_LAUNCH_POCKET_MAX_DRAWDOWN_PCT: f64 = 45.0;
+const GREEN_LAUNCH_SCAN_ADVISORY_LOCK_KEY: i64 = 0x4752_4545_4e5f_4c53;
 
 #[derive(Debug, Clone)]
 pub struct GreenLaunchScanOptions {
@@ -54,6 +56,8 @@ pub struct GreenLaunchScanOptions {
     pub discover_pockets: usize,
     pub dry_run: bool,
     pub skip_exact: bool,
+    pub allow_concurrent: bool,
+    pub max_cpu_threads: Option<usize>,
     pub report_path: Option<PathBuf>,
 }
 
@@ -71,6 +75,8 @@ impl GreenLaunchScanOptions {
         let mut discover_pockets = env_usize_allow_zero("PINE_GREEN_DISCOVERY_POCKETS", 0);
         let mut dry_run = false;
         let mut skip_exact = false;
+        let mut allow_concurrent = env_flag_enabled("PINE_GREEN_SCAN_ALLOW_CONCURRENT");
+        let mut max_cpu_threads = env_usize_optional("PINE_GREEN_SCAN_MAX_CPU_THREADS");
         let mut report_path = None;
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
@@ -124,6 +130,13 @@ impl GreenLaunchScanOptions {
                 }
                 "--dry-run" => dry_run = true,
                 "--skip-exact" => skip_exact = true,
+                "--allow-concurrent" => allow_concurrent = true,
+                "--max-cpu-threads" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--max-cpu-threads requires a value"))?;
+                    max_cpu_threads = Some(value.parse::<usize>()?.max(1));
+                }
                 "--report" => {
                     report_path =
                         Some(PathBuf::from(args.next().ok_or_else(|| {
@@ -132,7 +145,7 @@ impl GreenLaunchScanOptions {
                 }
                 "--help" | "-h" => {
                     return Err(anyhow::anyhow!(
-                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--wide-market] [--discover-pockets N] [--dry-run] [--skip-exact] [--report PATH]"
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--wide-market] [--discover-pockets N] [--dry-run] [--skip-exact] [--allow-concurrent] [--max-cpu-threads N] [--report PATH]"
                     ));
                 }
                 other => return Err(anyhow::anyhow!("unknown argument: {other}")),
@@ -153,6 +166,8 @@ impl GreenLaunchScanOptions {
             discover_pockets,
             dry_run,
             skip_exact,
+            allow_concurrent,
+            max_cpu_threads,
             report_path,
         })
     }
@@ -276,7 +291,53 @@ struct PersistedRun {
     response: GridOptimizeApiResponse,
 }
 
+struct GreenLaunchScanLock {
+    conn: PoolConnection<Postgres>,
+}
+
+impl GreenLaunchScanLock {
+    async fn acquire(state: &AppState) -> anyhow::Result<Self> {
+        let mut conn = state.db().pool().acquire().await?;
+        let acquired: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+            .bind(GREEN_LAUNCH_SCAN_ADVISORY_LOCK_KEY)
+            .fetch_one(&mut *conn)
+            .await?;
+        if !acquired {
+            anyhow::bail!(
+                "Another green_launch_scan is already running. Use --allow-concurrent only for a controlled sharded benchmark."
+            );
+        }
+        Ok(Self { conn })
+    }
+
+    async fn release(mut self) {
+        if let Err(error) = sqlx::query_scalar::<_, bool>("SELECT pg_advisory_unlock($1)")
+            .bind(GREEN_LAUNCH_SCAN_ADVISORY_LOCK_KEY)
+            .fetch_one(&mut *self.conn)
+            .await
+        {
+            tracing::warn!(%error, "Failed to release green launch scan advisory lock");
+        }
+    }
+}
+
 pub async fn run_green_launch_scan(
+    state: &AppState,
+    options: GreenLaunchScanOptions,
+) -> anyhow::Result<GreenLaunchScanReport> {
+    let scan_lock = if options.allow_concurrent {
+        None
+    } else {
+        Some(GreenLaunchScanLock::acquire(state).await?)
+    };
+    let result = run_green_launch_scan_inner(state, options).await;
+    if let Some(scan_lock) = scan_lock {
+        scan_lock.release().await;
+    }
+    result
+}
+
+async fn run_green_launch_scan_inner(
     state: &AppState,
     options: GreenLaunchScanOptions,
 ) -> anyhow::Result<GreenLaunchScanReport> {
@@ -293,7 +354,7 @@ pub async fn run_green_launch_scan(
     let mut items = Vec::with_capacity(total_green);
 
     log_line(format!(
-        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} wide_market={} discover_pockets={} dry_run={} skip_exact={}",
+        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} wide_market={} discover_pockets={} dry_run={} skip_exact={} allow_concurrent={} max_cpu_threads={:?}",
         options.user_email,
         total_green,
         options.offset,
@@ -302,7 +363,9 @@ pub async fn run_green_launch_scan(
         options.wide_market,
         options.discover_pockets,
         options.dry_run,
-        options.skip_exact
+        options.skip_exact,
+        options.allow_concurrent,
+        options.max_cpu_threads
     ));
 
     for (offset, strategy) in strategies.iter().enumerate() {
@@ -1140,6 +1203,25 @@ fn env_usize_allow_zero(name: &str, default_value: usize) -> usize {
         .ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
         .unwrap_or(default_value)
+}
+
+fn env_usize_optional(name: &str) -> Option<usize> {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .filter(|value| *value > 0)
+}
+
+fn env_flag_enabled(name: &str) -> bool {
+    std::env::var(name)
+        .ok()
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(false)
 }
 
 fn env_i64(name: &str, default_value: i64) -> i64 {
