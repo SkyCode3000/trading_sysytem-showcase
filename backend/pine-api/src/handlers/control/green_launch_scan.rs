@@ -720,7 +720,8 @@ fn build_pocket_request(
             "PINE_GREEN_POCKET_SCOUT_EVALS",
             GREEN_LAUNCH_POCKET_DEFAULT_SCOUT_EVALS,
         )
-        .clamp(8, bounded_max_evals),
+        .max(1)
+        .min(bounded_max_evals),
     );
     request.top_k =
         env_usize("PINE_GREEN_POCKET_TOP_K", GREEN_LAUNCH_POCKET_DEFAULT_TOP_K).clamp(1, 100);
@@ -1257,6 +1258,35 @@ mod tests {
 
         assert_eq!(request.symbols, vec!["BTCUSDT", "ETHUSDT"]);
         assert_eq!(request.timeframes, vec!["5m", "1h"]);
+    }
+
+    #[test]
+    fn pocket_request_handles_single_config_strategies() {
+        let base_request = GridOptimizeApiRequest {
+            script_id: Some(Uuid::new_v4().to_string()),
+            code: "strategy('x')".to_string(),
+            symbols: vec!["BTCUSDT".to_string(), "ETHUSDT".to_string()],
+            timeframes: vec!["5m".to_string(), "1h".to_string()],
+            range: None,
+            lookback: None,
+            param_overrides: std::collections::HashMap::new(),
+            top_k: 20,
+            sort_by: "total_return".to_string(),
+            execution_mode: "cpu_adaptive".to_string(),
+            adaptive_max_evals: None,
+            adaptive_scout_evals: None,
+            adaptive_seed: None,
+            adaptive_quality: crate::handlers::gpu::OptimizerAdaptiveQualityPolicy::Auto,
+            adaptive_profile: None,
+        };
+
+        let request =
+            build_pocket_request(&base_request, 1, &result("SOLUSDT", "4h", 10.0, 2.0, 8));
+
+        assert_eq!(request.symbols, vec!["SOLUSDT"]);
+        assert_eq!(request.timeframes, vec!["4h"]);
+        assert_eq!(request.adaptive_max_evals, Some(1));
+        assert_eq!(request.adaptive_scout_evals, Some(1));
     }
 
     fn result(
