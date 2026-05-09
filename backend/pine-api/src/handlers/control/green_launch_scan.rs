@@ -17,7 +17,7 @@ use super::passport::latest_exact_run_completed;
 use crate::handlers::common::ErrorResponse;
 use crate::handlers::gpu::{
     run_grid_optimize_with_hooks, GridOptimizeApiRequest, GridOptimizeApiResponse,
-    GridOptimizeHooks, GridResultApi, ProgressUpdate,
+    GridOptimizeHooks, GridResultApi, OptimizerAdaptiveQualityPolicy, ProgressUpdate,
 };
 use crate::optimizer_health::record_optimizer_health_snapshot;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
@@ -58,6 +58,7 @@ pub struct GreenLaunchScanOptions {
     pub skip_exact: bool,
     pub allow_concurrent: bool,
     pub max_cpu_threads: Option<usize>,
+    pub adaptive_quality: Option<OptimizerAdaptiveQualityPolicy>,
     pub report_path: Option<PathBuf>,
 }
 
@@ -77,6 +78,7 @@ impl GreenLaunchScanOptions {
         let mut skip_exact = false;
         let mut allow_concurrent = env_flag_enabled("PINE_GREEN_SCAN_ALLOW_CONCURRENT");
         let mut max_cpu_threads = env_usize_optional("PINE_GREEN_SCAN_MAX_CPU_THREADS");
+        let mut adaptive_quality = env_adaptive_quality("PINE_GREEN_SCAN_ADAPTIVE_QUALITY")?;
         let mut report_path = None;
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
@@ -137,6 +139,12 @@ impl GreenLaunchScanOptions {
                         .ok_or_else(|| anyhow::anyhow!("--max-cpu-threads requires a value"))?;
                     max_cpu_threads = Some(value.parse::<usize>()?.max(1));
                 }
+                "--adaptive-quality" => {
+                    let value = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("--adaptive-quality requires a value"))?;
+                    adaptive_quality = Some(parse_adaptive_quality(&value)?);
+                }
                 "--report" => {
                     report_path =
                         Some(PathBuf::from(args.next().ok_or_else(|| {
@@ -145,7 +153,7 @@ impl GreenLaunchScanOptions {
                 }
                 "--help" | "-h" => {
                     return Err(anyhow::anyhow!(
-                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--wide-market] [--discover-pockets N] [--dry-run] [--skip-exact] [--allow-concurrent] [--max-cpu-threads N] [--report PATH]"
+                        "usage: green_launch_scan --user-email EMAIL [--limit N] [--offset N] [--script-id UUID ...] [--script-ids UUID,UUID] [--depth deep|market-fit] [--wide-market] [--discover-pockets N] [--dry-run] [--skip-exact] [--allow-concurrent] [--max-cpu-threads N] [--adaptive-quality off|auto|verified] [--report PATH]"
                     ));
                 }
                 other => return Err(anyhow::anyhow!("unknown argument: {other}")),
@@ -168,6 +176,7 @@ impl GreenLaunchScanOptions {
             skip_exact,
             allow_concurrent,
             max_cpu_threads,
+            adaptive_quality,
             report_path,
         })
     }
@@ -179,6 +188,17 @@ fn parse_depth(value: &str) -> anyhow::Result<CertificationScanDepth> {
         "market-fit" | "market_fit" | "marketfit" => Ok(CertificationScanDepth::MarketFit),
         other => Err(anyhow::anyhow!(
             "unsupported --depth value {other}; expected deep or market-fit"
+        )),
+    }
+}
+
+fn parse_adaptive_quality(value: &str) -> anyhow::Result<OptimizerAdaptiveQualityPolicy> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "off" => Ok(OptimizerAdaptiveQualityPolicy::Off),
+        "auto" => Ok(OptimizerAdaptiveQualityPolicy::Auto),
+        "verified" => Ok(OptimizerAdaptiveQualityPolicy::Verified),
+        other => Err(anyhow::anyhow!(
+            "unsupported --adaptive-quality value {other}; expected off, auto, or verified"
         )),
     }
 }
@@ -355,7 +375,7 @@ async fn run_green_launch_scan_inner(
     let mut items = Vec::with_capacity(total_green);
 
     log_line(format!(
-        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} wide_market={} discover_pockets={} dry_run={} skip_exact={} allow_concurrent={} max_cpu_threads={:?}",
+        "green_launch_scan user={} total_green={} offset={} depth={} targeted={} wide_market={} discover_pockets={} dry_run={} skip_exact={} allow_concurrent={} max_cpu_threads={:?} adaptive_quality={:?}",
         options.user_email,
         total_green,
         options.offset,
@@ -366,7 +386,8 @@ async fn run_green_launch_scan_inner(
         options.dry_run,
         options.skip_exact,
         options.allow_concurrent,
-        options.max_cpu_threads
+        options.max_cpu_threads,
+        options.adaptive_quality
     ));
 
     for (offset, strategy) in strategies.iter().enumerate() {
@@ -506,6 +527,9 @@ async fn scan_one_green_strategy(
         .await
         .map_err(|error| anyhow::anyhow!(error))?;
     let mut request = plan.request;
+    if let Some(adaptive_quality) = options.adaptive_quality {
+        request.adaptive_quality = adaptive_quality;
+    }
     if options.depth == CertificationScanDepth::MarketFit {
         if options.wide_market {
             apply_green_discovery_market_defaults(&mut request);
@@ -1221,6 +1245,14 @@ fn env_usize_optional(name: &str) -> Option<usize> {
         .ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
         .filter(|value| *value > 0)
+}
+
+fn env_adaptive_quality(name: &str) -> anyhow::Result<Option<OptimizerAdaptiveQualityPolicy>> {
+    std::env::var(name)
+        .ok()
+        .map(|value| parse_adaptive_quality(&value).map(Some))
+        .transpose()
+        .map(Option::flatten)
 }
 
 fn env_flag_enabled(name: &str) -> bool {
