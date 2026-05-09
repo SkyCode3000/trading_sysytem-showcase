@@ -619,7 +619,7 @@ async fn load_green_strategies(
     let offset = offset.max(0);
     sqlx::query_as::<_, GreenStrategyRow>(
         r#"
-        SELECT DISTINCT s.id, s.name
+        SELECT s.id, s.name
         FROM scripts s
         JOIN script_engine_status es
           ON es.script_id = s.id
@@ -672,7 +672,8 @@ async fn load_target_green_strategies(
           AND es.cpu_gpu_exact_parity_status = 'matched'
           AND es.cpu_gpu_fast_parity_status = 'matched'
           AND tv.capture_status = 'usable'
-        ORDER BY array_position($1::uuid[], s.id), s.name ASC, s.id ASC
+        GROUP BY s.id, s.name
+        ORDER BY min(array_position($1::uuid[], s.id)), s.name ASC, s.id ASC
         "#,
     )
     .bind(script_ids)
