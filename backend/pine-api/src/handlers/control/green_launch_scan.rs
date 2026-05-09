@@ -619,7 +619,7 @@ async fn load_green_strategies(
     let offset = offset.max(0);
     sqlx::query_as::<_, GreenStrategyRow>(
         r#"
-        SELECT s.id, s.name
+        SELECT DISTINCT s.id, s.name
         FROM scripts s
         JOIN script_engine_status es
           ON es.script_id = s.id
@@ -654,7 +654,7 @@ async fn load_target_green_strategies(
 ) -> anyhow::Result<Vec<GreenStrategyRow>> {
     sqlx::query_as::<_, GreenStrategyRow>(
         r#"
-        SELECT DISTINCT s.id, s.name
+        SELECT s.id, s.name
         FROM scripts s
         JOIN script_engine_status es
           ON es.script_id = s.id
