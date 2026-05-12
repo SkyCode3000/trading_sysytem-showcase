@@ -439,6 +439,79 @@ const gridPriorityScore = (input: InputSchemaItem) => {
   return score
 }
 
+const numericStepFromInput = (input: InputSchemaItem, fallback = 1) =>
+  Math.max(Math.abs(toFiniteNumber(input.step) ?? fallback), Number.EPSILON)
+
+const quantFallbackNumericSuggestion = (input: InputSchemaItem) => {
+  const label = normalizedInputLabel(input)
+  const inputType = resolveInputParamType(input)
+  const integerLike = /int|integer/i.test(inputType)
+  const defaultValue = toFiniteNumber(input.default_value) ?? (integerLike ? 10 : 1)
+  const minLimit = numericInputLimit(input.min)
+  const maxLimit = numericInputLimit(input.max)
+  const baseStep = numericStepFromInput(input, integerLike ? 1 : 0.1)
+
+  const bounded = (value: number) => clampToInputLimits(value, minLimit, maxLimit)
+  const withOrder = (min: number, max: number, step: number) => ({
+    id: input.id,
+    min: Math.min(bounded(min), bounded(max)),
+    max: Math.max(bounded(min), bounded(max)),
+    step: integerLike ? Math.max(1, Math.round(step)) : Math.max(step, Number.EPSILON),
+  })
+
+  if (label.includes('time') && label.includes('stop') && label.includes('minute')) {
+    return withOrder(0, 2160, 360)
+  }
+
+  if (label.includes('stop loss') && label.includes('%')) {
+    return withOrder(0, Math.max(8, defaultValue * 10), 1)
+  }
+
+  if (label.includes('entry') && label.includes('offset') && label.includes('%')) {
+    return withOrder(0.1, Math.max(2, defaultValue * 1.75), 0.2)
+  }
+
+  if (label.includes('exit') && label.includes('offset') && label.includes('%')) {
+    return withOrder(0.5, Math.max(3, defaultValue * 1.75), 0.5)
+  }
+
+  if (label.includes('offset') && label.includes('%')) {
+    return withOrder(0.1, Math.max(3, defaultValue * 2), 0.1)
+  }
+
+  if (label.includes('%')) {
+    return withOrder(Math.max(0, defaultValue * 0.5), Math.max(defaultValue * 1.75, defaultValue + baseStep), baseStep)
+  }
+
+  if (integerLike) {
+    return withOrder(defaultValue - baseStep * 2, defaultValue + baseStep * 2, baseStep)
+  }
+
+  return withOrder(defaultValue - baseStep * 3, defaultValue + baseStep * 3, baseStep)
+}
+
+const quantFallbackSelectSuggestion = (input: InputSchemaItem, fallback: ParamOverride) => {
+  if (fallback.kind !== 'select') return { id: input.id }
+  const label = normalizedInputLabel(input)
+  const availableOptions = buildSelectOptions(input)
+  if (availableOptions.length === 0) return { id: input.id }
+
+  if (label.includes('binding') || label.includes('source') || label.includes('price')) {
+    const preferred = ['high', 'hl2', 'hlc3', 'low', 'close']
+    const selected = preferred
+      .map((value) => availableOptions.find((option) => optionValueKey(option) === optionValueKey(value)))
+      .filter((option): option is OptimizerSelectOption => option !== undefined)
+    if (selected.length > 0) return { id: input.id, options: selected }
+  }
+
+  return { id: input.id, options: fallback.options }
+}
+
+const quantFallbackSuggestionForInput = (input: InputSchemaItem, fallback: ParamOverride) =>
+  fallback.kind === 'numeric'
+    ? quantFallbackNumericSuggestion(input)
+    : quantFallbackSelectSuggestion(input, fallback)
+
 const buildFallbackGridSuggestion = (
   inputSchema: InputSchemaItem[],
   defaults: Record<string, ParamOverride>,
@@ -457,7 +530,7 @@ const buildFallbackGridSuggestion = (
 
   return {
     summary: 'AI response could not be matched to exact input ids, so a safe local grid was generated from strategy inputs.',
-    params: selected.map(({ input }) => ({ id: input.id })),
+    params: selected.map(({ input, override }) => quantFallbackSuggestionForInput(input, override)),
   }
 }
 
