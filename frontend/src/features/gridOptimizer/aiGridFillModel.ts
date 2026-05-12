@@ -76,6 +76,55 @@ const formatCount = (value: number) =>
 
 const DEFAULT_AI_GRID_FILL_TARGET = buildAiGridFillTarget({ symbols: [], timeframes: [] })
 
+const normalizedInputLabel = (input: InputSchemaItem) =>
+  String(input.title ?? input.id)
+    .replace(/[^a-z0-9%]+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+const numericInputLimit = (value: unknown): number | null => {
+  const parsed = toFiniteNumber(value)
+  return parsed !== null && Number.isFinite(parsed) ? parsed : null
+}
+
+const clampToInputLimits = (value: number, minLimit: number | null, maxLimit: number | null) =>
+  Math.min(Math.max(value, minLimit ?? Number.NEGATIVE_INFINITY), maxLimit ?? Number.POSITIVE_INFINITY)
+
+const expandQuantSafetyBand = (
+  input: InputSchemaItem,
+  min: number,
+  max: number,
+): { min: number; max: number } => {
+  const label = normalizedInputLabel(input)
+  const defaultValue = toFiniteNumber(input.default_value)
+  const minLimit = numericInputLimit(input.min)
+  const maxLimit = numericInputLimit(input.max)
+  let nextMin = min
+  let nextMax = max
+
+  if (label.includes('offset') && label.includes('%')) {
+    const lowAnchor = minLimit !== null && minLimit <= 0 ? 0 : Math.min(minLimit ?? min, 0.1)
+    nextMin = Math.min(nextMin, lowAnchor)
+  }
+
+  if (label.includes('stop loss') && label.includes('%')) {
+    const wideStop = Math.max(8, (defaultValue ?? 0.8) * 10)
+    nextMin = Math.min(nextMin, minLimit ?? 0)
+    nextMax = Math.max(nextMax, wideStop)
+  }
+
+  if (label.includes('time') && label.includes('stop') && label.includes('minute')) {
+    nextMin = Math.min(nextMin, 0)
+    nextMax = Math.max(nextMax, 1440)
+  }
+
+  return {
+    min: clampToInputLimits(nextMin, minLimit, maxLimit),
+    max: clampToInputLimits(nextMax, minLimit, maxLimit),
+  }
+}
+
 const compactInputSchema = (inputSchema: InputSchemaItem[]) =>
   inputSchema.map((input) => ({
     id: input.id,
@@ -115,6 +164,9 @@ export function buildAiGridFillMessages({
       'Avoid single-value numeric params unless the parameter must be intentionally fixed.',
       'For numeric params return min, max, step.',
       'For enum/bool/timeframe params return options.',
+      'For percent offset inputs include low values near 0.1%-0.5%; many valid limit strategies stop trading if the lower edge starts too high.',
+      'For stop loss percent inputs include a wider tail up to roughly 8%-12% when allowed.',
+      'For time stop minute inputs include 0 (disabled) and daily-scale values such as 1440 when allowed.',
       'Use only ids from inputs.',
       'Do not include readonly/color/source params unless they have explicit options.',
     ],
@@ -216,6 +268,10 @@ const normalizeNumericSuggestion = (
     min = max
     max = previousMin
   }
+
+  const safetyBand = expandQuantSafetyBand(input, min, max)
+  min = safetyBand.min
+  max = safetyBand.max
 
   if (integerLike) {
     min = Math.round(min)
