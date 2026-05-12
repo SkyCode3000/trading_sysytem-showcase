@@ -145,6 +145,7 @@ export function useAiChatSendMessage({
           tools?: unknown
         }
         const toolCalls = (payload.tool_calls ?? (raw as ToolCall[])) as ToolCall[]
+        const frontendToolCalls = toolCalls.filter(isFrontendToolCall)
 
         if (!payload.needs_frontend) {
           if (accContent !== '') {
@@ -153,6 +154,7 @@ export function useAiChatSendMessage({
                 message.id === placeholderId
                   ? {
                       ...message,
+                      content: toolCalls.length > 0 ? '' : accContent,
                       isStreaming: false,
                       streamingChunk: undefined,
                       streamingChunkIndex: undefined,
@@ -174,6 +176,7 @@ export function useAiChatSendMessage({
             message.id === placeholderId
               ? {
                   ...message,
+                  content: frontendToolCalls.length > 0 ? '' : accContent,
                   isStreaming: false,
                   streamingChunk: undefined,
                   streamingChunkIndex: undefined,
@@ -184,7 +187,6 @@ export function useAiChatSendMessage({
           ),
         )
 
-        const frontendToolCalls = toolCalls.filter(isFrontendToolCall)
         if (frontendToolCalls.length === 0) return
 
         ;(async () => {

@@ -104,13 +104,18 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 };
                 let full_content = stream.full_content;
                 let tool_calls_buf = stream.tool_calls;
+                let assistant_context_content = if tool_calls_buf.is_empty() {
+                    full_content.clone()
+                } else {
+                    String::new()
+                };
                 let compact_tool_calls = compact_tool_calls_for_context(&tool_calls_buf);
 
                 save_assistant_message(
                     &ai_repo,
                     conv_id,
                     user_id,
-                    &full_content,
+                    &assistant_context_content,
                     &compact_tool_calls,
                 )
                 .await;
@@ -143,7 +148,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                 // Add assistant message to context
                 messages.push(serde_json::json!({
                     "role": "assistant",
-                    "content": full_content,
+                    "content": assistant_context_content,
                     "tool_calls": serde_json::json!(compact_tool_calls.clone()),
                 }));
 

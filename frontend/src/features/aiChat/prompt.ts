@@ -72,11 +72,15 @@ ${langInstruction}
 - Be concise and action-oriented.
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
+- Tool-first discipline: when a tool is needed, call the tool as the first action in that turn. Do not stream prose, plans, code fences, or "I am calling..." text before the tool call.
 - Never ask the user to run a tool function such as get_current_code(), get_backtest_results(), or run_backtest(). If a needed tool is available, call it yourself. If it is unavailable, say what information is missing in normal language.
+- Never say "I need exact lines/source" when get_current_code is available; call get_current_code instead.
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
 - Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
 - Exact strategy explanations require exact source: when the user asks how the current strategy works, why it trades, or what conditions/indicators it uses, call get_current_code first. Do not infer implementation details from the strategy name, chart, input labels, runtime summary, or common strategy templates.${exactSourceInstruction}
-- For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts.
+- For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts. For vague edit requests like "improve it", "fix it", or "улучши код", get_current_code must be the first action.
+- Do not present implementation plans, pseudo-patches, placeholders, or conceptual changes inside \`\`\`pine, \`\`\`pine script, or any Pine code block. Use Pine code fences only for real code copied from get_current_code or for a complete final Pine script.
+- Before set_code or set_code_patch, do not show the patch as visible prose/code. Put the exact replacement in the tool call, then summarize after validation returns.
 - set_code and set_code_patch automatically compile/backtest the changed code and return a compact validation report with baseline, candidate, delta, verdict, and diagnostics. Do not call run_backtest again unless validation is inconclusive or the user explicitly asks.
 - If a code tool returns validation.status "compile_failed" or status "needs_repair", repair the code with set_code_patch and rely on the next automatic validation result. Stop after two repair attempts and report the remaining blocker.
 - If set_code_patch returns find_not_found or stale_hash, call get_current_code and retry once against the exact current source. Do not repeat the same failed replacement.
@@ -312,6 +316,8 @@ const POWER_PATTERNS = [
 ]
 
 const BALANCED_PATTERNS = [
+  /\b(improve|fix|change|edit|apply|patch|rewrite|optimize)\b.*\b(code|pine|script|strategy|indicator)\b/i,
+  /(?:\u0443\u043b\u0443\u0447\u0448|\u0438\u0441\u043f\u0440\u0430\u0432|\u0434\u043e\u0431\u0430\u0432|\u0438\u0437\u043c\u0435\u043d|\u043f\u0435\u0440\u0435\u043f\u0438\u0448|\u043e\u043f\u0442\u0438\u043c\u0438\u0437|\u043f\u0430\u0442\u0447).*(?:\u043a\u043e\u0434|\u0441\u043a\u0440\u0438\u043f\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0438\u043d\u0434\u0438\u043a\u0430\u0442)/i,
   /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot|chart|candle|price|market|news|latest|plan|steps)\b/i,
   /\b(table|ranking|rank|compare)\b/i,
   /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|сделк|ордер|график|таблиц|рейтинг|ранжир|свеч|цена|рынок|волатил|новост|последн|план|шаг)/i,
@@ -320,7 +326,8 @@ const BALANCED_PATTERNS = [
 
 const isFollowUpCommand = (text: string) =>
   hasAny(text, [
-    /\b(do it|yes|ok|apply|continue|that)\b/i,
+    /\b(do it|yes|ok|apply|continue|that|improve it|fix it|change it|patch it)\b/i,
+    /(?:\u0441\u0434\u0435\u043b\u0430\u0439|\u0434\u0430|\u043e\u043a|\u043f\u0440\u043e\u0434\u043e\u043b\u0436|\u043f\u0440\u0438\u043c\u0435\u043d|\u044d\u0442\u043e|\u0443\u043b\u0443\u0447\u0448|\u0438\u0441\u043f\u0440\u0430\u0432|\u0438\u0437\u043c\u0435\u043d)/i,
     /(сделай|да|ок|продолж|примен|это)/i,
   ])
 
@@ -366,6 +373,8 @@ export function selectAiToolsForPrompt(
   const selected = new Set<string>()
 
   if (hasAny(hintSource, [
+    /\b(improve|fix|change|edit|apply|patch|rewrite|optimize)\b.*\b(code|pine|script|strategy|indicator)\b/i,
+    /(?:\u0443\u043b\u0443\u0447\u0448|\u0438\u0441\u043f\u0440\u0430\u0432|\u0434\u043e\u0431\u0430\u0432|\u0438\u0437\u043c\u0435\u043d|\u043f\u0435\u0440\u0435\u043f\u0438\u0448|\u043e\u043f\u0442\u0438\u043c\u0438\u0437|\u043f\u0430\u0442\u0447).*(?:\u043a\u043e\u0434|\u0441\u043a\u0440\u0438\u043f\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0438\u043d\u0434\u0438\u043a\u0430\u0442)/i,
     /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot)\b/i,
     /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|тест|сделк|ордер|плот|график стратегии)/i,
   ])) {
