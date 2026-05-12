@@ -253,6 +253,8 @@ export default function GridOptimizer({
       activeRunId={controller.activeRunId}
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
+      relatedCandidateRun={controller.relatedCandidateRun}
+      isLoadingRelatedCandidateRun={controller.isLoadingRelatedCandidateRun}
       scriptCode={controller.activeRunRequest?.code ?? null}
       onOpenNewRun={handleOpenNewRun}
       onOpenResultInStudio={handleOpenResultInStudio}

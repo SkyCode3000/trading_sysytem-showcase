@@ -27,7 +27,8 @@ const PINE_OPERATORS = [
 ]
 
 export const registerPineMonarchLanguage = (monaco: Monaco) => {
-  monaco.languages.register({ id: 'pine' })
+  const pineLanguage: Parameters<typeof monaco.languages.register>[0] = { id: 'pine' }
+  monaco.languages.register(pineLanguage)
 
   monaco.languages.setMonarchTokensProvider('pine', {
     keywords: PINE_KEYWORDS,

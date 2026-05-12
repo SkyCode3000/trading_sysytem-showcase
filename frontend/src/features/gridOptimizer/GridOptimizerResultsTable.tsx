@@ -23,6 +23,7 @@ interface GridOptimizerResultsTableProps {
   onToggleTimeframe: (key: string) => void
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
+  highlightedResultSignature?: string | null
 }
 
 export default function GridOptimizerResultsTable({
@@ -38,6 +39,7 @@ export default function GridOptimizerResultsTable({
   onToggleTimeframe,
   onOpenResultInStudio,
   onCreateBotFromResult,
+  highlightedResultSignature,
 }: GridOptimizerResultsTableProps) {
   return (
     <div className="flex-1 min-h-0 overflow-auto p-3">
@@ -150,6 +152,7 @@ export default function GridOptimizerResultsTable({
                             rows={sortedRowsByTimeframeKey.get(timeframeGroup.key) ?? timeframeGroup.rows}
                             paramColumns={paramColumns}
                             tableSort={tableSort}
+                            highlightedResultSignature={highlightedResultSignature}
                             onToggleSort={onToggleSort}
                             onOpenResultInStudio={onOpenResultInStudio}
                             onCreateBotFromResult={onCreateBotFromResult}
