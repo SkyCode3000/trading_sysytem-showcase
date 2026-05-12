@@ -23,7 +23,7 @@ import {
 } from './tradingViewLibraryModel'
 
 type UseTradingViewLibraryControllerArgs = {
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
 }
 
 export function useTradingViewLibraryController({
@@ -165,7 +165,7 @@ export function useTradingViewLibraryController({
       if (cached?.code) {
         setCurrentScript(cached)
         setCode(cached.code)
-        onOpenStudio?.()
+        onOpenStudio?.(scriptId)
         return
       }
 
@@ -173,7 +173,7 @@ export function useTradingViewLibraryController({
       setScripts(toScriptListItems(upsertCachedScript(script)))
       setCurrentScript(toScriptListItem(script))
       setCode(script.code)
-      onOpenStudio?.()
+      onOpenStudio?.(script.id)
     },
     [onOpenStudio, scripts, setCode, setCurrentScript, setScripts],
   )
@@ -184,7 +184,7 @@ export function useTradingViewLibraryController({
       if (script.code) {
         setCode(script.code)
       }
-      onOpenStudio?.()
+      onOpenStudio?.(script.id)
     },
     [onOpenStudio, setCode, setCurrentScript],
   )

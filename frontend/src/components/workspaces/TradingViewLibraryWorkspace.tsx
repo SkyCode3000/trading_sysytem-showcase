@@ -6,7 +6,7 @@ import type { TradingViewPreviewLightboxState } from './tradingViewLibrary/tradi
 import { useTradingViewLibraryController } from './tradingViewLibrary/useTradingViewLibraryController'
 
 type TradingViewLibraryWorkspaceProps = {
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
 }
 
 export default function TradingViewLibraryWorkspace({

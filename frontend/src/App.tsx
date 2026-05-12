@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
@@ -49,14 +49,20 @@ function App() {
   )
   const {
     currentScript,
+    setCompileLog,
     setCode,
     setCurrentScript,
+    setResult,
+    setScriptMetadata,
     setScripts,
   } = useAppStore(
     (state) => ({
       currentScript: state.currentScript,
+      setCompileLog: state.setCompileLog,
       setCode: state.setCode,
       setCurrentScript: state.setCurrentScript,
+      setResult: state.setResult,
+      setScriptMetadata: state.setScriptMetadata,
       setScripts: state.setScripts,
     }),
     shallow
@@ -97,6 +103,7 @@ function App() {
   const [now, setNow] = useState(() => Date.now())
 
   const routeScriptId = scriptIdFromRoute(route)
+  const lastStudioRouteScriptIdRef = useRef<string | null>(null)
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
 
@@ -105,8 +112,15 @@ function App() {
     setSettingsOpen(true)
   }
 
-  const navigateToWorkspace = (tab: WorkspaceTab) => {
-    navigate(routeFromWorkspaceTab(tab, route, routeScriptId ?? currentScript?.id ?? null))
+  const navigateToWorkspace = (tab: WorkspaceTab, scriptIdOverride?: string | null) => {
+    const latestCurrentScriptId = useAppStore.getState().currentScript?.id ?? null
+    navigate(
+      routeFromWorkspaceTab(
+        tab,
+        route,
+        scriptIdOverride ?? routeScriptId ?? latestCurrentScriptId ?? currentScript?.id ?? null,
+      ),
+    )
   }
 
   const navigateToStrategy = (scriptId: string | null, view: 'overview' | 'studio' | 'scan' | 'bots') => {
@@ -133,7 +147,19 @@ function App() {
 
   useEffect(() => {
     if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
-    if (currentScript?.id === route.scriptId) return
+    if (lastStudioRouteScriptIdRef.current !== route.scriptId) {
+      lastStudioRouteScriptIdRef.current = route.scriptId
+      setCompileLog([])
+      setResult(null)
+      setScriptMetadata(null)
+    }
+    if (
+      currentScript?.id === route.scriptId &&
+      typeof currentScript.code === 'string' &&
+      currentScript.code.length > 0
+    ) {
+      return
+    }
 
     let cancelled = false
     void loadScript(route.scriptId)
@@ -153,11 +179,15 @@ function App() {
       cancelled = true
     }
   }, [
+    currentScript?.code,
     currentScript?.id,
     route,
     setCode,
+    setCompileLog,
     setCurrentScript,
     setGlobalError,
+    setResult,
+    setScriptMetadata,
     setScripts,
   ])
 

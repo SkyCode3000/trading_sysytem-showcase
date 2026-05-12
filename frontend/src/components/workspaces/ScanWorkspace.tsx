@@ -4,7 +4,7 @@ import GridOptimizer from '../GridOptimizer'
 type ScanWorkspaceProps = {
   scriptId?: string | null
   onSelectScript?: (scriptId: string) => void
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
   onOpenBots?: () => void
 }
 

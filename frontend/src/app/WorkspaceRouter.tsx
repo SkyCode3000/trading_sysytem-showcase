@@ -22,7 +22,7 @@ type WorkspaceRouterProps = {
   routeScriptId: string | null
   navigate: (route: AppRoute) => void
   navigateToStrategy: (scriptId: string | null, view: StrategyRouteView) => void
-  navigateToWorkspace: (tab: WorkspaceTab) => void
+  navigateToWorkspace: (tab: WorkspaceTab, scriptIdOverride?: string | null) => void
 }
 
 export default function WorkspaceRouter({
@@ -53,16 +53,16 @@ export default function WorkspaceRouter({
         <ScanWorkspace
           scriptId={routeScriptId}
           onSelectScript={(scriptId) => navigateToStrategy(scriptId, 'scan')}
-          onOpenStudio={() => navigateToStrategy(routeScriptId, 'studio')}
+          onOpenStudio={(scriptId) => navigateToStrategy(scriptId ?? routeScriptId, 'studio')}
           onOpenBots={() => navigateToStrategy(routeScriptId, 'bots')}
         />
       )}
       {activeTab === 'library' && (
-        <TradingViewLibraryWorkspace onOpenStudio={() => navigateToWorkspace('studio')} />
+        <TradingViewLibraryWorkspace onOpenStudio={(scriptId) => navigateToWorkspace('studio', scriptId)} />
       )}
       {activeTab === 'imports' && (
         <ImportedScriptsWorkspace
-          onOpenStudio={() => navigateToWorkspace('studio')}
+          onOpenStudio={(scriptId) => navigateToWorkspace('studio', scriptId)}
           onOpenLibrary={() => navigate({ kind: 'library' })}
         />
       )}

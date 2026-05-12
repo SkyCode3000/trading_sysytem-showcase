@@ -9,7 +9,7 @@ import {
 import { useAppStore } from '../../../store/appStore'
 
 export function useImportedStudioActions(options: {
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
   setWorkspaceError: (value: string | null) => void
 }) {
   const { onOpenStudio, setWorkspaceError } = options
@@ -33,7 +33,7 @@ export function useImportedStudioActions(options: {
         if (cached?.code) {
           setCurrentScript(cached)
           setCode(cached.code)
-          onOpenStudio?.()
+          onOpenStudio?.(scriptId)
           return
         }
 
@@ -41,7 +41,7 @@ export function useImportedStudioActions(options: {
         setScripts(toScriptListItems(upsertCachedScript(script)))
         setCurrentScript(toScriptListItem(script))
         setCode(script.code)
-        onOpenStudio?.()
+        onOpenStudio?.(script.id)
       } catch (error) {
         setWorkspaceError(
           error instanceof Error ? error.message : 'Failed to open imported script.',

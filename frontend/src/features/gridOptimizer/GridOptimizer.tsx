@@ -24,7 +24,7 @@ interface GridOptimizerProps {
   embedded?: boolean
   initialScriptId?: string | null
   onSelectedScriptChange?: (scriptId: string) => void
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null

@@ -22,7 +22,7 @@ type UseGridOptimizerResultActionsOptions = {
   setSymbol: (symbol: string) => void
   setTimeframe: (timeframe: string) => void
   setBotDraft: (draft: BotDraft) => void
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
   onCreateBot?: () => void
 }
 
@@ -57,7 +57,7 @@ export default function useGridOptimizerResultActions({
         historyScope: 'loaded',
         range: activeRunRange,
       })
-      onOpenStudio?.()
+      onOpenStudio?.(script.id)
     },
     [
       activeRunInputSchema,

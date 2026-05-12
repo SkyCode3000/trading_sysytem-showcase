@@ -28,7 +28,7 @@ import {
 } from './imports/utils'
 
 type ImportedScriptsWorkspaceProps = {
-  onOpenStudio?: () => void
+  onOpenStudio?: (scriptId?: string | null) => void
   onOpenLibrary?: () => void
 }
 
