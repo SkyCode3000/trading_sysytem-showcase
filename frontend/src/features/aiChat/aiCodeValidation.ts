@@ -37,13 +37,10 @@ type MetricDelta = {
 export type AiCodeValidationReportInput = {
   action: CodeToolAction
   code: string
-  codeAppliedToEditor?: boolean
   baselineResult: BacktestResult | null
   candidateResult: BacktestResult | null
   diagnostics: Diagnostic[]
   patch?: unknown
-  revertReason?: string
-  revertedToPreviousCode?: boolean
   symbol: string
   timeframe: string
   validationOk: boolean
@@ -123,19 +120,16 @@ const validationVerdict = (
   return 'mixed'
 }
 
-export const shouldRevertAiCodeChange = (verdict: string | null | undefined) =>
+export const shouldSuggestRollback = (verdict: string | null | undefined) =>
   verdict === 'worse' || verdict === 'rejected_zero_trades' || verdict === 'mixed_trade_count_collapse'
 
 export function buildAiCodeValidationToolResult({
   action,
   code,
-  codeAppliedToEditor = true,
   baselineResult,
   candidateResult,
   diagnostics,
   patch,
-  revertReason,
-  revertedToPreviousCode = false,
   symbol,
   timeframe,
   validationOk,
@@ -147,18 +141,17 @@ export function buildAiCodeValidationToolResult({
   const compactedDiagnostics = compactDiagnostics(diagnostics)
   const verdict = validationVerdict(validationOk, diagnostics, baseline, candidate, delta)
   const repairRequired = verdict === 'compile_failed' || verdict === 'backtest_failed'
-  const status = repairRequired ? 'needs_repair' : revertedToPreviousCode ? 'reverted' : 'ok'
+  const rollbackSuggested = shouldSuggestRollback(verdict)
 
   return JSON.stringify({
     action,
-    code_applied_to_editor: codeAppliedToEditor,
-    reverted_to_previous_code: revertedToPreviousCode,
-    revert_reason: revertReason,
+    code_applied_to_editor: true,
+    rollback_suggested: rollbackSuggested,
     ...codeDescriptor,
-    status,
+    status: repairRequired ? 'needs_repair' : 'ok',
     patch,
     validation: {
-      status: repairRequired ? verdict : 'passed',
+      status: repairRequired ? verdict : rollbackSuggested ? 'rejected' : 'passed',
       verdict,
       repair_required: repairRequired,
       symbol,
@@ -169,8 +162,8 @@ export function buildAiCodeValidationToolResult({
       diagnostics: compactedDiagnostics,
       next_action: repairRequired
         ? 'Fix the diagnostics with set_code_patch, then rely on the automatic validation result again.'
-        : revertedToPreviousCode
-          ? 'The candidate was automatically reverted because validation rejected it. Do not repeat the same patch; inspect the current code and propose a smaller safer change.'
+        : rollbackSuggested
+          ? 'The candidate remains in the editor, but validation rejected it. Tell the user metrics worsened and ask whether to roll back or try a smaller safer change. Do not roll back automatically.'
         : 'Summarize the before/after result. Do not claim improvement if verdict is worse or mixed.',
     },
   })
