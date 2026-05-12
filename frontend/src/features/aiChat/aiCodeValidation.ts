@@ -3,6 +3,16 @@ import type { BacktestResult } from '../../store/appStore'
 import { buildSetCodeToolResult } from './aiContextPacking'
 
 type CodeToolAction = 'set_code' | 'set_code_patch'
+export type AiCodeValidationVerdict =
+  | 'compile_failed'
+  | 'backtest_failed'
+  | 'no_candidate_metrics'
+  | 'validated_no_baseline'
+  | 'rejected_zero_trades'
+  | 'mixed_trade_count_collapse'
+  | 'improved'
+  | 'worse'
+  | 'mixed'
 
 type CompactMetrics = {
   net_profit: number
@@ -27,10 +37,13 @@ type MetricDelta = {
 export type AiCodeValidationReportInput = {
   action: CodeToolAction
   code: string
+  codeAppliedToEditor?: boolean
   baselineResult: BacktestResult | null
   candidateResult: BacktestResult | null
   diagnostics: Diagnostic[]
   patch?: unknown
+  revertReason?: string
+  revertedToPreviousCode?: boolean
   symbol: string
   timeframe: string
   validationOk: boolean
@@ -94,7 +107,7 @@ const validationVerdict = (
   baseline: CompactMetrics | null,
   candidate: CompactMetrics | null,
   delta: MetricDelta | null
-) => {
+): AiCodeValidationVerdict => {
   if (!validationOk) {
     return compactDiagnostics(diagnostics).some((diagnostic) => diagnostic.severity === 'error')
       ? 'compile_failed'
@@ -110,13 +123,19 @@ const validationVerdict = (
   return 'mixed'
 }
 
+export const shouldRevertAiCodeChange = (verdict: string | null | undefined) =>
+  verdict === 'worse' || verdict === 'rejected_zero_trades' || verdict === 'mixed_trade_count_collapse'
+
 export function buildAiCodeValidationToolResult({
   action,
   code,
+  codeAppliedToEditor = true,
   baselineResult,
   candidateResult,
   diagnostics,
   patch,
+  revertReason,
+  revertedToPreviousCode = false,
   symbol,
   timeframe,
   validationOk,
@@ -128,12 +147,15 @@ export function buildAiCodeValidationToolResult({
   const compactedDiagnostics = compactDiagnostics(diagnostics)
   const verdict = validationVerdict(validationOk, diagnostics, baseline, candidate, delta)
   const repairRequired = verdict === 'compile_failed' || verdict === 'backtest_failed'
+  const status = repairRequired ? 'needs_repair' : revertedToPreviousCode ? 'reverted' : 'ok'
 
   return JSON.stringify({
     action,
-    code_applied_to_editor: true,
+    code_applied_to_editor: codeAppliedToEditor,
+    reverted_to_previous_code: revertedToPreviousCode,
+    revert_reason: revertReason,
     ...codeDescriptor,
-    status: repairRequired ? 'needs_repair' : 'ok',
+    status,
     patch,
     validation: {
       status: repairRequired ? verdict : 'passed',
@@ -147,6 +169,8 @@ export function buildAiCodeValidationToolResult({
       diagnostics: compactedDiagnostics,
       next_action: repairRequired
         ? 'Fix the diagnostics with set_code_patch, then rely on the automatic validation result again.'
+        : revertedToPreviousCode
+          ? 'The candidate was automatically reverted because validation rejected it. Do not repeat the same patch; inspect the current code and propose a smaller safer change.'
         : 'Summarize the before/after result. Do not claim improvement if verdict is worse or mixed.',
     },
   })

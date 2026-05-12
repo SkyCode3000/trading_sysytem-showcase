@@ -4,7 +4,10 @@ import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
 import { buildTradesToolResult } from './aiContextPacking'
 import { applyCodePatch, type ApplyCodePatchArgs } from './aiCodePatch'
-import { buildAiCodeValidationToolResult } from './aiCodeValidation'
+import {
+  buildAiCodeValidationToolResult,
+  shouldRevertAiCodeChange,
+} from './aiCodeValidation'
 import type { Plan, PlanStep } from './types'
 
 interface UseFrontendToolExecutorArgs {
@@ -32,6 +35,19 @@ export function useFrontendToolExecutor({
       patch?: unknown
     ) => {
       const beforeState = useAppStore.getState()
+      const restoreSnapshot = {
+        code: beforeState.code,
+        result: beforeState.result,
+        inputsSchema: beforeState.inputsSchema,
+        inputValues: beforeState.inputValues,
+        compileLog: beforeState.compileLog,
+        compileDiagnostics: beforeState.compileDiagnostics,
+        scriptMetadata: beforeState.scriptMetadata,
+        engineNotice: beforeState.engineNotice,
+        error: beforeState.error,
+        irId: beforeState.irId,
+        lastCompileKey: beforeState.lastCompileKey,
+      }
       const baselineResult = beforeState.aiBacktestContext?.result ?? beforeState.result
       const sym = beforeState.aiBacktestContext?.symbol ?? symbol
       const tf = beforeState.aiBacktestContext?.timeframe ?? timeframe
@@ -45,13 +61,52 @@ export function useFrontendToolExecutor({
         silent: true,
       })
       const afterState = useAppStore.getState()
-      return buildAiCodeValidationToolResult({
+      const report = buildAiCodeValidationToolResult({
         action,
         baselineResult,
         candidateResult: validationOk ? afterState.result : null,
         code: nextCode,
         diagnostics: afterState.compileDiagnostics,
         patch,
+        symbol: sym,
+        timeframe: tf,
+        validationOk,
+      })
+
+      let verdict: string | undefined
+      try {
+        verdict = (JSON.parse(report) as { validation?: { verdict?: string } }).validation?.verdict
+      } catch {
+        return report
+      }
+
+      if (!validationOk || !shouldRevertAiCodeChange(verdict)) {
+        return report
+      }
+
+      const latestState = useAppStore.getState()
+      latestState.setCode(restoreSnapshot.code)
+      latestState.setResult(restoreSnapshot.result)
+      latestState.setInputsSchema(restoreSnapshot.inputsSchema)
+      latestState.setInputValues(restoreSnapshot.inputValues)
+      latestState.setCompileLog(restoreSnapshot.compileLog)
+      latestState.setCompileDiagnostics(restoreSnapshot.compileDiagnostics)
+      latestState.setScriptMetadata(restoreSnapshot.scriptMetadata)
+      latestState.setEngineNotice(restoreSnapshot.engineNotice)
+      latestState.setError(restoreSnapshot.error)
+      latestState.setIrId(restoreSnapshot.irId)
+      latestState.setLastCompileKey(restoreSnapshot.lastCompileKey)
+
+      return buildAiCodeValidationToolResult({
+        action,
+        baselineResult,
+        candidateResult: afterState.result,
+        code: nextCode,
+        codeAppliedToEditor: false,
+        diagnostics: afterState.compileDiagnostics,
+        patch,
+        revertReason: `validation_verdict_${verdict}`,
+        revertedToPreviousCode: true,
         symbol: sym,
         timeframe: tf,
         validationOk,
