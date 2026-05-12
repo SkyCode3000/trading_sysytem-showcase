@@ -65,6 +65,7 @@ export default function GridOptimizerHistoryRunCard({
   const isScanStage =
     run.stage === 'gpu_scanning' ||
     run.stage === 'cpu_scanning' ||
+    run.stage === 'cpu_adaptive_scanning' ||
     (isRunning && !run.stage)
   const isCalibrating = isRunning && isScanStage && (run.processed_configs ?? 0) < 64
   const runtimeMs =

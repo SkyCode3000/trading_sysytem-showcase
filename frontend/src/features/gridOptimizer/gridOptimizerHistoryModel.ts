@@ -70,6 +70,8 @@ export const formatStageLabel = (stage?: string | null) => {
       return 'Scanning on GPU'
     case 'cpu_scanning':
       return 'Scanning on CPU'
+    case 'cpu_adaptive_scanning':
+      return 'Adaptive CPU scan'
     case 'reranking_shortlist':
       return 'Re-ranking shortlist'
     case 'finalizing_results':

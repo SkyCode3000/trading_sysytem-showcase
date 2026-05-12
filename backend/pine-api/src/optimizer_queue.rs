@@ -154,8 +154,16 @@ pub async fn run_optimizer_worker_stdio() -> anyhow::Result<()> {
     let config = AppConfig::from_env();
     let state =
         AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
+    let (progress_tx, mut progress_rx) = mpsc::channel::<ProgressUpdate>(PROGRESS_CHANNEL_CAPACITY);
+    let progress_task = tokio::spawn(async move {
+        while let Some(update) = progress_rx.recv().await {
+            if let Ok(payload) = serde_json::to_string(&update) {
+                eprintln!("{}{}", worker::OPTIMIZER_WORKER_PROGRESS_PREFIX, payload);
+            }
+        }
+    });
     let hooks = GridOptimizeHooks {
-        progress_tx: None,
+        progress_tx: Some(progress_tx),
         cancel_flag: None,
         resume: input.resume,
     };
@@ -166,6 +174,7 @@ pub async fn run_optimizer_worker_stdio() -> anyhow::Result<()> {
             message: error.0.message,
         },
     };
+    let _ = progress_task.await;
     serde_json::to_writer(std::io::stdout(), &output)?;
     Ok(())
 }

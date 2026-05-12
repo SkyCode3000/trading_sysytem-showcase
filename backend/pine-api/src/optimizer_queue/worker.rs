@@ -2,7 +2,7 @@ use super::*;
 use axum::{http::StatusCode, Json};
 use pine_ir::{ErrorCode, ErrorMetadata};
 use std::process::Stdio;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tracing::warn;
 
@@ -14,6 +14,7 @@ const OPTIMIZER_WORKER_CHILD_ENV: &str = "PINE_OPTIMIZER_WORKER_CHILD";
 const OPTIMIZER_ISOLATE_ENV: &str = "PINE_OPTIMIZER_ISOLATE";
 const OPTIMIZER_WORKER_TIMEOUT_SECS_ENV: &str = "PINE_OPTIMIZER_WORKER_TIMEOUT_SECS";
 const DEFAULT_OPTIMIZER_WORKER_TIMEOUT_SECS: u64 = 1800;
+pub(super) const OPTIMIZER_WORKER_PROGRESS_PREFIX: &str = "__PINE_OPTIMIZER_PROGRESS__";
 
 impl OptimizerQueue {
     pub(crate) fn start(&self, state: AppState, mut receiver: mpsc::Receiver<OptimizerJob>) {
@@ -245,8 +246,15 @@ impl OptimizerQueue {
 
                 let result = if should_run_optimizer_in_worker() {
                     let resume = hooks.resume.clone();
+                    let worker_progress_tx = hooks.progress_tx.clone();
                     drop(hooks);
-                    run_optimizer_job_in_worker(&job.request, resume, cancel_flag.clone()).await
+                    run_optimizer_job_in_worker(
+                        &job.request,
+                        resume,
+                        cancel_flag.clone(),
+                        worker_progress_tx,
+                    )
+                    .await
                 } else {
                     run_grid_optimize_with_hooks(&state, &job.request, Some(hooks)).await
                 };
@@ -433,6 +441,7 @@ async fn run_optimizer_job_in_worker(
     request: &GridOptimizeApiRequest,
     resume: Option<GridOptimizeResumeState>,
     cancel_flag: Arc<AtomicBool>,
+    progress_tx: Option<mpsc::Sender<ProgressUpdate>>,
 ) -> Result<GridOptimizeApiResponse, (StatusCode, Json<crate::handlers::ErrorResponse>)> {
     let input = OptimizerWorkerInput {
         request: request.clone(),
@@ -462,6 +471,13 @@ async fn run_optimizer_job_in_worker(
                 "spawn optimizer worker: {error}"
             )))
         })?;
+
+    let stderr = child.stderr.take().ok_or_else(|| {
+        crate::handlers::error_response(crate::error::ApiError::internal(
+            "optimizer worker stderr unavailable",
+        ))
+    })?;
+    let stderr_task = tokio::spawn(collect_optimizer_worker_stderr(stderr, progress_tx));
 
     let mut stdin = child.stdin.take().ok_or_else(|| {
         crate::handlers::error_response(crate::error::ApiError::internal(
@@ -500,6 +516,9 @@ async fn run_optimizer_job_in_worker(
             return Err(optimizer_worker_error(StatusCode::CONFLICT, "Optimization cancelled"));
         }
     };
+    let stderr = stderr_task
+        .await
+        .unwrap_or_else(|error| format!("optimizer worker stderr reader failed: {error}"));
 
     if !output.status.success() {
         return Err(optimizer_worker_error(
@@ -507,7 +526,7 @@ async fn run_optimizer_job_in_worker(
             format!(
                 "Optimizer worker crashed or exited with status {}. {}",
                 output.status,
-                trim_process_text(&output.stderr)
+                trim_text(&stderr)
             ),
         ));
     }
@@ -519,7 +538,7 @@ async fn run_optimizer_job_in_worker(
                 format!(
                     "decode optimizer worker response: {error}. stdout='{}' stderr='{}'",
                     trim_process_text(&output.stdout),
-                    trim_process_text(&output.stderr)
+                    trim_text(&stderr)
                 ),
             )
         })?;
@@ -534,6 +553,30 @@ async fn run_optimizer_job_in_worker(
             Err(optimizer_worker_error(status, message))
         }
     }
+}
+
+async fn collect_optimizer_worker_stderr(
+    stderr: tokio::process::ChildStderr,
+    progress_tx: Option<mpsc::Sender<ProgressUpdate>>,
+) -> String {
+    let mut reader = BufReader::new(stderr).lines();
+    let mut passthrough = String::new();
+    while let Ok(Some(line)) = reader.next_line().await {
+        if let Some(update) = parse_optimizer_worker_progress_line(&line) {
+            if let Some(tx) = progress_tx.as_ref() {
+                let _ = tx.send(update).await;
+            }
+            continue;
+        }
+        passthrough.push_str(&line);
+        passthrough.push('\n');
+    }
+    passthrough
+}
+
+fn parse_optimizer_worker_progress_line(line: &str) -> Option<ProgressUpdate> {
+    let payload = line.strip_prefix(OPTIMIZER_WORKER_PROGRESS_PREFIX)?;
+    serde_json::from_str(payload).ok()
 }
 
 fn optimizer_worker_error(
@@ -554,11 +597,52 @@ fn optimizer_worker_error(
 
 fn trim_process_text(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes);
+    trim_text(&text)
+}
+
+fn trim_text(text: &str) -> String {
     let trimmed = text.trim();
     const LIMIT: usize = 1200;
     if trimmed.chars().count() <= LIMIT {
         trimmed.to_string()
     } else {
         format!("{}...", trimmed.chars().take(LIMIT).collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod worker_tests {
+    use super::*;
+
+    #[test]
+    fn parses_prefixed_optimizer_worker_progress_line() {
+        let update = ProgressUpdate {
+            processed: 128,
+            total: 512,
+            partial_results: None,
+            stage: Some("gpu_scanning".to_string()),
+            stage_progress: Some(0.25),
+            stage_current: Some(1),
+            stage_total: Some(4),
+            message: Some("GPU fast batch 1 / 4".to_string()),
+        };
+        let line = format!(
+            "{}{}",
+            OPTIMIZER_WORKER_PROGRESS_PREFIX,
+            serde_json::to_string(&update).expect("progress update should serialize")
+        );
+
+        let parsed = parse_optimizer_worker_progress_line(&line)
+            .expect("prefixed progress line should parse");
+
+        assert_eq!(parsed.processed, 128);
+        assert_eq!(parsed.total, 512);
+        assert_eq!(parsed.stage.as_deref(), Some("gpu_scanning"));
+        assert_eq!(parsed.stage_progress, Some(0.25));
+    }
+
+    #[test]
+    fn ignores_regular_optimizer_worker_stderr_line() {
+        assert!(parse_optimizer_worker_progress_line("ordinary log line").is_none());
     }
 }
