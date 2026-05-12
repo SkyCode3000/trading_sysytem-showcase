@@ -131,6 +131,9 @@ test_output.txt
 *.xlsx
 *.csv
 
+# AI sandbox chart artifacts
+/backend/*.png
+
 # Root debug artifacts
 /barstate_debug.txt
 /type_logs.txt

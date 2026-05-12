@@ -17,6 +17,24 @@ fn compact_tool_text(text: &str, max_chars: usize) -> String {
     )
 }
 
+fn python_error_guidance(stderr: &str) -> Option<&'static str> {
+    if stderr.contains("ModuleNotFoundError") {
+        if stderr.contains("No module named 'yfinance'")
+            || stderr.contains("No module named \"yfinance\"")
+        {
+            return Some(
+                "Tool guidance: yfinance is not installed in this sandbox. Do not infer market conclusions from this failed run. Retry with available libraries: requests, pandas, numpy, matplotlib, and mplfinance. For crypto market data, use Binance public REST endpoints such as https://api.binance.com/api/v3/klines or /api/v3/ticker/24hr.",
+            );
+        }
+
+        return Some(
+            "Tool guidance: a requested Python module is not installed in this sandbox. Do not infer conclusions from this failed run. Retry with available libraries or state that the data could not be validated.",
+        );
+    }
+
+    None
+}
+
 pub(in crate::handlers::ws_gateway) async fn execute_tool(
     name: &str,
     args: &serde_json::Value,
@@ -37,6 +55,9 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
                 text = format!("Error: {e}");
             } else if !res.stderr.is_empty() {
                 text = format!("{text}\n\nSTDERR:\n{}", res.stderr);
+            }
+            if let Some(guidance) = python_error_guidance(&res.stderr) {
+                text = format!("{text}\n\n{guidance}");
             }
             if text.is_empty() {
                 text = "(no output)".into();
@@ -104,5 +125,29 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
             )
         }
         _ => (format!("Unknown tool: {name}"), vec![], vec![]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adds_yfinance_retry_guidance_for_missing_module() {
+        let stderr = "Traceback (most recent call last):\nModuleNotFoundError: No module named 'yfinance'";
+        let guidance = python_error_guidance(stderr).unwrap();
+
+        assert!(guidance.contains("yfinance is not installed"));
+        assert!(guidance.contains("Do not infer market conclusions"));
+        assert!(guidance.contains("Binance public REST"));
+    }
+
+    #[test]
+    fn adds_generic_retry_guidance_for_other_missing_modules() {
+        let stderr = "ModuleNotFoundError: No module named 'unknown_pkg'";
+        let guidance = python_error_guidance(stderr).unwrap();
+
+        assert!(guidance.contains("requested Python module is not installed"));
+        assert!(guidance.contains("Retry with available libraries"));
     }
 }
