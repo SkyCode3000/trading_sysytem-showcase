@@ -26,9 +26,11 @@ import useGridOptimizerScriptSelection from './useGridOptimizerScriptSelection'
 
 export default function useGridOptimizerSelectionMenus({
   initialScriptId,
+  onSelectedScriptChange,
   scripts,
 }: {
   initialScriptId?: string | null
+  onSelectedScriptChange?: (scriptId: string) => void
   scripts: ScriptOption[]
 }) {
   const {
@@ -57,7 +59,7 @@ export default function useGridOptimizerSelectionMenus({
   const [rangeFrom, setRangeFrom] = useState<string>('')
   const [rangeTo, setRangeTo] = useState<string>('')
   const { selectedScript, selectedScriptId, setSelectedScriptId } =
-    useGridOptimizerScriptSelection({ initialScriptId, scripts })
+    useGridOptimizerScriptSelection({ initialScriptId, onSelectedScriptChange, scripts })
   const [isRunModalOpen, setIsRunModalOpen] = useState(false)
   const [optimizerMode, setOptimizerMode] = useState<OptimizerMode>('manual')
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null)

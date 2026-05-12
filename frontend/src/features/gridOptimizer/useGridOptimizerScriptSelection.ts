@@ -5,9 +5,11 @@ import type { ScriptOption } from './gridOptimizerSelectionModel'
 
 export default function useGridOptimizerScriptSelection({
   initialScriptId,
+  onSelectedScriptChange,
   scripts,
 }: {
   initialScriptId?: string | null
+  onSelectedScriptChange?: (scriptId: string) => void
   scripts: ScriptOption[]
 }) {
   const initialScriptIdRef = useRef<string | null>(
@@ -28,17 +30,21 @@ export default function useGridOptimizerScriptSelection({
     [selectedScriptId, selectedScriptOption, scripts],
   )
 
-  const setSelectedScriptId = useCallback((scriptId: string, script?: ScriptOption) => {
-    setSelectedScriptIdState(scriptId)
-    if (script) {
-      setSelectedScriptOption(script)
-    }
-    updateUserSettings({
-      scanWorkspace: {
-        lastOpenedScriptId: scriptId,
-      },
-    })
-  }, [])
+  const setSelectedScriptId = useCallback(
+    (scriptId: string, script?: ScriptOption) => {
+      setSelectedScriptIdState(scriptId)
+      if (script) {
+        setSelectedScriptOption(script)
+      }
+      updateUserSettings({
+        scanWorkspace: {
+          lastOpenedScriptId: scriptId,
+        },
+      })
+      onSelectedScriptChange?.(scriptId)
+    },
+    [onSelectedScriptChange],
+  )
 
   useEffect(() => {
     if (!initialScriptId || initialScriptId === selectedScriptId) return

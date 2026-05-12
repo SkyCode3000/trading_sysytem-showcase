@@ -266,6 +266,7 @@ export default function useGridOptimizerController({
     toggleSelectOption,
     replaceParamOverrides,
     resetParamOverrides,
+    clearActiveRunDetail,
     prepareNewRun,
     handleRun,
     handleCancel,

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import GridOptimizerResultsPanel from './GridOptimizerResultsPanel'
@@ -23,6 +23,7 @@ interface GridOptimizerProps {
   onClose?: () => void
   embedded?: boolean
   initialScriptId?: string | null
+  onSelectedScriptChange?: (scriptId: string) => void
   onOpenStudio?: () => void
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
@@ -33,6 +34,7 @@ export default function GridOptimizer({
   onClose: onCloseProp,
   embedded,
   initialScriptId,
+  onSelectedScriptChange,
   onOpenStudio,
   onCreateBot,
   resultsPortal,
@@ -57,6 +59,7 @@ export default function GridOptimizer({
 
   const selection = useGridOptimizerSelectionMenus({
     initialScriptId,
+    onSelectedScriptChange,
     scripts,
   })
   const compileStatus = useScriptCompileStatus(selection.selectedScript, { autoQueue: false })
@@ -139,6 +142,9 @@ export default function GridOptimizer({
   const shell = useGridOptimizerShellState({
     runHistory: controller.runHistory,
   })
+  const { clearActiveRunDetail } = controller
+  const { setContentView } = shell
+  const previousSelectedScriptIdRef = useRef(selection.selectedScriptId)
   const {
     repeatingRunId,
     clearPendingRequestDraft,
@@ -177,6 +183,15 @@ export default function GridOptimizer({
       setExecModeAuto(preferredMode)
     }
   }, [execMode, execModeTouched, setExecModeAuto])
+
+  useEffect(() => {
+    const previousScriptId = previousSelectedScriptIdRef.current
+    if (previousScriptId === selection.selectedScriptId) return
+    previousSelectedScriptIdRef.current = selection.selectedScriptId
+    if (!previousScriptId) return
+    clearActiveRunDetail()
+    setContentView('builder')
+  }, [clearActiveRunDetail, selection.selectedScriptId, setContentView])
 
   const {
     isRunBlockedByPreflight,

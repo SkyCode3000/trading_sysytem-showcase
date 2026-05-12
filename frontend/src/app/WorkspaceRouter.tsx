@@ -52,6 +52,7 @@ export default function WorkspaceRouter({
       {activeTab === 'scan' && (
         <ScanWorkspace
           scriptId={routeScriptId}
+          onSelectScript={(scriptId) => navigateToStrategy(scriptId, 'scan')}
           onOpenStudio={() => navigateToStrategy(routeScriptId, 'studio')}
           onOpenBots={() => navigateToStrategy(routeScriptId, 'bots')}
         />

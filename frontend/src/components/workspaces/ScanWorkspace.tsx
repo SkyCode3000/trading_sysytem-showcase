@@ -3,12 +3,14 @@ import GridOptimizer from '../GridOptimizer'
 
 type ScanWorkspaceProps = {
   scriptId?: string | null
+  onSelectScript?: (scriptId: string) => void
   onOpenStudio?: () => void
   onOpenBots?: () => void
 }
 
 export default function ScanWorkspace({
   scriptId,
+  onSelectScript,
   onOpenStudio,
   onOpenBots,
 }: ScanWorkspaceProps) {
@@ -28,6 +30,7 @@ export default function ScanWorkspace({
           <GridOptimizer
             embedded
             initialScriptId={scriptId}
+            onSelectedScriptChange={onSelectScript}
             resultsPortal={resultsTarget}
             historyPortal={historyTarget}
             onOpenStudio={onOpenStudio}
