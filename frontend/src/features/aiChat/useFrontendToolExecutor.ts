@@ -2,8 +2,9 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useCallback } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
-import { buildSetCodeToolResult, buildTradesToolResult } from './aiContextPacking'
+import { buildTradesToolResult } from './aiContextPacking'
 import { applyCodePatch, type ApplyCodePatchArgs } from './aiCodePatch'
+import { buildAiCodeValidationToolResult } from './aiCodeValidation'
 import type { Plan, PlanStep } from './types'
 
 interface UseFrontendToolExecutorArgs {
@@ -25,21 +26,60 @@ export function useFrontendToolExecutor({
     let args: Record<string, unknown> = {}
     try { args = JSON.parse(argsStr) } catch { /* ok */ }
 
+    const applyAndValidateCode = async (
+      action: 'set_code' | 'set_code_patch',
+      nextCode: string,
+      patch?: unknown
+    ) => {
+      const beforeState = useAppStore.getState()
+      const baselineResult = beforeState.aiBacktestContext?.result ?? beforeState.result
+      const sym = beforeState.aiBacktestContext?.symbol ?? symbol
+      const tf = beforeState.aiBacktestContext?.timeframe ?? timeframe
+      setCode(nextCode)
+      const validationOk = await runBacktest({
+        symbol: sym,
+        timeframe: tf,
+        historyScope: 'loaded',
+        code: nextCode,
+        forceCompile: true,
+        silent: true,
+      })
+      const afterState = useAppStore.getState()
+      return buildAiCodeValidationToolResult({
+        action,
+        baselineResult,
+        candidateResult: validationOk ? afterState.result : null,
+        code: nextCode,
+        diagnostics: afterState.compileDiagnostics,
+        patch,
+        symbol: sym,
+        timeframe: tf,
+        validationOk,
+      })
+    }
+
     switch (name) {
       case 'get_current_code':
         return code || '// No code in editor'
 
       case 'set_code': {
         const newCode = args.code as string
-        if (newCode) setCode(newCode)
-        return buildSetCodeToolResult(newCode ?? '')
+        if (!newCode) {
+          return JSON.stringify({
+            status: 'error',
+            error: 'empty_code',
+          })
+        }
+        return applyAndValidateCode('set_code', newCode)
       }
 
       case 'set_code_patch': {
         const currentCode = useAppStore.getState().code
         const result = applyCodePatch(currentCode, args as ApplyCodePatchArgs)
-        if (result.ok) setCode(result.code)
-        return result.message
+        if (!result.ok) return result.message
+        let patch: unknown
+        try { patch = JSON.parse(result.message) } catch { patch = { status: 'ok' } }
+        return applyAndValidateCode('set_code_patch', result.code, patch)
       }
 
       case 'run_backtest': {

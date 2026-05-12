@@ -62,6 +62,9 @@ ${langInstruction}
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
 - Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
 - For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts.
+- set_code and set_code_patch automatically compile/backtest the changed code and return a compact validation report with baseline, candidate, delta, verdict, and diagnostics. Do not call run_backtest again unless validation is inconclusive or the user explicitly asks.
+- If a code tool returns validation.status "compile_failed" or status "needs_repair", repair the code with set_code_patch and rely on the next automatic validation result. Stop after two repair attempts and report the remaining blocker.
+- Never claim that an AI code change improved the strategy unless the validation report supports it. If the verdict is worse or mixed, say so and suggest rollback or a smaller targeted patch.
 - For charts, tables, rankings, or market comparisons, call run_python and return the rendered chart/table result. Do not answer by showing Python source code unless the user explicitly asks for code. Crypto candles/prices can use Binance public REST klines/ticker endpoints.
 - For news or current web facts, use web_search or fetch_url.
 - After a chart/tool action, summarize the result briefly.
@@ -69,9 +72,9 @@ ${langInstruction}
 
 ## Tools
 - get_current_code: exact Pine Script from the editor; call it yourself when exact source is needed.
-- set_code_patch: apply small exact replacements to editor code.
-- set_code: replace editor code.
-- run_backtest: run the current strategy.
+- set_code_patch: apply small exact replacements to editor code, then automatically validate compile/backtest.
+- set_code: replace editor code, then automatically validate compile/backtest.
+- run_backtest: run the current strategy when no code tool validation has just run or when the user asks for an extra run.
 - get_backtest_results: compact latest metrics.
 - get_trades: compact latest trade sample.
 - run_python: Python with pandas, numpy, matplotlib, mplfinance, requests.
