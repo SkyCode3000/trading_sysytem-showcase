@@ -85,7 +85,15 @@ export default function useGridOptimizerAiGridFill({
           target,
         }),
       })
-      const parsed = parseAiGridFillJson(response.message.content)
+      let parsed: unknown
+      try {
+        parsed = parseAiGridFillJson(response.message.content)
+      } catch {
+        parsed = {
+          summary: 'AI returned malformed JSON, so a safe local grid was generated from strategy inputs.',
+          params: [],
+        }
+      }
       const result = applyAiGridFillSuggestion(inputSchema, parsed, target)
       replaceParamOverrides(result.overrides)
       setShowParams(true)

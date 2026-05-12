@@ -136,11 +136,14 @@ fn ai_grid_messages(
             "market_slots": target.market_slots,
             "max_total_configs": target.max_total_configs,
         },
+        "allowed_input_ids": inputs.iter().map(|input| input.id.as_str()).collect::<Vec<_>>(),
         "rules": [
             "Return JSON only. No markdown.",
-            "Use only ids from inputs.",
             "Use strategy_source to understand the actual entry, exit, risk, filter, and position-management logic before choosing parameters.",
             "Prefer inputs that directly affect strategy.entry, strategy.order, strategy.exit, strategy.close, risk controls, filters, or regime detection.",
+            "CRITICAL: params[].id must be copied exactly from allowed_input_ids / inputs[].id.",
+            "Never put input title, Pine variable name, display label, or translated label in params[].id.",
+            "If unsure, choose fewer parameters but keep every params[].id exact.",
             "Choose only important strategy parameters.",
             "Prefer 2 to 6 enabled parameters.",
             "Final enabled grid must stay under max_input_combinations.",
@@ -153,7 +156,7 @@ fn ai_grid_messages(
         "response_schema": {
             "summary": "short explanation",
             "params": [{
-                "id": "input_id",
+                "id": inputs.first().map(|input| input.id.as_str()).unwrap_or("copy_exact_id_from_allowed_input_ids"),
                 "enabled": true,
                 "min": 1,
                 "max": 10,
@@ -161,6 +164,10 @@ fn ai_grid_messages(
                 "options": ["optional for enum/bool"]
             }]
         },
+        "bad_examples": [
+            {"id": "Entry Offset %", "reason": "title was used instead of exact id"},
+            {"id": "percentEnter variable", "reason": "Pine variable/label was used instead of exact id"}
+        ],
         "inputs": compact_inputs(inputs),
     });
     vec![
@@ -267,6 +274,7 @@ fn normalize_ai_grid(
         .iter()
         .map(|input| (input.id.as_str(), input))
         .collect::<HashMap<_, _>>();
+    let aliases = input_aliases(inputs);
     let mut overrides = HashMap::new();
     let mut input_configs = 1usize;
     for suggestion in suggestions.iter() {
@@ -280,10 +288,10 @@ fn normalize_ai_grid(
         {
             continue;
         }
-        let Some(id) = suggestion.get("id").and_then(Value::as_str) else {
+        let Some(id) = resolve_suggestion_input_id(suggestion, &input_by_id, &aliases) else {
             continue;
         };
-        let Some(input) = input_by_id.get(id) else {
+        let Some(input) = input_by_id.get(id.as_str()) else {
             continue;
         };
         let Some((override_value, count)) = normalize_override(input, suggestion) else {
@@ -312,6 +320,80 @@ fn normalize_ai_grid(
             summary, input_configs, target.market_slots
         ),
     })
+}
+
+fn alias_key(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut prev_was_alnum = false;
+    let mut prev_was_lower_or_digit = false;
+    for ch in value.chars() {
+        if ch.is_ascii_uppercase() && prev_was_lower_or_digit {
+            if prev_was_alnum {
+                out.push(' ');
+            }
+            out.push(ch.to_ascii_lowercase());
+            prev_was_alnum = true;
+            prev_was_lower_or_digit = false;
+            continue;
+        }
+        if ch.is_ascii_alphanumeric() || ch == '%' {
+            out.push(ch.to_ascii_lowercase());
+            prev_was_alnum = true;
+            prev_was_lower_or_digit = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+        } else if prev_was_alnum {
+            out.push(' ');
+            prev_was_alnum = false;
+            prev_was_lower_or_digit = false;
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn input_aliases(inputs: &[InputSchemaItem]) -> HashMap<String, String> {
+    let mut aliases = HashMap::new();
+    for input in inputs {
+        let combined = format!("{} {}", input.id, input.title);
+        for key in [input.id.as_str(), input.title.as_str(), combined.as_str()] {
+            let normalized = alias_key(key);
+            if !normalized.is_empty() {
+                aliases.insert(normalized.clone(), input.id.clone());
+                aliases.insert(normalized.replace(' ', ""), input.id.clone());
+            }
+        }
+    }
+    aliases
+}
+
+fn suggestion_alias(suggestion: &serde_json::Map<String, Value>) -> Option<&str> {
+    [
+        "id",
+        "input_id",
+        "param_id",
+        "name",
+        "title",
+        "label",
+        "parameter",
+    ]
+    .iter()
+    .find_map(|key| suggestion.get(*key).and_then(Value::as_str))
+}
+
+fn resolve_suggestion_input_id<'a>(
+    suggestion: &serde_json::Map<String, Value>,
+    input_by_id: &HashMap<&'a str, &'a InputSchemaItem>,
+    aliases: &HashMap<String, String>,
+) -> Option<String> {
+    let Some(raw) = suggestion_alias(suggestion) else {
+        return None;
+    };
+    if input_by_id.contains_key(raw) {
+        return Some(raw.to_string());
+    }
+    let normalized = alias_key(raw);
+    aliases
+        .get(&normalized)
+        .or_else(|| aliases.get(&normalized.replace(' ', "")))
+        .cloned()
 }
 
 fn read_param_suggestions(value: &Value) -> Vec<serde_json::Map<String, Value>> {
@@ -558,11 +640,16 @@ if ta.crossover(close, ta.sma(close, fast))
             .unwrap()
             .contains("strategy.entry"));
         assert_eq!(payload["strategy_source_meta"]["included"], json!(true));
+        assert_eq!(payload["allowed_input_ids"], json!(["fast"]));
+        assert_eq!(payload["response_schema"]["params"][0]["id"], json!("fast"));
         assert!(payload["rules"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|rule| rule.as_str().unwrap().contains("Use strategy_source")));
+            .any(|rule| rule
+                .as_str()
+                .unwrap()
+                .contains("params[].id must be copied exactly")));
     }
 
     #[test]
@@ -596,5 +683,42 @@ if ta.crossover(close, ta.sma(close, fast))
             ai_grid_target(&["BTCUSDT".to_string()], &["1h".to_string()])
         )
         .is_none());
+    }
+
+    #[test]
+    fn ai_grid_matches_label_aliases_for_squeeze_params() {
+        let mut entry = input("percentEnter", "Entry Offset %", "float", json!(1.2));
+        entry.min = Some(0.0);
+        entry.max = Some(25.0);
+        entry.step = Some(0.1);
+        let mut stop = input("stopLossPercent", "Stop Loss %", "float", json!(0.8));
+        stop.min = Some(0.0);
+        stop.max = Some(25.0);
+        stop.step = Some(0.1);
+        let mut mode = input("bindingMode", "Binding Mode", "string", json!("hl2"));
+        mode.options = Some(vec![json!("low"), json!("close"), json!("hl2"), json!("hlc3")]);
+        let suggestion = json!({
+            "params": [
+                {"title": "Entry Offset %", "min": 0.5, "max": 5, "step": 0.5},
+                {"label": "Stop Loss %", "min": 0.5, "max": 3, "step": 0.25},
+                {"name": "Binding Mode", "options": ["hl2", "hlc3"]}
+            ]
+        });
+        let plan = normalize_ai_grid(
+            &[entry, stop, mode],
+            &suggestion,
+            AiGridTarget {
+                min_input_combinations: 1,
+                preferred_input_combinations: 100,
+                max_input_combinations: 1_000,
+                market_slots: 1,
+                max_total_configs: 50_000,
+            },
+        )
+        .unwrap();
+
+        assert!(plan.overrides.contains_key("percentEnter"));
+        assert!(plan.overrides.contains_key("stopLossPercent"));
+        assert!(plan.overrides.contains_key("bindingMode"));
     }
 }

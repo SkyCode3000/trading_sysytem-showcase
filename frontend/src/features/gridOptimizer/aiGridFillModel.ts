@@ -43,6 +43,12 @@ type AiGridFillPromptOptions = {
 
 type AiGridFillParamSuggestion = {
   id?: unknown
+  input_id?: unknown
+  param_id?: unknown
+  name?: unknown
+  title?: unknown
+  label?: unknown
+  parameter?: unknown
   enabled?: unknown
   min?: unknown
   max?: unknown
@@ -77,12 +83,60 @@ const formatCount = (value: number) =>
 
 const DEFAULT_AI_GRID_FILL_TARGET = buildAiGridFillTarget({ symbols: [], timeframes: [] })
 
-const normalizedInputLabel = (input: InputSchemaItem) =>
-  String(input.title ?? input.id)
+const normalizeAliasKey = (value: unknown) =>
+  String(value ?? '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[^a-z0-9%]+/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
+
+const normalizedInputLabel = (input: InputSchemaItem) =>
+  normalizeAliasKey(input.title ?? input.id)
+
+const buildInputAliasMap = (inputSchema: InputSchemaItem[]) => {
+  const aliases = new Map<string, string>()
+  for (const input of inputSchema) {
+    const keys = [
+      input.id,
+      input.title,
+      normalizeAliasKey(input.id).replace(/\s+/g, ''),
+      normalizeAliasKey(input.title),
+      normalizeAliasKey(`${input.id} ${input.title ?? ''}`),
+    ]
+    for (const key of keys) {
+      const normalized = normalizeAliasKey(key)
+      if (normalized) aliases.set(normalized, input.id)
+      const compact = normalized.replace(/\s+/g, '')
+      if (compact) aliases.set(compact, input.id)
+    }
+  }
+  return aliases
+}
+
+const suggestionInputAlias = (suggestion: AiGridFillParamSuggestion) => {
+  const raw =
+    suggestion.id ??
+    suggestion.input_id ??
+    suggestion.param_id ??
+    suggestion.name ??
+    suggestion.title ??
+    suggestion.label ??
+    suggestion.parameter
+  return typeof raw === 'string' || typeof raw === 'number' ? String(raw) : ''
+}
+
+const resolveSuggestionInputId = (
+  suggestion: AiGridFillParamSuggestion,
+  inputById: Map<string, InputSchemaItem>,
+  aliases: Map<string, string>,
+) => {
+  const raw = suggestionInputAlias(suggestion)
+  if (!raw) return ''
+  if (inputById.has(raw)) return raw
+  const normalized = normalizeAliasKey(raw)
+  return aliases.get(normalized) ?? aliases.get(normalized.replace(/\s+/g, '')) ?? ''
+}
 
 const numericInputLimit = (value: unknown): number | null => {
   const parsed = toFiniteNumber(value)
@@ -194,10 +248,14 @@ export function buildAiGridFillMessages({
       market_slots: target.marketSlots,
       max_total_configs: target.maxTotalConfigs,
     },
+    allowed_input_ids: inputSchema.map((input) => input.id),
     rules: [
       'Return JSON only. No markdown.',
       'Use strategy_source to understand the actual entry, exit, risk, filter, and position-management logic before choosing parameters.',
       'Prefer inputs that directly affect strategy.entry, strategy.order, strategy.exit, strategy.close, risk controls, filters, or regime detection.',
+      'CRITICAL: params[].id must be copied exactly from allowed_input_ids / inputs[].id.',
+      'Never put input title, Pine variable name, display label, or translated label in params[].id.',
+      'If unsure, choose fewer parameters but keep every params[].id exact.',
       'Choose only important strategy parameters.',
       'Prefer 2 to 6 enabled parameters.',
       'Final enabled grid must land between min_input_combinations and max_input_combinations whenever possible.',
@@ -209,7 +267,6 @@ export function buildAiGridFillMessages({
       'For percent offset inputs include low values near 0.1%-0.5%; many valid limit strategies stop trading if the lower edge starts too high.',
       'For stop loss percent inputs include a wider tail up to roughly 8%-12% when allowed.',
       'For time stop minute inputs include 0 (disabled) and daily-scale values such as 1440 when allowed.',
-      'Use only ids from inputs.',
       'Do not include readonly/color/source params unless they have explicit options.',
     ],
     response_schema: {
@@ -217,7 +274,7 @@ export function buildAiGridFillMessages({
       estimated_input_combinations: target.preferredInputCombinations,
       params: [
         {
-          id: 'input_id',
+          id: inputSchema[0]?.id ?? 'copy_exact_id_from_allowed_input_ids',
           enabled: true,
           min: 1,
           max: 10,
@@ -226,6 +283,10 @@ export function buildAiGridFillMessages({
         },
       ],
     },
+    bad_examples: [
+      { id: 'Entry Offset %', reason: 'title was used instead of exact id' },
+      { id: 'percentEnter variable', reason: 'Pine variable/label was used instead of exact id' },
+    ],
     inputs: compactInputSchema(inputSchema),
   }
 
@@ -363,6 +424,43 @@ const normalizeSelectSuggestion = (
   }
 }
 
+const gridPriorityScore = (input: InputSchemaItem) => {
+  const label = normalizedInputLabel(input)
+  let score = 0
+  if (label.includes('entry')) score += 12
+  if (label.includes('exit')) score += 11
+  if (label.includes('stop')) score += 10
+  if (label.includes('risk')) score += 9
+  if (label.includes('offset')) score += 8
+  if (label.includes('length') || label.includes('period')) score += 7
+  if (label.includes('filter') || label.includes('trend') || label.includes('regime')) score += 7
+  if (label.includes('mode')) score += 5
+  if (label.includes('source') || label.includes('color') || label.includes('display')) score -= 20
+  return score
+}
+
+const buildFallbackGridSuggestion = (
+  inputSchema: InputSchemaItem[],
+  defaults: Record<string, ParamOverride>,
+) => {
+  const candidates = inputSchema
+    .map((input, index) => ({
+      input,
+      index,
+      override: defaults[input.id],
+      score: gridPriorityScore(input),
+    }))
+    .filter((item) => item.override && item.override.kind !== 'readonly')
+    .sort((lhs, rhs) => rhs.score - lhs.score || lhs.index - rhs.index)
+  const priorityCandidates = candidates.filter((item) => item.score > 0)
+  const selected = (priorityCandidates.length > 0 ? priorityCandidates : candidates).slice(0, 6)
+
+  return {
+    summary: 'AI response could not be matched to exact input ids, so a safe local grid was generated from strategy inputs.',
+    params: selected.map(({ input }) => ({ id: input.id })),
+  }
+}
+
 export function applyAiGridFillSuggestion(
   inputSchema: InputSchemaItem[],
   suggestion: unknown,
@@ -371,11 +469,12 @@ export function applyAiGridFillSuggestion(
   const defaults = buildDefaultParamOverrides(inputSchema)
   const next = disabledDefaultOverrides(inputSchema)
   const inputById = new Map(inputSchema.map((input) => [input.id, input]))
+  const aliases = buildInputAliasMap(inputSchema)
   const suggestions = readParamSuggestions(suggestion)
   let enabledCount = 0
 
   for (const item of suggestions) {
-    const id = typeof item.id === 'string' ? item.id : ''
+    const id = resolveSuggestionInputId(item, inputById, aliases)
     const input = inputById.get(id)
     const fallback = defaults[id]
     if (!input || !fallback) continue
@@ -391,7 +490,11 @@ export function applyAiGridFillSuggestion(
   }
 
   if (enabledCount === 0) {
-    throw new Error('AI did not produce any usable grid parameters')
+    const fallbackSuggestion = buildFallbackGridSuggestion(inputSchema, defaults)
+    if (fallbackSuggestion.params.length === 0) {
+      throw new Error('AI did not produce any usable grid parameters')
+    }
+    return applyAiGridFillSuggestion(inputSchema, fallbackSuggestion, target)
   }
 
   tuneGridToTarget(inputSchema, next, defaults, target)
