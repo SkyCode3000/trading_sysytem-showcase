@@ -61,6 +61,7 @@ export default function useGridOptimizerAiGridFill({
       }
       const conversation = await api.createConversation(`AI scan grid - ${selectedScript.name}`)
       conversationId = conversation.id
+      const script = await api.getScript(selectedScript.id)
       const target = buildAiGridFillTarget({
         symbols: selectedSymbols,
         timeframes: selectedTimeframes,
@@ -70,7 +71,8 @@ export default function useGridOptimizerAiGridFill({
         model: settings.selected_model || DEFAULT_MODEL_ID,
         max_tokens: 1_000,
         messages: buildAiGridFillMessages({
-          scriptName: selectedScript.name,
+          scriptName: script.name || selectedScript.name,
+          scriptCode: script.code,
           inputSchema,
           scope: {
             symbols: selectedSymbols,

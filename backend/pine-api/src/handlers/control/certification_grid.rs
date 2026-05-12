@@ -89,6 +89,7 @@ pub(in crate::handlers::control) async fn build_certification_scan_request(
         state,
         user_id,
         &context.script.script.name,
+        &context.script.code,
         &extracted.inputs,
         &symbols,
         &timeframes,

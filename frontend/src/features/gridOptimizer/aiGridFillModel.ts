@@ -35,6 +35,7 @@ type AiGridFillScope = {
 
 type AiGridFillPromptOptions = {
   scriptName: string
+  scriptCode?: string
   inputSchema: InputSchemaItem[]
   scope: AiGridFillScope
   target?: AiGridFillTarget
@@ -137,15 +138,54 @@ const compactInputSchema = (inputSchema: InputSchemaItem[]) =>
     options: input.options,
   }))
 
+const MAX_STRATEGY_SOURCE_CHARS = 12_000
+
+export const compactStrategySourceForGridFill = (code?: string) => {
+  const normalized = String(code ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim()
+  if (!normalized) {
+    return {
+      source: null,
+      chars: 0,
+      truncated: false,
+    }
+  }
+  if (normalized.length <= MAX_STRATEGY_SOURCE_CHARS) {
+    return {
+      source: normalized,
+      chars: normalized.length,
+      truncated: false,
+    }
+  }
+
+  const half = Math.floor((MAX_STRATEGY_SOURCE_CHARS - 96) / 2)
+  return {
+    source: `${normalized.slice(0, half).trimEnd()}\n\n/* source truncated for token budget */\n\n${normalized
+      .slice(-half)
+      .trimStart()}`,
+    chars: normalized.length,
+    truncated: true,
+  }
+}
+
 export function buildAiGridFillMessages({
   scriptName,
+  scriptCode,
   inputSchema,
   scope,
   target = buildAiGridFillTarget(scope),
 }: AiGridFillPromptOptions): AiChatRequestMessage[] {
+  const strategySource = compactStrategySourceForGridFill(scriptCode)
   const payload = {
     task: 'Fill a safe optimizer parameter grid for a Pine strategy scan.',
     script_name: scriptName,
+    strategy_source: strategySource.source,
+    strategy_source_meta: {
+      included: Boolean(strategySource.source),
+      chars: strategySource.chars,
+      truncated: strategySource.truncated,
+    },
     scope,
     target_grid_density: {
       min_input_combinations: target.minInputCombinations,
@@ -156,6 +196,8 @@ export function buildAiGridFillMessages({
     },
     rules: [
       'Return JSON only. No markdown.',
+      'Use strategy_source to understand the actual entry, exit, risk, filter, and position-management logic before choosing parameters.',
+      'Prefer inputs that directly affect strategy.entry, strategy.order, strategy.exit, strategy.close, risk controls, filters, or regime detection.',
       'Choose only important strategy parameters.',
       'Prefer 2 to 6 enabled parameters.',
       'Final enabled grid must land between min_input_combinations and max_input_combinations whenever possible.',

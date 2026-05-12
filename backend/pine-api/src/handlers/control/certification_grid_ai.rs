@@ -14,6 +14,7 @@ const AI_GRID_TARGET_MIN_INPUT_COMBINATIONS: usize = 500;
 const AI_GRID_TARGET_PREFERRED_INPUT_COMBINATIONS: usize = 2_000;
 const AI_GRID_TARGET_MAX_INPUT_COMBINATIONS: usize = 8_000;
 const AI_GRID_TARGET_MAX_TOTAL_CONFIGS: usize = 50_000;
+const AI_GRID_MAX_SOURCE_CHARS: usize = 12_000;
 
 #[derive(Debug, Clone)]
 pub(super) struct AiGridPlan {
@@ -35,6 +36,7 @@ pub(super) async fn maybe_build_ai_grid_plan(
     state: &AppState,
     user_id: Uuid,
     script_name: &str,
+    script_code: &str,
     inputs: &[InputSchemaItem],
     symbols: &[String],
     timeframes: &[String],
@@ -55,7 +57,15 @@ pub(super) async fn maybe_build_ai_grid_plan(
         .filter(|model| !model.trim().is_empty())
         .unwrap_or_else(|| DEFAULT_AI_GRID_MODEL.to_string());
     let target = ai_grid_target(symbols, timeframes);
-    let messages = ai_grid_messages(script_name, &candidates, symbols, timeframes, depth, target);
+    let messages = ai_grid_messages(
+        script_name,
+        script_code,
+        &candidates,
+        symbols,
+        timeframes,
+        depth,
+        target,
+    );
     let completion = ai_service::complete_chat(
         &token,
         ai_service::OpenRouterChatCompletionRequest {
@@ -92,15 +102,23 @@ fn ai_grid_target(symbols: &[String], timeframes: &[String]) -> AiGridTarget {
 
 fn ai_grid_messages(
     script_name: &str,
+    script_code: &str,
     inputs: &[InputSchemaItem],
     symbols: &[String],
     timeframes: &[String],
     depth: CertificationScanDepth,
     target: AiGridTarget,
 ) -> Vec<Value> {
+    let source = compact_strategy_source(script_code);
     let payload = serde_json::json!({
         "task": "Fill a safe optimizer parameter grid for automatic Pine strategy certification.",
         "script_name": script_name,
+        "strategy_source": source.source,
+        "strategy_source_meta": {
+            "included": source.source.is_some(),
+            "chars": source.chars,
+            "truncated": source.truncated,
+        },
         "scan_depth": match depth {
             CertificationScanDepth::Deep => "deep",
             CertificationScanDepth::MarketFit => "market_fit",
@@ -121,6 +139,8 @@ fn ai_grid_messages(
         "rules": [
             "Return JSON only. No markdown.",
             "Use only ids from inputs.",
+            "Use strategy_source to understand the actual entry, exit, risk, filter, and position-management logic before choosing parameters.",
+            "Prefer inputs that directly affect strategy.entry, strategy.order, strategy.exit, strategy.close, risk controls, filters, or regime detection.",
             "Choose only important strategy parameters.",
             "Prefer 2 to 6 enabled parameters.",
             "Final enabled grid must stay under max_input_combinations.",
@@ -153,6 +173,57 @@ fn ai_grid_messages(
             "content": payload.to_string(),
         }),
     ]
+}
+
+struct CompactStrategySource {
+    source: Option<String>,
+    chars: usize,
+    truncated: bool,
+}
+
+fn compact_strategy_source(code: &str) -> CompactStrategySource {
+    let normalized = code.replace("\r\n", "\n");
+    let trimmed = normalized.trim();
+    if trimmed.is_empty() {
+        return CompactStrategySource {
+            source: None,
+            chars: 0,
+            truncated: false,
+        };
+    }
+    if trimmed.len() <= AI_GRID_MAX_SOURCE_CHARS {
+        return CompactStrategySource {
+            source: Some(trimmed.to_string()),
+            chars: trimmed.len(),
+            truncated: false,
+        };
+    }
+
+    let half = (AI_GRID_MAX_SOURCE_CHARS.saturating_sub(96)) / 2;
+    let head = trimmed
+        .char_indices()
+        .take_while(|(index, _)| *index <= half)
+        .last()
+        .map(|(index, ch)| &trimmed[..index + ch.len_utf8()])
+        .unwrap_or("");
+    let tail_start = trimmed
+        .char_indices()
+        .rev()
+        .take_while(|(index, _)| trimmed.len().saturating_sub(*index) <= half)
+        .last()
+        .map(|(index, _)| index)
+        .unwrap_or(trimmed.len());
+    let tail = &trimmed[tail_start..];
+
+    CompactStrategySource {
+        source: Some(format!(
+            "{}\n\n/* source truncated for token budget */\n\n{}",
+            head.trim_end(),
+            tail.trim_start()
+        )),
+        chars: trimmed.len(),
+        truncated: true,
+    }
 }
 
 fn compact_inputs(inputs: &[InputSchemaItem]) -> Vec<Value> {
@@ -462,6 +533,36 @@ mod tests {
         assert!(plan.overrides.contains_key("fast"));
         assert!(plan.overrides.contains_key("enabled"));
         assert!(plan.summary.contains("Use trend controls."));
+    }
+
+    #[test]
+    fn ai_grid_messages_include_strategy_source_context() {
+        let messages = ai_grid_messages(
+            "Trend Strategy",
+            r#"//@version=5
+strategy("Trend Strategy")
+fast = input.int(10, "Fast")
+if ta.crossover(close, ta.sma(close, fast))
+    strategy.entry("L", strategy.long)"#,
+            &[input("fast", "Fast", "int", json!(10))],
+            &["BTCUSDT".to_string()],
+            &["1h".to_string()],
+            CertificationScanDepth::Deep,
+            ai_grid_target(&["BTCUSDT".to_string()], &["1h".to_string()]),
+        );
+        let content = messages[1].get("content").and_then(Value::as_str).unwrap();
+        let payload: Value = serde_json::from_str(content).unwrap();
+
+        assert!(payload["strategy_source"]
+            .as_str()
+            .unwrap()
+            .contains("strategy.entry"));
+        assert_eq!(payload["strategy_source_meta"]["included"], json!(true));
+        assert!(payload["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|rule| rule.as_str().unwrap().contains("Use strategy_source")));
     }
 
     #[test]
