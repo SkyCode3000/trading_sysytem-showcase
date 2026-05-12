@@ -476,7 +476,7 @@ const quantFallbackNumericSuggestion = (input: InputSchemaItem) => {
   })
 
   if (label.includes('time') && label.includes('stop') && label.includes('minute')) {
-    return withOrder(0, 2160, 360)
+    return withOrder(0, 2160, 720)
   }
 
   if (label.includes('stop loss') && label.includes('%')) {
@@ -484,11 +484,11 @@ const quantFallbackNumericSuggestion = (input: InputSchemaItem) => {
   }
 
   if (label.includes('entry') && label.includes('offset') && label.includes('%')) {
-    return withOrder(0.1, Math.max(2, defaultValue * 1.75), 0.2)
+    return withOrder(0.1, Math.max(1.1, defaultValue * 0.9), 0.2)
   }
 
   if (label.includes('exit') && label.includes('offset') && label.includes('%')) {
-    return withOrder(0.5, Math.max(3, defaultValue * 1.75), 0.5)
+    return withOrder(Math.max(0.1, defaultValue * 0.5), Math.max(2.8, defaultValue * 1.75), 0.4)
   }
 
   if (label.includes('offset') && label.includes('%')) {
@@ -513,7 +513,7 @@ const quantFallbackSelectSuggestion = (input: InputSchemaItem, fallback: ParamOv
   if (availableOptions.length === 0) return { id: input.id }
 
   if (label.includes('binding') || label.includes('source') || label.includes('price')) {
-    const preferred = ['high', 'hl2', 'hlc3', 'low', 'close']
+    const preferred = ['high', 'hl2', 'hlc3']
     const selected = preferred
       .map((value) => availableOptions.find((option) => optionValueKey(option) === optionValueKey(value)))
       .filter((option): option is OptimizerSelectOption => option !== undefined)
