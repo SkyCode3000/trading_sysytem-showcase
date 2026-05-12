@@ -14,6 +14,7 @@ import {
 import {
   resolveControllerGpuModeStatus,
 } from './gridOptimizerControllerModel'
+import { isActiveOptimizerStatus } from './runStatus'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
 import useGridOptimizerRunDetailState from './useGridOptimizerRunDetailState'
@@ -178,6 +179,13 @@ export default function useGridOptimizerController({
     setActiveRunId(latestRun.id)
     void loadRunDetail(latestRun.id)
   }, [activeRunId, loadRunDetail, runHistory, setActiveRunId])
+  useEffect(() => {
+    if (!activeRunId || !isActiveOptimizerStatus(runStatus)) return
+    const timer = window.setInterval(() => {
+      void loadRunDetail(activeRunId)
+    }, 2_000)
+    return () => window.clearInterval(timer)
+  }, [activeRunId, loadRunDetail, runStatus])
 
   const handleRun = useGridOptimizerRunLauncher({
     adaptiveQuality,
