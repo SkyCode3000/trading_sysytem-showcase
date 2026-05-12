@@ -12,7 +12,6 @@ interface GridOptimizerResultsRowProps {
   paramColumns: OptimizerParamColumn[]
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
-  isHighlighted?: boolean
 }
 
 function RowActionButton({
@@ -40,26 +39,14 @@ export default function GridOptimizerResultsRow({
   paramColumns,
   onOpenResultInStudio,
   onCreateBotFromResult,
-  isHighlighted,
 }: GridOptimizerResultsRowProps) {
   return (
     <tr
       key={`${activeRunId ?? 'static'}-${index}`}
-      className={`border-t border-border transition-colors hover:bg-[hsl(var(--surface-soft)/0.14)] ${
-        isHighlighted
-          ? 'bg-primary/10 outline outline-1 outline-primary/35'
-          : ''
-      }`}
+      className="border-t border-border transition-colors hover:bg-[hsl(var(--surface-soft)/0.14)]"
     >
       <td className="px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span>{index + 1}</span>
-          {isHighlighted ? (
-            <span className="rounded-full border border-primary/35 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
-              Verified
-            </span>
-          ) : null}
-        </div>
+        <span>{index + 1}</span>
       </td>
       {paramColumns.map((column) => (
         <td

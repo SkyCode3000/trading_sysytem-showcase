@@ -20,10 +20,6 @@ import {
   toggleOptimizerResultsSort,
   type OptimizerResultsSortKey,
 } from './resultsTree'
-import {
-  isNarrowExactVerificationRun,
-  optimizerResultSignature,
-} from './optimizerResultIdentity'
 
 interface GridOptimizerResultsPanelProps {
   resultsPortal?: HTMLElement | null
@@ -36,13 +32,6 @@ interface GridOptimizerResultsPanelProps {
   activeRunId: string | null
   activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
-  relatedCandidateRun?: {
-    id: string
-    name?: string | null
-    request: GridOptimizeRequest
-    results: GridResult[]
-  } | null
-  isLoadingRelatedCandidateRun?: boolean
   scriptCode?: string | null
   onOpenNewRun?: () => void
   onOpenResultInStudio?: (result: GridResult) => void
@@ -60,8 +49,6 @@ export default function GridOptimizerResultsPanel({
   activeRunId,
   activeRunRequest,
   activeRunInputSchema,
-  relatedCandidateRun,
-  isLoadingRelatedCandidateRun,
   scriptCode,
   onOpenNewRun,
   onOpenResultInStudio,
@@ -124,61 +111,6 @@ export default function GridOptimizerResultsPanel({
     }
     return next
   }, [activeRunRequest?.sort_by, groupedResults, tableSort])
-  const isExactVerification = isNarrowExactVerificationRun({
-    request: activeRunRequest,
-    resultCount: results.length,
-    totalConfigs,
-  })
-  const highlightedResultSignature =
-    isExactVerification && results[0] ? optimizerResultSignature(results[0]) : null
-  const relatedParamColumns = useMemo(
-    () =>
-      relatedCandidateRun
-        ? buildOptimizerParamColumns(
-            activeRunInputSchema,
-            relatedCandidateRun.request,
-            relatedCandidateRun.results,
-            relatedCandidateRun.request.code,
-          )
-        : [],
-    [activeRunInputSchema, relatedCandidateRun],
-  )
-  const relatedGroupedResults = useMemo(
-    () =>
-      relatedCandidateRun
-        ? groupOptimizerResults(relatedCandidateRun.results, relatedCandidateRun.request.sort_by)
-        : [],
-    [relatedCandidateRun],
-  )
-  const relatedExpandedSymbols = useMemo(
-    () => new Set(relatedGroupedResults.map((group) => group.symbol)),
-    [relatedGroupedResults],
-  )
-  const relatedExpandedTimeframes = useMemo(
-    () =>
-      new Set(
-        relatedGroupedResults.flatMap((group) =>
-          group.timeframes.map((timeframe) => timeframe.key),
-        ),
-      ),
-    [relatedGroupedResults],
-  )
-  const relatedSortedRowsByTimeframeKey = useMemo(() => {
-    const next = new Map<string, (typeof relatedGroupedResults)[number]['timeframes'][number]['rows']>()
-    for (const symbolGroup of relatedGroupedResults) {
-      for (const timeframeGroup of symbolGroup.timeframes) {
-        next.set(
-          timeframeGroup.key,
-          sortOptimizerIndexedResults(
-            timeframeGroup.rows,
-            tableSort,
-            relatedCandidateRun?.request.sort_by,
-          ),
-        )
-      }
-    }
-    return next
-  }, [relatedCandidateRun?.request.sort_by, relatedGroupedResults, tableSort])
 
   if (!shouldShow) return null
 
@@ -252,15 +184,6 @@ export default function GridOptimizerResultsPanel({
         totalConfigs={totalConfigs}
       />
 
-      {isExactVerification ? (
-        <div className="border-b border-primary/20 bg-primary/10 px-4 py-3 text-sm">
-          <div className="font-semibold text-primary">Exact verification of selected candidate</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            The highlighted row is the candidate being checked exactly. Other candidates from the source scan stay visible below for comparison.
-          </div>
-        </div>
-      ) : null}
-
       {results.length > 0 ? (
         <GridOptimizerResultsTable
           activeRunId={activeRunId}
@@ -273,47 +196,12 @@ export default function GridOptimizerResultsPanel({
           onToggleSort={handleToggleSort}
           onToggleSymbol={toggleSymbol}
           onToggleTimeframe={toggleTimeframe}
-          highlightedResultSignature={highlightedResultSignature}
           onOpenResultInStudio={onOpenResultInStudio}
           onCreateBotFromResult={onCreateBotFromResult}
         />
       ) : (
         <GridOptimizerResultsEmptyState onOpenNewRun={onOpenNewRun} />
       )}
-
-      {isExactVerification ? (
-        <div className="border-t border-border/70">
-          <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Other source candidates</div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {relatedCandidateRun
-                  ? `${relatedCandidateRun.name ?? 'Source scan'} · ${formatOptimizerResultCount(relatedCandidateRun.results.length)} candidates`
-                  : isLoadingRelatedCandidateRun
-                    ? 'Loading source scan candidates...'
-                    : 'No source scan candidates found yet.'}
-              </div>
-            </div>
-          </div>
-          {relatedCandidateRun && relatedCandidateRun.results.length > 0 ? (
-            <GridOptimizerResultsTable
-              activeRunId={relatedCandidateRun.id}
-              groupedResults={relatedGroupedResults}
-              expandedSymbols={relatedExpandedSymbols}
-              expandedTimeframes={relatedExpandedTimeframes}
-              paramColumns={relatedParamColumns}
-              sortedRowsByTimeframeKey={relatedSortedRowsByTimeframeKey}
-              tableSort={tableSort}
-              onToggleSort={handleToggleSort}
-              onToggleSymbol={() => undefined}
-              onToggleTimeframe={() => undefined}
-              highlightedResultSignature={highlightedResultSignature}
-              onOpenResultInStudio={onOpenResultInStudio}
-              onCreateBotFromResult={onCreateBotFromResult}
-            />
-          ) : null}
-        </div>
-      ) : null}
     </Panel>
   )
 

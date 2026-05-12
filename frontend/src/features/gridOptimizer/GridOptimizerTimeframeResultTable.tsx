@@ -7,7 +7,6 @@ import type {
 } from './resultsTree'
 import GridOptimizerResultsRow from './GridOptimizerResultsRow'
 import GridOptimizerResultsSortHeader from './GridOptimizerResultsSortHeader'
-import { optimizerResultSignature } from './optimizerResultIdentity'
 
 interface GridOptimizerTimeframeResultTableProps {
   activeRunId: string | null
@@ -17,7 +16,6 @@ interface GridOptimizerTimeframeResultTableProps {
   onToggleSort: (key: OptimizerResultsSortKey) => void
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
-  highlightedResultSignature?: string | null
 }
 
 export default function GridOptimizerTimeframeResultTable({
@@ -28,7 +26,6 @@ export default function GridOptimizerTimeframeResultTable({
   onToggleSort,
   onOpenResultInStudio,
   onCreateBotFromResult,
-  highlightedResultSignature,
 }: GridOptimizerTimeframeResultTableProps) {
   return (
     <div className="overflow-auto">
@@ -118,9 +115,6 @@ export default function GridOptimizerTimeframeResultTable({
               index={index}
               result={result}
               paramColumns={paramColumns}
-              isHighlighted={
-                highlightedResultSignature === optimizerResultSignature(result)
-              }
               onOpenResultInStudio={onOpenResultInStudio}
               onCreateBotFromResult={onCreateBotFromResult}
             />

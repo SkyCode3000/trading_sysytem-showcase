@@ -1,8 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import type {
-  GridOptimizeRequest,
-  GridResult,
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   ScriptCompileStatus,
@@ -16,8 +14,6 @@ import {
 import {
   resolveControllerGpuModeStatus,
 } from './gridOptimizerControllerModel'
-import { api } from '../../lib/api'
-import { isNarrowExactVerificationRun } from './optimizerResultIdentity'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
 import useGridOptimizerRunDetailState from './useGridOptimizerRunDetailState'
@@ -65,13 +61,6 @@ export default function useGridOptimizerController({
   scriptCompileError: string | null
 }) {
   const [error, setError] = useState<string | null>(null)
-  const [relatedCandidateRun, setRelatedCandidateRun] = useState<{
-    id: string
-    name?: string | null
-    request: GridOptimizeRequest
-    results: GridResult[]
-  } | null>(null)
-  const [isLoadingRelatedCandidateRun, setIsLoadingRelatedCandidateRun] = useState(false)
 
   const {
     inputSchema,
@@ -179,70 +168,6 @@ export default function useGridOptimizerController({
   }, [activeRunUpdate, applyRunUpdate])
 
   useEffect(() => {
-    let cancelled = false
-    const activeSummary = runHistory.find((run) => run.id === activeRunId)
-    const isExactVerification = isNarrowExactVerificationRun({
-      request: activeRunRequest,
-      resultCount: results.length,
-      totalConfigs,
-    })
-
-    setRelatedCandidateRun(null)
-    if (!isExactVerification || !activeRunRequest?.script_id || !activeRunId) {
-      setIsLoadingRelatedCandidateRun(false)
-      return () => {
-        cancelled = true
-      }
-    }
-
-    const candidateSummaries = runHistory
-      .filter((run) => run.id !== activeRunId)
-      .filter((run) => run.status === 'completed')
-      .filter((run) => !activeSummary || run.created_at <= activeSummary.created_at)
-      .filter((run) => (run.request_summary?.top_k ?? 0) > 1)
-      .slice(0, 12)
-
-    if (candidateSummaries.length === 0) {
-      setIsLoadingRelatedCandidateRun(false)
-      return () => {
-        cancelled = true
-      }
-    }
-
-    setIsLoadingRelatedCandidateRun(true)
-    void (async () => {
-      for (const summary of candidateSummaries) {
-        try {
-          const detail = await api.optimizerGet(summary.id)
-          if (cancelled) return
-          const candidateResults = detail.result?.results ?? detail.partial_results ?? []
-          if (
-            detail.request.script_id === activeRunRequest.script_id &&
-            detail.request.execution_mode !== 'cpu' &&
-            candidateResults.length > 1
-          ) {
-            setRelatedCandidateRun({
-              id: detail.id,
-              name: detail.name,
-              request: detail.request,
-              results: candidateResults,
-            })
-            setIsLoadingRelatedCandidateRun(false)
-            return
-          }
-        } catch {
-          // Ignore stale or deleted runs and continue looking for the nearest source scan.
-        }
-      }
-      if (!cancelled) setIsLoadingRelatedCandidateRun(false)
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [activeRunId, activeRunRequest, results.length, runHistory, totalConfigs])
-
-  useEffect(() => {
     if (execMode !== 'cpu' && execMode !== 'cpu_adaptive' && gpuModeStatus.disabled) {
       setExecMode('cpu')
     }
@@ -326,8 +251,6 @@ export default function useGridOptimizerController({
     gpuModeStatus,
     activeRunRequest,
     activeRunInputSchema,
-    relatedCandidateRun,
-    isLoadingRelatedCandidateRun,
     preparedOptimizerOverrides,
     optimizerSpaceEstimate,
     estimatedPresetCount,
