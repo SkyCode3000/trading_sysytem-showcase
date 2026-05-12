@@ -193,33 +193,68 @@ impl OptimizerQueue {
                     let mut pending: Option<ProgressUpdate> = None;
                     let mut last_event_emit_at = Instant::now() - PROGRESS_EVENT_EMIT_INTERVAL;
                     let mut last_persist_at = Instant::now() - PROGRESS_PERSIST_INTERVAL;
-                    while let Some(update) = progress_rx.recv().await {
-                        let is_terminal = update.total > 0 && update.processed >= update.total;
-                        pending = Some(update);
-                        let should_emit_event = is_terminal
-                            || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
-                        let should_persist =
-                            is_terminal || last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL;
-                        if should_emit_event || should_persist {
-                            if let Some(latest) = pending.as_ref() {
-                                if should_emit_event {
-                                    emit_progress(
-                                        &state_clone,
-                                        run_id,
-                                        user_id,
-                                        &progress_trigger_source,
-                                        progress_schedule_id,
-                                        &started_at,
-                                        latest,
-                                    );
-                                    last_event_emit_at = Instant::now();
+                    let mut flush_tick = tokio::time::interval(PROGRESS_EVENT_EMIT_INTERVAL);
+                    flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                    loop {
+                        tokio::select! {
+                            update = progress_rx.recv() => {
+                                let Some(update) = update else {
+                                    break;
+                                };
+                                let is_terminal = update.total > 0 && update.processed >= update.total;
+                                pending = Some(update);
+                                let should_emit_event = is_terminal
+                                    || last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
+                                let should_persist =
+                                    is_terminal || last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL;
+                                if should_emit_event || should_persist {
+                                    if let Some(latest) = pending.as_ref() {
+                                        if should_emit_event {
+                                            emit_progress(
+                                                &state_clone,
+                                                run_id,
+                                                user_id,
+                                                &progress_trigger_source,
+                                                progress_schedule_id,
+                                                &started_at,
+                                                latest,
+                                            );
+                                            last_event_emit_at = Instant::now();
+                                        }
+                                        if should_persist {
+                                            persist_progress(&repo_clone, run_id, latest).await;
+                                            last_persist_at = Instant::now();
+                                        }
+                                        if is_terminal {
+                                            pending = None;
+                                        }
+                                    }
                                 }
-                                if should_persist {
-                                    persist_progress(&repo_clone, run_id, latest).await;
-                                    last_persist_at = Instant::now();
-                                }
-                                if is_terminal {
-                                    pending = None;
+                            }
+                            _ = flush_tick.tick() => {
+                                let should_emit_event =
+                                    last_event_emit_at.elapsed() >= PROGRESS_EVENT_EMIT_INTERVAL;
+                                let should_persist =
+                                    last_persist_at.elapsed() >= PROGRESS_PERSIST_INTERVAL;
+                                if should_emit_event || should_persist {
+                                    if let Some(latest) = pending.as_ref() {
+                                        if should_emit_event {
+                                            emit_progress(
+                                                &state_clone,
+                                                run_id,
+                                                user_id,
+                                                &progress_trigger_source,
+                                                progress_schedule_id,
+                                                &started_at,
+                                                latest,
+                                            );
+                                            last_event_emit_at = Instant::now();
+                                        }
+                                        if should_persist {
+                                            persist_progress(&repo_clone, run_id, latest).await;
+                                            last_persist_at = Instant::now();
+                                        }
+                                    }
                                 }
                             }
                         }
