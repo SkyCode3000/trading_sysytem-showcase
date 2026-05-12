@@ -58,16 +58,17 @@ ${langInstruction}
 - Be concise and action-oriented.
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
+- Never ask the user to run a tool function such as get_current_code(), get_backtest_results(), or run_backtest(). If a needed tool is available, call it yourself. If it is unavailable, say what information is missing in normal language.
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
 - Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
 - For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts.
-- For charts or market data, use run_python. Crypto candles/prices can use Binance public REST klines/ticker endpoints.
+- For charts, tables, rankings, or market comparisons, call run_python and return the rendered chart/table result. Do not answer by showing Python source code unless the user explicitly asks for code. Crypto candles/prices can use Binance public REST klines/ticker endpoints.
 - For news or current web facts, use web_search or fetch_url.
 - After a chart/tool action, summarize the result briefly.
 - Avoid repeated tool calls unless the previous call failed or returned insufficient data.
 
 ## Tools
-- get_current_code: exact Pine Script from the editor.
+- get_current_code: exact Pine Script from the editor; call it yourself when exact source is needed.
 - set_code_patch: apply small exact replacements to editor code.
 - set_code: replace editor code.
 - run_backtest: run the current strategy.
@@ -290,6 +291,8 @@ const POWER_PATTERNS = [
 
 const BALANCED_PATTERNS = [
   /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot|chart|candle|price|market|news|latest|plan|steps)\b/i,
+  /\b(table|ranking|rank|compare)\b/i,
+  /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|сделк|ордер|график|таблиц|рейтинг|ранжир|свеч|цена|рынок|волатил|новост|последн|план|шаг)/i,
   /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|сделк|ордер|график|свеч|цена|рынок|новост|последн|план|шаг)/i,
 ]
 
@@ -349,6 +352,8 @@ export function selectAiToolsForPrompt(
 
   if (hasAny(hintSource, [
     /\b(chart|candle|price|market|quote|ohlcv|binance|volatile|volatility|draw)\b/i,
+    /\b(table|ranking|rank|compare)\b/i,
+    /(график|таблиц|рейтинг|ранжир|свеч|цена|рынок|котиров|волатил|волотил|нарис|нирис|покажи|сравни)/i,
     /(график|свеч|цена|рынок|котиров|волатил|нарис)/i,
   ])) {
     addTools(selected, TOOL_NAMES.market)
@@ -356,6 +361,7 @@ export function selectAiToolsForPrompt(
 
   if (hasAny(hintSource, [
     /\b(news|latest|today|internet|web|site|url|fetch|search|current)\b/i,
+    /(новост|последн|сегодня|интернет|сайт|ссылк|поиск|актуальн)/i,
     /(новост|последн|сегодня|интернет|сайт|ссылка|поиск|актуальн)/i,
   ])) {
     addTools(selected, TOOL_NAMES.web)
