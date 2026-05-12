@@ -30,9 +30,10 @@ loader.config({ paths: { vs: '/monaco/vs' } })
 
 type EditorPanelProps = {
   onOpenLibrary?: () => void
+  onOpenScript?: (scriptId: string) => void
 }
 
-export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
+export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanelProps) {
   const {
     code,
     setCode,
@@ -131,6 +132,7 @@ export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
       const saved = await api.saveScript(name, code, currentScript?.id)
       setCurrentScript(toScriptListItem(saved))
       setScripts(toScriptListItems(upsertCachedScript(saved)))
+      onOpenScript?.(saved.id)
       addHistoryEntry({
         scriptId: saved.id,
         name: saved.name,
@@ -148,6 +150,7 @@ export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
       if (script.code) {
         setCode(script.code)
         setCurrentScript(script)
+        onOpenScript?.(script.id)
         closeEditorDialog()
         return
       }
@@ -156,6 +159,7 @@ export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
       setScripts(toScriptListItems(upsertCachedScript(loaded)))
       setCurrentScript(toScriptListItem(loaded))
       setCode(loaded.code)
+      onOpenScript?.(loaded.id)
       closeEditorDialog()
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Failed to load saved script')
@@ -173,6 +177,7 @@ export default function EditorPanel({ onOpenLibrary }: EditorPanelProps) {
         setScripts(toScriptListItems(upsertCachedScript(loaded)))
         setCurrentScript(toScriptListItem(loaded))
         setCode(loaded.code)
+        onOpenScript?.(loaded.id)
         closeEditorDialog()
       })
       .catch((err) => {

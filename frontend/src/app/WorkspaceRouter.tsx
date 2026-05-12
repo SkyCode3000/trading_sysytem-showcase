@@ -47,7 +47,10 @@ export default function WorkspaceRouter({
         />
       )}
       {activeTab === 'studio' && (
-        <EditorWorkspace onOpenLibrary={() => navigate({ kind: 'library' })} />
+        <EditorWorkspace
+          onOpenLibrary={() => navigate({ kind: 'library' })}
+          onOpenScript={(scriptId) => navigateToStrategy(scriptId, 'studio')}
+        />
       )}
       {activeTab === 'scan' && (
         <ScanWorkspace

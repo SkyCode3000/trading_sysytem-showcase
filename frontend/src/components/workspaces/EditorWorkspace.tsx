@@ -16,10 +16,12 @@ const StrategySettingsPanel = lazy(() => import('../StrategySettingsPanel'))
 
 type EditorWorkspaceProps = {
   onOpenLibrary?: () => void
+  onOpenScript?: (scriptId: string) => void
 }
 
 export default function EditorWorkspace({
   onOpenLibrary,
+  onOpenScript,
 }: EditorWorkspaceProps) {
   const layout = useEditorWorkspaceLayout()
   const { logCount } = useAppStore(
@@ -47,7 +49,7 @@ export default function EditorWorkspace({
           >
             <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-lg">
               <Suspense fallback={<EditorWorkspacePanelFallback label="Editor" />}>
-                <EditorPanel onOpenLibrary={onOpenLibrary} />
+                <EditorPanel onOpenLibrary={onOpenLibrary} onOpenScript={onOpenScript} />
               </Suspense>
             </div>
 
