@@ -432,10 +432,26 @@ const gridPriorityScore = (input: InputSchemaItem) => {
   if (label.includes('stop')) score += 10
   if (label.includes('risk')) score += 9
   if (label.includes('offset')) score += 8
+  if (label.includes('binding')) score += 13
+  if (label.includes('price')) score += 10
+  if (label.includes('source')) score += 4
   if (label.includes('length') || label.includes('period')) score += 7
   if (label.includes('filter') || label.includes('trend') || label.includes('regime')) score += 7
   if (label.includes('mode')) score += 5
-  if (label.includes('source') || label.includes('color') || label.includes('display')) score -= 20
+  if (label.includes('color') || label.includes('display')) score -= 20
+  return score
+}
+
+const isBooleanSelectOverride = (override: ParamOverride) =>
+  override.kind === 'select' && override.options.every((option) => typeof option === 'boolean')
+
+const fallbackCandidateScore = (input: InputSchemaItem, override: ParamOverride) => {
+  const label = normalizedInputLabel(input)
+  let score = gridPriorityScore(input)
+  if (isBooleanSelectOverride(override)) score -= 12
+  if (label.includes('short') && label.includes('mode')) score -= 8
+  if (label.includes('one entry')) score -= 8
+  if (label.includes('close based')) score -= 8
   return score
 }
 
@@ -521,7 +537,7 @@ const buildFallbackGridSuggestion = (
       input,
       index,
       override: defaults[input.id],
-      score: gridPriorityScore(input),
+      score: fallbackCandidateScore(input, defaults[input.id]),
     }))
     .filter((item) => item.override && item.override.kind !== 'readonly')
     .sort((lhs, rhs) => rhs.score - lhs.score || lhs.index - rhs.index)
