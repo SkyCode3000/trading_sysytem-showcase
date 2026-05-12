@@ -247,7 +247,7 @@ export default function ScriptSearchFilters({
               type="button"
               onClick={() => onRecentSelect(script)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
+                'inline-flex max-w-[min(560px,72vw)] items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
                 script.id === activeScriptId
                   ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
                   : 'border-border/75 bg-[hsl(var(--surface-soft)/0.38)] text-foreground/88 hover:border-primary/18 hover:bg-[hsl(var(--surface-soft)/0.56)] hover:text-foreground',

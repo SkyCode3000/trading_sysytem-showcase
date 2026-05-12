@@ -66,7 +66,7 @@ export default function ScriptSearchRow({
           <span
             className={cn(
               'min-w-0 text-sm font-semibold leading-5 text-foreground',
-              catalogScope === 'library'
+              catalogScope === 'library' || viewMode === 'compact'
                 ? 'line-clamp-2 whitespace-normal break-words'
                 : 'truncate',
             )}
@@ -126,7 +126,12 @@ export default function ScriptSearchRow({
           </div>
         ) : null}
 
-        <div className={cn('mt-2 text-xs text-muted-foreground', catalogScope === 'library' ? 'line-clamp-2' : 'truncate')}>
+        <div
+          className={cn(
+            'mt-2 text-xs leading-5 text-muted-foreground',
+            catalogScope === 'library' || viewMode === 'compact' ? 'line-clamp-2' : 'truncate',
+          )}
+        >
           {catalogScope === 'library'
             ? libraryGroup
               ? `${libraryGroup.size} similar scripts - ${Math.round(libraryGroup.top_score)} scout score`

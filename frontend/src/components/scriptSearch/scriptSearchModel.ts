@@ -23,7 +23,7 @@ export type ScriptCatalogScope = 'my' | 'library'
 
 export const SCRIPT_SEARCH_LIMIT = 200
 export const COMPILE_DIAGNOSTICS_LIMIT = 30
-export const SCRIPT_ROW_HEIGHT_COMPACT = 82
+export const SCRIPT_ROW_HEIGHT_COMPACT = 112
 export const SCRIPT_ROW_HEIGHT_DIAGNOSTICS = 236
 export const SCRIPT_ROW_HEIGHT_LIBRARY = 118
 
