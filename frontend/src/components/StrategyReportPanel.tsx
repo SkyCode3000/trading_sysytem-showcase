@@ -70,6 +70,7 @@ export default function StrategyReportPanel() {
     runMode,
     runStartedAt,
     setChartViewRange,
+    scriptMetadata,
     symbol,
     strategyProperties,
     timeframe,
@@ -89,6 +90,7 @@ export default function StrategyReportPanel() {
       runMode: state.runMode,
       runStartedAt: state.runStartedAt,
       setChartViewRange: state.setChartViewRange,
+      scriptMetadata: state.scriptMetadata,
       symbol: state.symbol,
       strategyProperties: state.strategyProperties,
       timeframe: state.timeframe,
@@ -238,6 +240,14 @@ export default function StrategyReportPanel() {
   const drawdownRows = useMemo(() => buildDrawdownRows(report), [report])
 
   const summaryCards = useMemo(() => buildStrategyReportSummaryCards(report), [report])
+  const scriptKind = (scriptMetadata?.kind ?? '').toLowerCase()
+  const isTradeableStrategy = !scriptKind || scriptKind === 'strategy'
+  const showNoTradesNotice =
+    isTradeableStrategy &&
+    Boolean(result) &&
+    !isLoading &&
+    report.hasData &&
+    report.summary.totalTrades === 0
 
   return (
     <div className="flex h-full flex-col bg-transparent">
@@ -263,28 +273,47 @@ export default function StrategyReportPanel() {
         subTab={subTab}
       />
 
-      {!report.hasData ? (
+      {!isTradeableStrategy ? (
+        <div className="flex flex-1 items-center justify-center px-6 text-center">
+          <div className="max-w-xl rounded-[18px] border border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
+            <div className="text-lg font-semibold text-foreground">This script is an indicator</div>
+            <div className="mt-2 text-sm leading-6 text-muted-foreground">
+              Indicator scripts can draw plots on the chart, but they do not create strategy trades,
+              P&L, drawdown, or profit factor. Open a script declared with strategy() to run a
+              performance backtest.
+            </div>
+          </div>
+        </div>
+      ) : !report.hasData ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div className="rounded-[18px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
               <div className="text-lg font-semibold text-foreground">Script report is empty</div>
           </div>
         </div>
       ) : subTab === 'metrics' ? (
-        <StrategyReportMetricsView
-          benchmarkRows={benchmarkRows}
-          capitalUsageRows={capitalUsageRows}
-          chartLayers={chartLayers}
-          drawdownRows={drawdownRows}
-          marginRows={marginRows}
-          metricsTab={metricsTab}
-          performanceRows={performanceRows}
-          report={report}
-          riskRows={riskRows}
-          runupRows={runupRows}
-          setChartLayers={setChartLayers}
-          summaryCards={summaryCards}
-          tradeDetailRows={tradeDetailRows}
-        />
+        <div className="flex min-h-0 flex-1 flex-col">
+          {showNoTradesNotice ? (
+            <div className="mx-4 mt-3 rounded-lg border border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.08)] px-4 py-3 text-xs leading-5 text-[hsl(var(--tv-amber))]">
+              No strategy trades were generated for the selected symbol, timeframe and inputs.
+              The script compiled and ran, but its entry conditions did not fire in this history window.
+            </div>
+          ) : null}
+          <StrategyReportMetricsView
+            benchmarkRows={benchmarkRows}
+            capitalUsageRows={capitalUsageRows}
+            chartLayers={chartLayers}
+            drawdownRows={drawdownRows}
+            marginRows={marginRows}
+            metricsTab={metricsTab}
+            performanceRows={performanceRows}
+            report={report}
+            riskRows={riskRows}
+            runupRows={runupRows}
+            setChartLayers={setChartLayers}
+            summaryCards={summaryCards}
+            tradeDetailRows={tradeDetailRows}
+          />
+        </div>
       ) : (
         <div className="flex-1 min-h-0 overflow-hidden p-3.5">
           <StrategyReportTradesTable
