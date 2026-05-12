@@ -12,12 +12,14 @@ import {
 import {
   DEFAULT_ALLOWED_KINDS,
   SCRIPT_KIND_FILTERS,
+  SCRIPT_QUALITY_FILTERS,
   SCRIPT_SEARCH_LIMIT,
   normalizeKindFilter,
   normalizeScriptKind,
   type ScriptCatalogScope,
   type ScriptKindFilter,
   type ScriptOption,
+  type ScriptQualityFilter,
   type ScriptSelectableKind,
 } from './scriptSearchModel'
 import {
@@ -50,6 +52,7 @@ export default function useScriptSearchCatalog({
   const [scriptLoadError, setScriptLoadError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<ScriptSelectorViewMode>('compact')
   const [kindFilter, setKindFilter] = useState<ScriptKindFilter>('all')
+  const [qualityFilter, setQualityFilter] = useState<ScriptQualityFilter>('all')
   const [catalogScope, setCatalogScope] = useState<ScriptCatalogScope>('my')
   const [libraryGroups, setLibraryGroups] = useState<StrategyScoutGroup[]>([])
   const [libraryGroupsLoading, setLibraryGroupsLoading] = useState(false)
@@ -73,8 +76,15 @@ export default function useScriptSearchCatalog({
     [defaultKindFilter, normalizedAllowedKinds],
   )
 
+  const remoteQuality = qualityFilter === 'cpu_gpu_parity' ? qualityFilter : undefined
   const remoteKind =
-    normalizedAllowedKinds.length === 1 ? normalizedAllowedKinds[0] : undefined
+    remoteQuality === 'cpu_gpu_parity'
+      ? 'strategy'
+      : kindFilter !== 'all'
+        ? kindFilter
+        : normalizedAllowedKinds.length === 1
+          ? normalizedAllowedKinds[0]
+          : undefined
 
   const kindFilterOptions = useMemo(
     () =>
@@ -88,6 +98,7 @@ export default function useScriptSearchCatalog({
     if (!open) return
     setQuery('')
     setKindFilter(defaultResolvedKindFilter)
+    setQualityFilter('all')
     setCatalogScope('my')
     setSelectedLibraryFamilyKey(null)
     setRecentScriptIds(readRecentScriptIds())
@@ -108,11 +119,13 @@ export default function useScriptSearchCatalog({
               query: normalizedQuery,
               kind: remoteKind,
               limit: SCRIPT_SEARCH_LIMIT,
+              quality: remoteQuality,
               scope: catalogScope,
             }
           : {
               kind: remoteKind,
               limit: SCRIPT_SEARCH_LIMIT,
+              quality: remoteQuality,
               scope: catalogScope,
             },
       )
@@ -138,7 +151,7 @@ export default function useScriptSearchCatalog({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [catalogScope, normalizedQuery, open, remoteKind])
+  }, [catalogScope, normalizedQuery, open, remoteKind, remoteQuality])
 
   useEffect(() => {
     if (!open || catalogScope !== 'my' || recentScriptIds.length === 0) {
@@ -210,8 +223,9 @@ export default function useScriptSearchCatalog({
       recentScripts,
       remoteScripts,
       scripts,
+      useRemoteScripts: Boolean(remoteKind || remoteQuality),
     })
-  }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts])
+  }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteKind, remoteQuality, remoteScripts, scripts])
 
   const allowedScriptOptions = useMemo(
     () =>
@@ -267,10 +281,25 @@ export default function useScriptSearchCatalog({
     writeSelectorViewMode(nextMode)
   }
 
+  const updateKindFilter = (nextFilter: ScriptKindFilter) => {
+    setKindFilter(nextFilter)
+    if (nextFilter !== 'strategy') {
+      setQualityFilter('all')
+    }
+  }
+
+  const updateQualityFilter = (nextFilter: ScriptQualityFilter) => {
+    setQualityFilter(nextFilter)
+    if (nextFilter === 'cpu_gpu_parity') {
+      setKindFilter('strategy')
+    }
+  }
+
   const handleCatalogScopeChange = (nextScope: ScriptCatalogScope) => {
     setCatalogScope(nextScope)
     setQuery('')
     setKindFilter(defaultResolvedKindFilter)
+    setQualityFilter('all')
     setSelectedLibraryFamilyKey(null)
   }
 
@@ -282,6 +311,8 @@ export default function useScriptSearchCatalog({
     kindCounts,
     kindFilter,
     kindFilterOptions,
+    qualityFilter,
+    qualityFilterOptions: SCRIPT_QUALITY_FILTERS,
     libraryGroupByScriptId,
     libraryGroups,
     libraryGroupsError,
@@ -294,7 +325,8 @@ export default function useScriptSearchCatalog({
     resultLabel,
     scriptLoadError,
     selectedLibraryFamilyKey,
-    setKindFilter,
+    setKindFilter: updateKindFilter,
+    setQualityFilter: updateQualityFilter,
     setQuery,
     setRecentScriptIds,
     setSelectedLibraryFamilyKey,

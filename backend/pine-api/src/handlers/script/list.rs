@@ -40,6 +40,13 @@ fn script_list_kind(query: &ScriptListQuery) -> Option<&str> {
     }
 }
 
+fn script_list_requires_cpu_gpu_parity(query: &ScriptListQuery) -> bool {
+    matches!(
+        query.quality.as_deref().map(str::trim),
+        Some("cpu_gpu_parity") | Some("gpu_cpu_parity")
+    )
+}
+
 fn script_list_limit(value: Option<i64>) -> i64 {
     value
         .unwrap_or(SCRIPT_LIST_DEFAULT_LIMIT)
@@ -57,6 +64,7 @@ fn script_list_is_windowed(query: &ScriptListQuery) -> bool {
             .ids
             .as_deref()
             .is_some_and(|ids| !ids.trim().is_empty())
+        || script_list_requires_cpu_gpu_parity(query)
         || script_list_search_term(query).is_some()
 }
 
@@ -81,6 +89,7 @@ pub async fn list_scripts(
 ) -> Result<Json<Vec<ScriptSummaryResponse>>, (StatusCode, Json<ErrorResponse>)> {
     let scope = script_list_scope(&query);
     let kind = script_list_kind(&query);
+    let require_cpu_gpu_parity = script_list_requires_cpu_gpu_parity(&query);
     let ids = parse_script_list_ids(query.ids.as_deref())?;
     if !ids.is_empty() {
         let items = match scope {
@@ -115,20 +124,40 @@ pub async fn list_scripts(
         let items = match scope {
             ScriptListScope::Library => state
                 .script_repo()
-                .list_library_summaries(search.as_deref(), kind, limit, offset)
+                .list_library_summaries(
+                    search.as_deref(),
+                    kind,
+                    require_cpu_gpu_parity,
+                    limit,
+                    offset,
+                )
                 .await
                 .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
             ScriptListScope::My => match auth.id {
                 Some(owner_id) => state
                     .script_repo()
-                    .list_owned_summaries_windowed(owner_id, search.as_deref(), kind, limit, offset)
+                    .list_owned_summaries_windowed(
+                        owner_id,
+                        search.as_deref(),
+                        kind,
+                        require_cpu_gpu_parity,
+                        limit,
+                        offset,
+                    )
                     .await
                     .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
                 None => Vec::new(),
             },
             ScriptListScope::Visible => state
                 .script_repo()
-                .list_visible_summaries(auth.id, search.as_deref(), kind, limit, offset)
+                .list_visible_summaries(
+                    auth.id,
+                    search.as_deref(),
+                    kind,
+                    require_cpu_gpu_parity,
+                    limit,
+                    offset,
+                )
                 .await
                 .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
         };

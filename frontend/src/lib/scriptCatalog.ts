@@ -82,14 +82,20 @@ export const loadScripts = async (
     force?: boolean
     limit?: number
     offset?: number
+    quality?: 'cpu_gpu_parity'
     query?: string
     scope?: ScriptCatalogScope
   } = {},
 ): Promise<ScriptSummaryResponse[]> => {
-  const { maxAgeMs = 0, force = false, kind, limit, offset, query, scope = 'my' } = options
+  const { maxAgeMs = 0, force = false, kind, limit, offset, quality, query, scope = 'my' } = options
   const now = Date.now()
   const scoped =
-    scope !== 'my' || kind !== undefined || limit !== undefined || offset !== undefined || Boolean(query?.trim())
+    scope !== 'my' ||
+    kind !== undefined ||
+    limit !== undefined ||
+    offset !== undefined ||
+    quality !== undefined ||
+    Boolean(query?.trim())
   if (!scoped && !force && scriptsCache && scriptsFetchedAt > 0 && now - scriptsFetchedAt <= maxAgeMs) {
     return cloneScriptSummaries(scriptsCache)
   }
@@ -99,7 +105,7 @@ export const loadScripts = async (
   }
 
   const request = api
-    .listScripts({ kind, limit, offset, query, scope })
+    .listScripts({ kind, limit, offset, quality, query, scope })
     .then((scripts) => {
       rememberScriptSummaries(scripts)
       if (scope === 'my' && !kind && !query?.trim() && (offset ?? 0) === 0) {
@@ -125,6 +131,7 @@ export const searchScripts = async (options: {
   query?: string
   limit?: number
   offset?: number
+  quality?: 'cpu_gpu_parity'
   scope?: ScriptCatalogScope
 } = {}): Promise<ScriptSummaryResponse[]> => {
   const scripts = await api.listScripts(options)

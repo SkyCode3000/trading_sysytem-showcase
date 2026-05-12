@@ -287,6 +287,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         onClose={closeEditorDialog}
         onOpenLibrary={onOpenLibrary}
         title="Open script"
+        defaultKindFilter="strategy"
       />
 
       <Suspense fallback={null}>

@@ -10,6 +10,7 @@ export type ScriptListParams = {
   kind?: 'strategy' | 'indicator' | 'library'
   limit?: number
   offset?: number
+  quality?: 'cpu_gpu_parity'
   query?: string
   scope?: 'my' | 'library' | 'visible'
 }
@@ -23,6 +24,7 @@ export const scriptApi = {
             kind: params.kind,
             limit: params.limit,
             offset: params.offset,
+            quality: params.quality,
             q: params.query,
             scope: params.scope,
           }

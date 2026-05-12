@@ -49,6 +49,14 @@ fn strategy_user_availability_condition(owner_predicate: Option<&str>) -> String
     format!("(s.kind <> 'strategy'{owner_clause} OR ({ABSOLUTELY_READY_STRATEGY_CONDITION}))")
 }
 
+fn script_quality_condition(require_cpu_gpu_parity: bool) -> String {
+    if require_cpu_gpu_parity {
+        format!("s.kind = 'strategy' AND ({ABSOLUTELY_READY_STRATEGY_CONDITION})")
+    } else {
+        "true".to_string()
+    }
+}
+
 impl ScriptRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
@@ -118,10 +126,11 @@ impl ScriptRepository {
         owner_id: Uuid,
         query: Option<&str>,
         kind: Option<&str>,
+        require_cpu_gpu_parity: bool,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
-        let rows = sqlx::query(
+        let sql = format!(
             r#"
             SELECT s.id, s.owner_id, s.name, s.kind, s.is_public, s.current_version,
                    s.created_at, s.updated_at
@@ -130,6 +139,7 @@ impl ScriptRepository {
               AND s.deleted_at IS NULL
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
               AND ($3::text IS NULL OR s.kind = $3)
+              AND {}
               AND NOT EXISTS (
                   SELECT 1
                   FROM script_source_metadata m
@@ -138,14 +148,16 @@ impl ScriptRepository {
             ORDER BY s.updated_at DESC
             LIMIT $4 OFFSET $5
             "#,
-        )
-        .bind(owner_id)
-        .bind(query)
-        .bind(kind)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(&self.pool)
-        .await?;
+            script_quality_condition(require_cpu_gpu_parity)
+        );
+        let rows = sqlx::query(&sql)
+            .bind(owner_id)
+            .bind(query)
+            .bind(kind)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?;
 
         rows.into_iter().map(row_to_saved_script_summary).collect()
     }
@@ -187,6 +199,7 @@ impl ScriptRepository {
         &self,
         query: Option<&str>,
         kind: Option<&str>,
+        require_cpu_gpu_parity: bool,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
@@ -203,6 +216,7 @@ impl ScriptRepository {
                    OR m.author_username ILIKE ('%' || $1 || '%'))
               AND ($2::text IS NULL OR s.kind = $2)
               AND {}
+              AND {}
             ORDER BY
               COALESCE(m.likes_count, 0) DESC,
               COALESCE(m.views_count, 0) DESC,
@@ -210,6 +224,7 @@ impl ScriptRepository {
               s.updated_at DESC
             LIMIT $3 OFFSET $4
             "#,
+            script_quality_condition(require_cpu_gpu_parity),
             strategy_user_availability_condition(None)
         );
         let rows = sqlx::query(&sql)
@@ -262,6 +277,7 @@ impl ScriptRepository {
         owner_id: Option<Uuid>,
         query: Option<&str>,
         kind: Option<&str>,
+        require_cpu_gpu_parity: bool,
         limit: i64,
         offset: i64,
     ) -> Result<Vec<SavedScriptSummary>, sqlx::Error> {
@@ -275,10 +291,12 @@ impl ScriptRepository {
               AND {}
               AND ($2::text IS NULL OR s.name ILIKE ('%' || $2 || '%'))
               AND ($3::text IS NULL OR s.kind = $3)
+              AND {}
             ORDER BY s.updated_at DESC
             LIMIT $4 OFFSET $5
             "#,
-            strategy_user_availability_condition(Some("$1::uuid IS NOT NULL AND s.owner_id = $1"))
+            strategy_user_availability_condition(Some("$1::uuid IS NOT NULL AND s.owner_id = $1")),
+            script_quality_condition(require_cpu_gpu_parity)
         );
         let rows = sqlx::query(&sql)
             .bind(owner_id)
@@ -770,5 +788,25 @@ mod tests {
         assert!(condition.contains("s.kind <> 'strategy'"));
         assert!(condition.contains("OR (s.owner_id = $1)"));
         assert!(condition.contains("OR ("));
+    }
+
+    #[test]
+    fn cpu_gpu_quality_filter_uses_strict_ready_gate() {
+        let condition = script_quality_condition(true);
+        for required in [
+            "s.kind = 'strategy'",
+            "es.last_version = s.current_version",
+            "es.tv_parity_status = 'matched'",
+            "es.xlsx_parity_status = 'matched'",
+            "es.table_parity_status = 'matched'",
+            "es.cpu_gpu_exact_parity_status = 'matched'",
+            "es.cpu_gpu_fast_parity_status = 'matched'",
+            "g.capture_status = 'usable'",
+        ] {
+            assert!(
+                condition.contains(required),
+                "CPU/GPU quality filter must include {required}"
+            );
+        }
     }
 }

@@ -7,6 +7,7 @@ import type {
   ScriptCatalogScope,
   ScriptKindFilter,
   ScriptOption,
+  ScriptQualityFilter,
 } from './scriptSearchModel'
 
 type KindFilterOption = {
@@ -23,6 +24,8 @@ type ScriptSearchFiltersProps = {
   kindCounts: Record<ScriptKindFilter, number>
   kindFilter: ScriptKindFilter
   kindFilterOptions: KindFilterOption[]
+  qualityFilter: ScriptQualityFilter
+  qualityFilterOptions: Array<{ id: ScriptQualityFilter; label: string }>
   libraryGroups: StrategyScoutGroup[]
   libraryGroupsError: string | null
   libraryGroupsLoading: boolean
@@ -30,6 +33,7 @@ type ScriptSearchFiltersProps = {
   normalizedQuery: string
   onCatalogScopeChange: (scope: ScriptCatalogScope) => void
   onKindFilterChange: (filter: ScriptKindFilter) => void
+  onQualityFilterChange: (filter: ScriptQualityFilter) => void
   onLibraryFamilySelect: (familyKey: string | null) => void
   onQueryChange: (query: string) => void
   onRecentSelect: (script: ScriptOption) => void
@@ -46,6 +50,8 @@ export default function ScriptSearchFilters({
   kindCounts,
   kindFilter,
   kindFilterOptions,
+  qualityFilter,
+  qualityFilterOptions,
   libraryGroups,
   libraryGroupsError,
   libraryGroupsLoading,
@@ -53,6 +59,7 @@ export default function ScriptSearchFilters({
   normalizedQuery,
   onCatalogScopeChange,
   onKindFilterChange,
+  onQualityFilterChange,
   onLibraryFamilySelect,
   onQueryChange,
   onRecentSelect,
@@ -117,33 +124,60 @@ export default function ScriptSearchFilters({
       </div>
 
       {normalizedAllowedKindCount > 1 ? (
-        <div
-          className="grid gap-2 sm:grid-cols-4"
-          role="group"
-          aria-label="Filter scripts by type"
-        >
-          {kindFilterOptions.map((filter) => {
-            const isActive = filter.id === kindFilter
-            return (
-              <button
-                key={filter.id}
-                type="button"
-                onClick={() => onKindFilterChange(filter.id)}
-                aria-pressed={isActive}
-                className={cn(
-                  'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
-                  isActive
-                    ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
-                    : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
-                )}
-              >
-                <span className="truncate">{filter.label}</span>
-                <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
-                  {kindCounts[filter.id]}
-                </span>
-              </button>
-            )
-          })}
+        <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div
+            className="grid gap-2 sm:grid-cols-4"
+            role="group"
+            aria-label="Filter scripts by type"
+          >
+            {kindFilterOptions.map((filter) => {
+              const isActive = filter.id === kindFilter
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => onKindFilterChange(filter.id)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
+                    isActive
+                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                  )}
+                >
+                  <span className="truncate">{filter.label}</span>
+                  <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
+                    {kindCounts[filter.id]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div
+            className="grid gap-2 sm:grid-cols-2 lg:min-w-[252px]"
+            role="group"
+            aria-label="Filter scripts by quality"
+          >
+            {qualityFilterOptions.map((filter) => {
+              const isActive = filter.id === qualityFilter
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => onQualityFilterChange(filter.id)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    'flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-center text-xs font-semibold transition',
+                    isActive
+                      ? 'border-emerald-400/30 bg-[rgb(16_185_129/0.12)] text-emerald-200'
+                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                  )}
+                >
+                  <span className="truncate">{filter.label}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       ) : null}
 

@@ -17,6 +17,7 @@ export type ScriptSelectMeta = {
 
 export type ScriptKind = 'strategy' | 'indicator' | 'library' | 'other'
 export type ScriptKindFilter = 'all' | Exclude<ScriptKind, 'other'>
+export type ScriptQualityFilter = 'all' | 'cpu_gpu_parity'
 export type ScriptSelectableKind = Exclude<ScriptKind, 'other'>
 export type ScriptCatalogScope = 'my' | 'library'
 
@@ -31,6 +32,11 @@ export const SCRIPT_KIND_FILTERS = [
   { id: 'indicator', label: 'Indicators', resultLabel: 'indicators' },
   { id: 'library', label: 'Libraries', resultLabel: 'libraries' },
 ] satisfies Array<{ id: ScriptKindFilter; label: string; resultLabel: string }>
+
+export const SCRIPT_QUALITY_FILTERS = [
+  { id: 'all', label: 'Any quality' },
+  { id: 'cpu_gpu_parity', label: 'CPU/GPU ready' },
+] satisfies Array<{ id: ScriptQualityFilter; label: string }>
 
 export const DEFAULT_ALLOWED_KINDS = ['strategy', 'indicator', 'library'] as const satisfies readonly ScriptSelectableKind[]
 

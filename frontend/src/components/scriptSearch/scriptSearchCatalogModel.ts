@@ -15,6 +15,7 @@ export const buildScriptOptions = ({
   recentScripts,
   remoteScripts,
   scripts,
+  useRemoteScripts,
 }: {
   catalogScope: ScriptCatalogScope
   isLoadingScripts: boolean
@@ -22,13 +23,14 @@ export const buildScriptOptions = ({
   recentScripts: ScriptOption[]
   remoteScripts: ScriptOption[]
   scripts: ScriptOption[]
+  useRemoteScripts: boolean
 }) => {
   if (catalogScope === 'library') {
     return remoteScripts
   }
 
   const source =
-    remoteScripts.length > 0 || normalizedQuery || isLoadingScripts
+    useRemoteScripts || remoteScripts.length > 0 || normalizedQuery || isLoadingScripts
       ? remoteScripts
       : scripts
   const byId = new Map<string, ScriptOption>()
