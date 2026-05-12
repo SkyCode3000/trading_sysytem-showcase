@@ -139,7 +139,7 @@ const buildCodeSnapshot = (code?: string) => {
     `Editor code: loaded (${descriptor.lines} lines, ${descriptor.chars} chars, hash ${descriptor.hash}).`,
     declaration ? `Declaration: ${clipText(declaration, 180)}` : undefined,
     counters ? `Detected calls: ${counters}.` : undefined,
-    'Exact source is not attached by default; call get_current_code only when exact source is required.',
+    'Exact source is not attached by default; call get_current_code for edits or explanations of current strategy internals, entry/exit logic, indicators, or filters.',
   ]
     .filter(Boolean)
     .join('\n')

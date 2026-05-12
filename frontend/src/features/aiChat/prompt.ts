@@ -29,6 +29,17 @@ export function getAiModeConfig(mode: AiResponseMode) {
   return AI_MODE_CONFIG[mode] ?? AI_MODE_CONFIG[DEFAULT_AI_RESPONSE_MODE]
 }
 
+export function requiresCurrentStrategySource(text: string): boolean {
+  return hasAny(text, [
+    /\b(how|why|explain|describe|what)\b.*\b(current|this|strategy|script|code)\b/i,
+    /\b(current|this)\b.*\b(strategy|script|code)\b.*\b(work|works|logic|entry|exit|signal|indicator|condition|filter)\b/i,
+    /\b(entry|exit|signal|indicator|condition|filter|strategy\.entry|strategy\.exit|strategy\.close)\b/i,
+    /(как|почему|объясни|опиши|расскажи|что).*(текущ|эта|этот|стратег|скрипт|код)/i,
+    /(текущ|эта|этот).*(стратег|скрипт|код).*(работ|логик|вход|выход|сигнал|индикатор|услов|фильтр)/i,
+    /(вход|выход|сигнал|индикатор|услов|фильтр|strategy\.entry|strategy\.exit|strategy\.close)/i,
+  ])
+}
+
 export function formatPrice(v: string | undefined): string {
   const n = parseFloat(v ?? '')
   if (!isFinite(n) || n === 0) return 'free'
@@ -49,6 +60,9 @@ export function buildSystemPrompt(userText: string, mode: AiResponseMode = DEFAU
   const langInstruction = lang === 'ru'
     ? 'Always respond in Russian.'
     : 'Always respond in English.'
+  const exactSourceInstruction = requiresCurrentStrategySource(userText)
+    ? '\n- This request asks about the current strategy implementation. You must call get_current_code before explaining indicators, entry/exit conditions, filters, or code behavior. Do not infer from the strategy name, chart, input labels, runtime summary, or common strategy templates.'
+    : ''
 
   return `You are an AI assistant embedded in Pine Terminal, a professional Pine Script strategy development and backtesting platform.
 
@@ -61,6 +75,7 @@ ${langInstruction}
 - Never ask the user to run a tool function such as get_current_code(), get_backtest_results(), or run_backtest(). If a needed tool is available, call it yourself. If it is unavailable, say what information is missing in normal language.
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
 - Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
+- Exact strategy explanations require exact source: when the user asks how the current strategy works, why it trades, or what conditions/indicators it uses, call get_current_code first. Do not infer implementation details from the strategy name, chart, input labels, runtime summary, or common strategy templates.${exactSourceInstruction}
 - For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts.
 - set_code and set_code_patch automatically compile/backtest the changed code and return a compact validation report with baseline, candidate, delta, verdict, and diagnostics. Do not call run_backtest again unless validation is inconclusive or the user explicitly asks.
 - If a code tool returns validation.status "compile_failed" or status "needs_repair", repair the code with set_code_patch and rely on the next automatic validation result. Stop after two repair attempts and report the remaining blocker.
@@ -73,7 +88,7 @@ ${langInstruction}
 - Avoid repeated tool calls unless the previous call failed or returned insufficient data.
 
 ## Tools
-- get_current_code: exact Pine Script from the editor; call it yourself when exact source is needed.
+- get_current_code: exact Pine Script from the editor; required before explaining current strategy internals, entry/exit logic, indicators, filters, or exact code behavior.
 - set_code_patch: apply small exact replacements to editor code, then automatically validate compile/backtest.
 - set_code: replace editor code, then automatically validate compile/backtest.
 - run_backtest: run the current strategy when no code tool validation has just run or when the user asks for an extra run.
