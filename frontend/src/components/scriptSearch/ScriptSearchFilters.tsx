@@ -193,7 +193,7 @@ export default function ScriptSearchFilters({
               onClick={() => onLibraryFamilySelect(null)}
               aria-pressed={!selectedLibraryFamilyKey}
               className={cn(
-                'flex min-h-14 min-w-[150px] flex-col justify-center rounded-lg border px-3 text-left transition',
+                'flex min-h-14 min-w-[170px] flex-col justify-center rounded-lg border px-3 text-left transition',
                 !selectedLibraryFamilyKey
                   ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.78)]'
                   : 'border-border/70 bg-[hsl(var(--surface-soft)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.34)]',
@@ -212,16 +212,16 @@ export default function ScriptSearchFilters({
                   onClick={() => onLibraryFamilySelect(group.family_key)}
                   aria-pressed={isActive}
                   className={cn(
-                    'flex min-h-14 min-w-[220px] max-w-[260px] flex-col justify-center rounded-lg border px-3 text-left transition',
+                    'flex min-h-16 min-w-[280px] max-w-[340px] flex-col justify-center rounded-lg border px-3 text-left transition',
                     isActive
                       ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.78)]'
                       : 'border-border/70 bg-[hsl(var(--surface-soft)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.34)]',
                   )}
                 >
-                  <span className="truncate text-xs font-semibold text-foreground">
+                  <span className="line-clamp-2 text-xs font-semibold leading-4 text-foreground">
                     {group.representative_script_name}
                   </span>
-                  <span className="mt-1 truncate text-[11px] text-muted-foreground">
+                  <span className="mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
                     {group.size} similar - {Math.round(group.top_score)} score
                     {group.tags.length > 0 ? ` - ${group.tags.slice(0, 2).join(', ')}` : ''}
                   </span>

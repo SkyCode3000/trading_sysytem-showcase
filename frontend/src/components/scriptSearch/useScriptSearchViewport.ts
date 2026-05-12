@@ -3,6 +3,7 @@ import {
   COMPILE_DIAGNOSTICS_LIMIT,
   SCRIPT_ROW_HEIGHT_COMPACT,
   SCRIPT_ROW_HEIGHT_DIAGNOSTICS,
+  SCRIPT_ROW_HEIGHT_LIBRARY,
   buildVirtualScriptWindow,
   type ScriptCatalogScope,
   type ScriptKindFilter,
@@ -59,9 +60,11 @@ export default function useScriptSearchViewport({
   }, [open])
 
   const rowHeight =
-    catalogScope === 'my' && viewMode === 'diagnostics'
-      ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS
-      : SCRIPT_ROW_HEIGHT_COMPACT
+    catalogScope === 'library'
+      ? SCRIPT_ROW_HEIGHT_LIBRARY
+      : catalogScope === 'my' && viewMode === 'diagnostics'
+        ? SCRIPT_ROW_HEIGHT_DIAGNOSTICS
+        : SCRIPT_ROW_HEIGHT_COMPACT
 
   const virtualWindow = useMemo(
     () =>

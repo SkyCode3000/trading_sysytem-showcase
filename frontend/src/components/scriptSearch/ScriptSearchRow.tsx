@@ -62,18 +62,27 @@ export default function ScriptSearchRow({
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold text-foreground">{script.name}</span>
-          <span className="rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+        <div className="flex min-w-0 items-start gap-2">
+          <span
+            className={cn(
+              'min-w-0 text-sm font-semibold leading-5 text-foreground',
+              catalogScope === 'library'
+                ? 'line-clamp-2 whitespace-normal break-words'
+                : 'truncate',
+            )}
+          >
+            {script.name}
+          </span>
+          <span className="shrink-0 rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
             {SCRIPT_KIND_LABELS[scriptKind]}
           </span>
           {catalogScope === 'my' && isCurrent ? (
-            <span className="rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
+            <span className="shrink-0 rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
               Current
             </span>
           ) : null}
           {isRecent ? (
-            <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+            <span className="shrink-0 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
               Recent
             </span>
           ) : null}
@@ -117,7 +126,7 @@ export default function ScriptSearchRow({
           </div>
         ) : null}
 
-        <div className="mt-2 truncate text-xs text-muted-foreground">
+        <div className={cn('mt-2 text-xs text-muted-foreground', catalogScope === 'library' ? 'line-clamp-2' : 'truncate')}>
           {catalogScope === 'library'
             ? libraryGroup
               ? `${libraryGroup.size} similar scripts - ${Math.round(libraryGroup.top_score)} scout score`
