@@ -2,6 +2,7 @@ import type {
   GridOptimizeRequest,
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
+  OptimizerRelativeRange,
   OptimizerRunResponse,
   OptimizerRunSummary,
   ScriptCompileStatus,
@@ -123,6 +124,11 @@ export const validateGridOptimizerRunStart = ({
   return null
 }
 
+export const DEFAULT_INTERACTIVE_SCAN_LOOKBACK: OptimizerRelativeRange = {
+  amount: 14,
+  unit: 'day',
+}
+
 export const buildGridOptimizerRunRequest = ({
   selectedScript,
   code,
@@ -154,6 +160,7 @@ export const buildGridOptimizerRunRequest = ({
   const to = parseDateInput(rangeTo)
   const range = from && to ? { from, to } : undefined
   const effectiveExecMode = execModes.find((mode) => mode.value === execMode)?.disabled ? 'cpu' : execMode
+  const lookback = range ? undefined : DEFAULT_INTERACTIVE_SCAN_LOOKBACK
 
   const request: GridOptimizeRequest = {
     script_id: selectedScript.id,
@@ -161,6 +168,7 @@ export const buildGridOptimizerRunRequest = ({
     symbols: selectedSymbols,
     timeframes: selectedTimeframes,
     range,
+    lookback,
     param_overrides: preparedOptimizerOverrides.overrides,
     top_k: topK,
     sort_by: sortBy,
@@ -192,6 +200,7 @@ export const buildOptimizerRunHistorySummary = ({
     symbols: request.symbols,
     timeframes: request.timeframes,
     range: request.range ?? null,
+    lookback: request.lookback ?? null,
     execution_mode: request.execution_mode ?? 'cpu',
     sort_by: request.sort_by ?? '',
     top_k: request.top_k ?? 0,
