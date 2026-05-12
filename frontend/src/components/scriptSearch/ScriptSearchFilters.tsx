@@ -1,4 +1,4 @@
-import { BookOpen, Clock3, Search, UserRound, X } from 'lucide-react'
+import { BookOpen, Search, UserRound, X } from 'lucide-react'
 import type { RefObject } from 'react'
 import type { StrategyScoutGroup } from '../../lib/api'
 import { cn } from '../../lib/cn'
@@ -6,7 +6,6 @@ import Input from '../ui/Input'
 import type {
   ScriptCatalogScope,
   ScriptKindFilter,
-  ScriptOption,
   ScriptQualityFilter,
 } from './scriptSearchModel'
 
@@ -17,7 +16,6 @@ type KindFilterOption = {
 }
 
 type ScriptSearchFiltersProps = {
-  activeScriptId: string | null
   catalogCount: number
   catalogScope: ScriptCatalogScope
   inputRef: RefObject<HTMLInputElement>
@@ -30,20 +28,16 @@ type ScriptSearchFiltersProps = {
   libraryGroupsError: string | null
   libraryGroupsLoading: boolean
   normalizedAllowedKindCount: number
-  normalizedQuery: string
   onCatalogScopeChange: (scope: ScriptCatalogScope) => void
   onKindFilterChange: (filter: ScriptKindFilter) => void
   onQualityFilterChange: (filter: ScriptQualityFilter) => void
   onLibraryFamilySelect: (familyKey: string | null) => void
   onQueryChange: (query: string) => void
-  onRecentSelect: (script: ScriptOption) => void
   query: string
-  recentScripts: ScriptOption[]
   selectedLibraryFamilyKey: string | null
 }
 
 export default function ScriptSearchFilters({
-  activeScriptId,
   catalogCount,
   catalogScope,
   inputRef,
@@ -56,15 +50,12 @@ export default function ScriptSearchFilters({
   libraryGroupsError,
   libraryGroupsLoading,
   normalizedAllowedKindCount,
-  normalizedQuery,
   onCatalogScopeChange,
   onKindFilterChange,
   onQualityFilterChange,
   onLibraryFamilySelect,
   onQueryChange,
-  onRecentSelect,
   query,
-  recentScripts,
   selectedLibraryFamilyKey,
 }: ScriptSearchFiltersProps) {
   return (
@@ -235,29 +226,6 @@ export default function ScriptSearchFilters({
         </div>
       ) : null}
 
-      {catalogScope === 'my' && recentScripts.length > 0 && !normalizedQuery ? (
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-            <Clock3 size={12} />
-            Recent
-          </div>
-          {recentScripts.slice(0, 6).map((script) => (
-            <button
-              key={`recent-${script.id}`}
-              type="button"
-              onClick={() => onRecentSelect(script)}
-              className={cn(
-                'inline-flex max-w-[min(560px,72vw)] items-center gap-2 rounded-[11px] border px-2.5 py-1.5 text-xs transition',
-                script.id === activeScriptId
-                  ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
-                  : 'border-border/75 bg-[hsl(var(--surface-soft)/0.38)] text-foreground/88 hover:border-primary/18 hover:bg-[hsl(var(--surface-soft)/0.56)] hover:text-foreground',
-              )}
-            >
-              <span className="truncate">{script.name}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   )
 }

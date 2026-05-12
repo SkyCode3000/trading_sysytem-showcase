@@ -112,7 +112,6 @@ export default function useScriptSearchController({
       viewMode: catalog.viewMode,
     },
     filterProps: {
-      activeScriptId,
       catalogCount: catalog.catalogCount,
       catalogScope: catalog.catalogScope,
       inputRef: viewport.inputRef,
@@ -125,15 +124,12 @@ export default function useScriptSearchController({
       libraryGroupsError: catalog.libraryGroupsError,
       libraryGroupsLoading: catalog.libraryGroupsLoading,
       normalizedAllowedKindCount: catalog.normalizedAllowedKindCount,
-      normalizedQuery: catalog.normalizedQuery,
       onCatalogScopeChange: handleCatalogScopeChange,
       onKindFilterChange: catalog.setKindFilter,
       onQualityFilterChange: catalog.setQualityFilter,
       onLibraryFamilySelect: catalog.setSelectedLibraryFamilyKey,
       onQueryChange: catalog.setQuery,
-      onRecentSelect: (script: ScriptOption) => void handleSelect(script),
       query: catalog.query,
-      recentScripts: catalog.recentScripts,
       selectedLibraryFamilyKey: catalog.selectedLibraryFamilyKey,
     },
     resultsProps: {
