@@ -4,6 +4,7 @@ import type { LocalMessage, ToolCall } from './types'
 export interface AiRuntimeContext {
   code?: string
   result?: unknown
+  resultRangeLabel?: string | null
   symbol?: string
   timeframe?: string
 }
@@ -180,6 +181,7 @@ const buildRuntimeContext = (context?: AiRuntimeContext) =>
     context?.symbol || context?.timeframe
       ? `Workspace: symbol ${context.symbol || 'unknown'}, timeframe ${context.timeframe || 'unknown'}.`
       : undefined,
+    context?.resultRangeLabel ? `Visible report range: ${context.resultRangeLabel}.` : undefined,
     buildCodeSnapshot(context?.code),
     buildBacktestSnapshot(context?.result),
   ]

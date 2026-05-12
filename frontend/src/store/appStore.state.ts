@@ -21,6 +21,15 @@ import type {
   StyleSettings,
   VisibilitySettings,
 } from './strategySettings'
+
+export interface AiBacktestContext {
+  result: BacktestResult | null
+  symbol: string
+  timeframe: string
+  rangeLabel?: string | null
+  updatedAt: number
+}
+
 export interface AppState {
   // Code
   code: string
@@ -46,6 +55,8 @@ export interface AppState {
   // Results
   result: BacktestResult | null
   setResult: (result: BacktestResult | null) => void
+  aiBacktestContext: AiBacktestContext | null
+  setAiBacktestContext: (context: AiBacktestContext | null) => void
   applyRealtimeSnapshot: (snapshot: RealtimeSnapshot) => void
   applyRealtimeDelta: (delta: RealtimeDelta) => void
   marketSyminfo: Syminfo | null

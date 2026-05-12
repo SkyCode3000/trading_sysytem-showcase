@@ -28,6 +28,7 @@ interface UseAiChatSendMessageArgs {
   messages: LocalMessage[]
   onOpenSettings?: () => void
   result: BacktestResult | null
+  resultRangeLabel?: string | null
   scrollToBottom: (behavior?: ScrollBehavior) => void
   selectedModel: string
   symbol: string
@@ -51,6 +52,7 @@ export function useAiChatSendMessage({
   messages,
   onOpenSettings,
   result,
+  resultRangeLabel,
   scrollToBottom,
   selectedModel,
   symbol,
@@ -101,6 +103,7 @@ export function useAiChatSendMessage({
     const allMessages = buildInitialAiMessages(buildSystemPrompt(userText, aiMode), messages, userText, {
       code,
       result,
+      resultRangeLabel,
       symbol,
       timeframe,
     })
@@ -315,6 +318,7 @@ export function useAiChatSendMessage({
     messages,
     onOpenSettings,
     result,
+    resultRangeLabel,
     scrollToBottom,
     selectedModel,
     symbol,

@@ -25,8 +25,9 @@ interface AiChatPanelProps {
 }
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
-  const { code, setCode, symbol, timeframe, result } = useAppStore(
+  const { aiBacktestContext, code, setCode, symbol, timeframe, result } = useAppStore(
     (state) => ({
+      aiBacktestContext: state.aiBacktestContext,
       code: state.code,
       setCode: state.setCode,
       symbol: state.symbol,
@@ -35,6 +36,9 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     }),
     shallow,
   )
+  const aiResult = aiBacktestContext?.result ?? result
+  const aiSymbol = aiBacktestContext?.symbol ?? symbol
+  const aiTimeframe = aiBacktestContext?.timeframe ?? timeframe
 
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -116,8 +120,8 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const executeFrontendTool = useFrontendToolExecutor({
     code,
     setCode,
-    symbol,
-    timeframe,
+    symbol: aiSymbol,
+    timeframe: aiTimeframe,
     setCurrentPlan,
   })
 
@@ -131,15 +135,16 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     loading,
     messages,
     onOpenSettings,
-    result,
+    result: aiResult,
+    resultRangeLabel: aiBacktestContext?.rangeLabel ?? null,
     scrollToBottom,
     selectedModel,
-    symbol,
+    symbol: aiSymbol,
     setInput,
     setLoading,
     setMessages,
     setWsRequestId,
-    timeframe,
+    timeframe: aiTimeframe,
     updateConversationTitle,
     wsRequestIdRef,
   })

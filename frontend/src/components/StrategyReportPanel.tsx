@@ -69,6 +69,7 @@ export default function StrategyReportPanel() {
     runBarsCount,
     runMode,
     runStartedAt,
+    setAiBacktestContext,
     setChartViewRange,
     scriptMetadata,
     symbol,
@@ -89,6 +90,7 @@ export default function StrategyReportPanel() {
       runBarsCount: state.runBarsCount,
       runMode: state.runMode,
       runStartedAt: state.runStartedAt,
+      setAiBacktestContext: state.setAiBacktestContext,
       setChartViewRange: state.setChartViewRange,
       scriptMetadata: state.scriptMetadata,
       symbol: state.symbol,
@@ -181,6 +183,25 @@ export default function StrategyReportPanel() {
   )
 
   const rangeLabel = useMemo(() => formatRangeLabel(report.range), [report.range])
+  useEffect(() => {
+    setAiBacktestContext(
+      effectiveReportResult
+        ? {
+            result: effectiveReportResult,
+            symbol,
+            timeframe,
+            rangeLabel,
+            updatedAt: Date.now(),
+          }
+        : null
+    )
+  }, [
+    effectiveReportResult,
+    rangeLabel,
+    setAiBacktestContext,
+    symbol,
+    timeframe,
+  ])
   const scriptName = currentScript?.name || 'Script Report'
   const runStatusText = useMemo(
     () =>

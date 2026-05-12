@@ -123,6 +123,8 @@ export const useAppStore = create<AppState>((set) => ({
     set(() => ({
       result,
     })),
+  aiBacktestContext: null,
+  setAiBacktestContext: (aiBacktestContext) => set({ aiBacktestContext }),
   applyRealtimeSnapshot: (snapshot) =>
     set((state) => applyRealtimeSnapshotToState(state, snapshot)),
   applyRealtimeDelta: (delta) =>

@@ -62,7 +62,8 @@ export function useFrontendToolExecutor({
       }
 
       case 'get_backtest_results': {
-        const result = useAppStore.getState().result
+        const state = useAppStore.getState()
+        const result = state.aiBacktestContext?.result ?? state.result
         if (!result) return 'No backtest results available. Run a backtest first.'
         const metrics = result.metrics
         if (!metrics) {
@@ -72,6 +73,9 @@ export function useFrontendToolExecutor({
           }, null, 2)
         }
         return JSON.stringify({
+          symbol: state.aiBacktestContext?.symbol ?? state.symbol,
+          timeframe: state.aiBacktestContext?.timeframe ?? state.timeframe,
+          range: state.aiBacktestContext?.rangeLabel ?? null,
           net_profit: metrics.netProfit,
           net_profit_percent: metrics.netProfitPercent,
           total_trades: metrics.totalTrades,
@@ -85,7 +89,8 @@ export function useFrontendToolExecutor({
       }
 
       case 'get_trades': {
-        const trades = useAppStore.getState().result?.trades
+        const state = useAppStore.getState()
+        const trades = (state.aiBacktestContext?.result ?? state.result)?.trades
         if (!trades || trades.length === 0) return 'No trades available.'
         return buildTradesToolResult(trades)
       }
