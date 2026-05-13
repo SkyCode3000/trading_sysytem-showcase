@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import type {
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
   ScriptCompileStatus,
 } from '../../lib/api'
+import { api } from '../../lib/api'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
 import {
@@ -23,7 +24,10 @@ import useGridOptimizerRunHistory from './useGridOptimizerRunHistory'
 import useGridOptimizerRunLauncher from './useGridOptimizerRunLauncher'
 import useGridOptimizerRunActions from './useGridOptimizerRunActions'
 
+const AUTO_SELECT_RECENT_RUN_LIMIT = 10
+
 export default function useGridOptimizerController({
+  selectedScriptId,
   selectedScript,
   selectedSymbols,
   selectedTimeframes,
@@ -43,6 +47,7 @@ export default function useGridOptimizerController({
   isScriptCompileLoading,
   scriptCompileError,
 }: {
+  selectedScriptId: string | null
   selectedScript: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
@@ -63,6 +68,7 @@ export default function useGridOptimizerController({
   scriptCompileError: string | null
 }) {
   const [error, setError] = useState<string | null>(null)
+  const lastAutoSelectedRunKeyRef = useRef<string | null>(null)
 
   const {
     inputSchema,
@@ -179,13 +185,56 @@ export default function useGridOptimizerController({
       setExecMode('cpu')
     }
   }, [execMode, gpuModeStatus.disabled, setExecMode])
+
+  useEffect(() => {
+    lastAutoSelectedRunKeyRef.current = null
+  }, [selectedScript?.id, selectedScriptId])
+
   useEffect(() => {
     if (activeRunId || runHistory.length === 0) return
-    const latestRun = runHistory[0]
-    setActiveRunId(latestRun.id)
-    if (isGridOptimizerShowcaseRunId(latestRun.id)) return
-    void loadRunDetail(latestRun.id)
-  }, [activeRunId, loadRunDetail, runHistory, setActiveRunId])
+    const runScriptId = selectedScript?.id ?? selectedScriptId ?? null
+    if (!runScriptId) return
+    const recentRunIds = runHistory
+      .slice(0, AUTO_SELECT_RECENT_RUN_LIMIT)
+      .map((run) => run.id)
+      .join('|')
+    const autoSelectKey = `${runScriptId}:${recentRunIds}`
+    if (lastAutoSelectedRunKeyRef.current === autoSelectKey) return
+    lastAutoSelectedRunKeyRef.current = autoSelectKey
+
+    let isCanceled = false
+
+    const selectInitialRun = async () => {
+      for (const run of runHistory.slice(0, AUTO_SELECT_RECENT_RUN_LIMIT)) {
+        if (isGridOptimizerShowcaseRunId(run.id)) continue
+        try {
+          const detail = await api.optimizerGet(run.id)
+          if (detail.request?.script_id !== runScriptId) continue
+          if (isCanceled) return
+          setActiveRunId(run.id)
+          applyRunDetail(detail)
+          return
+        } catch {
+          continue
+        }
+      }
+    }
+
+    void selectInitialRun()
+    return () => {
+      isCanceled = true
+      if (lastAutoSelectedRunKeyRef.current === autoSelectKey) {
+        lastAutoSelectedRunKeyRef.current = null
+      }
+    }
+  }, [
+    activeRunId,
+    applyRunDetail,
+    runHistory,
+    selectedScript?.id,
+    selectedScriptId,
+    setActiveRunId,
+  ])
   useEffect(() => {
     if (
       !activeRunId ||

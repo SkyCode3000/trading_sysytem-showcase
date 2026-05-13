@@ -70,6 +70,7 @@ export default function GridOptimizer({
   } = selection
 
   const controller = useGridOptimizerController({
+    selectedScriptId: selection.selectedScriptId,
     selectedScript: selection.selectedScript,
     selectedSymbols: selection.selectedSymbols,
     selectedTimeframes: selection.selectedTimeframes,
