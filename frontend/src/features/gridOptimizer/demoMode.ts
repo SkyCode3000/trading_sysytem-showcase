@@ -42,6 +42,7 @@ export const DEMO_RUN_PHASE_DELAYS_MS = {
 } as const
 export const GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX = 'gpu-fast-run-'
 export const GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY = 'pine_grid_optimizer_showcase'
+export const GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY = 'pine_grid_optimizer_local_run_detail'
 
 export const isGridOptimizerDemoModeEnabled = () => {
   if (typeof window === 'undefined') return false
@@ -50,6 +51,42 @@ export const isGridOptimizerDemoModeEnabled = () => {
 
 export const isGridOptimizerShowcaseRunId = (runId: string | null | undefined) =>
   typeof runId === 'string' && runId.startsWith(GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX)
+
+const isStoredOptimizerRunDetail = (value: unknown): value is OptimizerRunDetailResponse => {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Partial<OptimizerRunDetailResponse>
+  return typeof record.id === 'string' && Boolean(record.request)
+}
+
+export const saveGridOptimizerLocalRunDetail = (detail: OptimizerRunDetailResponse) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY,
+      JSON.stringify({ version: 1, detail }),
+    )
+  } catch {
+    // Best-effort cache for route transitions; backend runs remain the source of truth.
+  }
+}
+
+export const loadGridOptimizerLocalRunDetail = () => {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { detail?: unknown }
+    return isStoredOptimizerRunDetail(parsed.detail) ? parsed.detail : null
+  } catch {
+    window.localStorage.removeItem(GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY)
+    return null
+  }
+}
+
+export const clearGridOptimizerLocalRunDetail = () => {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY)
+}
 
 const normalizeLabel = (value: unknown) =>
   String(value ?? '')

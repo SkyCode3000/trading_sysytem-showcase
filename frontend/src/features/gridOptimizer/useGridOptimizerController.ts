@@ -15,7 +15,10 @@ import {
 import {
   resolveControllerGpuModeStatus,
 } from './gridOptimizerControllerModel'
-import { isGridOptimizerShowcaseRunId } from './demoMode'
+import {
+  isGridOptimizerShowcaseRunId,
+  loadGridOptimizerLocalRunDetail,
+} from './demoMode'
 import { isActiveOptimizerStatus } from './runStatus'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
@@ -191,14 +194,15 @@ export default function useGridOptimizerController({
   }, [selectedScript?.id, selectedScriptId])
 
   useEffect(() => {
-    if (activeRunId || runHistory.length === 0) return
+    if (activeRunId) return
     const runScriptId = selectedScript?.id ?? selectedScriptId ?? null
     if (!runScriptId) return
+    const localRunDetail = loadGridOptimizerLocalRunDetail()
     const recentRunIds = runHistory
       .slice(0, AUTO_SELECT_RECENT_RUN_LIMIT)
       .map((run) => run.id)
       .join('|')
-    const autoSelectKey = `${runScriptId}:${recentRunIds}`
+    const autoSelectKey = `${runScriptId}:${recentRunIds}:${localRunDetail?.id ?? ''}`
     if (lastAutoSelectedRunKeyRef.current === autoSelectKey) return
     lastAutoSelectedRunKeyRef.current = autoSelectKey
 
@@ -217,6 +221,11 @@ export default function useGridOptimizerController({
         } catch {
           continue
         }
+      }
+      if (localRunDetail?.request?.script_id === runScriptId) {
+        if (isCanceled) return
+        setActiveRunId(localRunDetail.id)
+        applyRunDetail(localRunDetail)
       }
     }
 

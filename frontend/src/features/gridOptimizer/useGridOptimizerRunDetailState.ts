@@ -14,6 +14,10 @@ import {
   isActiveOptimizerStatus,
   upsertRunHistoryDetail,
 } from './runStatus'
+import {
+  isGridOptimizerShowcaseRunId,
+  loadGridOptimizerLocalRunDetail,
+} from './demoMode'
 import { toLocalDateInput } from './utils'
 
 type UseGridOptimizerRunDetailStateOptions = {
@@ -69,6 +73,15 @@ export default function useGridOptimizerRunDetailState({
 
   const loadRunDetail = useCallback(async (runId: string) => {
     try {
+      if (isGridOptimizerShowcaseRunId(runId)) {
+        const detail = loadGridOptimizerLocalRunDetail()
+        if (detail?.id === runId) {
+          applyRunDetail(detail)
+        } else {
+          setError('Local scan result is no longer available')
+        }
+        return
+      }
       const detail = await api.optimizerGet(runId)
       applyRunDetail(detail)
     } catch (err) {

@@ -16,6 +16,7 @@ import {
   DEMO_SCAN_TOTAL_CONFIGS,
   buildDemoRunDetail,
   isGridOptimizerDemoModeEnabled,
+  saveGridOptimizerLocalRunDetail,
 } from './demoMode'
 import {
   buildGridOptimizerRunRequest,
@@ -262,6 +263,7 @@ export default function useGridOptimizerRunLauncher({
               runName,
               startedAt,
             })
+            saveGridOptimizerLocalRunDetail(detail)
             applyRunDetail(detail)
             setRunStatus('completed')
             setIsRunning(false)

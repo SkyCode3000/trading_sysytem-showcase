@@ -6,7 +6,10 @@ import {
   dedupeRunHistory,
   normalizeRunSummaryForDisplay,
 } from './runStatus'
-import { isGridOptimizerShowcaseRunId } from './demoMode'
+import {
+  clearGridOptimizerLocalRunDetail,
+  isGridOptimizerShowcaseRunId,
+} from './demoMode'
 
 type UseGridOptimizerRunActionsOptions = {
   activeRunId: string | null
@@ -69,6 +72,15 @@ export default function useGridOptimizerRunActions({
     if (!deleteCandidate) return
     setIsDeletingRun(true)
     try {
+      if (isGridOptimizerShowcaseRunId(deleteCandidate.id)) {
+        clearGridOptimizerLocalRunDetail()
+        setRunHistory((prev) => dedupeRunHistory(prev.filter((run) => run.id !== deleteCandidate.id)))
+        if (activeRunId === deleteCandidate.id) {
+          clearActiveRunDetail()
+        }
+        setDeleteCandidate(null)
+        return
+      }
       await api.optimizerDelete(deleteCandidate.id)
       setRunHistory((prev) => dedupeRunHistory(prev.filter((run) => run.id !== deleteCandidate.id)))
       if (activeRunId === deleteCandidate.id) {
@@ -84,7 +96,6 @@ export default function useGridOptimizerRunActions({
 
   const handleSelectRun = useCallback(async (runId: string) => {
     setActiveRunId(runId)
-    if (isGridOptimizerShowcaseRunId(runId)) return
     await loadRunDetail(runId)
   }, [loadRunDetail, setActiveRunId])
 
