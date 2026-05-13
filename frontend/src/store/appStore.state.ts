@@ -30,10 +30,25 @@ export interface AiBacktestContext {
   updatedAt: number
 }
 
+export interface AiCodeReview {
+  id: string
+  action: 'set_code' | 'set_code_patch'
+  beforeCode: string
+  afterCode: string
+  validationStatus?: string | null
+  validationVerdict?: string | null
+  rollbackSuggested?: boolean
+  symbol?: string | null
+  timeframe?: string | null
+  createdAt: number
+}
+
 export interface AppState {
   // Code
   code: string
   setCode: (code: string) => void
+  aiCodeReview: AiCodeReview | null
+  setAiCodeReview: (review: AiCodeReview | null) => void
   
   // Symbol/Timeframe
   symbol: string

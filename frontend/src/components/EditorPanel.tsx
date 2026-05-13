@@ -19,6 +19,7 @@ import {
   type MonacoEditor,
 } from './editor/monacoEditorTheme'
 import { registerPineMonarchLanguage } from './editor/pineMonarchLanguage'
+import AiCodeReviewPanel, { type AiCodeReviewMode } from './editor/AiCodeReviewPanel'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import Modal from './ui/Modal'
@@ -37,6 +38,8 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   const {
     code,
     setCode,
+    aiCodeReview,
+    setAiCodeReview,
     compileDiagnostics,
     scriptMetadata,
     setGlobalError,
@@ -50,6 +53,8 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     (state) => ({
       code: state.code,
       setCode: state.setCode,
+      aiCodeReview: state.aiCodeReview,
+      setAiCodeReview: state.setAiCodeReview,
       compileDiagnostics: state.compileDiagnostics,
       scriptMetadata: state.scriptMetadata,
       setGlobalError: state.setGlobalError,
@@ -69,6 +74,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const languageFeaturesCleanupRef = useRef<(() => void) | null>(null)
   const [scriptName, setScriptName] = useState('')
+  const [aiReviewMode, setAiReviewMode] = useState<AiCodeReviewMode>('unified')
   
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
@@ -149,6 +155,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     try {
       if (script.code) {
         setCode(script.code)
+        setAiCodeReview(null)
         setCurrentScript(script)
         onOpenScript?.(script.id)
         closeEditorDialog()
@@ -159,6 +166,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
       setScripts(toScriptListItems(upsertCachedScript(loaded)))
       setCurrentScript(toScriptListItem(loaded))
       setCode(loaded.code)
+      setAiCodeReview(null)
       onOpenScript?.(loaded.id)
       closeEditorDialog()
     } catch (err) {
@@ -177,6 +185,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         setScripts(toScriptListItems(upsertCachedScript(loaded)))
         setCurrentScript(toScriptListItem(loaded))
         setCode(loaded.code)
+        setAiCodeReview(null)
         onOpenScript?.(loaded.id)
         closeEditorDialog()
       })
@@ -189,6 +198,26 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     await runBacktest({ forceCompile: true, historyScope: 'loaded' })
   }, [])
 
+  const handleEditorChange = useCallback((value?: string) => {
+    const nextCode = value || ''
+    setCode(nextCode)
+    const review = useAppStore.getState().aiCodeReview
+    if (review && review.afterCode !== nextCode) {
+      setAiCodeReview({ ...review, afterCode: nextCode })
+    }
+  }, [setAiCodeReview, setCode])
+
+  const handleAcceptAiChanges = useCallback(() => {
+    setAiCodeReview(null)
+  }, [setAiCodeReview])
+
+  const handleRollbackAiChanges = useCallback(() => {
+    const review = useAppStore.getState().aiCodeReview
+    if (!review) return
+    setCode(review.beforeCode)
+    setAiCodeReview(null)
+  }, [setAiCodeReview, setCode])
+
   useEffect(() => {
     runRef.current = handleCompileAndRun
   }, [handleCompileAndRun])
@@ -196,6 +225,16 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   
   return (
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
+      {aiCodeReview && (
+        <AiCodeReviewPanel
+          review={aiCodeReview}
+          mode={aiReviewMode}
+          monacoTheme={monacoTheme}
+          onModeChange={setAiReviewMode}
+          onAccept={handleAcceptAiChanges}
+          onRollback={handleRollbackAiChanges}
+        />
+      )}
       <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
         <Editor
           height="100%"
@@ -203,7 +242,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
           defaultLanguage="pine"
           theme={monacoTheme}
           value={code}
-          onChange={(value) => setCode(value || '')}
+          onChange={handleEditorChange}
           options={{
             minimap: { enabled: true, scale: 1 },
             fontSize: 13,

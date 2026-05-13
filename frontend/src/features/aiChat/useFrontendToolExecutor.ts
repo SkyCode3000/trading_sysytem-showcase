@@ -32,6 +32,10 @@ export function useFrontendToolExecutor({
       patch?: unknown
     ) => {
       const beforeState = useAppStore.getState()
+      const previousReview = beforeState.aiCodeReview
+      const beforeCode = previousReview?.afterCode === beforeState.code
+        ? previousReview.beforeCode
+        : beforeState.code
       const baselineResult = beforeState.aiBacktestContext?.result ?? beforeState.result
       const sym = beforeState.aiBacktestContext?.symbol ?? symbol
       const tf = beforeState.aiBacktestContext?.timeframe ?? timeframe
@@ -45,7 +49,7 @@ export function useFrontendToolExecutor({
         silent: true,
       })
       const afterState = useAppStore.getState()
-      return buildAiCodeValidationToolResult({
+      const toolResult = buildAiCodeValidationToolResult({
         action,
         baselineResult,
         candidateResult: validationOk ? afterState.result : null,
@@ -56,6 +60,28 @@ export function useFrontendToolExecutor({
         timeframe: tf,
         validationOk,
       })
+      let parsed: {
+        rollback_suggested?: boolean
+        validation?: { status?: string | null; verdict?: string | null }
+      } = {}
+      try {
+        parsed = JSON.parse(toolResult)
+      } catch {
+        // Keep the review available even if the compact tool payload changes shape.
+      }
+      useAppStore.getState().setAiCodeReview({
+        id: `ai-code-${Date.now()}`,
+        action,
+        beforeCode,
+        afterCode: nextCode,
+        validationStatus: parsed.validation?.status ?? null,
+        validationVerdict: parsed.validation?.verdict ?? null,
+        rollbackSuggested: parsed.rollback_suggested ?? false,
+        symbol: sym,
+        timeframe: tf,
+        createdAt: Date.now(),
+      })
+      return toolResult
     }
 
     switch (name) {

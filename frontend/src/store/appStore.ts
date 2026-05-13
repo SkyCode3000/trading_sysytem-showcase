@@ -65,6 +65,8 @@ export type {
 export const useAppStore = create<AppState>((set) => ({
   code: DEFAULT_CODE,
   setCode: (code) => set({ code }),
+  aiCodeReview: null,
+  setAiCodeReview: (aiCodeReview) => set({ aiCodeReview }),
   
   symbol: DEFAULT_SYMBOL,
   setSymbol: (symbol) =>
