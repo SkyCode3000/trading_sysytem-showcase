@@ -36,6 +36,7 @@ export interface StrategyXRayHighlight {
 
 export interface StrategyXRaySnapshot {
   id: string
+  sourceKey: string
   symbol: string
   timeframe: string
   score: number
@@ -74,6 +75,47 @@ const formatPercent = (value: number | undefined, digits = 2) => `${formatNumber
 const countMatches = (source: string, pattern: RegExp) => source.match(pattern)?.length ?? 0
 
 const hasPattern = (source: string, pattern: RegExp) => pattern.test(source)
+
+const hashText = (value: string) => {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+const formatKeyNumber = (value: number | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) ? value.toFixed(4) : 'n'
+)
+
+export const buildStrategyXRaySourceKey = ({
+  code,
+  result,
+  symbol,
+  timeframe,
+}: BuildStrategyXRayArgs) => {
+  const metrics = result?.metrics
+  const metricKey = metrics
+    ? [
+        metrics.netProfit,
+        metrics.netProfitPercent,
+        metrics.profitFactor,
+        metrics.winRate,
+        metrics.totalTrades,
+        metrics.maxDrawdownPercent,
+      ].map(formatKeyNumber).join(',')
+    : 'no-metrics'
+
+  return [
+    symbol,
+    timeframe,
+    result?.runHash || result?.runId || 'no-run',
+    result?.trades?.length ?? 0,
+    metricKey,
+    hashText(code),
+  ].join('|')
+}
 
 const scoreMarketFit = (result: BacktestResult | null) => {
   const metrics = result?.metrics
@@ -358,6 +400,8 @@ export const buildStrategyXRaySnapshot = ({
   symbol,
   timeframe,
 }: BuildStrategyXRayArgs): StrategyXRaySnapshot => {
+  const sourceKey = buildStrategyXRaySourceKey({ code, result, symbol, timeframe })
+  const createdAt = Date.now()
   const axes: StrategyXRayAxis[] = [
     {
       id: 'entry',
@@ -422,7 +466,8 @@ export const buildStrategyXRaySnapshot = ({
       : `Main pressure point: ${weakest.label.toLowerCase()}. Fix this before broad scans or larger parameter grids.`
 
   return {
-    id: `xray-${Date.now()}`,
+    id: `xray-${hashText(sourceKey)}`,
+    sourceKey,
     symbol,
     timeframe,
     score,
@@ -432,7 +477,7 @@ export const buildStrategyXRaySnapshot = ({
     axes,
     findings: buildFindings(code, result, axes),
     highlights: buildHighlights(result, axes),
-    createdAt: Date.now(),
+    createdAt,
   }
 }
 

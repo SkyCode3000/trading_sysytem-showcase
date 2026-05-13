@@ -16,6 +16,7 @@ interface ChatComposerProps {
   modelsLoading: boolean
   modelSearch: string
   demoCockpitEnabled: boolean
+  strategyXRayActive: boolean
   onToggleModelMenu: () => void
   onToggleDemoCockpit: () => void
   onRunStrategyXRay: () => void
@@ -39,6 +40,7 @@ export function ChatComposer({
   modelsLoading,
   modelSearch,
   demoCockpitEnabled,
+  strategyXRayActive,
   onToggleModelMenu,
   onToggleDemoCockpit,
   onRunStrategyXRay,
@@ -67,8 +69,12 @@ export function ChatComposer({
           <button
             type="button"
             onClick={onRunStrategyXRay}
-            title="Run visual Strategy X-Ray"
-            className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--tv-amber)/0.24)] bg-[hsl(var(--tv-amber)/0.08)] px-2.5 py-1.5 text-[11px] font-medium text-[hsl(var(--tv-amber))] transition hover:border-[hsl(var(--tv-amber)/0.34)] hover:bg-[hsl(var(--tv-amber)/0.12)]"
+            title={strategyXRayActive ? 'Hide Strategy X-Ray layer' : 'Show Strategy X-Ray layer'}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
+              strategyXRayActive
+                ? 'border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.11)] text-[hsl(var(--tv-amber))]'
+                : 'border-border/55 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-[hsl(var(--tv-amber)/0.24)] hover:text-[hsl(var(--tv-amber))]'
+            }`}
           >
             <ScanSearch size={12} />
             <span>X-Ray</span>

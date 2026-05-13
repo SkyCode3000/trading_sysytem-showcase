@@ -1,13 +1,18 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
 } from 'react'
 import { shallow } from 'zustand/shallow'
 import { gatewaySocket } from '../../lib/wsGatewaySocket'
-import { buildStrategyXRaySnapshot, parseStrategyXRayCommand } from '../../lib/strategyXRay'
+import {
+  buildStrategyXRaySnapshot,
+  buildStrategyXRaySourceKey,
+  parseStrategyXRayCommand,
+} from '../../lib/strategyXRay'
 import { useAppStore } from '../../store/appStore'
 import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
@@ -32,7 +37,7 @@ const readDemoCockpitDefault = () =>
   localStorage.getItem(DEMO_COCKPIT_STORAGE_KEY) !== 'false'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
-  const { aiBacktestContext, code, setCode, symbol, timeframe, result, setStrategyXRay } = useAppStore(
+  const { aiBacktestContext, code, setCode, symbol, timeframe, result, strategyXRay, setStrategyXRay } = useAppStore(
     (state) => ({
       aiBacktestContext: state.aiBacktestContext,
       code: state.code,
@@ -40,6 +45,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
       symbol: state.symbol,
       timeframe: state.timeframe,
       result: state.result,
+      strategyXRay: state.strategyXRay,
       setStrategyXRay: state.setStrategyXRay,
     }),
     shallow,
@@ -47,6 +53,13 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const aiResult = aiBacktestContext?.result ?? result
   const aiSymbol = aiBacktestContext?.symbol ?? symbol
   const aiTimeframe = aiBacktestContext?.timeframe ?? timeframe
+  const xRaySourceKey = useMemo(() => buildStrategyXRaySourceKey({
+    code,
+    result: aiResult,
+    symbol: aiSymbol,
+    timeframe: aiTimeframe,
+  }), [aiResult, aiSymbol, aiTimeframe, code])
+  const strategyXRayActive = strategyXRay?.sourceKey === xRaySourceKey
 
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -180,37 +193,62 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   ])
 
   const runStrategyXRay = useCallback((commandText?: string) => {
-    const snapshot = buildStrategyXRaySnapshot({
+    const clearCommand = () => {
+      if (!commandText) return
+      setInput('')
+      setTimeout(autoResizeTextarea, 0)
+    }
+
+    if (strategyXRayActive) {
+      setStrategyXRay(null)
+      clearCommand()
+      return
+    }
+
+    const existingSnapshot = [...messages]
+      .reverse()
+      .find((message) => message.strategyXRay?.sourceKey === xRaySourceKey)
+      ?.strategyXRay
+
+    const snapshot = existingSnapshot ?? buildStrategyXRaySnapshot({
       code,
       result: aiResult,
       symbol: aiSymbol,
       timeframe: aiTimeframe,
     })
     setStrategyXRay(snapshot)
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: snapshot.id,
-        role: 'assistant',
-        content: '',
-        excludeFromAiContext: true,
-        strategyXRay: snapshot,
-      },
-    ])
-    if (commandText) {
-      setInput('')
-      setTimeout(autoResizeTextarea, 0)
+
+    if (!existingSnapshot) {
+      setMessages((prev) => {
+        if (prev.some((message) => message.strategyXRay?.sourceKey === snapshot.sourceKey)) {
+          return prev
+        }
+        return [
+          ...prev,
+          {
+            id: snapshot.id,
+            role: 'assistant',
+            content: '',
+            excludeFromAiContext: true,
+            strategyXRay: snapshot,
+          },
+        ]
+      })
+      setTimeout(() => scrollToBottom('smooth'), 0)
     }
-    setTimeout(() => scrollToBottom('smooth'), 0)
+    clearCommand()
   }, [
     aiResult,
     aiSymbol,
     aiTimeframe,
     autoResizeTextarea,
     code,
+    messages,
     scrollToBottom,
     setMessages,
     setStrategyXRay,
+    strategyXRayActive,
+    xRaySourceKey,
   ])
 
   const submitMessage = useCallback((text: string) => {
@@ -305,6 +343,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             modelsLoading={modelsLoading}
             modelSearch={modelSearch}
             demoCockpitEnabled={demoCockpitEnabled}
+            strategyXRayActive={strategyXRayActive}
             onRunStrategyXRay={() => runStrategyXRay()}
             onToggleModelMenu={() => {
               setModelMenuOpen((value) => !value)

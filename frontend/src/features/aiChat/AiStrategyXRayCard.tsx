@@ -162,6 +162,10 @@ export function AiStrategyXRayCard({
             </div>
           </div>
         )}
+
+        <div className="rounded-xl border border-border/25 bg-[hsl(var(--surface-soft)/0.16)] px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
+          Local diagnostic from the current code and loaded backtest metrics. It does not launch extra scans or patches by itself.
+        </div>
       </div>
     </div>
   )
