@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useCallback } from 'react'
+import type { Diagnostic } from '../../lib/apiTypes'
 import { runBacktest } from '../../lib/backtestRunner'
 import { useAppStore } from '../../store/appStore'
 import { buildTradesToolResult } from './aiContextPacking'
@@ -39,22 +40,59 @@ export function useFrontendToolExecutor({
       const baselineResult = beforeState.aiBacktestContext?.result ?? beforeState.result
       const sym = beforeState.aiBacktestContext?.symbol ?? symbol
       const tf = beforeState.aiBacktestContext?.timeframe ?? timeframe
+      if (nextCode === beforeState.code) {
+        return JSON.stringify({
+          status: 'error',
+          error: 'no_code_changes',
+          hint: 'The proposed editor update produced identical code. Read the current code and retry with a real code change.',
+        })
+      }
+      const reviewId = `ai-code-${Date.now()}`
+      const createdAt = Date.now()
       setCode(nextCode)
-      const validationOk = await runBacktest({
+      useAppStore.getState().setAiCodeReview({
+        id: reviewId,
+        action,
+        beforeCode,
+        afterCode: nextCode,
+        validationStatus: 'validating',
+        validationVerdict: null,
+        rollbackSuggested: false,
         symbol: sym,
         timeframe: tf,
-        historyScope: 'loaded',
-        code: nextCode,
-        forceCompile: true,
-        silent: true,
+        createdAt,
       })
+      let validationOk = false
+      let validationError: unknown
+      try {
+        validationOk = await runBacktest({
+          symbol: sym,
+          timeframe: tf,
+          historyScope: 'loaded',
+          code: nextCode,
+          forceCompile: true,
+          silent: true,
+        })
+      } catch (error) {
+        validationError = error
+      }
       const afterState = useAppStore.getState()
+      const diagnostics: Diagnostic[] = afterState.compileDiagnostics.length > 0
+        ? afterState.compileDiagnostics
+        : validationError
+          ? [{
+              severity: 'error',
+              line: 1,
+              col: 1,
+              message: validationError instanceof Error ? validationError.message : String(validationError),
+            }]
+          : afterState.compileDiagnostics
       const toolResult = buildAiCodeValidationToolResult({
         action,
         baselineResult,
         candidateResult: validationOk ? afterState.result : null,
         code: nextCode,
-        diagnostics: afterState.compileDiagnostics,
+        diagnostics,
         patch,
         symbol: sym,
         timeframe: tf,
@@ -70,7 +108,7 @@ export function useFrontendToolExecutor({
         // Keep the review available even if the compact tool payload changes shape.
       }
       useAppStore.getState().setAiCodeReview({
-        id: `ai-code-${Date.now()}`,
+        id: reviewId,
         action,
         beforeCode,
         afterCode: nextCode,
@@ -79,7 +117,7 @@ export function useFrontendToolExecutor({
         rollbackSuggested: parsed.rollback_suggested ?? false,
         symbol: sym,
         timeframe: tf,
-        createdAt: Date.now(),
+        createdAt,
       })
       return toolResult
     }

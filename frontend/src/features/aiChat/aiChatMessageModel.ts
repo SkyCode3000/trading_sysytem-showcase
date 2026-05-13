@@ -9,6 +9,7 @@ const FRONTEND_TOOL_NAMES = new Set([
   'get_current_code',
   'get_backtest_results',
   'get_trades',
+  'switch_chart',
   'create_plan',
   'update_plan',
 ])
