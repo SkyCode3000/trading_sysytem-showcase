@@ -1,4 +1,5 @@
 import type { SandboxTableData } from '../../lib/apiTypes'
+import type { StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 
 export interface OrModel {
@@ -46,4 +47,5 @@ export interface LocalMessage {
   plan?: Plan
   codePreview?: string
   demoCockpit?: AiDemoCockpitSnapshot
+  strategyXRay?: StrategyXRaySnapshot
 }

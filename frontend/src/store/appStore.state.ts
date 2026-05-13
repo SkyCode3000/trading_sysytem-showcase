@@ -14,6 +14,7 @@ import type {
   OhlcvBar,
   SavedScript,
 } from './appStore.types'
+import type { StrategyXRaySnapshot } from '../lib/strategyXRay'
 import type {
   PlotStyle,
   StrategyProperties,
@@ -49,6 +50,8 @@ export interface AppState {
   setCode: (code: string) => void
   aiCodeReview: AiCodeReview | null
   setAiCodeReview: (review: AiCodeReview | null) => void
+  strategyXRay: StrategyXRaySnapshot | null
+  setStrategyXRay: (snapshot: StrategyXRaySnapshot | null) => void
   
   // Symbol/Timeframe
   symbol: string

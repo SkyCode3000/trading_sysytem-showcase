@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
 import { useAppStore } from '../../store/appStore'
 import { AiDemoCockpitCard } from './AiDemoCockpitCard'
+import { AiStrategyXRayCard } from './AiStrategyXRayCard'
 import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 import { parseAiMarkdown, stripMarkdownTables } from './aiMarkdown'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
@@ -177,6 +178,7 @@ export const MessageBubble = memo(function MessageBubble({
   const isAssistant = msg.role === 'assistant'
   const isStreaming = isAssistant && msg.isStreaming
   const demoCockpit = msg.demoCockpit ?? attachedDemoCockpit
+  const strategyXRay = msg.strategyXRay
   const hasAttachedArtifacts = attachedImages.length > 0 || attachedTables.length > 0
   const visibleContent =
     isAssistant && attachedTables.length > 0
@@ -197,6 +199,7 @@ export const MessageBubble = memo(function MessageBubble({
     !visibleContent.trim() &&
     !hasAttachedArtifacts &&
     !demoCockpit &&
+    !strategyXRay &&
     !msg.isStreaming &&
     (msg.tool_calls?.length ?? 0) > 0
   ) {
@@ -224,6 +227,11 @@ export const MessageBubble = memo(function MessageBubble({
             {demoCockpit && (
               <div className={visibleContent.trim() || hasAttachedArtifacts ? 'mb-3' : undefined}>
                 <AiDemoCockpitCard snapshot={demoCockpit} />
+              </div>
+            )}
+            {strategyXRay && (
+              <div className={visibleContent.trim() || hasAttachedArtifacts || demoCockpit ? 'mb-3' : undefined}>
+                <AiStrategyXRayCard snapshot={strategyXRay} />
               </div>
             )}
             {baseParts?.map((part, index) => {

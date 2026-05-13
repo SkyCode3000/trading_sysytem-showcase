@@ -20,6 +20,7 @@ import {
   resolveStatusLineFormat,
 } from './chartPanelStatusLine'
 import { ChartHistoryStatusToast, ChartPanelToolbar, ChartStatusLineOverlay } from './ChartPanelOverlays'
+import { StrategyXRayChartOverlay } from './StrategyXRayChartOverlay'
 import { useChartHistoryPaging } from './useChartHistoryPaging'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
@@ -48,6 +49,8 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     inputsSchema,
     chartViewRange,
     setChartViewRange,
+    strategyXRay,
+    setStrategyXRay,
   } = useAppStore(
     (state) => ({
       bars: state.bars,
@@ -68,6 +71,8 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       inputsSchema: state.inputsSchema,
       chartViewRange: state.chartViewRange,
       setChartViewRange: state.setChartViewRange,
+      strategyXRay: state.strategyXRay,
+      setStrategyXRay: state.setStrategyXRay,
     }),
     shallow
   )
@@ -196,6 +201,14 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         showValues={effectiveStyleSettings.valuesInStatusLine}
         inputs={statusLineInputs}
         values={statusLineValues}
+      />
+      <StrategyXRayChartOverlay
+        bars={bars}
+        result={result}
+        snapshot={strategyXRay}
+        symbol={symbol}
+        timeframe={timeframe}
+        onClose={() => setStrategyXRay(null)}
       />
       <SymbolSearchModal
         open={showToolbar && showSymbolModal}

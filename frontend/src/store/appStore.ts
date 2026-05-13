@@ -64,9 +64,11 @@ export type {
 
 export const useAppStore = create<AppState>((set) => ({
   code: DEFAULT_CODE,
-  setCode: (code) => set({ code }),
+  setCode: (code) => set({ code, strategyXRay: null }),
   aiCodeReview: null,
   setAiCodeReview: (aiCodeReview) => set({ aiCodeReview }),
+  strategyXRay: null,
+  setStrategyXRay: (strategyXRay) => set({ strategyXRay }),
   
   symbol: DEFAULT_SYMBOL,
   setSymbol: (symbol) =>
@@ -78,6 +80,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
       return {
         symbol: nextSymbol,
+        strategyXRay: null,
         ...buildMarketContextResetPatch(),
       }
     }),
@@ -92,6 +95,7 @@ export const useAppStore = create<AppState>((set) => ({
       }
       return {
         timeframe: nextTimeframe,
+        strategyXRay: null,
         ...buildMarketContextResetPatch(),
       }
     }),
@@ -124,6 +128,7 @@ export const useAppStore = create<AppState>((set) => ({
   setResult: (result) =>
     set(() => ({
       result,
+      strategyXRay: null,
     })),
   aiBacktestContext: null,
   setAiBacktestContext: (aiBacktestContext) => set({ aiBacktestContext }),

@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { shallow } from 'zustand/shallow'
 import { gatewaySocket } from '../../lib/wsGatewaySocket'
+import { buildStrategyXRaySnapshot, parseStrategyXRayCommand } from '../../lib/strategyXRay'
 import { useAppStore } from '../../store/appStore'
 import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
@@ -31,7 +32,7 @@ const readDemoCockpitDefault = () =>
   localStorage.getItem(DEMO_COCKPIT_STORAGE_KEY) !== 'false'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
-  const { aiBacktestContext, code, setCode, symbol, timeframe, result } = useAppStore(
+  const { aiBacktestContext, code, setCode, symbol, timeframe, result, setStrategyXRay } = useAppStore(
     (state) => ({
       aiBacktestContext: state.aiBacktestContext,
       code: state.code,
@@ -39,6 +40,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
       symbol: state.symbol,
       timeframe: state.timeframe,
       result: state.result,
+      setStrategyXRay: state.setStrategyXRay,
     }),
     shallow,
   )
@@ -177,14 +179,52 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     autoResizeTextarea,
   ])
 
+  const runStrategyXRay = useCallback((commandText?: string) => {
+    const snapshot = buildStrategyXRaySnapshot({
+      code,
+      result: aiResult,
+      symbol: aiSymbol,
+      timeframe: aiTimeframe,
+    })
+    setStrategyXRay(snapshot)
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: snapshot.id,
+        role: 'assistant',
+        content: '',
+        excludeFromAiContext: true,
+        strategyXRay: snapshot,
+      },
+    ])
+    if (commandText) {
+      setInput('')
+      setTimeout(autoResizeTextarea, 0)
+    }
+    setTimeout(() => scrollToBottom('smooth'), 0)
+  }, [
+    aiResult,
+    aiSymbol,
+    aiTimeframe,
+    autoResizeTextarea,
+    code,
+    scrollToBottom,
+    setMessages,
+    setStrategyXRay,
+  ])
+
   const submitMessage = useCallback((text: string) => {
     const command = parseAiDemoCockpitCommand(text)
     if (command) {
       setDemoCockpitMode(command === 'enable', text.trim())
       return
     }
+    if (parseStrategyXRayCommand(text)) {
+      runStrategyXRay(text.trim())
+      return
+    }
     void sendMessage(text)
-  }, [sendMessage, setDemoCockpitMode])
+  }, [runStrategyXRay, sendMessage, setDemoCockpitMode])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -265,6 +305,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             modelsLoading={modelsLoading}
             modelSearch={modelSearch}
             demoCockpitEnabled={demoCockpitEnabled}
+            onRunStrategyXRay={() => runStrategyXRay()}
             onToggleModelMenu={() => {
               setModelMenuOpen((value) => !value)
               void loadModels()

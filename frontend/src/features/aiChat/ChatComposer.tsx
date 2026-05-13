@@ -1,5 +1,5 @@
 import type { KeyboardEvent, RefObject } from 'react'
-import { Activity, Send, Square } from 'lucide-react'
+import { Activity, ScanSearch, Send, Square } from 'lucide-react'
 import Textarea from '../../components/ui/Textarea'
 import { ModelSelector } from './ModelSelector'
 import type { OrModel } from './types'
@@ -18,6 +18,7 @@ interface ChatComposerProps {
   demoCockpitEnabled: boolean
   onToggleModelMenu: () => void
   onToggleDemoCockpit: () => void
+  onRunStrategyXRay: () => void
   onModelSearchChange: (value: string) => void
   onSelectModel: (modelId: string) => void
   onInputChange: (value: string) => void
@@ -40,6 +41,7 @@ export function ChatComposer({
   demoCockpitEnabled,
   onToggleModelMenu,
   onToggleDemoCockpit,
+  onRunStrategyXRay,
   onModelSearchChange,
   onSelectModel,
   onInputChange,
@@ -61,19 +63,30 @@ export function ChatComposer({
           onSearchChange={onModelSearchChange}
           onSelectModel={onSelectModel}
         />
-        <button
-          type="button"
-          onClick={onToggleDemoCockpit}
-          title={demoCockpitEnabled ? 'Hide AI Demo Cockpit' : 'Show AI Demo Cockpit'}
-          className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
-            demoCockpitEnabled
-              ? 'border-primary/30 bg-primary/10 text-primary'
-              : 'border-border/55 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
-          }`}
-        >
-          <Activity size={12} />
-          <span>Cockpit</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onRunStrategyXRay}
+            title="Run visual Strategy X-Ray"
+            className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--tv-amber)/0.24)] bg-[hsl(var(--tv-amber)/0.08)] px-2.5 py-1.5 text-[11px] font-medium text-[hsl(var(--tv-amber))] transition hover:border-[hsl(var(--tv-amber)/0.34)] hover:bg-[hsl(var(--tv-amber)/0.12)]"
+          >
+            <ScanSearch size={12} />
+            <span>X-Ray</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleDemoCockpit}
+            title={demoCockpitEnabled ? 'Hide AI Demo Cockpit' : 'Show AI Demo Cockpit'}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
+              demoCockpitEnabled
+                ? 'border-primary/30 bg-primary/10 text-primary'
+                : 'border-border/55 bg-[hsl(var(--surface-soft)/0.34)] text-muted-foreground hover:border-primary/25 hover:text-foreground'
+            }`}
+          >
+            <Activity size={12} />
+            <span>Cockpit</span>
+          </button>
+        </div>
       </div>
       <div className="flex items-end gap-2">
         <Textarea
