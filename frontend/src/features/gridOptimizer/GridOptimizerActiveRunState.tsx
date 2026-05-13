@@ -96,6 +96,25 @@ function DetailTile({
   )
 }
 
+function InfoRow({
+  label,
+  value,
+}: {
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border/35 py-3 last:border-b-0">
+      <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        {label}
+      </span>
+      <span className="min-w-0 text-right text-sm font-semibold text-foreground">
+        {value}
+      </span>
+    </div>
+  )
+}
+
 const formatSortLabel = (value?: string | null) => {
   switch (value) {
     case 'total_return':
@@ -200,12 +219,15 @@ export default function GridOptimizerActiveRunState({
       : isCalibrating
         ? 'Learning...'
         : '--'
+  const pairsLabel = formatListLabel(run.request_summary?.symbols, 'Not available')
+  const framesLabel = formatListLabel(run.request_summary?.timeframes, 'Not available')
+  const rangeLabel = formatDateRangeLabel(run.request_summary?.range, run.request_summary?.lookback)
 
   return (
-    <PanelContent className="flex-1 min-h-0 overflow-auto px-4 py-4">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-        <div className="rounded-[18px] border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.16)] px-4 py-4 shadow-[0_18px_40px_hsl(var(--shadow)/0.12)]">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <PanelContent className="flex-1 min-h-0 overflow-auto px-0 py-0">
+      <div className="flex min-h-full w-full flex-col">
+        <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.06)] px-5 py-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary)/0.9)]">
                 {isRunning ? (
@@ -223,8 +245,12 @@ export default function GridOptimizerActiveRunState({
                 {stageOrdinal}
               </div>
             </div>
-            <div className="grid min-w-[280px] grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[520px]">
-              <MetricTile label="Mode" value={formatActiveRunExecutionMode(run.request_summary?.execution_mode)} accent />
+            <div className="grid w-full gap-2 sm:grid-cols-2 xl:w-[560px] xl:grid-cols-4">
+              <MetricTile
+                label="Mode"
+                value={formatActiveRunExecutionMode(run.request_summary?.execution_mode)}
+                accent
+              />
               <MetricTile
                 label="Configs"
                 value={run.total_configs != null ? formatPresetCount(run.total_configs) : 'Estimating...'}
@@ -232,74 +258,65 @@ export default function GridOptimizerActiveRunState({
               <MetricTile label="Runtime" value={formatDurationMs(runtimeMs)} />
               <MetricTile
                 label={isQueued ? 'Queue' : 'Progress'}
-                value={isQueued ? String(runQueuePosition ?? run.queue_position ?? '--') : formatProgressPercent(progressValue)}
+                value={
+                  isQueued
+                    ? String(runQueuePosition ?? run.queue_position ?? '--')
+                    : formatProgressPercent(progressValue)
+                }
                 accent
               />
             </div>
           </div>
+        </div>
 
-          <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-4">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Current phase</span>
-                <span className="font-semibold text-foreground">
-                  {stageLabel}
-                  {stageOrdinal}
-                </span>
-              </div>
-              {run.message ? (
-                <div className="mt-2 text-sm leading-6 text-muted-foreground">{run.message}</div>
-              ) : null}
-              <ProgressBar value={stageProgress} className="mt-3" />
-              <ActiveRunTelemetry run={run} />
-              <GridOptimizerActiveRunPipeline
-                activeStageIndex={activeStageIndex}
-                stageProgress={stageProgress}
-              />
+        <div className="grid flex-1 min-h-0 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 px-5 py-5 lg:border-r lg:border-border/45">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">Current phase</span>
+              <span className="font-semibold text-foreground">
+                {stageLabel}
+                {stageOrdinal}
+              </span>
             </div>
+            {run.message ? (
+              <div className="mt-2 text-sm leading-6 text-muted-foreground">{run.message}</div>
+            ) : null}
+            <ProgressBar value={stageProgress} className="mt-3" />
+            <ActiveRunTelemetry run={run} />
+            <GridOptimizerActiveRunPipeline
+              activeStageIndex={activeStageIndex}
+              stageProgress={stageProgress}
+            />
+          </div>
 
-            <div className="rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-4">
+          <aside className="border-t border-border/45 bg-[hsl(var(--surface-soft)/0.04)] px-5 py-5 lg:border-t-0">
+            <div className="sticky top-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Overall progress</span>
                 <span className="font-semibold text-foreground">{formatProgressPercent(progressValue)}</span>
               </div>
               <ProgressBar value={overallProgress} className="mt-3" />
-              <div className="mt-4 grid gap-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Processed</span>
-                  <span className="font-semibold text-foreground">{processedLabel}</span>
+              <div className="mt-4 rounded-[14px] border border-border/45 bg-[hsl(var(--surface-soft)/0.08)] px-3">
+                <InfoRow label="Processed" value={processedLabel} />
+                <InfoRow label="Speed" value={speedLabel} />
+                <InfoRow label={isQueued ? 'Approx. start' : 'Approx. finish'} value={etaLabel} />
+              </div>
+              {isCanceling ? (
+                <div className="mt-3 rounded-[12px] border border-[hsl(var(--tv-amber)/0.3)] bg-[hsl(var(--tv-amber)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-amber))]">
+                  Cancel requested. Waiting for the active data fetch or compute batch to stop.
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Speed</span>
-                  <span className="font-semibold text-foreground">{speedLabel}</span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">{isQueued ? 'Approx. start' : 'Approx. finish'}</span>
-                  <span className="font-semibold text-foreground">{etaLabel}</span>
-                </div>
-                {isCanceling ? (
-                  <div className="mt-2 rounded-[12px] border border-[hsl(var(--tv-amber)/0.3)] bg-[hsl(var(--tv-amber)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-amber))]">
-                    Cancel requested. Waiting for the active data fetch or compute batch to stop.
-                  </div>
-                ) : null}
+              ) : null}
+
+              <div className="mt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Scope
+              </div>
+              <div className="mt-2 rounded-[14px] border border-border/45 bg-[hsl(var(--surface-soft)/0.08)] px-3">
+                <InfoRow label="Pairs" value={pairsLabel} />
+                <InfoRow label="Frames" value={framesLabel} />
+                <InfoRow label="Range" value={rangeLabel} />
               </div>
             </div>
-          </div>
-
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            <MetricTile
-              label="Pairs"
-              value={formatListLabel(run.request_summary?.symbols, 'Not available')}
-            />
-            <MetricTile
-              label="Frames"
-              value={formatListLabel(run.request_summary?.timeframes, 'Not available')}
-            />
-            <MetricTile
-              label="Range"
-              value={formatDateRangeLabel(run.request_summary?.range, run.request_summary?.lookback)}
-            />
-          </div>
+          </aside>
         </div>
       </div>
     </PanelContent>
