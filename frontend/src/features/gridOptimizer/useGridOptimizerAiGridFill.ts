@@ -93,7 +93,7 @@ export default function useGridOptimizerAiGridFill({
         setRangeTo(range.to)
         setExecMode('gpu_fast')
         setSortBy('sharpe')
-        setTopK(20)
+        setTopK(30)
         setShowParams(true)
         setAiGridFillSummary(demo.summary)
         return
