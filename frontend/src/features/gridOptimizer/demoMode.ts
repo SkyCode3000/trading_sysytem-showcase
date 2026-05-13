@@ -31,14 +31,14 @@ export const DEMO_SCAN_SYMBOLS = [
 export const DEMO_SCAN_TIMEFRAMES = ['5m', '15m', '30m', '1h', '4h', '1d']
 
 export const DEMO_SCAN_TOTAL_CONFIGS = 1_020_600
-export const DEMO_SCAN_EXECUTION_MS = 10_800
+export const DEMO_SCAN_EXECUTION_MS = 30_000
 export const DEMO_AI_FILL_DELAY_MS = 850
 export const DEMO_RUN_PHASE_DELAYS_MS = {
-  prepare: 1_100,
-  marketData: 1_600,
-  warmup: 900,
-  gpuScan: 5_800,
-  rerank: 1_400,
+  prepare: 4_400,
+  marketData: 8_000,
+  warmup: 3_500,
+  gpuScan: 10_500,
+  rerank: 3_600,
 } as const
 export const GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX = 'gpu-fast-run-'
 export const GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY = 'pine_grid_optimizer_showcase'

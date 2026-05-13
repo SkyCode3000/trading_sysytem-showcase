@@ -69,8 +69,96 @@ function ProgressBar({
   return (
     <div className={cn('h-2 overflow-hidden rounded-full bg-[hsl(var(--surface-soft)/0.42)]', className)}>
       <div
-        className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))]"
+        className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--tv-blue)),hsl(var(--primary)))] transition-[width] duration-700 ease-out"
         style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+      />
+    </div>
+  )
+}
+
+function DetailTile({
+  label,
+  value,
+  detail,
+}: {
+  label: string
+  value: string
+  detail: string
+}) {
+  return (
+    <div className="min-w-0 rounded-[12px] border border-border/50 bg-[hsl(var(--surface-soft)/0.1)] px-3 py-2.5">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 truncate text-sm font-semibold text-foreground">{value}</div>
+      <div className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</div>
+    </div>
+  )
+}
+
+const formatSortLabel = (value?: string | null) => {
+  switch (value) {
+    case 'total_return':
+      return 'Return'
+    case 'sharpe':
+      return 'Sharpe'
+    case 'win_rate':
+      return 'Win rate'
+    default:
+      return value ?? '--'
+  }
+}
+
+function ActiveRunTelemetry({ run }: { run: OptimizerRunSummary }) {
+  const symbols = run.request_summary?.symbols ?? []
+  const timeframes = run.request_summary?.timeframes ?? []
+  const marketSlotCount = symbols.length > 0 && timeframes.length > 0
+    ? symbols.length * timeframes.length
+    : null
+  const inputCombinationCount =
+    marketSlotCount && run.total_configs
+      ? Math.max(1, Math.round(run.total_configs / marketSlotCount))
+      : null
+  const phaseValue =
+    run.stage === 'loading_market_data'
+      ? 'Data loading'
+      : run.stage === 'warming_up_gpu'
+        ? 'GPU warmup'
+        : run.stage === 'gpu_scanning'
+          ? 'GPU batches'
+          : run.stage === 'reranking_shortlist' || run.stage === 'finalizing_results'
+            ? 'Verification'
+            : 'Grid build'
+
+  return (
+    <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <DetailTile
+        label="Market windows"
+        value={marketSlotCount != null ? `${formatPresetCount(marketSlotCount)} slots` : '--'}
+        detail={
+          symbols.length > 0 && timeframes.length > 0
+            ? `${symbols.length} pairs x ${timeframes.length} frames`
+            : 'Scope pending'
+        }
+      />
+      <DetailTile
+        label="Input grid"
+        value={inputCombinationCount != null ? `${formatPresetCount(inputCombinationCount)} combos` : '--'}
+        detail={`${run.request_summary?.param_count ?? 0} optimized params`}
+      />
+      <DetailTile
+        label="Active work"
+        value={phaseValue}
+        detail={
+          run.processed_configs != null && run.total_configs != null
+            ? `${formatPresetCount(run.processed_configs)} / ${formatPresetCount(run.total_configs)} configs`
+            : 'Preparing execution'
+        }
+      />
+      <DetailTile
+        label="Shortlist"
+        value={`Top ${run.request_summary?.top_k ?? '--'}`}
+        detail={`Sorted by ${formatSortLabel(run.request_summary?.sort_by)}`}
       />
     </div>
   )
@@ -163,6 +251,7 @@ export default function GridOptimizerActiveRunState({
                 <div className="mt-2 text-sm leading-6 text-muted-foreground">{run.message}</div>
               ) : null}
               <ProgressBar value={stageProgress} className="mt-3" />
+              <ActiveRunTelemetry run={run} />
               <GridOptimizerActiveRunPipeline
                 activeStageIndex={activeStageIndex}
                 stageProgress={stageProgress}
