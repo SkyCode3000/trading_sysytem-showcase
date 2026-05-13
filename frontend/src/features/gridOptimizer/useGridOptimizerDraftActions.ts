@@ -127,6 +127,7 @@ export default function useGridOptimizerDraftActions({
     setPendingRequestDraft(null)
     controller.prepareNewRun()
     presets.clearPresetSelection()
+    selection.resetManualRange()
     selection.resetScheduleDraft('manual')
   }, [controller, openBuilder, presets, selection])
 

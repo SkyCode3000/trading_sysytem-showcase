@@ -74,7 +74,7 @@ export interface GridOptimizerBuilderPanelProps {
   handleSavePreset: (mode: 'update' | 'create') => Promise<void>
   handleDeletePreset: () => Promise<void>
   setParamEnabled: (inputId: string, enabled: boolean) => void
-  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
+  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step' | 'fixedValue', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
   execModes: Array<{ value: OptimizerExecutionMode; label: string; description: string; disabled: boolean }>
   execMode: OptimizerExecutionMode

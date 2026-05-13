@@ -125,8 +125,8 @@ export const validateGridOptimizerRunStart = ({
 }
 
 export const DEFAULT_INTERACTIVE_SCAN_LOOKBACK: OptimizerRelativeRange = {
-  amount: 14,
-  unit: 'day',
+  amount: 1,
+  unit: 'week',
 }
 
 export const buildGridOptimizerRunRequest = ({

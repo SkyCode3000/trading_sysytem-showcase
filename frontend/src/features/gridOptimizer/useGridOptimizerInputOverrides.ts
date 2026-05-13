@@ -75,15 +75,18 @@ export default function useGridOptimizerInputOverrides({
     })
   }, [])
 
-  const toggleSelectOption = useCallback((id: string, option: OptimizerSelectOption, allowEmpty = false) => {
+  const toggleSelectOption = useCallback((id: string, option: OptimizerSelectOption, exclusive = false) => {
     setParamOverrides((prev) => {
       const override = prev[id]
       if (!override || override.kind !== 'select') return prev
+      if (exclusive) {
+        return { ...prev, [id]: { ...override, options: [option] } }
+      }
       const selected = new Set<OptimizerSelectOption>(override.options)
       if (selected.has(option)) selected.delete(option)
       else selected.add(option)
       let nextOptions = Array.from(selected)
-      if (!allowEmpty && nextOptions.length === 0) {
+      if (nextOptions.length === 0) {
         const [fallback] = override.options
         nextOptions = fallback !== undefined ? [fallback] : []
       }

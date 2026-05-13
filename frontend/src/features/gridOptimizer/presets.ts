@@ -125,6 +125,11 @@ const applyPresetOverride = (
       min,
       max,
       step,
+      fixedValue: Number.isFinite((preset as { fixedValue?: number }).fixedValue)
+        ? (preset as { fixedValue: number }).fixedValue
+        : min === max
+          ? min
+          : fallback.fixedValue,
     }
   }
 

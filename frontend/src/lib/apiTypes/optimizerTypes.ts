@@ -40,7 +40,7 @@ export type ParamRangeOverride =
   | { options: unknown[] }
 
 export type OptimizerGridPresetParamOverride =
-  | { enabled: boolean; kind: 'numeric'; min: number; max: number; step: number }
+  | { enabled: boolean; kind: 'numeric'; min: number; max: number; step: number; fixedValue?: number }
   | { enabled: boolean; kind: 'select'; options: Array<string | number | boolean> }
   | { enabled: boolean; kind: 'readonly' }
 

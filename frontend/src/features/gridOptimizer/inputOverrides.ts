@@ -80,7 +80,7 @@ export const createDefaultOverride = (input: InputSchemaItem): ParamOverride => 
     const min = toNumberValue(input.min, fallbackMin)
     const max = toNumberValue(input.max, Number.isFinite(base) ? base * 2 : fallbackMin)
     const step = toNumberValue(input.step, 1)
-    return { kind: 'numeric', enabled: true, min, max, step: Math.max(step, Number.EPSILON) }
+    return { kind: 'numeric', enabled: true, min, max, step: Math.max(step, Number.EPSILON), fixedValue: base }
   }
 
   const selectOptions = buildSelectOptions(input)
@@ -129,24 +129,30 @@ export const buildParamOverridesFromRequest = (
     }
 
     if ('min' in requestOverride && base.kind === 'numeric') {
+      const isFixedValue = requestOverride.min === requestOverride.max
       next[input.id] = {
         kind: 'numeric',
-        enabled: true,
+        enabled: !isFixedValue,
         min: requestOverride.min,
         max: requestOverride.max,
         step: requestOverride.step,
+        fixedValue:
+          isFixedValue
+            ? requestOverride.min
+            : base.fixedValue,
       }
       continue
     }
 
     if ('options' in requestOverride && base.kind === 'select') {
+      const nextOptions =
+        requestOverride.options.length > 0
+          ? requestOverride.options.map(normalizeSelectOption)
+          : base.options
       next[input.id] = {
         kind: 'select',
-        enabled: true,
-        options:
-          requestOverride.options.length > 0
-            ? requestOverride.options.map(normalizeSelectOption)
-            : base.options,
+        enabled: nextOptions.length > 1,
+        options: nextOptions,
       }
       continue
     }
@@ -160,7 +166,7 @@ export const buildParamOverridesFromRequest = (
 export const estimateNumericCount = (input: NumericParamOverride) => {
   if (!Number.isFinite(input.min) || !Number.isFinite(input.max) || !Number.isFinite(input.step)) return 0
   if (input.step <= 0 || input.max < input.min) return 0
-  return Math.floor((input.max - input.min) / input.step) + 1
+  return Math.floor((input.max - input.min) / input.step + 1e-9) + 1
 }
 
 export const buildOptimizerOverrides = (
@@ -173,11 +179,21 @@ export const buildOptimizerOverrides = (
   const inputById = new Map(inputSchema.map((input) => [input.id, input]))
 
   for (const [id, override] of Object.entries(paramOverrides)) {
-    if (!override.enabled || override.kind === 'readonly') continue
+    if (override.kind === 'readonly') continue
     const input = inputById.get(id)
     const label = input?.title || id
 
     if (override.kind === 'numeric') {
+      if (!override.enabled) {
+        if (!Number.isFinite(override.fixedValue)) {
+          invalidReasons.push(`${label}: enter a finite fixed value.`)
+          continue
+        }
+        const defaultValue = input ? toNumberValue(input.default_value, override.fixedValue) : override.fixedValue
+        if (Math.abs(override.fixedValue - defaultValue) <= Number.EPSILON) continue
+        overrides[id] = { min: override.fixedValue, max: override.fixedValue, step: 1 }
+        continue
+      }
       if (!Number.isFinite(override.min) || !Number.isFinite(override.max) || !Number.isFinite(override.step)) {
         invalidReasons.push(`${label}: enter finite min, max, and step values.`)
         continue
@@ -208,8 +224,15 @@ export const buildOptimizerOverrides = (
           ? [false]
           : []
     if (selectedOptions.length === 0) continue
-    overrides[id] = { options: selectedOptions }
-    enabled.push({ id, label, count: selectedOptions.length })
+    const effectiveOptions = override.enabled ? selectedOptions : selectedOptions.slice(0, 1)
+    if (!override.enabled && input) {
+      const defaultKey = optionValueKey(normalizeSelectOption(input.default_value))
+      if (effectiveOptions.length === 1 && optionValueKey(effectiveOptions[0]) === defaultKey) continue
+    }
+    overrides[id] = { options: effectiveOptions }
+    if (override.enabled) {
+      enabled.push({ id, label, count: selectedOptions.length })
+    }
   }
 
   return { overrides, enabled, invalidReasons }

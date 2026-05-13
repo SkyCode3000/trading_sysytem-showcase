@@ -16,7 +16,7 @@ type GridOptimizerParameterGridCardProps = {
   renderSpinEdit: SpinEditRenderer
   setParamEnabled: (inputId: string, enabled: boolean) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
-  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
+  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step' | 'fixedValue', value: number) => void
 }
 
 function ChoiceChip({
@@ -171,8 +171,27 @@ export default function GridOptimizerParameterGridCard({
         </div>
       ) : null}
 
-      {isEnabled && override.kind === 'select' ? (
+      {!isEnabled && override?.kind === 'numeric' ? (
+        <div className="mt-3 max-w-[240px]">
+          <ParamField label="Fixed value">
+            {renderSpinEdit(override.fixedValue ?? 0, (next) => updateNumericOverride(input.id, 'fixedValue', next), {
+              min: input.min,
+              max: input.max,
+              step: numericStep,
+              fallbackValue: override.fixedValue ?? 0,
+              className: 'w-full',
+            })}
+          </ParamField>
+        </div>
+      ) : null}
+
+      {override?.kind === 'select' && (isEnabled || !isReadonly) ? (
         <div className="mt-3">
+          {!isEnabled ? (
+            <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Fixed value
+            </div>
+          ) : null}
           {isBoolean ? (
             <BooleanChoiceGroup
               selectedValues={override.options ?? []}
@@ -190,7 +209,7 @@ export default function GridOptimizerParameterGridCard({
                   <ChoiceChip
                     key={optionValueKey(option)}
                     active={selected}
-                    onClick={() => toggleSelectOption(input.id, option, false)}
+                    onClick={() => toggleSelectOption(input.id, option, !isEnabled)}
                   >
                     {optionLabel(option)}
                   </ChoiceChip>
@@ -209,7 +228,7 @@ export default function GridOptimizerParameterGridCard({
 
       {!isReadonly && !isEnabled ? (
         <div className="mt-3 text-xs text-muted-foreground/90">
-          Excluded from this optimization grid.
+          Fixed during this scan and excluded from the optimization grid.
         </div>
       ) : null}
     </div>

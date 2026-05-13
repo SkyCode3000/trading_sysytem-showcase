@@ -25,6 +25,7 @@ export interface NumericParamOverride {
   min: number
   max: number
   step: number
+  fixedValue: number
 }
 
 export interface SelectParamOverride {

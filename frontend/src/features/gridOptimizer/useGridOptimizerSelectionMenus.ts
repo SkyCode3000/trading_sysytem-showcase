@@ -24,6 +24,17 @@ import {
 import useGridOptimizerMarketSelection from './useGridOptimizerMarketSelection'
 import useGridOptimizerScriptSelection from './useGridOptimizerScriptSelection'
 
+const buildDefaultManualRange = () => {
+  const to = new Date()
+  to.setSeconds(0, 0)
+  const from = new Date(to)
+  from.setDate(from.getDate() - 7)
+  return {
+    from: toLocalDateInput(from.getTime()),
+    to: toLocalDateInput(to.getTime()),
+  }
+}
+
 export default function useGridOptimizerSelectionMenus({
   initialScriptId,
   onSelectedScriptChange,
@@ -56,8 +67,9 @@ export default function useGridOptimizerSelectionMenus({
   const [adaptiveQuality, setAdaptiveQuality] = useState<OptimizerAdaptiveQualityPolicy>('off')
   const [execModeTouched, setExecModeTouched] = useState(false)
   const [showParams, setShowParams] = useState(true)
-  const [rangeFrom, setRangeFrom] = useState<string>('')
-  const [rangeTo, setRangeTo] = useState<string>('')
+  const [initialManualRange] = useState(buildDefaultManualRange)
+  const [rangeFrom, setRangeFrom] = useState<string>(initialManualRange.from)
+  const [rangeTo, setRangeTo] = useState<string>(initialManualRange.to)
   const { selectedScript, selectedScriptId, setSelectedScriptId } =
     useGridOptimizerScriptSelection({ initialScriptId, onSelectedScriptChange, scripts })
   const [isRunModalOpen, setIsRunModalOpen] = useState(false)
@@ -155,6 +167,12 @@ export default function useGridOptimizerSelectionMenus({
     setScheduleLookbackUnit(DEFAULT_SCHEDULE_LOOKBACK_UNIT)
   }, [selectedScript])
 
+  const resetManualRange = useCallback(() => {
+    const nextRange = buildDefaultManualRange()
+    setRangeFrom(nextRange.from)
+    setRangeTo(nextRange.to)
+  }, [])
+
   const applyScheduleDraft = useCallback((schedule: OptimizerSchedule) => {
     setOptimizerMode('schedule')
     setEditingScheduleId(schedule.id)
@@ -251,6 +269,7 @@ export default function useGridOptimizerSelectionMenus({
     toggleTimeframe,
     applyRunDraft,
     resetScheduleDraft,
+    resetManualRange,
     applyScheduleDraft,
     toggleScheduleWeekday,
   }

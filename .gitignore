@@ -133,6 +133,7 @@ test_output.txt
 
 # AI sandbox chart artifacts
 /backend/*.png
+/backend/tmp/
 
 # Root debug artifacts
 /barstate_debug.txt

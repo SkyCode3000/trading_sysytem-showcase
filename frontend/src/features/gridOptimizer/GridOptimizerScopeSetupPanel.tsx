@@ -65,6 +65,20 @@ export default function GridOptimizerScopeSetupPanel({
   const activeScheduleLookbackPreset = SCHEDULE_LOOKBACK_PRESETS.find(
     (preset) => preset.amount === scheduleLookbackAmount && preset.unit === scheduleLookbackUnit,
   )?.id
+  const activeRangePreset = useMemo(() => {
+    if (!rangeFrom || !rangeTo) return 'all'
+    const from = new Date(rangeFrom).getTime()
+    const to = new Date(rangeTo).getTime()
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null
+    const diffMs = to - from
+    const toleranceMs = 90_000
+    const dayMs = 24 * 60 * 60 * 1000
+    if (Math.abs(diffMs - 7 * dayMs) <= toleranceMs) return '1w'
+    if (Math.abs(diffMs - 30 * dayMs) <= dayMs) return '1m'
+    if (Math.abs(diffMs - 90 * dayMs) <= dayMs) return '3m'
+    if (Math.abs(diffMs - 365 * dayMs) <= dayMs) return '1y'
+    return null
+  }, [rangeFrom, rangeTo])
 
   const applyScheduleLookbackPreset = (presetId: ScheduleLookbackPresetId) => {
     const preset = SCHEDULE_LOOKBACK_PRESETS.find((item) => item.id === presetId)
@@ -176,7 +190,7 @@ export default function GridOptimizerScopeSetupPanel({
                   <OptionChipButton
                     key={preset.id}
                     onClick={() => applyRangePreset(preset.id)}
-                    active={false}
+                    active={activeRangePreset === preset.id}
                     className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
                   >
                     {preset.label}

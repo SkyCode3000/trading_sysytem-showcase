@@ -21,7 +21,7 @@ type GridOptimizerParameterGridPanelProps = {
   optionValueKey: (value: OptimizerSelectOption) => string
   optionLabel: (value: OptimizerSelectOption) => string
   setParamEnabled: (inputId: string, enabled: boolean) => void
-  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step', value: number) => void
+  updateNumericOverride: (inputId: string, field: 'min' | 'max' | 'step' | 'fixedValue', value: number) => void
   toggleSelectOption: (inputId: string, option: OptimizerSelectOption, exclusive: boolean) => void
   renderSpinEdit: SpinEditRenderer
 }

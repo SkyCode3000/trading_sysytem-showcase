@@ -398,6 +398,7 @@ const normalizeNumericSuggestion = (
     min,
     max,
     step,
+    fixedValue: fallback.fixedValue,
   }
 }
 
