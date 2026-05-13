@@ -212,28 +212,40 @@ export default function useGridOptimizerRunLauncher({
             await delay(DEMO_RUN_PHASE_DELAYS_MS.warmup)
             const gpuTicks = [
               {
-                fraction: 0.24,
-                processed: 184_000,
-                stageProgress: 0.18,
-                message: 'GPU batch 1 / 4 across 54 market slots.',
+                fraction: 0.12,
+                processed: 112_000,
+                stageProgress: 0.11,
+                message: 'GPU batch 1 / 6 across 54 market slots.',
               },
               {
-                fraction: 0.25,
-                processed: 428_000,
-                stageProgress: 0.42,
-                message: 'GPU batch 2 / 4 across 54 market slots.',
+                fraction: 0.18,
+                processed: 294_000,
+                stageProgress: 0.30,
+                message: 'GPU batch 2 / 6 across 54 market slots.',
               },
               {
-                fraction: 0.25,
-                processed: 704_000,
-                stageProgress: 0.68,
-                message: 'GPU batch 3 / 4 across 54 market slots.',
+                fraction: 0.14,
+                processed: 431_000,
+                stageProgress: 0.44,
+                message: 'GPU batch 3 / 6 across 54 market slots.',
               },
               {
-                fraction: 0.26,
-                processed: 936_000,
-                stageProgress: 0.91,
-                message: 'GPU batch 4 / 4 across 54 market slots.',
+                fraction: 0.22,
+                processed: 676_000,
+                stageProgress: 0.67,
+                message: 'GPU batch 4 / 6 across 54 market slots.',
+              },
+              {
+                fraction: 0.16,
+                processed: 821_000,
+                stageProgress: 0.81,
+                message: 'GPU batch 5 / 6 across 54 market slots.',
+              },
+              {
+                fraction: 0.18,
+                processed: 956_000,
+                stageProgress: 0.94,
+                message: 'GPU batch 6 / 6 across 54 market slots.',
               },
             ]
             for (const tick of gpuTicks) {

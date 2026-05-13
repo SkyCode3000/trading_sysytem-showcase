@@ -252,9 +252,14 @@ export default function GridOptimizer({
       adaptiveDiagnostics={controller.adaptiveDiagnostics}
       executionTime={controller.executionTime}
       activeRunId={controller.activeRunId}
+      activeRunSummary={controller.activeRunSummary}
+      activeRunSpeed={controller.activeRunSpeed}
+      activeRunEtaMs={controller.activeRunEtaMs}
+      activeRunQueuePosition={controller.activeRunQueuePosition}
       activeRunRequest={controller.activeRunRequest}
       activeRunInputSchema={controller.activeRunInputSchema}
       scriptCode={controller.activeRunRequest?.code ?? null}
+      statusClock={controller.statusClock}
       onOpenNewRun={handleOpenNewRun}
       onOpenResultInStudio={handleOpenResultInStudio}
       onCreateBotFromResult={handleCreateBotFromResult}

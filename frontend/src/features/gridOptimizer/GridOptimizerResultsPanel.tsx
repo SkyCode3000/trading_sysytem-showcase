@@ -5,10 +5,12 @@ import type {
   GridResult,
   InputSchemaItem,
   OptimizerAdaptiveDiagnostics,
+  OptimizerRunSummary,
 } from '../../lib/api'
 import { Panel, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import { formatOptimizerResultCount } from './gridOptimizerResultFormatters'
 import GridOptimizerAdaptiveSummary from './GridOptimizerAdaptiveSummary'
+import GridOptimizerActiveRunState from './GridOptimizerActiveRunState'
 import GridOptimizerResultsEmptyState from './GridOptimizerResultsEmptyState'
 import GridOptimizerResultsTable from './GridOptimizerResultsTable'
 import { buildOptimizerResultsScopeLabel } from './gridOptimizerResultsPanelModel'
@@ -30,9 +32,14 @@ interface GridOptimizerResultsPanelProps {
   adaptiveDiagnostics?: OptimizerAdaptiveDiagnostics | null
   executionTime: number
   activeRunId: string | null
+  activeRunSummary: OptimizerRunSummary | null
+  activeRunSpeed: number | null
+  activeRunEtaMs: number | null
+  activeRunQueuePosition: number | null
   activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
   scriptCode?: string | null
+  statusClock: number
   onOpenNewRun?: () => void
   onOpenResultInStudio?: (result: GridResult) => void
   onCreateBotFromResult?: (result: GridResult) => void
@@ -47,14 +54,23 @@ export default function GridOptimizerResultsPanel({
   adaptiveDiagnostics,
   executionTime,
   activeRunId,
+  activeRunSummary,
+  activeRunSpeed,
+  activeRunEtaMs,
+  activeRunQueuePosition,
   activeRunRequest,
   activeRunInputSchema,
   scriptCode,
+  statusClock,
   onOpenNewRun,
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsPanelProps) {
-  const shouldShow = results.length > 0 || Boolean(resultsPortal)
+  const hasActiveRunState =
+    activeRunSummary?.status === 'queued' ||
+    activeRunSummary?.status === 'running' ||
+    activeRunSummary?.status === 'canceling'
+  const shouldShow = results.length > 0 || Boolean(resultsPortal) || hasActiveRunState
   const paramColumns = useMemo(
     () => buildOptimizerParamColumns(activeRunInputSchema, activeRunRequest, results, scriptCode),
     [activeRunInputSchema, activeRunRequest, results, scriptCode],
@@ -198,6 +214,14 @@ export default function GridOptimizerResultsPanel({
           onToggleTimeframe={toggleTimeframe}
           onOpenResultInStudio={onOpenResultInStudio}
           onCreateBotFromResult={onCreateBotFromResult}
+        />
+      ) : hasActiveRunState && activeRunSummary ? (
+        <GridOptimizerActiveRunState
+          run={activeRunSummary}
+          runEtaMs={activeRunEtaMs}
+          runQueuePosition={activeRunQueuePosition}
+          runSpeed={activeRunSpeed}
+          statusClock={statusClock}
         />
       ) : (
         <GridOptimizerResultsEmptyState onOpenNewRun={onOpenNewRun} />
