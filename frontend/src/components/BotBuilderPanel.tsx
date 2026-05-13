@@ -65,6 +65,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
 
   const seedInputsRef = useRef<Record<string, unknown>>(normalizeSeedInputs(seed))
   const seedScriptIdRef = useRef<string | null>(seed?.scriptId ?? null)
+  const inputValuesScriptIdRef = useRef<string | null>(null)
 
   const selectedScript = useMemo(
     () => scripts.find((script) => script.id === scriptId) ?? null,
@@ -158,6 +159,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       if (!selectedScript) {
         setInputSchema([])
         setInputValues({})
+        inputValuesScriptIdRef.current = null
         return
       }
 
@@ -171,14 +173,22 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
 
         setInputSchema(response.inputs)
         const defaults = Object.fromEntries(response.inputs.map((input) => [input.id, input.default_value]))
-        const nextValues =
-          selectedScript.id === seedScriptIdRef.current
-            ? { ...defaults, ...seedInputsRef.current }
-            : defaults
-
-        seedInputsRef.current = {}
-        seedScriptIdRef.current = null
-        setInputValues(nextValues)
+        const seedAppliesToSelectedScript = selectedScript.id === seedScriptIdRef.current
+        const seedInputs = seedAppliesToSelectedScript ? seedInputsRef.current : {}
+        setInputValues((currentValues) => {
+          const preserveCurrentValues =
+            !seedAppliesToSelectedScript && inputValuesScriptIdRef.current === selectedScript.id
+          return {
+            ...defaults,
+            ...(preserveCurrentValues ? currentValues : {}),
+            ...seedInputs,
+          }
+        })
+        inputValuesScriptIdRef.current = selectedScript.id
+        if (seedAppliesToSelectedScript) {
+          seedInputsRef.current = {}
+          seedScriptIdRef.current = null
+        }
 
         if (!response.is_strategy) {
           setError('Selected script is not a strategy. Bot entries will be ignored.')

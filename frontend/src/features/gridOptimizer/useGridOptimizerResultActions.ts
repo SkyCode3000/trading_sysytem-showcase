@@ -14,8 +14,8 @@ type BotDraft = {
 
 type UseGridOptimizerResultActionsOptions = {
   selectedScript: { id: string } | null
+  activeRunRequest: GridOptimizeRequest | null
   activeRunInputSchema: InputSchemaItem[]
-  activeRunRange?: GridOptimizeRequest['range']
   setCurrentScript: (script: SavedScript | null) => void
   setCode: (code: string) => void
   setInputValues: (values: Record<string, unknown>) => void
@@ -28,8 +28,8 @@ type UseGridOptimizerResultActionsOptions = {
 
 export default function useGridOptimizerResultActions({
   selectedScript,
+  activeRunRequest,
   activeRunInputSchema,
-  activeRunRange,
   setCurrentScript,
   setCode,
   setInputValues,
@@ -41,9 +41,10 @@ export default function useGridOptimizerResultActions({
 }: UseGridOptimizerResultActionsOptions) {
   const handleOpenResultInStudio = useCallback(
     async (result: GridResult) => {
-      if (!selectedScript) return
+      const scriptId = activeRunRequest?.script_id ?? selectedScript?.id
+      if (!scriptId) return
       const normalizedInputs = normalizeOptimizerResultInputs(result.inputs, activeRunInputSchema)
-      const script = await loadScript(selectedScript.id)
+      const script = await loadScript(scriptId)
       setCurrentScript(toScriptListItem(script))
       setCode(script.code)
       setInputValues(normalizedInputs)
@@ -55,13 +56,13 @@ export default function useGridOptimizerResultActions({
         inputs: normalizedInputs,
         code: script.code,
         historyScope: 'loaded',
-        range: activeRunRange,
+        range: activeRunRequest?.range,
       })
       onOpenStudio?.(script.id)
     },
     [
       activeRunInputSchema,
-      activeRunRange,
+      activeRunRequest,
       onOpenStudio,
       selectedScript,
       setCode,
@@ -74,17 +75,18 @@ export default function useGridOptimizerResultActions({
 
   const handleCreateBotFromResult = useCallback(
     (result: GridResult) => {
-      if (!selectedScript) return
+      const scriptId = activeRunRequest?.script_id ?? selectedScript?.id
+      if (!scriptId) return
       const normalizedInputs = normalizeOptimizerResultInputs(result.inputs, activeRunInputSchema)
       setBotDraft({
-        scriptId: selectedScript.id,
+        scriptId,
         symbol: result.symbol,
         timeframe: result.timeframe,
         inputs: normalizedInputs,
       })
       onCreateBot?.()
     },
-    [activeRunInputSchema, onCreateBot, selectedScript, setBotDraft],
+    [activeRunInputSchema, activeRunRequest, onCreateBot, selectedScript, setBotDraft],
   )
 
   return {

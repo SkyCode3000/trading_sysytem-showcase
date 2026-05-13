@@ -205,8 +205,8 @@ export default function GridOptimizer({
 
   const { handleOpenResultInStudio, handleCreateBotFromResult } = useGridOptimizerResultActions({
     selectedScript: selection.selectedScript,
+    activeRunRequest: controller.activeRunRequest,
     activeRunInputSchema: controller.activeRunInputSchema,
-    activeRunRange: controller.activeRunRequest?.range ?? undefined,
     setCurrentScript,
     setCode,
     setInputValues,
