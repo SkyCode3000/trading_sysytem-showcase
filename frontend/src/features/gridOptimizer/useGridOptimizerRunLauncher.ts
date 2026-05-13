@@ -26,6 +26,7 @@ import {
   dedupeRunHistory,
   normalizeRunSummaryForDisplay,
 } from './runStatus'
+import { startShowcaseGpuLoad } from './showcaseGpuLoad'
 import type {
   OptimizerPreparedOverrides,
   OptimizerSpaceEstimate,
@@ -181,81 +182,92 @@ export default function useGridOptimizerRunLauncher({
         setIsRunModalOpen(false)
 
         void (async () => {
-          await delay(DEMO_RUN_PHASE_DELAYS_MS.prepare)
-          updateShowcaseRun({
-            stage: 'loading_market_data',
-            stage_progress: 0.34,
-            stage_current: 2,
-            message: 'Loading 54 prepared symbol/timeframe market windows.',
-            processed_configs: 0,
-            progress: 0.05,
-          })
-          await delay(DEMO_RUN_PHASE_DELAYS_MS.marketData)
-          updateShowcaseRun({
-            stage: 'warming_up_gpu',
-            stage_progress: 0.72,
-            stage_current: 3,
-            message: 'Validating buffers, kernels, and candidate grid layout.',
-            processed_configs: 0,
-            progress: 0.09,
-          })
-          await delay(DEMO_RUN_PHASE_DELAYS_MS.warmup)
-          const gpuTicks = [
-            {
-              fraction: 0.24,
-              processed: 184_000,
-              stageProgress: 0.18,
-              message: 'GPU batch 1 / 4 across 54 market slots.',
-            },
-            {
-              fraction: 0.25,
-              processed: 428_000,
-              stageProgress: 0.42,
-              message: 'GPU batch 2 / 4 across 54 market slots.',
-            },
-            {
-              fraction: 0.25,
-              processed: 704_000,
-              stageProgress: 0.68,
-              message: 'GPU batch 3 / 4 across 54 market slots.',
-            },
-            {
-              fraction: 0.26,
-              processed: 936_000,
-              stageProgress: 0.91,
-              message: 'GPU batch 4 / 4 across 54 market slots.',
-            },
-          ]
-          for (const tick of gpuTicks) {
-            await delay(Math.round(DEMO_RUN_PHASE_DELAYS_MS.gpuScan * tick.fraction))
+          let stopGpuLoad: (() => void) | null = null
+          try {
+            await delay(DEMO_RUN_PHASE_DELAYS_MS.prepare)
             updateShowcaseRun({
-              stage: 'gpu_scanning',
-              stage_progress: tick.stageProgress,
-              stage_current: 4,
-              message: tick.message,
-              processed_configs: tick.processed,
-              progress: tick.processed / DEMO_SCAN_TOTAL_CONFIGS,
+              stage: 'loading_market_data',
+              stage_progress: 0.34,
+              stage_current: 2,
+              message: 'Loading 54 prepared symbol/timeframe market windows.',
+              processed_configs: 0,
+              progress: 0.05,
             })
+            await delay(DEMO_RUN_PHASE_DELAYS_MS.marketData)
+            stopGpuLoad = startShowcaseGpuLoad(
+              DEMO_RUN_PHASE_DELAYS_MS.warmup +
+                DEMO_RUN_PHASE_DELAYS_MS.gpuScan +
+                DEMO_RUN_PHASE_DELAYS_MS.rerank +
+                500,
+            )
+            updateShowcaseRun({
+              stage: 'warming_up_gpu',
+              stage_progress: 0.72,
+              stage_current: 3,
+              message: 'Validating buffers, kernels, and candidate grid layout.',
+              processed_configs: 0,
+              progress: 0.09,
+            })
+            await delay(DEMO_RUN_PHASE_DELAYS_MS.warmup)
+            const gpuTicks = [
+              {
+                fraction: 0.24,
+                processed: 184_000,
+                stageProgress: 0.18,
+                message: 'GPU batch 1 / 4 across 54 market slots.',
+              },
+              {
+                fraction: 0.25,
+                processed: 428_000,
+                stageProgress: 0.42,
+                message: 'GPU batch 2 / 4 across 54 market slots.',
+              },
+              {
+                fraction: 0.25,
+                processed: 704_000,
+                stageProgress: 0.68,
+                message: 'GPU batch 3 / 4 across 54 market slots.',
+              },
+              {
+                fraction: 0.26,
+                processed: 936_000,
+                stageProgress: 0.91,
+                message: 'GPU batch 4 / 4 across 54 market slots.',
+              },
+            ]
+            for (const tick of gpuTicks) {
+              await delay(Math.round(DEMO_RUN_PHASE_DELAYS_MS.gpuScan * tick.fraction))
+              updateShowcaseRun({
+                stage: 'gpu_scanning',
+                stage_progress: tick.stageProgress,
+                stage_current: 4,
+                message: tick.message,
+                processed_configs: tick.processed,
+                progress: tick.processed / DEMO_SCAN_TOTAL_CONFIGS,
+              })
+            }
+            updateShowcaseRun({
+              stage: 'reranking_shortlist',
+              stage_progress: 0.74,
+              stage_current: 5,
+              message: 'Exact-replaying top candidates and applying bot-readiness filters.',
+              processed_configs: DEMO_SCAN_TOTAL_CONFIGS,
+              progress: 0.98,
+            })
+            await delay(DEMO_RUN_PHASE_DELAYS_MS.rerank)
+            const detail = buildDemoRunDetail({
+              inputSchema,
+              request: runRequest,
+              runId,
+              runName,
+              startedAt,
+            })
+            applyRunDetail(detail)
+            setRunStatus('completed')
+            setIsRunning(false)
+          } finally {
+            stopGpuLoad?.()
           }
-          updateShowcaseRun({
-            stage: 'reranking_shortlist',
-            stage_progress: 0.74,
-            stage_current: 5,
-            message: 'Exact-replaying top candidates and applying bot-readiness filters.',
-            processed_configs: DEMO_SCAN_TOTAL_CONFIGS,
-            progress: 0.98,
-          })
-          await delay(DEMO_RUN_PHASE_DELAYS_MS.rerank)
-          const detail = buildDemoRunDetail({
-            inputSchema,
-            request: runRequest,
-            runId,
-            runName,
-            startedAt,
-          })
-          applyRunDetail(detail)
-          setRunStatus('completed')
-          setIsRunning(false)
         })()
 
         return true
