@@ -3,6 +3,7 @@ import { AlertTriangle, Crosshair, ExternalLink, Layers3, ShieldCheck, Sparkles 
 import type { GridResult } from '../../lib/api'
 import Button from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
+import GridOptimizerRobustnessSurface from './GridOptimizerRobustnessSurface'
 import {
   buildRobustnessCellKey,
   buildRobustnessMapModel,
@@ -25,6 +26,7 @@ interface GridOptimizerRobustnessMapProps {
 }
 
 const METRICS: RobustnessMetricId[] = ['stability', 'return', 'profit_factor', 'drawdown', 'trades']
+type RobustnessVisualMode = 'heatmap' | 'surface'
 
 const formatCompactPercent = (value: number) => `${value.toFixed(1)}%`
 
@@ -132,6 +134,7 @@ export default function GridOptimizerRobustnessMap({
 }: GridOptimizerRobustnessMapProps) {
   const paramOptions = useMemo(() => buildRobustnessParamOptions(results, paramColumns), [paramColumns, results])
   const [metric, setMetric] = useState<RobustnessMetricId>('stability')
+  const [visualMode, setVisualMode] = useState<RobustnessVisualMode>('heatmap')
   const [xParamId, setXParamId] = useState<string | null>(null)
   const [yParamId, setYParamId] = useState<string | null>(null)
   const model = useMemo(
@@ -214,7 +217,7 @@ export default function GridOptimizerRobustnessMap({
           </div>
         </div>
 
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(150px,0.9fr)_minmax(180px,1fr)_minmax(180px,1fr)_auto]">
           <Select
             value={metric}
             onChange={(event) => setMetric(event.target.value as RobustnessMetricId)}
@@ -249,11 +252,43 @@ export default function GridOptimizerRobustnessMap({
               </option>
             ))}
           </Select>
+          <div className="flex h-9 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setVisualMode('heatmap')}
+              className={`rounded-md px-2.5 text-[11px] font-medium transition ${
+                visualMode === 'heatmap'
+                  ? 'bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Heatmap
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisualMode('surface')}
+              className={`rounded-md px-2.5 text-[11px] font-medium transition ${
+                visualMode === 'surface'
+                  ? 'bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Surface
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="grid gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.16)] p-3">
+        {visualMode === 'surface' ? (
+          <GridOptimizerRobustnessSurface
+            model={model}
+            metric={metric}
+            selectedKey={selectedKey}
+            onSelectCell={setSelectedKey}
+          />
+        ) : (
+          <div className="min-w-0 overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.16)] p-3">
           <div
             className="grid min-w-max gap-1.5"
             style={{
@@ -322,7 +357,8 @@ export default function GridOptimizerRobustnessMap({
             <span>{model.yParam.label} vs {model.xParam.label}</span>
             <span>Green dot = stable zone, amber dot = best return spike</span>
           </div>
-        </div>
+          </div>
+        )}
 
         <aside className="rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-3">
           <div className="flex items-center justify-between gap-2">
