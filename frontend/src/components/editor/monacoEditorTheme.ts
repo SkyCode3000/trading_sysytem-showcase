@@ -59,6 +59,8 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
   const theme = CHART_THEMES[resolvedThemeId] ?? CHART_THEMES['dark-pro']
   const ui = MONACO_UI_BY_THEME[resolvedThemeId] ?? MONACO_UI_BY_THEME['dark-pro']
   const background = theme.backgroundTop || theme.background
+  const upColor = theme.up
+  const downColor = theme.down
   const grid = theme.grid
   const strong = theme.textStrong
   const muted = theme.text
@@ -165,8 +167,19 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       // Gutter / decorations
       'editorGutter.background': background,
       'editorGutter.modifiedBackground': hexAlpha(accent, 0.7),
-      'editorGutter.addedBackground': hexAlpha(accent, 0.5),
-      'editorGutter.deletedBackground': hexAlpha(errorColor, 0.7),
+      'editorGutter.addedBackground': hexAlpha(upColor, 0.42),
+      'editorGutter.deletedBackground': hexAlpha(downColor, 0.48),
+
+      // Diff editor
+      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.12),
+      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.12),
+      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.045),
+      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.05),
+      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.10),
+      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.10),
+      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.42),
+      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.46),
+      'diffEditor.diagonalFill': hexAlpha(muted, 0.12),
 
       // Widgets
       'editorWidget.background': surface,
