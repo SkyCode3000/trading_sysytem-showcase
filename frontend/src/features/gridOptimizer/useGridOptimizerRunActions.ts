@@ -6,6 +6,7 @@ import {
   dedupeRunHistory,
   normalizeRunSummaryForDisplay,
 } from './runStatus'
+import { isGridOptimizerShowcaseRunId } from './demoMode'
 
 type UseGridOptimizerRunActionsOptions = {
   activeRunId: string | null
@@ -83,6 +84,7 @@ export default function useGridOptimizerRunActions({
 
   const handleSelectRun = useCallback(async (runId: string) => {
     setActiveRunId(runId)
+    if (isGridOptimizerShowcaseRunId(runId)) return
     await loadRunDetail(runId)
   }, [loadRunDetail, setActiveRunId])
 

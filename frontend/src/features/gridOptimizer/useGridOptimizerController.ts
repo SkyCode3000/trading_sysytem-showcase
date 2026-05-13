@@ -14,6 +14,7 @@ import {
 import {
   resolveControllerGpuModeStatus,
 } from './gridOptimizerControllerModel'
+import { isGridOptimizerShowcaseRunId } from './demoMode'
 import { isActiveOptimizerStatus } from './runStatus'
 import useGridOptimizerInputOverrides from './useGridOptimizerInputOverrides'
 import useGridOptimizerRunDerivedState from './useGridOptimizerRunDerivedState'
@@ -182,10 +183,17 @@ export default function useGridOptimizerController({
     if (activeRunId || runHistory.length === 0) return
     const latestRun = runHistory[0]
     setActiveRunId(latestRun.id)
+    if (isGridOptimizerShowcaseRunId(latestRun.id)) return
     void loadRunDetail(latestRun.id)
   }, [activeRunId, loadRunDetail, runHistory, setActiveRunId])
   useEffect(() => {
-    if (!activeRunId || !isActiveOptimizerStatus(runStatus)) return
+    if (
+      !activeRunId ||
+      !isActiveOptimizerStatus(runStatus) ||
+      isGridOptimizerShowcaseRunId(activeRunId)
+    ) {
+      return
+    }
     const timer = window.setInterval(() => {
       void loadRunDetail(activeRunId)
     }, 2_000)

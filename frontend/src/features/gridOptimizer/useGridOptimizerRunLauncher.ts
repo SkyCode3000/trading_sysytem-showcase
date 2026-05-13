@@ -11,6 +11,8 @@ import type {
 import { api } from '../../lib/api'
 import { loadScript } from '../../lib/scriptCatalog'
 import {
+  GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX,
+  DEMO_RUN_PHASE_DELAYS_MS,
   DEMO_SCAN_TOTAL_CONFIGS,
   buildDemoRunDetail,
   isGridOptimizerDemoModeEnabled,
@@ -120,7 +122,7 @@ export default function useGridOptimizerRunLauncher({
         execModes,
       })
       if (isGridOptimizerDemoModeEnabled()) {
-        const runId = `gpu-fast-run-${Date.now()}`
+        const runId = `${GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX}${Date.now()}`
         const startedAt = Date.now()
         const runName = `GPU Fast: ${runScript.name}`
         const runningSummary: OptimizerRunSummary = normalizeRunSummaryForDisplay({
@@ -130,10 +132,10 @@ export default function useGridOptimizerRunLauncher({
           schedule_id: null,
           status: 'running',
           stage: 'compiling_script',
-          stage_progress: 0.18,
+          stage_progress: 0.16,
           stage_current: 1,
-          stage_total: 3,
-          message: 'Preparing million-config GPU Fast scan.',
+          stage_total: 5,
+          message: 'Preparing script, inputs, and GPU execution plan.',
           request_summary: {
             symbols: runRequest.symbols,
             timeframes: runRequest.timeframes,
@@ -150,13 +152,27 @@ export default function useGridOptimizerRunLauncher({
           eta_ms: null,
           total_configs: DEMO_SCAN_TOTAL_CONFIGS,
           processed_configs: 0,
-          progress: 0.08,
+          progress: 0.02,
           execution_time_ms: null,
           created_at: startedAt,
           queued_at: startedAt,
           started_at: startedAt,
           finished_at: null,
         })
+        const updateShowcaseRun = (patch: Partial<OptimizerRunSummary>) => {
+          setRunHistory((prev) =>
+            dedupeRunHistory(
+              prev.map((run) =>
+                run.id === runId
+                  ? normalizeRunSummaryForDisplay({
+                      ...run,
+                      ...patch,
+                    })
+                  : run,
+              ),
+            ),
+          )
+        }
         setActiveRunId(runId)
         setActiveRunRequest(runRequest)
         setActiveRunInputSchema(inputSchema)
@@ -165,43 +181,71 @@ export default function useGridOptimizerRunLauncher({
         setIsRunModalOpen(false)
 
         void (async () => {
-          await delay(700)
-          setRunHistory((prev) =>
-            dedupeRunHistory(
-              prev.map((run) =>
-                run.id === runId
-                  ? normalizeRunSummaryForDisplay({
-                      ...run,
-                      stage: 'loading_market_data',
-                      stage_progress: 0.6,
-                      stage_current: 2,
-                      message: 'Loading prepared market windows for 54 symbol/timeframe slots.',
-                      processed_configs: 0,
-                      progress: 0.24,
-                    })
-                  : run,
-              ),
-            ),
-          )
-          await delay(900)
-          setRunHistory((prev) =>
-            dedupeRunHistory(
-              prev.map((run) =>
-                run.id === runId
-                  ? normalizeRunSummaryForDisplay({
-                      ...run,
-                      stage: 'gpu_scanning',
-                      stage_progress: 0.84,
-                      stage_current: 3,
-                      message: 'Screening 1,020,600 prepared configs and exact-replaying the shortlist.',
-                      processed_configs: 842_000,
-                      progress: 0.82,
-                    })
-                  : run,
-              ),
-            ),
-          )
-          await delay(850)
+          await delay(DEMO_RUN_PHASE_DELAYS_MS.prepare)
+          updateShowcaseRun({
+            stage: 'loading_market_data',
+            stage_progress: 0.34,
+            stage_current: 2,
+            message: 'Loading 54 prepared symbol/timeframe market windows.',
+            processed_configs: 0,
+            progress: 0.05,
+          })
+          await delay(DEMO_RUN_PHASE_DELAYS_MS.marketData)
+          updateShowcaseRun({
+            stage: 'warming_up_gpu',
+            stage_progress: 0.72,
+            stage_current: 3,
+            message: 'Validating buffers, kernels, and candidate grid layout.',
+            processed_configs: 0,
+            progress: 0.09,
+          })
+          await delay(DEMO_RUN_PHASE_DELAYS_MS.warmup)
+          const gpuTicks = [
+            {
+              fraction: 0.24,
+              processed: 184_000,
+              stageProgress: 0.18,
+              message: 'GPU batch 1 / 4 across 54 market slots.',
+            },
+            {
+              fraction: 0.25,
+              processed: 428_000,
+              stageProgress: 0.42,
+              message: 'GPU batch 2 / 4 across 54 market slots.',
+            },
+            {
+              fraction: 0.25,
+              processed: 704_000,
+              stageProgress: 0.68,
+              message: 'GPU batch 3 / 4 across 54 market slots.',
+            },
+            {
+              fraction: 0.26,
+              processed: 936_000,
+              stageProgress: 0.91,
+              message: 'GPU batch 4 / 4 across 54 market slots.',
+            },
+          ]
+          for (const tick of gpuTicks) {
+            await delay(Math.round(DEMO_RUN_PHASE_DELAYS_MS.gpuScan * tick.fraction))
+            updateShowcaseRun({
+              stage: 'gpu_scanning',
+              stage_progress: tick.stageProgress,
+              stage_current: 4,
+              message: tick.message,
+              processed_configs: tick.processed,
+              progress: tick.processed / DEMO_SCAN_TOTAL_CONFIGS,
+            })
+          }
+          updateShowcaseRun({
+            stage: 'reranking_shortlist',
+            stage_progress: 0.74,
+            stage_current: 5,
+            message: 'Exact-replaying top candidates and applying bot-readiness filters.',
+            processed_configs: DEMO_SCAN_TOTAL_CONFIGS,
+            progress: 0.98,
+          })
+          await delay(DEMO_RUN_PHASE_DELAYS_MS.rerank)
           const detail = buildDemoRunDetail({
             inputSchema,
             request: runRequest,

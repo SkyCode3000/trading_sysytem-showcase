@@ -31,14 +31,25 @@ export const DEMO_SCAN_SYMBOLS = [
 export const DEMO_SCAN_TIMEFRAMES = ['5m', '15m', '30m', '1h', '4h', '1d']
 
 export const DEMO_SCAN_TOTAL_CONFIGS = 1_020_600
-export const DEMO_SCAN_EXECUTION_MS = 16_100
+export const DEMO_SCAN_EXECUTION_MS = 7_400
 export const DEMO_AI_FILL_DELAY_MS = 850
+export const DEMO_RUN_PHASE_DELAYS_MS = {
+  prepare: 900,
+  marketData: 1_200,
+  warmup: 700,
+  gpuScan: 3_600,
+  rerank: 1_000,
+} as const
+export const GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX = 'gpu-fast-run-'
 export const GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY = 'pine_grid_optimizer_showcase'
 
 export const isGridOptimizerDemoModeEnabled = () => {
   if (typeof window === 'undefined') return false
   return window.localStorage.getItem(GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY) === '1'
 }
+
+export const isGridOptimizerShowcaseRunId = (runId: string | null | undefined) =>
+  typeof runId === 'string' && runId.startsWith(GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX)
 
 const normalizeLabel = (value: unknown) =>
   String(value ?? '')
@@ -180,26 +191,26 @@ const buildResultInputs = (
 }
 
 const demoRows = [
-  ['SOLUSDT', '1h', 1.4, 0.7, 'high', 7, 3.42, 6, 66.7, 0.82, 1.48, 1.86],
-  ['BTCUSDT', '4h', 1.5, 0.6, 'high', 8, 2.74, 5, 80.0, 0.74, 1.41, 2.05],
-  ['ETHUSDT', '1h', 1.6, 0.5, 'hl2', 7.5, 2.28, 7, 57.1, 0.96, 1.24, 1.58],
-  ['BNBUSDT', '4h', 1.7, 0.4, 'high', 6.5, 1.96, 5, 60.0, 0.69, 1.18, 1.52],
-  ['LINKUSDT', '1h', 1.5, 0.7, 'hlc3', 7, 1.74, 8, 62.5, 1.12, 1.06, 1.43],
-  ['AVAXUSDT', '30m', 1.4, 0.5, 'high', 8, 1.61, 9, 55.6, 1.24, 0.98, 1.36],
-  ['DOGEUSDT', '1h', 1.8, 0.3, 'close', 7.5, 1.43, 6, 66.7, 0.88, 0.96, 1.41],
-  ['XRPUSDT', '4h', 1.6, 0.6, 'hl2', 6, 1.31, 5, 60.0, 0.73, 0.92, 1.38],
-  ['ADAUSDT', '1h', 1.7, 0.5, 'high', 8.5, 1.18, 7, 57.1, 1.05, 0.84, 1.29],
-  ['BTCUSDT', '1h', 1.3, 0.6, 'hl2', 7, 1.06, 6, 50.0, 0.91, 0.78, 1.22],
-  ['ETHUSDT', '4h', 1.8, 0.4, 'high', 8, 0.94, 4, 75.0, 0.58, 0.73, 1.47],
-  ['SOLUSDT', '30m', 1.5, 0.4, 'hl2', 7, 0.87, 10, 60.0, 1.35, 0.68, 1.21],
-  ['BNBUSDT', '1h', 1.4, 0.6, 'hlc3', 6.5, 0.79, 6, 50.0, 0.86, 0.61, 1.18],
-  ['LINKUSDT', '4h', 1.7, 0.4, 'high', 8, 0.72, 4, 75.0, 0.64, 0.57, 1.31],
-  ['AVAXUSDT', '1h', 1.6, 0.6, 'close', 7.5, 0.66, 7, 57.1, 1.11, 0.52, 1.16],
-  ['DOGEUSDT', '4h', 1.5, 0.7, 'hl2', 8, 0.58, 4, 50.0, 0.72, 0.46, 1.12],
-  ['XRPUSDT', '1h', 1.8, 0.3, 'high', 7, 0.51, 6, 50.0, 0.94, 0.42, 1.09],
-  ['ADAUSDT', '4h', 1.4, 0.5, 'close', 6.5, 0.43, 4, 50.0, 0.59, 0.37, 1.08],
-  ['BTCUSDT', '30m', 1.2, 0.4, 'high', 8, 0.36, 8, 50.0, 1.26, 0.31, 1.04],
-  ['SOLUSDT', '4h', 1.8, 0.5, 'hlc3', 7.5, 0.28, 4, 50.0, 0.67, 0.26, 1.03],
+  ['SOLUSDT', '1h', 1.4, 0.6, 'high', 7, 3.18, 12, 66.7, 0.94, 1.43, 1.78],
+  ['BTCUSDT', '4h', 1.5, 0.6, 'high', 8, 2.76, 8, 75.0, 0.82, 1.38, 1.82],
+  ['ETHUSDT', '1h', 1.6, 0.5, 'hl2', 7.5, 2.42, 13, 61.5, 1.08, 1.25, 1.58],
+  ['BNBUSDT', '4h', 1.7, 0.4, 'high', 6.5, 2.21, 9, 66.7, 0.83, 1.19, 1.56],
+  ['SOLUSDT', '30m', 1.5, 0.5, 'hl2', 7, 2.14, 15, 60.0, 1.22, 1.11, 1.48],
+  ['LINKUSDT', '1h', 1.5, 0.7, 'hlc3', 7, 1.96, 12, 66.7, 1.1, 1.01, 1.43],
+  ['ETHUSDT', '4h', 1.8, 0.4, 'high', 8, 1.88, 8, 75.0, 0.72, 1.12, 1.65],
+  ['BNBUSDT', '1h', 1.4, 0.6, 'hlc3', 6.5, 1.73, 12, 58.3, 1.03, 0.92, 1.38],
+  ['SOLUSDT', '4h', 1.8, 0.5, 'hlc3', 7.5, 1.46, 9, 66.7, 0.78, 0.96, 1.42],
+  ['BTCUSDT', '1h', 1.3, 0.6, 'hl2', 7, 2.02, 11, 63.6, 0.98, 1.17, 1.51],
+  ['LINKUSDT', '4h', 1.7, 0.4, 'high', 8, 1.34, 8, 62.5, 0.89, 0.88, 1.36],
+  ['BTCUSDT', '30m', 1.2, 0.4, 'high', 8, 1.28, 16, 56.3, 1.36, 0.77, 1.29],
+  ['ETHUSDT', '30m', 1.5, 0.5, 'hlc3', 7, 1.12, 15, 60.0, 1.34, 0.71, 1.31],
+  ['BNBUSDT', '30m', 1.6, 0.5, 'high', 7.5, 0.98, 14, 57.1, 1.28, 0.66, 1.27],
+  ['SOLUSDT', '15m', 1.6, 0.4, 'high', 8, 0.92, 18, 55.6, 1.44, 0.64, 1.25],
+  ['LINKUSDT', '30m', 1.4, 0.5, 'hl2', 7.5, 0.86, 14, 57.1, 1.31, 0.58, 1.23],
+  ['BTCUSDT', '15m', 1.5, 0.3, 'close', 8, 0.74, 18, 55.6, 1.52, 0.55, 1.22],
+  ['ETHUSDT', '15m', 1.7, 0.4, 'high', 8, 0.68, 17, 52.9, 1.49, 0.48, 1.21],
+  ['BNBUSDT', '15m', 1.5, 0.5, 'hl2', 7, 0.62, 16, 56.3, 1.45, 0.44, 1.2],
+  ['LINKUSDT', '15m', 1.8, 0.3, 'close', 8, 0.55, 17, 52.9, 1.55, 0.37, 1.21],
 ] as const
 
 export const buildDemoResults = (
