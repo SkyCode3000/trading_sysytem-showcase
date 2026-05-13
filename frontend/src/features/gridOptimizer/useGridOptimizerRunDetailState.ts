@@ -125,6 +125,7 @@ export default function useGridOptimizerRunDetailState({
     activeRunInputSchema,
     activeRunRequest,
     adaptiveDiagnostics,
+    applyRunDetail,
     applyRunUpdate,
     clearActiveRunDetail,
     evaluatedConfigs,

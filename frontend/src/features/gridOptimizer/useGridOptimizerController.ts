@@ -91,6 +91,7 @@ export default function useGridOptimizerController({
     activeRunInputSchema,
     activeRunRequest,
     adaptiveDiagnostics,
+    applyRunDetail,
     applyRunUpdate,
     clearActiveRunDetail,
     evaluatedConfigs,
@@ -169,7 +170,11 @@ export default function useGridOptimizerController({
   }, [activeRunUpdate, applyRunUpdate])
 
   useEffect(() => {
-    if (execMode !== 'cpu' && execMode !== 'cpu_adaptive' && gpuModeStatus.disabled) {
+    if (
+      execMode !== 'cpu' &&
+      execMode !== 'cpu_adaptive' &&
+      gpuModeStatus.disabled
+    ) {
       setExecMode('cpu')
     }
   }, [execMode, gpuModeStatus.disabled, setExecMode])
@@ -192,6 +197,7 @@ export default function useGridOptimizerController({
     execMode,
     execModes,
     inputSchema,
+    applyRunDetail,
     optimizerSpaceEstimate,
     preparedOptimizerOverrides,
     prepareRunLaunch,
@@ -241,6 +247,7 @@ export default function useGridOptimizerController({
     evaluatedConfigs,
     searchExhaustive,
     adaptiveDiagnostics,
+    applyRunDetail,
     executionTime,
     isRunning,
     isLoadingInputs,

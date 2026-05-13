@@ -1,8 +1,16 @@
 import { useCallback, useState } from 'react'
-import type { InputSchemaItem } from '../../lib/api'
+import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
 import { api } from '../../lib/api'
 import { DEFAULT_MODEL_ID } from '../aiChat/prompt'
 import type { ParamOverride } from './types'
+import {
+  DEMO_AI_FILL_DELAY_MS,
+  DEMO_SCAN_SYMBOLS,
+  DEMO_SCAN_TIMEFRAMES,
+  buildDemoManualRange,
+  buildDemoParamOverrides,
+  isGridOptimizerDemoModeEnabled,
+} from './demoMode'
 import {
   applyAiGridFillSuggestion,
   buildAiGridFillMessages,
@@ -18,11 +26,21 @@ type UseGridOptimizerAiGridFillOptions = {
   selectedScript: { id: string; name: string } | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
+  setExecMode: (value: OptimizerExecutionMode) => void
   setError: (error: string | null) => void
+  setRangeFrom: (value: string) => void
+  setRangeTo: (value: string) => void
   setShowParams: (value: boolean | ((prev: boolean) => boolean)) => void
+  setSelectedSymbols: (symbols: string[]) => void
+  setSelectedTimeframes: (timeframes: string[]) => void
+  setSymbolDraft: (symbols: string[]) => void
+  setSortBy: (sortBy: string) => void
+  setTopK: (topK: number) => void
   sortBy: string
   topK: number
 }
+
+const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
 export default function useGridOptimizerAiGridFill({
   inputSchema,
@@ -32,8 +50,16 @@ export default function useGridOptimizerAiGridFill({
   selectedScript,
   selectedSymbols,
   selectedTimeframes,
+  setExecMode,
   setError,
+  setRangeFrom,
+  setRangeTo,
   setShowParams,
+  setSelectedSymbols,
+  setSelectedTimeframes,
+  setSymbolDraft,
+  setSortBy,
+  setTopK,
   sortBy,
   topK,
 }: UseGridOptimizerAiGridFillOptions) {
@@ -55,6 +81,24 @@ export default function useGridOptimizerAiGridFill({
     setError(null)
     let conversationId: string | null = null
     try {
+      if (isGridOptimizerDemoModeEnabled()) {
+        await delay(DEMO_AI_FILL_DELAY_MS)
+        const demo = buildDemoParamOverrides(inputSchema)
+        const range = buildDemoManualRange()
+        replaceParamOverrides(demo.overrides)
+        setSelectedSymbols(DEMO_SCAN_SYMBOLS)
+        setSymbolDraft(DEMO_SCAN_SYMBOLS)
+        setSelectedTimeframes(DEMO_SCAN_TIMEFRAMES)
+        setRangeFrom(range.from)
+        setRangeTo(range.to)
+        setExecMode('gpu_fast')
+        setSortBy('sharpe')
+        setTopK(20)
+        setShowParams(true)
+        setAiGridFillSummary(demo.summary)
+        return
+      }
+
       const settings = await api.getAiSettings()
       if (!settings.openrouter_token) {
         throw new Error('Configure an OpenRouter token in AI settings before using AI grid fill')
@@ -114,8 +158,16 @@ export default function useGridOptimizerAiGridFill({
     selectedScript,
     selectedSymbols,
     selectedTimeframes,
+    setExecMode,
     setError,
+    setRangeFrom,
+    setRangeTo,
     setShowParams,
+    setSelectedSymbols,
+    setSelectedTimeframes,
+    setSortBy,
+    setSymbolDraft,
+    setTopK,
     sortBy,
     topK,
   ])

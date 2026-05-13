@@ -59,7 +59,7 @@ export default function GridOptimizerParameterGridPanel({
               void handleAiFillGrid()
             }}
             className="inline-flex min-h-[32px] items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.55)] px-2.5 text-xs font-medium text-foreground transition hover:border-primary/35 hover:bg-[hsl(var(--surface-soft)/0.78)] disabled:cursor-not-allowed disabled:opacity-55"
-            title={inputSchema.length === 0 ? 'Load strategy inputs first' : 'Fill this scan grid with AI'}
+            title={inputSchema.length === 0 ? 'Load strategy inputs first' : 'Fill this scan grid'}
           >
             {isAiFillingGrid ? (
               <Loader2 size={14} className="animate-spin" />
