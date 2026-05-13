@@ -4,7 +4,7 @@ import type { ChartRenderAttachments, ChartRenderContext, ChartRenderResult } fr
 import { renderBarAndCandlePlots } from './renderBarCandlePlots'
 import { renderFillSeries } from './renderFills'
 import { renderPlotSeries } from './renderPlots'
-import { renderHorizontalLines, renderTradeMarkers } from './renderAnnotations'
+import { renderHorizontalLines, renderStrategyXRayMarkers, renderTradeMarkers } from './renderAnnotations'
 import { renderCandleSeries, renderVolumeSeries } from './renderBaseSeries'
 import { renderPaneObjects } from './renderPaneObjects'
 import { createRenderGridAdapters } from './renderGridAdapters'
@@ -28,6 +28,8 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure,
     bars,
     safeResult,
+    resultBarIndexContext,
+    strategyXRay,
     scriptMetadata,
     barIndexOffset,
     hideLabels,
@@ -152,6 +154,12 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     safeResult,
     showQuantity: settings.showQuantity,
     showTrades: settings.showTrades,
+    structure,
+  })
+  renderStrategyXRayMarkers({
+    bars,
+    resultBarIndexContext,
+    strategyXRay,
     structure,
   })
 

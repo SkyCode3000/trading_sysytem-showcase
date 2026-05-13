@@ -2,6 +2,8 @@ import { Bot } from 'lucide-react'
 import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
+import { buildStrategyXRayHighlightChartRange } from '../../lib/chartFocus'
+import type { StrategyXRayHighlight, StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import { useAppStore } from '../../store/appStore'
 import { AiDemoCockpitCard } from './AiDemoCockpitCard'
 import { AiStrategyXRayCard } from './AiStrategyXRayCard'
@@ -130,6 +132,21 @@ function SandboxTables({ tables }: { tables: SandboxTableData[] }) {
   )
 }
 
+const focusStrategyXRayHighlight = (
+  snapshot: StrategyXRaySnapshot,
+  highlight: StrategyXRayHighlight,
+) => {
+  const {
+    bars,
+    result,
+    setChartViewRange,
+    setStrategyXRay,
+  } = useAppStore.getState()
+  const range = buildStrategyXRayHighlightChartRange(bars, result, highlight)
+  setStrategyXRay(snapshot)
+  if (range) setChartViewRange(range)
+}
+
 export function PlanView({ plan }: { plan: Plan }) {
   const statusIcon = (status: PlanStep['status']) => {
     if (status === 'done') return <span className="font-mono text-[hsl(var(--tv-green))]">[x]</span>
@@ -231,7 +248,10 @@ export const MessageBubble = memo(function MessageBubble({
             )}
             {strategyXRay && (
               <div className={visibleContent.trim() || hasAttachedArtifacts || demoCockpit ? 'mb-3' : undefined}>
-                <AiStrategyXRayCard snapshot={strategyXRay} />
+                <AiStrategyXRayCard
+                  snapshot={strategyXRay}
+                  onFocusHighlight={(highlight) => focusStrategyXRayHighlight(strategyXRay, highlight)}
+                />
               </div>
             )}
             {baseParts?.map((part, index) => {

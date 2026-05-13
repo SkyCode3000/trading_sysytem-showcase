@@ -1,6 +1,7 @@
 import type { IChartApi, ISeriesMarkersPluginApi, Time } from 'lightweight-charts'
 import type { MutableRefObject } from 'react'
 import type { ScriptMetadata } from '../../lib/api'
+import type { StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import type { OhlcvBar, PlotStyle, StyleSettings } from '../../store/appStore'
 import type { PaneProportions } from './panes'
 import type { SafeResult } from './safeResult'
@@ -37,6 +38,8 @@ export type RenderCycleInput = {
   hasData: boolean
   bars: OhlcvBar[]
   safeResult: SafeResult
+  resultBarIndexContext?: { sourceBarIndexOffset?: number; barsContextLength?: number } | null
+  strategyXRay?: StrategyXRaySnapshot | null
   scriptMetadata: ScriptMetadata | null
   showVolume: boolean
   paneProportions?: PaneProportions

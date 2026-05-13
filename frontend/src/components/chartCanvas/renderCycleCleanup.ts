@@ -57,6 +57,11 @@ export const clearChartCycle = (
     currentStructure.tradeMarkersSource = null
     currentStructure.tradeMarkersVisible = false
     currentStructure.tradeMarkersShowQuantity = false
+    if (currentStructure.xRayMarkersPrimitive) {
+      currentStructure.xRayMarkersPrimitive.detach()
+      currentStructure.xRayMarkersPrimitive = null
+    }
+    currentStructure.xRayMarkersSourceKey = null
   }
 
   primitivesRef.current.forEach(({ series, primitive }) => {

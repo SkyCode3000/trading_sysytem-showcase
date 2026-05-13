@@ -9,6 +9,7 @@ import type {
   VisibilitySettings,
 } from '../store/appStore'
 import type { ScriptMetadata, Syminfo } from '../lib/api'
+import type { StrategyXRaySnapshot } from '../lib/strategyXRay'
 import { mergeSyminfo } from '../lib/syminfo'
 import { buildChartOptions } from './chartCanvas/chartOptions'
 import { normalizeOffsetToBars, normalizeScaleMargins } from './chartCanvas/helpers'
@@ -35,6 +36,7 @@ import { resolveIndicatorVisibility } from './chartCanvas/visibility'
 type ChartCanvasProps = {
   bars: OhlcvBar[]
   result: BacktestResult | null
+  strategyXRay?: StrategyXRaySnapshot | null
   marketSyminfo?: Syminfo | null
   scriptMetadata: ScriptMetadata | null
   contextKey?: string
@@ -62,6 +64,7 @@ type ChartCanvasProps = {
 export default function ChartCanvas({
   bars,
   result,
+  strategyXRay,
   marketSyminfo,
   scriptMetadata,
   contextKey = '',
@@ -233,6 +236,13 @@ export default function ChartCanvas({
         hasData,
         bars,
         safeResult,
+        resultBarIndexContext: result
+          ? {
+              sourceBarIndexOffset: result.sourceBarIndexOffset,
+              barsContextLength: result.barsContextLength,
+            }
+          : null,
+        strategyXRay,
         scriptMetadata,
         showVolume,
         paneProportions,
@@ -278,6 +288,8 @@ export default function ChartCanvas({
     hasData,
     bars,
     safeResult,
+    result,
+    strategyXRay,
     scriptMetadata,
     showVolume,
     paneProportions,

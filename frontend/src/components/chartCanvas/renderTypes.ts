@@ -6,6 +6,7 @@ import type {
   Time,
 } from 'lightweight-charts'
 import type { ScriptMetadata } from '../../lib/api'
+import type { StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import type { OhlcvBar, PlotStyle as PlotStyleOverride, StyleSettings } from '../../store/appStore'
 import type { SafeResult } from './safeResult'
 import type { SeriesPriceFormat } from './priceFormat'
@@ -26,6 +27,8 @@ export type ChartRenderContext = {
   structure: ChartStructure
   bars: OhlcvBar[]
   safeResult: SafeResult
+  resultBarIndexContext?: { sourceBarIndexOffset?: number; barsContextLength?: number } | null
+  strategyXRay?: StrategyXRaySnapshot | null
   scriptMetadata: ScriptMetadata | null
   barIndexOffset?: number
   hideLabels: boolean

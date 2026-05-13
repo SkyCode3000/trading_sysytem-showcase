@@ -30,6 +30,8 @@ export interface StrategyXRayHighlight {
   label: string
   detail: string
   barIndex?: number
+  absoluteBarIndex?: number
+  time?: number
 }
 
 export interface StrategyXRaySnapshot {
@@ -318,6 +320,7 @@ const buildHighlights = (result: BacktestResult | null, axes: StrategyXRayAxis[]
       label: index === 0 ? 'Worst loss' : 'Loss zone',
       detail: `${trade.direction || 'Trade'} closed at ${formatNumber(trade.exitPrice, 4)} with P&L ${formatNumber(trade.pnl, 2)}.`,
       barIndex: Number.isFinite(trade.exitBar) ? trade.exitBar : undefined,
+      time: Number.isFinite(trade.exitTime) ? trade.exitTime : undefined,
     })
   })
 
@@ -329,6 +332,7 @@ const buildHighlights = (result: BacktestResult | null, axes: StrategyXRayAxis[]
       label: 'Latest trade',
       detail: `${sample.direction || 'Trade'} closed at ${formatNumber(sample.exitPrice, 4)}.`,
       barIndex: Number.isFinite(sample.exitBar) ? sample.exitBar : undefined,
+      time: Number.isFinite(sample.exitTime) ? sample.exitTime : undefined,
     })
   }
 

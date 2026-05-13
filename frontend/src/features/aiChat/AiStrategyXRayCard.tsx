@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Radar, ShieldAlert } from 'lucide-react'
-import type { StrategyXRaySnapshot, StrategyXRayTone } from '../../lib/strategyXRay'
+import type { StrategyXRayHighlight, StrategyXRaySnapshot, StrategyXRayTone } from '../../lib/strategyXRay'
 
 const toneClasses: Record<StrategyXRayTone, {
   text: string
@@ -39,7 +39,13 @@ const findingIcon = (tone: StrategyXRayTone) => {
   return <AlertTriangle size={14} />
 }
 
-export function AiStrategyXRayCard({ snapshot }: { snapshot: StrategyXRaySnapshot }) {
+export function AiStrategyXRayCard({
+  snapshot,
+  onFocusHighlight,
+}: {
+  snapshot: StrategyXRaySnapshot
+  onFocusHighlight?: (highlight: StrategyXRayHighlight) => void
+}) {
   const scoreTone = snapshot.score >= 75
     ? toneClasses.good
     : snapshot.score >= 55
@@ -131,16 +137,26 @@ export function AiStrategyXRayCard({ snapshot }: { snapshot: StrategyXRaySnapsho
 
         {snapshot.highlights.length > 0 && (
           <div className="rounded-xl border border-border/35 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2">
-            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <button
+              type="button"
+              onClick={() => onFocusHighlight?.(snapshot.highlights[0])}
+              className="mb-1.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground transition hover:text-foreground"
+            >
               Chart overlay
-            </div>
+            </button>
             <div className="flex flex-wrap gap-1.5">
               {snapshot.highlights.slice(0, 5).map((highlight) => {
                 const tone = toneClasses[highlight.tone]
                 return (
-                  <span key={highlight.id} className={`rounded-full border px-2 py-1 text-[10px] font-medium ${tone.border} ${tone.bg} ${tone.text}`}>
+                  <button
+                    key={highlight.id}
+                    type="button"
+                    onClick={() => onFocusHighlight?.(highlight)}
+                    className={`rounded-full border px-2 py-1 text-[10px] font-medium transition hover:brightness-125 ${tone.border} ${tone.bg} ${tone.text}`}
+                    title={`Focus ${highlight.label} on chart`}
+                  >
                     {highlight.label}
-                  </span>
+                  </button>
                 )
               })}
             </div>

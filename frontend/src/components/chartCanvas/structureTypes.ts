@@ -48,6 +48,8 @@ export type ChartStructure = {
   tradeMarkersSource: SafeResult['trades'] | null
   tradeMarkersVisible: boolean
   tradeMarkersShowQuantity: boolean
+  xRayMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
+  xRayMarkersSourceKey: string | null
   hlinePriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
   hlineSource: SafeResult['hlines'] | null
   hlineVisible: boolean

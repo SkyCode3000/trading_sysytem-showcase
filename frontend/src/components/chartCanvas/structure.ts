@@ -89,6 +89,8 @@ export const buildChartStructure = ({
       tradeMarkersSource: null,
       tradeMarkersVisible: false,
       tradeMarkersShowQuantity: false,
+      xRayMarkersPrimitive: null,
+      xRayMarkersSourceKey: null,
       hlinePriceLines: [],
       hlineSource: null,
       hlineVisible: false,

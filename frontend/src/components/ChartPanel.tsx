@@ -129,7 +129,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     if (!chartViewRange) return
     const timer = window.setTimeout(() => {
       setChartViewRange(null)
-    }, 200)
+    }, 650)
     return () => window.clearTimeout(timer)
   }, [chartViewRange, setChartViewRange])
 
@@ -182,6 +182,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         <ChartCanvas
           bars={bars}
           result={result}
+          strategyXRay={strategyXRay}
           marketSyminfo={marketSyminfo}
           scriptMetadata={scriptMetadata}
           contextKey={`${symbol}:${timeframe}`}
@@ -203,8 +204,6 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         values={statusLineValues}
       />
       <StrategyXRayChartOverlay
-        bars={bars}
-        result={result}
         snapshot={strategyXRay}
         symbol={symbol}
         timeframe={timeframe}
