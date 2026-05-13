@@ -4,6 +4,7 @@ import {
   api,
   type TradingViewImportedScript,
   type TradingViewSearchItem,
+  type TradingViewSearchResponse,
 } from '../../../lib/api'
 import {
   loadScript,
@@ -21,6 +22,13 @@ import {
   type TradingViewScriptType,
   type TradingViewSortMode,
 } from './tradingViewLibraryModel'
+import {
+  loadTradingViewLibraryImportsCache,
+  loadTradingViewLibrarySearchCache,
+  saveTradingViewLibraryImportsCache,
+  saveTradingViewLibrarySearchCache,
+  type TradingViewLibraryCachedSearch,
+} from './tradingViewLibraryCache'
 
 type UseTradingViewLibraryControllerArgs = {
   onOpenStudio?: (scriptId?: string | null) => void
@@ -50,7 +58,9 @@ export function useTradingViewLibraryController({
   const [searchResults, setSearchResults] = useState<TradingViewSearchItem[]>([])
   const [totalAvailableResults, setTotalAvailableResults] = useState<number | null>(null)
   const [totalAvailablePages, setTotalAvailablePages] = useState<number | null>(null)
-  const [imports, setImports] = useState<TradingViewImportedScript[]>([])
+  const [imports, setImports] = useState<TradingViewImportedScript[]>(
+    () => loadTradingViewLibraryImportsCache(),
+  )
   const [searching, setSearching] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadedPages, setLoadedPages] = useState(0)
@@ -68,12 +78,44 @@ export function useTradingViewLibraryController({
     [imports],
   )
 
+  const applySearchResponse = useCallback((
+    response: TradingViewSearchResponse,
+    targetPages: number,
+    previousCount: number,
+  ) => {
+    const isLoadMore = targetPages > 1
+    setSearchResults(response.items)
+    setLoadedPages(targetPages)
+    setTotalAvailableResults(response.total_available_results ?? null)
+    setTotalAvailablePages(response.total_available_pages ?? null)
+    const filledRequestedWindow =
+      response.items.length >= Math.min(targetPages * TRADINGVIEW_PAGE_SIZE, 200)
+    const grew = response.items.length > previousCount
+    setCanLoadMore(
+      response.total_available_pages
+        ? targetPages < Math.min(response.total_available_pages, TRADINGVIEW_MAX_PAGES)
+        : targetPages < TRADINGVIEW_MAX_PAGES && filledRequestedWindow && (!isLoadMore || grew),
+    )
+  }, [])
+
+  const hydrateSearchFromCache = useCallback((): TradingViewLibraryCachedSearch | null => {
+    const cached = loadTradingViewLibrarySearchCache({
+      query,
+      scriptType,
+      sortMode,
+    })
+    if (!cached) return null
+    applySearchResponse(cached.response, cached.loadedPages, 0)
+    return cached
+  }, [applySearchResponse, query, scriptType, sortMode])
+
   const upsertImportedItem = useCallback((item: TradingViewImportedScript) => {
     setImports((current) => {
       const index = current.findIndex((candidate) => candidate.script_id === item.script_id)
       if (index >= 0) {
         const next = [...current]
         next[index] = item
+        saveTradingViewLibraryImportsCache(next)
         return next
       }
 
@@ -81,16 +123,20 @@ export function useTradingViewLibraryController({
       if (externalIndex >= 0) {
         const next = [...current]
         next[externalIndex] = item
+        saveTradingViewLibraryImportsCache(next)
         return next
       }
 
-      return [item, ...current]
+      const next = [item, ...current]
+      saveTradingViewLibraryImportsCache(next)
+      return next
     })
   }, [])
 
   const fetchImports = useCallback(async () => {
     const response = await api.tradingviewListImports()
     setImports(response.items)
+    saveTradingViewLibraryImportsCache(response.items)
     return response.items
   }, [])
 
@@ -107,48 +153,55 @@ export function useTradingViewLibraryController({
     }
   }, [fetchImports])
 
-  const runSearch = useCallback(async (targetPages = 1, previousCount = 0) => {
+  const runSearch = useCallback(async (
+    targetPages = 1,
+    previousCount = 0,
+    options: { silent?: boolean } = {},
+  ) => {
     const isLoadMore = targetPages > 1
-    if (isLoadMore) {
-      setLoadingMore(true)
-    } else {
-      setSearching(true)
+    if (!options.silent) {
+      if (isLoadMore) {
+        setLoadingMore(true)
+      } else {
+        setSearching(true)
+      }
     }
     setWorkspaceError(null)
     try {
+      const normalizedQuery = query.trim() || 'strategy'
       const response = await api.tradingviewSearch({
-        query: query.trim() || 'strategy',
+        query: normalizedQuery,
         pages: Math.max(1, targetPages),
         limit: 200,
         script_type: scriptType,
         sort: sortMode,
       })
-      setSearchResults(response.items)
-      setLoadedPages(targetPages)
-      setTotalAvailableResults(response.total_available_results ?? null)
-      setTotalAvailablePages(response.total_available_pages ?? null)
-      const filledRequestedWindow =
-        response.items.length >= Math.min(targetPages * TRADINGVIEW_PAGE_SIZE, 200)
-      const grew = response.items.length > previousCount
-      setCanLoadMore(
-        response.total_available_pages
-          ? targetPages < Math.min(response.total_available_pages, TRADINGVIEW_MAX_PAGES)
-          : targetPages < TRADINGVIEW_MAX_PAGES && filledRequestedWindow && (!isLoadMore || grew),
-      )
+      applySearchResponse(response, targetPages, previousCount)
+      saveTradingViewLibrarySearchCache({
+        query: normalizedQuery,
+        scriptType,
+        sortMode,
+        pages: targetPages,
+        limit: 200,
+      }, response)
       setSearchInitialized(true)
     } catch (error) {
-      setWorkspaceError(
-        error instanceof Error ? error.message : 'Failed to search TradingView scripts.',
-      )
+      if (!options.silent) {
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Failed to search TradingView scripts.',
+        )
+      }
       setSearchInitialized(true)
     } finally {
-      if (isLoadMore) {
-        setLoadingMore(false)
-      } else {
-        setSearching(false)
+      if (!options.silent) {
+        if (isLoadMore) {
+          setLoadingMore(false)
+        } else {
+          setSearching(false)
+        }
       }
     }
-  }, [query, scriptType, sortMode])
+  }, [applySearchResponse, query, scriptType, sortMode])
 
   useEffect(() => {
     void refreshImports()
@@ -156,8 +209,16 @@ export function useTradingViewLibraryController({
 
   useEffect(() => {
     if (searchInitialized) return
+    const cached = hydrateSearchFromCache()
+    if (cached) {
+      setSearchInitialized(true)
+      if (!cached.fresh) {
+        void runSearch(cached.loadedPages, cached.response.items.length, { silent: true })
+      }
+      return
+    }
     void runSearch()
-  }, [runSearch, searchInitialized])
+  }, [hydrateSearchFromCache, runSearch, searchInitialized])
 
   const openScriptInStudio = useCallback(
     async (scriptId: string) => {
@@ -246,9 +307,15 @@ export function useTradingViewLibraryController({
   const handleSearchSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
       event?.preventDefault()
+      const cached = hydrateSearchFromCache()
+      if (cached) {
+        setSearchInitialized(true)
+        void runSearch(cached.loadedPages, cached.response.items.length, { silent: true })
+        return
+      }
       void runSearch()
     },
-    [runSearch],
+    [hydrateSearchFromCache, runSearch],
   )
 
   const handleLoadMore = useCallback(() => {
