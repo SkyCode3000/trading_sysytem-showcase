@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import {
   api,
@@ -23,6 +23,7 @@ import {
   type TradingViewSortMode,
 } from './tradingViewLibraryModel'
 import {
+  TRADINGVIEW_LIBRARY_CACHE_HYDRATION_DELAY_MS,
   loadTradingViewLibraryImportsCache,
   loadTradingViewLibrarySearchCache,
   saveTradingViewLibraryImportsCache,
@@ -72,11 +73,17 @@ export function useTradingViewLibraryController({
   } | null>(null)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [searchInitialized, setSearchInitialized] = useState(false)
+  const cacheHydrationTimerRef = useRef<number | null>(null)
+  const searchParamsRef = useRef({ query, scriptType, sortMode })
 
   const importsByExternalId = useMemo(
     () => new Map(imports.map((item) => [item.external_id, item])),
     [imports],
   )
+
+  useEffect(() => {
+    searchParamsRef.current = { query, scriptType, sortMode }
+  }, [query, scriptType, sortMode])
 
   const applySearchResponse = useCallback((
     response: TradingViewSearchResponse,
@@ -98,16 +105,14 @@ export function useTradingViewLibraryController({
     )
   }, [])
 
-  const hydrateSearchFromCache = useCallback((): TradingViewLibraryCachedSearch | null => {
-    const cached = loadTradingViewLibrarySearchCache({
+  const readSearchFromCache = useCallback(
+    (): TradingViewLibraryCachedSearch | null => loadTradingViewLibrarySearchCache({
       query,
       scriptType,
       sortMode,
-    })
-    if (!cached) return null
-    applySearchResponse(cached.response, cached.loadedPages, 0)
-    return cached
-  }, [applySearchResponse, query, scriptType, sortMode])
+    }),
+    [query, scriptType, sortMode],
+  )
 
   const upsertImportedItem = useCallback((item: TradingViewImportedScript) => {
     setImports((current) => {
@@ -203,22 +208,61 @@ export function useTradingViewLibraryController({
     }
   }, [applySearchResponse, query, scriptType, sortMode])
 
+  const clearCacheHydrationTimer = useCallback(() => {
+    if (cacheHydrationTimerRef.current === null) return
+    window.clearTimeout(cacheHydrationTimerRef.current)
+    cacheHydrationTimerRef.current = null
+  }, [])
+
+  const hydrateSearchFromCacheWithDelay = useCallback((cached: TradingViewLibraryCachedSearch) => {
+    clearCacheHydrationTimer()
+    const scheduledParams = searchParamsRef.current
+    setSearchInitialized(true)
+    setSearching(true)
+    setWorkspaceError(null)
+    setSearchResults([])
+    setLoadedPages(0)
+    setTotalAvailableResults(null)
+    setTotalAvailablePages(null)
+    setCanLoadMore(false)
+
+    cacheHydrationTimerRef.current = window.setTimeout(() => {
+      cacheHydrationTimerRef.current = null
+      const currentParams = searchParamsRef.current
+      if (
+        currentParams.query !== scheduledParams.query ||
+        currentParams.scriptType !== scheduledParams.scriptType ||
+        currentParams.sortMode !== scheduledParams.sortMode
+      ) {
+        setSearching(false)
+        return
+      }
+      applySearchResponse(cached.response, cached.loadedPages, 0)
+      setSearching(false)
+      if (!cached.fresh) {
+        void runSearch(cached.loadedPages, cached.response.items.length, { silent: true })
+      }
+    }, TRADINGVIEW_LIBRARY_CACHE_HYDRATION_DELAY_MS)
+  }, [applySearchResponse, clearCacheHydrationTimer, runSearch])
+
   useEffect(() => {
     void refreshImports()
   }, [refreshImports])
 
   useEffect(() => {
     if (searchInitialized) return
-    const cached = hydrateSearchFromCache()
+    const cached = readSearchFromCache()
     if (cached) {
-      setSearchInitialized(true)
-      if (!cached.fresh) {
-        void runSearch(cached.loadedPages, cached.response.items.length, { silent: true })
-      }
+      hydrateSearchFromCacheWithDelay(cached)
       return
     }
     void runSearch()
-  }, [hydrateSearchFromCache, runSearch, searchInitialized])
+  }, [hydrateSearchFromCacheWithDelay, readSearchFromCache, runSearch, searchInitialized])
+
+  useEffect(
+    () => () => clearCacheHydrationTimer(),
+    [clearCacheHydrationTimer],
+  )
 
   const openScriptInStudio = useCallback(
     async (scriptId: string) => {
@@ -307,15 +351,14 @@ export function useTradingViewLibraryController({
   const handleSearchSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
       event?.preventDefault()
-      const cached = hydrateSearchFromCache()
+      const cached = readSearchFromCache()
       if (cached) {
-        setSearchInitialized(true)
-        void runSearch(cached.loadedPages, cached.response.items.length, { silent: true })
+        hydrateSearchFromCacheWithDelay(cached)
         return
       }
       void runSearch()
     },
-    [hydrateSearchFromCache, runSearch],
+    [hydrateSearchFromCacheWithDelay, readSearchFromCache, runSearch],
   )
 
   const handleLoadMore = useCallback(() => {
