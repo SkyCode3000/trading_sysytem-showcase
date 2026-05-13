@@ -214,7 +214,7 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
         {isUser ? (
           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
         ) : (
-          <div className="ai-prose break-words min-w-0">
+          <div className="ai-prose ai-chat-prose break-words min-w-0">
             {baseParts?.map((part, index) => {
               return part.kind === 'code' ? (
                 <MonacoCodeBlock key={`base-${index}`} code={part.code} lang={part.lang} />
