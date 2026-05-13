@@ -65,6 +65,7 @@ export default defineConfig({
           ) {
             return 'react-vendor'
           }
+          if (normalizedId.includes('/three/')) return 'three-vendor'
           return 'vendor'
         },
       },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   GridOptimizeRequest,
@@ -14,6 +14,7 @@ import GridOptimizerActiveRunState from './GridOptimizerActiveRunState'
 import GridOptimizerResultsEmptyState from './GridOptimizerResultsEmptyState'
 import GridOptimizerResultsTable from './GridOptimizerResultsTable'
 import GridOptimizerRobustnessMap from './GridOptimizerRobustnessMap'
+import { canBuildRobustnessCube } from './gridOptimizerRobustnessCubeModel'
 import { buildOptimizerResultsScopeLabel } from './gridOptimizerResultsPanelModel'
 import {
   buildOptimizerParamColumns,
@@ -24,7 +25,8 @@ import {
   type OptimizerResultsSortKey,
 } from './resultsTree'
 
-type OptimizerResultsView = 'table' | 'robustness'
+type OptimizerResultsView = 'table' | 'robustness' | 'cube'
+const GridOptimizerRobustnessCube = lazy(() => import('./GridOptimizerRobustnessCube'))
 
 interface GridOptimizerResultsPanelProps {
   resultsPortal?: HTMLElement | null
@@ -87,6 +89,7 @@ export default function GridOptimizerResultsPanel({
   const [expandedTimeframes, setExpandedTimeframes] = useState<Set<string>>(new Set())
   const [resultsView, setResultsView] = useState<OptimizerResultsView>('table')
   const canShowRobustnessMap = results.length > 0 && paramColumns.length >= 2
+  const canShowRobustnessCube = canBuildRobustnessCube(results, paramColumns)
 
   useEffect(() => {
     setTableSort(getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
@@ -96,10 +99,13 @@ export default function GridOptimizerResultsPanel({
   }, [activeRunId, activeRunRequest?.sort_by])
 
   useEffect(() => {
-    if (!canShowRobustnessMap && resultsView === 'robustness') {
+    if (
+      (!canShowRobustnessMap && resultsView === 'robustness') ||
+      (!canShowRobustnessCube && resultsView === 'cube')
+    ) {
       setResultsView('table')
     }
-  }, [canShowRobustnessMap, resultsView])
+  }, [canShowRobustnessCube, canShowRobustnessMap, resultsView])
 
   useEffect(() => {
     if (!tableSort.key.startsWith('param:')) return
@@ -231,6 +237,19 @@ export default function GridOptimizerResultsPanel({
                   Robustness
                 </button>
               )}
+              {canShowRobustnessCube && (
+                <button
+                  type="button"
+                  onClick={() => setResultsView('cube')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    resultsView === 'cube'
+                      ? 'bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Cube
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -243,7 +262,24 @@ export default function GridOptimizerResultsPanel({
       />
 
       {results.length > 0 ? (
-        resultsView === 'robustness' && canShowRobustnessMap ? (
+        resultsView === 'cube' && canShowRobustnessCube ? (
+          <div className="min-h-0 flex-1 overflow-auto py-3">
+            <Suspense
+              fallback={
+                <div className="m-3 rounded-[18px] border border-border/65 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-5 text-sm text-muted-foreground">
+                  Loading 3D cube...
+                </div>
+              }
+            >
+              <GridOptimizerRobustnessCube
+                results={results}
+                paramColumns={paramColumns}
+                onOpenResultInStudio={onOpenResultInStudio}
+                onCreateBotFromResult={onCreateBotFromResult}
+              />
+            </Suspense>
+          </div>
+        ) : resultsView === 'robustness' && canShowRobustnessMap ? (
           <div className="min-h-0 flex-1 overflow-auto py-3">
             <GridOptimizerRobustnessMap
               results={results}
