@@ -134,7 +134,8 @@ mod tests {
 
     #[test]
     fn adds_yfinance_retry_guidance_for_missing_module() {
-        let stderr = "Traceback (most recent call last):\nModuleNotFoundError: No module named 'yfinance'";
+        let stderr =
+            "Traceback (most recent call last):\nModuleNotFoundError: No module named 'yfinance'";
         let guidance = python_error_guidance(stderr).unwrap();
 
         assert!(guidance.contains("yfinance is not installed"));

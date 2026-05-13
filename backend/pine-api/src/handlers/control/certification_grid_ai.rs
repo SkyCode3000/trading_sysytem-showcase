@@ -642,14 +642,10 @@ if ta.crossover(close, ta.sma(close, fast))
         assert_eq!(payload["strategy_source_meta"]["included"], json!(true));
         assert_eq!(payload["allowed_input_ids"], json!(["fast"]));
         assert_eq!(payload["response_schema"]["params"][0]["id"], json!("fast"));
-        assert!(payload["rules"]
-            .as_array()
+        assert!(payload["rules"].as_array().unwrap().iter().any(|rule| rule
+            .as_str()
             .unwrap()
-            .iter()
-            .any(|rule| rule
-                .as_str()
-                .unwrap()
-                .contains("params[].id must be copied exactly")));
+            .contains("params[].id must be copied exactly")));
     }
 
     #[test]
@@ -696,7 +692,12 @@ if ta.crossover(close, ta.sma(close, fast))
         stop.max = Some(25.0);
         stop.step = Some(0.1);
         let mut mode = input("bindingMode", "Binding Mode", "string", json!("hl2"));
-        mode.options = Some(vec![json!("low"), json!("close"), json!("hl2"), json!("hlc3")]);
+        mode.options = Some(vec![
+            json!("low"),
+            json!("close"),
+            json!("hl2"),
+            json!("hlc3"),
+        ]);
         let suggestion = json!({
             "params": [
                 {"title": "Entry Offset %", "min": 0.5, "max": 5, "step": 0.5},
