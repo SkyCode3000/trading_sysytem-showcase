@@ -164,7 +164,7 @@ impl NotificationService {
         user_id: Uuid,
     ) -> Result<(), String> {
         let message = format!(
-            "Pine Terminal test notification\nUser: {user_id}\nTime: {}",
+            "Strategy Lab test notification\nUser: {user_id}\nTime: {}",
             chrono::Utc::now().to_rfc3339()
         );
         let bot_token = self.resolve_telegram_bot_token(settings);

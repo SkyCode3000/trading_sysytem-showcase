@@ -1,6 +1,6 @@
 import type { SortHeaderKey, SortHeaderState, SortMode, SymbolMeta } from './symbolSearchTypes'
 
-const RECENT_SYMBOLS_STORAGE_KEY = 'pine_terminal_recent_symbols_v1'
+const RECENT_SYMBOLS_STORAGE_KEY = 'strategy_lab_recent_symbols_v1'
 const RECENT_SYMBOLS_LIMIT = 12
 
 const QUOTE_SUFFIXES = [

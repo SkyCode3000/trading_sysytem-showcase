@@ -34,8 +34,8 @@ pub(super) async fn stream_openrouter_round(
     let response = http
         .post("https://openrouter.ai/api/v1/chat/completions")
         .bearer_auth(ai_token)
-        .header("HTTP-Referer", "https://pine-terminal.app")
-        .header("X-Title", "Pine Terminal")
+        .header("HTTP-Referer", "https://strategy-lab.app")
+        .header("X-Title", "Strategy Lab")
         .json(&body)
         .send()
         .await

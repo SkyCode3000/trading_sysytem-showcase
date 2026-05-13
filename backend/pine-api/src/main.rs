@@ -1,4 +1,4 @@
-//! Pine Terminal API Server
+//! Strategy Lab API Server
 #![allow(dead_code)]
 
 use std::ffi::OsString;
@@ -140,7 +140,7 @@ fn print_usage() {
     println!(
         "\
 {BIN_NAME} {BIN_VERSION}
-Pine Terminal HTTP API server
+Strategy Lab HTTP API server
 
 Usage:
   {BIN_NAME} [OPTIONS]
@@ -157,7 +157,7 @@ fn print_usage_error() {
     eprintln!(
         "\
 {BIN_NAME} {BIN_VERSION}
-Pine Terminal HTTP API server
+Strategy Lab HTTP API server
 
 Usage:
   {BIN_NAME} [OPTIONS]

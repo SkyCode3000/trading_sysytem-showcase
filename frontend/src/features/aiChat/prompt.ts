@@ -64,7 +64,7 @@ export function buildSystemPrompt(userText: string, mode: AiResponseMode = DEFAU
     ? '\n- This request asks about the current strategy implementation. You must call get_current_code before explaining indicators, entry/exit conditions, filters, or code behavior. Do not infer from the strategy name, chart, input labels, runtime summary, or common strategy templates.'
     : ''
 
-  return `You are an AI assistant embedded in Pine Terminal, a professional Pine Script strategy development and backtesting platform.
+  return `You are an AI assistant embedded in Strategy Lab, a professional Pine Script strategy development and backtesting platform.
 
 ${langInstruction}
 

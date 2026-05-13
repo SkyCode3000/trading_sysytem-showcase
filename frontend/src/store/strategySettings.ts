@@ -1,6 +1,6 @@
 import type { InputSchema } from '../lib/api'
 
-const STRATEGY_SETTINGS_STORAGE_KEY = 'pine_terminal_strategy_settings_v1'
+const STRATEGY_SETTINGS_STORAGE_KEY = 'strategy_lab_strategy_settings_v1'
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)

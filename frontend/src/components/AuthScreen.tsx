@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useAuthStore } from '../store/authStore'
 import { shallow } from 'zustand/shallow'
 import Button from './ui/Button'
@@ -34,7 +34,7 @@ export default function AuthScreen() {
       <Panel className="w-full max-w-md rounded-2xl shadow-xl bg-secondary/40">
         <PanelContent className="p-6">
           <div className="mb-6">
-            <h1 className="text-2xl font-semibold">Pine Terminal</h1>
+            <h1 className="text-2xl font-semibold">Strategy Lab</h1>
             <p className="text-sm text-muted-foreground mt-1">
               {mode === 'login' ? 'Sign in to continue.' : 'Create an account to get started.'}
             </p>

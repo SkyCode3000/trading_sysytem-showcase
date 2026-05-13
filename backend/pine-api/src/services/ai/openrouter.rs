@@ -10,8 +10,8 @@ use crate::services::ai_context_budget::{
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_CHAT_COMPLETIONS_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_REFERER: &str = "https://pine-terminal.app";
-const OPENROUTER_TITLE: &str = "Pine Terminal";
+const OPENROUTER_REFERER: &str = "https://strategy-lab.app";
+const OPENROUTER_TITLE: &str = "Strategy Lab";
 
 pub(crate) struct OpenRouterChatCompletionRequest {
     pub model: String,

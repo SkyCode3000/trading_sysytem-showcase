@@ -20,7 +20,7 @@ pub async fn execute_web_fetch(url: &str, max_bytes: Option<usize>) -> WebFetchR
     let max = max_bytes.unwrap_or(MAX_FETCH_BYTES).min(MAX_FETCH_BYTES);
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Mozilla/5.0 (compatible; PineTerminal/1.0)")
+        .user_agent("Mozilla/5.0 (compatible; StrategyLab/1.0)")
         .build()
     {
         Ok(c) => c,

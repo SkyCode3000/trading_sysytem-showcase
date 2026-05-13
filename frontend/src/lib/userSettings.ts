@@ -1,4 +1,4 @@
-const SETTINGS_STORAGE_KEY = 'pine_terminal_user_settings_v1'
+const SETTINGS_STORAGE_KEY = 'strategy_lab_user_settings_v1'
 
 export type WorkspaceTab = 'strategies' | 'studio' | 'scan' | 'library' | 'imports' | 'bots'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null

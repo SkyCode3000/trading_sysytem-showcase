@@ -1,4 +1,4 @@
-# Pine Terminal - Development Script (Windows PowerShell)
+# Strategy Lab - Development Script (Windows PowerShell)
 # Usage: .\dev.ps1 [command]
 # Commands: install, build, run, all (default)
 
@@ -345,7 +345,7 @@ function Initialize-Database {
 }
 
 function Install-Dependencies {
-    Write-Header "Pine Terminal - Dependency Installer"
+    Write-Header "Strategy Lab - Dependency Installer"
     Write-Host "Platform: Windows" -ForegroundColor Gray
     Write-Host ""
     
@@ -448,7 +448,7 @@ switch ($Command.ToLower()) {
     "run"     { Run-Dev }
     "all"     { Run-All }
     default {
-        Write-Host "Pine Terminal Dev Script" -ForegroundColor Cyan
+        Write-Host "Strategy Lab Dev Script" -ForegroundColor Cyan
         Write-Host ""
         Write-Host "Usage: .\dev.ps1 [command]"
         Write-Host ""

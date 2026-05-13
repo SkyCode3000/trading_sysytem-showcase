@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pine Terminal - Development Script (Linux/macOS)
+# Strategy Lab - Development Script (Linux/macOS)
 # Usage: ./dev.sh [command]
 # Commands: install, build, run, all (default)
 
@@ -313,7 +313,7 @@ init_database() {
 }
 
 install_dependencies() {
-    header "Pine Terminal - Dependency Installer"
+    header "Strategy Lab - Dependency Installer"
     echo -e "${GRAY}Platform: $(detect_os)${NC}"
     echo ""
     
@@ -426,7 +426,7 @@ case "${COMMAND,,}" in
         run_all
         ;;
     *)
-        echo -e "${CYAN}Pine Terminal Dev Script${NC}"
+        echo -e "${CYAN}Strategy Lab Dev Script${NC}"
         echo ""
         echo "Usage: ./dev.sh [command]"
         echo ""

@@ -1,7 +1,7 @@
 import type { ScriptSelectorViewMode } from './scriptSearchTypes'
 
-const RECENT_SCRIPTS_STORAGE_KEY = 'pine_terminal_recent_script_selector_v1'
-const SELECTOR_VIEW_MODE_STORAGE_KEY = 'pine_terminal_script_selector_view_v1'
+const RECENT_SCRIPTS_STORAGE_KEY = 'strategy_lab_recent_script_selector_v1'
+const SELECTOR_VIEW_MODE_STORAGE_KEY = 'strategy_lab_script_selector_view_v1'
 const RECENT_SCRIPTS_LIMIT = 8
 
 export const readRecentScriptIds = () => {
