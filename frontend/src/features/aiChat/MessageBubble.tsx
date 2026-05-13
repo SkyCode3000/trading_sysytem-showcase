@@ -3,6 +3,7 @@ import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
 import { parseAiMarkdown, renderInlineAiMarkdown } from './aiMarkdown'
+import { formatAiToolDisplayName } from './aiToolNames'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
 import { classifyToolResult } from './toolResultFormatting'
 import type { LocalMessage, Plan, PlanStep } from './types'
@@ -258,7 +259,7 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
                 key={toolCall.id}
                 className="inline-flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary/80"
               >
-                tool {toolCall.function.name}
+                {formatAiToolDisplayName(toolCall.function.name)}
               </span>
             ))}
           </div>

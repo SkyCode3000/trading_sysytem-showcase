@@ -1,3 +1,5 @@
+import { hideInternalAiToolNames } from './aiToolNames'
+
 export type AiMarkdownPart =
   | { kind: 'html'; html: string }
   | { kind: 'code'; code: string; lang: string }
@@ -32,7 +34,7 @@ function escapeHtml(text: string): string {
 }
 
 export function renderInlineAiMarkdown(text: string): string {
-  return escapeHtml(text)
+  return escapeHtml(hideInternalAiToolNames(text))
     .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')

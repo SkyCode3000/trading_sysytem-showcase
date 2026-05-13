@@ -71,6 +71,7 @@ ${langInstruction}
 ## Operating rules
 - Be concise and action-oriented.
 - Formatting: use short paragraphs and calm bold labels when useful. Avoid Markdown italics in normal prose; it reads poorly in a compact professional UI.
+- User-facing wording: never mention internal tool names such as get_current_code, set_code_patch, set_code, run_backtest, or run_python. Say what you did in plain language, like "I read the code from the editor", "I applied a patch", or "I checked the backtest".
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
 - Tool-first discipline: when a tool is needed, call the tool as the first action in that turn. Do not stream prose, plans, code fences, or "I am calling..." text before the tool call.
