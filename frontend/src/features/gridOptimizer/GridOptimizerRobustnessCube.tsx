@@ -90,38 +90,6 @@ function CubeActionButton({
   )
 }
 
-const createLabelSprite = (text: string, color: string) => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 384
-  canvas.height = 96
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  context.clearRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = 'rgba(10, 17, 29, 0.78)'
-  context.strokeStyle = color
-  context.lineWidth = 3
-  context.beginPath()
-  context.roundRect(8, 12, 368, 68, 18)
-  context.fill()
-  context.stroke()
-  context.font = '600 25px Inter, system-ui, sans-serif'
-  context.fillStyle = '#e5edf7'
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  context.fillText(text, 192, 47)
-
-  const texture = new THREE.CanvasTexture(canvas)
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    opacity: 0.92,
-    depthTest: false,
-  })
-  const sprite = new THREE.Sprite(material)
-  sprite.scale.set(1.65, 0.42, 1)
-  return sprite
-}
-
 function CubeScene({
   model,
   selectedKey,
@@ -235,13 +203,20 @@ function CubeScene({
       edges.position.copy(fill.position)
       group.add(edges)
 
-      const label = createLabelSprite(
-        `${cluster.label} ${Math.round(cluster.clusterScore)}`,
-        color,
-      )
-      if (label) {
-        label.position.set(xCenter, heightSpan / 2 + 0.34 + index * 0.18, zCenter)
-        group.add(label)
+      if (index === 0) {
+        const floorGeometry = new THREE.RingGeometry(0.42, 0.62, 42)
+        const floorMarker = new THREE.Mesh(
+          floorGeometry,
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.28,
+            side: THREE.DoubleSide,
+          }),
+        )
+        floorMarker.rotation.x = -Math.PI / 2
+        floorMarker.position.set(xCenter, -heightSpan / 2 + 0.02, zCenter)
+        group.add(floorMarker)
       }
     })
 
@@ -282,23 +257,6 @@ function CubeScene({
         group.add(ring)
       }
     })
-
-    const labelPoint = (point: RobustnessCubePoint | null | undefined, label: string, color: string, offset = 0.42) => {
-      if (!point) return
-      const sprite = createLabelSprite(label, color)
-      if (!sprite) return
-      sprite.position.set(
-        axisPosition(point.xIndex, model.xValues.length, widthSpan),
-        axisPosition(point.zIndex, model.zLayers.length, heightSpan) + offset,
-        axisPosition(point.yIndex, model.yValues.length, depthSpan),
-      )
-      group.add(sprite)
-    }
-    const selectedPoint = selectedKey ? model.pointByKey.get(selectedKey) : model.stablePoint
-    labelPoint(selectedPoint, `Selected ${formatSignedPercent(selectedPoint?.totalReturn ?? 0)}`, '#60a5fa')
-    if (model.bestReturnPoint && model.bestReturnPoint.key !== selectedPoint?.key) {
-      labelPoint(model.bestReturnPoint, `Best spike ${formatSignedPercent(model.bestReturnPoint.totalReturn)}`, '#f6c35b', 0.62)
-    }
 
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
@@ -387,31 +345,21 @@ function CubeScene({
       resizeObserver.disconnect()
       const geometries = new Set<THREE.BufferGeometry>()
       const materials = new Set<THREE.Material>()
-      const textures = new Set<THREE.Texture>()
       scene.traverse((object) => {
-        if (object instanceof THREE.Sprite) {
-          materials.add(object.material)
-          if (object.material.map) textures.add(object.material.map)
-          return
-        }
         if (!(object instanceof THREE.Mesh || object instanceof THREE.LineSegments)) return
         geometries.add(object.geometry)
         const material = object.material
         if (Array.isArray(material)) material.forEach((item) => materials.add(item))
-        else {
-          materials.add(material)
-          if ('map' in material && material.map instanceof THREE.Texture) textures.add(material.map)
-        }
+        else materials.add(material)
       })
       geometries.forEach((geometry) => geometry.dispose())
-      textures.forEach((texture) => texture.dispose())
       materials.forEach((material) => material.dispose())
       renderer.dispose()
     }
   }, [model, onSelectPoint, selectedKey])
 
   return (
-    <div ref={wrapperRef} className="relative h-[min(58vh,560px)] min-h-[380px] overflow-hidden rounded-[16px] border border-border/55 bg-[radial-gradient(circle_at_50%_20%,hsl(var(--primary)/0.13),transparent_44%),hsl(var(--surface)/0.18)]">
+    <div ref={wrapperRef} className="relative h-full min-h-[520px] self-stretch overflow-hidden rounded-[16px] border border-border/55 bg-[radial-gradient(circle_at_50%_20%,hsl(var(--primary)/0.13),transparent_44%),hsl(var(--surface)/0.18)]">
       <canvas
         ref={canvasRef}
         aria-label="Parameter robustness cube"
@@ -675,7 +623,7 @@ export default function GridOptimizerRobustnessCube({
       : null
 
   return (
-    <section className="mx-3 mb-3 overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
+    <section className="flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
       <div className="border-b border-border/55 bg-[linear-gradient(135deg,hsl(var(--surface-soft)/0.22),transparent)] px-3 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -752,10 +700,10 @@ export default function GridOptimizerRobustnessCube({
         </div>
       </div>
 
-      <div className="grid items-stretch gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 flex-1 items-stretch gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <CubeScene model={model} selectedKey={selectedKey} onSelectPoint={setSelectedKey} />
 
-        <aside className="flex h-full min-h-[380px] flex-col rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5">
+        <aside className="flex h-full min-h-[520px] flex-col self-stretch overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <TrendingUp size={14} className="text-primary" />

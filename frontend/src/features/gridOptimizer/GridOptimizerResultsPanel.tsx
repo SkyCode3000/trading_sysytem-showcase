@@ -273,7 +273,7 @@ export default function GridOptimizerResultsPanel({
 
       {results.length > 0 ? (
         resultsView === 'cube' && canShowRobustnessCube ? (
-          <div className="min-h-0 flex-1 overflow-auto py-3">
+          <div className="flex min-h-0 flex-1 overflow-hidden p-3">
             <Suspense
               fallback={
                 <div className="m-3 rounded-[18px] border border-border/65 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-5 text-sm text-muted-foreground">
