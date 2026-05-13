@@ -201,6 +201,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
 
     if (strategyXRayActive) {
       setStrategyXRay(null)
+      setMessages((prev) => prev.filter((message) => message.strategyXRay?.sourceKey !== xRaySourceKey))
       clearCommand()
       return
     }
