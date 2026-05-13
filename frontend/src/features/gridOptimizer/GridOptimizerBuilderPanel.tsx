@@ -6,6 +6,7 @@ import GridOptimizerBuilderModalFrame from './GridOptimizerBuilderModalFrame'
 import GridOptimizerBuilderPanelHeader from './GridOptimizerBuilderPanelHeader'
 import GridOptimizerBuilderSymbolModal from './GridOptimizerBuilderSymbolModal'
 import GridOptimizerBuilderSetupPanel from './GridOptimizerBuilderSetupPanel'
+import GridOptimizerAiFillActionBar from './GridOptimizerAiFillActionBar'
 import GridOptimizerParameterGridPanel from './GridOptimizerParameterGridPanel'
 import GridOptimizerPresetToolbar from './GridOptimizerPresetToolbar'
 import type { GridOptimizerBuilderPanelProps } from './GridOptimizerBuilderPanelTypes'
@@ -113,6 +114,10 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
   } = props
 
   const renderSpinEdit = useGridOptimizerSpinEditRenderer()
+  const handleAiFillAndReveal = async () => {
+    setShowParams(true)
+    await handleAiFillGrid()
+  }
 
   if (!open) return null
 
@@ -231,13 +236,18 @@ export default function GridOptimizerBuilderPanel(props: GridOptimizerBuilderPan
             formatDateInputValue={formatOptimizerDateInputValue}
           />
 
+          <GridOptimizerAiFillActionBar
+            aiGridFillSummary={aiGridFillSummary}
+            handleAiFillGrid={handleAiFillAndReveal}
+            inputCount={inputSchema.length}
+            isAiFillingGrid={isAiFillingGrid}
+            isLoadingInputs={isLoadingInputs}
+          />
+
           <GridOptimizerParameterGridPanel
             showParams={showParams}
             setShowParams={setShowParams}
             isLoadingInputs={isLoadingInputs}
-            aiGridFillSummary={aiGridFillSummary}
-            handleAiFillGrid={handleAiFillGrid}
-            isAiFillingGrid={isAiFillingGrid}
             presetToolbar={presetToolbar}
             inputSchema={inputSchema}
             paramOverrides={paramOverrides}
