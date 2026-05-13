@@ -18,9 +18,9 @@ export default function GridOptimizerAiFillActionBar({
   const disabled = isLoadingInputs || isAiFillingGrid || inputCount === 0
 
   return (
-    <div className="flex shrink-0 flex-col gap-3 rounded-[14px] border border-primary/25 bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--surface-soft)/0.16))] px-4 py-3 shadow-[0_14px_34px_hsl(var(--shadow)/0.18)] sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex shrink-0 flex-col gap-3 rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-3 shadow-none sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-primary/30 bg-[hsl(var(--primary)/0.16)] text-primary">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-primary">
           <Sparkles size={18} />
         </div>
         <div className="min-w-0">
@@ -42,7 +42,7 @@ export default function GridOptimizerAiFillActionBar({
         onClick={() => {
           void handleAiFillGrid()
         }}
-        className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/45 bg-[hsl(var(--primary)/0.22)] px-4 text-sm font-semibold text-primary transition hover:border-primary/70 hover:bg-[hsl(var(--primary)/0.3)] disabled:cursor-not-allowed disabled:opacity-55"
+        className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/35 bg-[hsl(var(--primary)/0.12)] px-3.5 text-sm font-semibold text-primary transition hover:border-primary/55 hover:bg-[hsl(var(--primary)/0.18)] disabled:cursor-not-allowed disabled:opacity-55"
         title={inputCount === 0 ? 'Load strategy inputs first' : 'Fill this scan grid'}
       >
         {isAiFillingGrid ? (
