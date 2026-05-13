@@ -3,6 +3,8 @@ import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
 import { useAppStore } from '../../store/appStore'
+import { AiDemoCockpitCard } from './AiDemoCockpitCard'
+import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 import { parseAiMarkdown, stripMarkdownTables } from './aiMarkdown'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
 import type { LocalMessage, Plan, PlanStep } from './types'
@@ -156,12 +158,14 @@ interface MessageBubbleProps {
   msg: LocalMessage
   attachedImages?: string[]
   attachedTables?: SandboxTableData[]
+  attachedDemoCockpit?: AiDemoCockpitSnapshot | null
 }
 
 export const MessageBubble = memo(function MessageBubble({
   msg,
   attachedImages = [],
   attachedTables = [],
+  attachedDemoCockpit = null,
 }: MessageBubbleProps) {
   if (msg.role === 'tool') {
     return null
@@ -172,6 +176,7 @@ export const MessageBubble = memo(function MessageBubble({
   const isUser = msg.role === 'user'
   const isAssistant = msg.role === 'assistant'
   const isStreaming = isAssistant && msg.isStreaming
+  const demoCockpit = msg.demoCockpit ?? attachedDemoCockpit
   const hasAttachedArtifacts = attachedImages.length > 0 || attachedTables.length > 0
   const visibleContent =
     isAssistant && attachedTables.length > 0
@@ -191,6 +196,7 @@ export const MessageBubble = memo(function MessageBubble({
     isAssistant &&
     !visibleContent.trim() &&
     !hasAttachedArtifacts &&
+    !demoCockpit &&
     !msg.isStreaming &&
     (msg.tool_calls?.length ?? 0) > 0
   ) {
@@ -215,6 +221,11 @@ export const MessageBubble = memo(function MessageBubble({
           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
         ) : (
           <div className="ai-prose ai-chat-prose break-words min-w-0">
+            {demoCockpit && (
+              <div className={visibleContent.trim() || hasAttachedArtifacts ? 'mb-3' : undefined}>
+                <AiDemoCockpitCard snapshot={demoCockpit} />
+              </div>
+            )}
             {baseParts?.map((part, index) => {
               return part.kind === 'code' ? (
                 <MonacoCodeBlock key={`base-${index}`} code={part.code} lang={part.lang} />

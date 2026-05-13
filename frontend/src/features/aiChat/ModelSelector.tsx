@@ -37,7 +37,7 @@ export function ModelSelector({
   )
 
   return (
-    <div ref={menuRef} className="relative mb-2">
+    <div ref={menuRef} className="relative">
       <button
         type="button"
         onClick={onToggle}

@@ -1,5 +1,6 @@
 import type { SandboxTableData } from '../../lib/apiTypes'
 import { buildCompactAiMessages, type AiRuntimeContext } from './aiContextPacking'
+import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 import type { LocalMessage, Plan, ToolCall } from './types'
 
 const FRONTEND_TOOL_NAMES = new Set([
@@ -18,10 +19,14 @@ export const buildConversationTitle = (text: string) => text.slice(0, 60)
 
 export const createStreamingMessageId = () => `streaming-${Date.now()}`
 
-export const createLocalUserMessage = (content: string): LocalMessage => ({
+export const createLocalUserMessage = (
+  content: string,
+  options?: { excludeFromAiContext?: boolean },
+): LocalMessage => ({
   id: `local-${Date.now()}`,
   role: 'user',
   content,
+  excludeFromAiContext: options?.excludeFromAiContext,
 })
 
 export const createStreamingAssistantMessage = (id = createStreamingMessageId()): LocalMessage => ({
@@ -29,6 +34,14 @@ export const createStreamingAssistantMessage = (id = createStreamingMessageId())
   role: 'assistant',
   content: '',
   isStreaming: true,
+})
+
+export const createDemoCockpitMessage = (demoCockpit: AiDemoCockpitSnapshot): LocalMessage => ({
+  id: `demo-cockpit-${Date.now()}`,
+  role: 'assistant',
+  content: '',
+  excludeFromAiContext: true,
+  demoCockpit,
 })
 
 export const buildInitialAiMessages = (

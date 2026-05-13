@@ -1,4 +1,5 @@
 import type { SandboxTableData } from '../../lib/apiTypes'
+import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 
 export interface OrModel {
   id: string
@@ -32,6 +33,7 @@ export interface LocalMessage {
   id: string
   role: 'user' | 'assistant' | 'tool' | 'system'
   content: string
+  excludeFromAiContext?: boolean
   tool_calls?: ToolCall[]
   tool_call_id?: string
   name?: string
@@ -43,4 +45,5 @@ export interface LocalMessage {
   tables?: SandboxTableData[]
   plan?: Plan
   codePreview?: string
+  demoCockpit?: AiDemoCockpitSnapshot
 }

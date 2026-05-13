@@ -12,6 +12,14 @@ import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
 import { NoTokenWarning } from './ChatStates'
 import { ConversationHeader } from './ConversationHeader'
+import {
+  createManualDemoCockpitSnapshot,
+  parseAiDemoCockpitCommand,
+} from './aiDemoCockpitModel'
+import {
+  createDemoCockpitMessage,
+  createLocalUserMessage,
+} from './aiChatMessageModel'
 import { useAiChatSendMessage } from './useAiChatSendMessage'
 import { useAiConversationData } from './useAiConversationData'
 import { useAiMenuDismiss } from './useAiMenuDismiss'
@@ -46,6 +54,8 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const convDropdownRef = useRef<HTMLDivElement>(null)
   const [wsRequestId, setWsRequestId] = useState<string | null>(null)
   const [aiInFlight, setAiInFlight] = useState(false)
+  const [demoCockpitEnabled, setDemoCockpitEnabled] = useState(false)
+  const [demoCockpitStartIndex, setDemoCockpitStartIndex] = useState<number | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const wsRequestIdRef = useRef<string | null>(null)
   const aiInFlightRef = useRef(false)
@@ -159,10 +169,44 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     wsRequestIdRef,
   })
 
+  const setDemoCockpitMode = useCallback((enabled: boolean, commandText?: string) => {
+    const snapshot = createManualDemoCockpitSnapshot(enabled)
+    const additions = [
+      ...(commandText ? [createLocalUserMessage(commandText, { excludeFromAiContext: true })] : []),
+      createDemoCockpitMessage(snapshot),
+    ]
+
+    setDemoCockpitEnabled(enabled)
+    setDemoCockpitStartIndex(enabled ? messages.length + additions.length : null)
+    setMessages((prev) => [...prev, ...additions])
+    if (commandText) {
+      setInput('')
+      setTimeout(autoResizeTextarea, 0)
+    }
+    setTimeout(() => scrollToBottom('smooth'), 0)
+  }, [
+    autoResizeTextarea,
+    messages.length,
+    scrollToBottom,
+    setMessages,
+  ])
+
+  const submitMessage = useCallback((text: string) => {
+    const command = parseAiDemoCockpitCommand(text)
+    if (command) {
+      setDemoCockpitMode(command === 'enable', text.trim())
+      return
+    }
+    if (demoCockpitEnabled) {
+      setDemoCockpitStartIndex(activeConvId ? messages.length : 0)
+    }
+    void sendMessage(text)
+  }, [activeConvId, demoCockpitEnabled, messages.length, sendMessage, setDemoCockpitMode])
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      void sendMessage(input)
+      submitMessage(input)
     }
   }
 
@@ -222,7 +266,9 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             hasToken={hasToken}
             containerRef={messagesContainerRef}
             endRef={messagesEndRef}
-            onPromptSelect={(prompt) => void sendMessage(prompt)}
+            onPromptSelect={submitMessage}
+            demoCockpitEnabled={demoCockpitEnabled}
+            demoCockpitStartIndex={demoCockpitStartIndex}
           />
 
           <ChatComposer
@@ -236,10 +282,12 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             models={models}
             modelsLoading={modelsLoading}
             modelSearch={modelSearch}
+            demoCockpitEnabled={demoCockpitEnabled}
             onToggleModelMenu={() => {
               setModelMenuOpen((value) => !value)
               void loadModels()
             }}
+            onToggleDemoCockpit={() => setDemoCockpitMode(!demoCockpitEnabled)}
             onModelSearchChange={setModelSearch}
             onSelectModel={selectModel}
             onInputChange={(value) => {
@@ -248,7 +296,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             }}
             onKeyDown={handleKeyDown}
             onStop={handleStop}
-            onSend={() => void sendMessage(input)}
+            onSend={() => submitMessage(input)}
           />
         </div>
       </div>

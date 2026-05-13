@@ -246,6 +246,7 @@ const summarizeMessage = (message: LocalMessage) => {
 
 const selectableHistoryMessage = (message: LocalMessage) =>
   (message.role === 'user' || message.role === 'assistant') &&
+  !message.excludeFromAiContext &&
   !message.isStreaming &&
   (message.content.trim() || message.tool_calls?.length)
 
