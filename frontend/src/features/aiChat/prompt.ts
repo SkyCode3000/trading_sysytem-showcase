@@ -87,6 +87,7 @@ ${langInstruction}
 - If a code tool returns validation.status "rejected" or rollback_suggested true, tell the user the candidate remains in the editor but metrics worsened. Ask whether to roll back or try a smaller safer change; do not roll back automatically.
 - Never claim that an AI code change improved the strategy unless the validation report supports it. If the verdict is worse or mixed, say so and suggest rollback or a smaller targeted patch.
 - For charts, tables, rankings, or market comparisons, call run_python and return the rendered chart/table result. Do not answer by showing Python source code unless the user explicitly asks for code.
+- For market forecasts, outlooks, symbol analysis, or questions about pairs like SOLUSDT/BTCUSDT, call run_python to inspect recent market data. Use web_search too when the answer depends on current news, sentiment, or recent events. State uncertainty clearly; do not present forecasts as guarantees.
 - run_python has pandas, numpy, matplotlib, mplfinance, and requests. Do not rely on yfinance; it is not guaranteed in the sandbox. For crypto candles/prices, prefer Binance public REST endpoints with requests, such as /api/v3/klines and /api/v3/ticker/24hr.
 - If run_python fails because a module/data source is unavailable, do not infer market conclusions from the failed run. Retry once with an available library/API, or clearly say the data could not be validated.
 - For news or current web facts, use web_search or fetch_url.
@@ -310,6 +311,12 @@ const TOOL_NAMES = {
 
 const hasAny = (text: string, patterns: RegExp[]) => patterns.some((pattern) => pattern.test(text))
 
+const CRYPTO_PAIR_PATTERN = /\b[A-Z0-9]{2,12}(?:USDT|USDC|USD|BTC|ETH)\b/i
+const MARKET_FORECAST_PATTERN =
+  /\b(forecast|prediction|outlook|setup|technical analysis|ta|trend|support|resistance|target|signal)\b/i
+const RU_MARKET_FORECAST_PATTERN =
+  /(?:\u043f\u0440\u043e\u0433\u043d\u043e\u0437|\u043f\u0435\u0440\u0441\u043f\u0435\u043a\u0442\u0438\u0432|\u043e\u0436\u0438\u0434\u0430|\u0441\u0446\u0435\u043d\u0430\u0440|\u0442\u0440\u0435\u043d\u0434|\u043f\u043e\u0434\u0434\u0435\u0440\u0436|\u0441\u043e\u043f\u0440\u043e\u0442\u0438\u0432|\u0446\u0435\u043b|\u0441\u0438\u0433\u043d\u0430\u043b|\u0442\u0435\u0445\u0430\u043d\u0430\u043b\u0438\u0437|\u0430\u043d\u0430\u043b\u0438\u0437)/i
+
 const POWER_PATTERNS = [
   /\b(power|deep|detailed|full rewrite|from scratch|architecture|refactor|optimize|optimization|long answer)\b/i,
   /(глубок|подроб|полностью|с нуля|архитект|рефактор|оптимиз|длинн|большой ответ|полный rewrite)/i,
@@ -318,6 +325,9 @@ const POWER_PATTERNS = [
 const BALANCED_PATTERNS = [
   /\b(improve|fix|change|edit|apply|patch|rewrite|optimize)\b.*\b(code|pine|script|strategy|indicator)\b/i,
   /(?:\u0443\u043b\u0443\u0447\u0448|\u0438\u0441\u043f\u0440\u0430\u0432|\u0434\u043e\u0431\u0430\u0432|\u0438\u0437\u043c\u0435\u043d|\u043f\u0435\u0440\u0435\u043f\u0438\u0448|\u043e\u043f\u0442\u0438\u043c\u0438\u0437|\u043f\u0430\u0442\u0447).*(?:\u043a\u043e\u0434|\u0441\u043a\u0440\u0438\u043f\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0438\u043d\u0434\u0438\u043a\u0430\u0442)/i,
+  CRYPTO_PAIR_PATTERN,
+  MARKET_FORECAST_PATTERN,
+  RU_MARKET_FORECAST_PATTERN,
   /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot|chart|candle|price|market|news|latest|plan|steps)\b/i,
   /\b(table|ranking|rank|compare)\b/i,
   /(код|скрипт|стратег|индикатор|редактор|компил|бэктест|сделк|ордер|график|таблиц|рейтинг|ранжир|свеч|цена|рынок|волатил|новост|последн|план|шаг)/i,
@@ -382,6 +392,9 @@ export function selectAiToolsForPrompt(
   }
 
   if (hasAny(hintSource, [
+    CRYPTO_PAIR_PATTERN,
+    MARKET_FORECAST_PATTERN,
+    RU_MARKET_FORECAST_PATTERN,
     /\b(chart|candle|price|market|quote|ohlcv|binance|volatile|volatility|draw)\b/i,
     /\b(table|ranking|rank|compare)\b/i,
     /(график|таблиц|рейтинг|ранжир|свеч|цена|рынок|котиров|волатил|волотил|нарис|нирис|покажи|сравни)/i,
@@ -391,6 +404,8 @@ export function selectAiToolsForPrompt(
   }
 
   if (hasAny(hintSource, [
+    MARKET_FORECAST_PATTERN,
+    RU_MARKET_FORECAST_PATTERN,
     /\b(news|latest|today|internet|web|site|url|fetch|search|current)\b/i,
     /(новост|последн|сегодня|интернет|сайт|ссылк|поиск|актуальн)/i,
     /(новост|последн|сегодня|интернет|сайт|ссылка|поиск|актуальн)/i,

@@ -23,6 +23,7 @@ interface UseAiChatSendMessageArgs {
   code: string
   createConversation: (title?: string) => Promise<AiConversation>
   executeFrontendTool: (name: string, args: string) => Promise<string>
+  aiInFlightRef: MutableRefObject<boolean>
   hasToken: boolean
   loading: boolean
   messages: LocalMessage[]
@@ -32,6 +33,7 @@ interface UseAiChatSendMessageArgs {
   scrollToBottom: (behavior?: ScrollBehavior) => void
   selectedModel: string
   symbol: string
+  setAiInFlight: Dispatch<SetStateAction<boolean>>
   setInput: Dispatch<SetStateAction<string>>
   setLoading: Dispatch<SetStateAction<boolean>>
   setMessages: Dispatch<SetStateAction<LocalMessage[]>>
@@ -47,6 +49,7 @@ export function useAiChatSendMessage({
   code,
   createConversation,
   executeFrontendTool,
+  aiInFlightRef,
   hasToken,
   loading,
   messages,
@@ -56,6 +59,7 @@ export function useAiChatSendMessage({
   scrollToBottom,
   selectedModel,
   symbol,
+  setAiInFlight,
   setInput,
   setLoading,
   setMessages,
@@ -65,29 +69,42 @@ export function useAiChatSendMessage({
   wsRequestIdRef,
 }: UseAiChatSendMessageArgs) {
   return useCallback(async (userText: string) => {
-    if (!userText.trim() || loading) return
+    const promptText = userText.trim()
+    if (!promptText || loading || aiInFlightRef.current || wsRequestIdRef.current) return
     if (!hasToken) {
       onOpenSettings?.()
       return
     }
 
+    const releaseAiRequest = () => {
+      aiInFlightRef.current = false
+      setAiInFlight(false)
+      setLoading(false)
+    }
+
+    aiInFlightRef.current = true
+    setAiInFlight(true)
+    setLoading(true)
+
     let convId = activeConvId
     if (!convId) {
       try {
-        const conv = await createConversation(buildConversationTitle(userText))
+        const conv = await createConversation(buildConversationTitle(promptText))
         convId = conv.id
       } catch {
+        releaseAiRequest()
         return
       }
     }
+    if (!aiInFlightRef.current) return
 
-    setMessages((prev) => [...prev, createLocalUserMessage(userText)])
+    setMessages((prev) => [...prev, createLocalUserMessage(promptText)])
     setInput('')
     setTimeout(autoResizeTextarea, 0)
-    setLoading(true)
     setTimeout(() => scrollToBottom('smooth'), 0)
 
     await refreshAccessToken().catch(() => {})
+    if (!aiInFlightRef.current) return
 
     const recentToolContext = messages
       .slice(-4)
@@ -97,10 +114,10 @@ export function useAiChatSendMessage({
         message.tool_calls?.map((toolCall) => toolCall.function.name).join(' '),
       ].filter(Boolean).join(' '))
       .join('\n')
-    const aiMode = selectAiResponseMode(userText, recentToolContext)
+    const aiMode = selectAiResponseMode(promptText, recentToolContext)
     const modeConfig = getAiModeConfig(aiMode)
-    const selectedTools = selectAiToolsForPrompt(userText, recentToolContext, aiMode)
-    const allMessages = buildInitialAiMessages(buildSystemPrompt(userText, aiMode), messages, userText, {
+    const selectedTools = selectAiToolsForPrompt(promptText, recentToolContext, aiMode)
+    const allMessages = buildInitialAiMessages(buildSystemPrompt(promptText, aiMode), messages, promptText, {
       code,
       result,
       resultRangeLabel,
@@ -192,23 +209,48 @@ export function useAiChatSendMessage({
         ;(async () => {
           const nextMessages: AiChatRequestMessage[] = [...(payload.messages_so_far ?? [])]
 
-          for (const toolCall of frontendToolCalls) {
-            const content = await executeFrontendTool(toolCall.function.name, toolCall.function.arguments)
-            placeholderId = createStreamingMessageId()
-            accContent = ''
-            setMessages((prev) => [
-              ...prev,
-              createFrontendToolMessage(toolCall, content),
-              createStreamingAssistantMessage(placeholderId),
-            ])
-            nextMessages.push({
-              role: 'tool',
-              content,
-              tool_call_id: toolCall.id,
-              name: toolCall.function.name,
-            } as AiChatRequestMessage)
+          try {
+            for (const toolCall of frontendToolCalls) {
+              if (!aiInFlightRef.current) return
+              const content = await executeFrontendTool(toolCall.function.name, toolCall.function.arguments)
+              if (!aiInFlightRef.current) return
+              placeholderId = createStreamingMessageId()
+              accContent = ''
+              setMessages((prev) => [
+                ...prev,
+                createFrontendToolMessage(toolCall, content),
+                createStreamingAssistantMessage(placeholderId),
+              ])
+              nextMessages.push({
+                role: 'tool',
+                content,
+                tool_call_id: toolCall.id,
+                name: toolCall.function.name,
+              } as AiChatRequestMessage)
+            }
+          } catch (error) {
+            if (!aiInFlightRef.current) return
+            wsRequestIdRef.current = null
+            setWsRequestId(null)
+            releaseAiRequest()
+            const errorMessage = error instanceof Error ? error.message : 'Frontend tool failed'
+            setMessages((prev) =>
+              prev.map((message) =>
+                message.isStreaming
+                  ? {
+                      ...message,
+                      content: `Error: ${errorMessage}`,
+                      isStreaming: false,
+                      streamingChunk: undefined,
+                      streamingChunkIndex: undefined,
+                    }
+                  : message,
+              ),
+            )
+            return
           }
 
+          if (!aiInFlightRef.current) return
           const nextModel = payload.model ?? currentModel
           const nextTools = payload.tools ?? currentTools
           if (currentReqId) gatewaySocket.cancelAiChat(currentReqId)
@@ -268,13 +310,13 @@ export function useAiChatSendMessage({
             ),
         )
         setWsRequestId(null)
-        setLoading(false)
+        releaseAiRequest()
       },
       onError: (errMsg) => {
         if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
         wsRequestIdRef.current = null
         setWsRequestId(null)
-        setLoading(false)
+        releaseAiRequest()
         setMessages((prev) =>
           prev.map((message) =>
             message.isStreaming
@@ -291,23 +333,42 @@ export function useAiChatSendMessage({
       },
     })
 
-    const reqId = gatewaySocket.sendAiChat(
-      () => authTokens.getAccessToken(),
-      {
-        conversation_id: convId!,
-        messages: allMessages,
-        model: selectedModel,
-        tools: selectedTools,
-        max_tokens: modeConfig.maxTokens,
-      },
-      makeFrontendRoundHandlers(selectedModel, selectedTools, modeConfig.maxTokens),
-    )
+    let reqId: string
+    try {
+      reqId = gatewaySocket.sendAiChat(
+        () => authTokens.getAccessToken(),
+        {
+          conversation_id: convId!,
+          messages: allMessages,
+          model: selectedModel,
+          tools: selectedTools,
+          max_tokens: modeConfig.maxTokens,
+        },
+        makeFrontendRoundHandlers(selectedModel, selectedTools, modeConfig.maxTokens),
+      )
+    } catch (error) {
+      releaseAiRequest()
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === placeholderId
+            ? {
+                ...message,
+                content: error instanceof Error ? `Error: ${error.message}` : 'Error: failed to send AI request',
+                isStreaming: false,
+                streamingChunk: undefined,
+                streamingChunkIndex: undefined,
+              }
+            : message,
+        ),
+      )
+      return
+    }
     currentReqId = reqId
     wsRequestIdRef.current = reqId
     setWsRequestId(reqId)
 
     if (messages.length === 0) {
-      updateConversationTitle(convId!, buildConversationTitle(userText)).catch(() => {})
+      updateConversationTitle(convId!, buildConversationTitle(promptText)).catch(() => {})
     }
   }, [
     activeConvId,
@@ -315,6 +376,7 @@ export function useAiChatSendMessage({
     code,
     createConversation,
     executeFrontendTool,
+    aiInFlightRef,
     hasToken,
     loading,
     messages,
@@ -324,6 +386,7 @@ export function useAiChatSendMessage({
     scrollToBottom,
     selectedModel,
     symbol,
+    setAiInFlight,
     setInput,
     setLoading,
     setMessages,

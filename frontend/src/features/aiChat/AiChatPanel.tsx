@@ -45,12 +45,20 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const [convDropdownOpen, setConvDropdownOpen] = useState(false)
   const convDropdownRef = useRef<HTMLDivElement>(null)
   const [wsRequestId, setWsRequestId] = useState<string | null>(null)
+  const [aiInFlight, setAiInFlight] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const wsRequestIdRef = useRef<string | null>(null)
+  const aiInFlightRef = useRef(false)
 
   const cancelActiveRequest = useCallback(() => {
-    if (!wsRequestIdRef.current) return
-    gatewaySocket.cancelAiChat(wsRequestIdRef.current)
+    const requestId = wsRequestIdRef.current
+    aiInFlightRef.current = false
+    setAiInFlight(false)
+    if (!requestId) {
+      setLoading(false)
+      return
+    }
+    gatewaySocket.cancelAiChat(requestId)
     wsRequestIdRef.current = null
     setWsRequestId(null)
     setLoading(false)
@@ -131,6 +139,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     code,
     createConversation,
     executeFrontendTool,
+    aiInFlightRef,
     hasToken,
     loading,
     messages,
@@ -140,6 +149,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     scrollToBottom,
     selectedModel,
     symbol: aiSymbol,
+    setAiInFlight,
     setInput,
     setLoading,
     setMessages,
@@ -173,8 +183,11 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   }
 
   const handleStop = () => {
-    if (wsRequestId) {
-      gatewaySocket.cancelAiChat(wsRequestId)
+    const requestId = wsRequestIdRef.current
+    aiInFlightRef.current = false
+    setAiInFlight(false)
+    if (requestId) {
+      gatewaySocket.cancelAiChat(requestId)
       wsRequestIdRef.current = null
       setWsRequestId(null)
     }
@@ -215,7 +228,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
           <ChatComposer
             input={input}
             hasToken={hasToken}
-            loading={loading}
+            loading={loading || aiInFlight || Boolean(wsRequestId)}
             textareaRef={textareaRef}
             modelMenuRef={modelMenuRef}
             modelMenuOpen={modelMenuOpen}
