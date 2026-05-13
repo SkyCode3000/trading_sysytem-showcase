@@ -370,7 +370,12 @@ export function useAiChatSendMessage({
         setMessages((prev) =>
           prev
             .filter((message) => !(message.id === placeholderId && message.content === '' && message.isStreaming))
-            .filter((message) => !(message.role === 'assistant' && message.content === '' && !message.isStreaming))
+            .filter((message) => !(
+              message.role === 'assistant' &&
+              message.content === '' &&
+              !message.isStreaming &&
+              !message.demoCockpit
+            ))
             .map((message) =>
               message.id === placeholderId
                 ? {
