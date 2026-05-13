@@ -359,10 +359,19 @@
 }
 
 @keyframes chunkFade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
 }
 
 .chunk-fadein {
-  animation: chunkFade 0.12s ease-out both;
+  animation: chunkFade 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: opacity, filter, transform;
 }

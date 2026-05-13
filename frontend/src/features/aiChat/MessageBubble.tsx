@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
 import { parseAiMarkdown, renderInlineAiMarkdown } from './aiMarkdown'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
+import { classifyToolResult } from './toolResultFormatting'
 import type { LocalMessage, Plan, PlanStep } from './types'
 
 function SandboxImages({ images }: { images: string[] }) {
@@ -112,10 +113,24 @@ export function PlanView({ plan }: { plan: Plan }) {
   )
 }
 
-function ToolResultContent({ content }: { content: string }) {
+function ToolResultContent({ content, name }: { content: string; name?: string }) {
   const [expanded, setExpanded] = useState(false)
-  const isLong = content.length > 600
-  const displayed = !isLong || expanded ? content : `${content.slice(0, 600)}...`
+  const display = classifyToolResult(name, content)
+
+  if (display.kind === 'code') {
+    return <MonacoCodeBlock code={display.code} lang={display.lang} />
+  }
+
+  if (display.kind === 'status') {
+    return (
+      <div className="mt-1 rounded-lg border border-border/40 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1.5 text-[12px] text-muted-foreground">
+        {display.text}
+      </div>
+    )
+  }
+
+  const isLong = display.text.length > 600
+  const displayed = !isLong || expanded ? display.text : `${display.text.slice(0, 600)}...`
 
   return (
     <div className="mt-1">
@@ -150,7 +165,7 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
             {msg.images && msg.images.length > 0 && <SandboxImages images={msg.images} />}
             {msg.tables && msg.tables.length > 0 && <SandboxTables tables={msg.tables} />}
             {!msg.images?.length && !msg.tables?.length && !msg.plan && (
-              <ToolResultContent content={msg.content} />
+              <ToolResultContent content={msg.content} name={msg.name} />
             )}
             {(msg.images?.length || msg.tables?.length) && msg.content && (
               <details className="mt-1">

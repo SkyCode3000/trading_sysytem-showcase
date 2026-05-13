@@ -11,6 +11,7 @@ export function MonacoCodeBlock({ code, lang }: { code: string; lang: string }) 
   const monacoTheme = themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
   const language = lang === 'pine' || lang === '' || lang === 'pinescript' ? 'pine' : lang || 'plaintext'
   const isPine = language === 'pine'
+  const languageLabel = isPine ? 'pine script' : language
   const lineCount = code.split('\n').length
   const height = Math.min(Math.max(lineCount * 19 + 24, 60), 520)
   const [copied, setCopied] = useState(false)
@@ -32,18 +33,18 @@ export function MonacoCodeBlock({ code, lang }: { code: string; lang: string }) 
 
   return (
     <div className="my-2 overflow-hidden rounded-xl border border-border/50">
-      {isPine && (
-        <div className="flex items-center justify-between border-b border-border/40 bg-[hsl(var(--surface-soft)/0.6)] px-3 py-1">
-          <span className="font-mono text-[10px] text-muted-foreground/60">pine script</span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={handleCopy}
-              title="Copy code"
-              className="flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-border/40 hover:text-foreground transition-colors"
-            >
-              {copied ? <Check size={11} className="text-green-400" /> : <Copy size={11} />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+      <div className="flex items-center justify-between border-b border-border/40 bg-[hsl(var(--surface-soft)/0.6)] px-3 py-1">
+        <span className="font-mono text-[10px] text-muted-foreground/60">{languageLabel}</span>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleCopy}
+            title="Copy code"
+            className="flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-border/40 hover:text-foreground transition-colors"
+          >
+            {copied ? <Check size={11} className="text-green-400" /> : <Copy size={11} />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+          {isPine && (
             <button
               onClick={handleSendToEditor}
               title="Send to editor"
@@ -52,9 +53,9 @@ export function MonacoCodeBlock({ code, lang }: { code: string; lang: string }) 
               {sent ? <Check size={11} className="text-green-400" /> : <ArrowUpToLine size={11} />}
               {sent ? 'Sent' : 'To editor'}
             </button>
-          </div>
+          )}
         </div>
-      )}
+      </div>
       <div style={{ height }}>
         <Editor
           height={height}
