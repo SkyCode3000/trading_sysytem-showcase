@@ -13,6 +13,7 @@ import GridOptimizerAdaptiveSummary from './GridOptimizerAdaptiveSummary'
 import GridOptimizerActiveRunState from './GridOptimizerActiveRunState'
 import GridOptimizerResultsEmptyState from './GridOptimizerResultsEmptyState'
 import GridOptimizerResultsTable from './GridOptimizerResultsTable'
+import GridOptimizerRobustnessMap from './GridOptimizerRobustnessMap'
 import { buildOptimizerResultsScopeLabel } from './gridOptimizerResultsPanelModel'
 import {
   buildOptimizerParamColumns,
@@ -201,20 +202,28 @@ export default function GridOptimizerResultsPanel({
       />
 
       {results.length > 0 ? (
-        <GridOptimizerResultsTable
-          activeRunId={activeRunId}
-          groupedResults={groupedResults}
-          expandedSymbols={expandedSymbols}
-          expandedTimeframes={expandedTimeframes}
-          paramColumns={paramColumns}
-          sortedRowsByTimeframeKey={sortedRowsByTimeframeKey}
-          tableSort={tableSort}
-          onToggleSort={handleToggleSort}
-          onToggleSymbol={toggleSymbol}
-          onToggleTimeframe={toggleTimeframe}
-          onOpenResultInStudio={onOpenResultInStudio}
-          onCreateBotFromResult={onCreateBotFromResult}
-        />
+        <>
+          <GridOptimizerRobustnessMap
+            results={results}
+            paramColumns={paramColumns}
+            onOpenResultInStudio={onOpenResultInStudio}
+            onCreateBotFromResult={onCreateBotFromResult}
+          />
+          <GridOptimizerResultsTable
+            activeRunId={activeRunId}
+            groupedResults={groupedResults}
+            expandedSymbols={expandedSymbols}
+            expandedTimeframes={expandedTimeframes}
+            paramColumns={paramColumns}
+            sortedRowsByTimeframeKey={sortedRowsByTimeframeKey}
+            tableSort={tableSort}
+            onToggleSort={handleToggleSort}
+            onToggleSymbol={toggleSymbol}
+            onToggleTimeframe={toggleTimeframe}
+            onOpenResultInStudio={onOpenResultInStudio}
+            onCreateBotFromResult={onCreateBotFromResult}
+          />
+        </>
       ) : hasActiveRunState && activeRunSummary ? (
         <GridOptimizerActiveRunState
           run={activeRunSummary}
