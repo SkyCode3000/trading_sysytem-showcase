@@ -12,14 +12,7 @@ import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
 import { NoTokenWarning } from './ChatStates'
 import { ConversationHeader } from './ConversationHeader'
-import {
-  createManualDemoCockpitSnapshot,
-  parseAiDemoCockpitCommand,
-} from './aiDemoCockpitModel'
-import {
-  createDemoCockpitMessage,
-  createLocalUserMessage,
-} from './aiChatMessageModel'
+import { parseAiDemoCockpitCommand } from './aiDemoCockpitModel'
 import { useAiChatSendMessage } from './useAiChatSendMessage'
 import { useAiConversationData } from './useAiConversationData'
 import { useAiMenuDismiss } from './useAiMenuDismiss'
@@ -31,6 +24,11 @@ interface AiChatPanelProps {
   onOpenSettings?: () => void
   settingsRevision?: number
 }
+
+const DEMO_COCKPIT_STORAGE_KEY = 'ai_demo_cockpit_enabled'
+
+const readDemoCockpitDefault = () =>
+  localStorage.getItem(DEMO_COCKPIT_STORAGE_KEY) !== 'false'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
   const { aiBacktestContext, code, setCode, symbol, timeframe, result } = useAppStore(
@@ -54,8 +52,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const convDropdownRef = useRef<HTMLDivElement>(null)
   const [wsRequestId, setWsRequestId] = useState<string | null>(null)
   const [aiInFlight, setAiInFlight] = useState(false)
-  const [demoCockpitEnabled, setDemoCockpitEnabled] = useState(false)
-  const [demoCockpitStartIndex, setDemoCockpitStartIndex] = useState<number | null>(null)
+  const [demoCockpitEnabled, setDemoCockpitEnabled] = useState(readDemoCockpitDefault)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const wsRequestIdRef = useRef<string | null>(null)
   const aiInFlightRef = useRef(false)
@@ -167,28 +164,18 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     timeframe: aiTimeframe,
     updateConversationTitle,
     wsRequestIdRef,
+    demoCockpitEnabled,
   })
 
   const setDemoCockpitMode = useCallback((enabled: boolean, commandText?: string) => {
-    const snapshot = createManualDemoCockpitSnapshot(enabled)
-    const additions = [
-      ...(commandText ? [createLocalUserMessage(commandText, { excludeFromAiContext: true })] : []),
-      createDemoCockpitMessage(snapshot),
-    ]
-
     setDemoCockpitEnabled(enabled)
-    setDemoCockpitStartIndex(enabled ? messages.length + additions.length : null)
-    setMessages((prev) => [...prev, ...additions])
+    localStorage.setItem(DEMO_COCKPIT_STORAGE_KEY, enabled ? 'true' : 'false')
     if (commandText) {
       setInput('')
       setTimeout(autoResizeTextarea, 0)
     }
-    setTimeout(() => scrollToBottom('smooth'), 0)
   }, [
     autoResizeTextarea,
-    messages.length,
-    scrollToBottom,
-    setMessages,
   ])
 
   const submitMessage = useCallback((text: string) => {
@@ -197,11 +184,8 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
       setDemoCockpitMode(command === 'enable', text.trim())
       return
     }
-    if (demoCockpitEnabled) {
-      setDemoCockpitStartIndex(activeConvId ? messages.length : 0)
-    }
     void sendMessage(text)
-  }, [activeConvId, demoCockpitEnabled, messages.length, sendMessage, setDemoCockpitMode])
+  }, [sendMessage, setDemoCockpitMode])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -267,8 +251,6 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             containerRef={messagesContainerRef}
             endRef={messagesEndRef}
             onPromptSelect={submitMessage}
-            demoCockpitEnabled={demoCockpitEnabled}
-            demoCockpitStartIndex={demoCockpitStartIndex}
           />
 
           <ChatComposer

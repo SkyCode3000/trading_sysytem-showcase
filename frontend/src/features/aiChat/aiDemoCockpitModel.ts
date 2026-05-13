@@ -46,9 +46,9 @@ type ToolDescriptor = {
 const TOOL_DESCRIPTORS: Record<string, ToolDescriptor> = {
   get_current_code: {
     stepId: 'read-code',
-    title: 'Strategy source',
-    runningDetail: 'Reading the exact code from the editor',
-    doneDetail: 'Exact strategy source captured',
+    title: 'Source review',
+    runningDetail: 'Reading exact strategy source',
+    doneDetail: 'Strategy source captured',
   },
   get_backtest_results: {
     stepId: 'baseline',
@@ -64,15 +64,15 @@ const TOOL_DESCRIPTORS: Record<string, ToolDescriptor> = {
   },
   set_code_patch: {
     stepId: 'patch',
-    title: 'Code change',
-    runningDetail: 'Applying a focused change and validating it',
-    doneDetail: 'Change applied and validation returned',
+    title: 'Candidate validation',
+    runningDetail: 'Applying focused change with validation',
+    doneDetail: 'Candidate validation returned',
   },
   set_code: {
     stepId: 'rewrite',
-    title: 'Editor update',
-    runningDetail: 'Updating the strategy code and validating it',
-    doneDetail: 'Editor update returned validation',
+    title: 'Full source update',
+    runningDetail: 'Updating strategy source with validation',
+    doneDetail: 'Source validation returned',
   },
   run_backtest: {
     stepId: 'backtest',
@@ -156,7 +156,7 @@ const validationDetail = (parsed: unknown) => {
   const timeframe = typeof validation.timeframe === 'string' ? validation.timeframe : undefined
   const verdict = typeof validation.verdict === 'string' ? validation.verdict.replace(/_/g, ' ') : undefined
   const location = symbol && timeframe ? `${symbol} / ${timeframe}` : symbol ?? timeframe
-  return [location, verdict].filter(Boolean).join(' · ')
+  return [location, verdict].filter(Boolean).join(' - ')
 }
 
 const isErrorResult = (event: AiDemoCockpitEvent, parsed: unknown) => {
@@ -238,41 +238,6 @@ export const parseAiDemoCockpitCommand = (text: string): 'enable' | 'disable' | 
   return null
 }
 
-export const createManualDemoCockpitSnapshot = (enabled: boolean): AiDemoCockpitSnapshot => ({
-  title: 'AI Demo Cockpit',
-  subtitle: enabled
-    ? 'Manual visual mode is armed. It will only visualize steps from your next AI request.'
-    : 'Manual visual mode is off.',
-  status: enabled ? 'armed' : 'disabled',
-  statusLabel: enabled ? 'Armed manually' : 'Disabled',
-  note: enabled
-    ? 'No research step starts from this card. Send a normal request when you want the AI to act.'
-    : 'Tool calls and validation will stay hidden behind normal assistant answers.',
-  steps: enabled
-    ? [
-        {
-          id: 'manual',
-          title: 'Manual trigger',
-          detail: 'Waiting for your next command',
-          status: 'running',
-        },
-        {
-          id: 'observe',
-          title: 'No autoplay',
-          detail: 'Only real requested AI actions will appear here',
-          status: 'waiting',
-        },
-      ]
-    : [
-        {
-          id: 'manual-off',
-          title: 'Cockpit hidden',
-          detail: 'You can enable it again with the Cockpit button',
-          status: 'done',
-        },
-      ],
-})
-
 export const buildAiDemoCockpitSnapshot = (
   events: AiDemoCockpitEvent[],
   isFinal: boolean,
@@ -323,17 +288,17 @@ export const buildAiDemoCockpitSnapshot = (
 
   return {
     title: 'AI Research Run',
-    subtitle: 'Manual cockpit view of the actions this answer actually used.',
+    subtitle: 'Controlled audit view of actual AI actions.',
     status,
     statusLabel:
       status === 'error'
         ? 'Needs attention'
         : status === 'warning'
-          ? 'Review suggested'
+          ? 'Needs review'
           : status === 'complete'
             ? 'Completed'
             : 'In progress',
-    note: 'This card is visual only. It does not launch extra scans, patches, or backtests.',
+    note: 'Visual audit only. It does not launch extra scans, patches, or backtests.',
     steps: orderedSteps,
     metrics: extractValidationMetrics(events),
   }

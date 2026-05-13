@@ -14,6 +14,10 @@ import {
   createToolResultMessage,
   isFrontendToolCall,
 } from './aiChatMessageModel'
+import {
+  buildAiDemoCockpitSnapshot,
+  type AiDemoCockpitEvent,
+} from './aiDemoCockpitModel'
 import { buildSystemPrompt, getAiModeConfig, selectAiResponseMode, selectAiToolsForPrompt } from './prompt'
 import type { LocalMessage, ToolCall } from './types'
 
@@ -41,6 +45,7 @@ interface UseAiChatSendMessageArgs {
   timeframe: string
   updateConversationTitle: (id: string, title: string) => Promise<void>
   wsRequestIdRef: MutableRefObject<string | null>
+  demoCockpitEnabled?: boolean
 }
 
 export function useAiChatSendMessage({
@@ -67,6 +72,7 @@ export function useAiChatSendMessage({
   timeframe,
   updateConversationTitle,
   wsRequestIdRef,
+  demoCockpitEnabled = false,
 }: UseAiChatSendMessageArgs) {
   return useCallback(async (userText: string) => {
     const promptText = userText.trim()
@@ -126,9 +132,45 @@ export function useAiChatSendMessage({
     })
     let currentReqId: string | null = null
     let placeholderId = createStreamingMessageId()
+    const cockpitMessageId = `demo-cockpit-run-${Date.now()}`
+    let cockpitEvents: AiDemoCockpitEvent[] = []
     let accContent = ''
 
     setMessages((prev) => [...prev, createStreamingAssistantMessage(placeholderId)])
+
+    const upsertDemoCockpit = (isFinal: boolean) => {
+      if (!demoCockpitEnabled || cockpitEvents.length === 0) return
+      const snapshot = buildAiDemoCockpitSnapshot(cockpitEvents, isFinal)
+      if (!snapshot) return
+
+      const cockpitMessage: LocalMessage = {
+        id: cockpitMessageId,
+        role: 'assistant',
+        content: '',
+        excludeFromAiContext: true,
+        demoCockpit: snapshot,
+      }
+
+      setMessages((prev) => {
+        const existingIndex = prev.findIndex((message) => message.id === cockpitMessageId)
+        if (existingIndex >= 0) {
+          return prev.map((message) =>
+            message.id === cockpitMessageId
+              ? { ...message, demoCockpit: snapshot }
+              : message,
+          )
+        }
+
+        const placeholderIndex = prev.findIndex((message) => message.id === placeholderId)
+        if (placeholderIndex >= 0) {
+          const next = [...prev]
+          next.splice(placeholderIndex, 0, cockpitMessage)
+          return next
+        }
+
+        return [...prev, cockpitMessage]
+      })
+    }
 
     const makeFrontendRoundHandlers = (
       currentModel: string,
@@ -163,6 +205,16 @@ export function useAiChatSendMessage({
         }
         const toolCalls = (payload.tool_calls ?? (raw as ToolCall[])) as ToolCall[]
         const frontendToolCalls = toolCalls.filter(isFrontendToolCall)
+        if (demoCockpitEnabled && toolCalls.length > 0) {
+          cockpitEvents = cockpitEvents.concat(
+            toolCalls.map((toolCall) => ({
+              id: toolCall.id,
+              name: toolCall.function.name,
+              phase: 'requested' as const,
+            })),
+          )
+          upsertDemoCockpit(false)
+        }
 
         if (!payload.needs_frontend) {
           if (accContent !== '') {
@@ -214,6 +266,14 @@ export function useAiChatSendMessage({
               if (!aiInFlightRef.current) return
               const content = await executeFrontendTool(toolCall.function.name, toolCall.function.arguments)
               if (!aiInFlightRef.current) return
+              if (demoCockpitEnabled) {
+                cockpitEvents.push({
+                  id: toolCall.id,
+                  name: toolCall.function.name,
+                  phase: 'result',
+                  content,
+                })
+              }
               placeholderId = createStreamingMessageId()
               accContent = ''
               setMessages((prev) => [
@@ -221,6 +281,7 @@ export function useAiChatSendMessage({
                 createFrontendToolMessage(toolCall, content),
                 createStreamingAssistantMessage(placeholderId),
               ])
+              upsertDemoCockpit(false)
               nextMessages.push({
                 role: 'tool',
                 content,
@@ -278,6 +339,17 @@ export function useAiChatSendMessage({
         if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
         const messageId = `tool-${toolCallId}`
         const toolMessage = createToolResultMessage(toolCallId, name, content, images, tables)
+        if (demoCockpitEnabled) {
+          cockpitEvents.push({
+            id: toolCallId,
+            name,
+            phase: 'result',
+            content,
+            imageCount: images.length,
+            tableCount: tables.length,
+          })
+          upsertDemoCockpit(false)
+        }
         setMessages((prev) => {
           if (prev.some((message) => message.id === messageId)) return prev
           accContent = ''
@@ -294,6 +366,7 @@ export function useAiChatSendMessage({
       onDone: () => {
         if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
         wsRequestIdRef.current = null
+        upsertDemoCockpit(true)
         setMessages((prev) =>
           prev
             .filter((message) => !(message.id === placeholderId && message.content === '' && message.isStreaming))
@@ -394,5 +467,6 @@ export function useAiChatSendMessage({
     timeframe,
     updateConversationTitle,
     wsRequestIdRef,
+    demoCockpitEnabled,
   ])
 }
