@@ -30,13 +30,25 @@ export function getAiModeConfig(mode: AiResponseMode) {
 }
 
 export function requiresCurrentStrategySource(text: string): boolean {
-  return hasAny(text, [
+  return requiresStrategyAudit(text) || hasAny(text, [
     /\b(how|why|explain|describe|what)\b.*\b(current|this|strategy|script|code)\b/i,
     /\b(current|this)\b.*\b(strategy|script|code)\b.*\b(work|works|logic|entry|exit|signal|indicator|condition|filter)\b/i,
     /\b(entry|exit|signal|indicator|condition|filter|strategy\.entry|strategy\.exit|strategy\.close)\b/i,
     /(как|почему|объясни|опиши|расскажи|что).*(текущ|эта|этот|стратег|скрипт|код)/i,
     /(текущ|эта|этот).*(стратег|скрипт|код).*(работ|логик|вход|выход|сигнал|индикатор|услов|фильтр)/i,
     /(вход|выход|сигнал|индикатор|услов|фильтр|strategy\.entry|strategy\.exit|strategy\.close)/i,
+  ])
+}
+
+export function requiresStrategyAudit(text: string): boolean {
+  return hasAny(text, [
+    /\b(how|why|explain|describe|what)\b.*\b(current|this|strategy|script|code)\b.*\b(work|works|does|do|logic|entry|exit|signal|indicator|condition|filter)\b/i,
+    /\b(current|this|strategy|script|code|pine)\b.*\b(problem|problems|issue|issues|bug|bugs|risk|risks|critical|audit|review|repaint|repainting|lookahead|future leak|future data|peek|overfit|overfitting|slippage|commission)\b/i,
+    /\b(problem|problems|issue|issues|bug|bugs|risk|risks|critical|audit|review|repaint|repainting|lookahead|future leak|future data|peek|overfit|overfitting|slippage|commission)\b.*\b(current|this|strategy|script|code|pine)\b/i,
+    /(?:\u0447\u0442\u043e|\u043a\u0430\u043a|\u043e\u0431\u044a\u044f\u0441\u043d\u0438|\u043e\u043f\u0438\u0448\u0438|\u0440\u0430\u0441\u0441\u043a\u0430\u0436\u0438).*(?:\u0434\u0435\u043b\u0430|\u0440\u0430\u0431\u043e\u0442|\u043b\u043e\u0433\u0438\u043a|\u0432\u0445\u043e\u0434|\u0432\u044b\u0445\u043e\u0434|\u0441\u0438\u0433\u043d\u0430\u043b|\u0443\u0441\u043b\u043e\u0432).*(?:\u0442\u0435\u043a\u0443\u0449|\u044d\u0442\u0430|\u044d\u0442\u043e\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0441\u043a\u0440\u0438\u043f\u0442|\u043a\u043e\u0434)/i,
+    /(?:\u0447\u0442\u043e|\u043a\u0430\u043a|\u043e\u0431\u044a\u044f\u0441\u043d\u0438|\u043e\u043f\u0438\u0448\u0438|\u0440\u0430\u0441\u0441\u043a\u0430\u0436\u0438).*(?:\u0442\u0435\u043a\u0443\u0449|\u044d\u0442\u0430|\u044d\u0442\u043e\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0441\u043a\u0440\u0438\u043f\u0442|\u043a\u043e\u0434).*(?:\u0434\u0435\u043b\u0430|\u0440\u0430\u0431\u043e\u0442|\u043b\u043e\u0433\u0438\u043a|\u0432\u0445\u043e\u0434|\u0432\u044b\u0445\u043e\u0434|\u0441\u0438\u0433\u043d\u0430\u043b|\u0443\u0441\u043b\u043e\u0432)/i,
+    /(?:\u0435\u0441\u0442\u044c \u043b\u0438|\u043d\u0430\u0439\u0434\u0438|\u043f\u0440\u043e\u0432\u0435\u0440\u044c|\u0432\u044b\u044f\u0432\u0438|\u043a\u0430\u043a\u0438\u0435).*(?:\u043f\u0440\u043e\u0431\u043b\u0435\u043c|\u043e\u0448\u0438\u0431|\u0440\u0438\u0441\u043a|\u043a\u0440\u0438\u0442\u0438\u0447|\u043d\u0435\u0434\u043e\u0441\u0442\u0430\u0442|\u043f\u0435\u0440\u0435\u0440\u0438\u0441|\u0440\u0435\u043f\u0435\u0439\u043d\u0442|\u0437\u0430\u0433\u043b\u044f\u0434|\u0431\u0443\u0434\u0443\u0449|\u0441\u043b\u0438\u043f\u043f\u0435\u0434\u0436|\u043a\u043e\u043c\u0438\u0441\u0441|\u043e\u0432\u0435\u0440\u0444\u0438\u0442|\u043f\u0435\u0440\u0435\u043e\u0431\u0443\u0447)/i,
+    /(?:\u043f\u0440\u043e\u0431\u043b\u0435\u043c|\u043e\u0448\u0438\u0431|\u0440\u0438\u0441\u043a|\u043a\u0440\u0438\u0442\u0438\u0447|\u043d\u0435\u0434\u043e\u0441\u0442\u0430\u0442|\u043f\u0435\u0440\u0435\u0440\u0438\u0441|\u0440\u0435\u043f\u0435\u0439\u043d\u0442|\u0437\u0430\u0433\u043b\u044f\u0434|\u0431\u0443\u0434\u0443\u0449|\u0441\u043b\u0438\u043f\u043f\u0435\u0434\u0436|\u043a\u043e\u043c\u0438\u0441\u0441|\u043e\u0432\u0435\u0440\u0444\u0438\u0442|\u043f\u0435\u0440\u0435\u043e\u0431\u0443\u0447).*(?:\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0441\u043a\u0440\u0438\u043f\u0442|\u043a\u043e\u0434)/i,
   ])
 }
 
@@ -63,6 +75,9 @@ export function buildSystemPrompt(userText: string, mode: AiResponseMode = DEFAU
   const exactSourceInstruction = requiresCurrentStrategySource(userText)
     ? '\n- This request asks about the current strategy implementation. You must call get_current_code before explaining indicators, entry/exit conditions, filters, or code behavior. Do not infer from the strategy name, chart, input labels, runtime summary, or common strategy templates.'
     : ''
+  const strategyAuditInstruction = requiresStrategyAudit(userText)
+    ? '\n- Strategy explanation/audit mode: after reading the exact code, answer with both mechanics and quality assessment. Cover: 1) what the strategy is trying to exploit, 2) inputs and core calculations, 3) entry and exit logic, 4) risk management and position sizing, 5) lookahead/repaint/future-data risks, including request.security lookahead, pivot confirmation, barstate usage, future-dependent values, and same-bar assumptions, 6) backtest realism, including commission, slippage, order timing, pyramiding, process_orders_on_close, quantity sizing, and data/timeframe sensitivity, 7) technical robustness issues such as na handling, state variables, low trade count, overfitting, too many parameters, and performance overhead, 8) strengths or good design choices found in the code, and 9) concrete next checks or fixes. Clearly label what is confirmed from code versus what needs a backtest.'
+    : ''
 
   return `You are an AI assistant embedded in Strategy Lab, a professional Pine Script strategy development and backtesting platform.
 
@@ -80,6 +95,7 @@ ${langInstruction}
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
 - Current response mode: ${modeConfig.label}, max answer budget ${modeConfig.maxTokens} tokens.
 - Exact strategy explanations require exact source: when the user asks how the current strategy works, why it trades, or what conditions/indicators it uses, call get_current_code first. Do not infer implementation details from the strategy name, chart, input labels, runtime summary, or common strategy templates.${exactSourceInstruction}
+- Strategy quality checks are part of strategy explanations: when the user asks what the strategy does or whether it has problems, include potential problems, lookahead/repaint risks, backtest realism issues, and strengths, not only a mechanical summary.${strategyAuditInstruction}
 - For Pine edits, prefer set_code_patch with exact replacements. Use get_current_code before patching unless the exact target text is already in the current message. Use set_code only for complete rewrites or new scripts. For vague edit requests like "improve it", "fix it", or "улучши код", get_current_code must be the first action.
 - Do not present implementation plans, pseudo-patches, placeholders, or conceptual changes inside \`\`\`pine, \`\`\`pine script, or any Pine code block. Use Pine code fences only for real code copied from get_current_code or for a complete final Pine script.
 - Before set_code or set_code_patch, do not show the patch as visible prose/code. Put the exact replacement in the tool call, then summarize after validation returns.
@@ -346,6 +362,7 @@ const RU_CHART_SWITCH_PATTERN =
 
 const POWER_PATTERNS = [
   /\b(power|deep|detailed|full rewrite|from scratch|architecture|refactor|optimize|optimization|long answer)\b/i,
+  /(?:\u043c\u0430\u043a\u0441\u0438\u043c\u0430\u043b|\u043f\u043e\u0434\u0440\u043e\u0431|\u0434\u0435\u0442\u0430\u043b|\u0433\u043b\u0443\u0431\u043e\u043a|\u043f\u043e\u043b\u043d\u044b\u0439|\u043f\u043e\u043b\u043d\u043e\u0441\u0442)/i,
   /(глубок|подроб|полностью|с нуля|архитект|рефактор|оптимиз|длинн|большой ответ|полный rewrite)/i,
 ]
 
@@ -389,6 +406,10 @@ export function selectAiResponseMode(userText: string, recentContext = ''): AiRe
     return 'power'
   }
 
+  if (requiresStrategyAudit(hintSource)) {
+    return 'balanced'
+  }
+
   if (hasAny(hintSource, BALANCED_PATTERNS)) {
     return 'balanced'
   }
@@ -409,7 +430,7 @@ export function selectAiToolsForPrompt(
     : current
   const selected = new Set<string>()
 
-  if (hasAny(hintSource, [
+  if (requiresStrategyAudit(hintSource) || hasAny(hintSource, [
     /\b(improve|fix|change|edit|apply|patch|rewrite|optimize)\b.*\b(code|pine|script|strategy|indicator)\b/i,
     /(?:\u0443\u043b\u0443\u0447\u0448|\u0438\u0441\u043f\u0440\u0430\u0432|\u0434\u043e\u0431\u0430\u0432|\u0438\u0437\u043c\u0435\u043d|\u043f\u0435\u0440\u0435\u043f\u0438\u0448|\u043e\u043f\u0442\u0438\u043c\u0438\u0437|\u043f\u0430\u0442\u0447).*(?:\u043a\u043e\u0434|\u0441\u043a\u0440\u0438\u043f\u0442|\u0441\u0442\u0440\u0430\u0442\u0435\u0433|\u0438\u043d\u0434\u0438\u043a\u0430\u0442)/i,
     /\b(pine|code|script|strategy|indicator|editor|compile|backtest|trade|order|plot)\b/i,
