@@ -39,6 +39,8 @@ const axisPosition = (index: number, count: number, span: number) => {
   return (index / (count - 1) - 0.5) * span
 }
 
+const clampNumber = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+
 const formatSignedPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
 
 function MetricCard({
@@ -147,11 +149,12 @@ function CubeScene({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
-    camera.position.set(7.2, 6.2, 8.4)
+    const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100)
+    camera.position.set(6.8, 5.8, 7.9)
     camera.lookAt(0, 0, 0)
 
     const group = new THREE.Group()
+    group.position.y = -0.42
     group.rotation.x = -0.12
     group.rotation.y = -0.62
     scene.add(group)
@@ -305,6 +308,7 @@ function CubeScene({
       x: 0,
       y: 0,
     }
+    let zoomLevel = 1
 
     const resize = () => {
       const rect = wrapper.getBoundingClientRect()
@@ -347,6 +351,15 @@ function CubeScene({
       render()
     }
 
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const nextZoom = clampNumber(zoomLevel * (event.deltaY > 0 ? 0.9 : 1.12), 0.72, 1.72)
+      if (Math.abs(nextZoom - zoomLevel) < 0.01) return
+      zoomLevel = nextZoom
+      group.scale.setScalar(zoomLevel)
+      render()
+    }
+
     const handlePointerUp = (event: PointerEvent) => {
       drag.active = false
       canvas.releasePointerCapture(event.pointerId)
@@ -363,12 +376,14 @@ function CubeScene({
     canvas.addEventListener('pointerdown', handlePointerDown)
     canvas.addEventListener('pointermove', handlePointerMove)
     canvas.addEventListener('pointerup', handlePointerUp)
+    canvas.addEventListener('wheel', handleWheel, { passive: false })
 
     return () => {
       window.cancelAnimationFrame(raf)
       canvas.removeEventListener('pointerdown', handlePointerDown)
       canvas.removeEventListener('pointermove', handlePointerMove)
       canvas.removeEventListener('pointerup', handlePointerUp)
+      canvas.removeEventListener('wheel', handleWheel)
       resizeObserver.disconnect()
       const geometries = new Set<THREE.BufferGeometry>()
       const materials = new Set<THREE.Material>()
@@ -402,28 +417,33 @@ function CubeScene({
         aria-label="Parameter robustness cube"
         className="block h-full w-full cursor-grab active:cursor-grabbing"
       />
-      <div className="pointer-events-none absolute left-3 top-3 rounded-xl border border-border/45 bg-[hsl(var(--surface)/0.72)] px-2.5 py-1.5 text-[10px] text-muted-foreground shadow-[0_12px_28px_hsl(var(--shadow)/0.22)] backdrop-blur">
-        <div className="font-semibold uppercase tracking-[0.12em] text-foreground/80">Volume Cube</div>
-        <div className="mt-1">Drag to rotate. Click a point to inspect.</div>
-      </div>
-      <div className="pointer-events-none absolute right-3 top-3 grid gap-1 rounded-xl border border-border/45 bg-[hsl(var(--surface)/0.68)] px-2.5 py-1.5 text-[10px] text-muted-foreground shadow-[0_12px_28px_hsl(var(--shadow)/0.18)] backdrop-blur">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-green))]" />
-          <span>robust</span>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface)/0.58),hsl(var(--surface)/0.86))] px-3 py-2 text-[10px] text-muted-foreground shadow-[0_-12px_28px_hsl(var(--shadow)/0.16)] backdrop-blur">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
+            X: {model.xParam.label}
+          </span>
+          <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
+            Depth: {model.yParam.label}
+          </span>
+          <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
+            Height: symbol / timeframe
+          </span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-amber))]" />
-          <span>mixed</span>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-foreground/70 sm:inline">Drag rotate. Wheel zoom. Click inspect.</span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-green))]" />
+            robust
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-amber))]" />
+            mixed
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-red))]" />
+            fragile
+          </span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-red))]" />
-          <span>fragile</span>
-        </div>
-      </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
-        <span className="rounded-full border border-border/40 bg-[hsl(var(--surface)/0.62)] px-2 py-1">{model.xParam.label}</span>
-        <span className="rounded-full border border-border/40 bg-[hsl(var(--surface)/0.62)] px-2 py-1">{model.yParam.label}</span>
-        <span className="rounded-full border border-border/40 bg-[hsl(var(--surface)/0.62)] px-2 py-1">Layers: symbol / timeframe</span>
       </div>
     </div>
   )
