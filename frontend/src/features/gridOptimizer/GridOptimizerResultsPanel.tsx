@@ -88,6 +88,7 @@ export default function GridOptimizerResultsPanel({
   const [expandedSymbols, setExpandedSymbols] = useState<Set<string>>(new Set())
   const [expandedTimeframes, setExpandedTimeframes] = useState<Set<string>>(new Set())
   const [resultsView, setResultsView] = useState<OptimizerResultsView>('table')
+  const [adaptiveSummaryCollapsed, setAdaptiveSummaryCollapsed] = useState(false)
   const canShowRobustnessMap = results.length > 0 && paramColumns.length >= 2
   const canShowRobustnessCube = canBuildRobustnessCube(results, paramColumns)
 
@@ -96,6 +97,7 @@ export default function GridOptimizerResultsPanel({
     setExpandedSymbols(new Set())
     setExpandedTimeframes(new Set())
     setResultsView('table')
+    setAdaptiveSummaryCollapsed(false)
   }, [activeRunId, activeRunRequest?.sort_by])
 
   useEffect(() => {
@@ -106,6 +108,12 @@ export default function GridOptimizerResultsPanel({
       setResultsView('table')
     }
   }, [canShowRobustnessCube, canShowRobustnessMap, resultsView])
+
+  useEffect(() => {
+    if (resultsView === 'cube') {
+      setAdaptiveSummaryCollapsed(true)
+    }
+  }, [resultsView])
 
   useEffect(() => {
     if (!tableSort.key.startsWith('param:')) return
@@ -259,6 +267,8 @@ export default function GridOptimizerResultsPanel({
         adaptiveDiagnostics={adaptiveDiagnostics}
         effectiveEvaluatedConfigs={effectiveEvaluatedConfigs}
         totalConfigs={totalConfigs}
+        collapsed={adaptiveSummaryCollapsed}
+        onToggleCollapsed={() => setAdaptiveSummaryCollapsed((current) => !current)}
       />
 
       {results.length > 0 ? (
