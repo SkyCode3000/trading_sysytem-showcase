@@ -8,6 +8,7 @@ import {
   buildRobustnessCubeModel,
   buildRobustnessCubeParamOptions,
   getRobustnessCubeMetricLabel,
+  type RobustnessCubeCluster,
   type RobustnessCubeMetricId,
   type RobustnessCubeModel,
   type RobustnessCubePoint,
@@ -37,6 +38,8 @@ const axisPosition = (index: number, count: number, span: number) => {
   if (count <= 1) return 0
   return (index / (count - 1) - 0.5) * span
 }
+
+const formatSignedPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
 
 function MetricCard({
   label,
@@ -83,6 +86,38 @@ function CubeActionButton({
       {children}
     </Button>
   )
+}
+
+const createLabelSprite = (text: string, color: string) => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 96
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = 'rgba(10, 17, 29, 0.78)'
+  context.strokeStyle = color
+  context.lineWidth = 3
+  context.beginPath()
+  context.roundRect(8, 12, 368, 68, 18)
+  context.fill()
+  context.stroke()
+  context.font = '600 25px Inter, system-ui, sans-serif'
+  context.fillStyle = '#e5edf7'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(text, 192, 47)
+
+  const texture = new THREE.CanvasTexture(canvas)
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    opacity: 0.92,
+    depthTest: false,
+  })
+  const sprite = new THREE.Sprite(material)
+  sprite.scale.set(1.65, 0.42, 1)
+  return sprite
 }
 
 function CubeScene({
@@ -157,6 +192,56 @@ function CubeScene({
     gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3))
     group.add(new THREE.LineSegments(gridGeometry, gridMaterial))
 
+    const clusterColor = (cluster: RobustnessCubeCluster, index: number) => {
+      if (index === 0) return '#34d399'
+      return cluster.averageReturn >= 0 ? '#60a5fa' : '#f6c35b'
+    }
+    const xStep = model.xValues.length > 1 ? widthSpan / (model.xValues.length - 1) : widthSpan
+    const zStep = model.yValues.length > 1 ? depthSpan / (model.yValues.length - 1) : depthSpan
+    model.clusters.slice(0, 2).forEach((cluster, index) => {
+      const xMin = axisPosition(cluster.xMinIndex, model.xValues.length, widthSpan) - xStep * 0.42
+      const xMax = axisPosition(cluster.xMaxIndex, model.xValues.length, widthSpan) + xStep * 0.42
+      const zMin = axisPosition(cluster.yMinIndex, model.yValues.length, depthSpan) - zStep * 0.42
+      const zMax = axisPosition(cluster.yMaxIndex, model.yValues.length, depthSpan) + zStep * 0.42
+      const xSize = Math.max(0.42, xMax - xMin)
+      const zSize = Math.max(0.42, zMax - zMin)
+      const xCenter = (xMin + xMax) / 2
+      const zCenter = (zMin + zMax) / 2
+      const color = clusterColor(cluster, index)
+      const clusterGeometry = new THREE.BoxGeometry(xSize, heightSpan * 0.94, zSize)
+      const fill = new THREE.Mesh(
+        clusterGeometry,
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: index === 0 ? 0.075 : 0.045,
+          depthWrite: false,
+        }),
+      )
+      fill.position.set(xCenter, 0, zCenter)
+      group.add(fill)
+
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(clusterGeometry),
+        new THREE.LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity: index === 0 ? 0.72 : 0.46,
+        }),
+      )
+      edges.position.copy(fill.position)
+      group.add(edges)
+
+      const label = createLabelSprite(
+        `${cluster.label} ${Math.round(cluster.clusterScore)}`,
+        color,
+      )
+      if (label) {
+        label.position.set(xCenter, heightSpan / 2 + 0.34 + index * 0.18, zCenter)
+        group.add(label)
+      }
+    })
+
     const pointMeshes: THREE.Mesh[] = []
     const sphereGeometry = new THREE.SphereGeometry(1, 20, 14)
     const selectedRingGeometry = new THREE.SphereGeometry(1, 24, 16)
@@ -194,6 +279,23 @@ function CubeScene({
         group.add(ring)
       }
     })
+
+    const labelPoint = (point: RobustnessCubePoint | null | undefined, label: string, color: string, offset = 0.42) => {
+      if (!point) return
+      const sprite = createLabelSprite(label, color)
+      if (!sprite) return
+      sprite.position.set(
+        axisPosition(point.xIndex, model.xValues.length, widthSpan),
+        axisPosition(point.zIndex, model.zLayers.length, heightSpan) + offset,
+        axisPosition(point.yIndex, model.yValues.length, depthSpan),
+      )
+      group.add(sprite)
+    }
+    const selectedPoint = selectedKey ? model.pointByKey.get(selectedKey) : model.stablePoint
+    labelPoint(selectedPoint, `Selected ${formatSignedPercent(selectedPoint?.totalReturn ?? 0)}`, '#60a5fa')
+    if (model.bestReturnPoint && model.bestReturnPoint.key !== selectedPoint?.key) {
+      labelPoint(model.bestReturnPoint, `Best spike ${formatSignedPercent(model.bestReturnPoint.totalReturn)}`, '#f6c35b', 0.62)
+    }
 
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
@@ -270,21 +372,31 @@ function CubeScene({
       resizeObserver.disconnect()
       const geometries = new Set<THREE.BufferGeometry>()
       const materials = new Set<THREE.Material>()
+      const textures = new Set<THREE.Texture>()
       scene.traverse((object) => {
+        if (object instanceof THREE.Sprite) {
+          materials.add(object.material)
+          if (object.material.map) textures.add(object.material.map)
+          return
+        }
         if (!(object instanceof THREE.Mesh || object instanceof THREE.LineSegments)) return
         geometries.add(object.geometry)
         const material = object.material
         if (Array.isArray(material)) material.forEach((item) => materials.add(item))
-        else materials.add(material)
+        else {
+          materials.add(material)
+          if ('map' in material && material.map instanceof THREE.Texture) textures.add(material.map)
+        }
       })
       geometries.forEach((geometry) => geometry.dispose())
+      textures.forEach((texture) => texture.dispose())
       materials.forEach((material) => material.dispose())
       renderer.dispose()
     }
   }, [model, onSelectPoint, selectedKey])
 
   return (
-    <div ref={wrapperRef} className="relative h-[min(54vh,520px)] min-h-[340px] overflow-hidden rounded-[16px] border border-border/55 bg-[radial-gradient(circle_at_50%_20%,hsl(var(--primary)/0.13),transparent_44%),hsl(var(--surface)/0.18)]">
+    <div ref={wrapperRef} className="relative h-[min(58vh,560px)] min-h-[380px] overflow-hidden rounded-[16px] border border-border/55 bg-[radial-gradient(circle_at_50%_20%,hsl(var(--primary)/0.13),transparent_44%),hsl(var(--surface)/0.18)]">
       <canvas
         ref={canvasRef}
         aria-label="Parameter robustness cube"
@@ -343,8 +455,6 @@ function ParameterSummary({
     </div>
   )
 }
-
-const formatSignedPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
 
 const pointHealthTone = (point: RobustnessCubePoint) => {
   if (point.totalReturn > 0 && point.profitFactor >= 1 && point.trades >= 5) return 'good'
@@ -535,6 +645,10 @@ export default function GridOptimizerRobustnessCube({
     activePoint
       ? model.volumes.find((volume) => volume.xKey === activePoint.xKey && volume.yKey === activePoint.yKey) ?? null
       : null
+  const activeCluster =
+    activeVolume
+      ? model.clusters.find((cluster) => cluster.volumeKeys.includes(activeVolume.key)) ?? model.stableCluster
+      : model.stableCluster
   const bestReturnDelta =
     model.bestReturnPoint && model.stablePoint
       ? model.bestReturnPoint.totalReturn - model.stablePoint.totalReturn
@@ -604,7 +718,7 @@ export default function GridOptimizerRobustnessCube({
 
         <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Layers" value={String(model.zLayers.length)} />
-          <MetricCard label="Coverage" value={`${Math.round(model.coverageRatio * 100)}%`} />
+          <MetricCard label="Clusters" value={String(model.clusters.length)} />
           <MetricCard
             label="Stable support"
             value={model.stableVolume ? `${model.stableVolume.supportCount}/${model.zLayers.length}` : '--'}
@@ -618,10 +732,10 @@ export default function GridOptimizerRobustnessCube({
         </div>
       </div>
 
-      <div className="grid gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid items-stretch gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <CubeScene model={model} selectedKey={selectedKey} onSelectPoint={setSelectedKey} />
 
-        <aside className="rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5">
+        <aside className="flex h-full min-h-[380px] flex-col rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <TrendingUp size={14} className="text-primary" />
@@ -665,6 +779,22 @@ export default function GridOptimizerRobustnessCube({
                   ? 'This point is the best return, but it is not the strongest parameter volume.'
                   : `Selected point belongs to a ${Math.round(activePoint.supportRatio * 100)}% supported parameter volume.`}
               </div>
+
+              {activeCluster && (
+                <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-2.5 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-foreground">{activeCluster.label}</span>
+                    <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary">
+                      {Math.round(activeCluster.clusterScore)}
+                    </span>
+                  </div>
+                  <div className="mt-1 grid grid-cols-3 gap-1 text-[10px] text-muted-foreground">
+                    <span>{activeCluster.zoneCount} zones</span>
+                    <span>{Math.round(activeCluster.densityRatio * 100)}% dense</span>
+                    <span>{formatSignedPercent(activeCluster.averageReturn)}</span>
+                  </div>
+                </div>
+              )}
 
               <VolumeRankList
                 volumes={rankedVolumes}

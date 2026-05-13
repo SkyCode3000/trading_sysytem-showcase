@@ -47,6 +47,8 @@ export interface RobustnessCubeVolume {
   key: string
   xKey: string
   yKey: string
+  xIndex: number
+  yIndex: number
   xLabel: string
   yLabel: string
   points: RobustnessCubePoint[]
@@ -63,6 +65,25 @@ export interface RobustnessCubeVolume {
   weakestPoint: RobustnessCubePoint
 }
 
+export interface RobustnessCubeCluster {
+  key: string
+  label: string
+  volumeKeys: string[]
+  volumes: RobustnessCubeVolume[]
+  xMinIndex: number
+  xMaxIndex: number
+  yMinIndex: number
+  yMaxIndex: number
+  zoneCount: number
+  densityRatio: number
+  averageReturn: number
+  averageSupportRatio: number
+  averageVolumeScore: number
+  clusterScore: number
+  bestVolume: RobustnessCubeVolume
+  weakestVolume: RobustnessCubeVolume
+}
+
 export interface RobustnessCubeModel {
   xParam: RobustnessParamOption
   yParam: RobustnessParamOption
@@ -72,7 +93,9 @@ export interface RobustnessCubeModel {
   points: RobustnessCubePoint[]
   pointByKey: Map<string, RobustnessCubePoint>
   volumes: RobustnessCubeVolume[]
+  clusters: RobustnessCubeCluster[]
   stableVolume: RobustnessCubeVolume | null
+  stableCluster: RobustnessCubeCluster | null
   stablePoint: RobustnessCubePoint | null
   bestReturnPoint: RobustnessCubePoint | null
   overfitRisk: boolean
@@ -382,10 +405,14 @@ export const buildRobustnessCubeModel = ({
     const first = volumePoints[0]
     const bestPoint = [...volumePoints].sort((lhs, rhs) => rhs.cubeScore - lhs.cubeScore)[0]
     const weakestPoint = [...volumePoints].sort((lhs, rhs) => lhs.cubeScore - rhs.cubeScore)[0]
+    const xIndex = xIndexByKey.get(xKey) ?? first?.xIndex ?? 0
+    const yIndex = yIndexByKey.get(yKey) ?? first?.yIndex ?? 0
     return {
       key,
       xKey,
       yKey,
+      xIndex,
+      yIndex,
       xLabel: first?.xLabel ?? xKey,
       yLabel: first?.yLabel ?? yKey,
       points: volumePoints,
@@ -404,6 +431,89 @@ export const buildRobustnessCubeModel = ({
   })
 
   const stableVolume = [...volumes].sort((lhs, rhs) => rhs.volumeScore - lhs.volumeScore)[0] ?? null
+  const bestVolumeScore = Math.max(0, ...volumes.map((volume) => volume.volumeScore))
+  const clusterThreshold = Math.max(28, bestVolumeScore * 0.72)
+  const clusterCandidateVolumes = volumes.filter((volume) => (
+    volume.supportCount > 0 &&
+    (volume.volumeScore >= clusterThreshold || volume.supportRatio >= 0.25)
+  ))
+  if (clusterCandidateVolumes.length === 0 && stableVolume) {
+    clusterCandidateVolumes.push(stableVolume)
+  }
+  const clusterCandidateByKey = new Map(clusterCandidateVolumes.map((volume) => [volume.key, volume]))
+  const visitedClusterVolumeKeys = new Set<string>()
+  const clusterGroups: RobustnessCubeVolume[][] = []
+
+  for (const startVolume of clusterCandidateVolumes) {
+    if (visitedClusterVolumeKeys.has(startVolume.key)) continue
+    const queue = [startVolume]
+    const group: RobustnessCubeVolume[] = []
+    visitedClusterVolumeKeys.add(startVolume.key)
+
+    while (queue.length > 0) {
+      const current = queue.shift()
+      if (!current) continue
+      group.push(current)
+
+      for (const candidate of clusterCandidateByKey.values()) {
+        if (visitedClusterVolumeKeys.has(candidate.key)) continue
+        const distance =
+          Math.abs(candidate.xIndex - current.xIndex) +
+          Math.abs(candidate.yIndex - current.yIndex)
+        if (distance !== 1) continue
+        visitedClusterVolumeKeys.add(candidate.key)
+        queue.push(candidate)
+      }
+    }
+
+    clusterGroups.push(group)
+  }
+
+  const clusters = clusterGroups
+    .map((clusterVolumes) => {
+      const xIndexes = clusterVolumes.map((volume) => volume.xIndex)
+      const yIndexes = clusterVolumes.map((volume) => volume.yIndex)
+      const xMinIndex = Math.min(...xIndexes)
+      const xMaxIndex = Math.max(...xIndexes)
+      const yMinIndex = Math.min(...yIndexes)
+      const yMaxIndex = Math.max(...yIndexes)
+      const boundingArea = Math.max(1, (xMaxIndex - xMinIndex + 1) * (yMaxIndex - yMinIndex + 1))
+      const densityRatio = clusterVolumes.length / boundingArea
+      const averageReturn = average(clusterVolumes.map((volume) => volume.averageReturn))
+      const averageSupportRatio = average(clusterVolumes.map((volume) => volume.supportRatio))
+      const averageVolumeScore = average(clusterVolumes.map((volume) => volume.volumeScore))
+      const clusterScore = clamp(
+        averageVolumeScore * 0.62 +
+          averageSupportRatio * 100 * 0.25 +
+          densityRatio * 100 * 0.13,
+      )
+      const bestVolume = [...clusterVolumes].sort((lhs, rhs) => rhs.volumeScore - lhs.volumeScore)[0]
+      const weakestVolume = [...clusterVolumes].sort((lhs, rhs) => lhs.volumeScore - rhs.volumeScore)[0]
+      return {
+        key: clusterVolumes.map((volume) => volume.key).sort().join('|'),
+        label: 'Cluster',
+        volumeKeys: clusterVolumes.map((volume) => volume.key),
+        volumes: clusterVolumes,
+        xMinIndex,
+        xMaxIndex,
+        yMinIndex,
+        yMaxIndex,
+        zoneCount: clusterVolumes.length,
+        densityRatio,
+        averageReturn,
+        averageSupportRatio,
+        averageVolumeScore,
+        clusterScore,
+        bestVolume,
+        weakestVolume,
+      }
+    })
+    .sort((lhs, rhs) => rhs.clusterScore - lhs.clusterScore)
+    .map((cluster, index) => ({
+      ...cluster,
+      label: index === 0 ? 'Stable cluster' : `Cluster ${index + 1}`,
+    }))
+  const stableCluster = clusters[0] ?? null
   const stablePoint = stableVolume?.bestPoint ?? null
   const bestReturnPoint = [...points].sort((lhs, rhs) => rhs.totalReturn - lhs.totalReturn)[0] ?? null
   const bestReturnVolumeKey = bestReturnPoint ? JSON.stringify([bestReturnPoint.xKey, bestReturnPoint.yKey]) : null
@@ -429,7 +539,9 @@ export const buildRobustnessCubeModel = ({
     points,
     pointByKey,
     volumes,
+    clusters,
     stableVolume,
+    stableCluster,
     stablePoint,
     bestReturnPoint,
     overfitRisk,
