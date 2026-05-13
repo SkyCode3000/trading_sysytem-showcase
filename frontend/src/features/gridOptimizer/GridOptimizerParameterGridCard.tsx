@@ -195,7 +195,7 @@ export default function GridOptimizerParameterGridCard({
           {isBoolean ? (
             <BooleanChoiceGroup
               selectedValues={override.options ?? []}
-              onToggle={(option) => toggleSelectOption(input.id, option, true)}
+              onToggle={(option) => toggleSelectOption(input.id, option, !isEnabled)}
               trueLabel={optionLabel(true)}
               falseLabel={optionLabel(false)}
             />
