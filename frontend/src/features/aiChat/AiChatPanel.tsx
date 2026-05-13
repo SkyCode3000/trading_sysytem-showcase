@@ -164,7 +164,6 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     timeframe: aiTimeframe,
     updateConversationTitle,
     wsRequestIdRef,
-    demoCockpitEnabled,
   })
 
   const setDemoCockpitMode = useCallback((enabled: boolean, commandText?: string) => {
@@ -251,6 +250,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             containerRef={messagesContainerRef}
             endRef={messagesEndRef}
             onPromptSelect={submitMessage}
+            demoCockpitEnabled={demoCockpitEnabled}
           />
 
           <ChatComposer
