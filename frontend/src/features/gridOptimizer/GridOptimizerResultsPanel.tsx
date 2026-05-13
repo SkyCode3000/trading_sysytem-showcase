@@ -24,6 +24,8 @@ import {
   type OptimizerResultsSortKey,
 } from './resultsTree'
 
+type OptimizerResultsView = 'table' | 'robustness'
+
 interface GridOptimizerResultsPanelProps {
   resultsPortal?: HTMLElement | null
   results: GridResult[]
@@ -83,12 +85,21 @@ export default function GridOptimizerResultsPanel({
   const [tableSort, setTableSort] = useState(() => getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
   const [expandedSymbols, setExpandedSymbols] = useState<Set<string>>(new Set())
   const [expandedTimeframes, setExpandedTimeframes] = useState<Set<string>>(new Set())
+  const [resultsView, setResultsView] = useState<OptimizerResultsView>('table')
+  const canShowRobustnessMap = results.length > 0 && paramColumns.length >= 2
 
   useEffect(() => {
     setTableSort(getDefaultOptimizerResultsSort(activeRunRequest?.sort_by))
     setExpandedSymbols(new Set())
     setExpandedTimeframes(new Set())
+    setResultsView('table')
   }, [activeRunId, activeRunRequest?.sort_by])
+
+  useEffect(() => {
+    if (!canShowRobustnessMap && resultsView === 'robustness') {
+      setResultsView('table')
+    }
+  }, [canShowRobustnessMap, resultsView])
 
   useEffect(() => {
     if (!tableSort.key.startsWith('param:')) return
@@ -181,17 +192,47 @@ export default function GridOptimizerResultsPanel({
       <PanelHeader
         className={
           resultsPortal
-            ? 'border-b border-border/55 bg-transparent px-4 pb-3 pt-4'
-            : 'px-4 py-3'
+            ? 'flex-wrap border-b border-border/55 bg-transparent px-4 pb-3 pt-4'
+            : 'flex-wrap px-4 py-3'
         }
       >
         <PanelTitle>{resultScopeLabel}</PanelTitle>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          {paramColumns.length > 0 && <span>{formatOptimizerResultCount(paramColumns.length)} scanned params</span>}
-          {searchExhaustive === false && adaptiveDiagnostics ? (
-            <span>{adaptiveDiagnostics.coverage_pct.toFixed(2)}% coverage</span>
-          ) : null}
-          {executionTime > 0 && <span>{formatOptimizerResultCount(executionTime)} ms</span>}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            {paramColumns.length > 0 && <span>{formatOptimizerResultCount(paramColumns.length)} scanned params</span>}
+            {searchExhaustive === false && adaptiveDiagnostics ? (
+              <span>{adaptiveDiagnostics.coverage_pct.toFixed(2)}% coverage</span>
+            ) : null}
+            {executionTime > 0 && <span>{formatOptimizerResultCount(executionTime)} ms</span>}
+          </div>
+          {results.length > 0 && (
+            <div className="flex rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setResultsView('table')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  resultsView === 'table'
+                    ? 'bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Table
+              </button>
+              {canShowRobustnessMap && (
+                <button
+                  type="button"
+                  onClick={() => setResultsView('robustness')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                    resultsView === 'robustness'
+                      ? 'bg-[hsl(var(--surface-soft)/0.72)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Robustness
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </PanelHeader>
 
@@ -202,13 +243,16 @@ export default function GridOptimizerResultsPanel({
       />
 
       {results.length > 0 ? (
-        <>
-          <GridOptimizerRobustnessMap
-            results={results}
-            paramColumns={paramColumns}
-            onOpenResultInStudio={onOpenResultInStudio}
-            onCreateBotFromResult={onCreateBotFromResult}
-          />
+        resultsView === 'robustness' && canShowRobustnessMap ? (
+          <div className="min-h-0 flex-1 overflow-auto py-3">
+            <GridOptimizerRobustnessMap
+              results={results}
+              paramColumns={paramColumns}
+              onOpenResultInStudio={onOpenResultInStudio}
+              onCreateBotFromResult={onCreateBotFromResult}
+            />
+          </div>
+        ) : (
           <GridOptimizerResultsTable
             activeRunId={activeRunId}
             groupedResults={groupedResults}
@@ -223,7 +267,7 @@ export default function GridOptimizerResultsPanel({
             onOpenResultInStudio={onOpenResultInStudio}
             onCreateBotFromResult={onCreateBotFromResult}
           />
-        </>
+        )
       ) : hasActiveRunState && activeRunSummary ? (
         <GridOptimizerActiveRunState
           run={activeRunSummary}
