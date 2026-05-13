@@ -33,11 +33,99 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-export function renderInlineAiMarkdown(text: string): string {
-  return escapeHtml(hideInternalAiToolNames(text))
+const splitMarkdownTableRow = (line: string) => {
+  const trimmed = line.trim()
+  const withoutLeading = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed
+  const withoutTrailing = withoutLeading.endsWith('|') ? withoutLeading.slice(0, -1) : withoutLeading
+  return withoutTrailing.split('|').map((cell) => cell.trim())
+}
+
+const isMarkdownTableSeparator = (line: string) => {
+  const cells = splitMarkdownTableRow(line)
+  return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))
+}
+
+const renderInlineTokens = (html: string): string =>
+  html
     .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(
+      /(https?:\/\/[^\s<"]+)/g,
+      '<a href="$1" target="_blank" rel="noopener" class="text-primary/80 underline underline-offset-2 hover:text-primary break-all">$1</a>',
+    )
+
+const renderMarkdownTable = (headers: string[], rows: string[][]) => {
+  const headerHtml = headers
+    .map((header) => `<th>${renderInlineTokens(header)}</th>`)
+    .join('')
+  const rowsHtml = rows
+    .map((row) =>
+      `<tr>${row.map((cell) => `<td>${renderInlineTokens(cell)}</td>`).join('')}</tr>`,
+    )
+    .join('')
+  return `<div class="ai-table-wrap"><table class="ai-markdown-table"><thead><tr>${headerHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+}
+
+const extractMarkdownTables = (html: string) => {
+  const placeholders: string[] = []
+  const lines = html.split('\n')
+  const out: string[] = []
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const current = lines[index]
+    const next = lines[index + 1]
+    if (current?.includes('|') && next && isMarkdownTableSeparator(next)) {
+      const headers = splitMarkdownTableRow(current)
+      const rows: string[][] = []
+      index += 2
+      while (index < lines.length && lines[index].includes('|')) {
+        const row = splitMarkdownTableRow(lines[index])
+        if (row.length !== headers.length) break
+        rows.push(row)
+        index += 1
+      }
+      index -= 1
+      if (headers.length >= 2 && rows.length > 0) {
+        const placeholder = `@@AI_TABLE_${placeholders.length}@@`
+        placeholders.push(renderMarkdownTable(headers, rows))
+        out.push(placeholder)
+        continue
+      }
+      out.push(current)
+      out.push(next)
+      continue
+    }
+    out.push(current)
+  }
+
+  return { html: out.join('\n'), placeholders }
+}
+
+export function stripMarkdownTables(text: string): string {
+  const lines = text.split(/\r?\n/)
+  const out: string[] = []
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const current = lines[index]
+    const next = lines[index + 1]
+    if (current?.includes('|') && next && isMarkdownTableSeparator(next)) {
+      index += 2
+      while (index < lines.length && lines[index].includes('|')) {
+        index += 1
+      }
+      index -= 1
+      continue
+    }
+    out.push(current)
+  }
+
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+export function renderInlineAiMarkdown(text: string): string {
+  const { html, placeholders } = extractMarkdownTables(escapeHtml(hideInternalAiToolNames(text)))
+  const rendered = renderInlineTokens(html)
     .replace(/^### (.+)$/gm, '<h3 class="ai-h3">$1</h3>')
     .replace(/^## (.+)$/gm, '<h2 class="ai-h2">$1</h2>')
     .replace(/^# (.+)$/gm, '<h1 class="ai-h1">$1</h1>')
@@ -49,10 +137,10 @@ export function renderInlineAiMarkdown(text: string): string {
     .replace(/(<uli>[\s\S]*?<\/uli>(\s*<uli>[\s\S]*?<\/uli>)*)/g, (match) =>
       '<ul class="ai-ul">' + match.replace(/<uli>([\s\S]*?)<\/uli>/g, '<li class="ai-li">$1</li>') + '</ul>',
     )
-    .replace(
-      /(https?:\/\/[^\s<"]+)/g,
-      '<a href="$1" target="_blank" rel="noopener" class="text-primary/80 underline underline-offset-2 hover:text-primary break-all">$1</a>',
-    )
     .replace(/\n{2,}/g, '</p><p class="ai-p">')
     .replace(/\n/g, '<br/>')
+  return placeholders.reduce(
+    (acc, table, index) => acc.replace(`@@AI_TABLE_${index}@@`, table),
+    rendered,
+  )
 }

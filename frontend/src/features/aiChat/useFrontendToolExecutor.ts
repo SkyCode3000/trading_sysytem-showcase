@@ -161,6 +161,25 @@ export function useFrontendToolExecutor({
         return buildTradesToolResult(trades)
       }
 
+      case 'switch_chart': {
+        const requestedSymbol = typeof args.symbol === 'string' ? args.symbol.trim().toUpperCase() : ''
+        const requestedTimeframe = typeof args.timeframe === 'string' ? args.timeframe.trim() : ''
+        if (!requestedSymbol) {
+          return JSON.stringify({ status: 'error', error: 'missing_symbol' })
+        }
+        const state = useAppStore.getState()
+        state.setSymbol(requestedSymbol)
+        if (requestedTimeframe) {
+          state.setTimeframe(requestedTimeframe)
+        }
+        const nextState = useAppStore.getState()
+        return JSON.stringify({
+          status: 'ok',
+          symbol: nextState.symbol,
+          timeframe: nextState.timeframe,
+        })
+      }
+
       case 'create_plan': {
         const title = (args.title as string) || 'Plan'
         const rawSteps = (args.steps as { title: string; status?: string }[]) || []

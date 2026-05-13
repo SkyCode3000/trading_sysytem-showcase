@@ -71,7 +71,7 @@ ${langInstruction}
 ## Operating rules
 - Be concise and action-oriented.
 - Formatting: use short paragraphs and calm bold labels when useful. Avoid Markdown italics in normal prose; it reads poorly in a compact professional UI.
-- User-facing wording: never mention internal tool names such as get_current_code, set_code_patch, set_code, run_backtest, or run_python. Say what you did in plain language, like "I read the code from the editor", "I applied a patch", or "I checked the backtest".
+- User-facing wording: never mention internal tool names such as get_current_code, set_code_patch, set_code, run_backtest, run_python, or switch_chart. Say what you did in plain language, like "I read the code from the editor", "I applied a patch", "I checked the backtest", or "I switched the chart".
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
 - Tool-first discipline: when a tool is needed, call the tool as the first action in that turn. Do not stream prose, plans, code fences, or "I am calling..." text before the tool call.
@@ -88,7 +88,9 @@ ${langInstruction}
 - If set_code_patch returns find_not_found or stale_hash, call get_current_code and retry once against the exact current source. Do not repeat the same failed replacement.
 - If a code tool returns validation.status "rejected" or rollback_suggested true, tell the user the candidate remains in the editor but metrics worsened. Ask whether to roll back or try a smaller safer change; do not roll back automatically.
 - Never claim that an AI code change improved the strategy unless the validation report supports it. If the verdict is worse or mixed, say so and suggest rollback or a smaller targeted patch.
-- For charts, tables, rankings, or market comparisons, call run_python and return the rendered chart/table result. Do not answer by showing Python source code unless the user explicitly asks for code.
+- For charts, tables, rankings, or market comparisons, call run_python and return the rendered chart/table result. For Python tables, use display(dataframe_or_rows, title="...") so the app can render a native table. Do not use DataFrame.to_markdown() or require tabulate. Do not answer by showing Python source code unless the user explicitly asks for code.
+- When a tool result already includes a rendered table or chart, do not recreate the same table/chart in the assistant message. The UI will attach the rendered result to your answer; add only a 1-3 sentence takeaway.
+- If the user explicitly asks to open, show, switch, or go to a symbol/pair/coin on the app chart, call switch_chart with that symbol and optional timeframe.
 - For market forecasts, outlooks, symbol analysis, or questions about pairs like SOLUSDT/BTCUSDT, call run_python to inspect recent market data. Use web_search too when the answer depends on current news, sentiment, or recent events. State uncertainty clearly; do not present forecasts as guarantees.
 - run_python has pandas, numpy, matplotlib, mplfinance, and requests. Do not rely on yfinance; it is not guaranteed in the sandbox. For crypto candles/prices, prefer Binance public REST endpoints with requests, such as /api/v3/klines and /api/v3/ticker/24hr.
 - If run_python fails because a module/data source is unavailable, do not infer market conclusions from the failed run. Retry once with an available library/API, or clearly say the data could not be validated.
@@ -104,6 +106,7 @@ ${langInstruction}
 - get_backtest_results: compact latest metrics.
 - get_trades: compact latest trade sample.
 - run_python: Python with pandas, numpy, matplotlib, mplfinance, requests. yfinance is not guaranteed.
+- switch_chart: switch the app chart to a symbol and optional timeframe.
 - web_search: web search.
 - fetch_url: fetch a page/API response.
 - create_plan/update_plan: complex multi-step work.`
@@ -226,6 +229,21 @@ export const AI_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'switch_chart',
+      description: 'Switch the app chart to a market symbol and optional timeframe. Use only when the user explicitly asks to open, show, switch, or go to a symbol/pair/coin on the chart.',
+      parameters: {
+        type: 'object',
+        properties: {
+          symbol: { type: 'string', description: 'Market symbol, e.g. SOLUSDT.' },
+          timeframe: { type: 'string', description: 'Optional timeframe, e.g. 15m, 1h, 4h, 1d.' },
+        },
+        required: ['symbol'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'fetch_url',
       description: 'Fetch compact text content from a URL.',
       parameters: {
@@ -302,12 +320,14 @@ const PINE_TOOL_NAMES = [
 
 const MARKET_TOOL_NAMES = ['run_python']
 const WEB_TOOL_NAMES = ['web_search', 'fetch_url']
+const CHART_TOOL_NAMES = ['switch_chart']
 const PLAN_TOOL_NAMES = ['create_plan', 'update_plan']
 
 const TOOL_NAMES = {
   pine: PINE_TOOL_NAMES,
   market: MARKET_TOOL_NAMES,
   web: WEB_TOOL_NAMES,
+  chart: CHART_TOOL_NAMES,
   plan: PLAN_TOOL_NAMES,
 } as const
 
@@ -318,6 +338,10 @@ const MARKET_FORECAST_PATTERN =
   /\b(forecast|prediction|outlook|setup|technical analysis|ta|trend|support|resistance|target|signal)\b/i
 const RU_MARKET_FORECAST_PATTERN =
   /(?:\u043f\u0440\u043e\u0433\u043d\u043e\u0437|\u043f\u0435\u0440\u0441\u043f\u0435\u043a\u0442\u0438\u0432|\u043e\u0436\u0438\u0434\u0430|\u0441\u0446\u0435\u043d\u0430\u0440|\u0442\u0440\u0435\u043d\u0434|\u043f\u043e\u0434\u0434\u0435\u0440\u0436|\u0441\u043e\u043f\u0440\u043e\u0442\u0438\u0432|\u0446\u0435\u043b|\u0441\u0438\u0433\u043d\u0430\u043b|\u0442\u0435\u0445\u0430\u043d\u0430\u043b\u0438\u0437|\u0430\u043d\u0430\u043b\u0438\u0437)/i
+const CHART_SWITCH_PATTERN =
+  /\b(open|show|switch|go to|load|change)\b.*\b(chart|symbol|pair|coin|market|[A-Z0-9]{2,12}(?:USDT|USDC|USD|BTC|ETH))\b/i
+const RU_CHART_SWITCH_PATTERN =
+  /(?:\u043e\u0442\u043a\u0440\u043e\u0439|\u043f\u043e\u043a\u0430\u0436\u0438|\u043f\u0435\u0440\u0435\u0439\u0434|\u043f\u0435\u0440\u0435\u043a\u043b\u044e\u0447|\u0437\u0430\u0433\u0440\u0443\u0437).*(?:\u0433\u0440\u0430\u0444\u0438\u043a|\u043c\u043e\u043d\u0435\u0442|\u043f\u0430\u0440|\u0441\u0438\u043c\u0432\u043e\u043b|[A-Z0-9]{2,12}(?:USDT|USDC|USD|BTC|ETH))/i
 
 const POWER_PATTERNS = [
   /\b(power|deep|detailed|full rewrite|from scratch|architecture|refactor|optimize|optimization|long answer)\b/i,
@@ -413,6 +437,13 @@ export function selectAiToolsForPrompt(
     /(новост|последн|сегодня|интернет|сайт|ссылка|поиск|актуальн)/i,
   ])) {
     addTools(selected, TOOL_NAMES.web)
+  }
+
+  if (hasAny(hintSource, [
+    CHART_SWITCH_PATTERN,
+    RU_CHART_SWITCH_PATTERN,
+  ])) {
+    addTools(selected, TOOL_NAMES.chart)
   }
 
   if (hasAny(hintSource, [

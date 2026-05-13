@@ -32,6 +32,10 @@ const INTERNAL_TOOL_DISPLAY_NAMES: Record<string, ToolDisplayName> = {
     en: 'run data analysis',
     ru: '\u043f\u0440\u043e\u0430\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0434\u0430\u043d\u043d\u044b\u0435',
   },
+  switch_chart: {
+    en: 'switch the chart',
+    ru: '\u043f\u0435\u0440\u0435\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0433\u0440\u0430\u0444\u0438\u043a',
+  },
   web_search: {
     en: 'search the web',
     ru: '\u043d\u0430\u0439\u0442\u0438 \u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435',
@@ -51,7 +55,7 @@ const INTERNAL_TOOL_DISPLAY_NAMES: Record<string, ToolDisplayName> = {
 }
 
 const INTERNAL_TOOL_NAME_PATTERN =
-  /`?\b(get_current_code|set_code_patch|set_code|run_backtest|get_backtest_results|get_trades|run_python|web_search|fetch_url|create_plan|update_plan)\b(?:\(\))?`?/g
+  /`?\b(get_current_code|set_code_patch|set_code|run_backtest|get_backtest_results|get_trades|run_python|switch_chart|web_search|fetch_url|create_plan|update_plan)\b(?:\(\))?`?/g
 
 const detectToolNameLanguage = (text: string): keyof ToolDisplayName =>
   /[\u0400-\u04FF]/.test(text) ? 'ru' : 'en'

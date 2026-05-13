@@ -18,6 +18,16 @@ fn compact_tool_text(text: &str, max_chars: usize) -> String {
 }
 
 fn python_error_guidance(stderr: &str) -> Option<&'static str> {
+    if stderr.contains("Missing optional dependency 'tabulate'")
+        || stderr.contains("Missing optional dependency \"tabulate\"")
+        || stderr.contains("No module named 'tabulate'")
+        || stderr.contains("No module named \"tabulate\"")
+    {
+        return Some(
+            "Tool guidance: tabulate is not installed in this sandbox. Do not use pandas DataFrame.to_markdown(). Retry with display(dataframe_or_rows, title=\"...\") so the app can render a native table, or use DataFrame.to_string() for plain text.",
+        );
+    }
+
     if stderr.contains("ModuleNotFoundError") {
         if stderr.contains("No module named 'yfinance'")
             || stderr.contains("No module named \"yfinance\"")
@@ -150,5 +160,15 @@ mod tests {
 
         assert!(guidance.contains("requested Python module is not installed"));
         assert!(guidance.contains("Retry with available libraries"));
+    }
+
+    #[test]
+    fn adds_tabulate_retry_guidance_for_markdown_tables() {
+        let stderr = "ImportError: Missing optional dependency 'tabulate'. Use pip or conda to install tabulate.";
+        let guidance = python_error_guidance(stderr).unwrap();
+
+        assert!(guidance.contains("tabulate is not installed"));
+        assert!(guidance.contains("Do not use pandas DataFrame.to_markdown"));
+        assert!(guidance.contains("display(dataframe_or_rows"));
     }
 }

@@ -1,6 +1,9 @@
+import type { SandboxTableData } from '../../lib/apiTypes'
+
 export type ToolResultDisplay =
   | { kind: 'code'; code: string; lang: string }
   | { kind: 'status'; text: string }
+  | { kind: 'table'; table: SandboxTableData }
   | { kind: 'text'; text: string }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -30,7 +33,13 @@ const looksLikePine = (toolName: string | undefined, content: string) => {
 }
 
 const friendlyToolStatus = (toolName: string | undefined, value: unknown) => {
-  if (!isRecord(value) || value.status !== 'error') return undefined
+  if (!isRecord(value)) return undefined
+  if (toolName === 'switch_chart' && value.status === 'ok') {
+    const symbol = typeof value.symbol === 'string' ? value.symbol : 'selected symbol'
+    const timeframe = typeof value.timeframe === 'string' ? value.timeframe : null
+    return `Chart switched to ${timeframe ? `${symbol} / ${timeframe}` : symbol}.`
+  }
+  if (value.status !== 'error') return undefined
   const error = typeof value.error === 'string' ? value.error : 'tool_failed'
   if (toolName === 'set_code_patch' && error === 'find_not_found') {
     return 'Patch target was not found in the current code. Refreshing the source and retrying with an exact replacement.'
@@ -46,6 +55,49 @@ const friendlyToolStatus = (toolName: string | undefined, value: unknown) => {
   }
   return `Tool could not complete: ${error.replace(/_/g, ' ')}.`
 }
+
+const splitMarkdownRow = (line: string) => {
+  const trimmed = line.trim()
+  const withoutLeading = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed
+  const withoutTrailing = withoutLeading.endsWith('|') ? withoutLeading.slice(0, -1) : withoutLeading
+  return withoutTrailing.split('|').map((cell) => cell.trim())
+}
+
+const isMarkdownSeparator = (line: string) => {
+  const cells = splitMarkdownRow(line)
+  return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))
+}
+
+const parseMarkdownTable = (content: string): SandboxTableData | undefined => {
+  const lines = content.trim().split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (lines.length < 3 || !lines[0].includes('|') || !isMarkdownSeparator(lines[1])) return undefined
+  const headers = splitMarkdownRow(lines[0])
+  const rows = lines
+    .slice(2)
+    .filter((line) => line.includes('|'))
+    .map(splitMarkdownRow)
+    .filter((row) => row.length === headers.length)
+  return rows.length > 0 ? { headers, rows } : undefined
+}
+
+const TABLE_HINT_HEADER_PATTERN =
+  /\b(symbol|pair|price|change|volume|score|rank|timeframe|return|profit|drawdown|win|trades|quote)\b/i
+
+const parseWhitespaceTable = (content: string): SandboxTableData | undefined => {
+  const lines = content.trim().split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (lines.length < 3) return undefined
+  if (/traceback|stderr:|module not found|error:/i.test(lines.slice(0, 3).join('\n'))) return undefined
+
+  const headers = lines[0].split(/\s+/)
+  if (headers.length < 2 || !TABLE_HINT_HEADER_PATTERN.test(headers.join(' '))) return undefined
+
+  const rows = lines.slice(1).map((line) => line.split(/\s+/)).filter((row) => row.length === headers.length)
+  if (rows.length < 2) return undefined
+  return { headers, rows }
+}
+
+const parseTextTable = (content: string): SandboxTableData | undefined =>
+  parseMarkdownTable(content) ?? parseWhitespaceTable(content)
 
 export const classifyToolResult = (
   toolName: string | undefined,
@@ -67,6 +119,9 @@ export const classifyToolResult = (
   if (looksLikeJson(trimmed)) {
     return { kind: 'code', code: trimmed, lang: 'json' }
   }
+
+  const table = parseTextTable(trimmed)
+  if (table) return { kind: 'table', table }
 
   return { kind: 'text', text: content }
 }

@@ -2,10 +2,9 @@ import { Bot } from 'lucide-react'
 import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SandboxTableData } from '../../lib/apiTypes'
-import { parseAiMarkdown, renderInlineAiMarkdown } from './aiMarkdown'
-import { formatAiToolDisplayName } from './aiToolNames'
+import { useAppStore } from '../../store/appStore'
+import { parseAiMarkdown, stripMarkdownTables } from './aiMarkdown'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
-import { classifyToolResult } from './toolResultFormatting'
 import type { LocalMessage, Plan, PlanStep } from './types'
 
 function SandboxImages({ images }: { images: string[] }) {
@@ -49,37 +48,76 @@ function SandboxImages({ images }: { images: string[] }) {
 }
 
 function SandboxTables({ tables }: { tables: SandboxTableData[] }) {
+  const symbolPattern = /^[A-Z0-9]{2,20}(?:USDT|USDC|USD|BTC|ETH)$/i
+  const isNumberish = (value: unknown) =>
+    typeof value === 'number' ||
+    (typeof value === 'string' && /^[-+]?\d[\d,.]*(?:e[-+]?\d+)?%?$/i.test(value.trim()))
+  const openSymbol = (symbol: string) => {
+    useAppStore.getState().setSymbol(symbol.trim().toUpperCase())
+  }
+
   return (
     <div className="mt-2 space-y-3">
       {tables.map((table, tableIndex) => (
-        <div key={tableIndex} className="overflow-auto rounded-lg border border-border/40">
+        <div key={tableIndex} className="overflow-hidden rounded-lg border border-border/50 bg-[hsl(var(--surface-strong)/0.34)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
           {table.title && (
-            <div className="border-b border-border/30 bg-[hsl(var(--surface-soft)/0.5)] px-3 py-1.5 text-[11px] font-semibold text-foreground/80">
+            <div className="border-b border-border/40 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2 text-[11px] font-semibold text-foreground/82">
               {table.title}
             </div>
           )}
-          <table className="w-full text-left text-[11px]">
-            <thead>
-              <tr className="border-b border-border/30 bg-[hsl(var(--surface-soft)/0.3)]">
-                {table.headers.map((header, headerIndex) => (
-                  <th key={headerIndex} className="px-2 py-1.5 font-semibold text-foreground/70">{header}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.slice(0, 100).map((row, rowIndex) => (
-                <tr key={rowIndex} className="border-b border-border/20 hover:bg-[hsl(var(--surface-soft)/0.2)]">
-                  {row.map((cell, cellIndex) => (
-                    <td key={cellIndex} className="px-2 py-1 font-mono text-foreground/80">
-                      {cell == null ? <span className="text-muted-foreground/50">-</span> : String(cell)}
-                    </td>
-                  ))}
+          <div className="overflow-auto">
+            <table className="w-full border-separate border-spacing-0 text-left text-[11px]">
+              <thead>
+                <tr className="bg-[hsl(var(--surface-soft)/0.34)]">
+                  {table.headers.map((header, headerIndex) => {
+                    const numericColumn = table.rows.length > 0 && table.rows.every((row) => isNumberish(row[headerIndex]))
+                    return (
+                      <th
+                        key={headerIndex}
+                        className={`border-b border-border/30 px-3 py-2 font-semibold uppercase tracking-[0.08em] text-muted-foreground/85 ${numericColumn ? 'text-right' : 'text-left'}`}
+                      >
+                        {header}
+                      </th>
+                    )
+                  })}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {table.rows.slice(0, 100).map((row, rowIndex) => (
+                  <tr key={rowIndex} className="group transition-colors hover:bg-[hsl(var(--surface-soft)/0.24)]">
+                    {row.map((cell, cellIndex) => {
+                      const cellText = cell == null ? '' : String(cell)
+                      const isSymbol = symbolPattern.test(cellText)
+                      const numericColumn = table.rows.every((candidateRow) => isNumberish(candidateRow[cellIndex]))
+                      return (
+                        <td
+                          key={cellIndex}
+                          className={`border-b border-border/20 px-3 py-2 text-foreground/80 last:border-b-0 ${numericColumn ? 'font-mono text-right tabular-nums' : 'text-left'}`}
+                        >
+                          {cell == null ? (
+                            <span className="text-muted-foreground/50">-</span>
+                          ) : isSymbol ? (
+                            <button
+                              type="button"
+                              onClick={() => openSymbol(cellText)}
+                              title={`Open ${cellText.toUpperCase()} on chart`}
+                              className="rounded-md border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-semibold text-primary/90 transition hover:border-primary/30 hover:bg-primary/20 hover:text-primary"
+                            >
+                              {cellText.toUpperCase()}
+                            </button>
+                          ) : (
+                            cellText
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {table.rows.length > 100 && (
-            <div className="px-2 py-1 text-[10px] text-muted-foreground">
+            <div className="border-t border-border/30 px-3 py-1.5 text-[10px] text-muted-foreground">
               Showing 100 of {table.rows.length} rows
             </div>
           )}
@@ -114,74 +152,19 @@ export function PlanView({ plan }: { plan: Plan }) {
   )
 }
 
-function ToolResultContent({ content, name }: { content: string; name?: string }) {
-  const [expanded, setExpanded] = useState(false)
-  const display = classifyToolResult(name, content)
-
-  if (display.kind === 'code') {
-    return <MonacoCodeBlock code={display.code} lang={display.lang} />
-  }
-
-  if (display.kind === 'status') {
-    return (
-      <div className="mt-1 rounded-lg border border-border/40 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1.5 text-[12px] text-muted-foreground">
-        {display.text}
-      </div>
-    )
-  }
-
-  const isLong = display.text.length > 600
-  const displayed = !isLong || expanded ? display.text : `${display.text.slice(0, 600)}...`
-
-  return (
-    <div className="mt-1">
-      <div
-        className="ai-prose text-[12px] text-foreground/80 break-words"
-        dangerouslySetInnerHTML={{ __html: renderInlineAiMarkdown(displayed) }}
-      />
-      {isLong && (
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          className="mt-1 text-[10px] text-primary/60 hover:text-primary cursor-pointer"
-        >
-          {expanded ? 'show less' : 'show more'}
-        </button>
-      )}
-    </div>
-  )
+interface MessageBubbleProps {
+  msg: LocalMessage
+  attachedImages?: string[]
+  attachedTables?: SandboxTableData[]
 }
 
-export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMessage }) {
+export const MessageBubble = memo(function MessageBubble({
+  msg,
+  attachedImages = [],
+  attachedTables = [],
+}: MessageBubbleProps) {
   if (msg.role === 'tool') {
-    const isSetCode = msg.name === 'set_code' && msg.codePreview
-    return (
-      <div className="msg-fadein my-1 rounded-xl border border-border/50 bg-[hsl(var(--surface-soft)/0.4)] px-3 py-2 text-xs text-muted-foreground">
-        <span className="font-mono font-semibold text-primary/70">tool result</span>
-        {isSetCode ? (
-          <MonacoCodeBlock code={msg.codePreview!} lang="pine" />
-        ) : (
-          <>
-            {msg.plan && <PlanView plan={msg.plan} />}
-            {msg.images && msg.images.length > 0 && <SandboxImages images={msg.images} />}
-            {msg.tables && msg.tables.length > 0 && <SandboxTables tables={msg.tables} />}
-            {!msg.images?.length && !msg.tables?.length && !msg.plan && (
-              <ToolResultContent content={msg.content} name={msg.name} />
-            )}
-            {(msg.images?.length || msg.tables?.length) && msg.content && (
-              <details className="mt-1">
-                <summary className="cursor-pointer text-[10px] text-muted-foreground/60 hover:text-muted-foreground">
-                  raw output
-                </summary>
-                <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px]">
-                  {msg.content}
-                </pre>
-              </details>
-            )}
-          </>
-        )}
-      </div>
-    )
+    return null
   }
 
   if (msg.role === 'system') return null
@@ -189,14 +172,30 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
   const isUser = msg.role === 'user'
   const isAssistant = msg.role === 'assistant'
   const isStreaming = isAssistant && msg.isStreaming
+  const hasAttachedArtifacts = attachedImages.length > 0 || attachedTables.length > 0
+  const visibleContent =
+    isAssistant && attachedTables.length > 0
+      ? stripMarkdownTables(msg.content)
+      : msg.content
   const skipMsgFade = isAssistant && (msg.isStreaming || msg.hasStreamed)
-  const streamingChunk = isStreaming && msg.streamingChunk ? msg.streamingChunk : ''
+  const streamingChunk =
+    isStreaming && !hasAttachedArtifacts && msg.streamingChunk ? msg.streamingChunk : ''
   const baseContent =
     isStreaming && streamingChunk
-      ? msg.content.slice(0, Math.max(0, msg.content.length - streamingChunk.length))
-      : msg.content
+      ? visibleContent.slice(0, Math.max(0, visibleContent.length - streamingChunk.length))
+      : visibleContent
   const baseParts = isUser ? null : parseAiMarkdown(baseContent)
   const streamingParts = isStreaming ? parseAiMarkdown(streamingChunk) : null
+
+  if (
+    isAssistant &&
+    !visibleContent.trim() &&
+    !hasAttachedArtifacts &&
+    !msg.isStreaming &&
+    (msg.tool_calls?.length ?? 0) > 0
+  ) {
+    return null
+  }
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-2${skipMsgFade ? '' : ' msg-fadein'}`}>
@@ -240,6 +239,8 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
                 />
               )
             })}
+            {attachedImages.length > 0 && <SandboxImages images={attachedImages} />}
+            {attachedTables.length > 0 && <SandboxTables tables={attachedTables} />}
           </div>
         )}
         {msg.isStreaming && msg.content === '' && (
@@ -251,18 +252,6 @@ export const MessageBubble = memo(function MessageBubble({ msg }: { msg: LocalMe
         )}
         {msg.isStreaming && msg.content !== '' && (
           <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-[pulse_0.8s_ease-in-out_infinite] rounded-sm bg-primary/70" />
-        )}
-        {msg.tool_calls && msg.tool_calls.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {msg.tool_calls.map((toolCall) => (
-              <span
-                key={toolCall.id}
-                className="inline-flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary/80"
-              >
-                {formatAiToolDisplayName(toolCall.function.name)}
-              </span>
-            ))}
-          </div>
         )}
       </div>
     </div>

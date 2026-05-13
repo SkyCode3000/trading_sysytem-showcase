@@ -26,6 +26,8 @@ pub struct RunPythonResponse {
 pub struct TableData {
     pub headers: Vec<String>,
     pub rows: Vec<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 const PYTHON_PREAMBLE: &str = r#"
@@ -34,6 +36,22 @@ import sys, os, json, io, base64
 _sandbox_dir = os.environ.get('_SANDBOX_DIR', '.')
 _sandbox_figures = []
 _sandbox_tables = []
+
+try:
+    import pandas as _pd
+    _orig_dataframe_to_markdown = getattr(_pd.DataFrame, 'to_markdown', None)
+    def _sandbox_dataframe_to_markdown(self, *args, **kwargs):
+        if _orig_dataframe_to_markdown is not None:
+            try:
+                return _orig_dataframe_to_markdown(self, *args, **kwargs)
+            except ImportError as exc:
+                if 'tabulate' not in str(exc).lower():
+                    raise
+        index = kwargs.get('index', True)
+        return self.to_string(index=index)
+    _pd.DataFrame.to_markdown = _sandbox_dataframe_to_markdown
+except Exception:
+    pass
 
 # Setup matplotlib with dark theme
 try:
@@ -107,7 +125,6 @@ def display(obj, title=None):
             for _, row in obj.iterrows():
                 rows.append([None if pd.isna(v) else v for v in row.tolist()])
             _sandbox_tables.append({'headers': headers, 'rows': rows, 'title': title})
-            print(obj.to_string())
             return
         if isinstance(obj, pd.Series):
             df = obj.to_frame()
