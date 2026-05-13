@@ -32,7 +32,7 @@ const statusTone = (review: AiCodeReview) => {
 }
 
 const statusLabel = (review: AiCodeReview) => {
-  if (review.rollbackSuggested) return 'Rollback suggested'
+  if (review.rollbackSuggested) return 'Review suggested'
   if (review.validationVerdict) return review.validationVerdict.replace(/_/g, ' ')
   if (review.validationStatus) return review.validationStatus.replace(/_/g, ' ')
   return 'Pending review'
@@ -46,8 +46,8 @@ const linePrefix = (kind: UnifiedDiffLine['kind']) => {
 }
 
 const prefixClassName = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return 'text-[hsl(var(--tv-green)/0.76)]'
-  if (kind === 'remove') return 'text-[hsl(var(--tv-red)/0.76)]'
+  if (kind === 'add') return 'text-[hsl(var(--tv-green)/0.58)]'
+  if (kind === 'remove') return 'text-[hsl(var(--tv-red)/0.58)]'
   return 'text-muted-foreground/55'
 }
 
@@ -67,8 +67,8 @@ function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
           key={`${line.kind}-${index}-${line.oldLine ?? ''}-${line.newLine ?? ''}`}
           className={cn(
             'grid min-w-max grid-cols-[48px_48px_24px_minmax(0,1fr)] border-b border-transparent px-2',
-            line.kind === 'add' && 'bg-[hsl(var(--tv-green)/0.045)] text-foreground/84',
-            line.kind === 'remove' && 'bg-[hsl(var(--tv-red)/0.05)] text-foreground/82',
+            line.kind === 'add' && 'bg-[hsl(var(--tv-green)/0.026)] text-foreground/78',
+            line.kind === 'remove' && 'bg-[hsl(var(--tv-red)/0.03)] text-foreground/78',
             line.kind === 'hunk' && 'bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground',
             line.kind === 'context' && 'text-foreground/72'
           )}
@@ -105,8 +105,8 @@ export default function AiCodeReviewPanel({
         <span
           className={cn(
             'rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize',
-            tone === 'success' && 'border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.06)] text-[hsl(var(--tv-green)/0.78)]',
-            tone === 'danger' && 'border-[hsl(var(--tv-red)/0.24)] bg-[hsl(var(--tv-red)/0.06)] text-[hsl(var(--tv-red)/0.78)]',
+            tone === 'success' && 'border-[hsl(var(--tv-green)/0.16)] bg-[hsl(var(--tv-green)/0.035)] text-[hsl(var(--tv-green)/0.62)]',
+            tone === 'danger' && 'border-[hsl(var(--tv-red)/0.16)] bg-[hsl(var(--tv-red)/0.035)] text-[hsl(var(--tv-red)/0.62)]',
             tone === 'neutral' && 'border-border/60 bg-background/18 text-muted-foreground'
           )}
         >
@@ -114,9 +114,9 @@ export default function AiCodeReviewPanel({
         </span>
 
         <span className="font-mono text-[11px] text-muted-foreground">
-          <span className="text-[hsl(var(--tv-green)/0.76)]">+{diff.additions}</span>
+          <span className="text-[hsl(var(--tv-green)/0.58)]">+{diff.additions}</span>
           {' / '}
-          <span className="text-[hsl(var(--tv-red)/0.76)]">-{diff.deletions}</span>
+          <span className="text-[hsl(var(--tv-red)/0.58)]">-{diff.deletions}</span>
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -138,7 +138,7 @@ export default function AiCodeReviewPanel({
             size="xs"
             onClick={onAccept}
             title="Keep AI changes and close review"
-            className="border-[hsl(var(--tv-green)/0.24)] bg-[hsl(var(--tv-green)/0.07)] text-[hsl(var(--tv-green)/0.82)] hover:border-[hsl(var(--tv-green)/0.34)] hover:bg-[hsl(var(--tv-green)/0.10)]"
+            className="border-[hsl(var(--tv-green)/0.16)] bg-[hsl(var(--tv-green)/0.035)] text-[hsl(var(--tv-green)/0.68)] hover:border-[hsl(var(--tv-green)/0.24)] hover:bg-[hsl(var(--tv-green)/0.06)]"
           >
             <Check size={13} />
             Accept
@@ -148,7 +148,7 @@ export default function AiCodeReviewPanel({
             size="xs"
             onClick={onRollback}
             title="Restore the code from before AI changes"
-            className="border-[hsl(var(--tv-red)/0.24)] bg-[hsl(var(--tv-red)/0.07)] text-[hsl(var(--tv-red)/0.82)] hover:border-[hsl(var(--tv-red)/0.34)] hover:bg-[hsl(var(--tv-red)/0.10)]"
+            className="border-[hsl(var(--tv-red)/0.16)] bg-[hsl(var(--tv-red)/0.035)] text-[hsl(var(--tv-red)/0.68)] hover:border-[hsl(var(--tv-red)/0.24)] hover:bg-[hsl(var(--tv-red)/0.06)]"
           >
             <RotateCcw size={13} />
             Rollback
@@ -172,6 +172,8 @@ export default function AiCodeReviewPanel({
               minimap: { enabled: false },
               scrollBeyondLastLine: false,
               wordWrap: 'on',
+              renderIndicators: false,
+              renderMarginRevertIcon: false,
             }}
           />
         </div>

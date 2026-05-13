@@ -167,19 +167,19 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       // Gutter / decorations
       'editorGutter.background': background,
       'editorGutter.modifiedBackground': hexAlpha(accent, 0.7),
-      'editorGutter.addedBackground': hexAlpha(upColor, 0.42),
-      'editorGutter.deletedBackground': hexAlpha(downColor, 0.48),
+      'editorGutter.addedBackground': hexAlpha(upColor, 0.22),
+      'editorGutter.deletedBackground': hexAlpha(downColor, 0.24),
 
       // Diff editor
-      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.12),
-      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.12),
-      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.045),
-      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.05),
-      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.10),
-      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.10),
-      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.42),
-      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.46),
-      'diffEditor.diagonalFill': hexAlpha(muted, 0.12),
+      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.065),
+      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.07),
+      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.022),
+      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.026),
+      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.045),
+      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.05),
+      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.24),
+      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.26),
+      'diffEditor.diagonalFill': hexAlpha(muted, 0.08),
 
       // Widgets
       'editorWidget.background': surface,
