@@ -33,15 +33,11 @@ export const DEMO_SCAN_TIMEFRAMES = ['5m', '15m', '30m', '1h', '4h', '1d']
 export const DEMO_SCAN_TOTAL_CONFIGS = 1_020_600
 export const DEMO_SCAN_EXECUTION_MS = 16_100
 export const DEMO_AI_FILL_DELAY_MS = 850
+export const GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY = 'pine_grid_optimizer_showcase'
 
 export const isGridOptimizerDemoModeEnabled = () => {
   if (typeof window === 'undefined') return false
-  const params = new URLSearchParams(window.location.search)
-  return (
-    params.get('demo') === '1' ||
-    params.get('gridDemo') === '1' ||
-    window.localStorage.getItem('pine_grid_optimizer_demo') === '1'
-  )
+  return window.localStorage.getItem(GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY) === '1'
 }
 
 const normalizeLabel = (value: unknown) =>
@@ -257,7 +253,7 @@ export const buildDemoRunDetail = ({
     timeframes: request.timeframes,
     range: request.range ?? null,
     lookback: request.lookback ?? null,
-    execution_mode: request.execution_mode ?? 'demo',
+    execution_mode: request.execution_mode ?? 'gpu_fast',
     sort_by: request.sort_by ?? 'sharpe',
     top_k: request.top_k ?? 20,
     param_count: Object.keys(requestOverrides).length,

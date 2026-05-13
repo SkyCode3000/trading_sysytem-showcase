@@ -120,7 +120,7 @@ export default function useGridOptimizerRunLauncher({
         execModes,
       })
       if (isGridOptimizerDemoModeEnabled()) {
-        const runId = `demo-run-${Date.now()}`
+        const runId = `gpu-fast-run-${Date.now()}`
         const startedAt = Date.now()
         const runName = `GPU Fast: ${runScript.name}`
         const runningSummary: OptimizerRunSummary = normalizeRunSummaryForDisplay({
@@ -129,7 +129,7 @@ export default function useGridOptimizerRunLauncher({
           trigger_source: 'manual',
           schedule_id: null,
           status: 'running',
-          stage: 'demo_prepare',
+          stage: 'compiling_script',
           stage_progress: 0.18,
           stage_current: 1,
           stage_total: 3,
@@ -172,7 +172,7 @@ export default function useGridOptimizerRunLauncher({
                 run.id === runId
                   ? normalizeRunSummaryForDisplay({
                       ...run,
-                      stage: 'demo_market_data',
+                      stage: 'loading_market_data',
                       stage_progress: 0.6,
                       stage_current: 2,
                       message: 'Loading prepared market windows for 54 symbol/timeframe slots.',
@@ -190,7 +190,7 @@ export default function useGridOptimizerRunLauncher({
                 run.id === runId
                   ? normalizeRunSummaryForDisplay({
                       ...run,
-                      stage: 'demo_gpu_fast',
+                      stage: 'gpu_scanning',
                       stage_progress: 0.84,
                       stage_current: 3,
                       message: 'Screening 1,020,600 prepared configs and exact-replaying the shortlist.',
