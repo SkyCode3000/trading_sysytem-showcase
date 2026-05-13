@@ -39,12 +39,15 @@ export default function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-6 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--shadow)/0.72)] px-4 py-3 backdrop-blur-md"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="shell-panel flex h-[680px] max-h-[88vh] w-full max-w-[1040px] overflow-hidden rounded-lg shadow-[0_20px_60px_hsl(var(--shadow)/0.28)]">
+      <div
+        className="shell-panel flex h-[min(860px,calc(100vh-24px))] w-full max-w-[1040px] overflow-hidden rounded-lg shadow-[0_20px_60px_hsl(var(--shadow)/0.28)]"
+        data-testid="settings-modal-panel"
+      >
         <aside className="flex w-[280px] flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.14)] p-5">
           <div className="mb-6 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.035)]">
             <h2 className="text-lg font-semibold text-foreground">Settings</h2>
@@ -116,7 +119,7 @@ export default function SettingsModal({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-7 py-6">
+          <div className="flex-1 overflow-y-auto px-7 py-6" data-testid="settings-modal-content">
             {activeTab === 'account' ? <AccountSettingsTab /> : null}
             {activeTab === 'llm' ? <LlmSettingsTab /> : null}
             {activeTab === 'telegram' ? <TelegramSettingsTab /> : null}
