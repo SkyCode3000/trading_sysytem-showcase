@@ -21,7 +21,10 @@ interface TradingViewLibraryResultsPanelProps {
   totalAvailablePages: number | null
   totalAvailableResults: number | null
   onLoadMore: () => void
-  onImport: (item: TradingViewSearchItem, mode: ImportActionMode) => Promise<unknown> | void
+  onImport: (
+    item: TradingViewSearchItem,
+    mode: ImportActionMode,
+  ) => Promise<TradingViewImportedScript | null | void> | TradingViewImportedScript | null | void
   onOpenScriptInStudio: (scriptId: string) => Promise<unknown> | void
   onOpenPreview: (src: string, alt: string) => void
 }

@@ -337,10 +337,13 @@ export function useTradingViewLibraryController({
         if (mode === 'studio') {
           openLoadedScriptInStudio(toScriptListItem(response.script))
         }
+
+        return response.source_metadata
       } catch (error) {
         setWorkspaceError(
           error instanceof Error ? error.message : 'Failed to import TradingView script.',
         )
+        return null
       } finally {
         setImportingState(null)
       }

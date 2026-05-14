@@ -13,13 +13,11 @@ interface TradingViewLibrarySearchPanelProps {
   sortMode: TradingViewSortMode
   searching: boolean
   loadingMore: boolean
-  loadingImports: boolean
   workspaceError: string | null
   onQueryChange: (query: string) => void
   onScriptTypeChange: (scriptType: TradingViewScriptType) => void
   onSortModeChange: (sortMode: TradingViewSortMode) => void
   onSearchSubmit: (event?: React.FormEvent<HTMLFormElement>) => void
-  onRefreshImports: () => Promise<unknown> | void
 }
 
 export default function TradingViewLibrarySearchPanel({
@@ -28,13 +26,11 @@ export default function TradingViewLibrarySearchPanel({
   sortMode,
   searching,
   loadingMore,
-  loadingImports,
   workspaceError,
   onQueryChange,
   onScriptTypeChange,
   onSortModeChange,
   onSearchSubmit,
-  onRefreshImports,
 }: TradingViewLibrarySearchPanelProps) {
   return (
     <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
@@ -98,19 +94,6 @@ export default function TradingViewLibrarySearchPanel({
           >
             {searching ? <RefreshCw size={14} className="animate-spin" /> : <Search size={14} />}
             Search TradingView
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void onRefreshImports()}
-            disabled={loadingImports}
-          >
-            {loadingImports ? (
-              <RefreshCw size={14} className="animate-spin" />
-            ) : (
-              <RefreshCw size={14} />
-            )}
-            Refresh imports
           </Button>
         </div>
 

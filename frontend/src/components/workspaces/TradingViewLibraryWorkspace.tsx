@@ -20,11 +20,9 @@ export default function TradingViewLibraryWorkspace({
     importingState,
     importsByExternalId,
     loadedPages,
-    loadingImports,
     loadingMore,
     openScriptInStudio,
     query,
-    refreshImports,
     scriptType,
     searchResults,
     searching,
@@ -47,13 +45,11 @@ export default function TradingViewLibraryWorkspace({
           sortMode={sortMode}
           searching={searching}
           loadingMore={loadingMore}
-          loadingImports={loadingImports}
           workspaceError={workspaceError}
           onQueryChange={setQuery}
           onScriptTypeChange={setScriptType}
           onSortModeChange={setSortMode}
           onSearchSubmit={handleSearchSubmit}
-          onRefreshImports={refreshImports}
         />
 
         <TradingViewLibraryResultsPanel
