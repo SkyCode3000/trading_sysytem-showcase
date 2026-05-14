@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { api } from '../../../lib/api'
-import { tradingViewPreviewVariant } from './tradingViewPreviewMode'
 
 type TradingViewPreviewImageProps = {
   src?: string | null
@@ -15,9 +14,7 @@ export function TradingViewPreviewImage({
   onOpen,
 }: TradingViewPreviewImageProps) {
   const [failed, setFailed] = useState(false)
-  const previewUrl = api.tradingviewPreviewUrl(src, {
-    variant: tradingViewPreviewVariant(),
-  })
+  const previewUrl = api.tradingviewPreviewUrl(src)
 
   useEffect(() => {
     setFailed(false)
@@ -34,16 +31,14 @@ export function TradingViewPreviewImage({
   return (
     <button
       type="button"
-      onClick={() => {
-        if (previewUrl) onOpen?.(previewUrl, alt)
-      }}
+      onClick={() => onOpen?.(previewUrl, alt)}
       className="group relative block h-full w-full overflow-hidden bg-[hsl(var(--surface-strong)/0.96)] text-left"
       aria-label={`Open enlarged preview for ${alt}`}
     >
       <img
         src={previewUrl}
         alt={alt}
-        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]"
+        className="h-full w-full object-cover brightness-[0.92] contrast-[1.16] saturate-[0.9] transition duration-300 group-hover:scale-[1.025] group-hover:brightness-100 group-hover:saturate-100"
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}

@@ -30,7 +30,6 @@ import {
   saveTradingViewLibrarySearchCache,
   type TradingViewLibraryCachedSearch,
 } from './tradingViewLibraryCache'
-import { tradingViewPreviewVariant } from './tradingViewPreviewMode'
 
 type UseTradingViewLibraryControllerArgs = {
   onOpenStudio?: (scriptId?: string | null) => void
@@ -181,7 +180,6 @@ export function useTradingViewLibraryController({
         limit: 200,
         script_type: scriptType,
         sort: sortMode,
-        preview_variant: tradingViewPreviewVariant(),
       })
       applySearchResponse(response, targetPages, previousCount)
       saveTradingViewLibrarySearchCache({

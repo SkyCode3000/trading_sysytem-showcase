@@ -20,33 +20,16 @@ import type {
   TradingViewSearchResponse,
 } from '../apiTypes'
 
-const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260514-preview-theme'
-
-type TradingViewPreviewVariant = 'original' | 'themed'
+const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
 
 export const tradingViewApi = {
-  tradingviewPreviewUrl(
-    sourceUrl?: string | null,
-    options: { variant?: TradingViewPreviewVariant } = {},
-  ): string | null {
+  tradingviewPreviewUrl(sourceUrl?: string | null): string | null {
     if (!sourceUrl) return null
-    const variant = options.variant === 'themed' ? 'themed' : null
     if (sourceUrl.includes('/v1/tradingview/preview?')) {
-      const url = new URL(toAbsoluteApiUrl(sourceUrl))
-      url.searchParams.set('v', TRADINGVIEW_PREVIEW_CACHE_BUST)
-      if (variant) {
-        url.searchParams.set('variant', variant)
-      } else {
-        url.searchParams.delete('variant')
-      }
-      return url.toString()
+      const separator = sourceUrl.includes('?') ? '&' : '?'
+      return toAbsoluteApiUrl(`${sourceUrl}${separator}v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`)
     }
-    const params = new URLSearchParams({
-      url: sourceUrl,
-      v: TRADINGVIEW_PREVIEW_CACHE_BUST,
-    })
-    if (variant) params.set('variant', variant)
-    return `${API_BASE_URL}/v1/tradingview/preview?${params.toString()}`
+    return `${API_BASE_URL}/v1/tradingview/preview?url=${encodeURIComponent(sourceUrl)}&v=${TRADINGVIEW_PREVIEW_CACHE_BUST}`
   },
 
   async tradingviewCollectorHealth(options?: RequestOptions): Promise<void> {
@@ -60,7 +43,6 @@ export const tradingViewApi = {
     limit?: number
     script_type?: 'strategy' | 'indicator' | 'library' | 'all'
     sort?: 'default' | 'recent'
-    preview_variant?: TradingViewPreviewVariant
   }): Promise<TradingViewSearchResponse> {
     const res = await client.post<TradingViewSearchResponse>('/v1/tradingview/search', request)
     return res.data
