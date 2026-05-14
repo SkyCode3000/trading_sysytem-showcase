@@ -19,6 +19,8 @@ const modeLabels: Array<{ mode: AiCodeReviewMode; label: string }> = [
   { mode: 'unified', label: 'Review diff' },
 ]
 
+const FULL_DIFF_CONTEXT_LINES = Number.MAX_SAFE_INTEGER
+
 const statusTone = (review: AiCodeReview) => {
   if (review.rollbackSuggested || review.validationStatus === 'rejected') return 'danger'
   if (review.validationStatus === 'compile_failed' || review.validationStatus === 'backtest_failed') return 'danger'
@@ -41,9 +43,24 @@ const linePrefix = (kind: UnifiedDiffLine['kind']) => {
 }
 
 const prefixClassName = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return 'text-[hsl(var(--tv-green)/0.58)]'
-  if (kind === 'remove') return 'text-[hsl(var(--tv-red)/0.58)]'
-  return 'text-muted-foreground/55'
+  if (kind === 'add') return 'text-[#7ee787]'
+  if (kind === 'remove') return 'text-[#ffa198]'
+  if (kind === 'hunk') return 'text-[#79c0ff]'
+  return 'text-[#6e7681]'
+}
+
+const rowClassName = (kind: UnifiedDiffLine['kind']) => {
+  if (kind === 'add') return 'bg-[rgba(46,160,67,0.14)] text-[#e6edf3]'
+  if (kind === 'remove') return 'bg-[rgba(248,81,73,0.15)] text-[#e6edf3]'
+  if (kind === 'hunk') return 'bg-[rgba(56,139,253,0.16)] text-[#79c0ff]'
+  return 'text-[#c9d1d9]'
+}
+
+const gutterClassName = (kind: UnifiedDiffLine['kind']) => {
+  if (kind === 'add') return 'bg-[rgba(46,160,67,0.24)] text-[#7ee787]'
+  if (kind === 'remove') return 'bg-[rgba(248,81,73,0.24)] text-[#ffa198]'
+  if (kind === 'hunk') return 'bg-[rgba(56,139,253,0.12)] text-[#79c0ff]'
+  return 'text-[#6e7681]'
 }
 
 function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
@@ -56,22 +73,22 @@ function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto border-t border-border/45 bg-[hsl(var(--background)/0.62)] font-mono text-[11px] leading-5">
+    <div
+      className="min-h-0 flex-1 overflow-auto border-t border-border/45 bg-[#0d1117] text-[12px] leading-5"
+      style={{ fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace' }}
+    >
       {lines.map((line, index) => (
         <div
           key={`${line.kind}-${index}-${line.oldLine ?? ''}-${line.newLine ?? ''}`}
           className={cn(
-            'grid min-w-max grid-cols-[48px_48px_24px_minmax(0,1fr)] border-b border-transparent px-2',
-            line.kind === 'add' && 'bg-[hsl(var(--tv-green)/0.026)] text-foreground/78',
-            line.kind === 'remove' && 'bg-[hsl(var(--tv-red)/0.03)] text-foreground/78',
-            line.kind === 'hunk' && 'bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground',
-            line.kind === 'context' && 'text-foreground/72'
+            'grid min-w-max grid-cols-[48px_48px_24px_minmax(0,1fr)] border-b border-[rgba(240,246,252,0.04)]',
+            rowClassName(line.kind)
           )}
         >
-          <span className="select-none text-right text-muted-foreground/45">{line.oldLine ?? ''}</span>
-          <span className="select-none text-right text-muted-foreground/45">{line.newLine ?? ''}</span>
+          <span className={cn('select-none px-2 text-right', gutterClassName(line.kind))}>{line.oldLine ?? ''}</span>
+          <span className={cn('select-none px-2 text-right', gutterClassName(line.kind))}>{line.newLine ?? ''}</span>
           <span className={cn('select-none text-center', prefixClassName(line.kind))}>{linePrefix(line.kind)}</span>
-          <span className="whitespace-pre">{line.text}</span>
+          <span className="whitespace-pre px-2">{line.text}</span>
         </div>
       ))}
     </div>
@@ -117,7 +134,7 @@ export default function AiCodeReviewPanel({
   onModeChange,
 }: AiCodeReviewPanelProps) {
   const diff = useMemo(
-    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode),
+    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode, FULL_DIFF_CONTEXT_LINES),
     [review.afterCode, review.beforeCode],
   )
   const tone = statusTone(review)

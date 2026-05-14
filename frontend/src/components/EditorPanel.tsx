@@ -240,7 +240,9 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
             options={{
               minimap: { enabled: true, scale: 1 },
               fontSize: 13,
-              fontFamily: 'Cascadia Code, Consolas, monospace',
+              fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+              fontLigatures: false,
+              lineHeight: 20,
               lineNumbers: 'on',
               scrollBeyondLastLine: false,
               automaticLayout: false,
