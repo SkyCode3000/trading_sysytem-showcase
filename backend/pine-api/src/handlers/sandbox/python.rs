@@ -103,6 +103,7 @@ try:
         'berry': ['#30307E', '#5842A3', '#8751B8', '#B5459C', '#D6507E', '#EF746F', '#F7B267'],
         'copper': ['#293241', '#3D5A80', '#5E7796', '#B36A5E', '#D98A48', '#EFB458', '#F6D365'],
         'signal': ['#1F3B73', '#335C9E', '#3587A4', '#2AA876', '#7BC950', '#F2C14E', '#F78154'],
+        'volatility': ['#2F4B7C', '#1F77A8', '#13A6A1', '#48B978', '#B7D94C', '#F2C94C', '#F2994A', '#C44569'],
         'profit': ['#175F66', '#12817A', '#1AA179', '#44BF77', '#91D463'],
         'risk': ['#FFD166', '#F9A03F', '#E76F51', '#C44569', '#8A1C7C'],
     }
@@ -111,8 +112,8 @@ try:
     _CHART_POSITIVE_PALETTE = list(_CHART_PALETTE_SETS['profit'])
     _CHART_NEGATIVE_PALETTE = list(_CHART_PALETTE_SETS['risk'])
     _CHART_NEUTRAL_BAR = '#6B7C93'
-    _CHART_HORIZONTAL_PALETTE_ORDER = ['aurora', 'reef', 'signal', 'copper', 'berry']
-    _CHART_VERTICAL_PALETTE_ORDER = ['ember', 'berry', 'copper', 'signal', 'aurora']
+    _CHART_HORIZONTAL_PALETTE_ORDER = ['volatility', 'aurora', 'reef', 'signal', 'ember', 'berry']
+    _CHART_VERTICAL_PALETTE_ORDER = ['volatility', 'ember', 'berry', 'copper', 'signal', 'aurora']
     _SANDBOX_GRADIENT_BAR_LIMIT = 120
     _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
     _THEME_BG      = _theme['bg']
@@ -324,7 +325,7 @@ try:
         rgb_colors = [color[:3] for color in colors]
         if len(unique_colors) <= 2:
             return True
-        return _sandbox_hue_span(rgb_colors) < 0.16 or _sandbox_average_saturation(rgb_colors) < 0.28
+        return _sandbox_hue_span(rgb_colors) < 0.24 or _sandbox_average_saturation(rgb_colors) < 0.28
     def _sandbox_mark_auto_bars(container):
         try:
             patches = getattr(container, 'patches', container)
@@ -461,6 +462,64 @@ try:
             'savefig.edgecolor': _THEME_BG,
             'axes.prop_cycle': matplotlib.cycler(color=_CHART_PALETTE),
         })
+    def _sandbox_float(value, fallback=0.0):
+        try:
+            return float(value)
+        except Exception:
+            return fallback
+    def ranked_bar_chart(labels, values, title=None, xlabel=None, top_n=12, palette='volatility', value_suffix='', sort='desc', by_abs=True):
+        try:
+            label_list = list(labels)
+        except Exception:
+            label_list = [labels]
+        try:
+            value_list = list(values)
+        except Exception:
+            value_list = [values]
+        pairs = [
+            (str(label), _sandbox_float(value))
+            for label, value in zip(label_list, value_list)
+        ]
+        if len(pairs) == 0:
+            fig, ax = plt.subplots(figsize=(8.8, 4.6))
+            ax.set_title(title or 'No data')
+            return fig, ax
+        reverse = str(sort or 'desc').lower() != 'asc'
+        if by_abs:
+            pairs = sorted(pairs, key=lambda item: abs(item[1]), reverse=reverse)
+        else:
+            pairs = sorted(pairs, key=lambda item: item[1], reverse=reverse)
+        try:
+            count = max(1, int(top_n))
+            pairs = pairs[:count]
+        except Exception:
+            pass
+        chart_labels = [str(item[0]) for item in pairs]
+        chart_values = [item[1] for item in pairs]
+        height = min(7.4, max(4.4, 1.25 + len(chart_labels) * 0.42))
+        fig, ax = plt.subplots(figsize=(8.8, height))
+        colors = _sandbox_bar_colors_for_values(
+            chart_values,
+            horizontal=True,
+            palette=chart_palette(palette or 'volatility', max(3, len(chart_values))),
+        )
+        bars = ax.barh(chart_labels, chart_values, color=colors)
+        _sandbox_mark_auto_bars(bars)
+        ax.invert_yaxis()
+        ax.set_title(title or 'Ranked comparison')
+        if xlabel:
+            ax.set_xlabel(xlabel)
+        if len(chart_values) > 0:
+            max_abs = max(abs(value) for value in chart_values) or 1.0
+            pad = max_abs * 0.025
+            for bar, value in zip(bars, chart_values):
+                x = value + (pad if value >= 0 else -pad)
+                ha = 'left' if value >= 0 else 'right'
+                label = f'{value:.2f}{value_suffix}'
+                ax.text(x, bar.get_y() + bar.get_height() / 2, label, va='center', ha=ha, fontsize=8, color=_THEME_FG)
+            if any(value < 0 for value in chart_values):
+                ax.axvline(0, color=_THEME_BORDER, linewidth=0.9, alpha=0.9)
+        return fig, ax
     def _sandbox_polish_figure(fig):
         try:
             fig.patch.set_facecolor(_THEME_BG)
@@ -772,7 +831,9 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("'light-pro'"));
         assert!(PYTHON_PREAMBLE.contains("_CHART_DATA_PALETTE"));
         assert!(PYTHON_PREAMBLE.contains("_CHART_PALETTE_SETS"));
+        assert!(PYTHON_PREAMBLE.contains("'volatility'"));
         assert!(PYTHON_PREAMBLE.contains("chart_palette"));
+        assert!(PYTHON_PREAMBLE.contains("ranked_bar_chart"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_axis_palette"));
         assert!(PYTHON_PREAMBLE.contains("_pine_auto_chart_colors"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
@@ -883,6 +944,63 @@ plt.show()
         assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
         assert!(
             response.stdout.contains("barh_color_count=4"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn polishes_monotone_profit_palette_into_varied_market_palette() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots()
+bars = ax.bar(['SOL', 'BTC', 'ETH', 'BNB', 'ADA', 'XRP'], [7.5, 6.2, 5.8, 4.2, 3.5, 2.9], color=chart_palette('profit', 6))
+_sandbox_polish_figure(fig)
+colors = {tuple(round(component, 3) for component in bar.get_facecolor()[:3]) for bar in bars}
+print(f'profit_palette_color_count={len(colors)}')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("profit_palette_color_count=6"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn ranked_bar_chart_renders_one_polished_market_chart() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+fig, ax = ranked_bar_chart(
+    ['SOLUSDT', 'ADAUSDT', 'ETHUSDT', 'BTCUSDT', 'BNBUSDT'],
+    [7.5, 6.2, 5.8, 4.2, 3.5],
+    title='Текущая волатильность пар',
+    xlabel='Волатильность, %',
+    value_suffix='%'
+)
+print(f'bar_count={len(ax.patches)}')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("bar_count=5"),
             "stdout: {}",
             response.stdout
         );
