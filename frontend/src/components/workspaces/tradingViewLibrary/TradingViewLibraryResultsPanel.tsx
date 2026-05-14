@@ -45,21 +45,20 @@ export default function TradingViewLibraryResultsPanel({
   onOpenPreview,
 }: TradingViewLibraryResultsPanelProps) {
   return (
-    <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.36),transparent)] px-5 py-4">
+    <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.18),transparent_28rem)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
         <div>
-          <div className="text-base font-semibold text-foreground">Search results</div>
+          <div className="text-base font-semibold text-foreground">TradingView Store</div>
           {typeof totalAvailablePages === 'number' && totalAvailablePages > 0 ? (
             <div className="mt-1 text-xs text-muted-foreground">
-              TradingView reports {totalAvailablePages} page{totalAvailablePages === 1 ? '' : 's'}
+              {totalAvailablePages} page{totalAvailablePages === 1 ? '' : 's'}
               {typeof totalAvailableResults === 'number'
                 ? ` (${totalAvailableResults} results)`
                 : ''}
-              {' '}for this query.
             </div>
           ) : null}
         </div>
-        <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs text-muted-foreground">
+        <div className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-3 py-1.5 text-xs font-medium text-muted-foreground">
           {searchResults.length} loaded
           {loadedPages > 0 ? ` - ${loadedPages} page${loadedPages === 1 ? '' : 's'}` : ''}
           {typeof totalAvailablePages === 'number' && totalAvailablePages > 0
@@ -72,7 +71,7 @@ export default function TradingViewLibraryResultsPanel({
         {searchResults.length === 0 ? (
           <TradingViewLibraryResultsEmptyState searching={searching} />
         ) : (
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4 2xl:grid-cols-[repeat(auto-fill,minmax(390px,1fr))]">
             {searchResults.map((item) => (
               <TradingViewLibraryResultCard
                 key={item.external_id}
@@ -85,7 +84,7 @@ export default function TradingViewLibraryResultsPanel({
               />
             ))}
 
-            <div className="flex flex-col items-center gap-3 pt-2">
+            <div className="col-span-full flex flex-col items-center gap-3 pt-2">
               {canLoadMore ? (
                 <Button
                   variant="secondary"

@@ -38,7 +38,7 @@ export default function TradingViewLibraryWorkspace({
 
   return (
     <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <TradingViewLibrarySearchPanel
           query={query}
           scriptType={scriptType}

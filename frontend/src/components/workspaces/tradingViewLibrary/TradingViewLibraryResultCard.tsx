@@ -44,7 +44,7 @@ type CommentsState = {
 }
 
 const resultActionLinkClassName =
-  'inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.62)] px-3.5 py-2 text-xs font-medium leading-none text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)] transition-all duration-200 hover:border-border hover:bg-[hsl(var(--surface-soft)/0.78)]'
+  'inline-flex min-h-9 w-11 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.62)] text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)] transition-all duration-200 hover:border-border hover:bg-[hsl(var(--surface-soft)/0.78)]'
 
 const isTradingViewImportedScript = (
   value: TradingViewImportedScript | null | void,
@@ -66,6 +66,8 @@ export default function TradingViewLibraryResultCard({
   const isChecking = isCompileCheckActive(importedItem?.engine_last_status)
   const visibleCommentsCount =
     importedItem?.comments_count ?? item.comments_count ?? importedItem?.stored_comments_count ?? 0
+  const author = item.author_username || 'Unknown author'
+  const scriptTypeLabel = item.script_type || 'strategy'
   const [commentsState, setCommentsState] = useState<CommentsState>({
     open: false,
     loading: false,
@@ -115,53 +117,61 @@ export default function TradingViewLibraryResultCard({
 
   return (
     <>
-      <article className="overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]">
-        <div className="grid gap-4 p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="min-h-[188px] overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] lg:h-full lg:min-h-[220px]">
-            <TradingViewPreviewImage
-              src={item.preview_image_url}
-              alt={item.name}
-              onOpen={onOpenPreview}
+      <article className="group flex h-full min-h-[452px] flex-col overflow-hidden rounded-lg border border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--surface-soft)/0.08))] shadow-[0_18px_46px_hsl(var(--shadow)/0.16)] transition-all duration-200 hover:-translate-y-[2px] hover:border-[hsl(var(--primary)/0.34)] hover:shadow-[0_24px_60px_hsl(var(--shadow)/0.24)]">
+        <div className="relative aspect-[16/8.4] overflow-hidden border-b border-border/70 bg-[hsl(var(--surface-strong)/0.96)]">
+          <TradingViewPreviewImage
+            src={item.preview_image_url}
+            alt={item.name}
+            onOpen={onOpenPreview}
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
+            <div className="min-w-0 max-w-[72%] rounded-lg border border-white/10 bg-[hsl(var(--shadow)/0.55)] px-3 py-2 text-white shadow-[0_12px_30px_hsl(var(--shadow)/0.28)] backdrop-blur-md">
+              <div className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-white/68">
+                {scriptTypeLabel}
+              </div>
+              <div className="mt-1 truncate text-sm font-semibold leading-tight">{author}</div>
+            </div>
+            <TradingViewLibraryResultBadges
+              importedItem={importedItem}
+              isImported={isImported}
+              isChecking={isChecking}
             />
           </div>
+        </div>
 
+        <div className="flex flex-1 flex-col p-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="truncate text-lg font-semibold text-foreground">{item.name}</div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {item.author_username || 'Unknown author'} - {item.script_type || 'strategy'}
-                </div>
-              </div>
-              <TradingViewLibraryResultBadges
-                importedItem={importedItem}
-                isImported={isImported}
-                isChecking={isChecking}
-              />
+            <div className="line-clamp-2 min-h-[2.75rem] text-base font-semibold leading-[1.35] text-foreground">
+              {item.name}
             </div>
 
             <TradingViewLibraryResultStats item={item} />
 
             {item.description ? (
-              <p className="mt-4 line-clamp-4 text-sm leading-7 text-muted-foreground">
+              <p className="mt-3 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
                 {item.description}
               </p>
             ) : (
-              <p className="mt-4 text-sm leading-7 text-muted-foreground">
-                TradingView did not expose a description preview for this publication.
+              <p className="mt-3 min-h-[3rem] text-sm leading-6 text-muted-foreground">
+                No description preview.
               </p>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <a
-                href={item.detail_url}
-                target="_blank"
-                rel="noreferrer"
-                className={resultActionLinkClassName}
-              >
-                Open page
-                <ExternalLink size={13} />
-              </a>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-y border-border/60 py-2 text-[11px] text-muted-foreground">
+              <span>
+                Created <span className="font-semibold text-foreground">{formatDate(item.source_created_at)}</span>
+              </span>
+              <span>
+                Updated{' '}
+                <span className="font-semibold text-foreground">
+                  {formatDate(item.source_updated_at || item.source_created_at)}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-auto pt-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
               <Button
                 variant="primary"
                 size="sm"
@@ -171,6 +181,7 @@ export default function TradingViewLibraryResultCard({
                     : void onImport(item, 'studio')
                 }
                 disabled={isImporting}
+                className="w-full"
               >
                 {isImporting && importMode === 'studio' ? (
                   <RefreshCw size={14} className="animate-spin" />
@@ -180,7 +191,7 @@ export default function TradingViewLibraryResultCard({
                 {isImported
                   ? 'Open in Studio'
                   : importMode === 'studio'
-                    ? 'Importing to Studio'
+                    ? 'Importing'
                     : 'Open in Studio'}
               </Button>
               <Button
@@ -189,14 +200,26 @@ export default function TradingViewLibraryResultCard({
                 onClick={() => void openComments()}
                 disabled={commentsBusy || isImporting}
                 title={isImported ? 'Open saved TradingView comments' : 'Save in DB and open comments'}
+                aria-label={`Open comments for ${item.name}`}
+                className="px-3"
               >
                 {commentsBusy ? (
                   <RefreshCw size={14} className="animate-spin" />
                 ) : (
                   <MessageSquare size={14} />
                 )}
-                Comments {formatCount(visibleCommentsCount)}
+                {formatCount(visibleCommentsCount)}
               </Button>
+              <a
+                href={item.detail_url}
+                target="_blank"
+                rel="noreferrer"
+                className={resultActionLinkClassName}
+                title="Open TradingView page"
+                aria-label={`Open TradingView page for ${item.name}`}
+              >
+                <ExternalLink size={14} />
+              </a>
             </div>
           </div>
         </div>
@@ -225,10 +248,10 @@ function TradingViewLibraryResultBadges({
   isChecking: boolean
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
       {isImported ? (
         <span
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--primary)/0.10)] text-[11px] font-bold text-[hsl(var(--primary)/0.95)]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[hsl(var(--primary)/0.32)] bg-[hsl(var(--primary)/0.18)] text-[11px] font-bold text-[hsl(var(--primary)/0.98)] shadow-[0_10px_24px_hsl(var(--shadow)/0.2)] backdrop-blur-md"
           title="Saved in DB"
         >
           S
@@ -236,14 +259,14 @@ function TradingViewLibraryResultBadges({
       ) : null}
       {importedItem?.engine_debug_required ? (
         <span
-          className="rounded-full border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-1 text-[11px] font-medium text-destructive"
+          className="rounded-full border border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.14)] px-3 py-1 text-[11px] font-medium text-destructive shadow-[0_10px_24px_hsl(var(--shadow)/0.2)] backdrop-blur-md"
           title={importedItem.engine_last_error ?? 'Saved import still needs engine debugging.'}
         >
           Engine issue
         </span>
       ) : null}
       {isImported && isChecking ? (
-        <span className="rounded-full border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.1)] px-3 py-1 text-[11px] font-medium text-[hsl(var(--primary)/0.92)]">
+        <span className="rounded-full border border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--primary)/0.14)] px-3 py-1 text-[11px] font-medium text-[hsl(var(--primary)/0.95)] shadow-[0_10px_24px_hsl(var(--shadow)/0.2)] backdrop-blur-md">
           Checking...
         </span>
       ) : null}
@@ -254,23 +277,17 @@ function TradingViewLibraryResultBadges({
 function TradingViewLibraryResultStats({ item }: { item: TradingViewSearchItem }) {
   return (
     <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-      <span className="rounded-full border border-border/70 px-2 py-1">
-        <Heart size={11} className="mr-1 inline-block" />
+      <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2 py-1">
+        <Heart size={11} className="text-[hsl(var(--tv-red)/0.9)]" />
         {formatCount(item.likes_count)}
       </span>
-      <span className="rounded-full border border-border/70 px-2 py-1">
-        <MessageSquare size={11} className="mr-1 inline-block" />
+      <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2 py-1">
+        <MessageSquare size={11} className="text-[hsl(var(--primary)/0.86)]" />
         {formatCount(item.comments_count)}
       </span>
-      <span className="rounded-full border border-border/70 px-2 py-1">
-        <Eye size={11} className="mr-1 inline-block" />
+      <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2 py-1">
+        <Eye size={11} className="text-[hsl(var(--tv-blue)/0.86)]" />
         {formatCount(item.views_count)}
-      </span>
-      <span className="rounded-full border border-border/70 px-2 py-1">
-        Created {formatDate(item.source_created_at)}
-      </span>
-      <span className="rounded-full border border-border/70 px-2 py-1">
-        Updated {formatDate(item.source_updated_at || item.source_created_at)}
       </span>
     </div>
   )

@@ -33,15 +33,26 @@ export default function TradingViewLibrarySearchPanel({
   onSearchSubmit,
 }: TradingViewLibrarySearchPanelProps) {
   return (
-    <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
-      <div className="border-b border-border/70 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5">
+    <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--surface-soft)/0.08))]">
+      <div className="border-b border-border/70 px-5 py-5">
         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.85)]">
           TradingView Importer
         </div>
-        <h2 className="mt-2 text-2xl font-semibold text-foreground">Public script library</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Search public TradingView scripts and import them into Studio.
-        </p>
+        <h2 className="mt-2 text-2xl font-semibold text-foreground">Strategy Store</h2>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-strong)/0.38)] px-3 py-2">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Source
+            </div>
+            <div className="mt-1 font-semibold text-foreground">TradingView</div>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-strong)/0.38)] px-3 py-2">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Scope
+            </div>
+            <div className="mt-1 font-semibold text-foreground">Public</div>
+          </div>
+        </div>
       </div>
 
       <form className="space-y-4 px-5 py-5" onSubmit={onSearchSubmit}>
