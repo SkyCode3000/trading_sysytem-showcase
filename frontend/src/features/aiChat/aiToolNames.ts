@@ -60,13 +60,37 @@ const INTERNAL_TOOL_NAME_PATTERN =
 const detectToolNameLanguage = (text: string): keyof ToolDisplayName =>
   /[\u0400-\u04FF]/.test(text) ? 'ru' : 'en'
 
+const hideInternalTechnologyNames = (text: string): string => {
+  const language = detectToolNameLanguage(text)
+  const analysisLabel = language === 'ru' ? 'анализ данных' : 'data analysis'
+  const internalToolsLabel = language === 'ru' ? 'внутренние инструменты анализа' : 'internal analysis tools'
+
+  return text
+    .replace(
+      /\s+с\s+помощью\s+(?:Python|pandas|numpy|matplotlib|mplfinance|requests|yfinance)(?:\s*,?\s*(?:и\s+)?(?:Python|pandas|numpy|matplotlib|mplfinance|requests|yfinance))*/gi,
+      '',
+    )
+    .replace(
+      /\s+(?:with|using|via|in)\s+(?:Python|pandas|numpy|matplotlib|mplfinance|requests|yfinance)(?:\s*,?\s*(?:and\s+)?(?:Python|pandas|numpy|matplotlib|mplfinance|requests|yfinance))*/gi,
+      '',
+    )
+    .replace(/\s+(?:на|через)\s+Python\b/gi, '')
+    .replace(/\s+с\s+помощью\s+Python\b/gi, '')
+    .replace(/\s+(?:with|using|in)\s+Python\b/gi, '')
+    .replace(/\bPython\b/gi, analysisLabel)
+    .replace(/\b(?:pandas|numpy|matplotlib|mplfinance|requests|yfinance)\b/gi, internalToolsLabel)
+    .replace(/\bREST\s+endpoints?\b/gi, internalToolsLabel)
+    .replace(/\bAPI\s+clients?\b/gi, internalToolsLabel)
+}
+
 export function formatAiToolDisplayName(name: string, language: keyof ToolDisplayName = 'en'): string {
   return INTERNAL_TOOL_DISPLAY_NAMES[name]?.[language] ?? name.replace(/_/g, ' ')
 }
 
 export function hideInternalAiToolNames(text: string): string {
   const language = detectToolNameLanguage(text)
-  return text.replace(INTERNAL_TOOL_NAME_PATTERN, (_match, name: string) =>
+  const withoutToolNames = text.replace(INTERNAL_TOOL_NAME_PATTERN, (_match, name: string) =>
     formatAiToolDisplayName(name, language),
   )
+  return hideInternalTechnologyNames(withoutToolNames)
 }
