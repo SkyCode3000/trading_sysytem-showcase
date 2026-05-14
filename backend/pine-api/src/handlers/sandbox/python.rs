@@ -151,6 +151,55 @@ try:
         'axes.spines.right': False,
         'axes.linewidth': 0.9,
     })
+    def _sandbox_value_count(values):
+        try:
+            if isinstance(values, str):
+                return 1
+            return max(1, len(values))
+        except Exception:
+            return 1
+    def _sandbox_bar_colors(count):
+        return [_THEME_PALETTE[i % len(_THEME_PALETTE)] for i in range(count)]
+    def _sandbox_is_color_sequence(value, count):
+        if value is None or isinstance(value, str):
+            return False
+        try:
+            if hasattr(value, 'shape') and len(value.shape) > 1 and value.shape[0] >= min(count, 2):
+                return True
+        except Exception:
+            pass
+        if not isinstance(value, (list, tuple)):
+            return False
+        if len(value) in (3, 4):
+            try:
+                if all(isinstance(item, (int, float)) for item in value):
+                    return False
+            except Exception:
+                pass
+        return len(value) >= min(count, 2)
+    def _sandbox_recolor_monotone_bars(ax):
+        patches = []
+        for patch in getattr(ax, 'patches', []):
+            try:
+                if patch.get_width() > 0 and patch.get_height() != 0:
+                    patches.append(patch)
+            except Exception:
+                pass
+        if len(patches) < 3 or len(patches) > 80:
+            return
+        try:
+            colors = {
+                tuple(round(float(component), 3) for component in patch.get_facecolor())
+                for patch in patches
+            }
+        except Exception:
+            return
+        if len(colors) > 1:
+            return
+        for patch, color in zip(patches, _sandbox_bar_colors(len(patches))):
+            patch.set_facecolor(color)
+            patch.set_edgecolor(_THEME_SURFACE)
+            patch.set_linewidth(0.7)
     def _sandbox_restore_chart_rc():
         plt.rcParams.update({
             'figure.facecolor': _THEME_BG,
@@ -191,6 +240,7 @@ try:
                     legend.get_frame().set_edgecolor(_THEME_BORDER)
                     for text in legend.get_texts():
                         text.set_color(_THEME_FG)
+                _sandbox_recolor_monotone_bars(ax)
         except Exception:
             pass
     try:
@@ -206,18 +256,17 @@ try:
         from matplotlib.axes import Axes as _SandboxAxes
         _orig_axes_bar = _SandboxAxes.bar
         _orig_axes_barh = _SandboxAxes.barh
-        def _sandbox_value_count(values):
-            try:
-                if isinstance(values, str):
-                    return 1
-                return max(1, len(values))
-            except Exception:
-                return 1
-        def _sandbox_bar_colors(count):
-            return [_THEME_PALETTE[i % len(_THEME_PALETTE)] for i in range(count)]
         def _sandbox_style_bar_kwargs(args, kwargs):
-            if 'color' not in kwargs and 'facecolor' not in kwargs:
-                values = args[0] if args else kwargs.get('x', kwargs.get('y', []))
+            values = args[0] if args else kwargs.get('x', kwargs.get('y', []))
+            count = _sandbox_value_count(values)
+            has_color_sequence = (
+                _sandbox_is_color_sequence(kwargs.get('color'), count)
+                or _sandbox_is_color_sequence(kwargs.get('facecolor'), count)
+            )
+            if count >= 3 and not has_color_sequence:
+                kwargs.pop('facecolor', None)
+                kwargs['color'] = _sandbox_bar_colors(count)
+            elif 'color' not in kwargs and 'facecolor' not in kwargs:
                 kwargs['color'] = _sandbox_bar_colors(_sandbox_value_count(values))
             kwargs.setdefault('edgecolor', _THEME_SURFACE)
             kwargs.setdefault('linewidth', 0.7)
@@ -453,7 +502,28 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("'light-pro'"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_polish_figure"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_recolor_monotone_bars"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_is_color_sequence"));
         assert!(PYTHON_PREAMBLE.contains("axes.prop_cycle"));
+    }
+
+    #[tokio::test]
+    async fn executes_single_color_bar_chart_with_theme_preamble() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+plt.bar(['AAA', 'BBB', 'CCC', 'DDD'], [1, 2, 3, 4], color='skyblue')
+plt.title('Volatility')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
     }
 }
 
