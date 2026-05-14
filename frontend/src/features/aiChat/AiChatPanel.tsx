@@ -18,6 +18,7 @@ import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
 import { NoTokenWarning } from './ChatStates'
 import { ConversationHeader } from './ConversationHeader'
+import { parseAiCodeReviewChatCommand } from './aiCodeReviewCommand'
 import { parseAiDemoCockpitCommand } from './aiDemoCockpitModel'
 import { useAiChatSendMessage } from './useAiChatSendMessage'
 import { useAiConversationData } from './useAiConversationData'
@@ -37,10 +38,23 @@ const readDemoCockpitDefault = () =>
   localStorage.getItem(DEMO_COCKPIT_STORAGE_KEY) !== 'false'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
-  const { aiBacktestContext, code, setCode, symbol, timeframe, result, strategyXRay, setStrategyXRay } = useAppStore(
+  const {
+    aiBacktestContext,
+    aiCodeReview,
+    code,
+    setAiCodeReview,
+    setCode,
+    symbol,
+    timeframe,
+    result,
+    strategyXRay,
+    setStrategyXRay,
+  } = useAppStore(
     (state) => ({
       aiBacktestContext: state.aiBacktestContext,
+      aiCodeReview: state.aiCodeReview,
       code: state.code,
+      setAiCodeReview: state.setAiCodeReview,
       setCode: state.setCode,
       symbol: state.symbol,
       timeframe: state.timeframe,
@@ -253,6 +267,43 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   ])
 
   const submitMessage = useCallback((text: string) => {
+    const promptText = text.trim()
+    const latestAssistantText = [...messages]
+      .reverse()
+      .find((message) => message.role === 'assistant' && message.content.trim())
+      ?.content ?? ''
+    const reviewCommand = aiCodeReview
+      ? parseAiCodeReviewChatCommand(promptText, latestAssistantText)
+      : null
+    if (reviewCommand && aiCodeReview) {
+      const now = Date.now()
+      if (reviewCommand === 'rollback') {
+        setCode(aiCodeReview.beforeCode)
+        setAiCodeReview(null)
+      } else {
+        setAiCodeReview(null)
+      }
+      setInput('')
+      setTimeout(autoResizeTextarea, 0)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `local-review-user-${now}`,
+          role: 'user',
+          content: promptText,
+        },
+        {
+          id: `local-review-assistant-${now}`,
+          role: 'assistant',
+          content: reviewCommand === 'rollback'
+            ? 'Rolled back AI changes: restored the code from before the last edit.'
+            : 'Accepted AI changes: kept the current editor code and closed review mode.',
+        },
+      ])
+      setTimeout(() => scrollToBottom('smooth'), 0)
+      return
+    }
+
     const command = parseAiDemoCockpitCommand(text)
     if (command) {
       setDemoCockpitMode(command === 'enable', text.trim())
@@ -263,7 +314,18 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
       return
     }
     void sendMessage(text)
-  }, [runStrategyXRay, sendMessage, setDemoCockpitMode])
+  }, [
+    aiCodeReview,
+    autoResizeTextarea,
+    messages,
+    runStrategyXRay,
+    scrollToBottom,
+    sendMessage,
+    setAiCodeReview,
+    setCode,
+    setDemoCockpitMode,
+    setMessages,
+  ])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
