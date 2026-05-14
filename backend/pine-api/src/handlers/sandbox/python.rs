@@ -96,24 +96,29 @@ try:
             'grid_alpha': 0.55,
         },
     }
-    _CHART_DATA_PALETTE = [
-        '#2C6E91', '#287D92', '#238B8D', '#2F9B7F', '#55AF6A',
-        '#86C648', '#B8DE29', '#F1E51D',
-    ]
-    _CHART_VERTICAL_PALETTE = [
-        '#1B1B8E', '#4C02A1', '#7401A8', '#9B179E', '#BD3786',
-        '#D8576B', '#ED7953', '#FA9F3A', '#FDC926',
-    ]
-    _CHART_POSITIVE_PALETTE = ['#8B148B', '#B12A90', '#D34C7A', '#F06E54']
-    _CHART_NEGATIVE_PALETTE = ['#FDC926', '#F69A3A', '#E66C56', '#C9476E']
+    _CHART_PALETTE_SETS = {
+        'aurora': ['#244C9A', '#1E6CA6', '#168A9F', '#1BA184', '#55B96E', '#A4D64B', '#F2D24E'],
+        'ember': ['#2A2175', '#5A189A', '#8A1C9A', '#BC3179', '#E35E56', '#F9933B', '#FFD166'],
+        'reef': ['#145C78', '#087F8C', '#0EAD98', '#5FCB8E', '#F6C85F', '#F28E2B', '#D95F59'],
+        'berry': ['#30307E', '#5842A3', '#8751B8', '#B5459C', '#D6507E', '#EF746F', '#F7B267'],
+        'copper': ['#293241', '#3D5A80', '#5E7796', '#B36A5E', '#D98A48', '#EFB458', '#F6D365'],
+        'signal': ['#1F3B73', '#335C9E', '#3587A4', '#2AA876', '#7BC950', '#F2C14E', '#F78154'],
+        'profit': ['#175F66', '#12817A', '#1AA179', '#44BF77', '#91D463'],
+        'risk': ['#FFD166', '#F9A03F', '#E76F51', '#C44569', '#8A1C7C'],
+    }
+    _CHART_DATA_PALETTE = list(_CHART_PALETTE_SETS['aurora'])
+    _CHART_VERTICAL_PALETTE = list(_CHART_PALETTE_SETS['ember'])
+    _CHART_POSITIVE_PALETTE = list(_CHART_PALETTE_SETS['profit'])
+    _CHART_NEGATIVE_PALETTE = list(_CHART_PALETTE_SETS['risk'])
     _CHART_NEUTRAL_BAR = '#6B7C93'
+    _SANDBOX_GRADIENT_BAR_LIMIT = 120
     _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
     _THEME_BG      = _theme['bg']
     _THEME_SURFACE = _theme['surface']
     _THEME_FG      = _theme['fg']
     _THEME_MUTED   = _theme['muted']
     _THEME_BORDER  = _theme['border']
-    _CHART_PALETTE = _CHART_DATA_PALETTE
+    _CHART_PALETTE = list(_CHART_DATA_PALETTE)
     _THEME_PRIMARY = _CHART_PALETTE[0]
     _THEME_GREEN   = _CHART_PALETTE[1]
     _THEME_RED     = _CHART_PALETTE[3]
@@ -183,6 +188,33 @@ try:
         except Exception:
             index = min(len(palette) - 1, max(0, int(round(ratio * (len(palette) - 1)))))
             return palette[index]
+    def chart_palette(name='aurora', n=None, reverse=False):
+        palette = list(_CHART_PALETTE_SETS.get(str(name or 'aurora').lower(), _CHART_PALETTE_SETS['aurora']))
+        if reverse:
+            palette = list(reversed(palette))
+        if n is None:
+            return palette
+        try:
+            count = max(1, int(n))
+        except Exception:
+            return palette
+        if count <= 1:
+            return [palette[-1]]
+        return [
+            _sandbox_interpolate_palette(palette, index / max(1, count - 1))
+            for index in range(count)
+        ]
+    def use_chart_palette(name='aurora'):
+        global _CHART_PALETTE, _CHART_DATA_PALETTE, _CHART_VERTICAL_PALETTE
+        palette = list(_CHART_PALETTE_SETS.get(str(name or 'aurora').lower(), _CHART_PALETTE_SETS['aurora']))
+        _CHART_PALETTE = palette
+        _CHART_DATA_PALETTE = palette
+        _CHART_VERTICAL_PALETTE = palette
+        try:
+            plt.rcParams['axes.prop_cycle'] = matplotlib.cycler(color=_CHART_PALETTE)
+        except Exception:
+            pass
+        return palette
     def _sandbox_normalized_ratio(value, min_value, max_value):
         span = max_value - min_value
         if abs(span) < 1e-12:
@@ -298,15 +330,95 @@ try:
                 for patch in patches
             ]
         except Exception:
-            return
+            return patches
         if not _sandbox_should_recolor_bars(patches, colors):
-            return
+            return patches
         values = [_sandbox_patch_signed_value(patch) for patch in patches]
         horizontal = _sandbox_patches_are_horizontal(patches)
         for patch, color in zip(patches, _sandbox_bar_colors_for_values(values, horizontal)):
             patch.set_facecolor(color)
             patch.set_edgecolor(_THEME_SURFACE)
             patch.set_linewidth(0.7)
+        return patches
+    def _sandbox_blend_color(color, target, amount):
+        try:
+            import matplotlib.colors as mcolors
+            amount = min(1.0, max(0.0, float(amount)))
+            source_rgb = mcolors.to_rgb(color)
+            target_rgb = mcolors.to_rgb(target)
+            return tuple(source_rgb[index] * (1.0 - amount) + target_rgb[index] * amount for index in range(3))
+        except Exception:
+            return color
+    def _sandbox_bar_gradient_rgba(color, horizontal=False):
+        try:
+            import numpy as np
+            base_alpha = color[3] if len(color) > 3 else 1.0
+            start = _sandbox_blend_color(color, '#05070d', 0.28)
+            middle = _sandbox_blend_color(color, '#ffffff', 0.16)
+            end = _sandbox_blend_color(color, '#ffffff', 0.30)
+            steps = 72
+            gradient = np.zeros((steps, 1, 4), dtype=float)
+            for index in range(steps):
+                ratio = index / max(1, steps - 1)
+                if ratio < 0.58:
+                    local = ratio / 0.58
+                    rgb = tuple(start[channel] * (1.0 - local) + middle[channel] * local for channel in range(3))
+                else:
+                    local = (ratio - 0.58) / 0.42
+                    rgb = tuple(middle[channel] * (1.0 - local) + end[channel] * local for channel in range(3))
+                gradient[index, 0, :3] = rgb
+                gradient[index, 0, 3] = base_alpha
+            if horizontal:
+                gradient = np.transpose(gradient, (1, 0, 2))
+            return gradient
+        except Exception:
+            return None
+    def _sandbox_apply_bar_gradients(ax, patches=None):
+        try:
+            patches = list(patches) if patches is not None else [
+                patch
+                for patch in getattr(ax, 'patches', [])
+                if patch.get_width() != 0 and patch.get_height() != 0
+            ]
+            if len(patches) == 0 or len(patches) > _SANDBOX_GRADIENT_BAR_LIMIT:
+                return
+            horizontal = _sandbox_patches_are_horizontal(patches)
+            xlim = ax.get_xlim()
+            ylim = ax.get_ylim()
+            for patch in patches:
+                if getattr(patch, '_pine_gradient_applied', False):
+                    continue
+                color = tuple(float(component) for component in patch.get_facecolor())
+                if len(color) > 3 and color[3] <= 0.02:
+                    continue
+                gradient = _sandbox_bar_gradient_rgba(color, horizontal)
+                if gradient is None:
+                    continue
+                x0 = float(patch.get_x())
+                y0 = float(patch.get_y())
+                x1 = x0 + float(patch.get_width())
+                y1 = y0 + float(patch.get_height())
+                if abs(x1 - x0) < 1e-12 or abs(y1 - y0) < 1e-12:
+                    continue
+                extent = (min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1))
+                ax.imshow(
+                    gradient,
+                    extent=extent,
+                    aspect='auto',
+                    origin='lower',
+                    interpolation='bicubic',
+                    clip_path=patch,
+                    clip_on=True,
+                    zorder=patch.get_zorder() - 0.03,
+                )
+                patch.set_facecolor((color[0], color[1], color[2], 0.0))
+                patch.set_edgecolor(_THEME_SURFACE)
+                patch.set_linewidth(0.7)
+                setattr(patch, '_pine_gradient_applied', True)
+            ax.set_xlim(xlim)
+            ax.set_ylim(ylim)
+        except Exception:
+            pass
     def _sandbox_restore_chart_rc():
         plt.rcParams.update({
             'figure.facecolor': _THEME_BG,
@@ -347,7 +459,8 @@ try:
                     legend.get_frame().set_edgecolor(_THEME_BORDER)
                     for text in legend.get_texts():
                         text.set_color(_THEME_FG)
-                _sandbox_recolor_flat_bars(ax)
+                patches = _sandbox_recolor_flat_bars(ax)
+                _sandbox_apply_bar_gradients(ax, patches)
         except Exception:
             pass
     try:
@@ -613,9 +726,12 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("_PINE_APP_THEME"));
         assert!(PYTHON_PREAMBLE.contains("'light-pro'"));
         assert!(PYTHON_PREAMBLE.contains("_CHART_DATA_PALETTE"));
+        assert!(PYTHON_PREAMBLE.contains("_CHART_PALETTE_SETS"));
+        assert!(PYTHON_PREAMBLE.contains("chart_palette"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_polish_figure"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_recolor_flat_bars"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_apply_bar_gradients"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_is_color_sequence"));
         assert!(PYTHON_PREAMBLE.contains("axes.prop_cycle"));
     }
@@ -639,6 +755,32 @@ plt.show()
         assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
         assert!(
             response.stdout.contains("bar_color_count=4"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn polishes_bar_charts_with_inner_gradients() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots()
+ax.bar(['SOL', 'BTC', 'ETH', 'BNB'], [8.4, 5.1, 6.2, 3.7], color=chart_palette('ember', 4))
+_sandbox_polish_figure(fig)
+print(f'gradient_images={len(ax.images)}')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("gradient_images=4"),
             "stdout: {}",
             response.stdout
         );
