@@ -223,6 +223,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
       {aiCodeReview && (
         <AiCodeReviewPanel
+          themeId={themeId}
           review={aiCodeReview}
           mode={aiReviewMode}
           onModeChange={setAiReviewMode}

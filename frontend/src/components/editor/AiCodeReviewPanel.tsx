@@ -10,6 +10,7 @@ import UnifiedCodeDiffView from './UnifiedCodeDiffView'
 export type AiCodeReviewMode = 'hidden' | 'unified'
 
 type AiCodeReviewPanelProps = {
+  themeId: string
   review: AiCodeReview
   mode: AiCodeReviewMode
   onModeChange: (mode: AiCodeReviewMode) => void
@@ -69,6 +70,7 @@ export function AiCodeReviewActions({
 }
 
 export default function AiCodeReviewPanel({
+  themeId,
   review,
   mode,
   onModeChange,
@@ -127,7 +129,7 @@ export default function AiCodeReviewPanel({
 
       {mode === 'unified' && (
         <div className="min-h-0 flex-1 overflow-hidden border-t border-border/45">
-          <UnifiedCodeDiffView diff={diff} />
+          <UnifiedCodeDiffView diff={diff} themeId={themeId} />
         </div>
       )}
     </div>
