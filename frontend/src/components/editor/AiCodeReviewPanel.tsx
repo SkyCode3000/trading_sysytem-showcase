@@ -1,4 +1,3 @@
-import { DiffEditor } from '@monaco-editor/react'
 import { Check, GitCompare, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
 import { buildUnifiedCodeDiff } from '../../features/aiChat/aiCodeReviewDiff'
@@ -6,13 +5,11 @@ import { cn } from '../../lib/cn'
 import type { AiCodeReview } from '../../store/appStore.state'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
-import { buildMonacoTheme } from './monacoEditorTheme'
-import { registerPineMonarchLanguage } from './pineMonarchLanguage'
+import UnifiedCodeDiffView from './UnifiedCodeDiffView'
 
 export type AiCodeReviewMode = 'hidden' | 'unified'
 
 type AiCodeReviewPanelProps = {
-  monacoTheme: string
   review: AiCodeReview
   mode: AiCodeReviewMode
   onModeChange: (mode: AiCodeReviewMode) => void
@@ -71,7 +68,6 @@ export function AiCodeReviewActions({
 }
 
 export default function AiCodeReviewPanel({
-  monacoTheme,
   review,
   mode,
   onModeChange,
@@ -130,48 +126,7 @@ export default function AiCodeReviewPanel({
 
       {mode === 'unified' && (
         <div className="min-h-0 flex-1 overflow-hidden border-t border-border/45">
-          <DiffEditor
-            height="100%"
-            original={review.beforeCode}
-            modified={review.afterCode}
-            language="pine"
-            theme={monacoTheme}
-            options={{
-              readOnly: true,
-              originalEditable: false,
-              renderSideBySide: false,
-              hideUnchangedRegions: { enabled: false },
-              renderIndicators: true,
-              renderMarginRevertIcon: false,
-              renderOverviewRuler: false,
-              overviewRulerLanes: 0,
-              overviewRulerBorder: false,
-              hideCursorInOverviewRuler: true,
-              minimap: {
-                enabled: true,
-                scale: 1,
-                renderCharacters: true,
-                showSlider: 'mouseover',
-                side: 'right',
-              },
-              fontSize: 13,
-              fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-              fontLigatures: false,
-              lineHeight: 20,
-              lineNumbers: 'on',
-              scrollBeyondLastLine: false,
-              automaticLayout: true,
-              wordWrap: 'off',
-              diffWordWrap: 'off',
-              padding: { top: 16, bottom: 16 },
-            }}
-            beforeMount={(monaco) => {
-              monaco.editor.defineTheme('tv-dark', buildMonacoTheme('dark-pro', 'vs-dark'))
-              monaco.editor.defineTheme('tv-light', buildMonacoTheme('light-pro', 'vs'))
-              monaco.editor.defineTheme('tv-contrast', buildMonacoTheme('contrast', 'hc-black'))
-              registerPineMonarchLanguage(monaco)
-            }}
-          />
+          <UnifiedCodeDiffView diff={diff} />
         </div>
       )}
     </div>

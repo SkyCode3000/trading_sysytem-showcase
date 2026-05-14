@@ -1,35 +1,35 @@
 import type { Monaco } from '@monaco-editor/react'
 
-const PINE_KEYWORDS = [
+export const PINE_KEYWORDS = [
   'if', 'else', 'for', 'while', 'to', 'by', 'in', 'and', 'or', 'not',
   'import', 'export', 'switch', 'type', 'method', 'enum',
 ]
 
-const PINE_DECLARATIONS = [
+export const PINE_DECLARATIONS = [
   'strategy', 'indicator', 'library',
 ]
 
-const PINE_STORAGE_KEYWORDS = [
+export const PINE_STORAGE_KEYWORDS = [
   'var', 'varip',
 ]
 
-const PINE_CONSTANTS = [
+export const PINE_CONSTANTS = [
   'true', 'false', 'na',
 ]
 
-const PINE_TYPE_KEYWORDS = [
+export const PINE_TYPE_KEYWORDS = [
   'int', 'float', 'bool', 'string', 'color', 'line', 'label', 'box',
   'table', 'array', 'matrix', 'map', 'series', 'simple', 'const',
 ]
 
-const PINE_BUILTINS = [
+export const PINE_BUILTINS = [
   'ta', 'math', 'str', 'array', 'matrix', 'map', 'request', 'ticker',
   'syminfo', 'timeframe', 'plot', 'plotshape', 'plotchar', 'plotarrow',
   'hline', 'fill', 'bgcolor', 'barcolor', 'input', 'alert', 'log',
   'runtime', 'strategy',
 ]
 
-const PINE_SERIES = [
+export const PINE_SERIES = [
   'bar_index', 'close', 'open', 'high', 'low', 'volume', 'time',
   'hl2', 'hlc3', 'ohlc4',
 ]
