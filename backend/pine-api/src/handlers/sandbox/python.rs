@@ -97,9 +97,16 @@ try:
         },
     }
     _CHART_DATA_PALETTE = [
-        '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7',
-        '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6',
+        '#2C6E91', '#287D92', '#238B8D', '#2F9B7F', '#55AF6A',
+        '#86C648', '#B8DE29', '#F1E51D',
     ]
+    _CHART_VERTICAL_PALETTE = [
+        '#1B1B8E', '#4C02A1', '#7401A8', '#9B179E', '#BD3786',
+        '#D8576B', '#ED7953', '#FA9F3A', '#FDC926',
+    ]
+    _CHART_POSITIVE_PALETTE = ['#8B148B', '#B12A90', '#D34C7A', '#F06E54']
+    _CHART_NEGATIVE_PALETTE = ['#FDC926', '#F69A3A', '#E66C56', '#C9476E']
+    _CHART_NEUTRAL_BAR = '#6B7C93'
     _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
     _THEME_BG      = _theme['bg']
     _THEME_SURFACE = _theme['surface']
@@ -161,6 +168,58 @@ try:
             return 1
     def _sandbox_bar_colors(count):
         return [_CHART_PALETTE[i % len(_CHART_PALETTE)] for i in range(count)]
+    def _sandbox_interpolate_palette(palette, ratio):
+        try:
+            import matplotlib.colors as mcolors
+            ratio = min(1.0, max(0.0, float(ratio)))
+            scaled = ratio * (len(palette) - 1)
+            lower = int(scaled)
+            upper = min(len(palette) - 1, lower + 1)
+            mix = scaled - lower
+            lower_rgb = mcolors.to_rgb(palette[lower])
+            upper_rgb = mcolors.to_rgb(palette[upper])
+            rgb = tuple(lower_rgb[index] * (1.0 - mix) + upper_rgb[index] * mix for index in range(3))
+            return mcolors.to_hex(rgb)
+        except Exception:
+            index = min(len(palette) - 1, max(0, int(round(ratio * (len(palette) - 1)))))
+            return palette[index]
+    def _sandbox_normalized_ratio(value, min_value, max_value):
+        span = max_value - min_value
+        if abs(span) < 1e-12:
+            return 0.72
+        return (value - min_value) / span
+    def _sandbox_bar_colors_for_values(values, horizontal=False):
+        try:
+            numeric_values = [float(value) for value in values]
+        except Exception:
+            return _sandbox_bar_colors(_sandbox_value_count(values))
+        if len(numeric_values) < 3:
+            return _sandbox_bar_colors(len(numeric_values))
+        has_positive = any(value > 0 for value in numeric_values)
+        has_negative = any(value < 0 for value in numeric_values)
+        if not (has_positive and has_negative):
+            min_value = min(numeric_values)
+            max_value = max(numeric_values)
+            palette = _CHART_DATA_PALETTE if horizontal else _CHART_VERTICAL_PALETTE
+            return [
+                _sandbox_interpolate_palette(palette, _sandbox_normalized_ratio(value, min_value, max_value))
+                for value in numeric_values
+            ]
+        max_positive = max([value for value in numeric_values if value > 0], default=1.0)
+        max_negative = max([abs(value) for value in numeric_values if value < 0], default=1.0)
+        colors = []
+        for value in numeric_values:
+            if value > 0:
+                palette = _CHART_POSITIVE_PALETTE
+                ratio = value / max_positive if max_positive else 0.0
+            elif value < 0:
+                palette = _CHART_NEGATIVE_PALETTE
+                ratio = abs(value) / max_negative if max_negative else 0.0
+            else:
+                colors.append(_CHART_NEUTRAL_BAR)
+                continue
+            colors.append(_sandbox_interpolate_palette(palette, ratio))
+        return colors
     def _sandbox_is_color_sequence(value, count):
         if value is None or isinstance(value, str):
             return False
@@ -188,6 +247,13 @@ try:
     def _sandbox_has_mixed_sign_bars(patches):
         values = [_sandbox_patch_signed_value(patch) for patch in patches]
         return any(value > 0 for value in values) and any(value < 0 for value in values)
+    def _sandbox_patches_are_horizontal(patches):
+        try:
+            widths = [abs(float(patch.get_width())) for patch in patches]
+            heights = [abs(float(patch.get_height())) for patch in patches]
+            return (sum(widths) / max(1, len(widths))) > (sum(heights) / max(1, len(heights))) * 1.4
+        except Exception:
+            return False
     def _sandbox_hue_span(rgb_colors):
         try:
             import colorsys
@@ -213,7 +279,7 @@ try:
         if len(unique_colors) <= 1:
             return True
         if _sandbox_has_mixed_sign_bars(patches) and len(unique_colors) <= 3:
-            return False
+            return True
         rgb_colors = [color[:3] for color in colors]
         if len(unique_colors) <= 2:
             return True
@@ -235,7 +301,9 @@ try:
             return
         if not _sandbox_should_recolor_bars(patches, colors):
             return
-        for patch, color in zip(patches, _sandbox_bar_colors(len(patches))):
+        values = [_sandbox_patch_signed_value(patch) for patch in patches]
+        horizontal = _sandbox_patches_are_horizontal(patches)
+        for patch, color in zip(patches, _sandbox_bar_colors_for_values(values, horizontal)):
             patch.set_facecolor(color)
             patch.set_edgecolor(_THEME_SURFACE)
             patch.set_linewidth(0.7)
@@ -295,25 +363,30 @@ try:
         from matplotlib.axes import Axes as _SandboxAxes
         _orig_axes_bar = _SandboxAxes.bar
         _orig_axes_barh = _SandboxAxes.barh
-        def _sandbox_style_bar_kwargs(args, kwargs):
-            values = args[0] if args else kwargs.get('x', kwargs.get('y', []))
-            count = _sandbox_value_count(values)
+        def _sandbox_style_bar_kwargs(args, kwargs, horizontal=False):
+            category_values = args[0] if args else kwargs.get('y' if horizontal else 'x', [])
+            bar_values = (
+                args[1]
+                if len(args) > 1
+                else kwargs.get('width' if horizontal else 'height', category_values)
+            )
+            count = _sandbox_value_count(category_values)
             has_color_sequence = (
                 _sandbox_is_color_sequence(kwargs.get('color'), count)
                 or _sandbox_is_color_sequence(kwargs.get('facecolor'), count)
             )
             if count >= 3 and not has_color_sequence:
                 kwargs.pop('facecolor', None)
-                kwargs['color'] = _sandbox_bar_colors(count)
+                kwargs['color'] = _sandbox_bar_colors_for_values(bar_values, horizontal)
             elif 'color' not in kwargs and 'facecolor' not in kwargs:
-                kwargs['color'] = _sandbox_bar_colors(_sandbox_value_count(values))
+                kwargs['color'] = _sandbox_bar_colors_for_values(bar_values, horizontal)
             kwargs.setdefault('edgecolor', _THEME_SURFACE)
             kwargs.setdefault('linewidth', 0.7)
             return kwargs
         def _sandbox_bar(self, *args, **kwargs):
-            return _orig_axes_bar(self, *args, **_sandbox_style_bar_kwargs(args, kwargs))
+            return _orig_axes_bar(self, *args, **_sandbox_style_bar_kwargs(args, kwargs, False))
         def _sandbox_barh(self, *args, **kwargs):
-            return _orig_axes_barh(self, *args, **_sandbox_style_bar_kwargs(args, kwargs))
+            return _orig_axes_barh(self, *args, **_sandbox_style_bar_kwargs(args, kwargs, True))
         _SandboxAxes.bar = _sandbox_bar
         _SandboxAxes.barh = _sandbox_barh
     except Exception:
