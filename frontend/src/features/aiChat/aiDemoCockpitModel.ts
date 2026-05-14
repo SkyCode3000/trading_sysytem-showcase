@@ -125,6 +125,21 @@ const DEFAULT_DESCRIPTOR: ToolDescriptor = {
   doneDetail: 'Step completed',
 }
 
+const ERROR_DETAILS: Record<string, string> = {
+  get_current_code: 'Source read failed',
+  get_backtest_results: 'Baseline metrics failed',
+  get_trades: 'Trade inspection failed',
+  set_code_patch: 'Candidate patch failed',
+  set_code: 'Source update failed',
+  run_backtest: 'Backtest failed',
+  run_python: 'Data analysis failed',
+  switch_chart: 'Chart switch failed',
+  web_search: 'External context failed',
+  fetch_url: 'Source check failed',
+  create_plan: 'Plan creation failed',
+  update_plan: 'Plan update failed',
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -179,6 +194,33 @@ const artifactDetail = (event: AiDemoCockpitEvent) => {
     event.imageCount ? `${event.imageCount} chart${event.imageCount === 1 ? '' : 's'}` : undefined,
   ].filter(Boolean)
   return parts.length ? `Rendered ${parts.join(' and ')}` : undefined
+}
+
+const errorDetail = (event: AiDemoCockpitEvent, parsed: unknown) => {
+  if (isRecord(parsed)) {
+    if (parsed.error === 'find_not_found') return 'Patch target was not found'
+    if (parsed.error === 'code_hash_mismatch') return 'Source changed before patch'
+    if (parsed.error === 'no_replacements') return 'Patch made no source changes'
+    if (parsed.error === 'empty_code') return 'No source code was provided'
+  }
+  return ERROR_DETAILS[event.name] ?? 'Step failed'
+}
+
+const resultDetail = (
+  descriptor: ToolDescriptor,
+  event: AiDemoCockpitEvent,
+  parsed: unknown,
+  status: AiDemoCockpitStepStatus,
+) => {
+  if (status === 'error') return errorDetail(event, parsed)
+  if (status === 'warning') return validationDetail(parsed) || 'Validation needs review'
+  return validationDetail(parsed) ?? artifactDetail(event) ?? descriptor.doneDetail
+}
+
+const withAttemptCount = (detail: string, attemptCount: number, status: AiDemoCockpitStepStatus) => {
+  if (attemptCount <= 1) return detail
+  if (status === 'running') return `${detail} (attempt ${attemptCount})`
+  return `${detail} after ${attemptCount} attempts`
 }
 
 const metricTone = (label: string, before: unknown, after: unknown): AiDemoCockpitMetric['tone'] => {
@@ -244,20 +286,26 @@ export const buildAiDemoCockpitSnapshot = (
 ): AiDemoCockpitSnapshot | null => {
   if (events.length === 0) return null
 
-  const steps = new Map<string, AiDemoCockpitStep>()
-  for (const event of events) {
+  const steps = new Map<string, AiDemoCockpitStep & { attemptIds: Set<string>; order: number }>()
+  events.forEach((event, index) => {
     const descriptor = TOOL_DESCRIPTORS[event.name] ?? DEFAULT_DESCRIPTOR
     const parsed = parseJson(event.content)
-    const id = `${descriptor.stepId}-${event.id || event.name}`
+    const id = descriptor.stepId
+    const current = steps.get(id)
+    const attemptIds = current?.attemptIds ?? new Set<string>()
+    attemptIds.add(event.id || `${event.name}-${index}`)
 
     if (event.phase === 'requested') {
       steps.set(id, {
+        ...(current ?? {}),
         id,
         title: descriptor.title,
         detail: descriptor.runningDetail,
         status: 'running',
+        attemptIds,
+        order: index,
       })
-      continue
+      return
     }
 
     const status: AiDemoCockpitStepStatus = isErrorResult(event, parsed)
@@ -265,16 +313,24 @@ export const buildAiDemoCockpitSnapshot = (
       : isWarningResult(parsed)
         ? 'warning'
         : 'done'
-    const detail = validationDetail(parsed) ?? artifactDetail(event) ?? descriptor.doneDetail
+    const detail = resultDetail(descriptor, event, parsed, status)
     steps.set(id, {
       id,
       title: descriptor.title,
       detail,
       status,
+      attemptIds,
+      order: index,
     })
-  }
+  })
 
-  const orderedSteps = Array.from(steps.values()).slice(-7)
+  const orderedSteps = Array.from(steps.values())
+    .sort((lhs, rhs) => lhs.order - rhs.order)
+    .slice(-5)
+    .map(({ attemptIds, order: _order, ...step }) => ({
+      ...step,
+      detail: withAttemptCount(step.detail, attemptIds.size, step.status),
+    }))
   const hasError = orderedSteps.some((step) => step.status === 'error')
   const hasWarning = orderedSteps.some((step) => step.status === 'warning')
   const hasRunning = orderedSteps.some((step) => step.status === 'running')
@@ -298,7 +354,7 @@ export const buildAiDemoCockpitSnapshot = (
           : status === 'complete'
             ? 'Completed'
             : 'In progress',
-    note: 'Visual audit only. It does not launch extra scans, patches, or backtests.',
+    note: 'Cockpit is visual only: it shows requested AI actions and never starts extra scans, patches, or backtests by itself.',
     steps: orderedSteps,
     metrics: extractValidationMetrics(events),
   }

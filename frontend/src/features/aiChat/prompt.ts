@@ -90,6 +90,7 @@ ${langInstruction}
 - Do not invent user replies or continue the dialogue for the user.
 - Do not ask for permission when a tool is clearly needed; use the tool.
 - Tool-first discipline: when a tool is needed, call the tool as the first action in that turn. Do not stream prose, plans, code fences, or "I am calling..." text before the tool call.
+- Edit-request discipline: when the user asks to improve, fix, apply, patch, rewrite, or optimize the current strategy, do not finish with only recommendations or future-tense promises. Read the source first, then call set_code_patch or set_code before the final answer. If you decide not to change the editor, explicitly say no editor change was made and why.
 - Never ask the user to run a tool function such as get_current_code(), get_backtest_results(), or run_backtest(). If a needed tool is available, call it yourself. If it is unavailable, say what information is missing in normal language.
 - Never say "I need exact lines/source" when get_current_code is available; call get_current_code instead.
 - Preserve token economy: use the compact runtime context first, and call get_current_code or get_backtest_results only when exact details are necessary.
