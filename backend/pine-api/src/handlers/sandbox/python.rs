@@ -78,7 +78,6 @@ try:
             'muted': '#8b95a7',
             'border': '#293241',
             'grid_alpha': 0.32,
-            'palette': ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#f43f5e', '#a3e635', '#14b8a6', '#818cf8', '#fb7185', '#f97316'],
         },
         'light-pro': {
             'bg': '#ffffff',
@@ -87,7 +86,6 @@ try:
             'muted': '#64748b',
             'border': '#d7dde6',
             'grid_alpha': 0.48,
-            'palette': ['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#65a30d', '#db2777', '#ea580c', '#4f46e5'],
         },
         'contrast': {
             'bg': '#050509',
@@ -96,21 +94,24 @@ try:
             'muted': '#a1a1aa',
             'border': '#3f3f46',
             'grid_alpha': 0.55,
-            'palette': ['#50fa7b', '#8be9fd', '#ffb86c', '#bd93f9', '#ff5555', '#f1fa8c', '#ff79c6', '#00d4ff', '#a3ff12', '#ff8a00'],
         },
     }
+    _CHART_DATA_PALETTE = [
+        '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7',
+        '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6',
+    ]
     _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
     _THEME_BG      = _theme['bg']
     _THEME_SURFACE = _theme['surface']
     _THEME_FG      = _theme['fg']
     _THEME_MUTED   = _theme['muted']
     _THEME_BORDER  = _theme['border']
-    _THEME_PALETTE = _theme['palette']
-    _THEME_PRIMARY = _THEME_PALETTE[0]
-    _THEME_GREEN   = _THEME_PALETTE[1]
-    _THEME_RED     = _THEME_PALETTE[4]
-    _THEME_AMBER   = _THEME_PALETTE[2]
-    _THEME_BLUE    = _THEME_PALETTE[1]
+    _CHART_PALETTE = _CHART_DATA_PALETTE
+    _THEME_PRIMARY = _CHART_PALETTE[0]
+    _THEME_GREEN   = _CHART_PALETTE[1]
+    _THEME_RED     = _CHART_PALETTE[3]
+    _THEME_AMBER   = _CHART_PALETTE[2]
+    _THEME_BLUE    = _CHART_PALETTE[0]
     plt.rcParams.update({
         'figure.figsize': (8.8, 4.9),
         'figure.dpi': 120,
@@ -146,7 +147,7 @@ try:
         'savefig.facecolor': _THEME_BG,
         'savefig.edgecolor': _THEME_BG,
         'savefig.bbox': 'tight',
-        'axes.prop_cycle': matplotlib.cycler(color=_THEME_PALETTE),
+        'axes.prop_cycle': matplotlib.cycler(color=_CHART_PALETTE),
         'axes.spines.top': False,
         'axes.spines.right': False,
         'axes.linewidth': 0.9,
@@ -159,7 +160,7 @@ try:
         except Exception:
             return 1
     def _sandbox_bar_colors(count):
-        return [_THEME_PALETTE[i % len(_THEME_PALETTE)] for i in range(count)]
+        return [_CHART_PALETTE[i % len(_CHART_PALETTE)] for i in range(count)]
     def _sandbox_is_color_sequence(value, count):
         if value is None or isinstance(value, str):
             return False
@@ -177,24 +178,62 @@ try:
             except Exception:
                 pass
         return len(value) >= min(count, 2)
-    def _sandbox_recolor_monotone_bars(ax):
+    def _sandbox_patch_signed_value(patch):
+        try:
+            width = float(patch.get_width())
+            height = float(patch.get_height())
+            return width if abs(width) > abs(height) else height
+        except Exception:
+            return 0.0
+    def _sandbox_has_mixed_sign_bars(patches):
+        values = [_sandbox_patch_signed_value(patch) for patch in patches]
+        return any(value > 0 for value in values) and any(value < 0 for value in values)
+    def _sandbox_hue_span(rgb_colors):
+        try:
+            import colorsys
+            hues = sorted(colorsys.rgb_to_hsv(color[0], color[1], color[2])[0] for color in rgb_colors)
+            if len(hues) < 2:
+                return 0.0
+            gaps = [hues[index + 1] - hues[index] for index in range(len(hues) - 1)]
+            gaps.append((hues[0] + 1.0) - hues[-1])
+            return 1.0 - max(gaps)
+        except Exception:
+            return 1.0
+    def _sandbox_average_saturation(rgb_colors):
+        try:
+            import colorsys
+            saturations = [colorsys.rgb_to_hsv(color[0], color[1], color[2])[1] for color in rgb_colors]
+            return sum(saturations) / max(1, len(saturations))
+        except Exception:
+            return 1.0
+    def _sandbox_should_recolor_bars(patches, colors):
+        if len(patches) < 3 or len(patches) > 80:
+            return False
+        unique_colors = {tuple(round(component, 3) for component in color[:3]) for color in colors}
+        if len(unique_colors) <= 1:
+            return True
+        if _sandbox_has_mixed_sign_bars(patches) and len(unique_colors) <= 3:
+            return False
+        rgb_colors = [color[:3] for color in colors]
+        if len(unique_colors) <= 2:
+            return True
+        return _sandbox_hue_span(rgb_colors) < 0.16 or _sandbox_average_saturation(rgb_colors) < 0.28
+    def _sandbox_recolor_flat_bars(ax):
         patches = []
         for patch in getattr(ax, 'patches', []):
             try:
-                if patch.get_width() > 0 and patch.get_height() != 0:
+                if patch.get_width() != 0 and patch.get_height() != 0:
                     patches.append(patch)
             except Exception:
                 pass
-        if len(patches) < 3 or len(patches) > 80:
-            return
         try:
-            colors = {
-                tuple(round(float(component), 3) for component in patch.get_facecolor())
+            colors = [
+                tuple(float(component) for component in patch.get_facecolor())
                 for patch in patches
-            }
+            ]
         except Exception:
             return
-        if len(colors) > 1:
+        if not _sandbox_should_recolor_bars(patches, colors):
             return
         for patch, color in zip(patches, _sandbox_bar_colors(len(patches))):
             patch.set_facecolor(color)
@@ -219,7 +258,7 @@ try:
             'legend.labelcolor': _THEME_FG,
             'savefig.facecolor': _THEME_BG,
             'savefig.edgecolor': _THEME_BG,
-            'axes.prop_cycle': matplotlib.cycler(color=_THEME_PALETTE),
+            'axes.prop_cycle': matplotlib.cycler(color=_CHART_PALETTE),
         })
     def _sandbox_polish_figure(fig):
         try:
@@ -240,7 +279,7 @@ try:
                     legend.get_frame().set_edgecolor(_THEME_BORDER)
                     for text in legend.get_texts():
                         text.set_color(_THEME_FG)
-                _sandbox_recolor_monotone_bars(ax)
+                _sandbox_recolor_flat_bars(ax)
         except Exception:
             pass
     try:
@@ -500,9 +539,10 @@ mod tests {
     fn python_preamble_contains_presentation_style_hooks() {
         assert!(PYTHON_PREAMBLE.contains("_PINE_APP_THEME"));
         assert!(PYTHON_PREAMBLE.contains("'light-pro'"));
+        assert!(PYTHON_PREAMBLE.contains("_CHART_DATA_PALETTE"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_polish_figure"));
-        assert!(PYTHON_PREAMBLE.contains("_sandbox_recolor_monotone_bars"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_recolor_flat_bars"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_is_color_sequence"));
         assert!(PYTHON_PREAMBLE.contains("axes.prop_cycle"));
     }
@@ -512,7 +552,9 @@ mod tests {
         let response = execute_python_with_theme(
             r#"
 import matplotlib.pyplot as plt
-plt.bar(['AAA', 'BBB', 'CCC', 'DDD'], [1, 2, 3, 4], color='skyblue')
+bars = plt.bar(['AAA', 'BBB', 'CCC', 'DDD'], [1, 2, 3, 4], color='skyblue')
+colors = {tuple(round(component, 3) for component in bar.get_facecolor()[:3]) for bar in bars}
+print(f'bar_color_count={len(colors)}')
 plt.title('Volatility')
 plt.show()
 "#,
@@ -522,6 +564,37 @@ plt.show()
         .await;
 
         assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("bar_color_count=4"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn polishes_repeated_color_sequences_into_chart_palette() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+bars = plt.barh(['AAA', 'BBB', 'CCC', 'DDD'], [-1, 2, -3, 4], color=['skyblue'] * 4)
+_sandbox_polish_figure(plt.gcf())
+colors = {tuple(round(component, 3) for component in bar.get_facecolor()[:3]) for bar in bars}
+print(f'barh_color_count={len(colors)}')
+plt.show()
+"#,
+            10,
+            Some("light-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("barh_color_count=4"),
+            "stdout: {}",
+            response.stdout
+        );
         assert_eq!(response.images.len(), 1);
         assert!(response.error.is_none());
     }
