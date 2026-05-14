@@ -58,13 +58,13 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
     : 'dark-pro') as MonacoThemeId
   const theme = CHART_THEMES[resolvedThemeId] ?? CHART_THEMES['dark-pro']
   const ui = MONACO_UI_BY_THEME[resolvedThemeId] ?? MONACO_UI_BY_THEME['dark-pro']
-  const useGithubDarkPalette = resolvedThemeId === 'dark-pro'
-  const background = useGithubDarkPalette ? '#0D1117' : theme.backgroundTop || theme.background
+  const useTradingViewDarkPalette = resolvedThemeId === 'dark-pro'
+  const background = useTradingViewDarkPalette ? '#000000' : theme.backgroundTop || theme.background
   const upColor = theme.up
   const downColor = theme.down
-  const grid = useGithubDarkPalette ? '#30363D' : theme.grid
-  const strong = useGithubDarkPalette ? '#C9D1D9' : theme.textStrong
-  const muted = useGithubDarkPalette ? '#8B949E' : theme.text
+  const grid = useTradingViewDarkPalette ? '#2F2F2F' : theme.grid
+  const strong = useTradingViewDarkPalette ? '#D8D8D8' : theme.textStrong
+  const muted = useTradingViewDarkPalette ? '#7A7A7A' : theme.text
   const selection = ui.selection
   const selectionHighlight = ui.selectionHighlight
   const surface = ui.surface
@@ -85,6 +85,9 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
   const scrollbarHover = hexAlpha(muted, 0.32)
   const scrollbarActive = hexAlpha(muted, 0.48)
   const transparent = '#00000000'
+  const lineHighlight = useTradingViewDarkPalette
+    ? hexAlpha('#17315F', 0.7)
+    : hexAlpha(grid, 0.6)
 
   const rules = MONACO_RULES_BY_THEME[resolvedThemeId] ?? MONACO_RULES_BY_THEME['dark-pro']
 
@@ -108,7 +111,7 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       'editor.selectionHighlightBorder': transparent,
 
       // Line highlight
-      'editor.lineHighlightBackground': hexAlpha(grid, 0.6),
+      'editor.lineHighlightBackground': lineHighlight,
       'editor.lineHighlightBorder': transparent,
 
       // Word / symbol highlights
@@ -176,15 +179,15 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       'editorGutter.deletedBackground': hexAlpha(downColor, 0.24),
 
       // Diff editor
-      'diffEditor.insertedTextBackground': hexAlpha(githubDiffGreen, 0.22),
-      'diffEditor.removedTextBackground': hexAlpha(githubDiffRed, 0.22),
-      'diffEditor.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.14),
-      'diffEditor.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.14),
-      'diffEditorGutter.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.22),
-      'diffEditorGutter.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.22),
-      'diffEditorOverview.insertedForeground': hexAlpha(githubDiffGreen, 0.62),
-      'diffEditorOverview.removedForeground': hexAlpha(githubDiffRed, 0.62),
-      'diffEditor.diagonalFill': hexAlpha(muted, 0.08),
+      'diffEditor.insertedTextBackground': hexAlpha(githubDiffGreen, 0.24),
+      'diffEditor.removedTextBackground': hexAlpha(githubDiffRed, 0.24),
+      'diffEditor.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.15),
+      'diffEditor.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.15),
+      'diffEditorGutter.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.3),
+      'diffEditorGutter.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.3),
+      'diffEditorOverview.insertedForeground': transparent,
+      'diffEditorOverview.removedForeground': transparent,
+      'diffEditor.diagonalFill': transparent,
 
       // Widgets
       'editorWidget.background': surface,
@@ -230,9 +233,9 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       'minimapSlider.background': scrollbar,
       'minimapSlider.hoverBackground': scrollbarHover,
       'minimapSlider.activeBackground': scrollbarActive,
-      'minimapGutter.addedBackground': hexAlpha(accent, 0.5),
+      'minimapGutter.addedBackground': hexAlpha(githubDiffGreen, 0.85),
       'minimapGutter.modifiedBackground': hexAlpha(accent, 0.7),
-      'minimapGutter.deletedBackground': hexAlpha(errorColor, 0.7),
+      'minimapGutter.deletedBackground': hexAlpha(githubDiffRed, 0.85),
 
       // Scrollbar
       'scrollbar.shadow': transparent,

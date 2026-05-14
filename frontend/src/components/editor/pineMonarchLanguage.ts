@@ -2,8 +2,19 @@ import type { Monaco } from '@monaco-editor/react'
 
 const PINE_KEYWORDS = [
   'if', 'else', 'for', 'while', 'to', 'by', 'in', 'and', 'or', 'not',
-  'true', 'false', 'na', 'var', 'varip', 'import', 'export', 'switch',
-  'strategy', 'indicator', 'library', 'type', 'method', 'enum',
+  'import', 'export', 'switch', 'type', 'method', 'enum',
+]
+
+const PINE_DECLARATIONS = [
+  'strategy', 'indicator', 'library',
+]
+
+const PINE_STORAGE_KEYWORDS = [
+  'var', 'varip',
+]
+
+const PINE_CONSTANTS = [
+  'true', 'false', 'na',
 ]
 
 const PINE_TYPE_KEYWORDS = [
@@ -13,10 +24,14 @@ const PINE_TYPE_KEYWORDS = [
 
 const PINE_BUILTINS = [
   'ta', 'math', 'str', 'array', 'matrix', 'map', 'request', 'ticker',
-  'syminfo', 'timeframe', 'bar_index', 'close', 'open', 'high', 'low',
-  'volume', 'time', 'hl2', 'hlc3', 'ohlc4', 'plot', 'plotshape',
-  'plotchar', 'plotarrow', 'hline', 'fill', 'bgcolor', 'barcolor',
-  'input', 'alert', 'log', 'runtime',
+  'syminfo', 'timeframe', 'plot', 'plotshape', 'plotchar', 'plotarrow',
+  'hline', 'fill', 'bgcolor', 'barcolor', 'input', 'alert', 'log',
+  'runtime', 'strategy',
+]
+
+const PINE_SERIES = [
+  'bar_index', 'close', 'open', 'high', 'low', 'volume', 'time',
+  'hl2', 'hlc3', 'ohlc4',
 ]
 
 const PINE_OPERATORS = [
@@ -31,26 +46,41 @@ export const registerPineMonarchLanguage = (monaco: Monaco) => {
 
   monaco.languages.setMonarchTokensProvider('pine', {
     keywords: PINE_KEYWORDS,
+    declarations: PINE_DECLARATIONS,
+    storageKeywords: PINE_STORAGE_KEYWORDS,
+    constants: PINE_CONSTANTS,
     typeKeywords: PINE_TYPE_KEYWORDS,
     builtins: PINE_BUILTINS,
+    series: PINE_SERIES,
     operators: PINE_OPERATORS,
     symbols: /[=><!~?:&|+*/^%-]+/,
     tokenizer: {
       root: [
+        [/\/\/@.*$/, 'annotation'],
         [/\/\/.*$/, 'comment'],
         [/\/\*/, 'comment', '@comment'],
-        [/\/\/@.*$/, 'annotation'],
         [/"([^"\\]|\\.)*$/, 'string.invalid'],
         [/"/, 'string', '@string'],
         [/'([^'\\]|\\.)*$/, 'string.invalid'],
         [/'/, 'string', '@stringSingle'],
         [/\d*\.\d+([eE][+-]?\d+)?/, 'number.float'],
         [/\d+/, 'number'],
+        [/[a-zA-Z_]\w*(?=\s*\()/, {
+          cases: {
+            '@declarations': 'keyword.declaration',
+            '@builtins': 'variable.predefined',
+            '@default': 'function',
+          },
+        }],
         [/[a-zA-Z_]\w*/, {
           cases: {
             '@keywords': 'keyword',
+            '@declarations': 'keyword.declaration',
+            '@storageKeywords': 'keyword.storage',
+            '@constants': 'constant.language',
             '@typeKeywords': 'type',
             '@builtins': 'variable.predefined',
+            '@series': 'variable.language',
             '@default': 'identifier',
           },
         }],
