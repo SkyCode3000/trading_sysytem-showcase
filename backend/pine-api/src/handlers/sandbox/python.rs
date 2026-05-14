@@ -111,6 +111,8 @@ try:
     _CHART_POSITIVE_PALETTE = list(_CHART_PALETTE_SETS['profit'])
     _CHART_NEGATIVE_PALETTE = list(_CHART_PALETTE_SETS['risk'])
     _CHART_NEUTRAL_BAR = '#6B7C93'
+    _CHART_HORIZONTAL_PALETTE_ORDER = ['aurora', 'reef', 'signal', 'copper', 'berry']
+    _CHART_VERTICAL_PALETTE_ORDER = ['ember', 'berry', 'copper', 'signal', 'aurora']
     _SANDBOX_GRADIENT_BAR_LIMIT = 120
     _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
     _THEME_BG      = _theme['bg']
@@ -173,6 +175,13 @@ try:
             return 1
     def _sandbox_bar_colors(count):
         return [_CHART_PALETTE[i % len(_CHART_PALETTE)] for i in range(count)]
+    def _sandbox_axis_palette(index, horizontal=False):
+        order = _CHART_HORIZONTAL_PALETTE_ORDER if horizontal else _CHART_VERTICAL_PALETTE_ORDER
+        try:
+            name = order[int(index) % len(order)]
+            return list(_CHART_PALETTE_SETS[name])
+        except Exception:
+            return list(_CHART_DATA_PALETTE if horizontal else _CHART_VERTICAL_PALETTE)
     def _sandbox_interpolate_palette(palette, ratio):
         try:
             import matplotlib.colors as mcolors
@@ -220,7 +229,7 @@ try:
         if abs(span) < 1e-12:
             return 0.72
         return (value - min_value) / span
-    def _sandbox_bar_colors_for_values(values, horizontal=False):
+    def _sandbox_bar_colors_for_values(values, horizontal=False, palette=None):
         try:
             numeric_values = [float(value) for value in values]
         except Exception:
@@ -232,7 +241,7 @@ try:
         if not (has_positive and has_negative):
             min_value = min(numeric_values)
             max_value = max(numeric_values)
-            palette = _CHART_DATA_PALETTE if horizontal else _CHART_VERTICAL_PALETTE
+            palette = palette or (_CHART_DATA_PALETTE if horizontal else _CHART_VERTICAL_PALETTE)
             return [
                 _sandbox_interpolate_palette(palette, _sandbox_normalized_ratio(value, min_value, max_value))
                 for value in numeric_values
@@ -316,11 +325,22 @@ try:
         if len(unique_colors) <= 2:
             return True
         return _sandbox_hue_span(rgb_colors) < 0.16 or _sandbox_average_saturation(rgb_colors) < 0.28
-    def _sandbox_recolor_flat_bars(ax):
+    def _sandbox_mark_auto_bars(container):
+        try:
+            patches = getattr(container, 'patches', container)
+            for patch in patches:
+                setattr(patch, '_pine_auto_chart_colors', True)
+        except Exception:
+            pass
+    def _sandbox_recolor_flat_bars(ax, palette=None, force=False):
         patches = []
         for patch in getattr(ax, 'patches', []):
             try:
-                if patch.get_width() != 0 and patch.get_height() != 0:
+                if (
+                    patch.get_width() != 0
+                    and patch.get_height() != 0
+                    and not getattr(patch, '_pine_gradient_applied', False)
+                ):
                     patches.append(patch)
             except Exception:
                 pass
@@ -331,11 +351,12 @@ try:
             ]
         except Exception:
             return patches
-        if not _sandbox_should_recolor_bars(patches, colors):
+        if not force and not _sandbox_should_recolor_bars(patches, colors):
             return patches
         values = [_sandbox_patch_signed_value(patch) for patch in patches]
         horizontal = _sandbox_patches_are_horizontal(patches)
-        for patch, color in zip(patches, _sandbox_bar_colors_for_values(values, horizontal)):
+        palette = palette or _sandbox_axis_palette(0, horizontal)
+        for patch, color in zip(patches, _sandbox_bar_colors_for_values(values, horizontal, palette)):
             patch.set_facecolor(color)
             patch.set_edgecolor(_THEME_SURFACE)
             patch.set_linewidth(0.7)
@@ -444,7 +465,7 @@ try:
         try:
             fig.patch.set_facecolor(_THEME_BG)
             fig.patch.set_edgecolor(_THEME_BG)
-            for ax in fig.get_axes():
+            for axis_index, ax in enumerate(fig.get_axes()):
                 ax.set_facecolor(_THEME_SURFACE)
                 ax.grid(True, color=_THEME_BORDER, alpha=_theme['grid_alpha'], linewidth=0.7)
                 ax.tick_params(axis='both', colors=_THEME_MUTED)
@@ -459,7 +480,20 @@ try:
                     legend.get_frame().set_edgecolor(_THEME_BORDER)
                     for text in legend.get_texts():
                         text.set_color(_THEME_FG)
-                patches = _sandbox_recolor_flat_bars(ax)
+                existing_patches = [
+                    patch
+                    for patch in getattr(ax, 'patches', [])
+                    if patch.get_width() != 0
+                    and patch.get_height() != 0
+                    and not getattr(patch, '_pine_gradient_applied', False)
+                ]
+                horizontal = _sandbox_patches_are_horizontal(existing_patches)
+                auto_colored = any(getattr(patch, '_pine_auto_chart_colors', False) for patch in existing_patches)
+                patches = _sandbox_recolor_flat_bars(
+                    ax,
+                    palette=_sandbox_axis_palette(axis_index, horizontal),
+                    force=auto_colored,
+                )
                 _sandbox_apply_bar_gradients(ax, patches)
         except Exception:
             pass
@@ -488,18 +522,29 @@ try:
                 _sandbox_is_color_sequence(kwargs.get('color'), count)
                 or _sandbox_is_color_sequence(kwargs.get('facecolor'), count)
             )
+            auto_colored = False
             if count >= 3 and not has_color_sequence:
                 kwargs.pop('facecolor', None)
                 kwargs['color'] = _sandbox_bar_colors_for_values(bar_values, horizontal)
+                auto_colored = True
             elif 'color' not in kwargs and 'facecolor' not in kwargs:
                 kwargs['color'] = _sandbox_bar_colors_for_values(bar_values, horizontal)
+                auto_colored = True
             kwargs.setdefault('edgecolor', _THEME_SURFACE)
             kwargs.setdefault('linewidth', 0.7)
-            return kwargs
+            return kwargs, auto_colored
         def _sandbox_bar(self, *args, **kwargs):
-            return _orig_axes_bar(self, *args, **_sandbox_style_bar_kwargs(args, kwargs, False))
+            styled_kwargs, auto_colored = _sandbox_style_bar_kwargs(args, kwargs, False)
+            container = _orig_axes_bar(self, *args, **styled_kwargs)
+            if auto_colored:
+                _sandbox_mark_auto_bars(container)
+            return container
         def _sandbox_barh(self, *args, **kwargs):
-            return _orig_axes_barh(self, *args, **_sandbox_style_bar_kwargs(args, kwargs, True))
+            styled_kwargs, auto_colored = _sandbox_style_bar_kwargs(args, kwargs, True)
+            container = _orig_axes_barh(self, *args, **styled_kwargs)
+            if auto_colored:
+                _sandbox_mark_auto_bars(container)
+            return container
         _SandboxAxes.bar = _sandbox_bar
         _SandboxAxes.barh = _sandbox_barh
     except Exception:
@@ -728,6 +773,8 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("_CHART_DATA_PALETTE"));
         assert!(PYTHON_PREAMBLE.contains("_CHART_PALETTE_SETS"));
         assert!(PYTHON_PREAMBLE.contains("chart_palette"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_axis_palette"));
+        assert!(PYTHON_PREAMBLE.contains("_pine_auto_chart_colors"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_polish_figure"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_recolor_flat_bars"));
@@ -755,6 +802,35 @@ plt.show()
         assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
         assert!(
             response.stdout.contains("bar_color_count=4"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn varies_auto_palette_between_axes() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+fig, axes = plt.subplots(2, 1)
+bars_a = axes[0].bar(['A', 'B', 'C', 'D'], [1, 2, 3, 4], color='skyblue')
+bars_b = axes[1].bar(['A', 'B', 'C', 'D'], [1, 2, 3, 4], color='skyblue')
+_sandbox_polish_figure(fig)
+colors_a = [tuple(round(component, 3) for component in bar.get_facecolor()[:3]) for bar in bars_a]
+colors_b = [tuple(round(component, 3) for component in bar.get_facecolor()[:3]) for bar in bars_b]
+print(f'palettes_vary={colors_a != colors_b}')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("palettes_vary=True"),
             "stdout: {}",
             response.stdout
         );
