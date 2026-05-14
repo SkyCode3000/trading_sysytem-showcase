@@ -6,6 +6,7 @@ export interface AiRuntimeContext {
   result?: unknown
   resultRangeLabel?: string | null
   symbol?: string
+  themeId?: string
   timeframe?: string
 }
 
@@ -182,6 +183,7 @@ const buildRuntimeContext = (context?: AiRuntimeContext) =>
       ? `Workspace: symbol ${context.symbol || 'unknown'}, timeframe ${context.timeframe || 'unknown'}.`
       : undefined,
     context?.resultRangeLabel ? `Visible report range: ${context.resultRangeLabel}.` : undefined,
+    context?.themeId ? `UI theme: ${context.themeId}.` : undefined,
     buildCodeSnapshot(context?.code),
     buildBacktestSnapshot(context?.result),
   ]

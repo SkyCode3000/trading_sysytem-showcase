@@ -24,6 +24,8 @@ pub struct AiChatRequest {
     #[serde(default)]
     pub max_tokens: Option<u32>,
     #[serde(default)]
+    pub theme_id: Option<String>,
+    #[serde(default)]
     pub is_continuation: bool,
 }
 

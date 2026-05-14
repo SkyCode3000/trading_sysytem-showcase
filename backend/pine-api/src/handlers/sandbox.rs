@@ -15,7 +15,10 @@ mod web_fetch;
 mod web_search;
 
 #[allow(unused_imports)]
-pub use python::{execute_python, run_python, RunPythonRequest, RunPythonResponse, TableData};
+pub use python::{
+    execute_python, execute_python_with_theme, run_python, RunPythonRequest, RunPythonResponse,
+    TableData,
+};
 #[allow(unused_imports)]
 pub use web_fetch::{execute_web_fetch, web_fetch, WebFetchRequest, WebFetchResponse};
 #[allow(unused_imports)]

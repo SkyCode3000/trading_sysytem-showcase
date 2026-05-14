@@ -49,6 +49,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
             let model = request.model.clone();
             let tools = request.tools.clone();
             let max_tokens = request.max_tokens;
+            let theme_id = request.theme_id.clone();
             let request_messages = request.messages_json();
             let mut messages = enforce_message_budget(&request_messages);
             let ai_repo = AiRepository::new(state.db().pool().clone());
@@ -173,7 +174,8 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                     let args: serde_json::Value =
                         serde_json::from_str(args_str).unwrap_or(serde_json::json!({}));
 
-                    let (tool_text, images, tables) = execute_tool(&fn_name, &args).await;
+                    let (tool_text, images, tables) =
+                        execute_tool(&fn_name, &args, theme_id.as_deref()).await;
 
                     save_tool_message(
                         &ai_repo, conv_id, user_id, &tool_text, &images, &tables, &tc_id, &fn_name,

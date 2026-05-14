@@ -48,6 +48,7 @@ fn python_error_guidance(stderr: &str) -> Option<&'static str> {
 pub(in crate::handlers::ws_gateway) async fn execute_tool(
     name: &str,
     args: &serde_json::Value,
+    theme_id: Option<&str>,
 ) -> (String, Vec<String>, Vec<serde_json::Value>) {
     match name {
         "run_python" => {
@@ -59,7 +60,7 @@ pub(in crate::handlers::ws_gateway) async fn execute_tool(
             if code.is_empty() {
                 return ("Error: no code provided".into(), vec![], vec![]);
             }
-            let res = execute_python(code, timeout).await;
+            let res = execute_python_with_theme(code, timeout, theme_id).await;
             let mut text = res.stdout.clone();
             if let Some(e) = &res.error {
                 text = format!("Error: {e}");

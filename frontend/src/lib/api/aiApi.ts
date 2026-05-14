@@ -87,17 +87,19 @@ export const aiApi = {
     model: string
     tools?: unknown
     max_tokens?: number
+    theme_id?: string
   }): Promise<AiChatResponse> {
     const res = await client.post<AiChatResponse>('/v1/ai/chat', payload, { timeout: 120000 })
     return res.data
   },
 
-  async runPython(code: string, timeoutSecs = 30): Promise<RunPythonResponse> {
+  async runPython(code: string, timeoutSecs = 30, themeId?: string): Promise<RunPythonResponse> {
     const res = await client.post<RunPythonResponse>(
       '/v1/sandbox/run-python',
       {
         code,
         timeout_secs: timeoutSecs,
+        theme_id: themeId,
       },
       { timeout: 90000 }
     )

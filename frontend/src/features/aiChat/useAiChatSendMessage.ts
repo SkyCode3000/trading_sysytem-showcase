@@ -38,6 +38,7 @@ interface UseAiChatSendMessageArgs {
   setLoading: Dispatch<SetStateAction<boolean>>
   setMessages: Dispatch<SetStateAction<LocalMessage[]>>
   setWsRequestId: Dispatch<SetStateAction<string | null>>
+  themeId: string
   timeframe: string
   updateConversationTitle: (id: string, title: string) => Promise<void>
   wsRequestIdRef: MutableRefObject<string | null>
@@ -64,6 +65,7 @@ export function useAiChatSendMessage({
   setLoading,
   setMessages,
   setWsRequestId,
+  themeId,
   timeframe,
   updateConversationTitle,
   wsRequestIdRef,
@@ -122,6 +124,7 @@ export function useAiChatSendMessage({
       result,
       resultRangeLabel,
       symbol,
+      themeId,
       timeframe,
     })
     let currentReqId: string | null = null
@@ -265,6 +268,7 @@ export function useAiChatSendMessage({
               model: nextModel,
               tools: nextTools,
               max_tokens: currentMaxTokens,
+              theme_id: themeId,
               is_continuation: true,
             },
             makeFrontendRoundHandlers(nextModel, nextTools, currentMaxTokens),
@@ -348,6 +352,7 @@ export function useAiChatSendMessage({
           model: selectedModel,
           tools: selectedTools,
           max_tokens: modeConfig.maxTokens,
+          theme_id: themeId,
         },
         makeFrontendRoundHandlers(selectedModel, selectedTools, modeConfig.maxTokens),
       )
@@ -396,6 +401,7 @@ export function useAiChatSendMessage({
     setLoading,
     setMessages,
     setWsRequestId,
+    themeId,
     timeframe,
     updateConversationTitle,
     wsRequestIdRef,

@@ -6,10 +6,20 @@ pub struct RunPythonRequest {
     pub code: String,
     #[serde(default = "default_timeout")]
     pub timeout_secs: u64,
+    #[serde(default)]
+    pub theme_id: Option<String>,
 }
 
 fn default_timeout() -> u64 {
     DEFAULT_TIMEOUT_SECS
+}
+
+fn resolve_sandbox_theme_id(theme_id: Option<&str>) -> &'static str {
+    match theme_id.unwrap_or("dark-pro") {
+        "light-pro" => "light-pro",
+        "contrast" => "contrast",
+        _ => "dark-pro",
+    }
 }
 
 #[derive(Serialize)]
@@ -53,45 +63,173 @@ try:
 except Exception:
     pass
 
-# Setup matplotlib with dark theme
+# Setup matplotlib with an app-aware presentation theme
 try:
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     import matplotlib.ticker as mticker
-    _THEME_BG      = '#131722'
-    _THEME_SURFACE = '#1e2130'
-    _THEME_FG      = '#d1d4dc'
-    _THEME_MUTED   = '#787b86'
-    _THEME_BORDER  = '#2a2e39'
-    _THEME_PRIMARY = '#2962ff'
-    _THEME_GREEN   = '#26a69a'
-    _THEME_RED     = '#ef5350'
-    _THEME_AMBER   = '#ff9800'
-    _THEME_BLUE    = '#42a5f5'
+    _PINE_APP_THEME = os.environ.get('_PINE_APP_THEME', 'dark-pro')
+    _CHART_THEMES = {
+        'dark-pro': {
+            'bg': '#0f121a',
+            'surface': '#151a25',
+            'fg': '#e5e7eb',
+            'muted': '#8b95a7',
+            'border': '#293241',
+            'grid_alpha': 0.32,
+            'palette': ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#f43f5e', '#a3e635', '#14b8a6', '#818cf8', '#fb7185', '#f97316'],
+        },
+        'light-pro': {
+            'bg': '#ffffff',
+            'surface': '#f8fafc',
+            'fg': '#111827',
+            'muted': '#64748b',
+            'border': '#d7dde6',
+            'grid_alpha': 0.48,
+            'palette': ['#2563eb', '#059669', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#65a30d', '#db2777', '#ea580c', '#4f46e5'],
+        },
+        'contrast': {
+            'bg': '#050509',
+            'surface': '#0b0b12',
+            'fg': '#f8fafc',
+            'muted': '#a1a1aa',
+            'border': '#3f3f46',
+            'grid_alpha': 0.55,
+            'palette': ['#50fa7b', '#8be9fd', '#ffb86c', '#bd93f9', '#ff5555', '#f1fa8c', '#ff79c6', '#00d4ff', '#a3ff12', '#ff8a00'],
+        },
+    }
+    _theme = _CHART_THEMES.get(_PINE_APP_THEME, _CHART_THEMES['dark-pro'])
+    _THEME_BG      = _theme['bg']
+    _THEME_SURFACE = _theme['surface']
+    _THEME_FG      = _theme['fg']
+    _THEME_MUTED   = _theme['muted']
+    _THEME_BORDER  = _theme['border']
+    _THEME_PALETTE = _theme['palette']
+    _THEME_PRIMARY = _THEME_PALETTE[0]
+    _THEME_GREEN   = _THEME_PALETTE[1]
+    _THEME_RED     = _THEME_PALETTE[4]
+    _THEME_AMBER   = _THEME_PALETTE[2]
+    _THEME_BLUE    = _THEME_PALETTE[1]
     plt.rcParams.update({
+        'figure.figsize': (8.8, 4.9),
+        'figure.dpi': 120,
         'figure.facecolor': _THEME_BG,
         'axes.facecolor': _THEME_SURFACE,
         'axes.edgecolor': _THEME_BORDER,
         'axes.labelcolor': _THEME_FG,
         'axes.titlecolor': _THEME_FG,
+        'axes.titlesize': 11,
+        'axes.titleweight': 600,
+        'axes.titlepad': 12,
+        'axes.labelsize': 9,
+        'axes.grid': True,
+        'axes.axisbelow': True,
         'xtick.color': _THEME_MUTED,
         'ytick.color': _THEME_MUTED,
         'xtick.labelcolor': _THEME_MUTED,
         'ytick.labelcolor': _THEME_MUTED,
+        'xtick.labelsize': 8,
+        'ytick.labelsize': 8,
         'grid.color': _THEME_BORDER,
-        'grid.alpha': 0.4,
+        'grid.alpha': _theme['grid_alpha'],
+        'grid.linewidth': 0.7,
         'text.color': _THEME_FG,
+        'font.family': ['DejaVu Sans', 'Arial', 'sans-serif'],
+        'font.size': 9,
         'legend.facecolor': _THEME_SURFACE,
         'legend.edgecolor': _THEME_BORDER,
         'legend.labelcolor': _THEME_FG,
+        'legend.framealpha': 0.9,
+        'legend.fontsize': 8,
         'figure.edgecolor': _THEME_BG,
         'savefig.facecolor': _THEME_BG,
         'savefig.edgecolor': _THEME_BG,
-        'axes.prop_cycle': matplotlib.cycler(color=[_THEME_PRIMARY, _THEME_GREEN, _THEME_BLUE, _THEME_AMBER, _THEME_RED, '#a78bfa', '#f472b6', '#fb923c']),
+        'savefig.bbox': 'tight',
+        'axes.prop_cycle': matplotlib.cycler(color=_THEME_PALETTE),
         'axes.spines.top': False,
         'axes.spines.right': False,
+        'axes.linewidth': 0.9,
     })
+    def _sandbox_restore_chart_rc():
+        plt.rcParams.update({
+            'figure.facecolor': _THEME_BG,
+            'axes.facecolor': _THEME_SURFACE,
+            'axes.edgecolor': _THEME_BORDER,
+            'axes.labelcolor': _THEME_FG,
+            'axes.titlecolor': _THEME_FG,
+            'axes.grid': True,
+            'axes.axisbelow': True,
+            'xtick.color': _THEME_MUTED,
+            'ytick.color': _THEME_MUTED,
+            'grid.color': _THEME_BORDER,
+            'grid.alpha': _theme['grid_alpha'],
+            'text.color': _THEME_FG,
+            'legend.facecolor': _THEME_SURFACE,
+            'legend.edgecolor': _THEME_BORDER,
+            'legend.labelcolor': _THEME_FG,
+            'savefig.facecolor': _THEME_BG,
+            'savefig.edgecolor': _THEME_BG,
+            'axes.prop_cycle': matplotlib.cycler(color=_THEME_PALETTE),
+        })
+    def _sandbox_polish_figure(fig):
+        try:
+            fig.patch.set_facecolor(_THEME_BG)
+            fig.patch.set_edgecolor(_THEME_BG)
+            for ax in fig.get_axes():
+                ax.set_facecolor(_THEME_SURFACE)
+                ax.grid(True, color=_THEME_BORDER, alpha=_theme['grid_alpha'], linewidth=0.7)
+                ax.tick_params(axis='both', colors=_THEME_MUTED)
+                ax.xaxis.label.set_color(_THEME_FG)
+                ax.yaxis.label.set_color(_THEME_FG)
+                ax.title.set_color(_THEME_FG)
+                for spine in ax.spines.values():
+                    spine.set_color(_THEME_BORDER)
+                legend = ax.get_legend()
+                if legend is not None:
+                    legend.get_frame().set_facecolor(_THEME_SURFACE)
+                    legend.get_frame().set_edgecolor(_THEME_BORDER)
+                    for text in legend.get_texts():
+                        text.set_color(_THEME_FG)
+        except Exception:
+            pass
+    try:
+        _orig_style_use = plt.style.use
+        def _sandbox_style_use(*args, **kwargs):
+            result = _orig_style_use(*args, **kwargs)
+            _sandbox_restore_chart_rc()
+            return result
+        plt.style.use = _sandbox_style_use
+    except Exception:
+        pass
+    try:
+        from matplotlib.axes import Axes as _SandboxAxes
+        _orig_axes_bar = _SandboxAxes.bar
+        _orig_axes_barh = _SandboxAxes.barh
+        def _sandbox_value_count(values):
+            try:
+                if isinstance(values, str):
+                    return 1
+                return max(1, len(values))
+            except Exception:
+                return 1
+        def _sandbox_bar_colors(count):
+            return [_THEME_PALETTE[i % len(_THEME_PALETTE)] for i in range(count)]
+        def _sandbox_style_bar_kwargs(args, kwargs):
+            if 'color' not in kwargs and 'facecolor' not in kwargs:
+                values = args[0] if args else kwargs.get('x', kwargs.get('y', []))
+                kwargs['color'] = _sandbox_bar_colors(_sandbox_value_count(values))
+            kwargs.setdefault('edgecolor', _THEME_SURFACE)
+            kwargs.setdefault('linewidth', 0.7)
+            return kwargs
+        def _sandbox_bar(self, *args, **kwargs):
+            return _orig_axes_bar(self, *args, **_sandbox_style_bar_kwargs(args, kwargs))
+        def _sandbox_barh(self, *args, **kwargs):
+            return _orig_axes_barh(self, *args, **_sandbox_style_bar_kwargs(args, kwargs))
+        _SandboxAxes.bar = _sandbox_bar
+        _SandboxAxes.barh = _sandbox_barh
+    except Exception:
+        pass
 except ImportError:
     pass
 
@@ -106,6 +244,8 @@ try:
         for num in plt.get_fignums():
             path = os.path.join(_sandbox_dir, f'fig_{_fig_counter[0]}.png')
             fig = plt.figure(num)
+            if '_sandbox_polish_figure' in globals():
+                _sandbox_polish_figure(fig)
             plt.figure(num).savefig(path, dpi=120, bbox_inches='tight',
                                      facecolor=fig.get_facecolor(), edgecolor='none')
             _sandbox_figures.append(path)
@@ -161,6 +301,14 @@ print('\n__SANDBOX_META__' + _json.dumps(_meta))
 "#;
 
 pub async fn execute_python(code: &str, timeout_secs: u64) -> RunPythonResponse {
+    execute_python_with_theme(code, timeout_secs, None).await
+}
+
+pub async fn execute_python_with_theme(
+    code: &str,
+    timeout_secs: u64,
+    theme_id: Option<&str>,
+) -> RunPythonResponse {
     let timeout = timeout_secs.min(MAX_TIMEOUT_SECS);
     let run_id = uuid::Uuid::new_v4().to_string();
     let sandbox_dir = std::env::temp_dir().join("pine_sandbox").join(&run_id);
@@ -187,11 +335,13 @@ pub async fn execute_python(code: &str, timeout_secs: u64) -> RunPythonResponse 
         };
     }
     let python_cmd = find_python().await;
+    let sandbox_theme_id = resolve_sandbox_theme_id(theme_id);
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(timeout),
         Command::new(&python_cmd)
             .arg(&script_path)
             .env("_SANDBOX_DIR", sandbox_dir.to_str().unwrap_or("."))
+            .env("_PINE_APP_THEME", sandbox_theme_id)
             .env("PYTHONIOENCODING", "utf-8")
             .output(),
     )
@@ -238,7 +388,9 @@ pub async fn run_python(
     _auth: AuthUser,
     Json(req): Json<RunPythonRequest>,
 ) -> Result<Json<RunPythonResponse>, (StatusCode, Json<ErrorResponse>)> {
-    Ok(Json(execute_python(&req.code, req.timeout_secs).await))
+    Ok(Json(
+        execute_python_with_theme(&req.code, req.timeout_secs, req.theme_id.as_deref()).await,
+    ))
 }
 
 fn parse_sandbox_output(raw: &str) -> (String, Vec<String>, Vec<TableData>) {
@@ -280,6 +432,29 @@ async fn find_python() -> String {
         }
     }
     "python".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_supported_chart_themes() {
+        assert_eq!(resolve_sandbox_theme_id(Some("light-pro")), "light-pro");
+        assert_eq!(resolve_sandbox_theme_id(Some("contrast")), "contrast");
+        assert_eq!(resolve_sandbox_theme_id(Some("dark-pro")), "dark-pro");
+        assert_eq!(resolve_sandbox_theme_id(Some("unknown")), "dark-pro");
+        assert_eq!(resolve_sandbox_theme_id(None), "dark-pro");
+    }
+
+    #[test]
+    fn python_preamble_contains_presentation_style_hooks() {
+        assert!(PYTHON_PREAMBLE.contains("_PINE_APP_THEME"));
+        assert!(PYTHON_PREAMBLE.contains("'light-pro'"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
+        assert!(PYTHON_PREAMBLE.contains("_sandbox_polish_figure"));
+        assert!(PYTHON_PREAMBLE.contains("axes.prop_cycle"));
+    }
 }
 
 // в”Ђв”Ђв”Ђ Web fetch в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ

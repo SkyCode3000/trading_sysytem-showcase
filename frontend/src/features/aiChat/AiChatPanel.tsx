@@ -14,6 +14,7 @@ import {
   parseStrategyXRayCommand,
 } from '../../lib/strategyXRay'
 import { useAppStore } from '../../store/appStore'
+import { useThemeStore } from '../../store/themeStore'
 import { ChatComposer } from './ChatComposer'
 import { ChatMessages } from './ChatMessages'
 import { NoTokenWarning } from './ChatStates'
@@ -67,6 +68,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   const aiResult = aiBacktestContext?.result ?? result
   const aiSymbol = aiBacktestContext?.symbol ?? symbol
   const aiTimeframe = aiBacktestContext?.timeframe ?? timeframe
+  const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const xRaySourceKey = useMemo(() => buildStrategyXRaySourceKey({
     code,
     result: aiResult,
@@ -190,6 +192,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     setLoading,
     setMessages,
     setWsRequestId,
+    themeId,
     timeframe: aiTimeframe,
     updateConversationTitle,
     wsRequestIdRef,
