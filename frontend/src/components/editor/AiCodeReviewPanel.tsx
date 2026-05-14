@@ -19,6 +19,7 @@ const modeLabels: Array<{ mode: AiCodeReviewMode; label: string }> = [
   { mode: 'hidden', label: 'Editor' },
   { mode: 'unified', label: 'Review diff' },
 ]
+const FULL_DIFF_CONTEXT_LINES = Number.MAX_SAFE_INTEGER
 
 const statusTone = (review: AiCodeReview) => {
   if (review.rollbackSuggested || review.validationStatus === 'rejected') return 'danger'
@@ -73,7 +74,7 @@ export default function AiCodeReviewPanel({
   onModeChange,
 }: AiCodeReviewPanelProps) {
   const diff = useMemo(
-    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode, 0),
+    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode, FULL_DIFF_CONTEXT_LINES),
     [review.afterCode, review.beforeCode],
   )
   const tone = statusTone(review)
