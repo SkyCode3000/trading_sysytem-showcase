@@ -171,14 +171,14 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       'editorGutter.deletedBackground': hexAlpha(downColor, 0.24),
 
       // Diff editor
-      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.065),
-      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.07),
-      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.022),
-      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.026),
-      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.045),
-      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.05),
-      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.24),
-      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.26),
+      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.16),
+      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.18),
+      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.09),
+      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.1),
+      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.16),
+      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.18),
+      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.55),
+      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.58),
       'diffEditor.diagonalFill': hexAlpha(muted, 0.08),
 
       // Widgets

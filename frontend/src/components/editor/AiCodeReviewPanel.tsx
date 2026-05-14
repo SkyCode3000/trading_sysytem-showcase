@@ -1,14 +1,18 @@
+import { DiffEditor } from '@monaco-editor/react'
 import { Check, GitCompare, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
-import { buildUnifiedCodeDiff, type UnifiedDiffLine } from '../../features/aiChat/aiCodeReviewDiff'
+import { buildUnifiedCodeDiff } from '../../features/aiChat/aiCodeReviewDiff'
 import { cn } from '../../lib/cn'
 import type { AiCodeReview } from '../../store/appStore.state'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
+import { buildMonacoTheme } from './monacoEditorTheme'
+import { registerPineMonarchLanguage } from './pineMonarchLanguage'
 
 export type AiCodeReviewMode = 'hidden' | 'unified'
 
 type AiCodeReviewPanelProps = {
+  monacoTheme: string
   review: AiCodeReview
   mode: AiCodeReviewMode
   onModeChange: (mode: AiCodeReviewMode) => void
@@ -18,8 +22,6 @@ const modeLabels: Array<{ mode: AiCodeReviewMode; label: string }> = [
   { mode: 'hidden', label: 'Editor' },
   { mode: 'unified', label: 'Review diff' },
 ]
-
-const FULL_DIFF_CONTEXT_LINES = Number.MAX_SAFE_INTEGER
 
 const statusTone = (review: AiCodeReview) => {
   if (review.rollbackSuggested || review.validationStatus === 'rejected') return 'danger'
@@ -33,66 +35,6 @@ const statusLabel = (review: AiCodeReview) => {
   if (review.validationVerdict) return review.validationVerdict.replace(/_/g, ' ')
   if (review.validationStatus) return review.validationStatus.replace(/_/g, ' ')
   return 'Pending review'
-}
-
-const linePrefix = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return '+'
-  if (kind === 'remove') return '-'
-  if (kind === 'hunk') return ''
-  return ' '
-}
-
-const prefixClassName = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return 'text-[#7ee787]'
-  if (kind === 'remove') return 'text-[#ffa198]'
-  if (kind === 'hunk') return 'text-[#79c0ff]'
-  return 'text-[#6e7681]'
-}
-
-const rowClassName = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return 'bg-[rgba(46,160,67,0.14)] text-[#e6edf3]'
-  if (kind === 'remove') return 'bg-[rgba(248,81,73,0.15)] text-[#e6edf3]'
-  if (kind === 'hunk') return 'bg-[rgba(56,139,253,0.16)] text-[#79c0ff]'
-  return 'text-[#c9d1d9]'
-}
-
-const gutterClassName = (kind: UnifiedDiffLine['kind']) => {
-  if (kind === 'add') return 'bg-[rgba(46,160,67,0.24)] text-[#7ee787]'
-  if (kind === 'remove') return 'bg-[rgba(248,81,73,0.24)] text-[#ffa198]'
-  if (kind === 'hunk') return 'bg-[rgba(56,139,253,0.12)] text-[#79c0ff]'
-  return 'text-[#6e7681]'
-}
-
-function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
-  if (lines.length === 0) {
-    return (
-      <div className="border-t border-border/55 px-3 py-4 text-xs text-muted-foreground">
-        No code differences.
-      </div>
-    )
-  }
-
-  return (
-    <div
-      className="min-h-0 flex-1 overflow-auto border-t border-border/45 bg-[#0d1117] text-[12px] leading-5"
-      style={{ fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace' }}
-    >
-      {lines.map((line, index) => (
-        <div
-          key={`${line.kind}-${index}-${line.oldLine ?? ''}-${line.newLine ?? ''}`}
-          className={cn(
-            'grid min-w-max grid-cols-[48px_48px_24px_minmax(0,1fr)] border-b border-[rgba(240,246,252,0.04)]',
-            rowClassName(line.kind)
-          )}
-        >
-          <span className={cn('select-none px-2 text-right', gutterClassName(line.kind))}>{line.oldLine ?? ''}</span>
-          <span className={cn('select-none px-2 text-right', gutterClassName(line.kind))}>{line.newLine ?? ''}</span>
-          <span className={cn('select-none text-center', prefixClassName(line.kind))}>{linePrefix(line.kind)}</span>
-          <span className="whitespace-pre px-2">{line.text}</span>
-        </div>
-      ))}
-    </div>
-  )
 }
 
 export function AiCodeReviewActions({
@@ -129,12 +71,13 @@ export function AiCodeReviewActions({
 }
 
 export default function AiCodeReviewPanel({
+  monacoTheme,
   review,
   mode,
   onModeChange,
 }: AiCodeReviewPanelProps) {
   const diff = useMemo(
-    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode, FULL_DIFF_CONTEXT_LINES),
+    () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode, 0),
     [review.afterCode, review.beforeCode],
   )
   const tone = statusTone(review)
@@ -186,7 +129,40 @@ export default function AiCodeReviewPanel({
       </div>
 
       {mode === 'unified' && (
-        <UnifiedDiffBlock lines={diff.lines} />
+        <div className="min-h-0 flex-1 overflow-hidden border-t border-border/45">
+          <DiffEditor
+            height="100%"
+            original={review.beforeCode}
+            modified={review.afterCode}
+            language="pine"
+            theme={monacoTheme}
+            options={{
+              readOnly: true,
+              originalEditable: false,
+              renderSideBySide: false,
+              hideUnchangedRegions: { enabled: false },
+              renderIndicators: true,
+              renderMarginRevertIcon: false,
+              minimap: { enabled: true, scale: 1 },
+              fontSize: 13,
+              fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+              fontLigatures: false,
+              lineHeight: 20,
+              lineNumbers: 'on',
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              wordWrap: 'on',
+              diffWordWrap: 'on',
+              padding: { top: 16, bottom: 16 },
+            }}
+            beforeMount={(monaco) => {
+              monaco.editor.defineTheme('tv-dark', buildMonacoTheme('dark-pro', 'vs-dark'))
+              monaco.editor.defineTheme('tv-light', buildMonacoTheme('light-pro', 'vs'))
+              monaco.editor.defineTheme('tv-contrast', buildMonacoTheme('contrast', 'hc-black'))
+              registerPineMonarchLanguage(monaco)
+            }}
+          />
+        </div>
       )}
     </div>
   )
