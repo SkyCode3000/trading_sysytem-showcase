@@ -235,7 +235,10 @@ function App() {
   }
 
   return (
-    <div className="app-shell h-screen flex flex-col text-foreground">
+    <div
+      className="app-shell h-screen flex flex-col text-foreground"
+      data-aux-panel-open={auxPanel ? 'true' : 'false'}
+    >
       <Header
         activeTab={activeTab}
         onTabChange={navigateToWorkspace}

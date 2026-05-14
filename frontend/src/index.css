@@ -243,6 +243,10 @@
     backdrop-filter: blur(10px);
   }
 
+  .app-shell[data-aux-panel-open='true'] .editor-workspace-main {
+    padding-right: 0;
+  }
+
   .section-kicker {
     color: hsl(var(--primary));
     font-size: 0.67rem;

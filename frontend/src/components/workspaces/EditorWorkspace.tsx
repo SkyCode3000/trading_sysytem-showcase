@@ -51,7 +51,7 @@ export default function EditorWorkspace({
   ) : null
 
   return (
-    <main className={cn('flex-1 px-3 pb-3 sm:px-4 sm:pb-4', layout.isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
+    <main className={cn('editor-workspace-main flex-1 px-3 pb-3 sm:px-4 sm:pb-4', layout.isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
       <div className={cn('flex flex-col', layout.isCompactWorkspace ? 'min-h-full gap-3 overflow-visible' : 'h-full overflow-hidden')}>
         <EditorWorkspaceToolbar
           isInspectorCollapsed={layout.isInspectorCollapsed}
