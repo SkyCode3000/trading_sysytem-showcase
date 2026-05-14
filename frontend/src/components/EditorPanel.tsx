@@ -78,6 +78,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   
   const monacoTheme =
     themeId === 'light-pro' ? 'tv-light' : themeId === 'contrast' ? 'tv-contrast' : 'tv-dark'
+  const isAiDiffVisible = Boolean(aiCodeReview && aiReviewMode === 'unified')
 
   useEffect(() => {
     const monaco = monacoRef.current
@@ -104,6 +105,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   }, [compileDiagnostics])
 
   useEffect(() => {
+    if (isAiDiffVisible) return
     const element = editorContainerRef.current
     if (!element) return
     if (typeof ResizeObserver === 'undefined') return
@@ -115,7 +117,12 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [isAiDiffVisible])
+
+  useEffect(() => {
+    if (!isAiDiffVisible) return
+    editorRef.current = null
+  }, [isAiDiffVisible])
 
   useEffect(() => {
     return () => {
@@ -207,17 +214,6 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
     }
   }, [setAiCodeReview, setCode])
 
-  const handleAcceptAiChanges = useCallback(() => {
-    setAiCodeReview(null)
-  }, [setAiCodeReview])
-
-  const handleRollbackAiChanges = useCallback(() => {
-    const review = useAppStore.getState().aiCodeReview
-    if (!review) return
-    setCode(review.beforeCode)
-    setAiCodeReview(null)
-  }, [setAiCodeReview, setCode])
-
   useEffect(() => {
     runRef.current = handleCompileAndRun
   }, [handleCompileAndRun])
@@ -229,67 +225,66 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         <AiCodeReviewPanel
           review={aiCodeReview}
           mode={aiReviewMode}
-          monacoTheme={monacoTheme}
           onModeChange={setAiReviewMode}
-          onAccept={handleAcceptAiChanges}
-          onRollback={handleRollbackAiChanges}
         />
       )}
-      <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
-        <Editor
-          height="100%"
-          width="100%"
-          defaultLanguage="pine"
-          theme={monacoTheme}
-          value={code}
-          onChange={handleEditorChange}
-          options={{
-            minimap: { enabled: true, scale: 1 },
-            fontSize: 13,
-            fontFamily: 'Cascadia Code, Consolas, monospace',
-            lineNumbers: 'on',
-            scrollBeyondLastLine: false,
-            automaticLayout: false,
-            tabSize: 4,
-            wordWrap: 'on',
-            padding: { top: 20, bottom: 20 },
-          }}
-          beforeMount={(monaco) => {
-            monaco.editor.defineTheme('tv-dark', buildMonacoTheme('dark-pro', 'vs-dark'))
-            monaco.editor.defineTheme('tv-light', buildMonacoTheme('light-pro', 'vs'))
-            monaco.editor.defineTheme('tv-contrast', buildMonacoTheme('contrast', 'hc-black'))
-            registerPineMonarchLanguage(monaco)
-          }}
-          onMount={(editor, monaco) => {
-            editorRef.current = editor as MonacoEditor
-            monacoRef.current = monaco as MonacoApi
-            const container = editorContainerRef.current
-            if (container) {
-              const { width, height } = container.getBoundingClientRect()
-              if (width > 0 && height > 0) {
-                (editor as MonacoEditor).layout({ width, height })
+      {!isAiDiffVisible && (
+        <div ref={editorContainerRef} className="flex-1 min-h-0 overflow-hidden">
+          <Editor
+            height="100%"
+            width="100%"
+            defaultLanguage="pine"
+            theme={monacoTheme}
+            value={code}
+            onChange={handleEditorChange}
+            options={{
+              minimap: { enabled: true, scale: 1 },
+              fontSize: 13,
+              fontFamily: 'Cascadia Code, Consolas, monospace',
+              lineNumbers: 'on',
+              scrollBeyondLastLine: false,
+              automaticLayout: false,
+              tabSize: 4,
+              wordWrap: 'on',
+              padding: { top: 20, bottom: 20 },
+            }}
+            beforeMount={(monaco) => {
+              monaco.editor.defineTheme('tv-dark', buildMonacoTheme('dark-pro', 'vs-dark'))
+              monaco.editor.defineTheme('tv-light', buildMonacoTheme('light-pro', 'vs'))
+              monaco.editor.defineTheme('tv-contrast', buildMonacoTheme('contrast', 'hc-black'))
+              registerPineMonarchLanguage(monaco)
+            }}
+            onMount={(editor, monaco) => {
+              editorRef.current = editor as MonacoEditor
+              monacoRef.current = monaco as MonacoApi
+              const container = editorContainerRef.current
+              if (container) {
+                const { width, height } = container.getBoundingClientRect()
+                if (width > 0 && height > 0) {
+                  (editor as MonacoEditor).layout({ width, height })
+                }
               }
-            }
-            languageFeaturesCleanupRef.current?.()
-            languageFeaturesCleanupRef.current = scheduleIdleTask(() => {
-              void import('../lib/pineLanguage')
-                .then(({ registerPineLanguageFeatures }) => {
-                  if (monacoRef.current !== (monaco as MonacoApi)) {
-                    return
-                  }
-                  registerPineLanguageFeatures(monaco)
-                })
-                .catch(() => {})
-            })
-            if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
-              (editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
-                monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
-                () => runRef.current()
-              )
-            }
-          }}
-        />
-      </div>
+              languageFeaturesCleanupRef.current?.()
+              languageFeaturesCleanupRef.current = scheduleIdleTask(() => {
+                void import('../lib/pineLanguage')
+                  .then(({ registerPineLanguageFeatures }) => {
+                    if (monacoRef.current !== (monaco as MonacoApi)) {
+                      return
+                    }
+                    registerPineLanguageFeatures(monaco)
+                  })
+                  .catch(() => {})
+              })
+              if (monaco?.KeyMod && monaco?.KeyCode && 'addCommand' in editor) {
+                (editor as { addCommand: (binding: number, handler: () => void) => void }).addCommand(
+                  monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                  () => runRef.current()
+                )
+              }
+            }}
+          />
+        </div>
+      )}
 
       <Modal
         open={activeEditorDialog === 'save'}

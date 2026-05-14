@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Filter, TerminalSquare, X } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { useAppStore } from '../store/appStore'
@@ -13,6 +13,7 @@ type ConsoleEntry = {
 type ConsolePanelProps = {
   embedded?: boolean
   onHide?: () => void
+  reviewActions?: ReactNode
 }
 
 const sourceLineClassName = {
@@ -31,6 +32,7 @@ const toneClassName = {
 export default function ConsolePanel({
   embedded = false,
   onHide,
+  reviewActions,
 }: ConsolePanelProps) {
   const { compileLog, runtimeLogs } = useAppStore(
     (state) => ({
@@ -104,6 +106,7 @@ export default function ConsolePanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {reviewActions}
             <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground">
               {entries.length} entries
             </div>

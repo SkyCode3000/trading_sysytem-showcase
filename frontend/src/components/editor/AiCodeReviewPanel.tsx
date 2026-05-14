@@ -1,4 +1,3 @@
-import { DiffEditor } from '@monaco-editor/react'
 import { Check, GitCompare, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
 import { buildUnifiedCodeDiff, type UnifiedDiffLine } from '../../features/aiChat/aiCodeReviewDiff'
@@ -7,21 +6,17 @@ import type { AiCodeReview } from '../../store/appStore.state'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
 
-export type AiCodeReviewMode = 'hidden' | 'unified' | 'split'
+export type AiCodeReviewMode = 'hidden' | 'unified'
 
 type AiCodeReviewPanelProps = {
   review: AiCodeReview
   mode: AiCodeReviewMode
-  monacoTheme: string
   onModeChange: (mode: AiCodeReviewMode) => void
-  onAccept: () => void
-  onRollback: () => void
 }
 
 const modeLabels: Array<{ mode: AiCodeReviewMode; label: string }> = [
-  { mode: 'hidden', label: 'Hide diff' },
-  { mode: 'unified', label: 'Unified diff' },
-  { mode: 'split', label: 'Split diff' },
+  { mode: 'hidden', label: 'Editor' },
+  { mode: 'unified', label: 'Review diff' },
 ]
 
 const statusTone = (review: AiCodeReview) => {
@@ -61,7 +56,7 @@ function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
   }
 
   return (
-    <div className="max-h-[42vh] overflow-auto border-t border-border/45 bg-[hsl(var(--background)/0.62)] font-mono text-[11px] leading-5">
+    <div className="min-h-0 flex-1 overflow-auto border-t border-border/45 bg-[hsl(var(--background)/0.62)] font-mono text-[11px] leading-5">
       {lines.map((line, index) => (
         <div
           key={`${line.kind}-${index}-${line.oldLine ?? ''}-${line.newLine ?? ''}`}
@@ -83,13 +78,43 @@ function UnifiedDiffBlock({ lines }: { lines: UnifiedDiffLine[] }) {
   )
 }
 
+export function AiCodeReviewActions({
+  onAccept,
+  onRollback,
+}: {
+  onAccept: () => void
+  onRollback: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="xs"
+        onClick={onAccept}
+        title="Keep AI changes and close review"
+        className="border-[hsl(var(--tv-green)/0.16)] bg-[hsl(var(--tv-green)/0.035)] text-[hsl(var(--tv-green)/0.68)] hover:border-[hsl(var(--tv-green)/0.24)] hover:bg-[hsl(var(--tv-green)/0.06)]"
+      >
+        <Check size={13} />
+        Accept
+      </Button>
+      <Button
+        variant="outline"
+        size="xs"
+        onClick={onRollback}
+        title="Restore the code from before AI changes"
+        className="border-[hsl(var(--tv-red)/0.16)] bg-[hsl(var(--tv-red)/0.035)] text-[hsl(var(--tv-red)/0.68)] hover:border-[hsl(var(--tv-red)/0.24)] hover:bg-[hsl(var(--tv-red)/0.06)]"
+      >
+        <RotateCcw size={13} />
+        Rollback
+      </Button>
+    </div>
+  )
+}
+
 export default function AiCodeReviewPanel({
   review,
   mode,
-  monacoTheme,
   onModeChange,
-  onAccept,
-  onRollback,
 }: AiCodeReviewPanelProps) {
   const diff = useMemo(
     () => buildUnifiedCodeDiff(review.beforeCode, review.afterCode),
@@ -98,7 +123,14 @@ export default function AiCodeReviewPanel({
   const tone = statusTone(review)
 
   return (
-    <div className="border-b border-border/65 bg-[hsl(var(--surface-soft)/0.58)] shadow-[0_10px_24px_hsl(var(--shadow)/0.12)]">
+    <div
+      className={cn(
+        'bg-[hsl(var(--surface-soft)/0.58)] shadow-[0_10px_24px_hsl(var(--shadow)/0.12)]',
+        mode === 'unified'
+          ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+          : 'border-b border-border/65'
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2 px-3 py-1.5">
         <GitCompare size={14} className="text-muted-foreground/75" />
 
@@ -124,7 +156,7 @@ export default function AiCodeReviewPanel({
             value={mode}
             onChange={(event) => onModeChange(event.target.value as AiCodeReviewMode)}
             aria-label="AI change display mode"
-            className="h-7 w-[124px] rounded-lg border-border/65 bg-background/20 px-2.5 text-[11px] text-muted-foreground shadow-none"
+            className="h-7 w-[118px] rounded-lg border-border/65 bg-background/20 px-2.5 text-[11px] text-muted-foreground shadow-none"
             menuClassName="rounded-xl"
           >
             {modeLabels.map((item) => (
@@ -133,51 +165,10 @@ export default function AiCodeReviewPanel({
               </option>
             ))}
           </Select>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={onAccept}
-            title="Keep AI changes and close review"
-            className="border-[hsl(var(--tv-green)/0.16)] bg-[hsl(var(--tv-green)/0.035)] text-[hsl(var(--tv-green)/0.68)] hover:border-[hsl(var(--tv-green)/0.24)] hover:bg-[hsl(var(--tv-green)/0.06)]"
-          >
-            <Check size={13} />
-            Accept
-          </Button>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={onRollback}
-            title="Restore the code from before AI changes"
-            className="border-[hsl(var(--tv-red)/0.16)] bg-[hsl(var(--tv-red)/0.035)] text-[hsl(var(--tv-red)/0.68)] hover:border-[hsl(var(--tv-red)/0.24)] hover:bg-[hsl(var(--tv-red)/0.06)]"
-          >
-            <RotateCcw size={13} />
-            Rollback
-          </Button>
         </div>
       </div>
 
-      {mode === 'hidden' ? (
-        null
-      ) : mode === 'split' ? (
-        <div className="h-[42vh] border-t border-border/45">
-          <DiffEditor
-            height="100%"
-            original={review.beforeCode}
-            modified={review.afterCode}
-            language="pine"
-            theme={monacoTheme}
-            options={{
-              readOnly: true,
-              renderSideBySide: true,
-              minimap: { enabled: false },
-              scrollBeyondLastLine: false,
-              wordWrap: 'on',
-              renderIndicators: false,
-              renderMarginRevertIcon: false,
-            }}
-          />
-        </div>
-      ) : (
+      {mode === 'unified' && (
         <UnifiedDiffBlock lines={diff.lines} />
       )}
     </div>

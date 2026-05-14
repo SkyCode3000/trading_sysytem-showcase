@@ -1,7 +1,8 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useCallback } from 'react'
 import { shallow } from 'zustand/shallow'
 import { cn } from '../../lib/cn'
 import { useAppStore } from '../../store/appStore'
+import { AiCodeReviewActions } from '../editor/AiCodeReviewPanel'
 import EditorConsoleToggle from './editorWorkspace/EditorConsoleToggle'
 import EditorWorkspacePanelFallback from './editorWorkspace/EditorWorkspacePanelFallback'
 import EditorWorkspaceResizeHandle from './editorWorkspace/EditorWorkspaceResizeHandle'
@@ -24,12 +25,30 @@ export default function EditorWorkspace({
   onOpenScript,
 }: EditorWorkspaceProps) {
   const layout = useEditorWorkspaceLayout()
-  const { logCount } = useAppStore(
+  const { logCount, aiCodeReview, setAiCodeReview, setCode } = useAppStore(
     (state) => ({
       logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
+      aiCodeReview: state.aiCodeReview,
+      setAiCodeReview: state.setAiCodeReview,
+      setCode: state.setCode,
     }),
     shallow
   )
+  const handleAcceptAiChanges = useCallback(() => {
+    setAiCodeReview(null)
+  }, [setAiCodeReview])
+  const handleRollbackAiChanges = useCallback(() => {
+    const review = useAppStore.getState().aiCodeReview
+    if (!review) return
+    setCode(review.beforeCode)
+    setAiCodeReview(null)
+  }, [setAiCodeReview, setCode])
+  const reviewActions = aiCodeReview ? (
+    <AiCodeReviewActions
+      onAccept={handleAcceptAiChanges}
+      onRollback={handleRollbackAiChanges}
+    />
+  ) : null
 
   return (
     <main className={cn('flex-1 px-3 pb-3 sm:px-4 sm:pb-4', layout.isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
@@ -61,7 +80,11 @@ export default function EditorWorkspace({
                   className="shell-panel flex-shrink-0 overflow-hidden rounded-lg"
                 >
                   <Suspense fallback={<EditorWorkspacePanelFallback label="Pine Console" />}>
-                    <ConsolePanel embedded onHide={() => layout.setIsConsoleVisible(false)} />
+                    <ConsolePanel
+                      embedded
+                      onHide={() => layout.setIsConsoleVisible(false)}
+                      reviewActions={reviewActions}
+                    />
                   </Suspense>
                 </div>
               </>
@@ -69,6 +92,7 @@ export default function EditorWorkspace({
               <EditorConsoleToggle
                 logCount={logCount}
                 onShow={() => layout.setIsConsoleVisible(true)}
+                reviewActions={reviewActions}
               />
             )}
           </div>
