@@ -58,12 +58,13 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
     : 'dark-pro') as MonacoThemeId
   const theme = CHART_THEMES[resolvedThemeId] ?? CHART_THEMES['dark-pro']
   const ui = MONACO_UI_BY_THEME[resolvedThemeId] ?? MONACO_UI_BY_THEME['dark-pro']
-  const background = theme.backgroundTop || theme.background
+  const useGithubDarkPalette = resolvedThemeId === 'dark-pro'
+  const background = useGithubDarkPalette ? '#0D1117' : theme.backgroundTop || theme.background
   const upColor = theme.up
   const downColor = theme.down
-  const grid = theme.grid
-  const strong = theme.textStrong
-  const muted = theme.text
+  const grid = useGithubDarkPalette ? '#30363D' : theme.grid
+  const strong = useGithubDarkPalette ? '#C9D1D9' : theme.textStrong
+  const muted = useGithubDarkPalette ? '#8B949E' : theme.text
   const selection = ui.selection
   const selectionHighlight = ui.selectionHighlight
   const surface = ui.surface
@@ -74,6 +75,10 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
   const lineNumberActive = ui.lineNumberActive
   const errorColor = ui.error
   const warningColor = ui.warning
+  const githubDiffGreen = '#3fb950'
+  const githubDiffGreenStrong = '#238636'
+  const githubDiffRed = '#f85149'
+  const githubDiffRedStrong = '#da3633'
   const indentGuide = hexAlpha(grid, 0.5)
   const indentGuideActive = hexAlpha(accent, 0.6)
   const scrollbar = hexAlpha(muted, 0.18)
@@ -171,14 +176,14 @@ export const buildMonacoTheme = (themeId: string, base: MonacoThemeBase) => {
       'editorGutter.deletedBackground': hexAlpha(downColor, 0.24),
 
       // Diff editor
-      'diffEditor.insertedTextBackground': hexAlpha(upColor, 0.16),
-      'diffEditor.removedTextBackground': hexAlpha(downColor, 0.18),
-      'diffEditor.insertedLineBackground': hexAlpha(upColor, 0.09),
-      'diffEditor.removedLineBackground': hexAlpha(downColor, 0.1),
-      'diffEditorGutter.insertedLineBackground': hexAlpha(upColor, 0.16),
-      'diffEditorGutter.removedLineBackground': hexAlpha(downColor, 0.18),
-      'diffEditorOverview.insertedForeground': hexAlpha(upColor, 0.55),
-      'diffEditorOverview.removedForeground': hexAlpha(downColor, 0.58),
+      'diffEditor.insertedTextBackground': hexAlpha(githubDiffGreen, 0.22),
+      'diffEditor.removedTextBackground': hexAlpha(githubDiffRed, 0.22),
+      'diffEditor.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.14),
+      'diffEditor.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.14),
+      'diffEditorGutter.insertedLineBackground': hexAlpha(githubDiffGreenStrong, 0.22),
+      'diffEditorGutter.removedLineBackground': hexAlpha(githubDiffRedStrong, 0.22),
+      'diffEditorOverview.insertedForeground': hexAlpha(githubDiffGreen, 0.62),
+      'diffEditorOverview.removedForeground': hexAlpha(githubDiffRed, 0.62),
       'diffEditor.diagonalFill': hexAlpha(muted, 0.08),
 
       // Widgets
