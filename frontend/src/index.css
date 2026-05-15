@@ -274,6 +274,108 @@
     background-size: 24px 24px;
     background-position: center center;
   }
+
+  .auth-page {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(circle at 18% 18%, hsl(var(--primary) / 0.13), transparent 30%),
+      radial-gradient(circle at 82% 72%, hsl(var(--tv-green) / 0.1), transparent 28%),
+      linear-gradient(135deg, hsl(var(--background)), hsl(var(--page-gradient-end)));
+  }
+
+  .auth-page::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.14) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.12) 1px, transparent 1px);
+    background-position: center;
+    background-size: 34px 34px;
+    mask-image: linear-gradient(180deg, transparent, black 16%, black 72%, transparent);
+  }
+
+  .auth-card {
+    animation: authPanelIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .auth-visual {
+    animation: authPanelIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .auth-visual-sweep {
+    position: absolute;
+    inset: -30%;
+    background:
+      linear-gradient(115deg, transparent 38%, hsl(var(--primary) / 0.13) 46%, transparent 56%),
+      radial-gradient(circle at 42% 30%, hsl(var(--tv-blue) / 0.16), transparent 24%);
+    animation: authSweep 8s ease-in-out infinite;
+  }
+
+  .auth-chart {
+    position: relative;
+    overflow: hidden;
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.18) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.14) 1px, transparent 1px);
+    background-size: 100% 25%, 16.66% 100%;
+  }
+
+  .auth-chart::before {
+    content: '';
+    position: absolute;
+    inset: 18% 7% 18% 7%;
+    background:
+      linear-gradient(135deg, transparent 0 13%, hsl(var(--tv-green) / 0.22) 13.5% 15%, transparent 15.5% 27%, hsl(var(--tv-green) / 0.36) 27.5% 30%, transparent 30.5% 45%, hsl(var(--primary) / 0.38) 45.5% 48%, transparent 48.5% 66%, hsl(var(--tv-green) / 0.44) 66.5% 69%, transparent 69.5%);
+    clip-path: polygon(0 72%, 13% 58%, 26% 66%, 39% 38%, 52% 47%, 66% 25%, 82% 32%, 100% 10%, 100% 100%, 0 100%);
+    opacity: 0.72;
+  }
+
+  .auth-chart-line {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    height: 2px;
+    border-radius: 999px;
+    filter: drop-shadow(0 0 10px currentColor);
+    transform-origin: left center;
+    animation: authLineGrow 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .auth-chart-line-primary {
+    top: 36%;
+    color: hsl(var(--tv-green));
+    background: linear-gradient(90deg, transparent, currentColor 12%, currentColor 86%, transparent);
+    transform: rotate(-8deg);
+  }
+
+  .auth-chart-line-secondary {
+    top: 58%;
+    color: hsl(var(--primary));
+    background: linear-gradient(90deg, transparent, currentColor 14%, currentColor 76%, transparent);
+    opacity: 0.54;
+    transform: rotate(5deg);
+    animation-delay: 0.12s;
+  }
+
+  .auth-chart-scan {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, hsl(var(--foreground) / 0.08), transparent);
+    transform: translateX(-100%);
+    animation: authScan 3.8s ease-in-out infinite;
+  }
+
+  .auth-metric {
+    animation: authMetricIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .auth-field {
+    animation: authFieldIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -514,11 +616,86 @@
   will-change: transform;
 }
 
+@keyframes authPanelIn {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes authSweep {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(5%, 3%, 0) rotate(2deg);
+  }
+}
+
+@keyframes authLineGrow {
+  from {
+    opacity: 0;
+    scale: 0 1;
+  }
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+
+@keyframes authScan {
+  0%,
+  28% {
+    transform: translateX(-100%);
+  }
+  70%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes authMetricIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes authFieldIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .msg-fadein,
   .chunk-fadein,
-  .toolbar-progress-indeterminate {
+  .toolbar-progress-indeterminate,
+  .auth-card,
+  .auth-visual,
+  .auth-visual-sweep,
+  .auth-chart-line,
+  .auth-chart-scan,
+  .auth-metric,
+  .auth-field {
     animation-duration: 1ms;
+    animation-iteration-count: 1;
     filter: none;
     transform: none;
   }
