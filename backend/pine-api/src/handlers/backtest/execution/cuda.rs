@@ -49,6 +49,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
     run_hash: &str,
     include_visuals: bool,
     api_stages: &mut Vec<PerformanceStageResponse>,
+    progress: Option<BacktestProgressEmitter>,
 ) -> Result<CudaBacktestAttempt, ApiError> {
     if !matches!(requested_engine, "gpu" | "cuda" | "auto") {
         return Ok(CudaBacktestAttempt::skipped());
@@ -88,6 +89,16 @@ pub(super) async fn run_cuda_backtest_if_requested(
     let gpu_program = program.clone();
     let gpu_bars = bars.to_vec();
     let gpu_inputs = req.inputs.clone();
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "running",
+            "engine_run",
+            Some(0.0),
+            Some(0),
+            Some(bars.len()),
+            Some("Launching CUDA backtest kernel".to_string()),
+        );
+    }
     let gpu_result = tokio::task::spawn_blocking(move || {
         pine_gpu::run_backtest_with_context(
             &gpu_program,
@@ -101,6 +112,16 @@ pub(super) async fn run_cuda_backtest_if_requested(
 
     match gpu_result {
         Ok(cuda_result) => {
+            if let Some(progress) = progress.as_ref() {
+                progress.emit_stage(
+                    "running",
+                    "engine_run",
+                    Some(1.0),
+                    Some(bars.len()),
+                    Some(bars.len()),
+                    Some("CUDA backtest kernel completed".to_string()),
+                );
+            }
             let response = build_cuda_backtest_response(
                 state,
                 req,

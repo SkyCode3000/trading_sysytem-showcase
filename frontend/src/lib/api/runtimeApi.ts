@@ -31,9 +31,10 @@ export const runtimeApi = {
     strategySettings?: Record<string, unknown>,
     bars?: BarData[],
     output?: { include_alerts?: boolean; include_logs?: boolean },
-    options?: RequestOptions
+    options?: RequestOptions & { clientRunId?: string }
   ): Promise<BacktestResponse> {
     const res = await client.post<BacktestResponse>('/v1/backtest', {
+      client_run_id: options?.clientRunId,
       ir_id: irId,
       symbol,
       timeframe,

@@ -17,6 +17,7 @@ mod run_hash_tests {
 
     fn sample_request() -> BacktestRequest {
         BacktestRequest {
+            client_run_id: None,
             ir_id: "ir-1".to_string(),
             symbol: "BTCUSDT".to_string(),
             timeframe: "5".to_string(),

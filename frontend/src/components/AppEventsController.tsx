@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { authTokens } from '../lib/authTokens'
 import type { AppEvent } from '../lib/appEventsSocket'
+import { applyBacktestProgressEvent } from '../lib/backtestProgressEvents'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import { useAuthStore } from '../store/authStore'
 import { useAppEventsStore } from '../store/appEventsStore'
@@ -48,6 +49,10 @@ export default function AppEventsController() {
         }
         if (event.type === 'optimizer_update') {
           applyOptimizerUpdate(event)
+          return
+        }
+        if (event.type === 'backtest_progress') {
+          applyBacktestProgressEvent(event)
           return
         }
         if (event.type === 'bot_update') {

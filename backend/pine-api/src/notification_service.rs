@@ -139,6 +139,7 @@ impl NotificationService {
             AppEventPayload::BotUpdate { status, .. } => {
                 matches!(status.as_str(), "running" | "stopped" | "error")
             }
+            AppEventPayload::BacktestProgress { .. } => false,
             AppEventPayload::NotificationCreated { .. } => false,
             AppEventPayload::TradingViewCollectorUpdate { .. } => false,
             AppEventPayload::TradingViewRunUpdate { .. } => false,
@@ -254,6 +255,7 @@ impl NotificationService {
                 self.build_bot_draft(&state, &preferences, bot_id, status, stats)
                     .await
             }
+            AppEventPayload::BacktestProgress { .. } => None,
             AppEventPayload::NotificationCreated { .. } => None,
             AppEventPayload::TradingViewCollectorUpdate { .. } => None,
             AppEventPayload::TradingViewRunUpdate { .. } => None,

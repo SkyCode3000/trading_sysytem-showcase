@@ -13,6 +13,55 @@ pub(crate) use cpu::{run_cpu_backtest_worker, CpuBacktestWorkerInput, CpuBacktes
 use cuda::run_cuda_backtest_if_requested;
 pub(crate) use external_provider::FrozenExternalBarsProvider;
 use metadata::load_backtest_syminfo;
+use uuid::Uuid;
+
+use crate::events::{AppEvent, AppEventPayload};
+
+#[derive(Clone)]
+pub(super) struct BacktestProgressEmitter {
+    state: AppState,
+    user_id: Uuid,
+    client_run_id: Option<String>,
+    run_id: String,
+}
+
+impl BacktestProgressEmitter {
+    fn new(state: &AppState, user_id: Uuid, client_run_id: Option<String>, run_id: String) -> Self {
+        Self {
+            state: state.clone(),
+            user_id,
+            client_run_id,
+            run_id,
+        }
+    }
+
+    pub(super) fn emit_stage(
+        &self,
+        status: &str,
+        stage: &str,
+        stage_progress: Option<f64>,
+        processed_bars: Option<usize>,
+        total_bars: Option<usize>,
+        message: Option<String>,
+    ) {
+        let progress = stage_progress.map(|value| value.clamp(0.0, 1.0));
+        self.state.emit_event(AppEvent::new(
+            self.user_id,
+            AppEventPayload::BacktestProgress {
+                client_run_id: self.client_run_id.clone(),
+                run_id: self.run_id.clone(),
+                status: status.to_string(),
+                stage: stage.to_string(),
+                stage_progress: progress,
+                processed_bars: processed_bars.map(|value| value as i64),
+                total_bars: total_bars.map(|value| value as i64),
+                progress,
+                message,
+                updated_at: chrono::Utc::now().timestamp_millis(),
+            },
+        ));
+    }
+}
 
 pub(crate) async fn execute_backtest_response(
     state: &AppState,
@@ -24,15 +73,42 @@ pub(crate) async fn execute_backtest_response(
     syminfo_override: Option<pine_runtime::Syminfo>,
     run_id: String,
     run_hash: String,
+    progress_user_id: Option<Uuid>,
 ) -> Result<BacktestResponse, ApiError> {
     apply_strategy_settings_patch(req, &mut program);
 
     let mut api_stages = Vec::new();
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let progress = progress_user_id.map(|user_id| {
+        BacktestProgressEmitter::new(state, user_id, req.client_run_id.clone(), run_id.clone())
+    });
 
     let stage_started = Instant::now();
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "running",
+            "market_data",
+            Some(0.0),
+            None,
+            None,
+            Some(format!(
+                "Loading {} {} history window",
+                req.symbol, req.timeframe
+            )),
+        );
+    }
     let mut bars = load_request_bars(state, req).await?;
     api_stages.push(elapsed_stage("bars_load", stage_started));
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "running",
+            "market_data",
+            Some(1.0),
+            Some(bars.len()),
+            Some(bars.len()),
+            Some(format!("Loaded {} bars", bars.len())),
+        );
+    }
 
     let stage_started = Instant::now();
     sort_bars_if_needed(&mut bars);
@@ -57,6 +133,16 @@ pub(crate) async fn execute_backtest_response(
     }
     let mintick = syminfo.resolve_mintick();
     api_stages.push(elapsed_stage("metadata", stage_started));
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "running",
+            "metadata",
+            Some(1.0),
+            Some(bars.len()),
+            Some(bars.len()),
+            Some("Resolved symbol metadata and execution settings".to_string()),
+        );
+    }
 
     let cuda_attempt = run_cuda_backtest_if_requested(
         state,
@@ -70,9 +156,20 @@ pub(crate) async fn execute_backtest_response(
         &run_hash,
         include_visuals,
         &mut api_stages,
+        progress.clone(),
     )
     .await?;
     if let Some(response) = cuda_attempt.response {
+        if let Some(progress) = progress.as_ref() {
+            progress.emit_stage(
+                "completed",
+                "completed",
+                Some(1.0),
+                Some(bars.len()),
+                Some(bars.len()),
+                Some("Backtest completed on CUDA".to_string()),
+            );
+        }
         return Ok(response);
     }
 
@@ -91,6 +188,7 @@ pub(crate) async fn execute_backtest_response(
         cuda_attempt.engine_attempted,
         cuda_attempt.engine_fallback_reason,
         api_stages,
+        progress,
     )
     .await
 }

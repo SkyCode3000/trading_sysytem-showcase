@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BacktestRequest {
+    #[serde(default)]
+    pub client_run_id: Option<String>,
     pub ir_id: String,
     pub symbol: String,
     pub timeframe: String,

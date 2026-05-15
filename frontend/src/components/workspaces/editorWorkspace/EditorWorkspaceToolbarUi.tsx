@@ -16,19 +16,23 @@ export function ToolbarStateChip({
   tone,
   label,
   meta,
+  progress,
   title,
   spinning = false,
 }: {
   tone: ToolbarTone
   label: string
   meta?: string | null
+  progress?: number | null
   title: string
   spinning?: boolean
 }) {
+  const hasProgress = typeof progress === 'number' && Number.isFinite(progress)
   return (
     <div
       className={cn(
-        'inline-flex h-[38px] w-[176px] shrink-0 items-center gap-2 rounded-xl border px-3 py-2',
+        'relative inline-flex h-[38px] shrink-0 items-center gap-2 overflow-hidden rounded-xl border px-3 py-2',
+        hasProgress ? 'w-[228px]' : 'w-[176px]',
         toneChipClassName(tone)
       )}
       title={title}
@@ -38,6 +42,14 @@ export function ToolbarStateChip({
         <div className="truncate text-[11px] font-semibold">{label}</div>
         {meta ? <div className="truncate text-[10px] text-current/70">{meta}</div> : null}
       </div>
+      {hasProgress ? (
+        <div className="absolute inset-x-2 bottom-1 h-1 overflow-hidden rounded-full bg-current/10">
+          <div
+            className="h-full rounded-full bg-current/70 transition-[width] duration-200"
+            style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -32,6 +32,22 @@ export type OptimizerUpdateEvent = {
   server_time?: number
 }
 
+export type BacktestProgressEvent = {
+  type: 'backtest_progress'
+  client_run_id?: string | null
+  run_id: string
+  status: string
+  stage: string
+  stage_progress?: number | null
+  processed_bars?: number | null
+  total_bars?: number | null
+  progress?: number | null
+  message?: string | null
+  updated_at?: number | null
+  seq?: number
+  server_time?: number
+}
+
 export type ScriptCompileUpdateEvent = {
   type: 'script_compile_update'
   script_id: string
@@ -124,6 +140,7 @@ export type TradingViewIgnoredAttemptUpsertedEvent = {
 export type AppEvent =
   | ScriptCompileUpdateEvent
   | OptimizerUpdateEvent
+  | BacktestProgressEvent
   | BotUpdateEvent
   | NotificationCreatedEvent
   | TradingViewCollectorUpdateEvent
@@ -194,6 +211,13 @@ const parseEvent = (payload: string): AppEvent | null => {
       return {
         ...(payloadObj as Omit<OptimizerUpdateEvent, 'type'>),
         type: 'optimizer_update',
+        ...meta,
+      }
+    }
+    if (envelope.type === 'backtest_progress' && payloadObj && typeof payloadObj.run_id === 'string') {
+      return {
+        ...(payloadObj as Omit<BacktestProgressEvent, 'type'>),
+        type: 'backtest_progress',
         ...meta,
       }
     }

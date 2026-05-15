@@ -18,12 +18,42 @@ import {
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
 import { detectPineVersion } from './pineVersion'
 import { normalizeTimeframe } from './timeframe'
-import { useAppStore } from '../store/appStore'
+import { useAppStore, type BacktestRunProgressStage } from '../store/appStore'
 
 let activeRunId = 0
 let activeRunController: AbortController | null = null
 let queuedBackgroundRun: RunBacktestParams | null = null
 let backgroundReplayScheduled = false
+
+const RUN_PROGRESS_TEXT: Record<BacktestRunProgressStage, { label: string; detail: string }> = {
+  compile: {
+    label: 'Compile',
+    detail: 'Compiling Pine source into executable IR',
+  },
+  engine_check: {
+    label: 'Engine check',
+    detail: 'Checking selected execution engine compatibility',
+  },
+  history_load: {
+    label: 'Market data',
+    detail: 'Loading requested history window',
+  },
+  backtest: {
+    label: 'Engine run',
+    detail: 'Executing strategy on loaded bars',
+  },
+  realtime_start: {
+    label: 'Realtime',
+    detail: 'Starting realtime session after backtest',
+  },
+}
+
+const newClientRunId = () => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
+  }
+  return `backtest-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
 
 const scheduleQueuedBackgroundRun = () => {
   if (backgroundReplayScheduled) return
@@ -67,15 +97,9 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const silent = params.silent ?? false
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
   const sourceBarIndexOffset = 0
+  const clientRunId = newClientRunId()
   let barsContextLength = state.bars.length
-  let currentStage: 'compile' | 'history_load' | 'backtest' | 'realtime_start' = 'compile'
-
-  state.setIsLoading(true)
-  state.setRunMode(historyScope)
-  state.setRunStartedAt(Date.now())
-  state.setRunBarsCount(null)
-  state.setError(null)
-  state.setEngineNotice(null)
+  let currentStage: BacktestRunProgressStage = 'compile'
 
   try {
     if (params.symbol && params.symbol !== state.symbol) {
@@ -101,9 +125,49 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     let defaults = Object.fromEntries(schema.map((input) => [input.id, input.default]))
     const hasInputs = Object.keys(state.inputValues || {}).length > 0
     let effectiveInputs = params.inputs ?? (hasInputs ? state.inputValues : defaults)
+    const willCompile = forceCompile || !effectiveIrId || compileKeyChanged
+    const willLoadHistory = shouldLoadBacktestHistory(state, symbol, timeframe, requestedRange)
+    const willEngineCheck = backtestEngine !== 'cpu' && Boolean(effectiveIrId || willCompile)
+    const progressStages = [
+      willCompile ? 'compile' : null,
+      willEngineCheck ? 'engine_check' : null,
+      willLoadHistory ? 'history_load' : null,
+      'backtest',
+      startRealtime ? 'realtime_start' : null,
+    ].filter((stage): stage is BacktestRunProgressStage => Boolean(stage))
+    const updateRunProgress = (
+      stage: BacktestRunProgressStage,
+      barsCount: number | null = useAppStore.getState().runBarsCount,
+    ) => {
+      const stepIndex = Math.max(0, progressStages.indexOf(stage))
+      const totalSteps = Math.max(1, progressStages.length)
+      const text = RUN_PROGRESS_TEXT[stage]
+      useAppStore.getState().setRunProgress({
+        clientRunId,
+        stage,
+        label: text.label,
+        detail: text.detail,
+        progress: Math.min(99, (stepIndex / totalSteps) * 100),
+        stageProgress: 0,
+        step: stepIndex + 1,
+        totalSteps,
+        barsCount,
+        updatedAt: Date.now(),
+      })
+    }
 
-    if (forceCompile || !effectiveIrId || compileKeyChanged) {
+    state.setIsLoading(true)
+    state.setRunMode(historyScope)
+    state.setRunStartedAt(Date.now())
+    state.setRunBarsCount(null)
+    state.setRunProgress(null)
+    state.setError(null)
+    state.setEngineNotice(null)
+    updateRunProgress(progressStages[0])
+
+    if (willCompile) {
       currentStage = 'compile'
+      updateRunProgress('compile')
       const compileRes = await api.compile(code, pineVersion, {
         signal: runController.signal,
       })
@@ -143,6 +207,8 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
 
     if (backtestEngine !== 'cpu' && effectiveIrId) {
       try {
+        currentStage = 'engine_check'
+        updateRunProgress('engine_check')
         const compat = await api.engineCompat(effectiveIrId, backtestEngine)
         if (!isCurrentRun()) return false
         if (!compat.supported && compat.reason) {
@@ -155,8 +221,9 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     let historyBars = state.bars
-    if (shouldLoadBacktestHistory(state, symbol, timeframe, requestedRange)) {
+    if (willLoadHistory) {
       currentStage = 'history_load'
+      updateRunProgress('history_load')
     }
     const loadedHistory = await loadBacktestHistory({
       state,
@@ -172,14 +239,16 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     barsContextLength = loadedHistory.barsContextLength
 
     if (currentStage === 'history_load') {
-      currentStage = 'compile'
+      currentStage = 'backtest'
     }
 
     if (!effectiveIrId) {
       throw new Error('No compiled IR available for backtest')
     }
 
+    currentStage = 'backtest'
     state.setRunBarsCount(historyBars.length)
+    updateRunProgress('backtest', historyBars.length)
 
     const backtestRange = requestedRange
       ? requestedRange
@@ -192,7 +261,6 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     const backtestBars = undefined
 
     const previousResult = state.result
-    currentStage = 'backtest'
     const backtestRes = await api.backtest(
       effectiveIrId,
       symbol,
@@ -203,7 +271,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       strategySettings,
       backtestBars,
       { include_alerts: false, include_logs: true },
-      { signal: runController.signal }
+      { signal: runController.signal, clientRunId }
     )
     if (!isCurrentRun()) return false
     state.setResult(
@@ -218,6 +286,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
 
     if (startRealtime && historyBars.length > 0) {
       currentStage = 'realtime_start'
+      updateRunProgress('realtime_start', historyBars.length)
       const realtimeStarted = await startRealtimeAfterBacktest({
         state,
         irId: effectiveIrId,
@@ -271,6 +340,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       state.setRunMode(null)
       state.setRunStartedAt(null)
       state.setRunBarsCount(null)
+      state.setRunProgress(null)
     }
     if (queuedBackgroundRun) {
       scheduleQueuedBackgroundRun()

@@ -12,6 +12,7 @@ use uuid::Uuid;
 use pine_runtime::interpreter::{Bar, Interpreter};
 
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
+use crate::auth::OptionalAuthUser;
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
 use crate::config::AppConfig;
 use crate::data::SymbolMetadata;
@@ -62,6 +63,7 @@ pub async fn run_backtest_worker_stdio() -> anyhow::Result<()> {
 
 /// Run backtest
 pub async fn backtest(
+    auth: OptionalAuthUser,
     State(state): State<AppState>,
     Json(req): Json<BacktestRequest>,
 ) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
@@ -153,6 +155,7 @@ pub async fn backtest(
         None,
         run_id,
         run_hash,
+        auth.id,
     )
     .await
     .map_err(error_response)?;

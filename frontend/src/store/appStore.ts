@@ -47,6 +47,7 @@ import {
 } from './appStore.strategySettingsState'
 
 export type { BacktestResult, ChartViewRange, EditorDialog, OhlcvBar, SavedScript }
+export type { BacktestRunProgress, BacktestRunProgressStage } from './appStore.state'
 export {
   DEFAULT_PLOT_STYLE,
   DEFAULT_STRATEGY_PROPERTIES,
@@ -180,6 +181,8 @@ export const useAppStore = create<AppState>((set) => ({
   setRunStartedAt: (runStartedAt) => set({ runStartedAt }),
   runBarsCount: null,
   setRunBarsCount: (runBarsCount) => set({ runBarsCount }),
+  runProgress: null,
+  setRunProgress: (runProgress) => set({ runProgress }),
 
   compileLog: [],
   setCompileLog: (compileLog) => set({ compileLog }),

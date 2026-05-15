@@ -296,6 +296,7 @@ mod tests {
     #[test]
     fn frozen_provider_matches_exchange_and_ticker_aliases() {
         let request = BacktestRequest {
+            client_run_id: None,
             ir_id: "ir".to_string(),
             symbol: "BINANCE:SOLUSDT".to_string(),
             timeframe: "1w".to_string(),
@@ -342,6 +343,7 @@ mod tests {
     #[test]
     fn frozen_provider_replays_currency_rates_from_captured_bars() {
         let request = BacktestRequest {
+            client_run_id: None,
             ir_id: "ir".to_string(),
             symbol: "BINANCE:SOLUSDT".to_string(),
             timeframe: "1w".to_string(),

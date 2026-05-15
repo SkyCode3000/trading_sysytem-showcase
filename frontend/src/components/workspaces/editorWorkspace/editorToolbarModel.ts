@@ -1,8 +1,11 @@
+import type { BacktestRunProgress } from '../../../store/appStore'
+
 export type ToolbarTone = 'running' | 'error' | 'warn' | 'ok' | 'muted'
 
 export type ToolbarStatusInfo = {
   label: string
   meta: string | null
+  progress: number | null
   tone: Extract<ToolbarTone, 'running' | 'error' | 'ok'>
   title: string
 }
@@ -63,6 +66,14 @@ const formatCompileAge = (timestamp: number | null) => {
   return `${hours}h ago`
 }
 
+const formatNumber = (value: number) => Math.round(value).toLocaleString('en-US')
+
+const formatBarsPerSec = (value?: number | null) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k bars/s`
+  return `${Math.round(value)} bars/s`
+}
+
 export const buildToolbarStatusInfo = ({
   compileDiagnostics,
   error,
@@ -71,6 +82,7 @@ export const buildToolbarStatusInfo = ({
   now,
   runBarsCount,
   runMode,
+  runProgress,
   runStartedAt,
 }: {
   compileDiagnostics: Array<{ severity?: string | null }>
@@ -80,6 +92,7 @@ export const buildToolbarStatusInfo = ({
   now: number
   runBarsCount: number | null
   runMode: 'loaded' | null
+  runProgress: BacktestRunProgress | null
   runStartedAt: number | null
 }): ToolbarStatusInfo => {
   if (isLoading) {
@@ -87,31 +100,51 @@ export const buildToolbarStatusInfo = ({
       typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
     const barsLabel =
       typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
+    const processedLabel =
+      runProgress &&
+      typeof runProgress.processedBars === 'number' &&
+      typeof runProgress.totalBars === 'number' &&
+      runProgress.totalBars > 0
+        ? `${formatNumber(runProgress.processedBars)} / ${formatNumber(runProgress.totalBars)} bars`
+        : barsLabel
+    const speedLabel = formatBarsPerSec(runProgress?.speedBarsPerSec)
     return {
       label: `Backtest ${elapsedSec.toFixed(1)}s`,
-      meta: barsLabel ?? null,
+      meta:
+        [
+          runProgress
+            ? `${runProgress.label} ${runProgress.step}/${runProgress.totalSteps}`
+            : 'Full recalculate',
+          processedLabel,
+          speedLabel,
+        ]
+          .filter(Boolean)
+          .join(' | ') || null,
+      progress: runProgress?.progress ?? null,
       tone: 'running',
-      title: `Running full backtest on ${runMode === 'loaded' ? 'loaded history' : 'history'}${barsLabel ? ` (${barsLabel})` : ''}`,
+      title: `${runProgress?.detail ?? `Running full backtest on ${runMode === 'loaded' ? 'loaded history' : 'history'}`}${runProgress ? ` (${runProgress.step}/${runProgress.totalSteps})` : ''}${processedLabel ? ` | ${processedLabel}` : ''}${speedLabel ? ` | ${speedLabel}` : ''}`,
     }
   }
   if (error) {
-    return { label: 'Error', meta: null, tone: 'error', title: error }
+    return { label: 'Error', meta: null, progress: null, tone: 'error', title: error }
   }
   const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
   if (errorCount > 0) {
     return {
       label: `${errorCount} errors`,
       meta: null,
+      progress: null,
       tone: 'error',
       title: 'Compilation errors',
     }
   }
   if (!lastCompileAt) {
-    return { label: 'Idle', meta: null, tone: 'ok', title: 'Idle' }
+    return { label: 'Idle', meta: null, progress: null, tone: 'ok', title: 'Idle' }
   }
   return {
     label: 'Compiled',
     meta: formatCompileAge(lastCompileAt),
+    progress: null,
     tone: 'ok',
     title: lastCompileAt ? 'Last compile' : 'Idle',
   }

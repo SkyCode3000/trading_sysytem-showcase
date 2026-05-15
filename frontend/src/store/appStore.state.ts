@@ -31,6 +31,30 @@ export interface AiBacktestContext {
   updatedAt: number
 }
 
+export type BacktestRunProgressStage =
+  | 'compile'
+  | 'engine_check'
+  | 'history_load'
+  | 'backtest'
+  | 'realtime_start'
+
+export interface BacktestRunProgress {
+  clientRunId?: string | null
+  serverRunId?: string | null
+  stage: BacktestRunProgressStage
+  label: string
+  detail: string
+  progress: number
+  stageProgress?: number | null
+  step: number
+  totalSteps: number
+  barsCount?: number | null
+  processedBars?: number | null
+  totalBars?: number | null
+  speedBarsPerSec?: number | null
+  updatedAt: number
+}
+
 export interface AiCodeReview {
   id: string
   action: 'set_code' | 'set_code_patch'
@@ -110,6 +134,8 @@ export interface AppState {
   setRunStartedAt: (startedAt: number | null) => void
   runBarsCount: number | null
   setRunBarsCount: (barsCount: number | null) => void
+  runProgress: BacktestRunProgress | null
+  setRunProgress: (progress: BacktestRunProgress | null) => void
 
   // Compile logs and diagnostics
   compileLog: CompileLogEntry[]

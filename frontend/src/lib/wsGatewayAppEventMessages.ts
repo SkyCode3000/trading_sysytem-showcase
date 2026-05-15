@@ -1,6 +1,7 @@
 import type { AppEventsHandlers } from './appEventsSocket'
 import {
   buildBotUpdateEvent,
+  buildBacktestProgressEvent,
   buildNotificationCreatedEvent,
   buildOptimizerUpdateEvent,
   buildScriptCompileUpdateEvent,
@@ -25,6 +26,11 @@ export const handleAppEventGatewayMessage = ({
 }) => {
   if (type === 'optimizer_update' && payloadObj && typeof payloadObj.run_id === 'string') {
     appEvents?.handlers.onEvent(buildOptimizerUpdateEvent(payloadObj, meta))
+    return true
+  }
+
+  if (type === 'backtest_progress' && payloadObj && typeof payloadObj.run_id === 'string') {
+    appEvents?.handlers.onEvent(buildBacktestProgressEvent(payloadObj, meta))
     return true
   }
 

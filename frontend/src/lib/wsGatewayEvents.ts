@@ -1,5 +1,6 @@
 import type {
   BotUpdateEvent,
+  BacktestProgressEvent,
   NotificationCreatedEvent,
   OptimizerUpdateEvent,
   ScriptCompileUpdateEvent,
@@ -19,6 +20,15 @@ export const buildOptimizerUpdateEvent = (
 ): OptimizerUpdateEvent => ({
   ...(payload as Omit<OptimizerUpdateEvent, 'type'>),
   type: 'optimizer_update',
+  ...meta,
+})
+
+export const buildBacktestProgressEvent = (
+  payload: Record<string, unknown>,
+  meta: GatewayEventMeta
+): BacktestProgressEvent => ({
+  ...(payload as Omit<BacktestProgressEvent, 'type'>),
+  type: 'backtest_progress',
   ...meta,
 })
 

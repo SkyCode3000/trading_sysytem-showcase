@@ -59,9 +59,20 @@ pub(super) async fn run_cpu_backtest(
     engine_attempted: Option<String>,
     engine_fallback_reason: Option<String>,
     api_stages: Vec<PerformanceStageResponse>,
+    progress: Option<BacktestProgressEmitter>,
 ) -> Result<BacktestResponse, ApiError> {
     if should_run_in_worker() {
-        return run_cpu_backtest_in_worker(
+        if let Some(progress) = progress.as_ref() {
+            progress.emit_stage(
+                "running",
+                "engine_run",
+                Some(0.0),
+                Some(0),
+                Some(bars.len()),
+                Some("Starting isolated CPU backtest worker".to_string()),
+            );
+        }
+        let worker_result = run_cpu_backtest_in_worker(
             req,
             program,
             bars,
@@ -77,6 +88,27 @@ pub(super) async fn run_cpu_backtest(
             api_stages,
         )
         .await;
+        if let Some(progress) = progress.as_ref() {
+            match &worker_result {
+                Ok(_) => progress.emit_stage(
+                    "completed",
+                    "completed",
+                    Some(1.0),
+                    Some(bars.len()),
+                    Some(bars.len()),
+                    Some("Backtest completed in isolated CPU worker".to_string()),
+                ),
+                Err(error) => progress.emit_stage(
+                    "failed",
+                    "failed",
+                    Some(1.0),
+                    None,
+                    Some(bars.len()),
+                    Some(error.message.clone()),
+                ),
+            }
+        }
+        return worker_result;
     }
 
     run_cpu_backtest_inline(
@@ -94,6 +126,7 @@ pub(super) async fn run_cpu_backtest(
         engine_attempted,
         engine_fallback_reason,
         api_stages,
+        progress,
     )
     .await
 }
@@ -131,6 +164,7 @@ pub(crate) async fn run_cpu_backtest_worker(
         input.engine_attempted,
         input.engine_fallback_reason,
         input.api_stages,
+        None,
     )
     .await
 }
@@ -268,6 +302,7 @@ async fn run_cpu_backtest_inline(
     engine_attempted: Option<String>,
     engine_fallback_reason: Option<String>,
     mut api_stages: Vec<PerformanceStageResponse>,
+    progress: Option<BacktestProgressEmitter>,
 ) -> Result<BacktestResponse, ApiError> {
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
@@ -322,15 +357,55 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let is_realtime = req.realtime;
+    let mut progress_for_run = progress.clone();
+    if let Some(progress) = progress_for_run.as_ref() {
+        progress.emit_stage(
+            "running",
+            "engine_run",
+            Some(0.0),
+            Some(0),
+            Some(bars.len()),
+            Some(format!("Executing strategy across {} bars", bars.len())),
+        );
+    }
     let result = tokio::task::block_in_place(|| {
         if is_realtime {
             interpreter.run_realtime(bars)
+        } else if let Some(progress) = progress_for_run.as_mut() {
+            interpreter.run_with_progress(bars, |sample| {
+                let stage_progress = if sample.total_bars == 0 {
+                    1.0
+                } else {
+                    sample.processed_bars as f64 / sample.total_bars as f64
+                };
+                progress.emit_stage(
+                    "running",
+                    "engine_run",
+                    Some(stage_progress),
+                    Some(sample.processed_bars),
+                    Some(sample.total_bars),
+                    Some(format!(
+                        "Processed {} / {} bars",
+                        sample.processed_bars, sample.total_bars
+                    )),
+                );
+            })
         } else {
             interpreter.run(bars)
         }
     })
     .map_err(ApiError::from)?;
     api_stages.push(elapsed_stage("interpreter_run", stage_started));
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "running",
+            "finalize",
+            Some(1.0),
+            Some(bars.len()),
+            Some(bars.len()),
+            Some("Projecting metrics, trades and chart output".to_string()),
+        );
+    }
 
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
@@ -350,6 +425,16 @@ async fn run_cpu_backtest_inline(
             api_stages,
         )),
     });
+    if let Some(progress) = progress.as_ref() {
+        progress.emit_stage(
+            "completed",
+            "completed",
+            Some(1.0),
+            Some(bars.len()),
+            Some(bars.len()),
+            Some("Backtest completed on CPU".to_string()),
+        );
+    }
 
     Ok(BacktestResponse {
         run_id,

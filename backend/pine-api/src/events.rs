@@ -67,6 +67,20 @@ pub enum AppEventPayload {
         #[serde(skip_serializing_if = "Option::is_none")]
         partial_results: Option<serde_json::Value>,
     },
+    #[serde(rename = "backtest_progress")]
+    BacktestProgress {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        client_run_id: Option<String>,
+        run_id: String,
+        status: String,
+        stage: String,
+        stage_progress: Option<f64>,
+        processed_bars: Option<i64>,
+        total_bars: Option<i64>,
+        progress: Option<f64>,
+        message: Option<String>,
+        updated_at: i64,
+    },
     #[serde(rename = "bot_update")]
     BotUpdate {
         bot_id: String,

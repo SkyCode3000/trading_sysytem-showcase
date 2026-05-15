@@ -20,6 +20,7 @@ export default function useEditorWorkspaceToolbarState() {
     openEditorDialog,
     runBarsCount,
     runMode,
+    runProgress,
     runStartedAt,
   } = useAppStore(
     (state) => ({
@@ -31,6 +32,7 @@ export default function useEditorWorkspaceToolbarState() {
       openEditorDialog: state.openEditorDialog,
       runBarsCount: state.runBarsCount,
       runMode: state.runMode,
+      runProgress: state.runProgress,
       runStartedAt: state.runStartedAt,
     }),
     shallow
@@ -130,9 +132,20 @@ export default function useEditorWorkspaceToolbarState() {
         now,
         runBarsCount,
         runMode,
+        runProgress,
         runStartedAt,
       }),
-    [compileDiagnostics, error, isLoading, lastCompileAt, now, runBarsCount, runMode, runStartedAt],
+    [
+      compileDiagnostics,
+      error,
+      isLoading,
+      lastCompileAt,
+      now,
+      runBarsCount,
+      runMode,
+      runProgress,
+      runStartedAt,
+    ],
   )
 
   const pipelineInfo = useMemo(

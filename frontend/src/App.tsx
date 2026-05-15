@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from './components/Header'
 import AppEventsController from './components/AppEventsController'
@@ -22,9 +22,7 @@ import {
   toScriptListItems,
   upsertCachedScript,
 } from './lib/scriptCatalog'
-import LoadingOverlay from './app/LoadingOverlay'
 import WorkspaceFallback from './app/WorkspaceFallback'
-import { buildRunLoadingUi } from './app/runLoadingUi'
 import AuxPanelHost from './app/AuxPanelHost'
 import WorkspaceRouter from './app/WorkspaceRouter'
 import { useAuxPanelLayout } from './app/useAuxPanelLayout'
@@ -37,11 +35,8 @@ const initialUserSettings = readUserSettings()
 const initialAppUi = initialUserSettings.appUi
 
 function App() {
-  const { isLoading, runStartedAt, runBarsCount, globalError, setGlobalError } = useAppStore(
+  const { globalError, setGlobalError } = useAppStore(
     (state) => ({
-      isLoading: state.isLoading,
-      runStartedAt: state.runStartedAt,
-      runBarsCount: state.runBarsCount,
       globalError: state.globalError,
       setGlobalError: state.setGlobalError,
     }),
@@ -100,7 +95,6 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
   const [settingsKey, setSettingsKey] = useState(0)
-  const [now, setNow] = useState(() => Date.now())
 
   const routeScriptId = scriptIdFromRoute(route)
   const lastStudioRouteScriptIdRef = useRef<string | null>(null)
@@ -136,14 +130,6 @@ function App() {
       initializeTheme()
     }
   }, [user, initializeTheme])
-
-  useEffect(() => {
-    if (!isLoading) return
-    const timer = window.setInterval(() => {
-      setNow(Date.now())
-    }, 200)
-    return () => window.clearInterval(timer)
-  }, [isLoading])
 
   useEffect(() => {
     if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
@@ -190,11 +176,6 @@ function App() {
     setScriptMetadata,
     setScripts,
   ])
-
-  const loadingUi = useMemo(
-    () => buildRunLoadingUi({ isLoading, now, runBarsCount, runStartedAt }),
-    [isLoading, now, runBarsCount, runStartedAt]
-  )
 
   if (isVisualTestMode) {
     return (
@@ -301,8 +282,6 @@ function App() {
           />
         </Suspense>
       )}
-
-      {isLoading && <LoadingOverlay loadingUi={loadingUi} />}
     </div>
   )
 }
