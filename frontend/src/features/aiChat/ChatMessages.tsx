@@ -86,8 +86,14 @@ export function ChatMessages({
 
     if (message.role === 'tool') {
       const { images, tables } = collectToolArtifacts(message)
-      pendingImages = pendingImages.concat(images)
-      pendingTables = pendingTables.concat(tables)
+      if (message.name === 'run_python' && (images.length > 0 || tables.length > 0)) {
+        // Later data-visualization runs are usually retries; show the final artifact set.
+        pendingImages = images
+        pendingTables = tables
+      } else {
+        pendingImages = pendingImages.concat(images)
+        pendingTables = pendingTables.concat(tables)
+      }
       if (demoCockpitEnabled) {
         pendingCockpitEvents.push({
           id: message.tool_call_id ?? message.id,

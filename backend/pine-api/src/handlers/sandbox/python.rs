@@ -520,6 +520,49 @@ try:
             if any(value < 0 for value in chart_values):
                 ax.axvline(0, color=_THEME_BORDER, linewidth=0.9, alpha=0.9)
         return fig, ax
+    def market_volatility_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=5000000, title=None):
+        if rows is None:
+            import requests
+            response = requests.get('https://api.binance.com/api/v3/ticker/24hr', timeout=12)
+            response.raise_for_status()
+            rows = response.json()
+        quote = str(quote or 'USDT').upper()
+        pairs = []
+        blocked_parts = ('UP' + quote, 'DOWN' + quote, 'BULL' + quote, 'BEAR' + quote)
+        for row in rows:
+            try:
+                symbol = str(row.get('symbol', '')).upper()
+            except Exception:
+                continue
+            if quote and not symbol.endswith(quote):
+                continue
+            if any(part in symbol for part in blocked_parts):
+                continue
+            change = _sandbox_float(row.get('priceChangePercent'), None)
+            volume = _sandbox_float(row.get('quoteVolume'), 0.0)
+            if change is None or volume < float(min_quote_volume or 0):
+                continue
+            pairs.append((symbol, change, volume))
+        pairs = sorted(pairs, key=lambda item: (abs(item[1]), item[2]), reverse=True)
+        try:
+            count = max(1, int(top_n))
+        except Exception:
+            count = 10
+        selected = pairs[:count]
+        labels = [item[0] for item in selected]
+        changes = [item[1] for item in selected]
+        fig, ax = ranked_bar_chart(
+            labels,
+            changes,
+            title=title or f'Самые волатильные пары к {quote} сейчас',
+            xlabel='Изменение за 24 часа, %',
+            top_n=count,
+            palette='volatility',
+            value_suffix='%',
+            sort='desc',
+            by_abs=True,
+        )
+        return fig, ax, selected
     def _sandbox_polish_figure(fig):
         try:
             fig.patch.set_facecolor(_THEME_BG)
@@ -834,6 +877,7 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("'volatility'"));
         assert!(PYTHON_PREAMBLE.contains("chart_palette"));
         assert!(PYTHON_PREAMBLE.contains("ranked_bar_chart"));
+        assert!(PYTHON_PREAMBLE.contains("market_volatility_chart"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_axis_palette"));
         assert!(PYTHON_PREAMBLE.contains("_pine_auto_chart_colors"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
@@ -1001,6 +1045,43 @@ plt.show()
         assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
         assert!(
             response.stdout.contains("bar_count=5"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn market_volatility_chart_uses_sample_market_rows() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+rows = [
+    {'symbol': 'SOLUSDT', 'priceChangePercent': '7.5', 'quoteVolume': '20000000'},
+    {'symbol': 'ADAUSDT', 'priceChangePercent': '-6.2', 'quoteVolume': '21000000'},
+    {'symbol': 'ETHUSDT', 'priceChangePercent': '5.8', 'quoteVolume': '30000000'},
+    {'symbol': 'LOWUSDT', 'priceChangePercent': '20.0', 'quoteVolume': '100'},
+    {'symbol': 'BTCUSDT', 'priceChangePercent': '4.2', 'quoteVolume': '40000000'},
+]
+fig, ax, selected = market_volatility_chart(rows=rows, top_n=3, quote='USDT')
+print('selected=' + ','.join(item[0] for item in selected))
+print(f'bar_count={len(ax.patches)}')
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("selected=SOLUSDT,ADAUSDT,ETHUSDT"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert!(
+            response.stdout.contains("bar_count=3"),
             "stdout: {}",
             response.stdout
         );
