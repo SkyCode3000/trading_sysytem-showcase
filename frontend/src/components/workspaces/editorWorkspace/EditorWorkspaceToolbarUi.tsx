@@ -28,25 +28,35 @@ export function ToolbarStateChip({
   spinning?: boolean
 }) {
   const hasProgress = typeof progress === 'number' && Number.isFinite(progress)
+  const progressValue = hasProgress ? Math.max(0, Math.min(100, progress)) : 0
   return (
     <div
       className={cn(
-        'relative inline-flex h-[38px] shrink-0 items-center gap-2 overflow-hidden rounded-xl border px-3 py-2',
-        hasProgress ? 'w-[228px]' : 'w-[176px]',
+        'relative inline-flex shrink-0 overflow-hidden rounded-xl border',
+        hasProgress
+          ? 'h-[46px] w-[300px] items-stretch px-3 pb-3 pt-2'
+          : 'h-[38px] w-[176px] items-center gap-2 px-3 py-2',
         toneChipClassName(tone)
       )}
       title={title}
     >
-      {spinning ? <RefreshCw size={13} className="animate-spin" /> : null}
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[11px] font-semibold">{label}</div>
-        {meta ? <div className="truncate text-[10px] text-current/70">{meta}</div> : null}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {spinning ? <RefreshCw size={13} className="shrink-0 animate-spin" /> : null}
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[11px] font-semibold">{label}</div>
+          {meta ? <div className="truncate text-[10px] text-current/70">{meta}</div> : null}
+        </div>
+        {hasProgress ? (
+          <span className="shrink-0 rounded-full border border-current/20 bg-background/30 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-current">
+            {Math.round(progressValue)}%
+          </span>
+        ) : null}
       </div>
       {hasProgress ? (
-        <div className="absolute inset-x-2 bottom-1 h-1 overflow-hidden rounded-full bg-current/10">
+        <div className="absolute inset-x-2 bottom-1.5 h-1.5 overflow-hidden rounded-full bg-background/50 shadow-inner">
           <div
-            className="h-full rounded-full bg-current/70 transition-[width] duration-200"
-            style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+            className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))] shadow-sm transition-[width] duration-300"
+            style={{ width: `${progressValue}%` }}
           />
         </div>
       ) : null}
