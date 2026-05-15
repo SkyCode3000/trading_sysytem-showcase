@@ -38,6 +38,10 @@ impl RuntimeDataProvider {
         &self,
         fut: impl std::future::Future<Output = Result<T, DataError>>,
     ) -> Result<T, DataProviderError> {
-        tokio::task::block_in_place(|| self.handle.block_on(fut)).map_err(map_data_error)
+        if Handle::try_current().is_ok() {
+            tokio::task::block_in_place(|| self.handle.block_on(fut)).map_err(map_data_error)
+        } else {
+            self.handle.block_on(fut).map_err(map_data_error)
+        }
     }
 }

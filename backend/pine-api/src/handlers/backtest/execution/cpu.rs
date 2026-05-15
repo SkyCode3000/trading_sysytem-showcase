@@ -3,8 +3,8 @@ use axum::http::StatusCode;
 use pine_ir::ErrorCode;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 use pine_runtime::{
-    interpreter::{Bar, ExecutionOutputPolicy},
-    Syminfo,
+    interpreter::{Bar, ExecutionOutputPolicy, ExecutionResult, Interpreter},
+    RuntimeError, Syminfo,
 };
 use serde::{Deserialize, Serialize};
 use std::{process::Stdio, time::Duration};
@@ -18,6 +18,7 @@ const BACKTEST_WORKER_CHILD_ENV: &str = "PINE_BACKTEST_WORKER_CHILD";
 const BACKTEST_ISOLATE_ENV: &str = "PINE_BACKTEST_ISOLATE";
 const BACKTEST_WORKER_TIMEOUT_SECS_ENV: &str = "PINE_BACKTEST_WORKER_TIMEOUT_SECS";
 const DEFAULT_BACKTEST_WORKER_TIMEOUT_SECS: u64 = 300;
+const INTERACTIVE_CPU_STACK_SIZE: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct CpuBacktestWorkerInput {
@@ -258,6 +259,50 @@ fn trim_process_text(bytes: &[u8]) -> String {
     }
 }
 
+fn run_interpreter_on_large_stack(
+    mut interpreter: Interpreter,
+    bars: Vec<Bar>,
+    is_realtime: bool,
+    mut progress: Option<BacktestProgressEmitter>,
+) -> Result<ExecutionResult, RuntimeError> {
+    let handle = std::thread::Builder::new()
+        .name("pine-interactive-cpu-backtest".to_string())
+        .stack_size(INTERACTIVE_CPU_STACK_SIZE)
+        .spawn(move || {
+            if is_realtime {
+                interpreter.run_realtime(&bars)
+            } else if let Some(progress) = progress.as_mut() {
+                interpreter.run_with_progress(&bars, |sample| {
+                    let stage_progress = if sample.total_bars == 0 {
+                        1.0
+                    } else {
+                        sample.processed_bars as f64 / sample.total_bars as f64
+                    };
+                    progress.emit_stage(
+                        "running",
+                        "engine_run",
+                        Some(stage_progress),
+                        Some(sample.processed_bars),
+                        Some(sample.total_bars),
+                        Some(format!(
+                            "Processed {} / {} bars",
+                            sample.processed_bars, sample.total_bars
+                        )),
+                    );
+                })
+            } else {
+                interpreter.run(&bars)
+            }
+        })
+        .map_err(|error| {
+            RuntimeError::runtime(format!("spawn interactive CPU backtest thread: {error}"))
+        })?;
+
+    handle
+        .join()
+        .map_err(|_| RuntimeError::runtime("interactive CPU backtest thread panicked"))?
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_cpu_backtest_inline(
     state: &AppState,
@@ -329,7 +374,7 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let is_realtime = req.realtime;
-    let mut progress_for_run = progress.clone();
+    let progress_for_run = progress.clone();
     if let Some(progress) = progress_for_run.as_ref() {
         progress.emit_stage(
             "running",
@@ -340,33 +385,19 @@ async fn run_cpu_backtest_inline(
             Some(format!("Executing strategy across {} bars", bars.len())),
         );
     }
-    let result = tokio::task::block_in_place(|| {
-        if is_realtime {
-            interpreter.run_realtime(bars)
-        } else if let Some(progress) = progress_for_run.as_mut() {
-            interpreter.run_with_progress(bars, |sample| {
-                let stage_progress = if sample.total_bars == 0 {
-                    1.0
-                } else {
-                    sample.processed_bars as f64 / sample.total_bars as f64
-                };
-                progress.emit_stage(
-                    "running",
-                    "engine_run",
-                    Some(stage_progress),
-                    Some(sample.processed_bars),
-                    Some(sample.total_bars),
-                    Some(format!(
-                        "Processed {} / {} bars",
-                        sample.processed_bars, sample.total_bars
-                    )),
-                );
-            })
-        } else {
-            interpreter.run(bars)
-        }
-    })
-    .map_err(ApiError::from)?;
+    let result = if progress_for_run.is_some() {
+        run_interpreter_on_large_stack(interpreter, bars.to_vec(), is_realtime, progress_for_run)
+            .map_err(ApiError::from)?
+    } else {
+        tokio::task::block_in_place(|| {
+            if is_realtime {
+                interpreter.run_realtime(bars)
+            } else {
+                interpreter.run(bars)
+            }
+        })
+        .map_err(ApiError::from)?
+    };
     api_stages.push(elapsed_stage("interpreter_run", stage_started));
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(

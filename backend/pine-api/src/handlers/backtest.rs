@@ -9,7 +9,7 @@ use axum::{
 use std::{io::Read, sync::Arc, time::Instant};
 use uuid::Uuid;
 
-use pine_runtime::interpreter::{Bar, Interpreter};
+use pine_runtime::interpreter::Bar;
 
 use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
 use crate::auth::OptionalAuthUser;
