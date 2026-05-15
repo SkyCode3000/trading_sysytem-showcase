@@ -8,7 +8,12 @@ import { useAppStore } from '../../store/appStore'
 import { AiDemoCockpitCard } from './AiDemoCockpitCard'
 import { AiStrategyXRayCard } from './AiStrategyXRayCard'
 import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
-import { parseAiMarkdown, stripMarkdownTables } from './aiMarkdown'
+import {
+  parseAiMarkdown,
+  stripAttachmentMarkdownReferences,
+  stripInternalAiMessageWrappers,
+  stripMarkdownTables,
+} from './aiMarkdown'
 import { isLikelyBlankRaster } from './chatImageArtifacts'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
 import type { LocalMessage, Plan, PlanStep } from './types'
@@ -254,10 +259,15 @@ export const MessageBubble = memo(function MessageBubble({
   const visibleContent =
     isAssistant && attachedTables.length > 0
       ? stripMarkdownTables(msg.content)
-      : msg.content
+      : isAssistant
+        ? stripAttachmentMarkdownReferences(msg.content)
+        : msg.content
+  const visibleUserContent = isUser ? stripInternalAiMessageWrappers(msg.content) : msg.content
   const skipMsgFade = isAssistant && (msg.isStreaming || msg.hasStreamed)
   const streamingChunk =
-    isStreaming && !hasAttachedArtifacts && msg.streamingChunk ? msg.streamingChunk : ''
+    isStreaming && !hasAttachedArtifacts && msg.streamingChunk
+      ? stripAttachmentMarkdownReferences(msg.streamingChunk)
+      : ''
   const baseContent =
     isStreaming && streamingChunk
       ? visibleContent.slice(0, Math.max(0, visibleContent.length - streamingChunk.length))
@@ -292,7 +302,7 @@ export const MessageBubble = memo(function MessageBubble({
         }`}
       >
         {isUser ? (
-          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+          <p className="whitespace-pre-wrap break-words">{visibleUserContent}</p>
         ) : (
           <div className="ai-prose ai-chat-prose break-words min-w-0">
             {demoCockpit && (

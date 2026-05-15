@@ -1,4 +1,5 @@
 import type { AiMessage, SandboxTableData } from '../../lib/apiTypes'
+import { stripInternalAiMessageWrappers } from './aiMarkdown'
 import type { LocalMessage, Plan, ToolCall } from './types'
 
 export function restoreLocalMessages(messages: AiMessage[]): {
@@ -46,7 +47,10 @@ export function restoreLocalMessages(messages: AiMessage[]): {
     return {
       id: message.id,
       role: message.role as LocalMessage['role'],
-      content: message.content,
+      content:
+        message.role === 'user'
+          ? stripInternalAiMessageWrappers(message.content)
+          : message.content,
       tool_calls: toolCalls,
       tool_call_id: message.tool_call_id,
       name: msgName,

@@ -1,4 +1,5 @@
 import type { AiChatRequestMessage } from '../../lib/apiTypes'
+import { stripInternalAiMessageWrappers } from './aiMarkdown'
 import type { LocalMessage, ToolCall } from './types'
 
 export interface AiRuntimeContext {
@@ -29,6 +30,7 @@ const normalizeText = (text: string) =>
     .trim()
 
 const oneLine = (text: string) => normalizeText(text).replace(/\s+/g, ' ').trim()
+const cleanConversationText = (text: string) => stripInternalAiMessageWrappers(text)
 
 export const clipText = (text: string, maxChars: number) => {
   const normalized = normalizeText(text)
@@ -199,14 +201,6 @@ const buildLatestRequestGuard = () =>
     'For market visuals, choose the metric from the final message: volume/liquidity means traded volume or quoteVolume; volatility means price range, ATR, or absolute move; price means price; news means current sources.',
   ].join('\n')
 
-const buildAuthoritativeUserMessage = (userText: string) =>
-  [
-    '## Latest user request',
-    clipText(userText, MAX_CURRENT_USER_CHARS),
-    '',
-    'Answer this exact request. Use prior messages only if this request explicitly points back to them.',
-  ].join('\n')
-
 const summarizeToolCalls = (toolCalls?: ToolCall[]) => {
   if (!toolCalls?.length) return ''
   return toolCalls.map((toolCall) => toolCall.function.name).join(', ')
@@ -257,7 +251,7 @@ const summarizeMessage = (message: LocalMessage) => {
   }
 
   const toolCalls = summarizeToolCalls(message.tool_calls)
-  const content = clipText(oneLine(message.content), MAX_TOOL_SUMMARY_CHARS)
+  const content = clipText(oneLine(cleanConversationText(message.content)), MAX_TOOL_SUMMARY_CHARS)
   if (toolCalls && content) return `${message.role}: ${content} (tool calls: ${toolCalls})`
   if (toolCalls) return `${message.role}: tool calls ${toolCalls}`
   return `${message.role}: ${content}`
@@ -267,7 +261,7 @@ const selectableHistoryMessage = (message: LocalMessage) =>
   (message.role === 'user' || message.role === 'assistant') &&
   !message.excludeFromAiContext &&
   !message.isStreaming &&
-  (message.content.trim() || message.tool_calls?.length)
+  (cleanConversationText(message.content).trim() || message.tool_calls?.length)
 
 const selectRecentMessageIndexes = (history: LocalMessage[]) => {
   const selected = new Set<number>()
@@ -287,7 +281,7 @@ const buildHistorySummary = (history: LocalMessage[], recentIndexes: Set<number>
       !recentIndexes.has(index) &&
       message.role !== 'system' &&
       !message.isStreaming &&
-      (message.content.trim() || message.tool_calls?.length)
+      (cleanConversationText(message.content).trim() || message.tool_calls?.length)
     ))
 
   if (summarized.length === 0) return ''
@@ -308,8 +302,9 @@ const buildRecentMessages = (history: LocalMessage[], recentIndexes: Set<number>
     .filter(({ message, index }) => recentIndexes.has(index) && selectableHistoryMessage(message))
     .map(({ message }) => {
       const toolCalls = summarizeToolCalls(message.tool_calls)
-      const content = message.content.trim()
-        ? clipText(message.content, MAX_RECENT_MESSAGE_CHARS)
+      const cleanedContent = cleanConversationText(message.content)
+      const content = cleanedContent.trim()
+        ? clipText(cleanedContent, MAX_RECENT_MESSAGE_CHARS)
         : toolCalls
           ? `Called tools: ${toolCalls}.`
           : ''
@@ -342,6 +337,6 @@ export const buildCompactAiMessages = (
   return [
     { role: 'system', content: compactSystem },
     ...buildRecentMessages(history, recentIndexes),
-    { role: 'user', content: buildAuthoritativeUserMessage(userText) },
+    { role: 'user', content: clipText(userText, MAX_CURRENT_USER_CHARS) },
   ]
 }

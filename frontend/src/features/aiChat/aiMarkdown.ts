@@ -24,6 +24,29 @@ export function parseAiMarkdown(text: string): AiMarkdownPart[] {
   return parts
 }
 
+const attachmentMarkdownPattern = /!?\[[^\]\n]*\]\(\s*attachment:[^)]+?\)/gi
+const attachmentHtmlImagePattern = /<img\b[^>]*\bsrc=["']attachment:[^"']+["'][^>]*>/gi
+const plainAttachmentLinePattern = /^[ \t]*attachment:[^\s)]+[ \t]*$/gim
+
+export function stripAttachmentMarkdownReferences(text: string): string {
+  return text
+    .replace(attachmentHtmlImagePattern, '')
+    .replace(attachmentMarkdownPattern, '')
+    .replace(plainAttachmentLinePattern, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+const latestUserRequestWrapperPattern =
+  /^\s*## Latest user request\s*\n+([\s\S]*?)\n+Answer this exact request\. Use prior messages only if this request explicitly points back to them\.\s*$/i
+
+export function stripInternalAiMessageWrappers(text: string): string {
+  const withoutAttachments = stripAttachmentMarkdownReferences(text)
+  const match = latestUserRequestWrapperPattern.exec(withoutAttachments)
+  return match ? match[1].trim() : withoutAttachments
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -103,7 +126,7 @@ const extractMarkdownTables = (html: string) => {
 }
 
 export function stripMarkdownTables(text: string): string {
-  const lines = text.split(/\r?\n/)
+  const lines = stripAttachmentMarkdownReferences(text).split(/\r?\n/)
   const out: string[] = []
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -124,7 +147,9 @@ export function stripMarkdownTables(text: string): string {
 }
 
 export function renderInlineAiMarkdown(text: string): string {
-  const { html, placeholders } = extractMarkdownTables(escapeHtml(hideInternalAiToolNames(text)))
+  const { html, placeholders } = extractMarkdownTables(
+    escapeHtml(hideInternalAiToolNames(stripInternalAiMessageWrappers(text))),
+  )
   const rendered = renderInlineTokens(html)
     .replace(/^### (.+)$/gm, '<h3 class="ai-h3">$1</h3>')
     .replace(/^## (.+)$/gm, '<h2 class="ai-h2">$1</h2>')

@@ -520,14 +520,17 @@ try:
             if any(value < 0 for value in chart_values):
                 ax.axvline(0, color=_THEME_BORDER, linewidth=0.9, alpha=0.9)
         return fig, ax
-    def market_volatility_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=5000000, title=None):
+    def _market_ticker_rows(rows=None):
         if rows is None:
             import requests
             response = requests.get('https://api.binance.com/api/v3/ticker/24hr', timeout=12)
             response.raise_for_status()
             rows = response.json()
+        return rows
+    def _market_pair_records(rows=None, quote='USDT', min_quote_volume=0):
+        rows = _market_ticker_rows(rows)
         quote = str(quote or 'USDT').upper()
-        pairs = []
+        records = []
         blocked_parts = ('UP' + quote, 'DOWN' + quote, 'BULL' + quote, 'BEAR' + quote)
         for row in rows:
             try:
@@ -539,48 +542,6 @@ try:
             if any(part in symbol for part in blocked_parts):
                 continue
             change = _sandbox_float(row.get('priceChangePercent'), None)
-            volume = _sandbox_float(row.get('quoteVolume'), 0.0)
-            if change is None or volume < float(min_quote_volume or 0):
-                continue
-            pairs.append((symbol, change, volume))
-        pairs = sorted(pairs, key=lambda item: (abs(item[1]), item[2]), reverse=True)
-        try:
-            count = max(1, int(top_n))
-        except Exception:
-            count = 10
-        selected = pairs[:count]
-        labels = [item[0] for item in selected]
-        changes = [item[1] for item in selected]
-        fig, ax = ranked_bar_chart(
-            labels,
-            changes,
-            title=title or f'Самые волатильные пары к {quote} сейчас',
-            xlabel='Изменение за 24 часа, %',
-            top_n=count,
-            palette='volatility',
-            value_suffix='%',
-            sort='desc',
-            by_abs=True,
-        )
-        return fig, ax, selected
-    def market_volume_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=0, title=None):
-        if rows is None:
-            import requests
-            response = requests.get('https://api.binance.com/api/v3/ticker/24hr', timeout=12)
-            response.raise_for_status()
-            rows = response.json()
-        quote = str(quote or 'USDT').upper()
-        pairs = []
-        blocked_parts = ('UP' + quote, 'DOWN' + quote, 'BULL' + quote, 'BEAR' + quote)
-        for row in rows:
-            try:
-                symbol = str(row.get('symbol', '')).upper()
-            except Exception:
-                continue
-            if quote and not symbol.endswith(quote):
-                continue
-            if any(part in symbol for part in blocked_parts):
-                continue
             quote_volume = _sandbox_float(row.get('quoteVolume'), 0.0)
             base_volume = _sandbox_float(row.get('volume'), 0.0)
             last_price = _sandbox_float(row.get('lastPrice'), 0.0)
@@ -588,26 +549,93 @@ try:
                 quote_volume = base_volume * last_price
             if quote_volume < float(min_quote_volume or 0):
                 continue
-            pairs.append((symbol, quote_volume, base_volume, last_price))
-        pairs = sorted(pairs, key=lambda item: item[1], reverse=True)
+            records.append({
+                'symbol': symbol,
+                'change': change,
+                'quote_volume': quote_volume,
+                'base_volume': base_volume,
+                'last_price': last_price,
+            })
+        return records
+    def market_volatility_rows(rows=None, top_n=10, quote='USDT', min_quote_volume=5000000):
+        records = [
+            item for item in _market_pair_records(rows, quote, min_quote_volume)
+            if item.get('change') is not None
+        ]
+        records = sorted(records, key=lambda item: (abs(item['change']), item['quote_volume']), reverse=True)
         try:
             count = max(1, int(top_n))
         except Exception:
             count = 10
-        selected = pairs[:count]
-        labels = [item[0] for item in selected]
-        volumes_m = [item[1] / 1_000_000 for item in selected]
+        selected = records[:count]
+        return [
+            {
+                'PAIR': item['symbol'],
+                '24H_CHANGE_%': round(item['change'], 2),
+                '24H_VOLUME_M_USDT': round(item['quote_volume'] / 1_000_000, 2),
+                'LAST_PRICE': item['last_price'],
+            }
+            for item in selected
+        ]
+    def market_volume_rows(rows=None, top_n=10, quote='USDT', min_quote_volume=0):
+        records = sorted(
+            _market_pair_records(rows, quote, min_quote_volume),
+            key=lambda item: item['quote_volume'],
+            reverse=True,
+        )
+        try:
+            count = max(1, int(top_n))
+        except Exception:
+            count = 10
+        selected = records[:count]
+        return [
+            {
+                'PAIR': item['symbol'],
+                '24H_VOLUME_M_USDT': round(item['quote_volume'] / 1_000_000, 2),
+                '24H_CHANGE_%': None if item.get('change') is None else round(item['change'], 2),
+                'LAST_PRICE': item['last_price'],
+            }
+            for item in selected
+        ]
+    def market_volatility_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=5000000, title=None):
+        table_rows = market_volatility_rows(rows, top_n, quote, min_quote_volume)
+        labels = [item['PAIR'] for item in table_rows]
+        changes = [item['24H_CHANGE_%'] for item in table_rows]
+        fig, ax = ranked_bar_chart(
+            labels,
+            changes,
+            title=title or f'Самые волатильные пары к {quote} сейчас',
+            xlabel='Изменение за 24 часа, %',
+            top_n=len(table_rows) or top_n,
+            palette='volatility',
+            value_suffix='%',
+            sort='desc',
+            by_abs=True,
+        )
+        selected = [
+            (item['PAIR'], item['24H_CHANGE_%'], item['24H_VOLUME_M_USDT'] * 1_000_000)
+            for item in table_rows
+        ]
+        return fig, ax, selected
+    def market_volume_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=0, title=None):
+        table_rows = market_volume_rows(rows, top_n, quote, min_quote_volume)
+        labels = [item['PAIR'] for item in table_rows]
+        volumes_m = [item['24H_VOLUME_M_USDT'] for item in table_rows]
         fig, ax = ranked_bar_chart(
             labels,
             volumes_m,
             title=title or f'Highest 24h traded volume vs {quote}',
             xlabel=f'24h traded volume, {quote} millions',
-            top_n=count,
+            top_n=len(table_rows) or top_n,
             palette='reef',
             value_suffix='M',
             sort='desc',
             by_abs=False,
         )
+        selected = [
+            (item['PAIR'], item['24H_VOLUME_M_USDT'] * 1_000_000, None, item['LAST_PRICE'])
+            for item in table_rows
+        ]
         return fig, ax, selected
     def _sandbox_polish_figure(fig):
         try:
@@ -924,7 +952,9 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("chart_palette"));
         assert!(PYTHON_PREAMBLE.contains("ranked_bar_chart"));
         assert!(PYTHON_PREAMBLE.contains("market_volatility_chart"));
+        assert!(PYTHON_PREAMBLE.contains("market_volatility_rows"));
         assert!(PYTHON_PREAMBLE.contains("market_volume_chart"));
+        assert!(PYTHON_PREAMBLE.contains("market_volume_rows"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_axis_palette"));
         assert!(PYTHON_PREAMBLE.contains("_pine_auto_chart_colors"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
@@ -1169,6 +1199,48 @@ plt.show()
             response.stdout
         );
         assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn market_table_helpers_return_pair_rows() {
+        let response = execute_python_with_theme(
+            r#"
+rows = [
+    {'symbol': 'SOLUSDT', 'priceChangePercent': '7.5', 'quoteVolume': '20000000', 'lastPrice': '90'},
+    {'symbol': 'BTCUSDT', 'priceChangePercent': '1.0', 'quoteVolume': '50000000', 'lastPrice': '70000'},
+    {'symbol': 'ETHUSDT', 'priceChangePercent': '-2.0', 'quoteVolume': '40000000', 'lastPrice': '3500'},
+    {'symbol': 'LOWUSDT', 'priceChangePercent': '200.0', 'quoteVolume': '100', 'lastPrice': '0.1'},
+]
+volatility = market_volatility_rows(rows=rows, top_n=3, quote='USDT', min_quote_volume=1000)
+volume = market_volume_rows(rows=rows, top_n=2, quote='USDT', min_quote_volume=1000)
+display(volatility, title='Volatility table')
+display(volume, title='Volume table')
+print('volatility=' + ','.join(item['PAIR'] for item in volatility))
+print('volume=' + ','.join(item['PAIR'] for item in volume))
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response
+                .stdout
+                .contains("volatility=SOLUSDT,ETHUSDT,BTCUSDT"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert!(
+            response.stdout.contains("volume=BTCUSDT,ETHUSDT"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.tables.len(), 2);
+        assert_eq!(response.tables[0].headers[0], "PAIR");
+        assert_eq!(response.tables[0].rows[0][0], serde_json::json!("SOLUSDT"));
+        assert_eq!(response.tables[1].rows[0][0], serde_json::json!("BTCUSDT"));
         assert!(response.error.is_none());
     }
 }
