@@ -61,18 +61,11 @@ pub(super) async fn run_cpu_backtest(
     api_stages: Vec<PerformanceStageResponse>,
     progress: Option<BacktestProgressEmitter>,
 ) -> Result<BacktestResponse, ApiError> {
-    if should_run_in_worker() {
-        if let Some(progress) = progress.as_ref() {
-            progress.emit_stage(
-                "running",
-                "engine_run",
-                Some(0.0),
-                Some(0),
-                Some(bars.len()),
-                Some("Starting isolated CPU backtest worker".to_string()),
-            );
-        }
-        let worker_result = run_cpu_backtest_in_worker(
+    // Interactive Studio runs need live bar progress over websocket. The isolated worker
+    // only returns a final JSON envelope, so keep worker isolation for non-interactive
+    // runs and execute progress-tracked runs inline.
+    if should_run_in_worker() && progress.is_none() {
+        return run_cpu_backtest_in_worker(
             req,
             program,
             bars,
@@ -88,27 +81,6 @@ pub(super) async fn run_cpu_backtest(
             api_stages,
         )
         .await;
-        if let Some(progress) = progress.as_ref() {
-            match &worker_result {
-                Ok(_) => progress.emit_stage(
-                    "completed",
-                    "completed",
-                    Some(1.0),
-                    Some(bars.len()),
-                    Some(bars.len()),
-                    Some("Backtest completed in isolated CPU worker".to_string()),
-                ),
-                Err(error) => progress.emit_stage(
-                    "failed",
-                    "failed",
-                    Some(1.0),
-                    None,
-                    Some(bars.len()),
-                    Some(error.message.clone()),
-                ),
-            }
-        }
-        return worker_result;
     }
 
     run_cpu_backtest_inline(

@@ -130,7 +130,7 @@ export const buildToolbarStatusInfo = ({
         [
           stageLabelText,
           processedLabel,
-          waitingForEngineProgress ? 'kernel active' : speedLabel,
+          waitingForEngineProgress ? 'engine active' : speedLabel,
         ]
           .filter(Boolean)
           .join(' | ') || null,
