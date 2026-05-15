@@ -175,6 +175,7 @@ const validationDetail = (parsed: unknown) => {
 }
 
 const isErrorResult = (event: AiDemoCockpitEvent, parsed: unknown) => {
+  if ((event.imageCount ?? 0) > 0 || (event.tableCount ?? 0) > 0) return false
   const text = event.content?.trim() ?? ''
   if (/^(error|stderr|traceback|backtest failed)/i.test(text)) return true
   return isRecord(parsed) && (parsed.status === 'error' || parsed.status === 'needs_repair')
@@ -286,7 +287,14 @@ export const buildAiDemoCockpitSnapshot = (
 ): AiDemoCockpitSnapshot | null => {
   if (events.length === 0) return null
 
-  const steps = new Map<string, AiDemoCockpitStep & { attemptIds: Set<string>; order: number }>()
+  type InternalStep = AiDemoCockpitStep & {
+    attemptIds: Set<string>
+    order: number
+    successfulDetail?: string
+    successfulStatus?: Extract<AiDemoCockpitStepStatus, 'done' | 'warning'>
+  }
+
+  const steps = new Map<string, InternalStep>()
   events.forEach((event, index) => {
     const descriptor = TOOL_DESCRIPTORS[event.name] ?? DEFAULT_DESCRIPTOR
     const parsed = parseJson(event.content)
@@ -314,6 +322,20 @@ export const buildAiDemoCockpitSnapshot = (
         ? 'warning'
         : 'done'
     const detail = resultDetail(descriptor, event, parsed, status)
+    if (status === 'error' && current?.successfulStatus && current.successfulDetail) {
+      steps.set(id, {
+        id,
+        title: descriptor.title,
+        detail: current.successfulDetail,
+        status: current.successfulStatus,
+        attemptIds,
+        order: index,
+        successfulDetail: current.successfulDetail,
+        successfulStatus: current.successfulStatus,
+      })
+      return
+    }
+
     steps.set(id, {
       id,
       title: descriptor.title,
@@ -321,13 +343,15 @@ export const buildAiDemoCockpitSnapshot = (
       status,
       attemptIds,
       order: index,
+      successfulDetail: status === 'done' || status === 'warning' ? detail : current?.successfulDetail,
+      successfulStatus: status === 'done' || status === 'warning' ? status : current?.successfulStatus,
     })
   })
 
   const orderedSteps = Array.from(steps.values())
     .sort((lhs, rhs) => lhs.order - rhs.order)
     .slice(-5)
-    .map(({ attemptIds, order: _order, ...step }) => ({
+    .map(({ attemptIds, order: _order, successfulDetail: _successfulDetail, successfulStatus: _successfulStatus, ...step }) => ({
       ...step,
       detail: withAttemptCount(step.detail, attemptIds.size, step.status),
     }))
