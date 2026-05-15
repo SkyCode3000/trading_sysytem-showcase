@@ -6,6 +6,7 @@ export type ToolbarStatusInfo = {
   label: string
   meta: string | null
   progress: number | null
+  progressIndeterminate: boolean
   tone: Extract<ToolbarTone, 'running' | 'error' | 'ok'>
   title: string
 }
@@ -100,33 +101,54 @@ export const buildToolbarStatusInfo = ({
       typeof runStartedAt === 'number' ? Math.max(0, (now - runStartedAt) / 1000) : 0
     const barsLabel =
       typeof runBarsCount === 'number' && runBarsCount > 0 ? `${runBarsCount} bars` : null
+    const processedBars = runProgress?.processedBars
+    const totalBars = runProgress?.totalBars
+    const hasProcessedBars =
+      typeof processedBars === 'number' &&
+      typeof totalBars === 'number' &&
+      totalBars > 0 &&
+      processedBars > 0
     const processedLabel =
-      runProgress &&
-      typeof runProgress.processedBars === 'number' &&
-      typeof runProgress.totalBars === 'number' &&
-      runProgress.totalBars > 0
-        ? `${formatNumber(runProgress.processedBars)} / ${formatNumber(runProgress.totalBars)} bars`
-        : barsLabel
+      hasProcessedBars
+        ? `${formatNumber(processedBars)} / ${formatNumber(totalBars)} bars`
+        : typeof totalBars === 'number' && totalBars > 0
+          ? `${formatNumber(totalBars)} bars`
+          : barsLabel
     const speedLabel = formatBarsPerSec(runProgress?.speedBarsPerSec)
+    const waitingForEngineProgress =
+      Boolean(runProgress) &&
+      runProgress?.stage === 'backtest' &&
+      runProgress?.label === 'Engine run' &&
+      !hasProcessedBars &&
+      !speedLabel
+    const stageLabelText = runProgress
+      ? `${runProgress.label} ${runProgress.step}/${runProgress.totalSteps}`
+      : 'Full recalculate'
     return {
       label: `Backtest ${elapsedSec.toFixed(1)}s`,
       meta:
         [
-          runProgress
-            ? `${runProgress.label} ${runProgress.step}/${runProgress.totalSteps}`
-            : 'Full recalculate',
+          stageLabelText,
           processedLabel,
-          speedLabel,
+          waitingForEngineProgress ? 'kernel active' : speedLabel,
         ]
           .filter(Boolean)
           .join(' | ') || null,
       progress: runProgress?.progress ?? null,
+      progressIndeterminate: waitingForEngineProgress,
       tone: 'running',
       title: `${runProgress?.detail ?? `Running full backtest on ${runMode === 'loaded' ? 'loaded history' : 'history'}`}${runProgress ? ` (${runProgress.step}/${runProgress.totalSteps})` : ''}${processedLabel ? ` | ${processedLabel}` : ''}${speedLabel ? ` | ${speedLabel}` : ''}`,
     }
   }
   if (error) {
-    return { label: 'Error', meta: null, progress: null, tone: 'error', title: error }
+    return {
+      label: 'Error',
+      meta: null,
+      progress: null,
+      progressIndeterminate: false,
+      tone: 'error',
+      title: error,
+    }
   }
   const errorCount = compileDiagnostics.filter((diag) => diag.severity === 'error').length
   if (errorCount > 0) {
@@ -134,17 +156,26 @@ export const buildToolbarStatusInfo = ({
       label: `${errorCount} errors`,
       meta: null,
       progress: null,
+      progressIndeterminate: false,
       tone: 'error',
       title: 'Compilation errors',
     }
   }
   if (!lastCompileAt) {
-    return { label: 'Idle', meta: null, progress: null, tone: 'ok', title: 'Idle' }
+    return {
+      label: 'Idle',
+      meta: null,
+      progress: null,
+      progressIndeterminate: false,
+      tone: 'ok',
+      title: 'Idle',
+    }
   }
   return {
     label: 'Compiled',
     meta: formatCompileAge(lastCompileAt),
     progress: null,
+    progressIndeterminate: false,
     tone: 'ok',
     title: lastCompileAt ? 'Last compile' : 'Idle',
   }

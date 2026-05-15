@@ -99,6 +99,7 @@ export default function EditorWorkspaceToolbar({
                 label={toolbar.statusInfo.label}
                 meta={toolbar.statusInfo.meta}
                 progress={toolbar.statusInfo.progress}
+                progressIndeterminate={toolbar.statusInfo.progressIndeterminate}
                 title={toolbar.statusInfo.title}
                 spinning={toolbar.statusInfo.tone === 'running'}
               />

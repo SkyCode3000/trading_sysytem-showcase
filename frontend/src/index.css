@@ -500,9 +500,24 @@
   will-change: opacity, filter, transform;
 }
 
+@keyframes toolbarProgressIndeterminate {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.toolbar-progress-indeterminate {
+  animation: toolbarProgressIndeterminate 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .msg-fadein,
-  .chunk-fadein {
+  .chunk-fadein,
+  .toolbar-progress-indeterminate {
     animation-duration: 1ms;
     filter: none;
     transform: none;
