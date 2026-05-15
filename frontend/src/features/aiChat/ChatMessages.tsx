@@ -7,6 +7,7 @@ import {
 import { EmptyChatState } from './ChatStates'
 import { MessageBubble, PlanView } from './MessageBubble'
 import { appendToolArtifactsForRender } from './chatArtifactGrouping'
+import { isUsableImagePayload } from './chatImageArtifacts'
 import { classifyToolResult } from './toolResultFormatting'
 import type { LocalMessage, Plan } from './types'
 
@@ -21,7 +22,7 @@ interface ChatMessagesProps {
 }
 
 const collectToolArtifacts = (message: LocalMessage) => {
-  const images = message.images ? [...message.images] : []
+  const images = message.images?.filter(isUsableImagePayload) ?? []
   const tables = message.tables ? [...message.tables] : []
 
   if (tables.length === 0 && message.content.trim()) {

@@ -9,8 +9,63 @@ import { AiDemoCockpitCard } from './AiDemoCockpitCard'
 import { AiStrategyXRayCard } from './AiStrategyXRayCard'
 import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 import { parseAiMarkdown, stripMarkdownTables } from './aiMarkdown'
+import { isLikelyBlankRaster } from './chatImageArtifacts'
 import { MonacoCodeBlock } from './MonacoCodeBlock'
 import type { LocalMessage, Plan, PlanStep } from './types'
+
+type SandboxImageState = 'checking' | 'visible' | 'hidden'
+
+const isRenderedImageBlank = (image: HTMLImageElement) => {
+  const width = image.naturalWidth
+  const height = image.naturalHeight
+  if (width <= 0 || height <= 0) return true
+
+  const sampleSize = 48
+  const scale = Math.min(sampleSize / width, sampleSize / height, 1)
+  const sampleWidth = Math.max(1, Math.round(width * scale))
+  const sampleHeight = Math.max(1, Math.round(height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = sampleWidth
+  canvas.height = sampleHeight
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return false
+
+  try {
+    context.drawImage(image, 0, 0, sampleWidth, sampleHeight)
+    return isLikelyBlankRaster(
+      context.getImageData(0, 0, sampleWidth, sampleHeight).data,
+      sampleWidth,
+      sampleHeight,
+    )
+  } catch {
+    return false
+  }
+}
+
+function SandboxImage({
+  b64,
+  index,
+  onOpen,
+}: {
+  b64: string
+  index: number
+  onOpen: (image: string) => void
+}) {
+  const [state, setState] = useState<SandboxImageState>('checking')
+
+  return (
+    <img
+      src={`data:image/png;base64,${b64}`}
+      alt={`Chart ${index + 1}`}
+      className={`w-full cursor-zoom-in rounded-lg border border-border/40 transition-opacity hover:opacity-90 ${state === 'visible' ? '' : 'hidden'}`}
+      onClick={() => onOpen(b64)}
+      onError={() => setState('hidden')}
+      onLoad={(event) => {
+        setState(isRenderedImageBlank(event.currentTarget) ? 'hidden' : 'visible')
+      }}
+    />
+  )
+}
 
 function SandboxImages({ images }: { images: string[] }) {
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -18,12 +73,11 @@ function SandboxImages({ images }: { images: string[] }) {
     <>
       <div className="mt-2 space-y-2">
         {images.map((b64, index) => (
-          <img
-            key={index}
-            src={`data:image/png;base64,${b64}`}
-            alt={`Chart ${index + 1}`}
-            className="w-full cursor-zoom-in rounded-lg border border-border/40 transition-opacity hover:opacity-90"
-            onClick={() => setLightbox(b64)}
+          <SandboxImage
+            key={`${index}-${b64.slice(0, 24)}`}
+            b64={b64}
+            index={index}
+            onOpen={setLightbox}
           />
         ))}
       </div>
