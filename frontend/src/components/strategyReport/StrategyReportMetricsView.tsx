@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react'
+import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { cn } from '../../lib/cn'
 import type { StrategyReportModel } from '../../lib/strategyReport'
 import type { StrategyReportMetricsTab } from '../../lib/userSettings'
@@ -53,8 +53,23 @@ export default function StrategyReportMetricsView({
   summaryCards,
   tradeDetailRows,
 }: StrategyReportMetricsViewProps) {
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const tabScrollPositionsRef = useRef<Partial<Record<StrategyReportMetricsTab, number>>>({})
+
+  useLayoutEffect(() => {
+    const element = scrollContainerRef.current
+    if (!element) return
+    element.scrollTop = tabScrollPositionsRef.current[metricsTab] ?? 0
+  }, [metricsTab])
+
   return (
-    <div className="flex-1 overflow-auto px-4 py-3.5">
+    <div
+      ref={scrollContainerRef}
+      className="flex-1 overflow-auto px-4 py-3.5"
+      onScroll={(event) => {
+        tabScrollPositionsRef.current[metricsTab] = event.currentTarget.scrollTop
+      }}
+    >
       {metricsTab === 'overview' ? (
         <div className="space-y-3.5">
           <div className="grid gap-3 xl:grid-cols-5">
