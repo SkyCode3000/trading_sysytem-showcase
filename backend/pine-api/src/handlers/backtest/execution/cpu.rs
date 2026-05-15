@@ -259,7 +259,7 @@ fn trim_process_text(bytes: &[u8]) -> String {
     }
 }
 
-fn run_interpreter_on_large_stack(
+async fn run_interpreter_on_large_stack(
     mut interpreter: Interpreter,
     bars: Vec<Bar>,
     is_realtime: bool,
@@ -298,9 +298,13 @@ fn run_interpreter_on_large_stack(
             RuntimeError::runtime(format!("spawn interactive CPU backtest thread: {error}"))
         })?;
 
-    handle
-        .join()
-        .map_err(|_| RuntimeError::runtime("interactive CPU backtest thread panicked"))?
+    let join_result = tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .map_err(|error| {
+            RuntimeError::runtime(format!("join interactive CPU backtest thread: {error}"))
+        })?;
+
+    join_result.map_err(|_| RuntimeError::runtime("interactive CPU backtest thread panicked"))?
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -387,6 +391,7 @@ async fn run_cpu_backtest_inline(
     }
     let result = if progress_for_run.is_some() {
         run_interpreter_on_large_stack(interpreter, bars.to_vec(), is_realtime, progress_for_run)
+            .await
             .map_err(ApiError::from)?
     } else {
         tokio::task::block_in_place(|| {

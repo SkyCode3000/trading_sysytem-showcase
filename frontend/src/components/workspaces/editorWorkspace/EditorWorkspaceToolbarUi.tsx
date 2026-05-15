@@ -51,20 +51,21 @@ export function ToolbarStateChip({
         </div>
         {showProgress ? (
           <span className="shrink-0 rounded-full border border-current/20 bg-background/30 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-current">
-            {progressIndeterminate ? 'LIVE' : `${Math.round(progressValue)}%`}
+            {hasProgress ? `${Math.round(progressValue)}%` : 'LIVE'}
           </span>
         ) : null}
       </div>
       {showProgress ? (
         <div className="absolute inset-x-2 bottom-1 h-1 overflow-hidden rounded-full bg-background/55 shadow-inner">
-          {progressIndeterminate ? (
-            <div className="toolbar-progress-indeterminate h-full w-[42%] rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)/0.25),hsl(var(--primary)),hsl(var(--tv-blue)/0.85),hsl(var(--primary)/0.25))]" />
-          ) : (
+          {hasProgress ? (
             <div
               className="h-full rounded-full bg-[linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tv-blue)))] transition-[width] duration-300"
               style={{ width: `${progressValue}%` }}
             />
-          )}
+          ) : null}
+          {progressIndeterminate ? (
+            <div className="toolbar-progress-indeterminate absolute inset-y-0 w-[36%] rounded-full bg-[linear-gradient(90deg,transparent,hsl(var(--foreground)/0.34),transparent)]" />
+          ) : null}
         </div>
       ) : null}
     </div>
