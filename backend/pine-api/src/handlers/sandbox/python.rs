@@ -563,6 +563,52 @@ try:
             by_abs=True,
         )
         return fig, ax, selected
+    def market_volume_chart(rows=None, top_n=10, quote='USDT', min_quote_volume=0, title=None):
+        if rows is None:
+            import requests
+            response = requests.get('https://api.binance.com/api/v3/ticker/24hr', timeout=12)
+            response.raise_for_status()
+            rows = response.json()
+        quote = str(quote or 'USDT').upper()
+        pairs = []
+        blocked_parts = ('UP' + quote, 'DOWN' + quote, 'BULL' + quote, 'BEAR' + quote)
+        for row in rows:
+            try:
+                symbol = str(row.get('symbol', '')).upper()
+            except Exception:
+                continue
+            if quote and not symbol.endswith(quote):
+                continue
+            if any(part in symbol for part in blocked_parts):
+                continue
+            quote_volume = _sandbox_float(row.get('quoteVolume'), 0.0)
+            base_volume = _sandbox_float(row.get('volume'), 0.0)
+            last_price = _sandbox_float(row.get('lastPrice'), 0.0)
+            if quote_volume <= 0 and base_volume > 0 and last_price > 0:
+                quote_volume = base_volume * last_price
+            if quote_volume < float(min_quote_volume or 0):
+                continue
+            pairs.append((symbol, quote_volume, base_volume, last_price))
+        pairs = sorted(pairs, key=lambda item: item[1], reverse=True)
+        try:
+            count = max(1, int(top_n))
+        except Exception:
+            count = 10
+        selected = pairs[:count]
+        labels = [item[0] for item in selected]
+        volumes_m = [item[1] / 1_000_000 for item in selected]
+        fig, ax = ranked_bar_chart(
+            labels,
+            volumes_m,
+            title=title or f'Highest 24h traded volume vs {quote}',
+            xlabel=f'24h traded volume, {quote} millions',
+            top_n=count,
+            palette='reef',
+            value_suffix='M',
+            sort='desc',
+            by_abs=False,
+        )
+        return fig, ax, selected
     def _sandbox_polish_figure(fig):
         try:
             fig.patch.set_facecolor(_THEME_BG)
@@ -878,6 +924,7 @@ mod tests {
         assert!(PYTHON_PREAMBLE.contains("chart_palette"));
         assert!(PYTHON_PREAMBLE.contains("ranked_bar_chart"));
         assert!(PYTHON_PREAMBLE.contains("market_volatility_chart"));
+        assert!(PYTHON_PREAMBLE.contains("market_volume_chart"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_axis_palette"));
         assert!(PYTHON_PREAMBLE.contains("_pine_auto_chart_colors"));
         assert!(PYTHON_PREAMBLE.contains("_sandbox_bar"));
@@ -1082,6 +1129,42 @@ plt.show()
         );
         assert!(
             response.stdout.contains("bar_count=3"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert_eq!(response.images.len(), 1);
+        assert!(response.error.is_none());
+    }
+
+    #[tokio::test]
+    async fn market_volume_chart_uses_quote_volume_not_volatility() {
+        let response = execute_python_with_theme(
+            r#"
+import matplotlib.pyplot as plt
+rows = [
+    {'symbol': 'SOLUSDT', 'priceChangePercent': '20.0', 'quoteVolume': '10000000'},
+    {'symbol': 'BTCUSDT', 'priceChangePercent': '1.0', 'quoteVolume': '50000000'},
+    {'symbol': 'ETHUSDT', 'priceChangePercent': '-2.0', 'quoteVolume': '40000000'},
+    {'symbol': 'LOWUSDT', 'priceChangePercent': '200.0', 'quoteVolume': '100'},
+]
+fig, ax, selected = market_volume_chart(rows=rows, top_n=3, quote='USDT', min_quote_volume=1000)
+print('selected=' + ','.join(item[0] for item in selected))
+print('xlabel=' + ax.get_xlabel())
+plt.show()
+"#,
+            10,
+            Some("dark-pro"),
+        )
+        .await;
+
+        assert_eq!(response.exit_code, Some(0), "stderr: {}", response.stderr);
+        assert!(
+            response.stdout.contains("selected=BTCUSDT,ETHUSDT,SOLUSDT"),
+            "stdout: {}",
+            response.stdout
+        );
+        assert!(
+            response.stdout.contains("24h traded volume"),
             "stdout: {}",
             response.stdout
         );

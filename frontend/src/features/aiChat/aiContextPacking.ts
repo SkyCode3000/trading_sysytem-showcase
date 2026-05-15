@@ -190,6 +190,23 @@ const buildRuntimeContext = (context?: AiRuntimeContext) =>
     .filter(Boolean)
     .join('\n')
 
+const buildLatestRequestGuard = () =>
+  [
+    '## Latest request contract',
+    'The final user message is the authoritative task for this turn.',
+    'Use earlier chat only as background when the final message explicitly refers to it.',
+    'Do not carry over the previous chart metric, dataset, symbol, timeframe, output type, or action when the final message asks for something different.',
+    'For market visuals, choose the metric from the final message: volume/liquidity means traded volume or quoteVolume; volatility means price range, ATR, or absolute move; price means price; news means current sources.',
+  ].join('\n')
+
+const buildAuthoritativeUserMessage = (userText: string) =>
+  [
+    '## Latest user request',
+    clipText(userText, MAX_CURRENT_USER_CHARS),
+    '',
+    'Answer this exact request. Use prior messages only if this request explicitly points back to them.',
+  ].join('\n')
+
 const summarizeToolCalls = (toolCalls?: ToolCall[]) => {
   if (!toolCalls?.length) return ''
   return toolCalls.map((toolCall) => toolCall.function.name).join(', ')
@@ -313,6 +330,7 @@ export const buildCompactAiMessages = (
   const compactSystem = clipText(
     [
       systemContent,
+      buildLatestRequestGuard(),
       buildRuntimeContext(context),
       buildHistorySummary(history, recentIndexes),
     ]
@@ -324,6 +342,6 @@ export const buildCompactAiMessages = (
   return [
     { role: 'system', content: compactSystem },
     ...buildRecentMessages(history, recentIndexes),
-    { role: 'user', content: clipText(userText, MAX_CURRENT_USER_CHARS) },
+    { role: 'user', content: buildAuthoritativeUserMessage(userText) },
   ]
 }
