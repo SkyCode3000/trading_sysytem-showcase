@@ -34,6 +34,7 @@ if (!preset) {
 
 const captureWidth = readPositiveInt(process.env.PINE_DEMO_CAPTURE_WIDTH ?? args.captureWidth, preset.width)
 const captureHeight = readPositiveInt(process.env.PINE_DEMO_CAPTURE_HEIGHT ?? args.captureHeight, preset.height)
+const userEmail = process.env.PINE_DEMO_USER_EMAIL ?? args.userEmail
 const outputDir = path.resolve(process.cwd(), args.outputDir ?? 'demo-recordings')
 await mkdir(outputDir, { recursive: true })
 
@@ -71,6 +72,7 @@ await runCommand('corepack', playwrightArgs, {
     PINE_DEMO_HEIGHT: String(captureHeight),
     PINE_DEMO_FULLSCREEN: '1',
     PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
+    ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
     PWTEST_HTML_REPORT_OPEN: 'never',
   },
   shell: process.platform === 'win32',
