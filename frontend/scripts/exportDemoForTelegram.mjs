@@ -9,16 +9,16 @@ const PRESETS = {
   'telegram-1080': {
     width: 1920,
     height: 1080,
-    crf: 22,
-    maxrate: '7M',
-    bufsize: '14M',
+    crf: 17,
+    maxrate: '14M',
+    bufsize: '28M',
   },
   'telegram-1440': {
     width: 2560,
     height: 1440,
-    crf: 23,
-    maxrate: '12M',
-    bufsize: '24M',
+    crf: 17,
+    maxrate: '28M',
+    bufsize: '56M',
   },
 }
 
@@ -53,7 +53,7 @@ await runFfmpeg([
   '-i',
   input,
   '-vf',
-  `scale='min(${preset.width},iw)':-2`,
+  `scale='min(${preset.width},iw)':-2:flags=lanczos`,
   '-c:v',
   'libx264',
   '-preset',
