@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import ffmpegPath from 'ffmpeg-static'
@@ -53,6 +53,9 @@ const output = path.resolve(
 )
 
 const ffmpegBinary = await resolveFfmpegBinary()
+const syncId = `${process.pid}-${Date.now()}`
+const readyFile = path.join(outputDir, `.pine-demo-recorder-${syncId}.ready`)
+const startFile = path.join(outputDir, `.pine-demo-recorder-${syncId}.start`)
 let ffmpeg = null
 let playwright = null
 let stopping = false
@@ -71,6 +74,39 @@ process.once('SIGINT', async () => {
 })
 
 try {
+  await rm(readyFile, { force: true })
+  await rm(startFile, { force: true })
+
+  playwright = spawn(
+    'corepack',
+    [
+      'pnpm',
+      'exec',
+      'playwright',
+      'test',
+      'e2e/demoRecording.spec.ts',
+      '--project=chromium',
+      '--headed',
+      '--reporter=line',
+    ],
+    {
+      env: {
+        ...process.env,
+        PINE_DEMO_WIDTH: String(captureWidth),
+        PINE_DEMO_HEIGHT: String(captureHeight),
+        PINE_DEMO_FULLSCREEN: '1',
+        PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
+        PINE_DEMO_READY_FILE: readyFile,
+        PINE_DEMO_START_FILE: startFile,
+        PWTEST_HTML_REPORT_OPEN: 'never',
+      },
+      shell: process.platform === 'win32',
+      stdio: 'inherit',
+    },
+  )
+
+  await waitForFile(readyFile, playwright, 45_000)
+
   ffmpeg = spawn(
     ffmpegBinary,
     [
@@ -111,33 +147,8 @@ try {
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
 
-  await delay(1200)
-
-  playwright = spawn(
-    'corepack',
-    [
-      'pnpm',
-      'exec',
-      'playwright',
-      'test',
-      'e2e/demoRecording.spec.ts',
-      '--project=chromium',
-      '--headed',
-      '--reporter=line',
-    ],
-    {
-      env: {
-        ...process.env,
-        PINE_DEMO_WIDTH: String(captureWidth),
-        PINE_DEMO_HEIGHT: String(captureHeight),
-        PINE_DEMO_FULLSCREEN: '1',
-        PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
-        PWTEST_HTML_REPORT_OPEN: 'never',
-      },
-      shell: process.platform === 'win32',
-      stdio: 'inherit',
-    },
-  )
+  await delay(700)
+  await writeFile(startFile, 'start')
 
   const exitCode = await waitForExit(playwright)
   await delay(700)
@@ -154,6 +165,9 @@ try {
   if (playwright && !playwright.killed) playwright.kill('SIGTERM')
   if (ffmpeg && !ffmpeg.killed) await stopFfmpeg(ffmpeg).catch(() => ffmpeg.kill('SIGTERM'))
   throw error
+} finally {
+  await rm(readyFile, { force: true }).catch(() => {})
+  await rm(startFile, { force: true }).catch(() => {})
 }
 
 function parseArgs(rawArgs) {
@@ -209,6 +223,27 @@ function stopFfmpeg(child) {
     child.stdin?.write('q')
     child.stdin?.end()
   })
+}
+
+async function waitForFile(file, child, timeoutMs) {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    if (child.exitCode !== null) {
+      throw new Error(`Playwright demo exited before recorder was ready with code ${child.exitCode}`)
+    }
+    if (await fileExists(file)) return
+    await delay(100)
+  }
+  throw new Error('Timed out waiting for the Playwright demo window to be ready.')
+}
+
+async function fileExists(file) {
+  try {
+    await stat(file)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function readPositiveInt(value, fallback) {
