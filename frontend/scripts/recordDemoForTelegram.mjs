@@ -130,6 +130,7 @@ try {
         ...process.env,
         PINE_DEMO_WIDTH: String(captureWidth),
         PINE_DEMO_HEIGHT: String(captureHeight),
+        PINE_DEMO_FULLSCREEN: '1',
         PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
         PWTEST_HTML_REPORT_OPEN: 'never',
       },
