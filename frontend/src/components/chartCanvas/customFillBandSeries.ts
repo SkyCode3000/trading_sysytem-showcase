@@ -44,8 +44,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
 
     target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
-      const from = Math.max(0, Math.floor(visibleRange.from) - 1)
-      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to) + 1)
+      const from = Math.max(0, Math.floor(visibleRange.from))
+      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to))
       if (from >= to) return
 
       ctx.save()
@@ -95,13 +95,22 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
       for (let index = from; index < to; index += 1) {
         const bar = this.bars[index]
         const { upper: upperVal, lower: lowerVal } = bar.originalData
-        if (upperVal === undefined || lowerVal === undefined) {
+        if (
+          upperVal === undefined ||
+          lowerVal === undefined ||
+          !Number.isFinite(bar.x)
+        ) {
           flush()
           continue
         }
         const upperY = priceConverter(upperVal)
         const lowerY = priceConverter(lowerVal)
-        if (upperY === null || lowerY === null) {
+        if (
+          upperY === null ||
+          lowerY === null ||
+          !Number.isFinite(upperY) ||
+          !Number.isFinite(lowerY)
+        ) {
           flush()
           continue
         }

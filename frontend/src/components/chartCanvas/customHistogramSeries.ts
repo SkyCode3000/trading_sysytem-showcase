@@ -50,8 +50,9 @@ class HistogramBarsRenderer implements ICustomSeriesPaneRenderer {
       const ctx = context
       const baseY = priceConverter(this.baseValue)
       if (baseY === null) return
-      const from = Math.max(0, Math.floor(visibleRange.from) - 1)
-      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to) + 1)
+      if (!Number.isFinite(baseY)) return
+      const from = Math.max(0, Math.floor(visibleRange.from))
+      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to))
       if (from >= to) return
 
       const width = Math.max(1, Math.round(this.barWidth))
@@ -64,9 +65,9 @@ class HistogramBarsRenderer implements ICustomSeriesPaneRenderer {
       for (let index = from; index < to; index += 1) {
         const bar = this.bars[index]
         const value = bar.originalData.value
-        if (value === undefined) continue
+        if (value === undefined || !Number.isFinite(bar.x)) continue
         const y = priceConverter(value)
-        if (y === null) continue
+        if (y === null || !Number.isFinite(y)) continue
         const top = Math.min(y, baseY)
         const height = Math.max(1, Math.abs(baseY - y))
         ctx.fillStyle = bar.originalData.color ?? bar.barColor ?? this.defaultColor
