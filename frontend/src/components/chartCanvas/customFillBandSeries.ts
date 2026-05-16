@@ -5,6 +5,7 @@ import {
   type CustomSeriesPricePlotValues,
   type ICustomSeriesPaneRenderer,
   type ICustomSeriesPaneView,
+  type IRange,
   type PaneRendererCustomData,
   type PriceToCoordinateConverter,
   type Time,
@@ -19,27 +20,38 @@ export type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' |
 
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, FillBandData>[] = []
+  private visibleRange: IRange<number> | null = null
   private color = withAlpha(TV_THEME.textStrong, 0.2)
   private fillMode: 'solid' | 'gradient' = 'solid'
   private transparentColor = withAlpha(TV_THEME.textStrong, 0)
 
   update(
     bars: readonly CustomBarItemData<Time, FillBandData>[],
+    visibleRange: IRange<number> | null,
     color: string,
     fillMode: 'solid' | 'gradient'
   ) {
     this.bars = bars
+    this.visibleRange = visibleRange
     this.color = color
     this.fillMode = fillMode
     this.transparentColor = fillMode === 'gradient' ? withAlpha(color, 0) : color
   }
 
   draw(target: CanvasRenderingTarget2D, priceConverter: PriceToCoordinateConverter): void {
-    if (this.bars.length === 0) return
+    const visibleRange = this.visibleRange
+    if (this.bars.length === 0 || !visibleRange) return
 
-    target.useMediaCoordinateSpace(({ context }) => {
+    target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
+      const from = Math.max(0, Math.floor(visibleRange.from) - 1)
+      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to) + 1)
+      if (from >= to) return
+
       ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, mediaSize.width, mediaSize.height)
+      ctx.clip()
 
       let xs: number[] = []
       let upper: number[] = []
@@ -80,7 +92,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
         maxY = -Infinity
       }
 
-      for (const bar of this.bars) {
+      for (let index = from; index < to; index += 1) {
+        const bar = this.bars[index]
         const { upper: upperVal, lower: lowerVal } = bar.originalData
         if (upperVal === undefined || lowerVal === undefined) {
           flush()
@@ -118,7 +131,7 @@ export class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, F
   ) {
     const fillColor = seriesOptions.color ?? withAlpha(TV_THEME.textStrong, 0.2)
     const fillMode = seriesOptions.fillMode ?? 'solid'
-    this.rendererInstance.update(data.bars, fillColor, fillMode)
+    this.rendererInstance.update(data.bars, data.visibleRange, fillColor, fillMode)
   }
 
   priceValueBuilder(plotRow: FillBandData): CustomSeriesPricePlotValues {

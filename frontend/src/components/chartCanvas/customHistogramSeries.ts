@@ -5,6 +5,7 @@ import {
   type CustomSeriesPricePlotValues,
   type ICustomSeriesPaneRenderer,
   type ICustomSeriesPaneView,
+  type IRange,
   type PaneRendererCustomData,
   type PriceToCoordinateConverter,
   type Time,
@@ -22,34 +23,46 @@ export type HistogramSeriesOptions = CustomSeriesOptions & {
 
 class HistogramBarsRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, HistogramBarData>[] = []
+  private visibleRange: IRange<number> | null = null
   private baseValue = 0
   private barWidth = 4
   private defaultColor = TV_THEME.textStrong
 
   update(
     bars: readonly CustomBarItemData<Time, HistogramBarData>[],
+    visibleRange: IRange<number> | null,
     baseValue: number,
     barWidth: number,
     defaultColor: string
   ) {
     this.bars = bars
+    this.visibleRange = visibleRange
     this.baseValue = baseValue
     this.barWidth = barWidth
     this.defaultColor = defaultColor
   }
 
   draw(target: CanvasRenderingTarget2D, priceConverter: PriceToCoordinateConverter): void {
-    if (this.bars.length === 0) return
+    const visibleRange = this.visibleRange
+    if (this.bars.length === 0 || !visibleRange) return
 
-    target.useMediaCoordinateSpace(({ context }) => {
+    target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
       const baseY = priceConverter(this.baseValue)
       if (baseY === null) return
+      const from = Math.max(0, Math.floor(visibleRange.from) - 1)
+      const to = Math.min(this.bars.length, Math.ceil(visibleRange.to) + 1)
+      if (from >= to) return
+
       const width = Math.max(1, Math.round(this.barWidth))
       const half = width / 2
 
       ctx.save()
-      for (const bar of this.bars) {
+      ctx.beginPath()
+      ctx.rect(0, 0, mediaSize.width, mediaSize.height)
+      ctx.clip()
+      for (let index = from; index < to; index += 1) {
+        const bar = this.bars[index]
         const value = bar.originalData.value
         if (value === undefined) continue
         const y = priceConverter(value)
@@ -82,7 +95,7 @@ export class HistogramBarsView
     const barWidth = Number.isFinite(seriesOptions.barWidth) ? seriesOptions.barWidth : 4
     const defaultColor = seriesOptions.color ?? TV_THEME.textStrong
     this.baseValue = baseValue
-    this.rendererInstance.update(data.bars, baseValue, barWidth, defaultColor)
+    this.rendererInstance.update(data.bars, data.visibleRange, baseValue, barWidth, defaultColor)
   }
 
   priceValueBuilder(plotRow: HistogramBarData): CustomSeriesPricePlotValues {
