@@ -33,12 +33,27 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
     const markers = this.getData()
     if (!markers || markers.length === 0) return
 
-    target.useMediaCoordinateSpace(({ context }) => {
+    target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
+      let margin = 16
+      for (const marker of markers) {
+        margin = Math.max(margin, marker.size)
+      }
       ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, mediaSize.width, mediaSize.height)
+      ctx.clip()
       ctx.lineCap = 'butt'
 
       for (const marker of markers) {
+        if (
+          marker.x < -margin ||
+          marker.x > mediaSize.width + margin ||
+          marker.y < -margin ||
+          marker.y > mediaSize.height + margin
+        ) {
+          continue
+        }
         const size = marker.size
         const half = size / 2
         ctx.strokeStyle = marker.color
