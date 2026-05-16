@@ -53,6 +53,8 @@ venv/
 /frontend/e2e/test-results/
 /frontend/test-results/
 /frontend/playwright-report/
+/frontend/demo-videos/
+/frontend/demo-recordings/
 
 # ===================
 # Logs

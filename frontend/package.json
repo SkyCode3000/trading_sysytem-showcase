@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "record:demo": "playwright test e2e/demoRecording.spec.ts --project=chromium --headed --reporter=line",
+    "record:demo:headless": "playwright test e2e/demoRecording.spec.ts --project=chromium --reporter=line"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
