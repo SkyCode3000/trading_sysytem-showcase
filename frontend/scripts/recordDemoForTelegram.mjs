@@ -114,7 +114,7 @@ try {
   await delay(1200)
 
   playwright = spawn(
-    process.platform === 'win32' ? 'corepack.cmd' : 'corepack',
+    'corepack',
     [
       'pnpm',
       'exec',
@@ -133,6 +133,7 @@ try {
         PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
         PWTEST_HTML_REPORT_OPEN: 'never',
       },
+      shell: process.platform === 'win32',
       stdio: 'inherit',
     },
   )
