@@ -239,11 +239,26 @@ async function recordPlaywrightVideo({
   }
 
   console.log(`Converting Playwright recording: ${input}`)
-  await runCommand(ffmpegBinary, ['-y', '-i', input, ...encodeMp4Args({ encoder: videoEncoder, output, preset })])
+  await runCommand(ffmpegBinary, [
+    '-y',
+    '-i',
+    input,
+    ...encodeMp4Args({ encoder: videoEncoder, output, preset, preserveInputFps: true }),
+  ])
 }
 
-function encodeMp4Args({ encoder, output, preset }) {
-  const outputFps = readPositiveInt(process.env.PINE_DEMO_OUTPUT_FPS ?? args.outputFps, preset.fps)
+function encodeMp4Args({ encoder, output, preset, preserveInputFps = false }) {
+  const explicitOutputFps = process.env.PINE_DEMO_OUTPUT_FPS ?? args.outputFps
+  const outputFps = explicitOutputFps
+    ? readPositiveInt(explicitOutputFps, preset.fps)
+    : preserveInputFps
+      ? null
+      : preset.fps
+  const videoFilters = [
+    outputFps ? `fps=${outputFps}` : null,
+    `scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709`,
+    COLOR_FILTER,
+  ].filter(Boolean).join(',')
   const codecArgs =
     encoder === 'h264_nvenc'
       ? [
@@ -281,7 +296,7 @@ function encodeMp4Args({ encoder, output, preset }) {
 
   return [
     '-vf',
-    `fps=${outputFps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
+    videoFilters,
     ...codecArgs,
     '-pix_fmt',
     'yuv420p',
@@ -293,8 +308,7 @@ function encodeMp4Args({ encoder, output, preset }) {
     'bt709',
     '-color_range',
     'tv',
-    '-r',
-    String(outputFps),
+    ...(outputFps ? ['-r', String(outputFps)] : []),
     '-movflags',
     '+faststart',
     '-an',
