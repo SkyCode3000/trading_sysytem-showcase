@@ -95,46 +95,44 @@ export default function HeaderWorkspaceNav({
         })}
       </div>
 
-      {!showcaseMode || importActive ? (
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setOpenNavMenu((current) => (current === 'import' ? null : 'import'))}
-            aria-expanded={openNavMenu === 'import'}
-            className={cn(navControlClassName, navControlStateClassName(importActive))}
-            title={IMPORT_WORKSPACE.description}
-          >
-            <Globe2
-              size={14}
-              className={importActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
-            />
-            <span>{IMPORT_WORKSPACE.shortLabel}</span>
-            <ChevronDown
-              size={13}
-              className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')}
-            />
-          </button>
-          {openNavMenu === 'import' ? (
-            <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
-              <button
-                type="button"
-                onClick={() => handleWorkspaceChange(IMPORT_WORKSPACE.id)}
-                className={dropdownButtonClassName}
-              >
-                <Globe2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--primary)/0.92)]" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-foreground">
-                    {IMPORT_WORKSPACE.label}
-                  </span>
-                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                    {IMPORT_WORKSPACE.description}
-                  </span>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpenNavMenu((current) => (current === 'import' ? null : 'import'))}
+          aria-expanded={openNavMenu === 'import'}
+          className={cn(navControlClassName, navControlStateClassName(importActive))}
+          title={IMPORT_WORKSPACE.description}
+        >
+          <Globe2
+            size={14}
+            className={importActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
+          />
+          <span>{IMPORT_WORKSPACE.shortLabel}</span>
+          <ChevronDown
+            size={13}
+            className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')}
+          />
+        </button>
+        {openNavMenu === 'import' ? (
+          <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
+            <button
+              type="button"
+              onClick={() => handleWorkspaceChange(IMPORT_WORKSPACE.id)}
+              className={dropdownButtonClassName}
+            >
+              <Globe2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--primary)/0.92)]" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  {IMPORT_WORKSPACE.label}
                 </span>
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                  {IMPORT_WORKSPACE.description}
+                </span>
+              </span>
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       {(!showcaseMode || debugActive) && (debugMenuEnabled || debugActive) ? (
         <div className="relative">
