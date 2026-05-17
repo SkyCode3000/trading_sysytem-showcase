@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import ffmpegPath from 'ffmpeg-static'
@@ -36,6 +36,8 @@ if (!preset) {
 
 const captureWidth = readPositiveInt(process.env.PINE_DEMO_CAPTURE_WIDTH ?? args.captureWidth, preset.width)
 const captureHeight = readPositiveInt(process.env.PINE_DEMO_CAPTURE_HEIGHT ?? args.captureHeight, preset.height)
+const captureMode =
+  args.captureMode ?? process.env.PINE_DEMO_CAPTURE_MODE ?? (process.platform === 'win32' ? 'desktop' : 'playwright')
 const userEmail = process.env.PINE_DEMO_USER_EMAIL ?? args.userEmail
 const outputDir = path.resolve(process.cwd(), args.outputDir ?? 'demo-recordings')
 await mkdir(outputDir, { recursive: true })
@@ -52,7 +54,7 @@ const output = path.resolve(
 const ffmpegBinary = await resolveFfmpegBinary()
 const startedAt = Date.now()
 
-console.log(`Recording Playwright demo video at ${captureWidth}x${captureHeight}`)
+console.log(`Recording ${captureMode} demo video at ${captureWidth}x${captureHeight}`)
 console.log(`Output: ${output}`)
 console.log('Watch the browser. Press Ctrl+C here to cancel the take.')
 
@@ -67,58 +69,11 @@ const playwrightArgs = [
   '--reporter=line',
 ]
 
-await runCommand('corepack', playwrightArgs, {
-  env: {
-    ...process.env,
-    PINE_DEMO_WIDTH: String(captureWidth),
-    PINE_DEMO_HEIGHT: String(captureHeight),
-    PINE_DEMO_FULLSCREEN: '1',
-    PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
-    ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
-    PWTEST_HTML_REPORT_OPEN: 'never',
-  },
-  shell: process.platform === 'win32',
-})
-
-const input = await findLatestWebm(path.join(process.cwd(), 'test-results'), startedAt - 1_000)
-if (!input) {
-  throw new Error('No fresh Playwright .webm recording found after the demo run.')
+if (captureMode === 'desktop') {
+  await recordDesktopDemo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, userEmail })
+} else {
+  await recordPlaywrightVideo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, startedAt, userEmail })
 }
-
-console.log(`Converting Playwright recording: ${input}`)
-await runCommand(ffmpegBinary, [
-  '-y',
-  '-i',
-  input,
-  '-vf',
-  `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
-  '-c:v',
-  'libx264',
-  '-preset',
-  'veryfast',
-  '-crf',
-  String(preset.crf),
-  '-maxrate',
-  preset.maxrate,
-  '-bufsize',
-  preset.bufsize,
-  '-pix_fmt',
-  'yuv420p',
-  '-colorspace',
-  'bt709',
-  '-color_primaries',
-  'bt709',
-  '-color_trc',
-  'bt709',
-  '-color_range',
-  'tv',
-  '-r',
-  String(preset.fps),
-  '-movflags',
-  '+faststart',
-  '-an',
-  output,
-])
 
 const outputStats = await stat(output)
 console.log(`Crisp Telegram MP4 saved to: ${output}`)
@@ -141,6 +96,144 @@ function parseArgs(rawArgs) {
   return parsed
 }
 
+async function recordDesktopDemo({
+  captureHeight,
+  captureWidth,
+  ffmpegBinary,
+  output,
+  playwrightArgs,
+  preset,
+  userEmail,
+}) {
+  if (process.platform !== 'win32') {
+    throw new Error('Desktop capture mode currently uses gdigrab and is only supported on Windows.')
+  }
+
+  const syncDir = path.join(path.dirname(output), `.demo-recorder-${Date.now()}`)
+  await mkdir(syncDir, { recursive: true })
+  const readyFile = path.join(syncDir, 'ready')
+  const startFile = path.join(syncDir, 'start')
+  const playwright = spawnCommand('corepack', playwrightArgs, {
+    env: {
+      ...process.env,
+      PINE_DEMO_WIDTH: String(captureWidth),
+      PINE_DEMO_HEIGHT: String(captureHeight),
+      PINE_DEMO_FULLSCREEN: '1',
+      PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
+      PINE_DEMO_READY_FILE: readyFile,
+      PINE_DEMO_START_FILE: startFile,
+      ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
+      PWTEST_HTML_REPORT_OPEN: 'never',
+    },
+    shell: true,
+    stdio: 'inherit',
+  })
+
+  let recorder
+  try {
+    await waitForFile(readyFile, 45_000)
+    recorder = spawnCommand(
+      ffmpegBinary,
+      [
+        '-y',
+        '-f',
+        'gdigrab',
+        '-draw_mouse',
+        '0',
+        '-framerate',
+        String(preset.fps),
+        '-offset_x',
+        '0',
+        '-offset_y',
+        '0',
+        '-video_size',
+        `${captureWidth}x${captureHeight}`,
+        '-i',
+        'desktop',
+        ...encodeMp4Args({ output, preset }),
+      ],
+      {
+        stdio: ['pipe', 'inherit', 'inherit'],
+      },
+    )
+    await writeFile(startFile, 'start')
+    const playwrightCode = await waitForExit(playwright)
+    await stopRecorder(recorder)
+    if (playwrightCode !== 0) {
+      throw new Error(`corepack exited with code ${playwrightCode}`)
+    }
+  } catch (error) {
+    playwright.kill()
+    if (recorder) await stopRecorder(recorder)
+    throw error
+  }
+}
+
+async function recordPlaywrightVideo({
+  captureHeight,
+  captureWidth,
+  ffmpegBinary,
+  output,
+  playwrightArgs,
+  preset,
+  startedAt,
+  userEmail,
+}) {
+  await runCommand('corepack', playwrightArgs, {
+    env: {
+      ...process.env,
+      PINE_DEMO_WIDTH: String(captureWidth),
+      PINE_DEMO_HEIGHT: String(captureHeight),
+      PINE_DEMO_FULLSCREEN: '1',
+      PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
+      ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
+      PWTEST_HTML_REPORT_OPEN: 'never',
+    },
+    shell: process.platform === 'win32',
+  })
+
+  const input = await findLatestWebm(path.join(process.cwd(), 'test-results'), startedAt - 1_000)
+  if (!input) {
+    throw new Error('No fresh Playwright .webm recording found after the demo run.')
+  }
+
+  console.log(`Converting Playwright recording: ${input}`)
+  await runCommand(ffmpegBinary, ['-y', '-i', input, ...encodeMp4Args({ output, preset })])
+}
+
+function encodeMp4Args({ output, preset }) {
+  return [
+    '-vf',
+    `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    String(preset.crf),
+    '-maxrate',
+    preset.maxrate,
+    '-bufsize',
+    preset.bufsize,
+    '-pix_fmt',
+    'yuv420p',
+    '-colorspace',
+    'bt709',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-color_range',
+    'tv',
+    '-r',
+    String(preset.fps),
+    '-movflags',
+    '+faststart',
+    '-an',
+    output,
+  ]
+}
+
 async function resolveFfmpegBinary() {
   if (process.env.FFMPEG_PATH && existsSync(process.env.FFMPEG_PATH)) return process.env.FFMPEG_PATH
   if (ffmpegPath && existsSync(ffmpegPath)) return ffmpegPath
@@ -157,7 +250,7 @@ async function resolveFfmpegBinary() {
 
 function runCommand(command, commandArgs, options = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, commandArgs, { stdio: 'inherit', ...options })
+    const child = spawnCommand(command, commandArgs, options)
     child.once('error', reject)
     child.once('exit', (code) => {
       if (code === 0) {
@@ -167,6 +260,36 @@ function runCommand(command, commandArgs, options = {}) {
       reject(new Error(`${command} exited with code ${code}`))
     })
   })
+}
+
+function spawnCommand(command, commandArgs, options = {}) {
+  return spawn(command, commandArgs, { stdio: 'inherit', ...options })
+}
+
+function waitForExit(child) {
+  return new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('exit', (code) => resolve(code))
+  })
+}
+
+async function waitForFile(file, timeoutMs) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    if (existsSync(file)) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`Timed out waiting for ${file}`)
+}
+
+async function stopRecorder(recorder) {
+  if (recorder.exitCode !== null || recorder.signalCode !== null) return
+  recorder.stdin?.write('q')
+  recorder.stdin?.end()
+  const code = await waitForExit(recorder)
+  if (code !== 0) {
+    throw new Error(`ffmpeg exited with code ${code}`)
+  }
 }
 
 async function findLatestWebm(rootDir, newerThanMs) {
