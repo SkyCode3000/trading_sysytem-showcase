@@ -98,7 +98,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div data-testid="system-monitor-scroll" className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {error ? (
           <div className="rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
             {error}
