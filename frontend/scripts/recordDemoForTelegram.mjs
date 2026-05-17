@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -132,6 +132,8 @@ async function recordDesktopDemo({
   let recorder
   try {
     await waitForFile(readyFile, 45_000)
+    const desktopSize = resolveDesktopCaptureSize(captureWidth, captureHeight)
+    console.log(`Capturing desktop source at ${desktopSize.width}x${desktopSize.height}`)
     recorder = spawnCommand(
       ffmpegBinary,
       [
@@ -147,7 +149,7 @@ async function recordDesktopDemo({
         '-offset_y',
         '0',
         '-video_size',
-        `${captureWidth}x${captureHeight}`,
+        `${desktopSize.width}x${desktopSize.height}`,
         '-i',
         'desktop',
         ...encodeMp4Args({ output, preset }),
@@ -232,6 +234,42 @@ function encodeMp4Args({ output, preset }) {
     '-an',
     output,
   ]
+}
+
+function resolveDesktopCaptureSize(fallbackWidth, fallbackHeight) {
+  const envWidth = readPositiveInt(process.env.PINE_DEMO_DESKTOP_WIDTH ?? args.desktopWidth, 0)
+  const envHeight = readPositiveInt(process.env.PINE_DEMO_DESKTOP_HEIGHT ?? args.desktopHeight, 0)
+  if (envWidth > 0 && envHeight > 0) {
+    return { width: envWidth, height: envHeight }
+  }
+
+  if (process.platform !== 'win32') {
+    return { width: fallbackWidth, height: fallbackHeight }
+  }
+
+  const result = spawnSync(
+    'powershell',
+    [
+      '-NoProfile',
+      '-Command',
+      [
+        '$monitors = Get-CimInstance Win32_DesktopMonitor |',
+        'Where-Object { $_.ScreenWidth -and $_.ScreenHeight } |',
+        'Sort-Object ScreenWidth, ScreenHeight -Descending |',
+        'Select-Object -First 1;',
+        'if ($monitors) { "$($monitors.ScreenWidth)x$($monitors.ScreenHeight)" }',
+      ].join(' '),
+    ],
+    { encoding: 'utf8' },
+  )
+  const match = result.stdout.trim().match(/^(\d+)x(\d+)$/)
+  if (!match) {
+    return { width: fallbackWidth, height: fallbackHeight }
+  }
+  return {
+    width: readPositiveInt(match[1], fallbackWidth),
+    height: readPositiveInt(match[2], fallbackHeight),
+  }
 }
 
 async function resolveFfmpegBinary() {
