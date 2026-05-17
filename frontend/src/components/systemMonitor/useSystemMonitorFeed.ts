@@ -85,7 +85,7 @@ const buildDemoMonitorSnapshot = (sampleIndex: number): SystemMonitorSnapshot =>
       logical_core_count: 16,
       physical_core_count: 8,
       total_memory_bytes: DEMO_MEMORY_TOTAL_BYTES,
-      gpu_backend: 'demo telemetry',
+      gpu_backend: 'NVML',
       gpu_status: 'ok',
       gpus: [
         {
