@@ -128,6 +128,7 @@ async function recordDesktopDemo({
   await mkdir(syncDir, { recursive: true })
   const readyFile = path.join(syncDir, 'ready')
   const startFile = path.join(syncDir, 'start')
+  const doneFile = path.join(syncDir, 'done')
   const playwright = spawnCommand('corepack', playwrightArgs, {
     env: {
       ...process.env,
@@ -138,6 +139,7 @@ async function recordDesktopDemo({
       PINE_DEMO_DESKTOP_CAPTURE: '1',
       PINE_DEMO_READY_FILE: readyFile,
       PINE_DEMO_START_FILE: startFile,
+      PINE_DEMO_DONE_FILE: doneFile,
       PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
       ...(userPassword ? { PINE_DEMO_USER_PASSWORD: userPassword } : {}),
@@ -177,8 +179,12 @@ async function recordDesktopDemo({
       },
     )
     await writeFile(startFile, 'start')
-    const playwrightCode = await waitForExit(playwright)
+    const completion = await Promise.race([
+      waitForFile(doneFile, 180_000).then(() => ({ type: 'done' })),
+      waitForExit(playwright).then((code) => ({ type: 'exit', code })),
+    ])
     await stopRecorder(recorder)
+    const playwrightCode = completion.type === 'exit' ? completion.code : await waitForExit(playwright)
     if (playwrightCode !== 0) {
       throw new Error(`corepack exited with code ${playwrightCode}`)
     }
