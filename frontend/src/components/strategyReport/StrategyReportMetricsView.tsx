@@ -1,9 +1,8 @@
-import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { cn } from '../../lib/cn'
 import type { StrategyReportModel } from '../../lib/strategyReport'
 import type { StrategyReportMetricsTab } from '../../lib/userSettings'
 import {
-  LayerChip,
   PanelCard,
   SectionTable,
 } from './reportFormatting'
@@ -16,7 +15,6 @@ import {
   BenchmarkingCard,
   DistributionChart,
   OverviewChart,
-  type OverviewLayers,
   ProfitStructureChart,
   WinLossDonut,
 } from './StrategyReportCharts'
@@ -25,7 +23,6 @@ import type { StrategyReportSummaryCard } from './reportPanelSummary'
 type StrategyReportMetricsViewProps = {
   benchmarkRows: ReportRow[]
   capitalUsageRows: ReportRow[]
-  chartLayers: OverviewLayers
   drawdownRows: ReportRow[]
   marginRows: ReportRow[]
   metricsTab: StrategyReportMetricsTab
@@ -33,7 +30,6 @@ type StrategyReportMetricsViewProps = {
   report: StrategyReportModel
   riskRows: ReportRow[]
   runupRows: ReportRow[]
-  setChartLayers: Dispatch<SetStateAction<OverviewLayers>>
   summaryCards: StrategyReportSummaryCard[]
   tradeDetailRows: ReportRow[]
 }
@@ -41,7 +37,6 @@ type StrategyReportMetricsViewProps = {
 export default function StrategyReportMetricsView({
   benchmarkRows,
   capitalUsageRows,
-  chartLayers,
   drawdownRows,
   marginRows,
   metricsTab,
@@ -49,7 +44,6 @@ export default function StrategyReportMetricsView({
   report,
   riskRows,
   runupRows,
-  setChartLayers,
   summaryCards,
   tradeDetailRows,
 }: StrategyReportMetricsViewProps) {
@@ -85,14 +79,7 @@ export default function StrategyReportMetricsView({
           </div>
 
           <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] p-3.5">
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              <LayerChip active={chartLayers.equity} label="Equity" accent="text-[hsl(var(--tv-green))]" onClick={() => setChartLayers((prev) => ({ ...prev, equity: !prev.equity }))} />
-              <LayerChip active={chartLayers.buyHold} label="Buy & hold" accent="text-foreground/70" onClick={() => setChartLayers((prev) => ({ ...prev, buyHold: !prev.buyHold }))} />
-              <LayerChip active={chartLayers.pnlBars} label="Trades executions" accent="text-[hsl(var(--tv-blue))]" onClick={() => setChartLayers((prev) => ({ ...prev, pnlBars: !prev.pnlBars }))} />
-              <LayerChip active={chartLayers.drawdown} label="Run-up / Drawdowns" accent="text-[hsl(var(--tv-red))]" onClick={() => setChartLayers((prev) => ({ ...prev, drawdown: !prev.drawdown }))} />
-            </div>
             <OverviewChart
-              layers={chartLayers}
               times={report.chart.times}
               equityPercent={report.chart.equityPercent}
               buyHoldPercent={report.chart.buyHoldPercent}

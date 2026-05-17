@@ -9,7 +9,6 @@ import {
   type StrategyReportSubTab,
 } from '../lib/userSettings'
 import { useAppStore } from '../store/appStore'
-import type { OverviewLayers } from './strategyReport/StrategyReportCharts'
 import StrategyReportTradesTable from './strategyReport/StrategyReportTradesTable'
 import StrategyReportHeader from './strategyReport/StrategyReportHeader'
 import StrategyReportMetricsView from './strategyReport/StrategyReportMetricsView'
@@ -47,12 +46,6 @@ export default function StrategyReportPanel() {
   const [isCustomRangeOpen, setIsCustomRangeOpen] = useState(false)
   const [customRange, setCustomRange] = useState<{ from: number; to: number } | null>(null)
   const [customRangeDraft, setCustomRangeDraft] = useState({ from: '', to: '' })
-  const [chartLayers, setChartLayers] = useState<OverviewLayers>({
-    equity: true,
-    buyHold: true,
-    pnlBars: true,
-    drawdown: true,
-  })
   const rangeMenuRef = useRef<HTMLDivElement>(null)
 
   const {
@@ -322,7 +315,6 @@ export default function StrategyReportPanel() {
           <StrategyReportMetricsView
             benchmarkRows={benchmarkRows}
             capitalUsageRows={capitalUsageRows}
-            chartLayers={chartLayers}
             drawdownRows={drawdownRows}
             marginRows={marginRows}
             metricsTab={metricsTab}
@@ -330,7 +322,6 @@ export default function StrategyReportPanel() {
             report={report}
             riskRows={riskRows}
             runupRows={runupRows}
-            setChartLayers={setChartLayers}
             summaryCards={summaryCards}
             tradeDetailRows={tradeDetailRows}
           />

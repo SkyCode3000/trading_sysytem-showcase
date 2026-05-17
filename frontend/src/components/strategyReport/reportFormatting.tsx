@@ -20,33 +20,6 @@ export function MetricStack({ cell }: { cell: MetricCell }) {
   )
 }
 
-export function LayerChip({
-  active,
-  label,
-  accent,
-  onClick,
-}: {
-  active: boolean
-  label: string
-  accent: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'rounded-[10px] border px-2.5 py-1.5 text-[12px] font-medium transition',
-        active
-          ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-foreground'
-          : 'border-border/60 bg-[hsl(var(--surface-soft)/0.28)] text-muted-foreground hover:border-border/80 hover:bg-[hsl(var(--surface-soft)/0.48)] hover:text-foreground'
-      )}
-    >
-      <span className={cn(active ? accent : undefined)}>{label}</span>
-    </button>
-  )
-}
-
 export function PanelCard({
   children,
   title,

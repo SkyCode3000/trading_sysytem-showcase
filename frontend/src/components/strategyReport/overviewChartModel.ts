@@ -1,14 +1,6 @@
 import { buildNiceScale, clamp } from './chartSvg'
 
-export type OverviewLayers = {
-  equity: boolean
-  buyHold: boolean
-  pnlBars: boolean
-  drawdown: boolean
-}
-
 type OverviewChartModelInput = {
-  layers: OverviewLayers
   times: number[]
   equityPercent: number[]
   buyHoldPercent: number[]
@@ -25,7 +17,6 @@ type LabelEntry = {
 }
 
 export const buildOverviewChartModel = ({
-  layers,
   times,
   equityPercent,
   buyHoldPercent,
@@ -33,14 +24,14 @@ export const buildOverviewChartModel = ({
   pnlDeltaPercent,
   width,
 }: OverviewChartModelInput) => {
-  const height = 390
+  const height = 342
   const left = 18
   const right = 78
   const top = 18
-  const mainHeight = 248
-  const riskTop = top + mainHeight + 36
-  const riskHeight = 58
-  const bottom = 30
+  const bottom = 34
+  const mainHeight = height - top - bottom
+  const riskHeight = 54
+  const riskTop = top + mainHeight - riskHeight - 10
   const innerWidth = width - left - right
   const innerHeight = mainHeight
   const seriesLength = Math.min(
@@ -55,11 +46,7 @@ export const buildOverviewChartModel = ({
   const alignedBuyHold = buyHoldPercent.slice(0, seriesLength)
   const alignedDrawdown = drawdownPercent.slice(0, seriesLength)
   const alignedPnlBars = pnlDeltaPercent.slice(0, seriesLength)
-  const mainValues = [
-    0,
-    ...(layers.equity || !layers.buyHold ? alignedEquity : []),
-    ...(!layers.equity && layers.buyHold ? alignedBuyHold : []),
-  ]
+  const mainValues = [0, ...alignedEquity]
   const { min: mainMinValue, max: mainMaxValue, ticks: yTickValues } = buildNiceScale(mainValues, 5)
   const { min: benchmarkMinValue, max: benchmarkMaxValue } = buildNiceScale([0, ...alignedBuyHold], 5)
   const mainSpan = mainMaxValue - mainMinValue || 1
@@ -122,10 +109,10 @@ export const buildOverviewChartModel = ({
   }).filter((tick, index, array) => tick.label && (index === 0 || tick.label !== array[index - 1].label))
   const barWidth = alignedTimes.length > 0 ? Math.max(2, Math.min(9, innerWidth / Math.max(alignedTimes.length, 82))) : 5
   const endLabels = [
-    layers.buyHold && alignedBuyHold.length > 0
+    alignedBuyHold.length > 0
       ? { key: 'buyHold', scale: 'benchmark', value: alignedBuyHold[alignedBuyHold.length - 1], color: 'hsl(var(--tv-amber))' }
       : null,
-    layers.equity && alignedEquity.length > 0
+    alignedEquity.length > 0
       ? { key: 'equity', scale: 'main', value: alignedEquity[alignedEquity.length - 1], color: 'hsl(var(--tv-green))' }
       : null,
   ]
