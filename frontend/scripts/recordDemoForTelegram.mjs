@@ -52,9 +52,11 @@ const output = path.resolve(
 )
 
 const ffmpegBinary = await resolveFfmpegBinary()
+const videoEncoder = resolveVideoEncoder(ffmpegBinary)
 const startedAt = Date.now()
 
 console.log(`Recording ${captureMode} demo video at ${captureWidth}x${captureHeight}`)
+console.log(`Using ${videoEncoder} encoder`)
 console.log(`Output: ${output}`)
 console.log('Watch the browser. Press Ctrl+C here to cancel the take.')
 
@@ -120,6 +122,7 @@ async function recordDesktopDemo({
       PINE_DEMO_HEIGHT: String(captureHeight),
       PINE_DEMO_FULLSCREEN: '1',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
+      PINE_DEMO_DESKTOP_CAPTURE: '1',
       PINE_DEMO_READY_FILE: readyFile,
       PINE_DEMO_START_FILE: startFile,
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
@@ -152,7 +155,7 @@ async function recordDesktopDemo({
         `${desktopSize.width}x${desktopSize.height}`,
         '-i',
         'desktop',
-        ...encodeMp4Args({ output, preset }),
+        ...encodeMp4Args({ encoder: videoEncoder, output, preset }),
       ],
       {
         stdio: ['pipe', 'inherit', 'inherit'],
@@ -200,23 +203,49 @@ async function recordPlaywrightVideo({
   }
 
   console.log(`Converting Playwright recording: ${input}`)
-  await runCommand(ffmpegBinary, ['-y', '-i', input, ...encodeMp4Args({ output, preset })])
+  await runCommand(ffmpegBinary, ['-y', '-i', input, ...encodeMp4Args({ encoder: videoEncoder, output, preset })])
 }
 
-function encodeMp4Args({ output, preset }) {
+function encodeMp4Args({ encoder, output, preset }) {
+  const codecArgs =
+    encoder === 'h264_nvenc'
+      ? [
+          '-c:v',
+          'h264_nvenc',
+          '-preset',
+          'p5',
+          '-tune',
+          'hq',
+          '-rc',
+          'vbr',
+          '-cq',
+          String(Math.max(16, preset.crf)),
+          '-b:v',
+          '0',
+          '-maxrate',
+          preset.maxrate,
+          '-bufsize',
+          preset.bufsize,
+          '-profile:v',
+          'high',
+        ]
+      : [
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          String(preset.crf),
+          '-maxrate',
+          preset.maxrate,
+          '-bufsize',
+          preset.bufsize,
+        ]
+
   return [
     '-vf',
     `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    String(preset.crf),
-    '-maxrate',
-    preset.maxrate,
-    '-bufsize',
-    preset.bufsize,
+    ...codecArgs,
     '-pix_fmt',
     'yuv420p',
     '-colorspace',
@@ -270,6 +299,16 @@ function resolveDesktopCaptureSize(fallbackWidth, fallbackHeight) {
     width: readPositiveInt(match[1], fallbackWidth),
     height: readPositiveInt(match[2], fallbackHeight),
   }
+}
+
+function resolveVideoEncoder(ffmpegBinary) {
+  const requested = process.env.PINE_DEMO_VIDEO_ENCODER ?? args.encoder
+  if (requested) return requested
+  if (process.platform !== 'win32') return 'libx264'
+
+  const result = spawnSync(ffmpegBinary, ['-hide_banner', '-encoders'], { encoding: 'utf8' })
+  const output = `${result.stdout}\n${result.stderr}`
+  return output.includes('h264_nvenc') ? 'h264_nvenc' : 'libx264'
 }
 
 async function resolveFfmpegBinary() {
