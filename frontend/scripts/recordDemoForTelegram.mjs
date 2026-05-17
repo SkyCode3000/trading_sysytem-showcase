@@ -129,11 +129,14 @@ async function recordDesktopDemo({
   const readyFile = path.join(syncDir, 'ready')
   const startFile = path.join(syncDir, 'start')
   const doneFile = path.join(syncDir, 'done')
+  const captureArea = resolveDesktopCaptureArea(captureWidth, captureHeight)
   const playwright = spawnCommand('corepack', playwrightArgs, {
     env: {
       ...process.env,
       PINE_DEMO_WIDTH: String(captureWidth),
       PINE_DEMO_HEIGHT: String(captureHeight),
+      PINE_DEMO_WINDOW_X: '0',
+      PINE_DEMO_WINDOW_Y: '0',
       PINE_DEMO_FULLSCREEN: '1',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '0',
       PINE_DEMO_DESKTOP_CAPTURE: '1',
@@ -152,8 +155,9 @@ async function recordDesktopDemo({
   let recorder
   try {
     await waitForFile(readyFile, 45_000)
-    const desktopSize = resolveDesktopCaptureSize(captureWidth, captureHeight)
-    console.log(`Capturing desktop source at ${desktopSize.width}x${desktopSize.height}`)
+    console.log(
+      `Capturing desktop source at ${captureArea.width}x${captureArea.height} from ${captureArea.x},${captureArea.y}`,
+    )
     recorder = spawnCommand(
       ffmpegBinary,
       [
@@ -165,11 +169,11 @@ async function recordDesktopDemo({
         '-framerate',
         String(preset.fps),
         '-offset_x',
-        '0',
+        String(captureArea.x),
         '-offset_y',
-        '0',
+        String(captureArea.y),
         '-video_size',
-        `${desktopSize.width}x${desktopSize.height}`,
+        `${captureArea.width}x${captureArea.height}`,
         '-i',
         'desktop',
         ...encodeMp4Args({ encoder: videoEncoder, output, preset }),
@@ -210,8 +214,10 @@ async function recordPlaywrightVideo({
   await runCommand('corepack', playwrightArgs, {
     env: {
       ...process.env,
-      PINE_DEMO_WIDTH: String(captureWidth),
-      PINE_DEMO_HEIGHT: String(captureHeight),
+      PINE_DEMO_WIDTH: String(captureArea.width),
+      PINE_DEMO_HEIGHT: String(captureArea.height),
+      PINE_DEMO_WINDOW_X: String(captureArea.x),
+      PINE_DEMO_WINDOW_Y: String(captureArea.y),
       PINE_DEMO_FULLSCREEN: '1',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
       PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
@@ -290,40 +296,75 @@ function encodeMp4Args({ encoder, output, preset }) {
   ]
 }
 
-function resolveDesktopCaptureSize(fallbackWidth, fallbackHeight) {
+function resolveDesktopCaptureArea(fallbackWidth, fallbackHeight) {
+  const envX = readInt(process.env.PINE_DEMO_DESKTOP_X ?? args.desktopX, 0)
+  const envY = readInt(process.env.PINE_DEMO_DESKTOP_Y ?? args.desktopY, 0)
   const envWidth = readPositiveInt(process.env.PINE_DEMO_DESKTOP_WIDTH ?? args.desktopWidth, 0)
   const envHeight = readPositiveInt(process.env.PINE_DEMO_DESKTOP_HEIGHT ?? args.desktopHeight, 0)
   if (envWidth > 0 && envHeight > 0) {
-    return { width: envWidth, height: envHeight }
+    return { x: envX, y: envY, width: envWidth, height: envHeight }
   }
 
   if (process.platform !== 'win32') {
-    return { width: fallbackWidth, height: fallbackHeight }
+    return { x: 0, y: 0, width: fallbackWidth, height: fallbackHeight }
   }
 
+  return resolveWindowsDisplayArea() ?? { x: 0, y: 0, width: fallbackWidth, height: fallbackHeight }
+}
+
+function resolveWindowsDisplayArea() {
   const result = spawnSync(
     'powershell',
     [
       '-NoProfile',
       '-Command',
       [
-        '$monitors = Get-CimInstance Win32_DesktopMonitor |',
-        'Where-Object { $_.ScreenWidth -and $_.ScreenHeight } |',
-        'Sort-Object ScreenWidth, ScreenHeight -Descending |',
-        'Select-Object -First 1;',
-        'if ($monitors) { "$($monitors.ScreenWidth)x$($monitors.ScreenHeight)" }',
+        'Add-Type -AssemblyName System.Windows.Forms;',
+        '[System.Windows.Forms.Screen]::AllScreens |',
+        'ForEach-Object {',
+        '[PSCustomObject]@{',
+        'DeviceName=$_.DeviceName;',
+        'Primary=$_.Primary;',
+        'X=$_.Bounds.X;',
+        'Y=$_.Bounds.Y;',
+        'Width=$_.Bounds.Width;',
+        'Height=$_.Bounds.Height',
+        '}',
+        '} | ConvertTo-Json -Compress',
       ].join(' '),
     ],
     { encoding: 'utf8' },
   )
-  const match = result.stdout.trim().match(/^(\d+)x(\d+)$/)
-  if (!match) {
-    return { width: fallbackWidth, height: fallbackHeight }
+
+  try {
+    const displays = JSON.parse(result.stdout.trim())
+    const displayList = Array.isArray(displays) ? displays : [displays]
+    const requestedDisplay = String(
+      process.env.PINE_DEMO_DISPLAY ?? args.display ?? args.captureDisplay ?? 'primary',
+    ).toLowerCase()
+    const selected =
+      displayList.find((display, index) => matchesDisplay(display, index, requestedDisplay)) ??
+      displayList.find((display) => display.Primary) ??
+      displayList[0]
+    if (!selected) return null
+    const width = readPositiveInt(selected.Width, 0)
+    const height = readPositiveInt(selected.Height, 0)
+    if (width <= 0 || height <= 0) return null
+    return {
+      x: readInt(selected.X, 0),
+      y: readInt(selected.Y, 0),
+      width,
+      height,
+    }
+  } catch {
+    return null
   }
-  return {
-    width: readPositiveInt(match[1], fallbackWidth),
-    height: readPositiveInt(match[2], fallbackHeight),
-  }
+}
+
+function matchesDisplay(display, index, requestedDisplay) {
+  if (requestedDisplay === 'primary' || requestedDisplay === 'laptop') return Boolean(display.Primary)
+  if (requestedDisplay === String(index + 1) || requestedDisplay === String(index)) return true
+  return String(display.DeviceName ?? '').toLowerCase().endsWith(requestedDisplay)
 }
 
 function resolveVideoEncoder(ffmpegBinary) {
