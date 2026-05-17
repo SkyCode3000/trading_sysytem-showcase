@@ -16,13 +16,18 @@ const clampSettingsWidth = (value: number) => Math.max(300, Math.min(420, value)
 const clampBottomHeight = (value: number) => Math.max(240, Math.min(getMaxBottomHeight(), value))
 const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value))
 
+const getDefaultEditorWidth = () => {
+  if (typeof window === 'undefined') return 640
+  const widthForChartFirstLayout = Math.round(window.innerWidth * 0.34)
+  return clampEditorWidth(Math.max(600, Math.min(760, widthForChartFirstLayout)))
+}
+
 export default function useEditorWorkspaceLayout() {
   const [editorWidth, setEditorWidth] = useState(() => {
     if (typeof initialEditorWorkspaceSettings?.editorWidth === 'number') {
       return clampEditorWidth(initialEditorWorkspaceSettings.editorWidth)
     }
-    if (typeof window === 'undefined') return 640
-    return clampEditorWidth(Math.max(600, Math.min(980, Math.round(window.innerWidth * 0.48))))
+    return getDefaultEditorWidth()
   })
   const [settingsWidth, setSettingsWidth] = useState(() =>
     typeof initialEditorWorkspaceSettings?.settingsWidth === 'number'
