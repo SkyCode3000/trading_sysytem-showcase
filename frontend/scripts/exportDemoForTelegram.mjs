@@ -22,6 +22,8 @@ const PRESETS = {
   },
 }
 
+const COLOR_FILTER = 'eq=contrast=1.05:saturation=1.18:brightness=0.01,format=yuv420p'
+
 const args = parseArgs(process.argv.slice(2))
 const presetName = args.preset ?? 'telegram-1080'
 const preset = PRESETS[presetName]
@@ -53,7 +55,7 @@ await runFfmpeg([
   '-i',
   input,
   '-vf',
-  `scale='min(${preset.width},iw)':-2:flags=lanczos`,
+  `scale='min(${preset.width},iw)':-2:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
   '-c:v',
   'libx264',
   '-preset',
@@ -66,6 +68,14 @@ await runFfmpeg([
   preset.bufsize,
   '-pix_fmt',
   'yuv420p',
+  '-colorspace',
+  'bt709',
+  '-color_primaries',
+  'bt709',
+  '-color_trc',
+  'bt709',
+  '-color_range',
+  'tv',
   '-movflags',
   '+faststart',
   '-an',

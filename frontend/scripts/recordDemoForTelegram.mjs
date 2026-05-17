@@ -24,6 +24,8 @@ const PRESETS = {
   },
 }
 
+const COLOR_FILTER = 'eq=contrast=1.05:saturation=1.18:brightness=0.01,format=yuv420p'
+
 const args = parseArgs(process.argv.slice(2))
 const presetName = args.preset ?? 'telegram-crisp-1440'
 const preset = PRESETS[presetName]
@@ -89,7 +91,7 @@ await runCommand(ffmpegBinary, [
   '-i',
   input,
   '-vf',
-  `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos`,
+  `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
   '-c:v',
   'libx264',
   '-preset',
@@ -102,6 +104,14 @@ await runCommand(ffmpegBinary, [
   preset.bufsize,
   '-pix_fmt',
   'yuv420p',
+  '-colorspace',
+  'bt709',
+  '-color_primaries',
+  'bt709',
+  '-color_trc',
+  'bt709',
+  '-color_range',
+  'tv',
   '-r',
   String(preset.fps),
   '-movflags',
