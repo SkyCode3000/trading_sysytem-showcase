@@ -42,6 +42,8 @@ export const DEMO_RUN_PHASE_DELAYS_MS = {
 } as const
 export const GRID_OPTIMIZER_SHOWCASE_RUN_PREFIX = 'gpu-fast-run-'
 export const GRID_OPTIMIZER_SHOWCASE_STORAGE_KEY = 'pine_grid_optimizer_showcase'
+export const GRID_OPTIMIZER_SHOWCASE_GPU_ACTIVE_STORAGE_KEY =
+  'pine_grid_optimizer_showcase_gpu_active'
 export const GRID_OPTIMIZER_LOCAL_RUN_DETAIL_STORAGE_KEY = 'pine_grid_optimizer_local_run_detail'
 
 export const isGridOptimizerDemoModeEnabled = () => {

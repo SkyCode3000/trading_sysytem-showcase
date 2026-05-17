@@ -7,11 +7,11 @@ import type {
 import {
   DEMO_RUN_PHASE_DELAYS_MS,
   DEMO_SCAN_TOTAL_CONFIGS,
+  GRID_OPTIMIZER_SHOWCASE_GPU_ACTIVE_STORAGE_KEY,
   buildDemoRunDetail,
   saveGridOptimizerLocalRunDetail,
 } from './demoMode'
 import { normalizeRunSummaryForDisplay } from './runStatus'
-import { startShowcaseGpuLoad } from './showcaseGpuLoad'
 import type { OptimizerPreparedOverrides } from './types'
 
 type ShowcaseRunPatch = Partial<OptimizerRunSummary> & {
@@ -48,6 +48,15 @@ type RunShowcaseSequenceOptions = {
 }
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+const setShowcaseGpuActive = (active: boolean) => {
+  if (typeof window === 'undefined') return
+  if (active) {
+    window.localStorage.setItem(GRID_OPTIMIZER_SHOWCASE_GPU_ACTIVE_STORAGE_KEY, '1')
+  } else {
+    window.localStorage.removeItem(GRID_OPTIMIZER_SHOWCASE_GPU_ACTIVE_STORAGE_KEY)
+  }
+}
 
 const formatShowcaseCount = (value: number) =>
   new Intl.NumberFormat('en-US').format(Math.max(0, Math.floor(value)))
@@ -148,8 +157,6 @@ export const runGridOptimizerShowcaseSequence = async ({
     symbolScopeLabel,
     timeframeScopeLabel,
   } = buildShowcaseScope(request)
-  let stopGpuLoad: (() => void) | null = null
-
   try {
     await runShowcaseTicks(
       DEMO_RUN_PHASE_DELAYS_MS.prepare,
@@ -253,12 +260,7 @@ export const runGridOptimizerShowcaseSequence = async ({
       ],
       updateRun,
     )
-    stopGpuLoad = startShowcaseGpuLoad(
-      DEMO_RUN_PHASE_DELAYS_MS.warmup +
-        DEMO_RUN_PHASE_DELAYS_MS.gpuScan +
-        DEMO_RUN_PHASE_DELAYS_MS.rerank +
-        500,
-    )
+    setShowcaseGpuActive(true)
     await runShowcaseTicks(
       DEMO_RUN_PHASE_DELAYS_MS.warmup,
       [
@@ -451,6 +453,6 @@ export const runGridOptimizerShowcaseSequence = async ({
     setRunStatus('completed')
     setIsRunning(false)
   } finally {
-    stopGpuLoad?.()
+    setShowcaseGpuActive(false)
   }
 }
