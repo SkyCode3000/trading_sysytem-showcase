@@ -1,5 +1,6 @@
-const CANVAS_SIZE = 1536
-const DRAWS_PER_FRAME = 5
+const CANVAS_SIZE = 1024
+const DRAWS_PER_FRAME = 2
+const SHADER_ITERATIONS = 260
 
 const vertexShaderSource = `#version 300 es
 in vec2 a_position;
@@ -18,7 +19,7 @@ out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / vec2(${CANVAS_SIZE.toFixed(1)}, ${CANVAS_SIZE.toFixed(1)});
   vec3 value = vec3(uv, 0.35);
-  for (int i = 0; i < 420; i++) {
+  for (int i = 0; i < ${SHADER_ITERATIONS}; i++) {
     float phase = float(i) * 0.013 + u_time;
     value = abs(sin(value.yzx * 1.912 + vec3(phase, phase * 0.71, phase * 1.37)));
     value += vec3(dot(value, vec3(0.23, 0.41, 0.36))) * 0.006;
@@ -26,9 +27,6 @@ void main() {
   outColor = vec4(value, 1.0);
 }
 `
-
-const isAutomatedBrowser = () =>
-  typeof navigator !== 'undefined' && navigator.webdriver
 
 const createShader = (
   gl: WebGL2RenderingContext,
@@ -50,8 +48,7 @@ export const startShowcaseGpuLoad = (durationMs: number) => {
   if (
     durationMs <= 0 ||
     typeof window === 'undefined' ||
-    typeof document === 'undefined' ||
-    isAutomatedBrowser()
+    typeof document === 'undefined'
   ) {
     return () => {}
   }
