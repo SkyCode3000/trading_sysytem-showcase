@@ -36,8 +36,7 @@ if (!preset) {
 
 const captureWidth = readPositiveInt(process.env.PINE_DEMO_CAPTURE_WIDTH ?? args.captureWidth, preset.width)
 const captureHeight = readPositiveInt(process.env.PINE_DEMO_CAPTURE_HEIGHT ?? args.captureHeight, preset.height)
-const captureMode =
-  args.captureMode ?? process.env.PINE_DEMO_CAPTURE_MODE ?? (process.platform === 'win32' ? 'desktop' : 'playwright')
+const captureMode = args.captureMode ?? process.env.PINE_DEMO_CAPTURE_MODE ?? 'playwright'
 const DEFAULT_DEMO_USER_EMAIL = 'code.fmx@gmail.com'
 const useMockDemo = process.env.PINE_DEMO_USE_MOCKS === '1' || args.mockDemo === '1'
 const userEmail = process.env.PINE_DEMO_USER_EMAIL ?? args.userEmail ?? (useMockDemo ? undefined : DEFAULT_DEMO_USER_EMAIL)
@@ -66,7 +65,11 @@ const startedAt = Date.now()
 console.log(`Recording ${captureMode} demo video at ${captureWidth}x${captureHeight}`)
 console.log(`Using ${videoEncoder} encoder`)
 console.log(`Output: ${output}`)
-console.log('Watch the browser. Press Ctrl+C here to cancel the take.')
+console.log(
+  captureMode === 'desktop'
+    ? 'Watch the captured monitor. Press Ctrl+C here to cancel the take.'
+    : 'Recording the Playwright viewport. Other windows and monitor layout will not affect the MP4.',
+)
 
 const playwrightArgs = [
   'pnpm',
@@ -214,11 +217,11 @@ async function recordPlaywrightVideo({
   await runCommand('corepack', playwrightArgs, {
     env: {
       ...process.env,
-      PINE_DEMO_WIDTH: String(captureArea.width),
-      PINE_DEMO_HEIGHT: String(captureArea.height),
-      PINE_DEMO_WINDOW_X: String(captureArea.x),
-      PINE_DEMO_WINDOW_Y: String(captureArea.y),
-      PINE_DEMO_FULLSCREEN: '1',
+      PINE_DEMO_WIDTH: String(captureWidth),
+      PINE_DEMO_HEIGHT: String(captureHeight),
+      PINE_DEMO_WINDOW_X: '0',
+      PINE_DEMO_WINDOW_Y: '0',
+      PINE_DEMO_FULLSCREEN: '0',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
       PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),

@@ -17,6 +17,7 @@
     "export:demo:telegram:1440p": "node scripts/exportDemoForTelegram.mjs --preset telegram-1440",
     "record:demo:telegram": "node scripts/recordDemoForTelegram.mjs --preset telegram-crisp-1440",
     "record:demo:telegram:1080p": "node scripts/recordDemoForTelegram.mjs --preset telegram-crisp-1080",
+    "record:demo:telegram:desktop": "node scripts/recordDemoForTelegram.mjs --preset telegram-crisp-1440 --capture-mode desktop",
     "record:demo:telegram:headless": "playwright test e2e/demoRecording.spec.ts --project=chromium --reporter=line && node scripts/exportDemoForTelegram.mjs --preset telegram-1080"
   },
   "dependencies": {
