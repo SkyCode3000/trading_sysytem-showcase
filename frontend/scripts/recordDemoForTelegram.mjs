@@ -38,7 +38,15 @@ const captureWidth = readPositiveInt(process.env.PINE_DEMO_CAPTURE_WIDTH ?? args
 const captureHeight = readPositiveInt(process.env.PINE_DEMO_CAPTURE_HEIGHT ?? args.captureHeight, preset.height)
 const captureMode =
   args.captureMode ?? process.env.PINE_DEMO_CAPTURE_MODE ?? (process.platform === 'win32' ? 'desktop' : 'playwright')
-const userEmail = process.env.PINE_DEMO_USER_EMAIL ?? args.userEmail
+const DEFAULT_DEMO_USER_EMAIL = 'code.fmx@gmail.com'
+const useMockDemo = process.env.PINE_DEMO_USE_MOCKS === '1' || args.mockDemo === '1'
+const userEmail = process.env.PINE_DEMO_USER_EMAIL ?? args.userEmail ?? (useMockDemo ? undefined : DEFAULT_DEMO_USER_EMAIL)
+const userPassword = process.env.PINE_DEMO_USER_PASSWORD ?? args.userPassword
+if (!useMockDemo && (!userEmail || !userPassword)) {
+  throw new Error(
+    `Real demo auth is required. Set PINE_DEMO_USER_PASSWORD for ${userEmail ?? DEFAULT_DEMO_USER_EMAIL}, or pass --mock-demo 1 to use fallback scripts.`,
+  )
+}
 const outputDir = path.resolve(process.cwd(), args.outputDir ?? 'demo-recordings')
 await mkdir(outputDir, { recursive: true })
 
@@ -72,9 +80,9 @@ const playwrightArgs = [
 ]
 
 if (captureMode === 'desktop') {
-  await recordDesktopDemo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, userEmail })
+  await recordDesktopDemo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, useMockDemo, userEmail, userPassword })
 } else {
-  await recordPlaywrightVideo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, startedAt, userEmail })
+  await recordPlaywrightVideo({ captureHeight, captureWidth, ffmpegBinary, output, playwrightArgs, preset, startedAt, useMockDemo, userEmail, userPassword })
 }
 
 const outputStats = await stat(output)
@@ -87,12 +95,15 @@ function parseArgs(rawArgs) {
     const arg = rawArgs[index]
     if (!arg.startsWith('--')) continue
     const key = arg.slice(2)
+    const normalizedKey = key.replace(/-([a-z])/g, (_, char) => char.toUpperCase())
     const next = rawArgs[index + 1]
     if (!next || next.startsWith('--')) {
       parsed[key] = '1'
+      parsed[normalizedKey] = '1'
       continue
     }
     parsed[key] = next
+    parsed[normalizedKey] = next
     index += 1
   }
   return parsed
@@ -105,7 +116,9 @@ async function recordDesktopDemo({
   output,
   playwrightArgs,
   preset,
+  useMockDemo,
   userEmail,
+  userPassword,
 }) {
   if (process.platform !== 'win32') {
     throw new Error('Desktop capture mode currently uses gdigrab and is only supported on Windows.')
@@ -125,7 +138,9 @@ async function recordDesktopDemo({
       PINE_DEMO_DESKTOP_CAPTURE: '1',
       PINE_DEMO_READY_FILE: readyFile,
       PINE_DEMO_START_FILE: startFile,
+      PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
+      ...(userPassword ? { PINE_DEMO_USER_PASSWORD: userPassword } : {}),
       PWTEST_HTML_REPORT_OPEN: 'never',
     },
     shell: true,
@@ -182,7 +197,9 @@ async function recordPlaywrightVideo({
   playwrightArgs,
   preset,
   startedAt,
+  useMockDemo,
   userEmail,
+  userPassword,
 }) {
   await runCommand('corepack', playwrightArgs, {
     env: {
@@ -191,7 +208,9 @@ async function recordPlaywrightVideo({
       PINE_DEMO_HEIGHT: String(captureHeight),
       PINE_DEMO_FULLSCREEN: '1',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
+      PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
+      ...(userPassword ? { PINE_DEMO_USER_PASSWORD: userPassword } : {}),
       PWTEST_HTML_REPORT_OPEN: 'never',
     },
     shell: process.platform === 'win32',
