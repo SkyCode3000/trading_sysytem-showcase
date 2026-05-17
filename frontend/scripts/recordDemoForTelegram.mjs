@@ -9,22 +9,24 @@ const PRESETS = {
   'telegram-crisp-1080': {
     width: 1920,
     height: 1080,
-    fps: 60,
-    crf: 16,
-    maxrate: '18M',
-    bufsize: '36M',
+    fps: 30,
+    crf: 19,
+    maxrate: '8M',
+    bufsize: '16M',
+    x264Preset: 'slow',
   },
   'telegram-crisp-1440': {
     width: 2560,
     height: 1440,
-    fps: 60,
-    crf: 16,
-    maxrate: '32M',
-    bufsize: '64M',
+    fps: 30,
+    crf: 19,
+    maxrate: '12M',
+    bufsize: '24M',
+    x264Preset: 'slow',
   },
 }
 
-const COLOR_FILTER = 'eq=contrast=1.05:saturation=1.18:brightness=0.01,format=yuv420p'
+const COLOR_FILTER = 'eq=contrast=1.04:saturation=1.12:brightness=0.005,unsharp=3:3:0.25:3:3:0.0,format=yuv420p'
 
 const args = parseArgs(process.argv.slice(2))
 const presetName = args.preset ?? 'telegram-crisp-1440'
@@ -59,7 +61,7 @@ const output = path.resolve(
 )
 
 const ffmpegBinary = await resolveFfmpegBinary()
-const videoEncoder = resolveVideoEncoder(ffmpegBinary)
+const videoEncoder = resolveVideoEncoder(ffmpegBinary, captureMode)
 const startedAt = Date.now()
 
 console.log(`Recording ${captureMode} demo video at ${captureWidth}x${captureHeight}`)
@@ -241,6 +243,7 @@ async function recordPlaywrightVideo({
 }
 
 function encodeMp4Args({ encoder, output, preset }) {
+  const outputFps = readPositiveInt(process.env.PINE_DEMO_OUTPUT_FPS ?? args.outputFps, preset.fps)
   const codecArgs =
     encoder === 'h264_nvenc'
       ? [
@@ -267,7 +270,7 @@ function encodeMp4Args({ encoder, output, preset }) {
           '-c:v',
           'libx264',
           '-preset',
-          'veryfast',
+          preset.x264Preset ?? 'slow',
           '-crf',
           String(preset.crf),
           '-maxrate',
@@ -278,7 +281,7 @@ function encodeMp4Args({ encoder, output, preset }) {
 
   return [
     '-vf',
-    `fps=${preset.fps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
+    `fps=${outputFps},scale=${preset.width}:${preset.height}:flags=lanczos:out_color_matrix=bt709,${COLOR_FILTER}`,
     ...codecArgs,
     '-pix_fmt',
     'yuv420p',
@@ -291,7 +294,7 @@ function encodeMp4Args({ encoder, output, preset }) {
     '-color_range',
     'tv',
     '-r',
-    String(preset.fps),
+    String(outputFps),
     '-movflags',
     '+faststart',
     '-an',
@@ -370,9 +373,10 @@ function matchesDisplay(display, index, requestedDisplay) {
   return String(display.DeviceName ?? '').toLowerCase().endsWith(requestedDisplay)
 }
 
-function resolveVideoEncoder(ffmpegBinary) {
+function resolveVideoEncoder(ffmpegBinary, mode) {
   const requested = process.env.PINE_DEMO_VIDEO_ENCODER ?? args.encoder
   if (requested) return requested
+  if (mode === 'playwright') return 'libx264'
   if (process.platform !== 'win32') return 'libx264'
 
   const result = spawnSync(ffmpegBinary, ['-hide_banner', '-encoders'], { encoding: 'utf8' })
