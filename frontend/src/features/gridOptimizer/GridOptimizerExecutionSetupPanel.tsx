@@ -75,6 +75,7 @@ export default function GridOptimizerExecutionSetupPanel({
               value={execMode}
               onChange={(event) => setExecMode(event.target.value as OptimizerExecutionMode)}
               className="h-10"
+              aria-label="Execution mode"
             >
               {execModes.map((mode) => (
                 <option key={mode.value} value={mode.value} disabled={mode.disabled}>
@@ -97,7 +98,12 @@ export default function GridOptimizerExecutionSetupPanel({
 
           <div className="space-y-2">
             <label className={builderFieldLabelClass}>Sort by</label>
-            <Select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="h-10">
+            <Select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+              className="h-10"
+              aria-label="Sort by"
+            >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
