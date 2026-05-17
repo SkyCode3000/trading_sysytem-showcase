@@ -49,7 +49,7 @@ export default function StrategyReportPanel() {
   const [customRangeDraft, setCustomRangeDraft] = useState({ from: '', to: '' })
   const [chartLayers, setChartLayers] = useState<OverviewLayers>({
     equity: true,
-    buyHold: false,
+    buyHold: true,
     pnlBars: true,
     drawdown: true,
   })
