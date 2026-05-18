@@ -169,6 +169,11 @@ export function useTradingViewLibraryController({
         setLoadingMore(true)
       } else {
         setSearching(true)
+        setSearchResults([])
+        setLoadedPages(0)
+        setTotalAvailableResults(null)
+        setTotalAvailablePages(null)
+        setCanLoadMore(false)
       }
     }
     setWorkspaceError(null)
@@ -354,14 +359,9 @@ export function useTradingViewLibraryController({
   const handleSearchSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
       event?.preventDefault()
-      const cached = readSearchFromCache()
-      if (cached) {
-        hydrateSearchFromCacheWithDelay(cached)
-        return
-      }
       void runSearch()
     },
-    [hydrateSearchFromCacheWithDelay, readSearchFromCache, runSearch],
+    [runSearch],
   )
 
   const handleLoadMore = useCallback(() => {
