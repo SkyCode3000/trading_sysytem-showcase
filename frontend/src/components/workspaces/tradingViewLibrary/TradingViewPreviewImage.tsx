@@ -14,7 +14,9 @@ export function TradingViewPreviewImage({
   onOpen,
 }: TradingViewPreviewImageProps) {
   const [failed, setFailed] = useState(false)
-  const previewUrl = api.tradingviewPreviewUrl(src)
+  const previewUrl = src?.startsWith('data:') || src?.startsWith('blob:')
+    ? src
+    : api.tradingviewPreviewUrl(src)
 
   useEffect(() => {
     setFailed(false)
@@ -22,8 +24,12 @@ export function TradingViewPreviewImage({
 
   if (!previewUrl || failed) {
     return (
-      <div className="flex h-full min-h-[132px] items-center justify-center bg-[hsl(var(--surface-soft)/0.2)] px-4 text-center text-xs text-muted-foreground">
-        Preview image unavailable
+      <div className="relative h-full min-h-[132px] overflow-hidden bg-[radial-gradient(circle_at_20%_20%,hsl(var(--primary)/0.18),transparent_26%),linear-gradient(135deg,hsl(var(--surface-strong)/0.98),hsl(var(--surface-soft)/0.48))]">
+        <div className="absolute inset-0 bg-[linear-gradient(hsl(var(--border)/0.34)_1px,transparent_1px),linear-gradient(90deg,hsl(var(--border)/0.28)_1px,transparent_1px)] bg-[size:42px_32px]" />
+        <div className="absolute inset-x-8 bottom-8 h-24 rounded-[60%_40%_42%_58%] border-t-2 border-[hsl(var(--tv-green)/0.72)]" />
+        <div className="absolute inset-x-10 bottom-12 h-16 rounded-[44%_56%_48%_52%] border-t-2 border-[hsl(var(--primary)/0.82)]" />
+        <div className="absolute left-[12%] top-[28%] h-20 w-8 rounded-sm bg-[hsl(var(--tv-red)/0.72)] shadow-[72px_38px_0_hsl(var(--tv-green)/0.82),144px_12px_0_hsl(var(--tv-green)/0.78),216px_46px_0_hsl(var(--tv-red)/0.72),288px_8px_0_hsl(var(--tv-green)/0.82)]" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(180deg,transparent,hsl(var(--shadow)/0.38))]" />
       </div>
     )
   }
