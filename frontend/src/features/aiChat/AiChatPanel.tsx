@@ -131,6 +131,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
 
   const {
     messagesContainerRef,
+    messagesContentRef,
     messagesEndRef,
     scrollToBottom,
   } = useChatAutoScroll(messages)
@@ -392,6 +393,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             currentPlan={currentPlan}
             hasToken={hasToken}
             containerRef={messagesContainerRef}
+            contentRef={messagesContentRef}
             endRef={messagesEndRef}
             onPromptSelect={submitMessage}
             demoCockpitEnabled={demoCockpitEnabled}

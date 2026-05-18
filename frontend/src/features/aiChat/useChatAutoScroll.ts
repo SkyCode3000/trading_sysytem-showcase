@@ -3,12 +3,15 @@ import type { LocalMessage } from './types'
 
 const BOTTOM_LOCK_THRESHOLD_PX = 160
 const SETTLE_FRAME_COUNT = 3
+const PROGRAMMATIC_SCROLL_GUARD_MS = 900
 
 export function useChatAutoScroll(messages: LocalMessage[]) {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const messagesContentRef = useRef<HTMLDivElement>(null)
   const autoScrollRef = useRef(true)
   const frameRef = useRef<number | null>(null)
+  const programmaticScrollUntilRef = useRef(0)
 
   const cancelScheduledScroll = useCallback(() => {
     if (frameRef.current === null) return
@@ -16,11 +19,19 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
     frameRef.current = null
   }, [])
 
+  const releaseProgrammaticScroll = useCallback(() => {
+    programmaticScrollUntilRef.current = 0
+    cancelScheduledScroll()
+  }, [cancelScheduledScroll])
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const container = messagesContainerRef.current
     if (!container) return
 
     const top = Math.max(0, container.scrollHeight - container.clientHeight)
+    programmaticScrollUntilRef.current = performance.now() + (
+      behavior === 'smooth' ? PROGRAMMATIC_SCROLL_GUARD_MS : 120
+    )
     if (behavior === 'smooth') {
       container.scrollTo({ top, behavior })
     } else {
@@ -60,11 +71,26 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
     const container = messagesContainerRef.current
     if (!container) return
     const updatePinned = () => {
+      if (performance.now() < programmaticScrollUntilRef.current) {
+        autoScrollRef.current = true
+        return
+      }
       autoScrollRef.current = isNearBottom()
+    }
+    const releaseForUserIntent = () => {
+      programmaticScrollUntilRef.current = 0
     }
     updatePinned()
     container.addEventListener('scroll', updatePinned, { passive: true })
-    return () => container.removeEventListener('scroll', updatePinned)
+    container.addEventListener('wheel', releaseForUserIntent, { passive: true })
+    container.addEventListener('touchstart', releaseForUserIntent, { passive: true })
+    container.addEventListener('pointerdown', releaseForUserIntent, { passive: true })
+    return () => {
+      container.removeEventListener('scroll', updatePinned)
+      container.removeEventListener('wheel', releaseForUserIntent)
+      container.removeEventListener('touchstart', releaseForUserIntent)
+      container.removeEventListener('pointerdown', releaseForUserIntent)
+    }
   }, [isNearBottom])
 
   useLayoutEffect(() => {
@@ -72,7 +98,19 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
   }, [messages, schedulePinnedScroll])
 
   useEffect(() => {
-    const container = messagesContainerRef.current
+    const content = messagesContentRef.current
+    if (!content) return
+
+    const resizeObserver = new ResizeObserver(() => {
+      schedulePinnedScroll('instant')
+    })
+    resizeObserver.observe(content)
+
+    return () => resizeObserver.disconnect()
+  }, [schedulePinnedScroll])
+
+  useEffect(() => {
+    const container = messagesContentRef.current
     if (!container) return
 
     const observer = new MutationObserver(() => {
@@ -88,10 +126,11 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
     return () => observer.disconnect()
   }, [schedulePinnedScroll])
 
-  useEffect(() => cancelScheduledScroll, [cancelScheduledScroll])
+  useEffect(() => releaseProgrammaticScroll, [releaseProgrammaticScroll])
 
   return {
     messagesContainerRef,
+    messagesContentRef,
     messagesEndRef,
     scrollToBottom,
   }

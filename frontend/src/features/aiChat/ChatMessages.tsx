@@ -16,6 +16,7 @@ interface ChatMessagesProps {
   currentPlan: Plan | null
   hasToken: boolean
   containerRef: RefObject<HTMLDivElement>
+  contentRef: RefObject<HTMLDivElement>
   endRef: RefObject<HTMLDivElement>
   onPromptSelect: (prompt: string) => void
   demoCockpitEnabled?: boolean
@@ -38,6 +39,7 @@ export function ChatMessages({
   currentPlan,
   hasToken,
   containerRef,
+  contentRef,
   endRef,
   onPromptSelect,
   demoCockpitEnabled = false,
@@ -137,17 +139,23 @@ export function ChatMessages({
   renderPendingArtifacts('pending-tool-artifacts', false)
 
   return (
-    <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-      {currentPlan && messages.length > 0 && (
-        <div className="mb-3">
-          <PlanView plan={currentPlan} />
-        </div>
-      )}
-      {messages.length === 0 && hasToken && (
-        <EmptyChatState onPromptSelect={onPromptSelect} />
-      )}
-      {renderedMessages}
-      <div ref={endRef} />
+    <div
+      ref={containerRef}
+      data-testid="ai-chat-scroll-container"
+      className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [overflow-anchor:none]"
+    >
+      <div ref={contentRef} data-testid="ai-chat-scroll-content" className="min-h-full">
+        {currentPlan && messages.length > 0 && (
+          <div className="mb-3">
+            <PlanView plan={currentPlan} />
+          </div>
+        )}
+        {messages.length === 0 && hasToken && (
+          <EmptyChatState onPromptSelect={onPromptSelect} />
+        )}
+        {renderedMessages}
+        <div ref={endRef} className="h-px [overflow-anchor:auto]" />
+      </div>
     </div>
   )
 }
