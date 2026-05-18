@@ -23,8 +23,9 @@ export function ConversationHeader({
   onCreateConversation,
   onDeleteConversation,
 }: ConversationHeaderProps) {
+  const safeConversations = Array.isArray(conversations) ? conversations : []
   const activeTitle =
-    conversations.find((conversation) => conversation.id === activeConversationId)?.title ??
+    safeConversations.find((conversation) => conversation.id === activeConversationId)?.title ??
     'New conversation'
 
   return (
@@ -60,10 +61,10 @@ export function ConversationHeader({
               </button>
             </div>
             <div className="max-h-56 overflow-y-auto">
-              {conversations.length === 0 && (
+              {safeConversations.length === 0 && (
                 <p className="px-3 py-3 text-xs text-muted-foreground">No conversations yet</p>
               )}
-              {conversations.map((conversation) => (
+              {safeConversations.map((conversation) => (
                 <div
                   key={conversation.id}
                   className={`group flex cursor-pointer items-center gap-2 px-3 py-2 text-xs transition ${

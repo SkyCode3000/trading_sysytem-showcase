@@ -41,7 +41,7 @@ export const aiApi = {
 
   async listConversations(): Promise<AiConversation[]> {
     const res = await client.get<{ conversations: AiConversation[] }>('/v1/ai/conversations')
-    return res.data.conversations
+    return Array.isArray(res.data.conversations) ? res.data.conversations : []
   },
 
   async createConversation(title?: string): Promise<AiConversation> {
@@ -64,7 +64,7 @@ export const aiApi = {
     const res = await client.get<{ messages: AiMessage[] }>(
       `/v1/ai/conversations/${conversationId}/messages`
     )
-    return res.data.messages
+    return Array.isArray(res.data.messages) ? res.data.messages : []
   },
 
   async addMessage(
