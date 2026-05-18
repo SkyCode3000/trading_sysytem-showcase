@@ -359,9 +359,14 @@ export function useTradingViewLibraryController({
   const handleSearchSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
       event?.preventDefault()
+      const cached = readSearchFromCache()
+      if (cached) {
+        hydrateSearchFromCacheWithDelay(cached)
+        return
+      }
       void runSearch()
     },
-    [runSearch],
+    [hydrateSearchFromCacheWithDelay, readSearchFromCache, runSearch],
   )
 
   const handleLoadMore = useCallback(() => {
