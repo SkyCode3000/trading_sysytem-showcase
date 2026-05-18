@@ -37,6 +37,7 @@ export function ConversationHeader({
       <div ref={dropdownRef} className="relative min-w-0 flex-1">
         <button
           type="button"
+          data-testid="ai-conversation-menu-button"
           onClick={onToggle}
           className="flex w-full items-center gap-1 rounded-xl px-2 py-1 text-xs font-medium text-foreground hover:bg-[hsl(var(--surface-soft)/0.6)] truncate"
         >
@@ -53,6 +54,7 @@ export function ConversationHeader({
               <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Conversations</span>
               <button
                 type="button"
+                data-testid="ai-new-conversation-button"
                 onClick={onCreateConversation}
                 className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.6)] hover:text-foreground"
               >
