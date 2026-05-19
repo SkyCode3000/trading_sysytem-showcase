@@ -137,13 +137,9 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     const cached = peekCachedSymbols()
     if (cached && cached.length > 0) {
       setSymbolOptions(cached)
-      if (!cached.includes(symbol)) {
+      if (!cached.includes(useAppStore.getState().symbol)) {
         setSymbol(cached[0])
       }
-    }
-
-    if (!showSymbolModal) {
-      return
     }
 
     let cancelled = false
@@ -160,7 +156,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
     return () => {
       cancelled = true
     }
-  }, [setSymbol, showSymbolModal, symbol])
+  }, [setSymbol])
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-lg bg-[hsl(var(--chart-bg))]">

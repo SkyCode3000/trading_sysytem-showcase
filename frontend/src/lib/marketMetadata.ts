@@ -106,3 +106,7 @@ export const loadSymbolMarketStats = async (options?: CacheOptions) =>
       forceRefresh: options?.forceRefresh,
     }
   )
+
+export const preloadSymbolSearchData = async (): Promise<void> => {
+  await Promise.allSettled([loadSymbols(), loadSymbolMarketStats()])
+}

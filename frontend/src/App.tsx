@@ -22,6 +22,7 @@ import {
   toScriptListItems,
   upsertCachedScript,
 } from './lib/scriptCatalog'
+import { preloadSymbolSearchData } from './lib/marketMetadata'
 import WorkspaceFallback from './app/WorkspaceFallback'
 import AuxPanelHost from './app/AuxPanelHost'
 import WorkspaceRouter from './app/WorkspaceRouter'
@@ -130,6 +131,11 @@ function App() {
       initializeTheme()
     }
   }, [user, initializeTheme])
+
+  useEffect(() => {
+    if (!user) return
+    void preloadSymbolSearchData()
+  }, [user])
 
   useEffect(() => {
     if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
