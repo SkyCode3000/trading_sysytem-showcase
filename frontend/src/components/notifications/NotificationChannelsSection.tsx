@@ -83,7 +83,7 @@ export default function NotificationChannelsSection({
             </div>
           </div>
           <div className="inline-flex items-center rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {telegramSourceLabel(settings?.channels.telegram_source)}
+            {telegramSourceLabel(settings?.channels?.telegram_source)}
           </div>
         </div>
 
@@ -102,14 +102,14 @@ export default function NotificationChannelsSection({
                 }))
               }
               placeholder="e.g. 123456789"
-              disabled={!settings?.channels.telegram_available}
+              disabled={!settings?.channels?.telegram_available}
             />
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
               Enter the user or channel chat ID that should receive notifications.
             </div>
           </div>
 
-          {!settings?.channels.telegram_available ? (
+          {!settings?.channels?.telegram_available ? (
             <div className="rounded-[14px] border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
               Open Telegram settings to configure a bot token, or ask for a workspace default bot on the backend.
             </div>

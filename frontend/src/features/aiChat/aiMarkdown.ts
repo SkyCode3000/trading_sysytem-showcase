@@ -39,7 +39,7 @@ export function stripAttachmentMarkdownReferences(text: string): string {
 }
 
 const latestUserRequestWrapperPattern =
-  /^\s*## Latest user request\s*\n+([\s\S]*?)\n+Answer this exact request\. Use prior messages only if this request explicitly points back to them\.\s*$/i
+  /^\s*## Latest user request\s*\r?\n+([\s\S]*?)\r?\n+\s*Answer this exact request\.\s*Use prior messages only if this request explicitly points back to them\.\s*$/i
 
 export function stripInternalAiMessageWrappers(text: string): string {
   const withoutAttachments = stripAttachmentMarkdownReferences(text)

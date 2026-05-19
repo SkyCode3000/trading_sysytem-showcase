@@ -261,7 +261,9 @@ export default function StrategyReportPanel() {
     Boolean(result) &&
     !isLoading &&
     report.hasData &&
-    report.summary.totalTrades === 0
+    report.summary.totalTrades === 0 &&
+    (report.summary.openTradesCount ?? 0) === 0 &&
+    Math.abs(report.summary.openPnl ?? 0) < 1e-9
 
   return (
     <div className="flex h-full flex-col bg-transparent">

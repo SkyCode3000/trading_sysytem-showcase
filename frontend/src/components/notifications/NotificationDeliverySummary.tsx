@@ -41,7 +41,7 @@ export default function NotificationDeliverySummary({
         <SummaryCard
           title="Telegram"
           value={draft.channels.telegram_enabled ? 'Enabled' : 'Disabled'}
-          detail={telegramSourceLabel(settings?.channels.telegram_source)}
+          detail={telegramSourceLabel(settings?.channels?.telegram_source)}
         />
         <SummaryCard
           title="Groups"

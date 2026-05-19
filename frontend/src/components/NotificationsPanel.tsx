@@ -50,23 +50,25 @@ export default function NotificationsPanel({
   )
   const [draft, setDraft] = useState<SettingsDraft>(() => defaultDraft(settings))
   const [feedback, setFeedback] = useState<string | null>(null)
+  const notificationItems = notifications ?? []
+  const safeUnreadCount = unreadCount ?? 0
 
   useEffect(() => {
     setDraft(defaultDraft(settings))
   }, [settings])
 
-  const hasUnread = unreadCount > 0
+  const hasUnread = safeUnreadCount > 0
   const telegramReady = Boolean(
-    settings?.channels.telegram_available &&
+    settings?.channels?.telegram_available &&
       draft.channels.telegram_enabled &&
       draft.channels.telegram_chat_id.trim().length > 0,
   )
   const enabledEventCount = useMemo(() => Object.values(draft.events).filter(Boolean).length, [draft.events])
   const enabledGroupCount = useMemo(() => Object.values(draft.groups).filter(Boolean).length, [draft.groups])
   const statsLabel = useMemo(() => {
-    if (!notifications.length) return 'No notifications yet'
-    return `${notifications.length} total`
-  }, [notifications.length])
+    if (!notificationItems.length) return 'No notifications yet'
+    return `${notificationItems.length} total`
+  }, [notificationItems.length])
 
   const handleSave = async () => {
     setFeedback(null)
@@ -104,7 +106,7 @@ export default function NotificationsPanel({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold text-foreground">Notifications</div>
-          <div className="text-[11px] text-muted-foreground">{hasUnread ? `${unreadCount} unread` : statsLabel}</div>
+          <div className="text-[11px] text-muted-foreground">{hasUnread ? `${safeUnreadCount} unread` : statsLabel}</div>
         </div>
         <button
           type="button"
@@ -164,7 +166,7 @@ export default function NotificationsPanel({
 
         {activeTab === 'inbox' ? (
           <NotificationsInbox
-            notifications={notifications}
+            notifications={notificationItems}
             isLoading={isLoading}
             hasUnread={hasUnread}
             onMarkAllRead={() => void markAllRead()}
