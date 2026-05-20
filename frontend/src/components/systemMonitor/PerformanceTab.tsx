@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { SystemMonitorInfo, SystemMonitorSample } from '../../lib/systemMonitor'
 import MonitorSparkline from './MonitorSparkline'
-import { formatBytes, formatPercent, formatWatts } from './monitorFormatting'
+import { formatBytes, formatPercent, formatTemperature, formatWatts } from './monitorFormatting'
 
 type PerformanceTabProps = {
   info: SystemMonitorInfo | null
@@ -10,7 +10,6 @@ type PerformanceTabProps = {
 }
 
 const EM_DASH = '\u2014'
-const DEGREE = '\u00B0'
 
 function Section({
   title,
@@ -107,9 +106,6 @@ function CoreUsageCard({
 
 const formatMaybePercent = (value: number | null | undefined) =>
   typeof value === 'number' && Number.isFinite(value) ? formatPercent(value) : EM_DASH
-
-const formatTemperature = (value: number | null | undefined) =>
-  typeof value === 'number' && Number.isFinite(value) ? `${value}${DEGREE}C` : EM_DASH
 
 export default function PerformanceTab({ info, latest, history }: PerformanceTabProps) {
   const cpuSeries = history.map((sample) => sample.cpu_usage_percent)

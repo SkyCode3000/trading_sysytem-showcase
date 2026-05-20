@@ -6,8 +6,8 @@ import {
   type WorkspaceTab,
 } from '../lib/userSettings'
 
-const MIN_AUX_PANEL_WIDTH = 300
-const MAX_AUX_PANEL_WIDTH = 700
+const MIN_AUX_PANEL_WIDTH = 520
+const MAX_AUX_PANEL_WIDTH = 820
 
 const clampAuxPanelWidth = (value: number | undefined, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value)
@@ -25,13 +25,13 @@ export const useAuxPanelLayout = ({
 }: UseAuxPanelLayoutArgs) => {
   const [auxPanel, setAuxPanel] = useState<AuxPanel>(() => initialAppUi?.auxPanel ?? null)
   const [aiPanelWidth, setAiPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.aiPanelWidth, 420)
+    clampAuxPanelWidth(initialAppUi?.aiPanelWidth, 640)
   )
   const [monitorPanelWidth, setMonitorPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.monitorPanelWidth, 420)
+    clampAuxPanelWidth(initialAppUi?.monitorPanelWidth, 660)
   )
   const [notificationsPanelWidth, setNotificationsPanelWidth] = useState(() =>
-    clampAuxPanelWidth(initialAppUi?.notificationsPanelWidth, 440)
+    clampAuxPanelWidth(initialAppUi?.notificationsPanelWidth, 580)
   )
   const isDragging = useRef(false)
   const rafId = useRef<number | null>(null)

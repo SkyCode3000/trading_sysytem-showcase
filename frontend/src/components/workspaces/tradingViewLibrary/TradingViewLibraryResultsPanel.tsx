@@ -48,7 +48,7 @@ export default function TradingViewLibraryResultsPanel({
     <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.18),transparent_28rem)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
         <div>
-          <div className="text-base font-semibold text-foreground">TradingView Store</div>
+          <div className="text-base font-semibold text-foreground">Results</div>
           {typeof totalAvailablePages === 'number' && totalAvailablePages > 0 ? (
             <div className="mt-1 text-xs text-muted-foreground">
               {totalAvailablePages} page{totalAvailablePages === 1 ? '' : 's'}

@@ -13,9 +13,9 @@ import {
 
 export function MetricStack({ cell }: { cell: MetricCell }) {
   return (
-    <div className="flex flex-col gap-1">
-      <div className={cn('font-medium', toneClassName[cell.tone ?? 'default'])}>{cell.primary}</div>
-      {cell.secondary ? <div className="text-[11px] text-muted-foreground">{cell.secondary}</div> : null}
+    <div className="flex flex-col gap-0.5">
+      <div className={cn('font-medium leading-tight', toneClassName[cell.tone ?? 'default'])}>{cell.primary}</div>
+      {cell.secondary ? <div className="text-[10px] leading-tight text-muted-foreground">{cell.secondary}</div> : null}
     </div>
   )
 }
@@ -28,8 +28,8 @@ export function PanelCard({
   title: string
 }) {
   return (
-    <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] p-4">
-      <div className="mb-4 text-[0.95rem] font-semibold text-foreground">{title}</div>
+    <div className="rounded-xl border border-border/65 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.22),hsl(var(--background)/0.08))] p-3 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]">
+      <div className="mb-2.5 text-[0.86rem] font-semibold text-foreground">{title}</div>
       {children}
     </div>
   )
@@ -77,8 +77,8 @@ export function SectionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
-      <div className="border-b border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-4 py-2.5 text-[0.95rem] font-semibold text-foreground">
+    <div className="overflow-hidden rounded-xl border border-border/65 bg-[hsl(var(--surface-soft)/0.10)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.025)]">
+      <div className="border-b border-border/55 bg-[linear-gradient(90deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface-soft)/0.18))] px-3 py-2 text-[0.86rem] font-semibold text-foreground">
         {title}
       </div>
       <table className="w-full table-fixed border-collapse">
@@ -89,10 +89,10 @@ export function SectionTable({
           ))}
         </colgroup>
         <thead>
-          <tr className="border-b border-border/60 text-left text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-            <th className="px-4 py-2.5 font-medium">Metric</th>
+          <tr className="border-b border-border/55 text-left text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+            <th className="px-3 py-2 font-medium">Metric</th>
             {columns.map((column) => (
-              <th key={column} className="px-4 py-2.5 font-medium">
+              <th key={column} className="px-3 py-2 font-medium">
                 {labels[column]}
               </th>
             ))}
@@ -100,10 +100,10 @@ export function SectionTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.label} className="border-b border-border/50 last:border-b-0">
-              <td className="px-4 py-3.5 text-foreground">{row.label}</td>
+            <tr key={row.label} className="border-b border-border/45 last:border-b-0 hover:bg-[hsl(var(--surface-soft)/0.16)]">
+              <td className="px-3 py-2.5 text-foreground">{row.label}</td>
               {columns.map((column) => (
-                <td key={column} className="px-4 py-3.5 align-top">
+                <td key={column} className="px-3 py-2.5 align-top">
                   <MetricStack cell={row.cells[column] ?? emptyCell()} />
                 </td>
               ))}

@@ -26,6 +26,7 @@ export function OverviewChart({
   pnlDeltaPercent: number[]
 }) {
   const clipPathId = useId()
+  const chartId = useId().replace(/:/g, '')
   const { containerRef, width } = useResponsiveSvgWidth(1000)
   const {
     height,
@@ -71,30 +72,51 @@ export function OverviewChart({
   const lastEquity = alignedEquity.at(-1)
   const lastBuyHold = alignedBuyHold.at(-1)
   const lastDrawdown = alignedDrawdown.at(-1)
+  const chartBgId = `${chartId}-chart-bg`
+  const riskShelfId = `${chartId}-risk-shelf`
+  const drawdownFillId = `${chartId}-dd-fill`
+  const equityFillId = `${chartId}-equity-fill`
+  const buyHoldStrokeId = `${chartId}-buyhold-stroke`
+  const pnlProfitId = `${chartId}-pnl-profit`
+  const pnlLossId = `${chartId}-pnl-loss`
+  const glowId = `${chartId}-soft-glow`
   return (
     <div ref={containerRef} className="w-full">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-[342px] w-full rounded-lg bg-[hsl(var(--background)/0.82)]">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-[326px] w-full rounded-lg bg-[hsl(var(--background)/0.82)]">
         <defs>
-          <linearGradient id="strategy-report-chart-bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--tv-blue) / 0.1)" />
-            <stop offset="46%" stopColor="hsl(var(--surface-soft) / 0.18)" />
-            <stop offset="100%" stopColor="hsl(var(--background) / 0.05)" />
+          <radialGradient id={chartBgId} cx="32%" cy="0%" r="95%">
+            <stop offset="0%" stopColor="hsl(var(--tv-blue) / 0.055)" />
+            <stop offset="48%" stopColor="hsl(var(--surface-soft) / 0.10)" />
+            <stop offset="100%" stopColor="hsl(var(--background) / 0.08)" />
+          </radialGradient>
+          <linearGradient id={riskShelfId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--tv-red) / 0.025)" />
+            <stop offset="62%" stopColor="hsl(var(--surface-soft) / 0.08)" />
+            <stop offset="100%" stopColor="hsl(var(--tv-red) / 0.10)" />
           </linearGradient>
-          <linearGradient id="strategy-report-risk-shelf" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--background) / 0)" />
-            <stop offset="100%" stopColor="hsl(var(--tv-red) / 0.11)" />
+          <linearGradient id={drawdownFillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--tv-red) / 0.02)" />
+            <stop offset="100%" stopColor="hsl(var(--tv-red) / 0.18)" />
           </linearGradient>
-          <linearGradient id="strategy-report-dd-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--tv-red) / 0.03)" />
-            <stop offset="100%" stopColor="hsl(var(--tv-red) / 0.22)" />
-          </linearGradient>
-          <linearGradient id="strategy-report-equity-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--tv-green) / 0.24)" />
-            <stop offset="56%" stopColor="hsl(var(--tv-blue) / 0.06)" />
+          <linearGradient id={equityFillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--tv-green) / 0.10)" />
+            <stop offset="48%" stopColor="hsl(var(--tv-blue) / 0.035)" />
             <stop offset="100%" stopColor="hsl(var(--tv-green) / 0)" />
           </linearGradient>
-          <filter id="strategy-report-soft-glow" x="-6%" y="-20%" width="112%" height="140%">
-            <feGaussianBlur stdDeviation="2.4" result="blur" />
+          <linearGradient id={buyHoldStrokeId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="hsl(var(--tv-amber) / 0.70)" />
+            <stop offset="100%" stopColor="hsl(var(--tv-amber))" />
+          </linearGradient>
+          <linearGradient id={pnlProfitId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--tv-green) / 0.55)" />
+            <stop offset="100%" stopColor="hsl(var(--tv-green) / 0.18)" />
+          </linearGradient>
+          <linearGradient id={pnlLossId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--tv-red) / 0.18)" />
+            <stop offset="100%" stopColor="hsl(var(--tv-red) / 0.58)" />
+          </linearGradient>
+          <filter id={glowId} x="-8%" y="-22%" width="116%" height="144%">
+            <feGaussianBlur stdDeviation="1.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
@@ -105,25 +127,31 @@ export function OverviewChart({
           </clipPath>
         </defs>
 
-        <rect x={left} y={top} width={innerWidth} height={innerHeight} rx="8" fill="url(#strategy-report-chart-bg)" />
-        <rect x={left} y={riskTop - 6} width={innerWidth} height={riskHeight + 8} rx="8" fill="url(#strategy-report-risk-shelf)" />
+        <rect x={left} y={top} width={innerWidth} height={innerHeight} rx="8" fill={`url(#${chartBgId})`} />
+        <rect x={left} y={riskTop - 6} width={innerWidth} height={riskHeight + 8} rx="8" fill={`url(#${riskShelfId})`} />
 
         {yTicks.map((tick) => (
           <g key={tick.value}>
-            <line x1={left} x2={width - right} y1={tick.y} y2={tick.y} stroke="hsl(var(--border) / 0.34)" />
-            <text x={width - right + 10} y={tick.y + 4} fill="hsl(var(--muted-foreground))" fontSize="11">
+            <line x1={left} x2={width - right} y1={tick.y} y2={tick.y} stroke="hsl(var(--border) / 0.26)" />
+            <text
+              x={width - 8}
+              y={tick.y + 4}
+              textAnchor="end"
+              fill="hsl(var(--muted-foreground))"
+              fontSize="10"
+            >
               {formatSignedPercent(tick.value, mainTickPrecision)}
             </text>
           </g>
         ))}
 
         {xTicks.map((tick, index) => (
-          <line key={`grid-${tick.label}-${index}`} x1={tick.x} x2={tick.x} y1={top} y2={top + innerHeight} stroke="hsl(var(--border) / 0.2)" />
+          <line key={`grid-${tick.label}-${index}`} x1={tick.x} x2={tick.x} y1={top} y2={top + innerHeight} stroke="hsl(var(--border) / 0.16)" />
         ))}
 
-        <line x1={width - right} x2={width - right} y1={top} y2={top + innerHeight} stroke="hsl(var(--border) / 0.52)" />
+        <line x1={width - 1} x2={width - 1} y1={top} y2={top + innerHeight} stroke="hsl(var(--border) / 0.42)" />
         <line x1={left} x2={width - right} y1={zeroY} y2={zeroY} stroke="hsl(var(--foreground) / 0.24)" strokeDasharray="5 5" />
-        <text x={left + 4} y={top + 16} fill="hsl(var(--muted-foreground))" fontSize="11" fontWeight="600">
+        <text x={left + 4} y={top + 14} fill="hsl(var(--muted-foreground))" fontSize="10" fontWeight="600">
           Performance, %
         </text>
 
@@ -131,8 +159,8 @@ export function OverviewChart({
           {alignedEquity.length > 1 ? (
             <path
               d={`${pathOf(alignedEquity)} L ${xAt(alignedEquity.length - 1)} ${zeroY} L ${xAt(0)} ${zeroY} Z`}
-              fill="url(#strategy-report-equity-fill)"
-              opacity={0.62}
+              fill={`url(#${equityFillId})`}
+              opacity={0.82}
             />
           ) : null}
 
@@ -149,7 +177,7 @@ export function OverviewChart({
                   width={barWidth}
                   height={rectHeight}
                   rx={1.5}
-                  fill={value >= 0 ? 'hsl(var(--tv-green) / 0.42)' : 'hsl(var(--tv-red) / 0.42)'}
+                  fill={value >= 0 ? `url(#${pnlProfitId})` : `url(#${pnlLossId})`}
                 />
               )
             })
@@ -158,39 +186,46 @@ export function OverviewChart({
           {alignedDrawdown.length > 1 ? (
             <path
               d={`${drawdownPathOf(alignedDrawdown)} L ${xAt(alignedDrawdown.length - 1)} ${riskTop} L ${xAt(0)} ${riskTop} Z`}
-              fill="url(#strategy-report-dd-fill)"
+              fill={`url(#${drawdownFillId})`}
               opacity={0.92}
             />
           ) : null}
 
           {alignedBuyHold.length > 0 ? (
-            <path d={benchmarkPathOf(alignedBuyHold)} fill="none" stroke="hsl(var(--tv-amber) / 0.92)" strokeWidth={2.1} strokeDasharray="7 5" />
+            <path d={benchmarkPathOf(alignedBuyHold)} fill="none" stroke={`url(#${buyHoldStrokeId})`} strokeWidth={2.25} strokeDasharray="7 5" strokeLinecap="round" />
           ) : null}
           {alignedEquity.length > 0 ? (
             <>
-              <path d={pathOf(alignedEquity)} fill="none" stroke="hsl(var(--tv-green) / 0.18)" strokeWidth={7} filter="url(#strategy-report-soft-glow)" />
-              <path d={pathOf(alignedEquity)} fill="none" stroke="hsl(var(--tv-green))" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={pathOf(alignedEquity)} fill="none" stroke="hsl(var(--tv-green) / 0.16)" strokeWidth={4.5} filter={`url(#${glowId})`} />
+              <path d={pathOf(alignedEquity)} fill="none" stroke="hsl(var(--tv-green) / 0.92)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
             </>
           ) : null}
           {alignedDrawdown.length > 0 ? (
-            <path d={drawdownPathOf(alignedDrawdown)} fill="none" stroke="hsl(var(--tv-red) / 0.86)" strokeWidth={1.8} />
+            <path d={drawdownPathOf(alignedDrawdown)} fill="none" stroke="hsl(var(--tv-red) / 0.82)" strokeWidth={1.6} strokeLinecap="round" />
           ) : null}
         </g>
 
         <line x1={left} x2={width - right} y1={riskTop} y2={riskTop} stroke="hsl(var(--border) / 0.26)" />
         <line x1={left} x2={width - right} y1={pnlBaselineY} y2={pnlBaselineY} stroke="hsl(var(--foreground) / 0.14)" strokeDasharray="4 4" />
-        <rect x={left + 5} y={riskTop + 5} width={78} height={18} rx={6} fill="hsl(var(--background) / 0.52)" stroke="hsl(var(--border) / 0.3)" />
-        <text x={left + 13} y={riskTop + 18} fill="hsl(var(--muted-foreground) / 0.86)" fontSize="10" fontWeight="600">
+        <rect x={left + 5} y={riskTop + 4} width={68} height={16} rx={5} fill="hsl(var(--background) / 0.58)" stroke="hsl(var(--border) / 0.3)" />
+        <text x={left + 11} y={riskTop + 16} fill="hsl(var(--muted-foreground) / 0.86)" fontSize="9" fontWeight="600">
           Risk overlay
         </text>
         {alignedDrawdown.length > 0 ? (
-          <text x={width - right + 10} y={drawdownYAt(drawdownMin) - 2} fill="hsl(var(--tv-red))" fontSize="10" fontWeight="600">
+          <text
+            x={width - 8}
+            y={drawdownYAt(drawdownMin) - 2}
+            textAnchor="end"
+            fill="hsl(var(--tv-red))"
+            fontSize="9"
+            fontWeight="600"
+          >
             {formatSignedPercent(drawdownMin, 1)}
           </text>
         ) : null}
 
         {xTicks.map((tick, index) => (
-          <text key={`${tick.label}-${index}`} x={tick.x} y={height - 10} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize="11">
+          <text key={`${tick.label}-${index}`} x={tick.x} y={height - 7} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize="10">
             {tick.label}
           </text>
         ))}
@@ -198,15 +233,15 @@ export function OverviewChart({
         {endLabels.map((label) => (
           <g key={label.key}>
             <rect
-              x={width - right + 6}
+              x={width - 52}
               y={label.y - 9}
-              width={62}
-              height={18}
+              width={48}
+              height={17}
               rx={5}
               fill={label.color}
               opacity={0.94}
             />
-            <text x={width - right + 37} y={label.y + 4} textAnchor="middle" fill="white" fontSize="10" fontWeight="600">
+            <text x={width - 28} y={label.y + 3} textAnchor="middle" fill="white" fontSize="9" fontWeight="600">
               {formatSignedPercent(label.value, 1)}
             </text>
           </g>
@@ -218,7 +253,7 @@ export function OverviewChart({
           </text>
         ) : null}
 
-        <g transform={`translate(${left}, ${height - 24})`}>
+        <g transform={`translate(${left}, ${height - 20})`}>
           {typeof lastEquity === 'number' ? (
             <LegendItem color="hsl(var(--tv-green))" label="Equity" value={formatSignedPercent(lastEquity, 2)} x={0} />
           ) : null}

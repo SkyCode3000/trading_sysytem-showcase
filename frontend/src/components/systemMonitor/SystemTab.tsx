@@ -4,6 +4,7 @@ import {
   formatBytes,
   formatFrequency,
   formatPercent,
+  formatTemperature,
   formatUptime,
   formatWatts,
 } from './monitorFormatting'
@@ -14,7 +15,6 @@ type SystemTabProps = {
 }
 
 const EM_DASH = '\u2014'
-const DEGREE = '\u00B0'
 
 function Section({
   title,
@@ -154,10 +154,7 @@ export default function SystemTab({ info, latest }: SystemTabProps) {
                 latestGpu?.utilization_percent != null
                   ? formatPercent(latestGpu.utilization_percent)
                   : EM_DASH
-              const gpuTemperature =
-                latestGpu?.temperature_c != null
-                  ? `${latestGpu.temperature_c}${DEGREE}C`
-                  : EM_DASH
+              const gpuTemperature = formatTemperature(latestGpu?.temperature_c)
 
               return (
                 <div

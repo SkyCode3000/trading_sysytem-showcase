@@ -41,6 +41,11 @@ export const formatWatts = (watts: number | null | undefined) => {
   return `${watts.toFixed(watts >= 100 ? 0 : 1)} W`
 }
 
+export const formatTemperature = (celsius: number | null | undefined) => {
+  if (typeof celsius !== 'number' || !Number.isFinite(celsius)) return EM_DASH
+  return `${celsius.toFixed(1)}\u00B0C`
+}
+
 export const formatUpdatedAgo = (timestamp: number | null | undefined, now: number) => {
   if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return 'Waiting for data'
   const deltaMs = Math.max(0, now - timestamp)

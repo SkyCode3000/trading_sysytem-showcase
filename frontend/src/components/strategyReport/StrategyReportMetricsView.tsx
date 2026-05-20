@@ -34,6 +34,13 @@ type StrategyReportMetricsViewProps = {
   tradeDetailRows: ReportRow[]
 }
 
+const summaryCardChrome: Record<StrategyReportSummaryCard['tone'], string> = {
+  default: 'border-border/65 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--background)/0.08))]',
+  muted: 'border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--background)/0.08))]',
+  profit: 'border-[hsl(var(--tv-green)/0.20)] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.25),hsl(var(--background)/0.08))]',
+  loss: 'border-[hsl(var(--tv-red)/0.22)] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.25),hsl(var(--background)/0.08))]',
+}
+
 export default function StrategyReportMetricsView({
   benchmarkRows,
   capitalUsageRows,
@@ -59,26 +66,33 @@ export default function StrategyReportMetricsView({
   return (
     <div
       ref={scrollContainerRef}
-      className="flex-1 overflow-auto px-4 py-3.5"
+      className="flex-1 overflow-auto px-2 py-2"
       onScroll={(event) => {
         tabScrollPositionsRef.current[metricsTab] = event.currentTarget.scrollTop
       }}
     >
       {metricsTab === 'overview' ? (
-        <div className="space-y-3.5">
-          <div className="grid gap-3 xl:grid-cols-5">
+        <div className="space-y-2.5">
+          <div className="grid gap-2 xl:grid-cols-5">
             {summaryCards.map((card) => (
-              <div key={card.label} className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.26)] px-3.5 py-3">
-                <div className="text-[11px] font-medium text-muted-foreground">{card.label}</div>
-                <div className={cn('mt-1.5 text-[1.3rem] font-semibold leading-none', toneClassName[card.tone])}>
+              <div
+                key={card.label}
+                className={cn(
+                  'relative overflow-hidden rounded-lg border px-3 py-2.5 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]',
+                  summaryCardChrome[card.tone],
+                )}
+              >
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/18 to-transparent" />
+                <div className="text-[10px] font-medium text-muted-foreground">{card.label}</div>
+                <div className={cn('mt-1 text-[1.18rem] font-semibold leading-none', toneClassName[card.tone])}>
                   {card.value}
                 </div>
-                {card.secondary ? <div className="mt-1.5 text-[11px] text-muted-foreground">{card.secondary}</div> : null}
+                {card.secondary ? <div className="mt-1 text-[10px] text-muted-foreground">{card.secondary}</div> : null}
               </div>
             ))}
           </div>
 
-          <div className="rounded-[16px] border border-border/70 bg-[hsl(var(--surface-soft)/0.2)] p-3.5">
+          <div className="rounded-xl border border-border/65 bg-[hsl(var(--surface-soft)/0.10)] p-0.5 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]">
             <OverviewChart
               times={report.chart.times}
               equityPercent={report.chart.equityPercent}
@@ -91,8 +105,8 @@ export default function StrategyReportMetricsView({
       ) : null}
 
       {metricsTab === 'performance' ? (
-        <div className="space-y-4">
-          <div className="grid gap-5 xl:grid-cols-2">
+        <div className="space-y-3">
+          <div className="grid gap-3 xl:grid-cols-2">
             <PanelCard title="Profit structure">
               <ProfitStructureChart
                 items={[
@@ -115,8 +129,8 @@ export default function StrategyReportMetricsView({
       ) : null}
 
       {metricsTab === 'tradesAnalysis' ? (
-        <div className="space-y-4">
-          <div className="grid gap-5 xl:grid-cols-2">
+        <div className="space-y-3">
+          <div className="grid gap-3 xl:grid-cols-2">
             <PanelCard title="P&L distribution">
               <DistributionChart
                 buckets={report.tradeDistribution.buckets}
@@ -138,14 +152,14 @@ export default function StrategyReportMetricsView({
       ) : null}
 
       {metricsTab === 'capital' ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <SectionTable title="Capital usage" columns={['all', 'long', 'short']} rows={capitalUsageRows} />
           <SectionTable title="Margin usage" columns={['all']} rows={marginRows} />
         </div>
       ) : null}
 
       {metricsTab === 'runups' ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <SectionTable title="Run-ups" columns={['all']} rows={runupRows} />
           <SectionTable title="Drawdowns" columns={['all']} rows={drawdownRows} />
         </div>

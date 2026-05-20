@@ -12,7 +12,7 @@ const getMaxBottomHeight = () => {
 const initialEditorWorkspaceSettings = readUserSettings().editorWorkspace
 
 const clampEditorWidth = (value: number) => Math.max(520, Math.min(1200, value))
-const clampSettingsWidth = (value: number) => Math.max(300, Math.min(420, value))
+const clampSettingsWidth = (value: number) => Math.max(420, Math.min(520, value))
 const clampBottomHeight = (value: number) => Math.max(240, Math.min(getMaxBottomHeight(), value))
 const clampConsoleHeight = (value: number) => Math.max(132, Math.min(280, value))
 
@@ -32,7 +32,7 @@ export default function useEditorWorkspaceLayout() {
   const [settingsWidth, setSettingsWidth] = useState(() =>
     typeof initialEditorWorkspaceSettings?.settingsWidth === 'number'
       ? clampSettingsWidth(initialEditorWorkspaceSettings.settingsWidth)
-      : 420
+      : 460
   )
   const [bottomHeight, setBottomHeight] = useState(() => {
     if (typeof initialEditorWorkspaceSettings?.bottomHeight === 'number') {
