@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import ffmpegPath from 'ffmpeg-static'
@@ -216,6 +216,11 @@ async function recordPlaywrightVideo({
   userEmail,
   userPassword,
 }) {
+  const syncDir = path.join(path.dirname(output), `.demo-playwright-recorder-${Date.now()}`)
+  await mkdir(syncDir, { recursive: true })
+  const zeroFile = path.join(syncDir, 'video-zero.json')
+  const startFile = path.join(syncDir, 'ready-frame.json')
+
   await runCommand('corepack', playwrightArgs, {
     env: {
       ...process.env,
@@ -226,6 +231,8 @@ async function recordPlaywrightVideo({
       PINE_DEMO_FULLSCREEN: '0',
       PINE_DEMO_PLAYWRIGHT_VIDEO: '1',
       PINE_DEMO_REQUIRE_REAL_AUTH: useMockDemo ? '0' : '1',
+      PINE_DEMO_PLAYWRIGHT_ZERO_FILE: zeroFile,
+      PINE_DEMO_PLAYWRIGHT_START_FILE: startFile,
       ...(userEmail ? { PINE_DEMO_USER_EMAIL: userEmail } : {}),
       ...(userPassword ? { PINE_DEMO_USER_PASSWORD: userPassword } : {}),
       PWTEST_HTML_REPORT_OPEN: 'never',
@@ -239,12 +246,34 @@ async function recordPlaywrightVideo({
   }
 
   console.log(`Converting Playwright recording: ${input}`)
+  const trimStartSeconds = await readPlaywrightTrimStartSeconds(zeroFile, startFile)
+  if (trimStartSeconds > 0) {
+    console.log(`Trimming recording start at ${trimStartSeconds.toFixed(2)}s so the video opens on the loaded Studio workspace.`)
+  }
   await runCommand(ffmpegBinary, [
     '-y',
+    ...(trimStartSeconds > 0 ? ['-ss', trimStartSeconds.toFixed(3)] : []),
     '-i',
     input,
     ...encodeMp4Args({ encoder: videoEncoder, output, preset, preserveInputFps: true }),
   ])
+}
+
+async function readPlaywrightTrimStartSeconds(zeroFile, startFile) {
+  try {
+    const zero = JSON.parse(await readFile(zeroFile, 'utf8'))
+    const start = JSON.parse(await readFile(startFile, 'utf8'))
+    const zeroMs = Number(zero.wallTimeMs)
+    const startMs = Number(start.wallTimeMs)
+    if (!Number.isFinite(zeroMs) || !Number.isFinite(startMs) || startMs <= zeroMs) return 0
+
+    const trimBiasSeconds = Number.parseFloat(
+      process.env.PINE_DEMO_READY_TRIM_BIAS_SECONDS ?? args.readyTrimBiasSeconds ?? '0.35',
+    )
+    return Math.max(0, (startMs - zeroMs) / 1000 + (Number.isFinite(trimBiasSeconds) ? trimBiasSeconds : 0.35))
+  } catch {
+    return 0
+  }
 }
 
 function encodeMp4Args({ encoder, output, preset, preserveInputFps = false }) {

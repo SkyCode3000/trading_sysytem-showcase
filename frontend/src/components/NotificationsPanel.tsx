@@ -142,7 +142,7 @@ export default function NotificationsPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div data-testid="notifications-panel-scroll" className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {error ? (
           <div className="mb-3 rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
             <div className="flex items-start justify-between gap-3">
