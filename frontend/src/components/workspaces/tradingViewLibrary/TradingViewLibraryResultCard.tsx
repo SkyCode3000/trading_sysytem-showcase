@@ -278,7 +278,7 @@ function TradingViewLibraryResultStats({ item }: { item: TradingViewSearchItem }
   return (
     <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
       <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2 py-1">
-        <Heart size={11} className="text-[hsl(var(--tv-red)/0.9)]" />
+        <Heart size={11} className="fill-[hsl(var(--tv-red)/0.10)] text-[hsl(var(--tv-red)/0.58)]" />
         {formatCount(item.likes_count)}
       </span>
       <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2 py-1">

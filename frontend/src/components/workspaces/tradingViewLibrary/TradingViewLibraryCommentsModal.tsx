@@ -157,10 +157,10 @@ export default function TradingViewLibraryCommentsModal({
                         </div>
 
                         {typeof comment.likes_count === 'number' && comment.likes_count > 0 ? (
-                          <div className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--tv-red)/0.26)] bg-[hsl(var(--tv-red)/0.08)] px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--tv-red)/0.96)]">
+                          <div className="inline-flex items-center gap-1.5 rounded-full border border-border/65 bg-[hsl(var(--surface-soft)/0.34)] px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
                             <Heart
                               size={12}
-                              className="fill-[hsl(var(--tv-red)/0.34)] text-[hsl(var(--tv-red))]"
+                              className="fill-[hsl(var(--tv-red)/0.16)] text-[hsl(var(--tv-red)/0.62)]"
                             />
                             {formatCount(comment.likes_count)}
                           </div>
