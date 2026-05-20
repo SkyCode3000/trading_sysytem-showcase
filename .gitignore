@@ -182,9 +182,9 @@ test_output.txt
 /target_cargo/
 /target_cargo_optimizer_ir_gpu5/
 /target_tvcheck/
-/target_tvjobs/
+/target_tvjobs*/
 /target_tvworker/
-/backend/target_tvjobs/
+/backend/target_tvjobs*/
 /backend/target_perf_compare/
 /tmp/
 /backend/.tmp/
