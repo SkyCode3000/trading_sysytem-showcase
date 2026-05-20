@@ -1,27 +1,16 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { Activity, ScanSearch, Send, Square } from 'lucide-react'
 import Textarea from '../../components/ui/Textarea'
-import { ModelSelector } from './ModelSelector'
-import type { OrModel } from './types'
 
 interface ChatComposerProps {
   input: string
   hasToken: boolean
   loading: boolean
   textareaRef: RefObject<HTMLTextAreaElement>
-  modelMenuRef: RefObject<HTMLDivElement>
-  modelMenuOpen: boolean
-  selectedModel: string
-  models: OrModel[]
-  modelsLoading: boolean
-  modelSearch: string
   demoCockpitEnabled: boolean
   strategyXRayActive: boolean
-  onToggleModelMenu: () => void
   onToggleDemoCockpit: () => void
   onRunStrategyXRay: () => void
-  onModelSearchChange: (value: string) => void
-  onSelectModel: (modelId: string) => void
   onInputChange: (value: string) => void
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
   onStop: () => void
@@ -33,19 +22,10 @@ export function ChatComposer({
   hasToken,
   loading,
   textareaRef,
-  modelMenuRef,
-  modelMenuOpen,
-  selectedModel,
-  models,
-  modelsLoading,
-  modelSearch,
   demoCockpitEnabled,
   strategyXRayActive,
-  onToggleModelMenu,
   onToggleDemoCockpit,
   onRunStrategyXRay,
-  onModelSearchChange,
-  onSelectModel,
   onInputChange,
   onKeyDown,
   onStop,
@@ -53,18 +33,7 @@ export function ChatComposer({
 }: ChatComposerProps) {
   return (
     <div className="flex-shrink-0 border-t border-border/40 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <ModelSelector
-          menuRef={modelMenuRef}
-          open={modelMenuOpen}
-          selectedModel={selectedModel}
-          models={models}
-          loading={modelsLoading}
-          search={modelSearch}
-          onToggle={onToggleModelMenu}
-          onSearchChange={onModelSearchChange}
-          onSelectModel={onSelectModel}
-        />
+      <div className="mb-2 flex items-center justify-end gap-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"

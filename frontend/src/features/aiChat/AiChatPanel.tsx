@@ -117,16 +117,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
 
   const {
     hasToken,
-    modelMenuOpen,
-    modelMenuRef,
-    modelSearch,
-    models,
-    modelsLoading,
     selectedModel,
-    loadModels,
-    selectModel,
-    setModelMenuOpen,
-    setModelSearch,
   } = useAiModelSettings(settingsRevision)
 
   const {
@@ -139,10 +130,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
   useAiMenuDismiss({
     convDropdownOpen,
     convDropdownRef,
-    modelMenuOpen,
-    modelMenuRef,
     setConvDropdownOpen,
-    setModelMenuOpen,
   })
 
   useEffect(() => {
@@ -404,22 +392,10 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
             hasToken={hasToken}
             loading={loading || aiInFlight || Boolean(wsRequestId)}
             textareaRef={textareaRef}
-            modelMenuRef={modelMenuRef}
-            modelMenuOpen={modelMenuOpen}
-            selectedModel={selectedModel}
-            models={models}
-            modelsLoading={modelsLoading}
-            modelSearch={modelSearch}
             demoCockpitEnabled={demoCockpitEnabled}
             strategyXRayActive={strategyXRayActive}
             onRunStrategyXRay={() => runStrategyXRay()}
-            onToggleModelMenu={() => {
-              setModelMenuOpen((value) => !value)
-              void loadModels()
-            }}
             onToggleDemoCockpit={() => setDemoCockpitMode(!demoCockpitEnabled)}
-            onModelSearchChange={setModelSearch}
-            onSelectModel={selectModel}
             onInputChange={(value) => {
               setInput(value)
               autoResizeTextarea()

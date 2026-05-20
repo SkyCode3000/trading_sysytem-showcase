@@ -1,4 +1,5 @@
 export { AccountSettingsTab } from './AccountSettingsTab'
+export { AboutSettingsTab } from './AboutSettingsTab'
 export { AppearanceSettingsTab } from './AppearanceSettingsTab'
 export { LlmSettingsTab } from './LlmSettingsTab'
 export { TelegramSettingsTab } from './TelegramSettingsTab'

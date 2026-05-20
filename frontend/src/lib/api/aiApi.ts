@@ -46,7 +46,7 @@ export const aiApi = {
 
   async createConversation(title?: string): Promise<AiConversation> {
     const res = await client.post<AiConversation>('/v1/ai/conversations', {
-      title: title ?? 'New conversation',
+      title: title ?? 'New Conversation',
     })
     return res.data
   },

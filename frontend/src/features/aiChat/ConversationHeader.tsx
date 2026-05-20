@@ -26,7 +26,7 @@ export function ConversationHeader({
   const safeConversations = Array.isArray(conversations) ? conversations : []
   const activeTitle =
     safeConversations.find((conversation) => conversation.id === activeConversationId)?.title ??
-    'New conversation'
+    'New Conversation'
 
   return (
     <div className="flex flex-shrink-0 items-center gap-2 border-b border-border/50 px-3 py-2">

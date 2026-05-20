@@ -138,7 +138,7 @@ export function LlmSettingsTab() {
           note={
             saved
               ? 'LLM settings saved. AI chat and tool calls will use the updated configuration.'
-              : 'These settings apply to the AI workspace and model picker in this terminal.'
+              : 'These settings apply to the AI workspace, chat responses and tool calls.'
           }
         >
           <Button

@@ -103,7 +103,7 @@ export default function useGridOptimizerAiGridFill({
       if (!settings.openrouter_token) {
         throw new Error('Configure an OpenRouter token in AI settings before using AI grid fill')
       }
-      const conversation = await api.createConversation(`AI scan grid - ${selectedScript.name}`)
+      const conversation = await api.createConversation()
       conversationId = conversation.id
       const script = await api.getScript(selectedScript.id)
       const target = buildAiGridFillTarget({

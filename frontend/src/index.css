@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes settings-about-scan {
+  0% {
+    transform: translateX(-130%);
+    opacity: 0.16;
+  }
+  45%,
+  55% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translateX(430%);
+    opacity: 0.16;
+  }
+}
+
 @layer base {
   :root {
     --background: 222 42% 4%;

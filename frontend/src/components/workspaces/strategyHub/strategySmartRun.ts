@@ -505,11 +505,7 @@ const buildAiGridOptimizerPlan = async (
   const target = buildAiGridFillTarget(scope)
   let conversationId: string | null = null
   try {
-    const conversation = await api.createConversation(
-      depth === 'market_fit'
-        ? `AI market fit grid - ${script.name}`
-        : `AI import scan grid - ${script.name}`,
-    )
+    const conversation = await api.createConversation()
     conversationId = conversation.id
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
