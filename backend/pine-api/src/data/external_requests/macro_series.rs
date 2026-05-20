@@ -85,8 +85,30 @@ impl DataProvider {
         let start_date = end_date
             .checked_sub_signed(Duration::days(365))
             .unwrap_or(end_date);
+        self.fetch_currency_rates_between(from, to, start_date, end_date)
+            .await
+    }
+
+    pub(in crate::data) async fn fetch_currency_rates_between(
+        &self,
+        from: &str,
+        to: &str,
+        start_date: NaiveDate,
+        end_date: NaiveDate,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        if let Some(symbol) = yahoo_currency_symbol(from, to) {
+            if let Ok(series) = self
+                .fetch_yahoo_currency_rates_between(&symbol, start_date, end_date)
+                .await
+            {
+                if !series.is_empty() {
+                    return Ok(series);
+                }
+            }
+        }
+
         let url = format!(
-            "https://api.exchangerate.host/timeseries?start_date={}&end_date={}&base={}&symbols={}",
+            "https://api.frankfurter.app/{}..{}?from={}&to={}",
             start_date.format("%Y-%m-%d"),
             end_date.format("%Y-%m-%d"),
             from.to_uppercase(),
@@ -95,7 +117,7 @@ impl DataProvider {
         let start = Instant::now();
         let response = self.inner.client.get(&url).send().await.map_err(|e| {
             record_external_latency(
-                "exchangerate",
+                "frankfurter",
                 "timeseries",
                 "error",
                 start.elapsed().as_secs_f64(),
@@ -104,7 +126,7 @@ impl DataProvider {
         })?;
         let elapsed = start.elapsed().as_secs_f64();
         if !response.status().is_success() {
-            record_external_latency("exchangerate", "timeseries", "error", elapsed);
+            record_external_latency("frankfurter", "timeseries", "error", elapsed);
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(DataError::ApiError {
@@ -112,11 +134,85 @@ impl DataProvider {
                 message: body,
             });
         }
-        record_external_latency("exchangerate", "timeseries", "ok", elapsed);
+        record_external_latency("frankfurter", "timeseries", "ok", elapsed);
         let payload: serde_json::Value = response
             .json()
             .await
             .map_err(|e| DataError::ParseError(e.to_string()))?;
         Ok(parse_exchange_rates(&payload))
     }
+
+    async fn fetch_yahoo_currency_rates_between(
+        &self,
+        symbol: &str,
+        start_date: NaiveDate,
+        end_date: NaiveDate,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let period1 = date_to_seconds(start_date);
+        let period2 = date_to_seconds(
+            end_date
+                .checked_add_signed(Duration::days(1))
+                .unwrap_or(end_date),
+        );
+        let url = format!(
+            "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={period1}&period2={period2}&interval=1d"
+        );
+        let start = Instant::now();
+        let response = self
+            .inner
+            .client
+            .get(&url)
+            .header(
+                reqwest::header::USER_AGENT,
+                "Mozilla/5.0 pine-local-compare",
+            )
+            .send()
+            .await
+            .map_err(|e| {
+                record_external_latency(
+                    "yahoo_finance",
+                    "currency_chart",
+                    "error",
+                    start.elapsed().as_secs_f64(),
+                );
+                DataError::FetchError(e.to_string())
+            })?;
+        let elapsed = start.elapsed().as_secs_f64();
+        if !response.status().is_success() {
+            record_external_latency("yahoo_finance", "currency_chart", "error", elapsed);
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(DataError::ApiError {
+                status: status.as_u16(),
+                message: body,
+            });
+        }
+        record_external_latency("yahoo_finance", "currency_chart", "ok", elapsed);
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| DataError::ParseError(e.to_string()))?;
+        Ok(parse_yahoo_currency_chart(&payload))
+    }
+}
+
+fn yahoo_currency_symbol(from: &str, to: &str) -> Option<String> {
+    let from = from.trim().to_ascii_uppercase();
+    let to = to.trim().to_ascii_uppercase();
+    if from.is_empty() || to.is_empty() || from == to {
+        return None;
+    }
+    if from == "USD" {
+        return Some(format!("{to}=X"));
+    }
+    if to == "USD" {
+        return Some(format!("{from}USD=X"));
+    }
+    Some(format!("{from}{to}=X"))
+}
+
+fn date_to_seconds(date: NaiveDate) -> i64 {
+    NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
+        .and_utc()
+        .timestamp()
 }

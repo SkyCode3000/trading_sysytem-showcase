@@ -118,8 +118,66 @@ pub(in crate::data) fn parse_exchange_rates(payload: &serde_json::Value) -> Vec<
     out
 }
 
+pub(in crate::data) fn parse_yahoo_currency_chart(
+    payload: &serde_json::Value,
+) -> Vec<TimeSeriesData> {
+    let Some(result) = payload
+        .pointer("/chart/result")
+        .and_then(|v| v.as_array())
+        .and_then(|items| items.first())
+    else {
+        return Vec::new();
+    };
+    let Some(timestamps) = result.get("timestamp").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let Some(closes) = result
+        .pointer("/indicators/quote/0/close")
+        .and_then(|v| v.as_array())
+    else {
+        return Vec::new();
+    };
+
+    timestamps
+        .iter()
+        .zip(closes.iter())
+        .filter_map(|(timestamp, close)| {
+            let time = timestamp.as_i64()?.checked_mul(1000)?;
+            let value = close.as_f64()?;
+            value.is_finite().then_some(TimeSeriesData { time, value })
+        })
+        .collect()
+}
+
 fn date_to_millis(date: NaiveDate) -> i64 {
     NaiveDateTime::new(date, chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap())
         .and_utc()
         .timestamp_millis()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_yahoo_currency_chart_close_series() {
+        let payload = serde_json::json!({
+            "chart": {
+                "result": [{
+                    "timestamp": [1668988800, 1669075200],
+                    "indicators": {
+                        "quote": [{
+                            "close": [10.62445, null]
+                        }]
+                    }
+                }]
+            }
+        });
+
+        let series = parse_yahoo_currency_chart(&payload);
+
+        assert_eq!(series.len(), 1);
+        assert_eq!(series[0].time, 1_668_988_800_000);
+        assert!((series[0].value - 10.62445).abs() < 1e-12);
+    }
 }

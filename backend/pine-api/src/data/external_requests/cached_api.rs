@@ -146,6 +146,37 @@ impl DataProvider {
         Ok(series)
     }
 
+    pub async fn get_currency_rate_range(
+        &self,
+        from: &str,
+        to: &str,
+        start_time: i64,
+        end_time: i64,
+    ) -> Result<Vec<TimeSeriesData>, DataError> {
+        let Some((start_date, end_date)) = currency_rate_range_dates(start_time, end_time) else {
+            return self.get_currency_rate(from, to).await;
+        };
+        let key = format!(
+            "{}:{}:{}:{}",
+            from.to_uppercase(),
+            to.to_uppercase(),
+            start_date,
+            end_date
+        );
+        {
+            let cache = self.inner.currency_cache.read().await;
+            if let Some(value) = cache.get(&key) {
+                return Ok(value.clone());
+            }
+        }
+        let series = self
+            .fetch_currency_rates_between(from, to, start_date, end_date)
+            .await?;
+        let mut cache = self.inner.currency_cache.write().await;
+        cache.insert(key, series.clone());
+        Ok(series)
+    }
+
     pub async fn get_seed_bars(&self, source: &str, symbol: &str) -> Result<Vec<Bar>, DataError> {
         let key = format!("{}:{}", source, symbol);
         {
@@ -158,5 +189,15 @@ impl DataProvider {
         let mut cache = self.inner.seed_cache.write().await;
         cache.insert(key, bars.clone());
         Ok(bars)
+    }
+}
+
+fn currency_rate_range_dates(start_time: i64, end_time: i64) -> Option<(NaiveDate, NaiveDate)> {
+    let start = chrono::DateTime::<Utc>::from_timestamp_millis(start_time)?.date_naive();
+    let end = chrono::DateTime::<Utc>::from_timestamp_millis(end_time)?.date_naive();
+    if start <= end {
+        Some((start, end))
+    } else {
+        Some((end, start))
     }
 }
