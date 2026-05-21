@@ -5,6 +5,7 @@ import type { PlotMarkerInput } from './markers'
 export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
 export const STRATEGY_TRADE_MARKER_SIZE = 18
 export const STRATEGY_TRADE_MARKER_STACK_GAP = 6
+export const STRATEGY_TRADE_DEFAULT_EXIT_TEXT = 'Close entry(s)\norder'
 
 export type TradeMarkerTrade = {
   entryBar: number
@@ -81,7 +82,8 @@ const entryMarkerText = (trade: TradeMarkerTrade): string => {
 }
 
 const exitMarkerText = (trade: TradeMarkerTrade): string =>
-  firstNonEmpty(trade.exitComment, trade.exitId, 'Exit') ?? 'Exit'
+  firstNonEmpty(trade.exitComment, trade.exitId, STRATEGY_TRADE_DEFAULT_EXIT_TEXT) ??
+  STRATEGY_TRADE_DEFAULT_EXIT_TEXT
 
 export const formatTradeQuantity = (quantity?: number | null): string | null => {
   if (!Number.isFinite(quantity)) return null
