@@ -1,7 +1,13 @@
 import { TV_THEME } from '../../chart/theme'
+import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
 import { formatStrategyTradeQuantity } from '../../lib/strategyTradeFormat'
 import { toTimestamp } from './helpers'
 import type { PlotMarkerInput } from './markers'
+
+export type TradeMarkerBarIndexContext = {
+  sourceBarIndexOffset?: number
+  barsContextLength?: number
+} | null
 
 export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
 export const STRATEGY_TRADE_MARKER_SIZE = 18
@@ -54,12 +60,19 @@ const resolveTradeIndex = (
   bars: { time: number }[],
   time?: number | null,
   fallback?: number,
-  barIndexOffset: number = 0
+  barIndexOffset: number = 0,
+  resultBarIndexContext: TradeMarkerBarIndexContext = null
 ): number | null => {
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
   if (!Number.isFinite(fallback)) return null
+  const resultRelativeIndex = resolveResultRelativeBarIndex(
+    bars,
+    resultBarIndexContext,
+    fallback
+  )
+  if (resultRelativeIndex !== null) return resultRelativeIndex
   const adjusted = Math.round(fallback + barIndexOffset)
   if (!Number.isFinite(adjusted)) return null
   if (adjusted < 0 || adjusted >= bars.length) return null
@@ -147,16 +160,26 @@ export const buildTradeMarkers = (
   bars: Array<{ time: number; high?: number; low?: number; open?: number; close?: number }>,
   trades: TradeMarkerTrade[],
   barIndexOffset: number = 0,
-  options?: { includeQuantity?: boolean }
+  options?: {
+    includeQuantity?: boolean
+    resultBarIndexContext?: TradeMarkerBarIndexContext
+  }
 ): PlotMarkerInput[] => {
   const markerEvents: TradeMarkerEvent[] = []
   const includeQuantity = Boolean(options?.includeQuantity)
+  const resultBarIndexContext = options?.resultBarIndexContext ?? null
   const stackCounts = new Map<string, number>()
   let order = 0
 
   for (const trade of trades) {
     const shortTrade = isShortTrade(trade)
-    const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
+    const entryIndex = resolveTradeIndex(
+      bars,
+      trade.entryTime,
+      trade.entryBar,
+      barIndexOffset,
+      resultBarIndexContext
+    )
     if (entryIndex !== null) {
       const aboveBar = shortTrade
       const value = Number.isFinite(trade.entryPrice)
@@ -177,7 +200,13 @@ export const buildTradeMarkers = (
       }
     }
     const exitIndex = hasClosedTradeExit(trade)
-      ? resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
+      ? resolveTradeIndex(
+          bars,
+          trade.exitTime,
+          trade.exitBar,
+          barIndexOffset,
+          resultBarIndexContext
+        )
       : null
     if (exitIndex !== null) {
       const aboveBar = !shortTrade

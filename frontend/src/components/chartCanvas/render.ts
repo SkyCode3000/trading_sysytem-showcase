@@ -189,6 +189,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   renderTradeMarkers({
     barIndexOffset,
     bars,
+    resultBarIndexContext,
     safeResult,
     showQuantity: settings.showQuantity,
     showTrades: settings.showTrades,

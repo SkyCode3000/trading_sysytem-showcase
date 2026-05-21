@@ -54,6 +54,8 @@ export type ChartStructure = {
   tradeMarkersSource: SafeResult['trades'] | null
   tradeMarkersBarsSource: readonly unknown[] | null
   tradeMarkersBarIndexOffset: number
+  tradeMarkersResultBarIndexOffset: number | null
+  tradeMarkersResultBarsContextLength: number | null
   tradeMarkersVisible: boolean
   tradeMarkersShowQuantity: boolean
   xRayMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null

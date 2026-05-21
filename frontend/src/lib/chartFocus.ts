@@ -3,6 +3,7 @@ import type { BacktestResult } from '../store/appStore.types'
 import type { StrategyXRayHighlight } from './strategyXRay'
 
 type ResultBarIndexContext = Pick<BacktestResult, 'sourceBarIndexOffset' | 'barsContextLength'> | null
+type ChartFocusBar = Pick<OhlcvBar, 'time' | 'high' | 'low'>
 
 export const normalizeChartTimeMs = (value?: number | null) => {
   if (!Number.isFinite(value) || (value ?? 0) <= 0) return null
@@ -10,7 +11,7 @@ export const normalizeChartTimeMs = (value?: number | null) => {
   return next < 1_000_000_000_000 ? next * 1000 : next
 }
 
-export const findChartBarIndexByTime = (bars: OhlcvBar[], time?: number | null) => {
+export const findChartBarIndexByTime = (bars: Array<Pick<OhlcvBar, 'time'>>, time?: number | null) => {
   const target = normalizeChartTimeMs(time)
   if (!target || bars.length === 0) return null
   if (target < bars[0].time || target > bars[bars.length - 1].time) return null
@@ -27,7 +28,7 @@ export const findChartBarIndexByTime = (bars: OhlcvBar[], time?: number | null) 
 }
 
 export const resolveResultRelativeBarIndex = (
-  bars: OhlcvBar[],
+  bars: readonly unknown[],
   result: ResultBarIndexContext,
   barIndex?: number | null,
 ) => {
@@ -41,7 +42,7 @@ export const resolveResultRelativeBarIndex = (
 }
 
 export const resolveStrategyXRayHighlightIndex = (
-  bars: OhlcvBar[],
+  bars: Array<Pick<OhlcvBar, 'time'>>,
   result: ResultBarIndexContext,
   highlight: StrategyXRayHighlight,
 ) => {
@@ -52,7 +53,7 @@ export const resolveStrategyXRayHighlightIndex = (
   return resolveResultRelativeBarIndex(bars, result, highlight.barIndex)
 }
 
-const resolvePriceRange = (bars: OhlcvBar[], fromIndex: number, toIndex: number) => {
+const resolvePriceRange = (bars: ChartFocusBar[], fromIndex: number, toIndex: number) => {
   let minLow = Infinity
   let maxHigh = -Infinity
   for (let index = fromIndex; index <= toIndex; index += 1) {
@@ -66,7 +67,7 @@ const resolvePriceRange = (bars: OhlcvBar[], fromIndex: number, toIndex: number)
 }
 
 export const buildCenteredChartRange = (
-  bars: OhlcvBar[],
+  bars: ChartFocusBar[],
   centerIndex: number,
   visibleBars = 56,
 ): ChartViewRange | null => {
@@ -85,7 +86,7 @@ export const buildCenteredChartRange = (
 }
 
 export const buildFocusedTradeChartRange = (
-  bars: OhlcvBar[],
+  bars: ChartFocusBar[],
   entryIndex: number | null,
   exitIndex: number | null,
 ): ChartViewRange | null => {
@@ -105,7 +106,7 @@ export const buildFocusedTradeChartRange = (
 }
 
 export const buildStrategyXRayHighlightChartRange = (
-  bars: OhlcvBar[],
+  bars: ChartFocusBar[],
   result: ResultBarIndexContext,
   highlight: StrategyXRayHighlight,
 ): ChartViewRange | null => {

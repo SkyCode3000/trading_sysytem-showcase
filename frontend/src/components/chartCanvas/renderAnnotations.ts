@@ -3,7 +3,7 @@ import { TV_THEME } from '../../chart/theme'
 import { colorFromRgba, toLineWidth, toTimestamp } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
-import { buildTradeMarkers, resolveLineStyle } from './plotSeries'
+import { buildTradeMarkers, resolveLineStyle, type TradeMarkerBarIndexContext } from './plotSeries'
 import { resolveStrategyXRayHighlightIndex } from '../../lib/chartFocus'
 import { isPlotPaneDisplayEnabled } from './renderPlotContext'
 import type { ChartRenderContext } from './renderTypes'
@@ -66,6 +66,7 @@ export const renderHorizontalLines = ({
 type RenderTradeMarkersOptions = {
   barIndexOffset?: number
   bars: ChartRenderContext['bars']
+  resultBarIndexContext?: ChartRenderContext['resultBarIndexContext']
   safeResult: ChartRenderContext['safeResult']
   showQuantity: boolean
   showTrades: boolean
@@ -77,18 +78,22 @@ export const canReuseTradeMarkers = (
   trades: ChartRenderContext['safeResult']['trades'],
   bars: ChartRenderContext['bars'],
   barIndexOffset: number,
+  resultBarIndexContext: TradeMarkerBarIndexContext,
   showTrades: boolean,
   showQuantity: boolean
 ): boolean =>
   structure.tradeMarkersSource === trades &&
   structure.tradeMarkersBarsSource === bars &&
   structure.tradeMarkersBarIndexOffset === barIndexOffset &&
+  structure.tradeMarkersResultBarIndexOffset === (resultBarIndexContext?.sourceBarIndexOffset ?? null) &&
+  structure.tradeMarkersResultBarsContextLength === (resultBarIndexContext?.barsContextLength ?? null) &&
   structure.tradeMarkersVisible === showTrades &&
   structure.tradeMarkersShowQuantity === showQuantity
 
 export const renderTradeMarkers = ({
   barIndexOffset,
   bars,
+  resultBarIndexContext,
   safeResult,
   showQuantity,
   showTrades,
@@ -101,6 +106,7 @@ export const renderTradeMarkers = ({
       safeResult.trades,
       bars,
       normalizedBarIndexOffset,
+      resultBarIndexContext ?? null,
       showTrades,
       showQuantity
     )
@@ -128,6 +134,7 @@ export const renderTradeMarkers = ({
       normalizedBarIndexOffset,
       {
         includeQuantity: showQuantity,
+        resultBarIndexContext: resultBarIndexContext ?? null,
       }
     )
     if (markers.length > 0) {
@@ -146,6 +153,8 @@ export const renderTradeMarkers = ({
   structure.tradeMarkersSource = safeResult.trades
   structure.tradeMarkersBarsSource = bars
   structure.tradeMarkersBarIndexOffset = normalizedBarIndexOffset
+  structure.tradeMarkersResultBarIndexOffset = resultBarIndexContext?.sourceBarIndexOffset ?? null
+  structure.tradeMarkersResultBarsContextLength = resultBarIndexContext?.barsContextLength ?? null
   structure.tradeMarkersVisible = showTrades
   structure.tradeMarkersShowQuantity = showQuantity
   if (t0 > 0) recordChartPerf('render_trade_markers_ms', performance.now() - t0)
