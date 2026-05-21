@@ -8,14 +8,14 @@ pub(in crate::paper_trade) fn max_affordable_qty(balance: f64, price: f64, fee_b
     balance / (price * fee_multiplier)
 }
 
-pub(in crate::paper_trade) fn apply_slippage_with_tick(
+pub(in crate::paper_trade) fn apply_execution_costs_with_tick(
     price: f64,
     side: PaperSide,
-    slippage_bps: f64,
+    adverse_bps: f64,
     mintick: Option<f64>,
 ) -> f64 {
-    let factor = (slippage_bps / 10000.0).max(0.0);
-    let slipped = if factor <= 0.0 {
+    let factor = sanitize_bps(adverse_bps) / 10000.0;
+    let adjusted = if factor <= 0.0 {
         price
     } else {
         match side {
@@ -28,9 +28,9 @@ pub(in crate::paper_trade) fn apply_slippage_with_tick(
         PaperSide::Sell => StepRounding::Floor,
     };
     if let Some(step) = mintick {
-        return round_to_step(slipped, step, rounding);
+        return round_to_step(adjusted, step, rounding);
     }
-    slipped
+    adjusted
 }
 
 pub(in crate::paper_trade) enum StepRounding {

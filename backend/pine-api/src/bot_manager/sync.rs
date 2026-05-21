@@ -101,6 +101,7 @@ pub(super) async fn sync_strategy_state(
             position_state,
             strategy_state,
             last_price,
+            last_time,
         )
         .await
         {

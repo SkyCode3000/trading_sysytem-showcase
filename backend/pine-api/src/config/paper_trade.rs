@@ -8,6 +8,14 @@ pub struct PaperTradeSettings {
     pub taker_fee_bps: f64,
     /// Default slippage (basis points)
     pub slippage_bps: f64,
+    /// Synthetic bid/ask spread around the last trade price (basis points)
+    pub spread_bps: f64,
+    /// Extra price impact for taker fills at full available liquidity (basis points)
+    pub market_impact_bps: f64,
+    /// Max share of a tick/bar volume available to the paper matcher
+    pub volume_participation_rate: f64,
+    /// Market-time delay before newly submitted orders can execute
+    pub latency_ms: i64,
     /// Allow short selling (spot should be false)
     pub allow_short: bool,
     /// Optional fee tiers based on rolling volume
@@ -22,6 +30,10 @@ impl Default for PaperTradeSettings {
             maker_fee_bps: 10.0,
             taker_fee_bps: 10.0,
             slippage_bps: 0.0,
+            spread_bps: 0.0,
+            market_impact_bps: 0.0,
+            volume_participation_rate: 1.0,
+            latency_ms: 0,
             allow_short: true,
             fee_tiers: Vec::new(),
             fee_tier_window_days: 30,

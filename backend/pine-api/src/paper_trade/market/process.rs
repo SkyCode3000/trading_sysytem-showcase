@@ -20,6 +20,36 @@ fn cancel_order(
     }
 }
 
+fn available_liquidity(volume: Option<f64>, participation_rate: f64) -> f64 {
+    let liquidity = volume.unwrap_or(f64::INFINITY);
+    if !liquidity.is_finite() {
+        return if liquidity.is_sign_negative() {
+            0.0
+        } else {
+            f64::INFINITY
+        };
+    }
+    (liquidity.max(0.0) * participation_rate).max(0.0)
+}
+
+fn taker_adverse_bps(
+    config: &PaperTradeConfig,
+    order_slippage_bps: f64,
+    liquidity_role: PaperLiquidityRole,
+    fill_qty: f64,
+    remaining_liquidity: f64,
+) -> f64 {
+    if liquidity_role != PaperLiquidityRole::Taker {
+        return 0.0;
+    }
+    let participation = if remaining_liquidity.is_finite() && remaining_liquidity > 0.0 {
+        (fill_qty / remaining_liquidity).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    order_slippage_bps + config.spread_bps * 0.5 + config.market_impact_bps * participation
+}
+
 impl PaperTradeService {
     pub(super) async fn process_market(
         &self,
@@ -34,8 +64,12 @@ impl PaperTradeService {
         let mut state = self.inner.write().await;
         let now = unix_now_ms();
         state.last_prices.insert(symbol.to_string(), last_price);
+        state
+            .last_market_times
+            .insert(symbol.to_string(), timestamp);
         let rules = state.symbol_rules.get(symbol).cloned();
-        let mut remaining_liquidity = volume.unwrap_or(f64::INFINITY);
+        let mut remaining_liquidity =
+            available_liquidity(volume, self.config.volume_participation_rate);
 
         let mut updated_orders: HashMap<String, PaperOrder> = HashMap::new();
         let mut updated_positions: HashMap<String, PaperPosition> = HashMap::new();
@@ -62,6 +96,12 @@ impl PaperTradeService {
 
         for order_snapshot in order_snapshots {
             let order_id = order_snapshot.id.clone();
+            if order_snapshot
+                .activate_at
+                .map_or(false, |activate_at| timestamp < activate_at)
+            {
+                continue;
+            }
             let remaining_qty = order_snapshot.qty - order_snapshot.filled_qty;
             if remaining_qty <= 0.0 {
                 continue;
@@ -167,23 +207,22 @@ impl PaperTradeService {
                     PaperLiquidityRole::Maker => maker_fee_bps,
                     PaperLiquidityRole::Taker => taker_fee_bps,
                 };
-                let slippage = if liquidity_role == PaperLiquidityRole::Taker {
-                    order_snapshot.slippage_bps
-                } else {
-                    0.0
-                };
-
-                let adjusted_price = apply_slippage_with_tick(
-                    price,
-                    order_snapshot.side,
-                    slippage,
-                    rules.as_ref().and_then(|rule| rule.mintick),
-                );
 
                 let account_id = order_snapshot.account_id.clone();
                 let order_symbol = order_snapshot.symbol.clone();
                 let side = order_snapshot.side;
-                let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
+                let mut adjusted_price = apply_execution_costs_with_tick(
+                    price,
+                    side,
+                    taker_adverse_bps(
+                        &self.config,
+                        order_snapshot.slippage_bps,
+                        liquidity_role,
+                        fill_qty,
+                        remaining_liquidity,
+                    ),
+                    rules.as_ref().and_then(|rule| rule.mintick),
+                );
 
                 if !self.config.allow_short && side == PaperSide::Sell {
                     let pos_key = position_key(&account_id, &order_symbol);
@@ -202,6 +241,18 @@ impl PaperTradeService {
                             fill_qty = rules.quantize_fill_qty(fill_qty);
                         }
                     }
+                }
+
+                if fill_qty <= 0.0 {
+                    if order_snapshot.order_type == PaperOrderType::Market
+                        || matches!(
+                            order_snapshot.time_in_force,
+                            PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                        )
+                    {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
+                    }
+                    continue;
                 }
 
                 if let Some(account) = state.accounts.get(&account_id) {
@@ -232,6 +283,20 @@ impl PaperTradeService {
                     }
                     continue;
                 }
+
+                adjusted_price = apply_execution_costs_with_tick(
+                    price,
+                    side,
+                    taker_adverse_bps(
+                        &self.config,
+                        order_snapshot.slippage_bps,
+                        liquidity_role,
+                        fill_qty,
+                        remaining_liquidity,
+                    ),
+                    rules.as_ref().and_then(|rule| rule.mintick),
+                );
+                let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
 
                 if order_snapshot.time_in_force == PaperTimeInForce::Fok
                     && fill_qty + 1e-12 < remaining_qty

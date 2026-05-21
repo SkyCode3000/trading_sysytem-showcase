@@ -9,6 +9,7 @@ pub(super) async fn submit_pending_paper_order(
     position_state: &BotPositionState,
     strategy_state: &StrategyState,
     last_price: f64,
+    last_time: i64,
 ) -> Option<PaperOrder> {
     let mut symbol_rules = None;
     if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
@@ -31,7 +32,10 @@ pub(super) async fn submit_pending_paper_order(
         .paper_trade()
         .ensure_account(&account_id, &account_currency)
         .await;
-    state.paper_trade().set_last_price(symbol, last_price).await;
+    state
+        .paper_trade()
+        .set_last_price_at(symbol, last_price, last_time)
+        .await;
     let materialized = strategy_state.materialize_pending_order_for_external_execution(
         pending_order,
         PendingOrderExecutionContext {

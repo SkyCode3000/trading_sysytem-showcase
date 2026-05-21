@@ -52,7 +52,10 @@ pub(super) async fn execute_paper_trade(
         .paper_trade()
         .ensure_account(&account_id, &account_currency)
         .await;
-    state.paper_trade().set_last_price(symbol, price).await;
+    state
+        .paper_trade()
+        .set_last_price_at(symbol, price, time)
+        .await;
     let qty = state
         .paper_trade()
         .clamp_market_order_qty(&account_id, symbol, side, qty)

@@ -20,7 +20,15 @@ pub(super) async fn close_paper_position(
 
     let position = current_position(state, &account_id, &bot.symbol).await?;
     let (last_price, last_time) = latest_price(state, &bot).await?;
-    let order = submit_close_order(state, &account_id, &bot.symbol, &position, last_price).await?;
+    let order = submit_close_order(
+        state,
+        &account_id,
+        &bot.symbol,
+        &position,
+        last_price,
+        last_time,
+    )
+    .await?;
     let update = state
         .paper_trade()
         .process_tick_for_account(
@@ -111,13 +119,17 @@ async fn submit_close_order(
     symbol: &str,
     position: &crate::paper_trade::PaperPosition,
     last_price: f64,
+    last_time: i64,
 ) -> errors::HandlerResult<crate::paper_trade::PaperOrder> {
     let side = if position.qty > 0.0 {
         PaperSide::Sell
     } else {
         PaperSide::Buy
     };
-    state.paper_trade().set_last_price(symbol, last_price).await;
+    state
+        .paper_trade()
+        .set_last_price_at(symbol, last_price, last_time)
+        .await;
     let order = state
         .paper_trade()
         .submit_order(PaperOrderRequest {

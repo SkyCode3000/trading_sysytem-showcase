@@ -3,6 +3,16 @@ use super::*;
 pub(in crate::paper_trade) fn normalize_fee_config(
     mut config: PaperTradeConfig,
 ) -> PaperTradeConfig {
+    config.maker_fee_bps = sanitize_bps(config.maker_fee_bps);
+    config.taker_fee_bps = sanitize_bps(config.taker_fee_bps);
+    config.slippage_bps = sanitize_bps(config.slippage_bps);
+    config.spread_bps = sanitize_bps(config.spread_bps);
+    config.market_impact_bps = sanitize_bps(config.market_impact_bps);
+    if !config.volume_participation_rate.is_finite() {
+        config.volume_participation_rate = 1.0;
+    }
+    config.volume_participation_rate = config.volume_participation_rate.clamp(0.0, 1.0);
+    config.latency_ms = config.latency_ms.max(0);
     if config.fee_tier_window_ms <= 0 {
         config.fee_tier_window_ms = 30 * 24 * 60 * 60 * 1000;
     }

@@ -225,6 +225,15 @@ impl PaperTradeService {
                 }
             }
         }
+        let activate_at = if status == PaperOrderStatus::New && self.config.latency_ms > 0 {
+            state
+                .last_market_times
+                .get(&request.symbol)
+                .copied()
+                .map(|time| time.saturating_add(self.config.latency_ms))
+        } else {
+            None
+        };
         let order = PaperOrder {
             id: order_id.clone(),
             account_id: request.account_id,
@@ -246,6 +255,7 @@ impl PaperTradeService {
             filled_qty: 0.0,
             avg_fill_price: None,
             created_at: now,
+            activate_at,
             updated_at: now,
         };
         state.orders.insert(order_id, order.clone());

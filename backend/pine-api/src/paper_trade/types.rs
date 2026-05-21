@@ -81,6 +81,8 @@ pub struct PaperOrder {
     pub filled_qty: f64,
     pub avg_fill_price: Option<f64>,
     pub created_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activate_at: Option<i64>,
     pub updated_at: i64,
 }
 
@@ -264,6 +266,7 @@ pub(super) struct PaperTradeState {
     pub(super) positions: HashMap<String, PaperPosition>,
     pub(super) fills: Vec<PaperFill>,
     pub(super) last_prices: HashMap<String, f64>,
+    pub(super) last_market_times: HashMap<String, i64>,
     pub(super) symbol_rules: HashMap<String, SymbolRules>,
     pub(super) account_metrics: HashMap<String, RollingMetrics>,
     pub(super) next_order_id: u64,
@@ -274,6 +277,10 @@ pub struct PaperTradeConfig {
     pub maker_fee_bps: f64,
     pub taker_fee_bps: f64,
     pub slippage_bps: f64,
+    pub spread_bps: f64,
+    pub market_impact_bps: f64,
+    pub volume_participation_rate: f64,
+    pub latency_ms: i64,
     pub allow_short: bool,
     pub fee_tiers: Vec<PaperFeeTier>,
     pub fee_tier_window_ms: i64,
@@ -285,6 +292,10 @@ impl Default for PaperTradeConfig {
             maker_fee_bps: 10.0,
             taker_fee_bps: 10.0,
             slippage_bps: 0.0,
+            spread_bps: 0.0,
+            market_impact_bps: 0.0,
+            volume_participation_rate: 1.0,
+            latency_ms: 0,
             allow_short: true,
             fee_tiers: Vec::new(),
             fee_tier_window_ms: 30 * 24 * 60 * 60 * 1000,

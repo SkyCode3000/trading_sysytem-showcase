@@ -270,7 +270,7 @@ pub(super) async fn close_bot_position_runtime(
     };
     state
         .paper_trade()
-        .set_last_price(&bot.symbol, last_price)
+        .set_last_price_at(&bot.symbol, last_price, last_time)
         .await;
     let order = state
         .paper_trade()

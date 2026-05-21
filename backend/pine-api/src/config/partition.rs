@@ -85,6 +85,26 @@ impl PaperTradeSettings {
                 settings.slippage_bps = parsed.max(0.0);
             }
         }
+        if let Ok(value) = env::var("PAPER_TRADE_SPREAD_BPS") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.spread_bps = parsed.max(0.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_MARKET_IMPACT_BPS") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.market_impact_bps = parsed.max(0.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_VOLUME_PARTICIPATION_RATE") {
+            if let Ok(parsed) = value.parse::<f64>() {
+                settings.volume_participation_rate = parsed.clamp(0.0, 1.0);
+            }
+        }
+        if let Ok(value) = env::var("PAPER_TRADE_LATENCY_MS") {
+            if let Ok(parsed) = value.parse::<i64>() {
+                settings.latency_ms = parsed.max(0);
+            }
+        }
         if let Ok(value) = env::var("PAPER_TRADE_ALLOW_SHORT") {
             let normalized = value.trim().to_ascii_lowercase();
             settings.allow_short = matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
