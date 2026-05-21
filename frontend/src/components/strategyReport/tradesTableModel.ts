@@ -1,4 +1,5 @@
 import type { BacktestResult, OhlcvBar } from '../../store/appStore'
+import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -84,13 +85,7 @@ const resolveTradeBarIndex = (
 ) => {
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
-  if (!Number.isFinite(fallbackBar) || !bars.length) return null
-  const sourceOffset = resultBarIndexContext?.sourceBarIndexOffset ?? 0
-  const resultBarsContextLength = resultBarIndexContext?.barsContextLength ?? bars.length
-  const prependShift = Math.max(0, bars.length - resultBarsContextLength)
-  const index = Math.round(Number(fallbackBar) + sourceOffset + prependShift)
-  if (index < 0 || index >= bars.length) return null
-  return index
+  return resolveResultRelativeBarIndex(bars, resultBarIndexContext ?? null, fallbackBar)
 }
 
 const resolveTradeExcursions = (

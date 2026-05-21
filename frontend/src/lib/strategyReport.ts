@@ -4,6 +4,7 @@ import type {
   OhlcvBar,
   StrategyProperties,
 } from '../store/appStore'
+import { resolveResultRelativeBarIndex } from './chartFocus'
 import { buildDistributionBuckets } from './strategyReport/distribution'
 import { buildEpisodes } from './strategyReport/episodes'
 import {
@@ -43,12 +44,8 @@ const barTimeAtIndex = (
   index?: number | null,
   result?: Pick<BacktestResult, 'sourceBarIndexOffset' | 'barsContextLength'> | null
 ): number | null => {
-  if (!Number.isFinite(index)) return null
-  const sourceOffset = result?.sourceBarIndexOffset ?? 0
-  const resultBarsContextLength = result?.barsContextLength ?? bars.length
-  const prependShift = Math.max(0, bars.length - resultBarsContextLength)
-  const roundedIndex = Math.round(Number(index) + sourceOffset + prependShift)
-  if (roundedIndex < 0 || roundedIndex >= bars.length) return null
+  const roundedIndex = resolveResultRelativeBarIndex(bars, result ?? null, index)
+  if (roundedIndex === null) return null
   return normalizeTimeMs(bars[roundedIndex].time) ?? bars[roundedIndex].time
 }
 
