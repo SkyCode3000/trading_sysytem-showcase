@@ -1,7 +1,7 @@
 import type { ScriptMetadata } from '../../lib/api'
 import type { OhlcvBar } from '../../store/appStore'
 import { TV_THEME } from '../../chart/theme'
-import { alignPlotValues } from './plotSeries'
+import { alignPlotValues, timeForPlotIndex } from './plotSeries'
 import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 import {
   buildPriceFormatOptions,
@@ -47,14 +47,19 @@ export function buildFillBandData({
   fillGaps: boolean
   showLast?: number | null
 }): FillBandData[] {
-  const visibleRange = clampShowLast(bars, showLast)
+  const dataLength = Math.max(bars.length, aligned1.length, aligned2.length, colors?.length ?? 0)
+  if (dataLength <= 0) return []
+  const visibleRange = clampShowLast(new Array(dataLength), showLast)
   let last1: number | null = null
   let last2: number | null = null
   const hasDynamicColors = colors !== null && colors !== undefined
 
-  return bars.map((bar, idx) => {
+  return Array.from({ length: dataLength }, (_, idx): FillBandData | null => {
+    const rawTime = timeForPlotIndex(bars, idx)
+    if (rawTime === null) return null
+    const time = toTimestamp(rawTime)
     if (idx < visibleRange.start || idx >= visibleRange.end) {
-      return { time: toTimestamp(bar.time) }
+      return { time }
     }
 
     const raw1 = aligned1[idx]
@@ -65,19 +70,19 @@ export function buildFillBandData({
     const v1 = raw1 ?? (fillGaps ? last1 : null)
     const v2 = raw2 ?? (fillGaps ? last2 : null)
     if (v1 === null || v2 === null) {
-      return { time: toTimestamp(bar.time) }
+      return { time }
     }
     const rawColor = colors?.[idx]
     if (hasDynamicColors && (rawColor === null || rawColor === undefined)) {
-      return { time: toTimestamp(bar.time) }
+      return { time }
     }
     return {
-      time: toTimestamp(bar.time),
+      time,
       upper: Math.max(v1, v2),
       lower: Math.min(v1, v2),
       color: hasDynamicColors ? colorFromRgba(rawColor) : undefined,
     }
-  })
+  }).filter((point): point is FillBandData => point !== null)
 }
 
 export const alignFillColors = (
@@ -199,15 +204,21 @@ export function renderFillSeries({
       structure.fillSeriesOptionKeys.set(fillKey, fillOptionsKey)
     }
     if (fillChanged) {
+      const fillDataLength = Math.max(
+        bars.length,
+        plot1 ? (values1?.length ?? 0) : 0,
+        plot2 ? (values2?.length ?? 0) : 0,
+        fill.colors?.length ?? 0
+      )
       const aligned1 = plot1
-        ? alignPlotValues(plot1, values1 ?? [], bars.length, normalizedBarIndexOffset)
-        : new Array<number | null>(bars.length).fill(hline1?.price ?? null)
+        ? alignPlotValues(plot1, values1 ?? [], fillDataLength, normalizedBarIndexOffset)
+        : new Array<number | null>(fillDataLength).fill(hline1?.price ?? null)
       const aligned2 = plot2
-        ? alignPlotValues(plot2, values2 ?? [], bars.length, normalizedBarIndexOffset)
-        : new Array<number | null>(bars.length).fill(hline2?.price ?? null)
+        ? alignPlotValues(plot2, values2 ?? [], fillDataLength, normalizedBarIndexOffset)
+        : new Array<number | null>(fillDataLength).fill(hline2?.price ?? null)
       const alignedColors = alignFillColors(
         fill.colors,
-        bars.length,
+        fillDataLength,
         plot1?.offset ?? plot2?.offset ?? 0,
         normalizedBarIndexOffset,
         fill.show_last
