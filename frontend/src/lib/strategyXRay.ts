@@ -76,6 +76,11 @@ const countMatches = (source: string, pattern: RegExp) => source.match(pattern)?
 
 const hasPattern = (source: string, pattern: RegExp) => pattern.test(source)
 
+const isClosedTrade = (trade: Trade) =>
+  Number.isFinite(trade.exitBar) &&
+  Number.isFinite(trade.exitTime) &&
+  Number.isFinite(trade.exitPrice)
+
 const hashText = (value: string) => {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {
@@ -350,7 +355,9 @@ const buildFindings = (
 const buildHighlights = (result: BacktestResult | null, axes: StrategyXRayAxis[]): StrategyXRayHighlight[] => {
   const highlights: StrategyXRayHighlight[] = []
   const trades = result?.trades ?? []
-  const losingTrades = [...trades]
+  const closedTrades = trades.filter(isClosedTrade)
+  const openTrades = trades.filter((trade) => !isClosedTrade(trade))
+  const losingTrades = [...closedTrades]
     .filter((trade) => Number.isFinite(trade.pnl) && trade.pnl < 0)
     .sort((a, b) => a.pnl - b.pnl)
     .slice(0, 3)
@@ -366,8 +373,8 @@ const buildHighlights = (result: BacktestResult | null, axes: StrategyXRayAxis[]
     })
   })
 
-  if (highlights.length === 0 && trades.length > 0) {
-    const sample = trades[trades.length - 1] as Trade
+  if (highlights.length === 0 && closedTrades.length > 0) {
+    const sample = closedTrades[closedTrades.length - 1] as Trade
     highlights.push({
       id: `latest-${sample.id || 'trade'}`,
       tone: 'neutral',
@@ -375,6 +382,18 @@ const buildHighlights = (result: BacktestResult | null, axes: StrategyXRayAxis[]
       detail: `${sample.direction || 'Trade'} closed at ${formatNumber(sample.exitPrice, 4)}.`,
       barIndex: Number.isFinite(sample.exitBar) ? sample.exitBar : undefined,
       time: Number.isFinite(sample.exitTime) ? sample.exitTime : undefined,
+    })
+  }
+
+  if (highlights.length === 0 && openTrades.length > 0) {
+    const sample = openTrades[openTrades.length - 1] as Trade
+    highlights.push({
+      id: `open-${sample.id || 'trade'}`,
+      tone: 'neutral',
+      label: 'Open trade',
+      detail: `${sample.direction || 'Trade'} opened at ${formatNumber(sample.entryPrice, 4)}.`,
+      barIndex: Number.isFinite(sample.entryBar) ? sample.entryBar : undefined,
+      time: Number.isFinite(sample.entryTime) ? sample.entryTime : undefined,
     })
   }
 
