@@ -65,7 +65,7 @@ pub(super) async fn sync_initial_strategy_state(
         state,
         bot_repo,
         paper_repo,
-        &strategy_state.pending_orders,
+        strategy_state,
         bot_id,
         symbol,
         owner_id,

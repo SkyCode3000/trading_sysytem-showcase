@@ -186,7 +186,7 @@ async fn sync_interpreter_pending_orders(
             state,
             bot_repo,
             paper_repo,
-            &strategy_state.pending_orders,
+            &strategy_state,
             bot_id,
             symbol,
             owner_id,

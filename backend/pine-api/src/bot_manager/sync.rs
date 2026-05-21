@@ -4,7 +4,7 @@ pub(super) async fn sync_strategy_state(
     state: &AppState,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
-    pending_orders: &[PendingOrder],
+    strategy_state: &pine_runtime::strategy::StrategyState,
     bot_id: Uuid,
     bot_symbol: &str,
     owner_id: Uuid,
@@ -23,7 +23,8 @@ pub(super) async fn sync_strategy_state(
         .into_iter()
         .map(|order| (order.id.clone(), order))
         .collect::<HashMap<_, _>>();
-    let current_pending_ids = pending_orders
+    let current_pending_ids = strategy_state
+        .pending_orders
         .iter()
         .map(|order| order.id.clone())
         .collect::<HashSet<_>>();
@@ -58,7 +59,7 @@ pub(super) async fn sync_strategy_state(
         }
     }
 
-    for pending_order in pending_orders {
+    for pending_order in &strategy_state.pending_orders {
         let fingerprint = pending_order_fingerprint(pending_order);
         let mut needs_submit = true;
         if let Some(binding) = pending_order_bindings.get(&pending_order.id) {
@@ -98,6 +99,7 @@ pub(super) async fn sync_strategy_state(
             bot_symbol,
             pending_order,
             position_state,
+            strategy_state,
             last_price,
         )
         .await

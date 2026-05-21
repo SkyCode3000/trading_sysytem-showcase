@@ -7,14 +7,9 @@ pub(super) async fn submit_pending_paper_order(
     symbol: &str,
     pending_order: &PendingOrder,
     position_state: &BotPositionState,
+    strategy_state: &StrategyState,
     last_price: f64,
 ) -> Option<PaperOrder> {
-    if pending_order.qty <= 0.0 {
-        return None;
-    }
-    if !pending_order_ready_for_paper(pending_order) {
-        return None;
-    }
     let mut symbol_rules = None;
     if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
         let rules = SymbolRules {
@@ -32,29 +27,25 @@ pub(super) async fn submit_pending_paper_order(
     };
     let account_id = user_id.to_string();
     let account_currency = state.resolve_account_currency(&account_id, symbol).await;
-    let account = state
+    let _ = state
         .paper_trade()
         .ensure_account(&account_id, &account_currency)
         .await;
     state.paper_trade().set_last_price(symbol, last_price).await;
-    let (side, order_type, price, stop_price) = map_pending_order(pending_order);
-    let (price, stop_price) = snap_pending_order_prices(
-        price,
-        stop_price,
-        symbol_rules.as_ref().and_then(|rules| rules.mintick),
-    );
-    let price_for_qty =
-        pending_order_qty_reference_price(pending_order, price, stop_price, last_price);
-    let mut qty = normalized_pending_order_qty(
+    let materialized = strategy_state.materialize_pending_order_for_external_execution(
         pending_order,
-        position_state.qty,
-        price_for_qty,
-        account.equity,
-    );
+        PendingOrderExecutionContext {
+            position_qty: position_state.qty,
+            last_price,
+            mintick: symbol_rules.as_ref().and_then(|rules| rules.mintick),
+        },
+    )?;
+    let (side, order_type, _, _) = map_pending_order(pending_order);
+    let mut qty = materialized.qty;
     if pending_order.from_entry.is_empty() {
         qty = state
             .paper_trade()
-            .clamp_order_qty_at_price(&account_id, symbol, side, qty, price_for_qty)
+            .clamp_order_qty_at_price(&account_id, symbol, side, qty, materialized.price_for_qty)
             .await;
     };
     if qty <= 0.0 {
@@ -69,8 +60,8 @@ pub(super) async fn submit_pending_paper_order(
             order_type,
             time_in_force: PaperTimeInForce::Gtc,
             qty,
-            price,
-            stop_price,
+            price: materialized.price,
+            stop_price: materialized.stop_price,
             fee_bps: None,
             maker_fee_bps: None,
             taker_fee_bps: None,

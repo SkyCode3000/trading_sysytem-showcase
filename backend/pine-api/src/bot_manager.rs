@@ -9,7 +9,10 @@ use chrono::Utc;
 use pine_compiler::CompilerConfig;
 use pine_ir::program::PineVersion;
 use pine_runtime::interpreter::{Bar, Interpreter};
-use pine_runtime::strategy::{OrderType as StrategyOrderType, PendingOrder, TradeDirection};
+use pine_runtime::strategy::{
+    OrderType as StrategyOrderType, PendingOrder, PendingOrderExecutionContext, StrategyState,
+    TradeDirection,
+};
 use pine_runtime::syminfo::Syminfo;
 use serde_json::json;
 use tokio::process::{Child, Command};
@@ -352,22 +355,40 @@ mod tests {
         }
     }
 
+    fn sample_strategy_state() -> StrategyState {
+        StrategyState::new(100_000.0)
+    }
+
     #[test]
     fn exit_order_qty_is_clamped_to_open_position() {
         let order = sample_pending_order(StrategyOrderType::Stop { price: 10.0 }, "L", 1.0);
-        assert!(
-            (normalized_pending_order_qty(&order, 0.99999, 10.0, 100_000.0) - 0.99999).abs()
-                < 1e-12
-        );
+        let materialized = sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.99999,
+                    last_price: 10.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
+        assert!((materialized.qty - 0.99999).abs() < 1e-12);
     }
 
     #[test]
     fn trailing_exit_qty_is_clamped_to_open_position() {
         let order = sample_pending_order(StrategyOrderType::Stop { price: 10.0 }, "L", 2.0);
-        assert!(
-            (normalized_pending_order_qty(&order, 0.59776, 10.0, 100_000.0) - 0.59776).abs()
-                < 1e-12
-        );
+        let materialized = sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.59776,
+                    last_price: 10.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
+        assert!((materialized.qty - 0.59776).abs() < 1e-12);
     }
 
     #[test]
@@ -377,9 +398,17 @@ mod tests {
         order.qty_type = pine_ir::program::QtyType::Cash;
         order.qty_value = 1_000.0;
 
-        assert!(
-            (normalized_pending_order_qty(&order, 0.0, 80_000.0, 100_000.0) - 0.0125).abs() < 1e-12
-        );
+        let materialized = sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.0,
+                    last_price: 77_000.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
+        assert!((materialized.qty - 0.0125).abs() < 1e-12);
     }
 
     #[test]
@@ -389,9 +418,19 @@ mod tests {
         order.qty_type = pine_ir::program::QtyType::PercentOfEquity;
         order.qty_value = 25.0;
 
-        assert!(
-            (normalized_pending_order_qty(&order, 0.0, 50_000.0, 100_000.0) - 0.5).abs() < 1e-12
-        );
+        let mut state = sample_strategy_state();
+        state.default_qty_type = pine_ir::program::QtyType::PercentOfEquity;
+        let materialized = state
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.0,
+                    last_price: 77_000.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
+        assert!((materialized.qty - 0.5).abs() < 1e-12);
     }
 
     #[test]
@@ -399,19 +438,42 @@ mod tests {
         let mut order = sample_pending_order(StrategyOrderType::Limit { price: 70_000.0 }, "", 1.0);
         order.placement_price_for_qty = 69_500.0;
 
-        assert_eq!(
-            pending_order_qty_reference_price(&order, Some(70_000.0), None, 71_000.0),
-            69_500.0
-        );
+        let materialized = sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.0,
+                    last_price: 71_000.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
+        assert_eq!(materialized.price_for_qty, 69_500.0);
     }
 
     #[test]
     fn pending_order_prices_are_snapped_to_symbol_tick() {
-        let (price, stop_price) =
-            snap_pending_order_prices(Some(62_110.416), Some(93_165.624), Some(0.01));
+        let order = sample_pending_order(
+            StrategyOrderType::StopLimit {
+                stop: 93_165.624,
+                limit: 62_110.416,
+            },
+            "",
+            1.0,
+        );
+        let materialized = sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 0.0,
+                    last_price: 71_000.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .unwrap();
 
-        assert_eq!(price, Some(62_110.42));
-        assert_eq!(stop_price, Some(93_165.62));
+        assert_eq!(materialized.price, Some(62_110.42));
+        assert_eq!(materialized.stop_price, Some(93_165.62));
     }
 
     #[test]
@@ -429,8 +491,18 @@ mod tests {
             position_direction: TradeDirection::Short,
         });
 
-        assert!(!pending_order_ready_for_paper(&order));
+        assert!(!order.is_ready_for_external_execution());
+        assert!(sample_strategy_state()
+            .materialize_pending_order_for_external_execution(
+                &order,
+                PendingOrderExecutionContext {
+                    position_qty: 1.0,
+                    last_price: 100.0,
+                    mintick: Some(0.01),
+                },
+            )
+            .is_none());
         order.trailing.as_mut().unwrap().activated = true;
-        assert!(pending_order_ready_for_paper(&order));
+        assert!(order.is_ready_for_external_execution());
     }
 }
