@@ -294,6 +294,7 @@ mod tests {
             placed_bar: 1,
             placement_position_direction: None,
             placement_position_qty: 0.0,
+            placement_price_for_qty: 0.0,
             placement_entry_count: 0,
             from_entry: from_entry.to_string(),
             target_entry_id: None,
