@@ -70,6 +70,7 @@ pub(super) async fn submit_pending_paper_order(
             maker_fee_bps: None,
             taker_fee_bps: None,
             slippage_bps: None,
+            post_only: false,
         })
         .await;
     let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;

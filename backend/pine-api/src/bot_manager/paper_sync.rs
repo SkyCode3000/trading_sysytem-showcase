@@ -78,6 +78,7 @@ pub(super) async fn execute_paper_trade(
             maker_fee_bps: None,
             taker_fee_bps: None,
             slippage_bps: None,
+            post_only: false,
         })
         .await;
     let update = state

@@ -287,6 +287,7 @@ pub(super) async fn close_bot_position_runtime(
             maker_fee_bps: None,
             taker_fee_bps: None,
             slippage_bps: None,
+            post_only: false,
         })
         .await;
     if order.status == crate::paper_trade::PaperOrderStatus::Rejected {

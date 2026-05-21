@@ -145,6 +145,7 @@ async fn submit_close_order(
             maker_fee_bps: None,
             taker_fee_bps: None,
             slippage_bps: None,
+            post_only: false,
         })
         .await;
     if order.status == PaperOrderStatus::Rejected {

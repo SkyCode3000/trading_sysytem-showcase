@@ -12,6 +12,8 @@ const REJECT_INVALID_STOP_PRICE: &str = "invalid_stop_price";
 const REJECT_INVALID_QUANTITY: &str = "invalid_quantity";
 const REJECT_INVALID_PRICE_TICK: &str = "invalid_price_tick";
 const REJECT_INVALID_STOP_PRICE_TICK: &str = "invalid_stop_price_tick";
+const REJECT_INVALID_POST_ONLY: &str = "invalid_post_only";
+const REJECT_POST_ONLY_WOULD_CROSS: &str = "post_only_would_cross";
 const REJECT_INSUFFICIENT_POSITION: &str = "insufficient_position";
 const REJECT_MISSING_REFERENCE_PRICE: &str = "missing_reference_price";
 const REJECT_BELOW_MIN_NOTIONAL: &str = "below_min_notional";
@@ -173,6 +175,22 @@ impl PaperTradeService {
                 .or_else(|| state.last_prices.get(&request.symbol).copied()),
             false,
         );
+        if request.post_only {
+            match request.order_type {
+                PaperOrderType::Limit => {
+                    if liquidity_role == PaperLiquidityRole::Taker {
+                        reject_order(
+                            &mut status,
+                            &mut rejection_reason,
+                            REJECT_POST_ONLY_WOULD_CROSS,
+                        );
+                    }
+                }
+                PaperOrderType::Market | PaperOrderType::Stop | PaperOrderType::StopLimit => {
+                    reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_POST_ONLY);
+                }
+            }
+        }
         if status == PaperOrderStatus::New {
             if let Some(account) = state.accounts.get(&request.account_id) {
                 if !self.config.allow_short && request.side == PaperSide::Sell {
@@ -280,6 +298,7 @@ impl PaperTradeService {
             lifecycle,
             rejection_reason: rejection_reason.map(str::to_string),
             time_in_force: request.time_in_force,
+            post_only: request.post_only,
             liquidity_role,
             qty,
             price,
@@ -440,6 +459,7 @@ impl PaperTradeService {
                 maker_fee_bps: Some(current_order.maker_fee_bps),
                 taker_fee_bps: Some(current_order.taker_fee_bps),
                 slippage_bps: Some(current_order.slippage_bps),
+                post_only: current_order.post_only,
             })
             .await;
 

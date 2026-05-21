@@ -99,6 +99,8 @@ pub struct PaperOrder {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejection_reason: Option<String>,
     pub time_in_force: PaperTimeInForce,
+    #[serde(default)]
+    pub post_only: bool,
     pub liquidity_role: PaperLiquidityRole,
     pub qty: f64,
     pub price: Option<f64>,
@@ -256,6 +258,8 @@ pub struct PaperOrderRequest {
     pub maker_fee_bps: Option<f64>,
     pub taker_fee_bps: Option<f64>,
     pub slippage_bps: Option<f64>,
+    #[serde(default)]
+    pub post_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
