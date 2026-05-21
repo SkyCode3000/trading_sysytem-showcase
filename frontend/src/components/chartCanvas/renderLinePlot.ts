@@ -1,4 +1,5 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
+import { FALLBACK_PALETTE } from '../../chart/theme'
 import { colorFromRgba, toLineWidth, withAlpha } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
@@ -57,6 +58,11 @@ const markerTextForPlot = (plot: PlotDef): string | undefined => {
   return charText ?? (plot.text && plot.text.trim() ? plot.text : undefined)
 }
 
+export const resolvePlotMarkerTextColor = (
+  textcolor: number | null | undefined,
+  opacity: number
+): string => colorFromRgba(textcolor, opacity) ?? withAlpha(FALLBACK_PALETTE[0], opacity)
+
 const syncPlotMarkers = ({
   bars,
   context,
@@ -86,7 +92,7 @@ const syncPlotMarkers = ({
   const plotCharText = plotCharTextForShape(plot.shape)
   const markerText = markerTextForPlot(plot)
   const markerTextColor = markerText && !plotCharText
-    ? colorFromRgba(plot.textcolor, context.opacity)
+    ? resolvePlotMarkerTextColor(plot.textcolor, context.opacity)
     : undefined
   const markers = data
     .filter((point): point is PlotPoint & { time: UTCTimestamp; value: number } =>

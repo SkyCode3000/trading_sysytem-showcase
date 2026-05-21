@@ -288,11 +288,15 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
         ) {
           const fontSize = Math.max(10, Math.round(size * 1.2))
           const direction = isDownMarkerShape(marker.shape) ? -1 : 1
+          const markerTextHalf =
+            marker.shape === 'triangleUp' || marker.shape === 'triangleDown'
+              ? half * triangleScale
+              : half
           drawCenteredTextLines(
             ctx,
             textLines,
             marker.x,
-            y + direction * (half + fontSize * 1.15),
+            y + direction * (markerTextHalf + fontSize * 1.15),
             marker.textColor ?? marker.color,
             fontSize
           )
