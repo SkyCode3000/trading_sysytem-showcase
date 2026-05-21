@@ -8,6 +8,7 @@ export type PlotMarkerShape =
   | 'square'
   | 'triangleUp'
   | 'triangleDown'
+  | 'xCross'
 export type PlotSeriesTypeOverride =
   | 'line'
   | 'line_breaks'
@@ -165,8 +166,9 @@ export const markerShapeForPlot = (
         case 'shape_diamond':
           return 'diamond'
         case 'shape_cross':
-        case 'shape_xcross':
           return 'cross'
+        case 'shape_xcross':
+          return 'xCross'
         default:
           break
       }

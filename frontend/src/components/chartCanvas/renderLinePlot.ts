@@ -2,6 +2,7 @@ import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
 import { toLineWidth, withAlpha } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
+import { markerVerticalPlacementForPlot } from './plotSeriesData'
 import {
   lineVisibleForPlot,
   resolveLineStyle,
@@ -46,6 +47,7 @@ const syncPlotMarkers = ({
   }
 
   const data = normalizeVisiblePlotSeries(plot, bars, context)
+  const markerVerticalPlacement = markerVerticalPlacementForPlot(plot, context.markerSize)
   const markers = data
     .filter((point): point is { time: UTCTimestamp; value: number; color?: string } =>
       point.value !== undefined
@@ -59,6 +61,8 @@ const syncPlotMarkers = ({
       ),
       shape: context.markerShape!,
       size: context.markerSize,
+      verticalAnchor: markerVerticalPlacement.anchor,
+      verticalOffsetPx: markerVerticalPlacement.offsetPx,
     }))
   const existingPrimitive = structure.plotMarkerPrimitives.get(plot.id)
   if (markers.length > 0) {

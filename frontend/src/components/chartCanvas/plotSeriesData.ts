@@ -5,7 +5,16 @@ import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
 type PlotPoint = { time: UTCTimestamp; value?: number; color?: string }
 
+export type PlotMarkerVerticalAnchor = 'price' | 'top' | 'bottom'
+
+export type PlotMarkerVerticalPlacement = {
+  anchor: PlotMarkerVerticalAnchor
+  offsetPx: number
+}
+
+const LOCATION_ABOVEBAR = 0
 const LOCATION_BELOWBAR = 1
+const LOCATION_TOP = 2
 const LOCATION_BOTTOM = 3
 const LOCATION_ABSOLUTE = 4
 
@@ -23,6 +32,28 @@ const resolveMarkerLocationValue = (
     return Number.isFinite(bar.low) ? (bar.low as number) : value
   }
   return Number.isFinite(bar.high) ? (bar.high as number) : value
+}
+
+export const markerVerticalPlacementForPlot = (
+  plot: PlotDef,
+  markerSize: number
+): PlotMarkerVerticalPlacement => {
+  if (!isMarkerLocationPlot(plot) || plot.location === LOCATION_ABSOLUTE) {
+    return { anchor: 'price', offsetPx: 0 }
+  }
+
+  const barPadding = Math.round(markerSize / 2 + 2)
+  switch (plot.location) {
+    case LOCATION_ABOVEBAR:
+    case LOCATION_BELOWBAR:
+      return { anchor: 'price', offsetPx: 0 }
+    case LOCATION_TOP:
+      return { anchor: 'top', offsetPx: Math.max(4, barPadding) }
+    case LOCATION_BOTTOM:
+      return { anchor: 'bottom', offsetPx: Math.max(4, barPadding) }
+    default:
+      return { anchor: 'price', offsetPx: 0 }
+  }
 }
 
 export const buildPlotSeriesData = (

@@ -9,13 +9,16 @@ import {
 import type { CanvasRenderingTarget2D } from './rendering'
 import type { AnySeriesApi } from './seriesTypes'
 import type { PlotMarkerShape } from './plotSeries'
+import type { PlotMarkerVerticalAnchor } from './plotSeriesData'
 
 type RenderPlotMarker = {
   x: number
-  y: number
+  y: number | null
   color: string
   shape: PlotMarkerShape
   size: number
+  verticalAnchor: PlotMarkerVerticalAnchor
+  verticalOffsetPx: number
 }
 
 export type PlotMarkerInput = {
@@ -24,6 +27,8 @@ export type PlotMarkerInput = {
   color: string
   shape: PlotMarkerShape
   size: number
+  verticalAnchor?: PlotMarkerVerticalAnchor
+  verticalOffsetPx?: number
 }
 
 class PlotMarkersRenderer implements IPrimitivePaneRenderer {
@@ -46,11 +51,20 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
       ctx.lineCap = 'butt'
 
       for (const marker of markers) {
+        const y =
+          marker.verticalAnchor === 'top'
+            ? marker.verticalOffsetPx
+            : marker.verticalAnchor === 'bottom'
+              ? mediaSize.height - marker.verticalOffsetPx
+              : marker.y === null
+                ? null
+                : marker.y + marker.verticalOffsetPx
+        if (y === null) continue
         if (
           marker.x < -margin ||
           marker.x > mediaSize.width + margin ||
-          marker.y < -margin ||
-          marker.y > mediaSize.height + margin
+          y < -margin ||
+          y > mediaSize.height + margin
         ) {
           continue
         }
@@ -62,44 +76,53 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
         switch (marker.shape) {
           case 'circle':
             ctx.beginPath()
-            ctx.arc(marker.x, marker.y, half, 0, Math.PI * 2)
+            ctx.arc(marker.x, y, half, 0, Math.PI * 2)
             ctx.fill()
             break
           case 'diamond':
             ctx.beginPath()
-            ctx.moveTo(marker.x, marker.y - half)
-            ctx.lineTo(marker.x + half, marker.y)
-            ctx.lineTo(marker.x, marker.y + half)
-            ctx.lineTo(marker.x - half, marker.y)
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x + half, y)
+            ctx.lineTo(marker.x, y + half)
+            ctx.lineTo(marker.x - half, y)
             ctx.closePath()
             ctx.fill()
             break
           case 'square':
-            ctx.fillRect(marker.x - half, marker.y - half, size, size)
+            ctx.fillRect(marker.x - half, y - half, size, size)
             break
           case 'triangleUp':
             ctx.beginPath()
-            ctx.moveTo(marker.x, marker.y - half)
-            ctx.lineTo(marker.x + half, marker.y + half)
-            ctx.lineTo(marker.x - half, marker.y + half)
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x + half, y + half)
+            ctx.lineTo(marker.x - half, y + half)
             ctx.closePath()
             ctx.fill()
             break
           case 'triangleDown':
             ctx.beginPath()
-            ctx.moveTo(marker.x, marker.y + half)
-            ctx.lineTo(marker.x + half, marker.y - half)
-            ctx.lineTo(marker.x - half, marker.y - half)
+            ctx.moveTo(marker.x, y + half)
+            ctx.lineTo(marker.x + half, y - half)
+            ctx.lineTo(marker.x - half, y - half)
             ctx.closePath()
             ctx.fill()
             break
           case 'cross':
             ctx.lineWidth = Math.max(1, Math.round(size / 3))
             ctx.beginPath()
-            ctx.moveTo(marker.x - half, marker.y)
-            ctx.lineTo(marker.x + half, marker.y)
-            ctx.moveTo(marker.x, marker.y - half)
-            ctx.lineTo(marker.x, marker.y + half)
+            ctx.moveTo(marker.x - half, y)
+            ctx.lineTo(marker.x + half, y)
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x, y + half)
+            ctx.stroke()
+            break
+          case 'xCross':
+            ctx.lineWidth = Math.max(1, Math.round(size / 3))
+            ctx.beginPath()
+            ctx.moveTo(marker.x - half, y - half)
+            ctx.lineTo(marker.x + half, y + half)
+            ctx.moveTo(marker.x + half, y - half)
+            ctx.lineTo(marker.x - half, y + half)
             ctx.stroke()
             break
           default:
@@ -170,14 +193,20 @@ export class PlotMarkersPrimitive implements ISeriesPrimitiveBase<SeriesAttached
     const renderMarkers: RenderPlotMarker[] = []
     for (const marker of this.markers) {
       const x = timeScale.timeToCoordinate(marker.time)
-      const y = this.series.priceToCoordinate(marker.value)
-      if (x === null || y === null) continue
+      const verticalAnchor = marker.verticalAnchor ?? 'price'
+      const y =
+        verticalAnchor === 'top' || verticalAnchor === 'bottom'
+          ? null
+          : this.series.priceToCoordinate(marker.value)
+      if (x === null || (y === null && verticalAnchor === 'price')) continue
       renderMarkers.push({
         x,
         y,
         color: marker.color,
         shape: marker.shape,
         size: marker.size,
+        verticalAnchor,
+        verticalOffsetPx: marker.verticalOffsetPx ?? 0,
       })
     }
 
