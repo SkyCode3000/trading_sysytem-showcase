@@ -26,6 +26,8 @@ export type TradeTableRow = {
   cumulativePnl: number
 }
 
+export type TradeRowsBarIndexContext = Pick<BacktestResult, 'sourceBarIndexOffset' | 'barsContextLength'> | null
+
 export const isClosedTrade = (trade: Trade) =>
   Number.isFinite(trade.exitBar) &&
   Number.isFinite(trade.exitPrice)
@@ -77,12 +79,16 @@ const findBarIndexByTime = (series: OhlcvBar[], time?: number | null) => {
 const resolveTradeBarIndex = (
   bars: OhlcvBar[],
   time?: number | null,
-  fallbackBar?: number | null
+  fallbackBar?: number | null,
+  resultBarIndexContext?: TradeRowsBarIndexContext
 ) => {
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (!Number.isFinite(fallbackBar) || !bars.length) return null
-  const index = Math.round(Number(fallbackBar))
+  const sourceOffset = resultBarIndexContext?.sourceBarIndexOffset ?? 0
+  const resultBarsContextLength = resultBarIndexContext?.barsContextLength ?? bars.length
+  const prependShift = Math.max(0, bars.length - resultBarsContextLength)
+  const index = Math.round(Number(fallbackBar) + sourceOffset + prependShift)
   if (index < 0 || index >= bars.length) return null
   return index
 }
@@ -142,13 +148,17 @@ const resolveTradeExcursions = (
   return { mfe, mae }
 }
 
-export const buildTradeRows = (bars: OhlcvBar[], trades: Trade[]): TradeTableRow[] => {
+export const buildTradeRows = (
+  bars: OhlcvBar[],
+  trades: Trade[],
+  resultBarIndexContext?: TradeRowsBarIndexContext
+): TradeTableRow[] => {
   const items = trades.map((trade, index) => {
     const closed = isClosedTrade(trade)
     const entryTimeMs = normalizeTimeMs(trade.entryTime)
     const exitTimeMs = closed ? normalizeTimeMs(trade.exitTime) : null
-    const entryIndex = resolveTradeBarIndex(bars, entryTimeMs, trade.entryBar)
-    const exitIndex = closed ? resolveTradeBarIndex(bars, exitTimeMs, trade.exitBar) : null
+    const entryIndex = resolveTradeBarIndex(bars, entryTimeMs, trade.entryBar, resultBarIndexContext)
+    const exitIndex = closed ? resolveTradeBarIndex(bars, exitTimeMs, trade.exitBar, resultBarIndexContext) : null
     const sortIndex = exitIndex ?? entryIndex
     const sortTime = exitTimeMs ?? entryTimeMs ?? (sortIndex !== null ? bars[sortIndex]?.time : undefined) ?? 0
     const key = buildTradeRowKey(trade, index)

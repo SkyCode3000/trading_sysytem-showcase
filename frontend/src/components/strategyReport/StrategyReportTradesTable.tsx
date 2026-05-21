@@ -8,6 +8,7 @@ import {
   formatCompactNumber,
   formatTradeDateTime,
   type Trade,
+  type TradeRowsBarIndexContext,
 } from './tradesTableModel'
 
 const formatOptionalPrice = (value: number, currency: string) =>
@@ -25,6 +26,7 @@ export default function StrategyReportTradesTable({
   currency,
   onFocusTrade,
   rangeLabel,
+  resultBarIndexContext,
   trades,
 }: {
   bars: OhlcvBar[]
@@ -32,6 +34,7 @@ export default function StrategyReportTradesTable({
   currency: string
   onFocusTrade: (entryIndex: number | null, exitIndex: number | null) => void
   rangeLabel: string
+  resultBarIndexContext?: TradeRowsBarIndexContext
   trades: Trade[]
 }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -40,7 +43,10 @@ export default function StrategyReportTradesTable({
   const [viewportHeight, setViewportHeight] = useState(0)
   const [rowHeight, setRowHeight] = useState(rowHeightRef.current)
 
-  const tradeRows = useMemo(() => buildTradeRows(bars, trades), [bars, trades])
+  const tradeRows = useMemo(
+    () => buildTradeRows(bars, trades, resultBarIndexContext),
+    [bars, resultBarIndexContext, trades]
+  )
 
   useEffect(() => {
     const element = listRef.current

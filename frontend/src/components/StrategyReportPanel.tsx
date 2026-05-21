@@ -336,6 +336,7 @@ export default function StrategyReportPanel() {
             currency={report.currency}
             onFocusTrade={handleFocusTrade}
             rangeLabel={rangeLabel}
+            resultBarIndexContext={result}
             trades={report.filteredTrades}
           />
         </div>
