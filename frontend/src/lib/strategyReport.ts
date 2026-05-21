@@ -39,6 +39,8 @@ const isClosedTrade = (trade: BacktestResult['trades'][number]) =>
   Number.isFinite(trade.exitBar) &&
   Number.isFinite(trade.exitPrice)
 
+const hasFinitePnl = (trade: BacktestResult['trades'][number]) => Number.isFinite(trade.pnl)
+
 const barTimeAtIndex = (
   bars: OhlcvBar[],
   index?: number | null,
@@ -97,6 +99,7 @@ export const buildStrategyReportModel = ({
     return entryTime <= range.to && exitTime >= range.from
   })
   const closedTrades = filteredTrades.filter(isClosedTrade)
+  const closedTradesWithPnl = closedTrades.filter(hasFinitePnl)
   const openTrades = filteredTrades.filter((trade) => !isClosedTrade(trade))
 
   const baseCapital =
@@ -113,13 +116,13 @@ export const buildStrategyReportModel = ({
         : 0
   const netProfitPercent =
     baseCapital > EPSILON ? (netProfit / baseCapital) * 100 : result?.metrics?.netProfitPercent ?? 0
-  const grossProfit = sum(closedTrades.filter((trade) => trade.pnl > 0).map((trade) => trade.pnl))
+  const grossProfit = sum(closedTradesWithPnl.filter((trade) => trade.pnl > 0).map((trade) => trade.pnl))
   const grossLossAbs = Math.abs(
-    sum(closedTrades.filter((trade) => trade.pnl < 0).map((trade) => trade.pnl))
+    sum(closedTradesWithPnl.filter((trade) => trade.pnl < 0).map((trade) => trade.pnl))
   )
   const totalTrades = closedTrades.length
-  const winningTrades = closedTrades.filter((trade) => trade.pnl > 0).length
-  const losingTrades = closedTrades.filter((trade) => trade.pnl < 0).length
+  const winningTrades = closedTradesWithPnl.filter((trade) => trade.pnl > 0).length
+  const losingTrades = closedTradesWithPnl.filter((trade) => trade.pnl < 0).length
   const winRate = safeRatio(winningTrades * 100, totalTrades)
   const profitFactor = safeRatio(grossProfit, grossLossAbs)
 
@@ -152,7 +155,7 @@ export const buildStrategyReportModel = ({
   const outperformance = netProfit - buyHoldReturn
 
   const estimatedCommission = estimateCommission(closedTrades, strategyProperties)
-  const closedTradePnl = sum(closedTrades.map((trade) => trade.pnl))
+  const closedTradePnl = sum(closedTradesWithPnl.map((trade) => trade.pnl))
   const openPnl = netProfit - closedTradePnl
   const openTradeDirection = openTrades.length
     ? normalizeDirection(openTrades[openTrades.length - 1].direction)
@@ -191,10 +194,10 @@ export const buildStrategyReportModel = ({
   const strategyMax = equityPercent.length ? Math.max(...equityPercent) : null
   const strategyMin = equityPercent.length ? Math.min(...equityPercent) : null
 
-  const tradeReturnPercents = closedTrades
+  const tradeReturnPercents = closedTradesWithPnl
     .map((trade) => {
       const notional = Math.abs(trade.entryPrice * trade.qty)
-      if (notional <= EPSILON) return null
+      if (!Number.isFinite(notional) || notional <= EPSILON) return null
       return (trade.pnl / notional) * 100
     })
     .filter((value): value is number => value !== null && Number.isFinite(value))

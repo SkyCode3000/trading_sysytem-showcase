@@ -5,12 +5,22 @@ import type { Direction, Trade, TradeBreakdown } from './types'
 export const normalizeDirection = (value?: string | null): Direction =>
   value?.toLowerCase() === 'short' ? 'short' : 'long'
 
+const tradeNotional = (trade: Trade) => {
+  const value = trade.entryPrice * trade.qty
+  return Number.isFinite(value) ? Math.abs(value) : null
+}
+
+const tradeExitNotional = (trade: Trade) => {
+  const value = trade.exitPrice * trade.qty
+  return Number.isFinite(value) ? Math.abs(value) : null
+}
+
 export const estimateCommission = (trades: Trade[], properties: StrategyProperties | null) => {
   if (!properties || !Number.isFinite(properties.commission) || properties.commission <= 0) return 0
   if (properties.commissionType === '%') {
     return trades.reduce((total, trade) => {
-      const entryValue = Math.abs(trade.entryPrice * trade.qty)
-      const exitValue = Math.abs(trade.exitPrice * trade.qty)
+      const entryValue = tradeNotional(trade) ?? 0
+      const exitValue = tradeExitNotional(trade) ?? 0
       return total + ((entryValue + exitValue) * properties.commission) / 100
     }, 0)
   }
@@ -18,28 +28,29 @@ export const estimateCommission = (trades: Trade[], properties: StrategyProperti
 }
 
 export const buildTradeBreakdown = (trades: Trade[]) => {
-  const winningTrades = trades.filter((trade) => trade.pnl > 0)
-  const losingTrades = trades.filter((trade) => trade.pnl < 0)
-  const pnlValues = trades.map((trade) => trade.pnl)
+  const finitePnlTrades = trades.filter((trade) => Number.isFinite(trade.pnl))
+  const winningTrades = finitePnlTrades.filter((trade) => trade.pnl > 0)
+  const losingTrades = finitePnlTrades.filter((trade) => trade.pnl < 0)
+  const pnlValues = finitePnlTrades.map((trade) => trade.pnl)
   const grossProfit = sum(winningTrades.map((trade) => trade.pnl))
   const grossLossAbs = Math.abs(sum(losingTrades.map((trade) => trade.pnl)))
   const avgWin = mean(winningTrades.map((trade) => trade.pnl))
   const avgLossAbs = mean(losingTrades.map((trade) => Math.abs(trade.pnl)))
 
-  const winPercents = trades
+  const winPercents = finitePnlTrades
     .map((trade) => {
       if (trade.pnl <= 0) return null
-      const notional = Math.abs(trade.entryPrice * trade.qty)
-      if (notional <= EPSILON) return null
+      const notional = tradeNotional(trade)
+      if (notional === null || notional <= EPSILON) return null
       return (trade.pnl / notional) * 100
     })
     .filter((value): value is number => value !== null && Number.isFinite(value))
 
-  const lossPercents = trades
+  const lossPercents = finitePnlTrades
     .map((trade) => {
       if (trade.pnl >= 0) return null
-      const notional = Math.abs(trade.entryPrice * trade.qty)
-      if (notional <= EPSILON) return null
+      const notional = tradeNotional(trade)
+      if (notional === null || notional <= EPSILON) return null
       return Math.abs((trade.pnl / notional) * 100)
     })
     .filter((value): value is number => value !== null && Number.isFinite(value))
@@ -50,15 +61,13 @@ export const buildTradeBreakdown = (trades: Trade[]) => {
       return Number.isFinite(bars) && bars >= 0 ? bars : null
     })
     .filter((value): value is number => value !== null)
-  const winningDurations = trades
-    .filter((trade) => trade.pnl > 0)
+  const winningDurations = winningTrades
     .map((trade) => {
       const bars = trade.exitBar - trade.entryBar
       return Number.isFinite(bars) && bars >= 0 ? bars : null
     })
     .filter((value): value is number => value !== null)
-  const losingDurations = trades
-    .filter((trade) => trade.pnl < 0)
+  const losingDurations = losingTrades
     .map((trade) => {
       const bars = trade.exitBar - trade.entryBar
       return Number.isFinite(bars) && bars >= 0 ? bars : null
@@ -66,8 +75,8 @@ export const buildTradeBreakdown = (trades: Trade[]) => {
     .filter((value): value is number => value !== null)
 
   const positionValues = trades
-    .map((trade) => Math.abs(trade.entryPrice * trade.qty))
-    .filter((value) => Number.isFinite(value))
+    .map(tradeNotional)
+    .filter((value): value is number => value !== null)
 
   const largestWinningTrade = winningTrades.reduce<number | null>(
     (best, trade) => (best === null || trade.pnl > best ? trade.pnl : best),
