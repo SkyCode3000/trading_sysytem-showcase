@@ -96,6 +96,7 @@ export const sameFills = (
     plot1_id: string
     plot2_id: string
     color: number
+    colors?: (number | null)[] | null
     show_last?: number | null
     fillgaps?: boolean | null
     display?: number | null
@@ -109,6 +110,7 @@ export const sameFills = (
       item.plot1_id === other.plot1_id &&
       item.plot2_id === other.plot2_id &&
       item.color === other.color &&
+      item.colors === other.colors &&
       (item.show_last ?? null) === (other.show_last ?? null) &&
       (item.fillgaps ?? null) === (other.fillgaps ?? null) &&
       (item.display ?? null) === (other.display ?? null)

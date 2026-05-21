@@ -30,6 +30,7 @@ export type SafeResult = {
     plot1_id: string
     plot2_id: string
     color: number
+    colors?: (number | null)[] | null
     show_last?: number | null
     fillgaps?: boolean | null
     display?: number | null

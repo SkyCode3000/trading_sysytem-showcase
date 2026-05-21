@@ -15,7 +15,7 @@ import { TV_THEME } from '../../chart/theme'
 import { withAlpha } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
 
-export type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number }
+export type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number; color?: string }
 export type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' | 'gradient' }
 
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
@@ -59,6 +59,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
       let minY = Infinity
       let maxY = -Infinity
 
+      let segmentColor = this.color
+
       const flush = () => {
         if (xs.length < 2) {
           xs = []
@@ -79,11 +81,11 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
         ctx.closePath()
         if (this.fillMode === 'gradient' && Number.isFinite(minY) && Number.isFinite(maxY)) {
           const gradient = ctx.createLinearGradient(0, minY, 0, maxY)
-          gradient.addColorStop(0, this.color)
+          gradient.addColorStop(0, segmentColor)
           gradient.addColorStop(1, this.transparentColor)
           ctx.fillStyle = gradient
         } else {
-          ctx.fillStyle = this.color
+          ctx.fillStyle = segmentColor
         }
         ctx.fill()
         xs = []
@@ -95,7 +97,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
 
       for (let index = from; index < to; index += 1) {
         const bar = this.bars[index]
-        const { upper: upperVal, lower: lowerVal } = bar.originalData
+        const { upper: upperVal, lower: lowerVal, color } = bar.originalData
         if (
           upperVal === undefined ||
           lowerVal === undefined ||
@@ -104,6 +106,11 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           flush()
           continue
         }
+        const barColor = color ?? this.color
+        if (xs.length > 0 && barColor !== segmentColor) {
+          flush()
+        }
+        segmentColor = barColor
         const upperY = priceConverter(upperVal)
         const lowerY = priceConverter(lowerVal)
         if (

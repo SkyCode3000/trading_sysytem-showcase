@@ -152,6 +152,7 @@ export interface FillDef {
   plot1_id: string
   plot2_id: string
   color: number
+  colors?: (number | null)[] | null
   title?: string | null
   show_last?: number | null
   fillgaps?: boolean | null
