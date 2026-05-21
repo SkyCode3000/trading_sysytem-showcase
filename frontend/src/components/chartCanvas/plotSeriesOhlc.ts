@@ -25,6 +25,8 @@ export const buildCandles = (
     }
     if (colorOverride) {
       candle.color = colorOverride
+      candle.wickColor = colorOverride
+      candle.borderColor = colorOverride
     }
     return candle
   })
