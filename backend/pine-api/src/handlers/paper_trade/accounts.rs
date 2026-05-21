@@ -83,6 +83,10 @@ pub async fn paper_snapshot(
         orders,
         positions,
         fills,
+        events: state
+            .paper_trade()
+            .list_order_events(Some(&account_id))
+            .await,
         metrics,
     }))
 }

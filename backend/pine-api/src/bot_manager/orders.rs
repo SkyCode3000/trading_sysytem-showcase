@@ -103,6 +103,7 @@ pub(super) async fn cancel_pending_paper_order(
             orders: vec![order.clone()],
             positions: Vec::new(),
             accounts: Vec::new(),
+            events: Vec::new(),
         },
         run_id,
         bot_order_ids,

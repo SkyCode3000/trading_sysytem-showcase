@@ -16,6 +16,11 @@ const REJECT_INSUFFICIENT_POSITION: &str = "insufficient_position";
 const REJECT_MISSING_REFERENCE_PRICE: &str = "missing_reference_price";
 const REJECT_BELOW_MIN_NOTIONAL: &str = "below_min_notional";
 const REJECT_INSUFFICIENT_BALANCE: &str = "insufficient_balance";
+const REPLACE_NOT_FOUND: &str = "order_not_found";
+const REPLACE_NOT_ACTIVE: &str = "order_not_active";
+const REPLACE_MARKET_ORDER: &str = "market_order_not_replaceable";
+const REPLACE_INVALID_LEVEL: &str = "invalid_replacement_level";
+const REPLACE_NO_REMAINING_QTY: &str = "no_remaining_quantity";
 
 fn reject_order(
     status: &mut PaperOrderStatus,
@@ -27,6 +32,11 @@ fn reject_order(
 }
 
 impl PaperTradeService {
+    pub async fn get_order(&self, order_id: &str) -> Option<PaperOrder> {
+        let state = self.inner.read().await;
+        state.orders.get(order_id).cloned()
+    }
+
     pub async fn submit_order(&self, request: PaperOrderRequest) -> PaperOrder {
         let mut state = self.inner.write().await;
         let now = unix_now_ms();
@@ -242,6 +252,14 @@ impl PaperTradeService {
         } else {
             None
         };
+        let lifecycle = match status {
+            PaperOrderStatus::Rejected => PaperOrderLifecycle::Rejected,
+            PaperOrderStatus::New if activate_at.is_some() => PaperOrderLifecycle::Submitted,
+            PaperOrderStatus::New => PaperOrderLifecycle::Open,
+            PaperOrderStatus::PartiallyFilled => PaperOrderLifecycle::PartiallyFilled,
+            PaperOrderStatus::Filled => PaperOrderLifecycle::Filled,
+            PaperOrderStatus::Canceled => PaperOrderLifecycle::Canceled,
+        };
         let order = PaperOrder {
             id: order_id.clone(),
             account_id: request.account_id,
@@ -249,6 +267,7 @@ impl PaperTradeService {
             side: request.side,
             order_type: request.order_type,
             status,
+            lifecycle,
             rejection_reason: rejection_reason.map(str::to_string),
             time_in_force: request.time_in_force,
             liquidity_role,
@@ -267,14 +286,204 @@ impl PaperTradeService {
             updated_at: now,
         };
         state.orders.insert(order_id, order.clone());
+        push_order_event(
+            &mut state,
+            &order,
+            PaperOrderEventKind::Submitted,
+            None,
+            None,
+            None,
+            now,
+        );
+        match order.lifecycle {
+            PaperOrderLifecycle::Rejected => {
+                push_order_event(
+                    &mut state,
+                    &order,
+                    PaperOrderEventKind::Rejected,
+                    order.rejection_reason.clone(),
+                    None,
+                    None,
+                    now,
+                );
+            }
+            PaperOrderLifecycle::Open => {
+                let mut accepted = order.clone();
+                accepted.lifecycle = PaperOrderLifecycle::Accepted;
+                push_order_event(
+                    &mut state,
+                    &accepted,
+                    PaperOrderEventKind::Accepted,
+                    None,
+                    None,
+                    None,
+                    now,
+                );
+                push_order_event(
+                    &mut state,
+                    &order,
+                    PaperOrderEventKind::Opened,
+                    None,
+                    None,
+                    None,
+                    now,
+                );
+            }
+            _ => {}
+        }
         order
     }
 
     pub async fn cancel_order(&self, order_id: &str) -> Option<PaperOrder> {
         let mut state = self.inner.write().await;
-        let order = state.orders.get_mut(order_id)?;
-        order.status = PaperOrderStatus::Canceled;
-        order.updated_at = unix_now_ms();
-        Some(order.clone())
+        let now = unix_now_ms();
+        let mut updated_orders = HashMap::new();
+        let mut events = Vec::new();
+        set_order_canceled(
+            &mut state,
+            order_id,
+            now,
+            now,
+            None,
+            &mut updated_orders,
+            &mut events,
+        );
+        state.orders.get(order_id).cloned()
+    }
+
+    pub async fn replace_order(
+        &self,
+        order_id: &str,
+        request: PaperOrderReplaceRequest,
+    ) -> Result<PaperOrderReplaceResult, String> {
+        validate_replace_level(request.price)?;
+        validate_replace_level(request.stop_price)?;
+
+        let current_order = {
+            let state = self.inner.read().await;
+            state
+                .orders
+                .get(order_id)
+                .cloned()
+                .ok_or_else(|| REPLACE_NOT_FOUND.to_string())?
+        };
+        if !matches!(
+            current_order.status,
+            PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+        ) {
+            return Err(REPLACE_NOT_ACTIVE.to_string());
+        }
+        if current_order.order_type == PaperOrderType::Market {
+            return Err(REPLACE_MARKET_ORDER.to_string());
+        }
+        let remaining_qty = (current_order.qty - current_order.filled_qty).max(0.0);
+        if remaining_qty <= 0.0 {
+            return Err(REPLACE_NO_REMAINING_QTY.to_string());
+        }
+        let (price, stop_price) = resolve_replacement_levels(&current_order, &request)?;
+
+        let event_start = {
+            let mut state = self.inner.write().await;
+            let event_start = state.order_events.len();
+            push_order_event(
+                &mut state,
+                &current_order,
+                PaperOrderEventKind::ReplaceRequested,
+                None,
+                Some(current_order.id.clone()),
+                None,
+                unix_now_ms(),
+            );
+            event_start
+        };
+        let canceled_order = {
+            let mut state = self.inner.write().await;
+            let now = unix_now_ms();
+            let mut updated_orders = HashMap::new();
+            let mut cancel_events = Vec::new();
+            set_order_canceled(
+                &mut state,
+                order_id,
+                now,
+                now,
+                Some("replaced".to_string()),
+                &mut updated_orders,
+                &mut cancel_events,
+            );
+            updated_orders
+                .remove(order_id)
+                .ok_or_else(|| REPLACE_NOT_ACTIVE.to_string())?
+        };
+        let replacement_order = self
+            .submit_order(PaperOrderRequest {
+                account_id: current_order.account_id.clone(),
+                symbol: current_order.symbol.clone(),
+                side: current_order.side,
+                order_type: current_order.order_type,
+                time_in_force: current_order.time_in_force,
+                qty: remaining_qty,
+                price,
+                stop_price,
+                fee_bps: None,
+                maker_fee_bps: Some(current_order.maker_fee_bps),
+                taker_fee_bps: Some(current_order.taker_fee_bps),
+                slippage_bps: Some(current_order.slippage_bps),
+            })
+            .await;
+
+        let events = {
+            let mut state = self.inner.write().await;
+            let kind = if replacement_order.status == PaperOrderStatus::Rejected {
+                PaperOrderEventKind::ReplaceRejected
+            } else {
+                PaperOrderEventKind::Replaced
+            };
+            push_order_event(
+                &mut state,
+                &replacement_order,
+                kind,
+                replacement_order.rejection_reason.clone(),
+                Some(current_order.id.clone()),
+                Some(replacement_order.id.clone()),
+                unix_now_ms(),
+            );
+            state.order_events[event_start..].to_vec()
+        };
+
+        Ok(PaperOrderReplaceResult {
+            canceled_order,
+            replacement_order,
+            events,
+        })
+    }
+}
+
+fn validate_replace_level(value: Option<f64>) -> Result<(), String> {
+    if let Some(value) = value {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(REPLACE_INVALID_LEVEL.to_string());
+        }
+    }
+    Ok(())
+}
+
+fn resolve_replacement_levels(
+    order: &PaperOrder,
+    request: &PaperOrderReplaceRequest,
+) -> Result<(Option<f64>, Option<f64>), String> {
+    if request.price.is_none() && request.stop_price.is_none() {
+        return Err(REPLACE_INVALID_LEVEL.to_string());
+    }
+    match order.order_type {
+        PaperOrderType::Market => Err(REPLACE_MARKET_ORDER.to_string()),
+        PaperOrderType::Limit => Ok((request.price.or(order.price), None)),
+        PaperOrderType::Stop => Ok((
+            None,
+            request.stop_price.or(request.price).or(order.stop_price),
+        )),
+        PaperOrderType::StopLimit => Ok((
+            request.price.or(order.price),
+            request.stop_price.or(order.stop_price),
+        )),
     }
 }

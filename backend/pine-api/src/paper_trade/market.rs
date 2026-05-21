@@ -154,6 +154,7 @@ impl PaperTradeService {
             orders: state.orders.values().cloned().collect(),
             positions: state.positions.values().cloned().collect(),
             fills: state.fills.clone(),
+            events: state.order_events.clone(),
             metrics: None,
         }
     }

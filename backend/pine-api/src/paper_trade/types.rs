@@ -28,6 +28,35 @@ pub enum PaperOrderStatus {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum PaperOrderLifecycle {
+    Submitted,
+    Accepted,
+    Open,
+    PartiallyFilled,
+    Filled,
+    Canceled,
+    Rejected,
+    Expired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperOrderEventKind {
+    Submitted,
+    Accepted,
+    Opened,
+    PartiallyFilled,
+    Filled,
+    Canceled,
+    Rejected,
+    ReplaceRequested,
+    Replaced,
+    ReplaceRejected,
+    Expired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PaperTimeInForce {
     Gtc,
     Ioc,
@@ -65,6 +94,8 @@ pub struct PaperOrder {
     pub side: PaperSide,
     pub order_type: PaperOrderType,
     pub status: PaperOrderStatus,
+    #[serde(default = "default_order_lifecycle")]
+    pub lifecycle: PaperOrderLifecycle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejection_reason: Option<String>,
     pub time_in_force: PaperTimeInForce,
@@ -126,6 +157,28 @@ pub struct PaperAccountMetrics {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperOrderEvent {
+    pub id: String,
+    pub order_id: String,
+    pub account_id: String,
+    pub symbol: String,
+    pub kind: PaperOrderEventKind,
+    pub status: PaperOrderStatus,
+    pub lifecycle: PaperOrderLifecycle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_order_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement_order_id: Option<String>,
+    pub timestamp: i64,
+}
+
+fn default_order_lifecycle() -> PaperOrderLifecycle {
+    PaperOrderLifecycle::Open
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PaperMarketDepthLevel {
     pub price: f64,
     pub qty: f64,
@@ -179,6 +232,20 @@ pub struct PaperOrderRequest {
     pub maker_fee_bps: Option<f64>,
     pub taker_fee_bps: Option<f64>,
     pub slippage_bps: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperOrderReplaceRequest {
+    pub price: Option<f64>,
+    pub stop_price: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperOrderReplaceResult {
+    pub canceled_order: PaperOrder,
+    pub replacement_order: PaperOrder,
+    #[serde(default)]
+    pub events: Vec<PaperOrderEvent>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -310,6 +377,8 @@ pub(super) struct PaperTradeState {
     pub(super) symbol_rules: HashMap<String, SymbolRules>,
     pub(super) account_metrics: HashMap<String, RollingMetrics>,
     pub(super) next_order_id: u64,
+    pub(super) next_event_id: u64,
+    pub(super) order_events: Vec<PaperOrderEvent>,
 }
 
 #[derive(Debug, Clone)]
@@ -349,6 +418,8 @@ pub struct PaperTradeSnapshot {
     pub orders: Vec<PaperOrder>,
     pub positions: Vec<PaperPosition>,
     pub fills: Vec<PaperFill>,
+    #[serde(default)]
+    pub events: Vec<PaperOrderEvent>,
     pub metrics: Option<PaperAccountMetrics>,
 }
 
@@ -375,4 +446,6 @@ pub struct PaperMarketUpdate {
     pub orders: Vec<PaperOrder>,
     pub positions: Vec<PaperPosition>,
     pub accounts: Vec<PaperAccount>,
+    #[serde(default)]
+    pub events: Vec<PaperOrderEvent>,
 }

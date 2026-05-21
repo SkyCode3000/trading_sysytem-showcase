@@ -10,16 +10,20 @@ use crate::config::PaperFeeTier;
 
 mod accounts;
 mod execution;
+mod lifecycle;
 mod market;
 mod orders;
 mod types;
 
 use execution::*;
+use lifecycle::*;
 pub use types::{
     PaperAccount, PaperAccountMetrics, PaperFeeTierSnapshot, PaperFill, PaperLiquidityRole,
     PaperMarketBar, PaperMarketBook, PaperMarketDepthLevel, PaperMarketTick, PaperMarketUpdate,
-    PaperOrder, PaperOrderRequest, PaperOrderStatus, PaperOrderType, PaperPosition, PaperSide,
-    PaperTimeInForce, PaperTradeConfig, PaperTradeSnapshot, SymbolRules,
+    PaperOrder, PaperOrderEvent, PaperOrderEventKind, PaperOrderLifecycle,
+    PaperOrderReplaceRequest, PaperOrderReplaceResult, PaperOrderRequest, PaperOrderStatus,
+    PaperOrderType, PaperPosition, PaperSide, PaperTimeInForce, PaperTradeConfig,
+    PaperTradeSnapshot, SymbolRules,
 };
 use types::{PaperTradeState, RollingMetricEntry};
 

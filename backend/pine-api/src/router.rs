@@ -179,6 +179,10 @@ fn paper_routes() -> Router<AppState> {
             "/v1/paper/orders/:order_id/cancel",
             post(handlers::paper_cancel_order),
         )
+        .route(
+            "/v1/paper/orders/:order_id",
+            patch(handlers::paper_replace_order),
+        )
         .route("/v1/paper/positions", get(handlers::paper_list_positions))
         .route("/v1/paper/fills", get(handlers::paper_list_fills))
         .route("/v1/paper/metrics", get(handlers::paper_metrics))

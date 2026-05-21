@@ -1553,3 +1553,199 @@ async fn book_depth_participation_caps_displayed_liquidity() {
         .expect("order should be updated");
     assert_eq!(updated_order.status, PaperOrderStatus::PartiallyFilled);
 }
+
+#[tokio::test]
+async fn submit_order_records_exchange_like_open_lifecycle_events() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(99.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    assert_eq!(order.status, PaperOrderStatus::New);
+    assert_eq!(order.lifecycle, PaperOrderLifecycle::Open);
+    let events = service.list_order_events(Some("acct")).await;
+    let kinds = events.iter().map(|event| event.kind).collect::<Vec<_>>();
+    assert_eq!(
+        kinds,
+        vec![
+            PaperOrderEventKind::Submitted,
+            PaperOrderEventKind::Accepted,
+            PaperOrderEventKind::Opened,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn latency_order_stays_submitted_until_activation_then_emits_ack_events() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        latency_ms: 1_000,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price_at("BTCUSDT", 100.0, 1_000).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+    assert_eq!(order.lifecycle, PaperOrderLifecycle::Submitted);
+
+    let initial_events = service.list_order_events(Some("acct")).await;
+    assert_eq!(initial_events.len(), 1);
+    assert_eq!(initial_events[0].kind, PaperOrderEventKind::Submitted);
+
+    let update = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 2_000,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    let event_kinds = update
+        .events
+        .iter()
+        .map(|event| event.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        event_kinds,
+        vec![
+            PaperOrderEventKind::Accepted,
+            PaperOrderEventKind::Opened,
+            PaperOrderEventKind::Filled,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cancel_order_records_canceled_lifecycle_event() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(99.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let canceled = service
+        .cancel_order(&order.id)
+        .await
+        .expect("order should cancel");
+    assert_eq!(canceled.status, PaperOrderStatus::Canceled);
+    assert_eq!(canceled.lifecycle, PaperOrderLifecycle::Canceled);
+    let events = service.list_order_events(Some("acct")).await;
+    assert_eq!(
+        events.last().map(|event| event.kind),
+        Some(PaperOrderEventKind::Canceled)
+    );
+}
+
+#[tokio::test]
+async fn replace_order_records_cancel_new_linked_lifecycle_events() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(99.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let replaced = service
+        .replace_order(
+            &order.id,
+            PaperOrderReplaceRequest {
+                price: Some(98.0),
+                stop_price: None,
+            },
+        )
+        .await
+        .expect("limit order should be replaceable");
+
+    assert_eq!(replaced.canceled_order.status, PaperOrderStatus::Canceled);
+    assert_eq!(replaced.replacement_order.status, PaperOrderStatus::New);
+    assert_eq!(replaced.replacement_order.price, Some(98.0));
+    let event_kinds = replaced
+        .events
+        .iter()
+        .map(|event| event.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        event_kinds,
+        vec![
+            PaperOrderEventKind::ReplaceRequested,
+            PaperOrderEventKind::Canceled,
+            PaperOrderEventKind::Submitted,
+            PaperOrderEventKind::Accepted,
+            PaperOrderEventKind::Opened,
+            PaperOrderEventKind::Replaced,
+        ]
+    );
+    let replaced_event = replaced
+        .events
+        .last()
+        .expect("replace link event should exist");
+    assert_eq!(
+        replaced_event.previous_order_id.as_deref(),
+        Some(order.id.as_str())
+    );
+    assert_eq!(
+        replaced_event.replacement_order_id.as_deref(),
+        Some(replaced.replacement_order.id.as_str())
+    );
+}

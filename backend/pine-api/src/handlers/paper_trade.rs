@@ -11,7 +11,8 @@ use super::common::{error_response_with_code, ErrorResponse};
 use crate::auth::AuthUser;
 use crate::paper_trade::{
     PaperAccount, PaperAccountMetrics, PaperMarketBar, PaperMarketBook, PaperMarketTick,
-    PaperMarketUpdate, PaperOrder, PaperOrderRequest, PaperTradeSnapshot, SymbolRules,
+    PaperMarketUpdate, PaperOrder, PaperOrderReplaceRequest, PaperOrderReplaceResult,
+    PaperOrderRequest, PaperTradeSnapshot, SymbolRules,
 };
 use crate::repositories::paper_repo::PaperRepository;
 use crate::state::AppState;
@@ -27,7 +28,7 @@ pub use accounts::{paper_get_account, paper_snapshot, paper_upsert_account};
 pub use market::{paper_process_bar, paper_process_tick};
 pub use orders::{
     paper_cancel_order, paper_list_fills, paper_list_orders, paper_list_positions, paper_metrics,
-    paper_submit_order,
+    paper_replace_order, paper_submit_order,
 };
 pub use requests::{
     PaperAccountQuery, PaperAccountRequest, PaperMarketBarRequest, PaperMarketTickRequest,

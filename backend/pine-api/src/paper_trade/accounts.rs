@@ -76,6 +76,16 @@ impl PaperTradeService {
             .collect()
     }
 
+    pub async fn list_order_events(&self, account_id: Option<&str>) -> Vec<PaperOrderEvent> {
+        let state = self.inner.read().await;
+        state
+            .order_events
+            .iter()
+            .filter(|event| account_id.map_or(true, |id| event.account_id == id))
+            .cloned()
+            .collect()
+    }
+
     pub async fn get_metrics(&self, account_id: &str) -> Option<PaperAccountMetrics> {
         let mut state = self.inner.write().await;
         if !state.accounts.contains_key(account_id) {
