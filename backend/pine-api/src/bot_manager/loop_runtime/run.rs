@@ -49,6 +49,30 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         .and_then(|v| v.as_u64())
         .unwrap_or(500) as u32;
     let execution_mode = parse_execution_mode(&bot.config);
+    let exchange_venue = ExchangeVenue::from_config(&bot.config);
+    let exchange =
+        match PaperExchangeAdapter::for_venue(state.paper_trade().clone(), exchange_venue) {
+            Ok(exchange) => exchange,
+            Err(err) => {
+                log_bot_event(
+                    &bot_repo,
+                    bot_id,
+                    None,
+                    "error",
+                    "exchange_adapter_unavailable",
+                    json!({
+                        "venue": err.venue.as_str(),
+                        "code": err.code,
+                        "error": err.message,
+                    }),
+                )
+                .await;
+                let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
+                emit_bot_update(&state, owner_id, bot_id, "error", None);
+                return;
+            }
+        };
+    let exchange_capabilities = exchange.capabilities();
     let inputs = bot
         .config
         .get("inputs")
@@ -82,6 +106,8 @@ pub(in crate::bot_manager) async fn run_bot_loop(
             "timeframe": bot.timeframe,
             "mode": bot.mode,
             "script_id": script_id,
+            "exchange_venue": exchange.venue().as_str(),
+            "exchange_capabilities": exchange_capabilities,
         }),
     )
     .await;
@@ -180,6 +206,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     if let Some(strategy_state) = interpreter.strategy_state().cloned() {
         sync_initial_strategy_state(
             &state,
+            &exchange,
             &bot_repo,
             &paper_repo,
             &strategy_state,
@@ -244,6 +271,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                     handle_bot_command(
                         command,
                         &state,
+                        &exchange,
                         &bot_repo,
                         &paper_repo,
                         &bot,
@@ -274,6 +302,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                 let tick_signature = tick_signature(tick.time, tick.price, tick.volume);
                 process_market_tick(
                     &state,
+                    &exchange,
                     &bot_repo,
                     &paper_repo,
                     bot_id,

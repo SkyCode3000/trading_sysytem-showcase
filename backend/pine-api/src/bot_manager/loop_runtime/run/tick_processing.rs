@@ -3,6 +3,7 @@ use super::*;
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn process_market_tick(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot_id: Uuid,
@@ -44,6 +45,7 @@ pub(super) async fn process_market_tick(
         let _ = interpreter.process_realtime_bar(confirmed, false, true);
         sync_interpreter_pending_orders(
             state,
+            exchange,
             bot_repo,
             paper_repo,
             interpreter,
@@ -84,6 +86,7 @@ pub(super) async fn process_market_tick(
         );
         sync_interpreter_pending_orders(
             state,
+            exchange,
             bot_repo,
             paper_repo,
             interpreter,
@@ -104,8 +107,7 @@ pub(super) async fn process_market_tick(
     }
 
     let account_id = owner_id.to_string();
-    let update = state
-        .paper_trade()
+    let Ok(exchange_update) = exchange
         .process_tick_for_account(
             &account_id,
             symbol,
@@ -115,7 +117,11 @@ pub(super) async fn process_market_tick(
                 volume: tick.volume,
             },
         )
-        .await;
+        .await
+    else {
+        return;
+    };
+    let update = exchange_update.update;
     let _ = paper_repo
         .upsert_positions(owner_id, &update.positions)
         .await;
@@ -166,6 +172,7 @@ fn should_process_current_bar(
 #[allow(clippy::too_many_arguments)]
 async fn sync_interpreter_pending_orders(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     interpreter: &Interpreter,
@@ -184,6 +191,7 @@ async fn sync_interpreter_pending_orders(
     if let Some(strategy_state) = interpreter.strategy_state().cloned() {
         sync_strategy_state(
             state,
+            exchange,
             bot_repo,
             paper_repo,
             &strategy_state,

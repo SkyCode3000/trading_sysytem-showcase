@@ -25,6 +25,7 @@ pub(super) fn build_syminfo(
 
 pub(super) async fn execute_paper_trade(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     paper_repo: &PaperRepository,
     user_id: Uuid,
     symbol: &str,
@@ -44,27 +45,22 @@ pub(super) async fn execute_paper_trade(
             qty_step: meta.qty_step,
             min_notional: meta.min_notional,
         };
-        let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
+        let _ = exchange.set_symbol_rules(symbol, rules).await;
     };
     let account_id = user_id.to_string();
     let account_currency = state.resolve_account_currency(&account_id, symbol).await;
-    let _ = state
-        .paper_trade()
+    let _ = exchange
         .ensure_account(&account_id, &account_currency)
         .await;
-    state
-        .paper_trade()
-        .set_last_price_at(symbol, price, time)
-        .await;
-    let qty = state
-        .paper_trade()
+    let _ = exchange.set_last_price_at(symbol, price, time).await;
+    let qty = exchange
         .clamp_market_order_qty(&account_id, symbol, side, qty)
-        .await;
+        .await
+        .ok()?;
     if qty <= 0.0 {
         return None;
     }
-    let order = state
-        .paper_trade()
+    let order = exchange
         .submit_order(PaperOrderRequest {
             account_id: account_id.clone(),
             symbol: symbol.to_string(),
@@ -80,9 +76,10 @@ pub(super) async fn execute_paper_trade(
             slippage_bps: None,
             post_only: false,
         })
-        .await;
-    let update = state
-        .paper_trade()
+        .await
+        .ok()?
+        .order;
+    let update = exchange
         .process_tick_for_account(
             &account_id,
             symbol,
@@ -92,7 +89,9 @@ pub(super) async fn execute_paper_trade(
                 volume: f64::INFINITY,
             },
         )
-        .await;
+        .await
+        .ok()?
+        .update;
     let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;
     let _ = paper_repo
         .upsert_positions(user_id, &update.positions)

@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) async fn submit_pending_paper_order(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     paper_repo: &PaperRepository,
     user_id: Uuid,
     symbol: &str,
@@ -20,20 +21,15 @@ pub(super) async fn submit_pending_paper_order(
             qty_step: meta.qty_step,
             min_notional: meta.min_notional,
         };
-        let _ = state
-            .paper_trade()
-            .set_symbol_rules(symbol, rules.clone())
-            .await;
+        let _ = exchange.set_symbol_rules(symbol, rules.clone()).await;
         symbol_rules = Some(rules);
     };
     let account_id = user_id.to_string();
     let account_currency = state.resolve_account_currency(&account_id, symbol).await;
-    let _ = state
-        .paper_trade()
+    let _ = exchange
         .ensure_account(&account_id, &account_currency)
         .await;
-    state
-        .paper_trade()
+    let _ = exchange
         .set_last_price_at(symbol, last_price, last_time)
         .await;
     let materialized = strategy_state.materialize_pending_order_for_external_execution(
@@ -47,16 +43,15 @@ pub(super) async fn submit_pending_paper_order(
     let (side, order_type, _, _) = map_pending_order(pending_order);
     let mut qty = materialized.qty;
     if pending_order.from_entry.is_empty() {
-        qty = state
-            .paper_trade()
+        qty = exchange
             .clamp_order_qty_at_price(&account_id, symbol, side, qty, materialized.price_for_qty)
-            .await;
+            .await
+            .ok()?;
     };
     if qty <= 0.0 {
         return None;
     }
-    let order = state
-        .paper_trade()
+    let order = exchange
         .submit_order(PaperOrderRequest {
             account_id: account_id.clone(),
             symbol: symbol.to_string(),
@@ -72,13 +67,16 @@ pub(super) async fn submit_pending_paper_order(
             slippage_bps: None,
             post_only: false,
         })
-        .await;
+        .await
+        .ok()?
+        .order;
     let _ = paper_repo.upsert_orders(user_id, &[order.clone()]).await;
     Some(order)
 }
 
 pub(super) async fn cancel_pending_paper_order(
-    state: &AppState,
+    _state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot_id: Uuid,
@@ -92,9 +90,10 @@ pub(super) async fn cancel_pending_paper_order(
     last_price: f64,
     last_time: i64,
 ) {
-    let Some(order) = state.paper_trade().cancel_order(order_id).await else {
+    let Ok(response) = exchange.cancel_order(order_id).await else {
         return;
     };
+    let order = response.order;
     let _ = paper_repo.upsert_orders(owner_id, &[order.clone()]).await;
     record_bot_updates(
         bot_repo,

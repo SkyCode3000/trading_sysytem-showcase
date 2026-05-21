@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) async fn sync_strategy_state(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     strategy_state: &pine_runtime::strategy::StrategyState,
@@ -18,7 +19,10 @@ pub(super) async fn sync_strategy_state(
     last_time: i64,
 ) {
     let account_id = owner_id.to_string();
-    let known_orders = state.paper_trade().list_orders(Some(&account_id)).await;
+    let known_orders = exchange
+        .list_orders(Some(&account_id))
+        .await
+        .unwrap_or_default();
     let mut known_by_id = known_orders
         .into_iter()
         .map(|order| (order.id.clone(), order))
@@ -40,6 +44,7 @@ pub(super) async fn sync_strategy_state(
                 if is_active_order_status(existing.status) {
                     cancel_pending_paper_order(
                         state,
+                        exchange,
                         bot_repo,
                         paper_repo,
                         bot_id,
@@ -70,6 +75,7 @@ pub(super) async fn sync_strategy_state(
                     if is_active_order_status(existing.status) {
                         cancel_pending_paper_order(
                             state,
+                            exchange,
                             bot_repo,
                             paper_repo,
                             bot_id,
@@ -94,6 +100,7 @@ pub(super) async fn sync_strategy_state(
         }
         if let Some(order) = submit_pending_paper_order(
             state,
+            exchange,
             paper_repo,
             owner_id,
             bot_symbol,

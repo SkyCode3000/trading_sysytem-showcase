@@ -3,6 +3,7 @@ use super::*;
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn modify_bot_order_runtime(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -27,10 +28,12 @@ pub(super) async fn modify_bot_order_runtime(
         return Err("Order is not modifiable.".to_string());
     }
 
-    let current_order = state
-        .paper_trade()
-        .cancel_order(order_id)
+    let current_order = exchange
+        .list_orders(Some(&owner_id.to_string()))
         .await
+        .map_err(|error| error.message)?
+        .into_iter()
+        .find(|order| order.id == order_id)
         .ok_or_else(|| "Order not found.".to_string())?;
     if current_order.account_id != owner_id.to_string() {
         return Err("Forbidden.".to_string());
@@ -48,24 +51,18 @@ pub(super) async fn modify_bot_order_runtime(
         return Err("Order has no remaining quantity.".to_string());
     }
 
-    let replacement = state
-        .paper_trade()
-        .submit_order(PaperOrderRequest {
-            account_id: current_order.account_id.clone(),
-            symbol: current_order.symbol.clone(),
-            side: current_order.side,
-            order_type: current_order.order_type,
-            time_in_force: current_order.time_in_force,
-            qty: remaining_qty,
-            price: next_price,
-            stop_price: next_stop_price,
-            fee_bps: None,
-            maker_fee_bps: Some(current_order.maker_fee_bps),
-            taker_fee_bps: Some(current_order.taker_fee_bps),
-            slippage_bps: Some(current_order.slippage_bps),
-            post_only: current_order.post_only,
-        })
-        .await;
+    let replace = exchange
+        .amend_order(
+            order_id,
+            PaperOrderReplaceRequest {
+                price: next_price,
+                stop_price: next_stop_price,
+            },
+        )
+        .await
+        .map_err(|error| error.message)?;
+    let current_order = replace.canceled_order;
+    let replacement = replace.replacement_order;
 
     paper_repo
         .upsert_orders(owner_id, &[current_order.clone(), replacement.clone()])

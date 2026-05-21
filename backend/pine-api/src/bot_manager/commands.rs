@@ -3,6 +3,7 @@ use super::*;
 pub(super) async fn handle_bot_command(
     command: BotCommand,
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -16,9 +17,10 @@ pub(super) async fn handle_bot_command(
 ) {
     match command {
         BotCommand::CancelOrder { order_id, respond } => {
-            let result =
-                cancel_bot_order_runtime(state, bot_repo, paper_repo, bot, owner_id, &order_id)
-                    .await;
+            let result = cancel_bot_order_runtime(
+                state, exchange, bot_repo, paper_repo, bot, owner_id, &order_id,
+            )
+            .await;
             match &result {
                 Ok(order) => {
                     log_bot_event(
@@ -57,6 +59,7 @@ pub(super) async fn handle_bot_command(
         } => {
             let result = modify_bot_order_runtime(
                 state,
+                exchange,
                 bot_repo,
                 paper_repo,
                 bot,
@@ -107,6 +110,7 @@ pub(super) async fn handle_bot_command(
         BotCommand::ClosePosition { respond } => {
             let result = close_bot_position_runtime(
                 state,
+                exchange,
                 bot_repo,
                 paper_repo,
                 bot,
@@ -152,7 +156,8 @@ pub(super) async fn handle_bot_command(
 }
 
 pub(super) async fn cancel_bot_order_runtime(
-    state: &AppState,
+    _state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -170,11 +175,11 @@ pub(super) async fn cancel_bot_order_runtime(
         return Err("Order is not cancelable.".to_string());
     }
 
-    let order = state
-        .paper_trade()
+    let response = exchange
         .cancel_order(order_id)
         .await
-        .ok_or_else(|| "Order not found.".to_string())?;
+        .map_err(|error| error.message)?;
+    let order = response.order;
     if order.account_id != owner_id.to_string() {
         return Err("Forbidden.".to_string());
     }
@@ -209,6 +214,7 @@ pub(super) async fn cancel_bot_order_runtime(
 
 pub(super) async fn close_bot_position_runtime(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -227,22 +233,21 @@ pub(super) async fn close_bot_position_runtime(
             qty_step: meta.qty_step,
             min_notional: meta.min_notional,
         };
-        let _ = state
-            .paper_trade()
-            .set_symbol_rules(&bot.symbol, rules)
-            .await;
+        let _ = exchange.set_symbol_rules(&bot.symbol, rules).await;
     }
 
     let account_id = owner_id.to_string();
     let account_currency = state
         .resolve_account_currency(&account_id, &bot.symbol)
         .await;
-    let _ = state
-        .paper_trade()
+    let _ = exchange
         .ensure_account(&account_id, &account_currency)
         .await;
 
-    let positions = state.paper_trade().list_positions(Some(&account_id)).await;
+    let positions = exchange
+        .list_positions(Some(&account_id))
+        .await
+        .unwrap_or_default();
     let position = positions
         .iter()
         .find(|pos| pos.symbol == bot.symbol)
@@ -268,12 +273,10 @@ pub(super) async fn close_bot_position_runtime(
     } else {
         PaperSide::Buy
     };
-    state
-        .paper_trade()
+    let _ = exchange
         .set_last_price_at(&bot.symbol, last_price, last_time)
         .await;
-    let order = state
-        .paper_trade()
+    let order = exchange
         .submit_order(PaperOrderRequest {
             account_id: account_id.clone(),
             symbol: bot.symbol.clone(),
@@ -289,7 +292,9 @@ pub(super) async fn close_bot_position_runtime(
             slippage_bps: None,
             post_only: false,
         })
-        .await;
+        .await
+        .map_err(|error| error.message)?
+        .order;
     if order.status == crate::paper_trade::PaperOrderStatus::Rejected {
         return Err(format!(
             "Close order rejected: {}.",
@@ -300,8 +305,7 @@ pub(super) async fn close_bot_position_runtime(
         ));
     }
 
-    let update = state
-        .paper_trade()
+    let update = exchange
         .process_tick_for_account(
             &account_id,
             &bot.symbol,
@@ -311,7 +315,9 @@ pub(super) async fn close_bot_position_runtime(
                 volume: f64::INFINITY,
             },
         )
-        .await;
+        .await
+        .map_err(|error| error.message)?
+        .update;
 
     paper_repo
         .upsert_orders(owner_id, &[order.clone()])

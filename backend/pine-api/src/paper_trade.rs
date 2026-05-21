@@ -13,6 +13,7 @@ mod execution;
 mod lifecycle;
 mod market;
 mod orders;
+mod reconcile;
 mod replay;
 mod types;
 

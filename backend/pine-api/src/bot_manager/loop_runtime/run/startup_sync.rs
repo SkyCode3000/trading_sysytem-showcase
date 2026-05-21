@@ -3,6 +3,7 @@ use super::*;
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn sync_initial_strategy_state(
     state: &AppState,
+    exchange: &PaperExchangeAdapter,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     strategy_state: &pine_runtime::strategy::StrategyState,
@@ -25,6 +26,7 @@ pub(super) async fn sync_initial_strategy_state(
         };
         if let Some((order, update)) = execute_paper_trade(
             state,
+            exchange,
             paper_repo,
             owner_id,
             symbol,
@@ -63,6 +65,7 @@ pub(super) async fn sync_initial_strategy_state(
 
     sync_strategy_state(
         state,
+        exchange,
         bot_repo,
         paper_repo,
         strategy_state,

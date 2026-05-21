@@ -23,9 +23,10 @@ use crate::compiler_cache::compile_cached;
 use crate::config::AppConfig;
 use crate::data::SymbolMetadata;
 use crate::events::{AppEvent, AppEventPayload};
+use crate::exchange_adapter::{ExchangeAdapter, ExchangeVenue, PaperExchangeAdapter};
 use crate::paper_trade::{
-    PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderRequest, PaperOrderStatus,
-    PaperOrderType, PaperSide, PaperTimeInForce, SymbolRules,
+    PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderReplaceRequest, PaperOrderRequest,
+    PaperOrderStatus, PaperOrderType, PaperSide, PaperTimeInForce, SymbolRules,
 };
 use crate::realtime_support::TickAggregator;
 use crate::repositories::{

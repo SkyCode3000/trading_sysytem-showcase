@@ -11,6 +11,7 @@ pub mod data;
 pub mod db;
 pub mod error;
 pub mod events;
+pub mod exchange_adapter;
 pub mod handlers;
 pub mod logging;
 pub mod metrics;
