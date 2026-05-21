@@ -316,6 +316,10 @@ impl PaperTradeService {
             activate_at,
             cancel_requested_at: None,
             cancel_effective_at: None,
+            replace_requested_at: None,
+            replace_effective_at: None,
+            replace_price: None,
+            replace_stop_price: None,
             updated_at: now,
         };
         state.orders.insert(order_id, order.clone());
@@ -450,6 +454,41 @@ impl PaperTradeService {
         let event_start = {
             let mut state = self.inner.write().await;
             let event_start = state.order_events.len();
+            if self.config.command_latency_ms > 0 {
+                let request_time = state
+                    .last_market_times
+                    .get(&current_order.symbol)
+                    .copied()
+                    .unwrap_or_else(unix_now_ms);
+                let effective_at = request_time.saturating_add(self.config.command_latency_ms);
+                let pending_order = {
+                    let order = state
+                        .orders
+                        .get_mut(order_id)
+                        .ok_or_else(|| REPLACE_NOT_FOUND.to_string())?;
+                    order.replace_requested_at = Some(request_time);
+                    order.replace_effective_at = Some(effective_at);
+                    order.replace_price = price;
+                    order.replace_stop_price = stop_price;
+                    order.updated_at = unix_now_ms();
+                    order.clone()
+                };
+                let requested = push_order_event(
+                    &mut state,
+                    &pending_order,
+                    PaperOrderEventKind::ReplaceRequested,
+                    None,
+                    Some(current_order.id.clone()),
+                    None,
+                    request_time,
+                );
+                return Ok(PaperOrderReplaceResult {
+                    canceled_order: pending_order.clone(),
+                    replacement_order: pending_order.clone(),
+                    pending_order: Some(pending_order),
+                    events: vec![requested],
+                });
+            }
             push_order_event(
                 &mut state,
                 &current_order,
@@ -519,6 +558,7 @@ impl PaperTradeService {
         Ok(PaperOrderReplaceResult {
             canceled_order,
             replacement_order,
+            pending_order: None,
             events,
         })
     }

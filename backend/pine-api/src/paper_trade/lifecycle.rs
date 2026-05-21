@@ -96,6 +96,10 @@ pub(super) fn set_order_canceled(
         order.lifecycle = PaperOrderLifecycle::Canceled;
         order.cancel_requested_at = None;
         order.cancel_effective_at = None;
+        order.replace_requested_at = None;
+        order.replace_effective_at = None;
+        order.replace_price = None;
+        order.replace_stop_price = None;
         order.updated_at = now;
         let canceled = order.clone();
         updated_orders.insert(canceled.id.clone(), canceled.clone());

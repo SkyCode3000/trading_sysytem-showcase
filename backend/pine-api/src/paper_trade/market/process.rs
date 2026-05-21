@@ -462,6 +462,133 @@ fn process_due_cancel_requests(
     }
 }
 
+fn reset_passive_queue_after_replace(
+    order: &mut PaperOrder,
+    config: &PaperTradeConfig,
+    current_book: Option<&PaperMarketBook>,
+) {
+    if !config.passive_queue_model
+        || order.order_type != PaperOrderType::Limit
+        || order.liquidity_role != PaperLiquidityRole::Maker
+    {
+        order.queue_price = None;
+        order.queue_ahead_qty = None;
+        return;
+    }
+    let Some(price) = order.price else {
+        order.queue_price = None;
+        order.queue_ahead_qty = None;
+        return;
+    };
+    let queue_ahead = current_book
+        .map(|book| book.resting_qty_at_price(order.side, price))
+        .unwrap_or(0.0)
+        .max(0.0);
+    order.queue_price = Some(price);
+    order.queue_ahead_qty = Some(queue_ahead);
+}
+
+fn clear_pending_replace(order: &mut PaperOrder) {
+    order.replace_requested_at = None;
+    order.replace_effective_at = None;
+    order.replace_price = None;
+    order.replace_stop_price = None;
+}
+
+fn process_due_replace_requests(
+    state: &mut PaperTradeState,
+    config: &PaperTradeConfig,
+    account_id_filter: Option<&str>,
+    symbol: &str,
+    last_price: f64,
+    current_book: Option<&PaperMarketBook>,
+    now: i64,
+    timestamp: i64,
+    updated_orders: &mut HashMap<String, PaperOrder>,
+    events: &mut Vec<PaperOrderEvent>,
+) {
+    let order_ids: Vec<String> = state
+        .orders
+        .values()
+        .filter(|order| {
+            matches!(
+                order.status,
+                PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+            ) && order.symbol == symbol
+                && account_id_filter.map_or(true, |account_id| order.account_id == account_id)
+                && order
+                    .replace_effective_at
+                    .map_or(false, |effective_at| effective_at <= timestamp)
+        })
+        .map(|order| order.id.clone())
+        .collect();
+
+    for order_id in order_ids {
+        let Some(order_snapshot) = state.orders.get(&order_id).cloned() else {
+            continue;
+        };
+        let next_price = order_snapshot.replace_price.or(order_snapshot.price);
+        let next_stop_price = order_snapshot
+            .replace_stop_price
+            .or(order_snapshot.stop_price);
+        let reference_price = current_book
+            .and_then(|book| book.execution_reference_price(order_snapshot.side))
+            .or(Some(last_price));
+        let next_liquidity_role = resolve_liquidity_role(
+            order_snapshot.order_type,
+            order_snapshot.side,
+            next_price,
+            next_stop_price,
+            reference_price,
+            order_snapshot.stop_triggered,
+        );
+        let reject_reason =
+            if order_snapshot.post_only && next_liquidity_role == PaperLiquidityRole::Taker {
+                Some("post_only_would_cross".to_string())
+            } else {
+                None
+            };
+
+        let Some(order) = state.orders.get_mut(&order_id) else {
+            continue;
+        };
+        if let Some(reason) = reject_reason {
+            clear_pending_replace(order);
+            order.updated_at = now;
+            let rejected = order.clone();
+            updated_orders.insert(rejected.id.clone(), rejected.clone());
+            events.push(push_order_event(
+                state,
+                &rejected,
+                PaperOrderEventKind::ReplaceRejected,
+                Some(reason),
+                Some(order_snapshot.id.clone()),
+                Some(order_snapshot.id.clone()),
+                timestamp,
+            ));
+            continue;
+        }
+
+        order.price = next_price;
+        order.stop_price = next_stop_price;
+        order.liquidity_role = next_liquidity_role;
+        clear_pending_replace(order);
+        reset_passive_queue_after_replace(order, config, current_book);
+        order.updated_at = now;
+        let replaced = order.clone();
+        updated_orders.insert(replaced.id.clone(), replaced.clone());
+        events.push(push_order_event(
+            state,
+            &replaced,
+            PaperOrderEventKind::Replaced,
+            None,
+            Some(order_snapshot.id.clone()),
+            Some(order_snapshot.id.clone()),
+            timestamp,
+        ));
+    }
+}
+
 impl PaperTradeService {
     pub(super) async fn process_market(
         &self,
@@ -494,6 +621,19 @@ impl PaperTradeService {
         let mut updated_accounts: HashMap<String, PaperAccount> = HashMap::new();
         let mut fills: Vec<PaperFill> = Vec::new();
         let mut events: Vec<PaperOrderEvent> = Vec::new();
+
+        process_due_replace_requests(
+            &mut state,
+            &self.config,
+            account_id_filter,
+            symbol,
+            last_price,
+            current_book.as_ref(),
+            now,
+            timestamp,
+            &mut updated_orders,
+            &mut events,
+        );
 
         process_due_cancel_requests(
             &mut state,
@@ -897,8 +1037,10 @@ impl PaperTradeService {
 
                 let mut fill_event = None;
                 let mut cancel_rejected_after_fill = None;
+                let mut replace_rejected_after_fill = None;
                 if let Some(order) = state.orders.get_mut(&order_id) {
                     let had_pending_cancel = order.cancel_requested_at.is_some();
+                    let had_pending_replace = order.replace_requested_at.is_some();
                     if triggered {
                         order.stop_triggered = true;
                     }
@@ -922,12 +1064,14 @@ impl PaperTradeService {
                         order.lifecycle = PaperOrderLifecycle::Filled;
                         order.cancel_requested_at = None;
                         order.cancel_effective_at = None;
+                        clear_pending_replace(order);
                         PaperOrderEventKind::Filled
                     } else if order.time_in_force == PaperTimeInForce::Ioc {
                         order.status = PaperOrderStatus::Canceled;
                         order.lifecycle = PaperOrderLifecycle::Canceled;
                         order.cancel_requested_at = None;
                         order.cancel_effective_at = None;
+                        clear_pending_replace(order);
                         PaperOrderEventKind::Canceled
                     } else {
                         order.status = PaperOrderStatus::PartiallyFilled;
@@ -957,6 +1101,9 @@ impl PaperTradeService {
                     if had_pending_cancel && event_kind == PaperOrderEventKind::Filled {
                         cancel_rejected_after_fill = Some(updated_order.clone());
                     }
+                    if had_pending_replace && event_kind == PaperOrderEventKind::Filled {
+                        replace_rejected_after_fill = Some(updated_order.clone());
+                    }
                 }
                 if let Some((order, event_kind, reason)) = fill_event {
                     events.push(push_order_event(
@@ -971,6 +1118,17 @@ impl PaperTradeService {
                         Some("already_filled".to_string()),
                         None,
                         None,
+                        timestamp,
+                    ));
+                }
+                if let Some(order) = replace_rejected_after_fill {
+                    events.push(push_order_event(
+                        &mut state,
+                        &order,
+                        PaperOrderEventKind::ReplaceRejected,
+                        Some("already_filled".to_string()),
+                        Some(order.id.clone()),
+                        Some(order.id.clone()),
                         timestamp,
                     ));
                 }

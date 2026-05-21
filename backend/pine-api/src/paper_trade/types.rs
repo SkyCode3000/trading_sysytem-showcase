@@ -126,6 +126,14 @@ pub struct PaperOrder {
     pub cancel_requested_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cancel_effective_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_requested_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_effective_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_price: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_stop_price: Option<f64>,
     pub updated_at: i64,
 }
 
@@ -278,6 +286,8 @@ pub struct PaperOrderReplaceRequest {
 pub struct PaperOrderReplaceResult {
     pub canceled_order: PaperOrder,
     pub replacement_order: PaperOrder,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_order: Option<PaperOrder>,
     #[serde(default)]
     pub events: Vec<PaperOrderEvent>,
 }

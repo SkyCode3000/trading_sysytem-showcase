@@ -2152,6 +2152,163 @@ async fn delayed_cancel_can_lose_race_to_fill_before_ack() {
 }
 
 #[tokio::test]
+async fn delayed_replace_ack_amends_order_on_market_time() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        command_latency_ms: 1_000,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price_at("BTCUSDT", 100.0, 1_000).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(90.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+
+    let pending = service
+        .replace_order(
+            &order.id,
+            PaperOrderReplaceRequest {
+                price: Some(95.0),
+                stop_price: None,
+            },
+        )
+        .await
+        .expect("replace request should be accepted");
+    let pending_order = pending
+        .pending_order
+        .expect("delayed replace should return pending order");
+    assert_eq!(pending_order.price, Some(90.0));
+    assert_eq!(pending_order.replace_price, Some(95.0));
+    assert_eq!(pending_order.replace_requested_at, Some(1_000));
+    assert_eq!(pending_order.replace_effective_at, Some(2_000));
+    assert_eq!(
+        pending.events[0].kind,
+        PaperOrderEventKind::ReplaceRequested
+    );
+
+    let early = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1_500,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert!(early.fills.is_empty());
+    assert!(early.events.is_empty());
+
+    let ack = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 2_000,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    let replaced = ack
+        .orders
+        .iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("replace ack should update the order");
+    assert_eq!(replaced.status, PaperOrderStatus::New);
+    assert_eq!(replaced.price, Some(95.0));
+    assert_eq!(replaced.replace_requested_at, None);
+    assert_eq!(replaced.replace_effective_at, None);
+    assert_eq!(
+        ack.events.last().map(|event| event.kind),
+        Some(PaperOrderEventKind::Replaced)
+    );
+}
+
+#[tokio::test]
+async fn delayed_replace_can_lose_race_to_fill_before_ack() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        command_latency_ms: 1_000,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price_at("BTCUSDT", 101.0, 1_000).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(100.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+    service
+        .replace_order(
+            &order.id,
+            PaperOrderReplaceRequest {
+                price: Some(90.0),
+                stop_price: None,
+            },
+        )
+        .await
+        .expect("replace request should be accepted");
+
+    let update = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1_500,
+                price: 99.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert_eq!(update.fills.len(), 1);
+    let filled = update
+        .orders
+        .iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("fill should update the order");
+    assert_eq!(filled.status, PaperOrderStatus::Filled);
+    assert_eq!(filled.replace_requested_at, None);
+    assert_eq!(filled.replace_effective_at, None);
+    let event_kinds = update
+        .events
+        .iter()
+        .map(|event| event.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        event_kinds,
+        vec![
+            PaperOrderEventKind::Filled,
+            PaperOrderEventKind::ReplaceRejected,
+        ]
+    );
+}
+
+#[tokio::test]
 async fn replace_order_records_cancel_new_linked_lifecycle_events() {
     let service = PaperTradeService::new();
     service.upsert_account("acct", "USDT", 100_000.0).await;
