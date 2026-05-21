@@ -5,7 +5,7 @@ import type {
   UTCTimestamp,
   WhitespaceData,
 } from 'lightweight-charts'
-import { TV_THEME } from '../../chart/theme'
+import { FALLBACK_PALETTE, TV_THEME } from '../../chart/theme'
 import type { BarPlot, CandlePlot } from '../../lib/api'
 import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
@@ -61,13 +61,14 @@ export const buildBarPlotData = (
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
       continue
     }
+    const color = colorFromRgba(plot.color[i]) ?? FALLBACK_PALETTE[0]
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
       high: plot.high[i] as number,
       low: plot.low[i] as number,
       close: plot.close[i] as number,
-      color: colorFromRgba(plot.color[i]) ?? undefined,
+      color,
     })
   }
   return data
@@ -94,15 +95,18 @@ export const buildCandlePlotData = (
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
       continue
     }
+    const color = colorFromRgba(plot.color[i]) ?? FALLBACK_PALETTE[0]
+    const wickColor = colorFromRgba(plot.wickcolor[i]) ?? color
+    const borderColor = colorFromRgba(plot.bordercolor[i]) ?? color
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
       high: plot.high[i] as number,
       low: plot.low[i] as number,
       close: plot.close[i] as number,
-      color: colorFromRgba(plot.color[i]) ?? undefined,
-      wickColor: colorFromRgba(plot.wickcolor[i]) ?? undefined,
-      borderColor: colorFromRgba(plot.bordercolor[i]) ?? undefined,
+      color,
+      wickColor,
+      borderColor,
     })
   }
   return data
