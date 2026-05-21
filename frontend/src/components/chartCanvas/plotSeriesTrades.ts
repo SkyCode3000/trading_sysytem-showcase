@@ -2,6 +2,9 @@ import { TV_THEME } from '../../chart/theme'
 import { toTimestamp } from './helpers'
 import type { PlotMarkerInput } from './markers'
 
+export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
+export const STRATEGY_TRADE_MARKER_SIZE = 18
+
 export type TradeMarkerTrade = {
   entryBar: number
   exitBar: number
@@ -123,9 +126,10 @@ export const buildTradeMarkers = (
           time: toTimestamp(bars[entryIndex].time),
           value,
           color: shortTrade ? TV_THEME.down : TV_THEME.up,
-          shape: shortTrade ? 'arrowDown' : 'arrowUp',
-          size: 14,
+          shape: shortTrade ? 'labelDown' : 'labelUp',
+          size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
+          textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
           verticalAnchor: 'price',
         })
       }
@@ -141,9 +145,10 @@ export const buildTradeMarkers = (
           time: toTimestamp(bars[exitIndex].time),
           value,
           color: shortTrade ? TV_THEME.up : TV_THEME.down,
-          shape: shortTrade ? 'arrowUp' : 'arrowDown',
-          size: 14,
+          shape: shortTrade ? 'labelUp' : 'labelDown',
+          size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
+          textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
           verticalAnchor: 'price',
         })
       }
