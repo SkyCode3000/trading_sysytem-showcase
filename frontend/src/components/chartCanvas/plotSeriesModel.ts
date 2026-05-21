@@ -1,7 +1,13 @@
 import { LineStyle, LineType } from 'lightweight-charts'
 import type { PlotStyle, PlotType } from '../../lib/api'
 
-export type PlotMarkerShape = 'cross' | 'circle' | 'diamond'
+export type PlotMarkerShape =
+  | 'cross'
+  | 'circle'
+  | 'diamond'
+  | 'square'
+  | 'triangleUp'
+  | 'triangleDown'
 export type PlotSeriesTypeOverride =
   | 'line'
   | 'line_breaks'
@@ -137,11 +143,33 @@ export const isHistogramPlot = (plotType: PlotType): boolean =>
 export const isAreaPlot = (plotType: PlotType): boolean =>
   plotType === 'Area' || plotType === 'AreaBr'
 
-export const markerShapeForPlot = (plotType: PlotType): PlotMarkerShape | null => {
+export const markerShapeForPlot = (
+  plotType: PlotType,
+  shape?: string | null
+): PlotMarkerShape | null => {
   switch (plotType) {
     case 'Cross':
       return 'cross'
     case 'Circle':
+      switch (shape) {
+        case 'shape_triangle_up':
+        case 'shape_arrow_up':
+        case 'shape_label_up':
+          return 'triangleUp'
+        case 'shape_triangle_down':
+        case 'shape_arrow_down':
+        case 'shape_label_down':
+          return 'triangleDown'
+        case 'shape_square':
+          return 'square'
+        case 'shape_diamond':
+          return 'diamond'
+        case 'shape_cross':
+        case 'shape_xcross':
+          return 'cross'
+        default:
+          break
+      }
       return 'circle'
     case 'SteplineWithDiamonds':
       return 'diamond'

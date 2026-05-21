@@ -90,6 +90,8 @@ export interface PlotDef {
   precision?: number | null
   force_overlay?: boolean | null
   style_code?: number | null
+  location?: number | null
+  shape?: string | null
 }
 
 export type PlotType =

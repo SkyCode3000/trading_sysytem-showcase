@@ -101,7 +101,7 @@ export const buildRenderPlotContext = ({
     precisionOverride
   )
   const plotPriceFormatOptions = buildPriceFormatOptions(plotPriceFormat)
-  const markerShape = markerShapeForPlot(effectivePlotType)
+  const markerShape = markerShapeForPlot(effectivePlotType, plot.shape)
   const barIndexOffsetValue = barIndexOffset ?? 0
   const plotSeriesCache = structure.plotSeriesDataRefs.get(plot.id)
   const dataChanged =

@@ -203,6 +203,8 @@ mod tests {
             precision: None,
             force_overlay: None,
             style_code: None,
+            location: None,
+            shape: None,
         }];
 
         let hash_a = build_result_hash(

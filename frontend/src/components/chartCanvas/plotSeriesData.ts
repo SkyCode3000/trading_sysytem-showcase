@@ -5,9 +5,30 @@ import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
 type PlotPoint = { time: UTCTimestamp; value?: number; color?: string }
 
+const LOCATION_BELOWBAR = 1
+const LOCATION_BOTTOM = 3
+const LOCATION_ABSOLUTE = 4
+
+const isMarkerLocationPlot = (plot: PlotDef): boolean =>
+  plot.plot_type === 'Circle' && plot.location !== null && plot.location !== undefined
+
+const resolveMarkerLocationValue = (
+  plot: PlotDef,
+  value: number,
+  bar: { high?: number; low?: number }
+): number | null => {
+  if (!isMarkerLocationPlot(plot) || plot.location === LOCATION_ABSOLUTE) return value
+  if (value === 0) return null
+  if (plot.location === LOCATION_BELOWBAR || plot.location === LOCATION_BOTTOM) {
+    return Number.isFinite(bar.low) ? (bar.low as number) : value
+  }
+  return Number.isFinite(bar.high) ? (bar.high as number) : value
+}
+
 export const buildPlotSeriesData = (
+  plot: PlotDef,
   values: (number | null)[],
-  bars: { time: number }[],
+  bars: { time: number; high?: number; low?: number }[],
   offset: number,
   barIndexOffset: number = 0,
   showLast?: number | null,
@@ -26,8 +47,13 @@ export const buildPlotSeriesData = (
     if (value === null || value === undefined) {
       data.push({ time })
     } else {
+      const markerValue = resolveMarkerLocationValue(plot, value, bars[shiftedIndex])
+      if (markerValue === null) {
+        data.push({ time })
+        continue
+      }
       const color = plotColors ? colorFromRgba(plotColors[i]) : undefined
-      data.push(color ? { time, value, color } : { time, value })
+      data.push(color ? { time, value: markerValue, color } : { time, value: markerValue })
     }
   }
 
@@ -63,6 +89,7 @@ export const normalizePlotSeries = (
 } => {
   const baseColor = resolvePlotColor(plot, paletteIndex)
   const rawData = buildPlotSeriesData(
+    plot,
     values,
     bars,
     plot.offset,

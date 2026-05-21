@@ -26,8 +26,10 @@ export const withAlpha = (color: string, alpha: number): string => {
       const r = Number.parseInt(hex.slice(0, 2), 16)
       const g = Number.parseInt(hex.slice(2, 4), 16)
       const b = Number.parseInt(hex.slice(4, 6), 16)
+      const existingAlpha =
+        hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1
       if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
-        return `rgba(${r}, ${g}, ${b}, ${clamped})`
+        return `rgba(${r}, ${g}, ${b}, ${existingAlpha * clamped})`
       }
     }
     return trimmed
@@ -36,7 +38,8 @@ export const withAlpha = (color: string, alpha: number): string => {
   if (!match) return trimmed
   const parts = match[1].split(',').map((part) => Number(part.trim()))
   if (parts.length < 3 || parts.some((value) => !Number.isFinite(value))) return trimmed
-  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${clamped})`
+  const existingAlpha = parts.length >= 4 ? Math.min(Math.max(parts[3], 0), 1) : 1
+  return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${existingAlpha * clamped})`
 }
 
 export const toLineWidth = (width: number): LineWidth => {

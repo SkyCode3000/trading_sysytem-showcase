@@ -74,6 +74,25 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             ctx.closePath()
             ctx.fill()
             break
+          case 'square':
+            ctx.fillRect(marker.x - half, marker.y - half, size, size)
+            break
+          case 'triangleUp':
+            ctx.beginPath()
+            ctx.moveTo(marker.x, marker.y - half)
+            ctx.lineTo(marker.x + half, marker.y + half)
+            ctx.lineTo(marker.x - half, marker.y + half)
+            ctx.closePath()
+            ctx.fill()
+            break
+          case 'triangleDown':
+            ctx.beginPath()
+            ctx.moveTo(marker.x, marker.y + half)
+            ctx.lineTo(marker.x + half, marker.y - half)
+            ctx.lineTo(marker.x - half, marker.y - half)
+            ctx.closePath()
+            ctx.fill()
+            break
           case 'cross':
             ctx.lineWidth = Math.max(1, Math.round(size / 3))
             ctx.beginPath()

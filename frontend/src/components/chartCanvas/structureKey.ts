@@ -68,6 +68,8 @@ export const buildStructureKey = ({
         plot.show_last ?? '',
         plot.precision ?? '',
         plot.force_overlay ?? '',
+        plot.location ?? '',
+        plot.shape ?? '',
         plotStyles?.[plot.id]?.seriesType ?? '',
       ].join(':')
     )
