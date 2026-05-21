@@ -61,10 +61,18 @@ export const markerVerticalPlacementForPlot = (
   }
 
   const barPadding = Math.round(markerSize / 2 + 2)
+  const hasMarkerText = Boolean(plot.text && plot.text.trim())
   switch (plot.location) {
     case LOCATION_ABOVEBAR:
+      return {
+        anchor: 'price',
+        offsetPx: hasMarkerText ? -Math.round(markerSize / 2) : 0,
+      }
     case LOCATION_BELOWBAR:
-      return { anchor: 'price', offsetPx: 0 }
+      return {
+        anchor: 'price',
+        offsetPx: hasMarkerText ? Math.round(markerSize / 2) : 0,
+      }
     case LOCATION_TOP:
       return { anchor: 'top', offsetPx: Math.max(4, barPadding) }
     case LOCATION_BOTTOM:
