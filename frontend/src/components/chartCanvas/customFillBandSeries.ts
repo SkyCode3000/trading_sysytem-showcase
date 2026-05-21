@@ -69,7 +69,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           return
         }
         ctx.beginPath()
-        for (let i = 0; i < xs.length; i += 1) {
+        ctx.moveTo(xs[0], upper[0])
+        for (let i = 1; i < xs.length; i += 1) {
           ctx.lineTo(xs[i], upper[i])
         }
         for (let i = xs.length - 1; i >= 0; i -= 1) {
