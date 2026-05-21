@@ -20,6 +20,7 @@ let previousStructureKeyInput:
       plotCandles: SafeResult['plotCandles']
       pineVersion?: string | null
       overlay: boolean
+      behindChart?: boolean | null
       showVolume: boolean
       paneProportions?: PaneProportions
       plotStyles?: Record<string, PlotStyleOverride> | null
@@ -46,6 +47,7 @@ export const buildStructureKey = ({
   const plotCandles = safeResult.plotCandles ?? []
   const pineVersion = safeResult.pineVersion ?? null
   const overlay = scriptMetadata?.overlay ?? true
+  const behindChart = scriptMetadata?.behind_chart ?? null
   if (
     previousStructureKeyInput &&
     previousStructureKeyInput.plotDefs === plotDefs &&
@@ -55,6 +57,7 @@ export const buildStructureKey = ({
     previousStructureKeyInput.plotCandles === plotCandles &&
     previousStructureKeyInput.pineVersion === pineVersion &&
     previousStructureKeyInput.overlay === overlay &&
+    previousStructureKeyInput.behindChart === behindChart &&
     previousStructureKeyInput.showVolume === showVolume &&
     previousStructureKeyInput.paneProportions === paneProportions &&
     previousStructureKeyInput.plotStyles === plotStyles
@@ -96,6 +99,7 @@ export const buildStructureKey = ({
   const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')
   const key = [
     `o:${overlay ? 1 : 0}`,
+    `bc:${behindChart ?? ''}`,
     `pv:${pineVersion ?? ''}`,
     `v:${showVolume ? 1 : 0}`,
     `pp:${formatPaneProportions(paneProportions)}`,
@@ -113,6 +117,7 @@ export const buildStructureKey = ({
     plotCandles,
     pineVersion,
     overlay,
+    behindChart,
     showVolume,
     paneProportions,
     plotStyles,

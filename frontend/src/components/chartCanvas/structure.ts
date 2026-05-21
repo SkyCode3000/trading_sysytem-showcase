@@ -6,6 +6,7 @@ import {
   createPlotSeries,
 } from './structureExtraSeries'
 import { createBaseChartSeries } from './structureBaseSeries'
+import { shouldBuildOverlayPlotsBehindCandles } from './structureLayering'
 import { setupChartStructurePanes } from './structurePanes'
 import type {
   BuildChartStructureInput,
@@ -57,8 +58,10 @@ export const buildChartStructure = ({
       series,
       volumePaneIndex,
     })
-  const overlayPlotsBehindCandles =
-    (scriptMetadata?.overlay ?? true) && safeResult.pineVersion === 'V2'
+  const overlayPlotsBehindCandles = shouldBuildOverlayPlotsBehindCandles(
+    scriptMetadata,
+    safeResult.pineVersion
+  )
   const builtSeries = overlayPlotsBehindCandles
     ? { ...createPlots(), ...createBase() }
     : { ...createBase(), ...createPlots() }
