@@ -106,6 +106,8 @@ export const buildPlotSeriesData = (
 ): PlotPoint[] => {
   const { start, end } = clampShowLast(values, showLast)
   const data: PlotPoint[] = []
+  const hasExplicitSeriesColor =
+    plotColors?.some((color) => color !== null && color !== undefined) ?? false
 
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + offset + barIndexOffset
@@ -118,6 +120,10 @@ export const buildPlotSeriesData = (
       if (bridgesNullPlotValues(plot.plot_type)) continue
       data.push({ time })
     } else {
+      if (hasExplicitSeriesColor && (plotColors?.[i] === null || plotColors?.[i] === undefined)) {
+        data.push({ time })
+        continue
+      }
       const markerValue = resolveMarkerLocationValue(plot, value, bars[shiftedIndex])
       if (markerValue === null) {
         data.push({ time })
