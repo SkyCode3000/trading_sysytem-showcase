@@ -38,6 +38,13 @@ const isClosedTrade = (trade: BacktestResult['trades'][number]) =>
   Number.isFinite(trade.exitBar) &&
   Number.isFinite(trade.exitPrice)
 
+const barTimeAtIndex = (bars: OhlcvBar[], index?: number | null): number | null => {
+  if (!Number.isFinite(index)) return null
+  const roundedIndex = Math.round(Number(index))
+  if (roundedIndex < 0 || roundedIndex >= bars.length) return null
+  return normalizeTimeMs(bars[roundedIndex].time) ?? bars[roundedIndex].time
+}
+
 export const buildStrategyReportModel = ({
   bars,
   chartViewRange,
@@ -79,8 +86,10 @@ export const buildStrategyReportModel = ({
   const trades = result?.trades ?? []
   const filteredTrades = trades.filter((trade) => {
     if (!range) return true
-    const entryTime = normalizeTimeMs(trade.entryTime) ?? range.from
-    const exitTime = normalizeTimeMs(trade.exitTime) ?? entryTime
+    const entryTime = normalizeTimeMs(trade.entryTime) ?? barTimeAtIndex(bars, trade.entryBar) ?? range.from
+    const exitTime = isClosedTrade(trade)
+      ? normalizeTimeMs(trade.exitTime) ?? barTimeAtIndex(bars, trade.exitBar) ?? entryTime
+      : range.to
     return entryTime <= range.to && exitTime >= range.from
   })
   const closedTrades = filteredTrades.filter(isClosedTrade)
