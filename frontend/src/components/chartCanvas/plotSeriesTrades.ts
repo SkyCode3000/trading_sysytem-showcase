@@ -37,12 +37,14 @@ export type TradeMarkerTrade = {
 
 export const findBarIndexByTime = (
   bars: { time: number }[],
-  targetTime?: number | null
+  targetTime?: number | null,
+  options?: { clampAfterLast?: boolean }
 ): number | null => {
   if (!targetTime || !Number.isFinite(targetTime) || bars.length === 0) return null
   let lo = 0
   let hi = bars.length - 1
-  if (targetTime < bars[0].time || targetTime > bars[hi].time) return null
+  if (targetTime < bars[0].time) return null
+  if (targetTime > bars[hi].time) return options?.clampAfterLast ? hi : null
   if (targetTime === bars[0].time) return 0
   if (targetTime === bars[hi].time) return hi
 
@@ -69,7 +71,7 @@ const resolveTradeIndex = (
   barIndexOffset: number = 0,
   resultBarIndexContext: TradeMarkerBarIndexContext = null
 ): number | null => {
-  const timeIndex = findBarIndexByTime(bars, time)
+  const timeIndex = findBarIndexByTime(bars, time, { clampAfterLast: true })
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
   if (!Number.isFinite(fallback)) return null
