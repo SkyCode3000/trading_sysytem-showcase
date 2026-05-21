@@ -39,6 +39,7 @@ async fn market_buy_is_clamped_to_affordable_qty_and_fills_cleanly() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -98,6 +99,7 @@ async fn market_roundtrip_flattens_position_and_records_two_fills() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let buy_update = service
@@ -133,6 +135,7 @@ async fn market_roundtrip_flattens_position_and_records_two_fills() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let sell_update = service
@@ -191,6 +194,7 @@ async fn short_market_sell_opens_short_when_enabled() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -280,6 +284,7 @@ async fn stop_limit_buy_triggers_and_fills_end_to_end() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -365,6 +370,7 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
                 taker_fee_bps: None,
                 slippage_bps: None,
                 post_only: false,
+                reduce_only: false,
             })
             .await;
         let update = service
@@ -416,6 +422,7 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let canceled_stop = service
@@ -438,6 +445,7 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let stop_update = service
@@ -476,6 +484,7 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let canceled_target = service
@@ -498,6 +507,7 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let before_target_update = service
@@ -570,6 +580,7 @@ async fn account_scoped_tick_does_not_fill_other_accounts_orders() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let order_b = service
@@ -587,6 +598,7 @@ async fn account_scoped_tick_does_not_fill_other_accounts_orders() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order_a.status, PaperOrderStatus::New);
@@ -667,6 +679,7 @@ async fn rejected_order_keeps_rejection_reason() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -709,6 +722,7 @@ async fn finite_liquidity_fills_orders_fifo() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let second = service
@@ -726,6 +740,7 @@ async fn finite_liquidity_fills_orders_fifo() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -800,6 +815,7 @@ async fn exact_step_multiples_do_not_create_dust_remainders() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -844,6 +860,7 @@ async fn marketable_limit_order_receives_price_improvement() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -875,6 +892,7 @@ async fn marketable_limit_order_receives_price_improvement() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -913,6 +931,7 @@ async fn fok_order_cancels_instead_of_partially_filling_after_balance_change() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -960,6 +979,7 @@ async fn market_order_cancels_when_no_liquidity_is_available() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1004,6 +1024,7 @@ async fn market_ioc_fills_available_liquidity_and_cancels_remainder() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1051,6 +1072,7 @@ async fn market_fok_cancels_when_full_liquidity_is_unavailable() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1097,6 +1119,7 @@ async fn stop_market_bar_fill_is_not_better_than_stop() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     let entry_update = service
@@ -1126,6 +1149,7 @@ async fn stop_market_bar_fill_is_not_better_than_stop() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1172,6 +1196,7 @@ async fn taker_fill_includes_half_spread_and_market_impact() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1218,6 +1243,7 @@ async fn maker_fill_does_not_pay_spread_or_market_impact() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1263,6 +1289,7 @@ async fn volume_participation_caps_available_liquidity() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1312,6 +1339,7 @@ async fn order_latency_delays_execution_until_market_time_reaches_activation() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1376,6 +1404,7 @@ async fn market_buy_uses_ask_depth_vwap_without_double_counting_synthetic_spread
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1437,6 +1466,7 @@ async fn market_sell_uses_bid_depth_vwap() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1494,6 +1524,7 @@ async fn book_aware_limit_buy_waits_when_best_ask_is_above_limit() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1570,6 +1601,7 @@ async fn post_only_limit_rejects_when_it_would_take_liquidity() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: true,
+            reduce_only: false,
         })
         .await;
 
@@ -1601,6 +1633,7 @@ async fn replace_order_preserves_post_only_flag() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: true,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -1663,6 +1696,7 @@ async fn passive_queue_model_waits_for_visible_queue_before_maker_fill() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.liquidity_role, PaperLiquidityRole::Maker);
@@ -1777,6 +1811,7 @@ async fn passive_queue_model_resets_queue_when_order_is_replaced() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.queue_ahead_qty, Some(5.0));
@@ -1848,6 +1883,7 @@ async fn book_depth_participation_caps_displayed_liquidity() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1901,6 +1937,7 @@ async fn submit_order_records_exchange_like_open_lifecycle_events() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -1942,6 +1979,7 @@ async fn latency_order_stays_submitted_until_activation_then_emits_ack_events() 
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.lifecycle, PaperOrderLifecycle::Submitted);
@@ -1996,6 +2034,7 @@ async fn cancel_order_records_canceled_lifecycle_event() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -2036,6 +2075,7 @@ async fn delayed_cancel_ack_cancels_order_on_market_time() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -2111,6 +2151,7 @@ async fn delayed_cancel_can_lose_race_to_fill_before_ack() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     service
@@ -2175,6 +2216,7 @@ async fn delayed_replace_ack_amends_order_on_market_time() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -2262,6 +2304,7 @@ async fn delayed_replace_can_lose_race_to_fill_before_ack() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     service
@@ -2329,6 +2372,7 @@ async fn replace_order_records_cancel_new_linked_lifecycle_events() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
 
@@ -2449,6 +2493,7 @@ async fn market_stream_delta_reconstructs_book_for_paper_fills() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -2527,6 +2572,7 @@ async fn market_stream_gap_invalidates_stale_book_for_fill_pricing() {
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await;
     assert_eq!(order.status, PaperOrderStatus::New);
@@ -2657,4 +2703,265 @@ async fn replay_market_stream_returns_updates_and_gap_report() {
     let snapshot = service.snapshot().await;
     assert_eq!(snapshot.market_events.len(), 2);
     assert!(snapshot.market_gaps.is_empty());
+}
+
+#[tokio::test]
+async fn spot_account_rejects_opening_short_even_when_shorting_is_globally_enabled() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 1_000.0).await;
+    service
+        .set_account_mode(
+            "acct",
+            PaperAccountMode::Spot,
+            PaperMarginMode::Cross,
+            1.0,
+            0.005,
+        )
+        .await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Sell,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+
+    assert_eq!(order.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        order.rejection_reason.as_deref(),
+        Some("insufficient_position")
+    );
+}
+
+#[tokio::test]
+async fn symbol_execution_rules_reject_unsupported_types_precision_and_post_only() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 10_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+    service
+        .set_symbol_execution_rules(
+            "BTCUSDT",
+            SymbolExecutionRules {
+                price_precision: Some(2),
+                qty_precision: Some(3),
+                supported_order_types: Some(vec![PaperOrderType::Limit]),
+                post_only: Some(false),
+                reduce_only: Some(true),
+                max_leverage: Some(5.0),
+            },
+        )
+        .await;
+
+    let market = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(market.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        market.rejection_reason.as_deref(),
+        Some("unsupported_order_type")
+    );
+
+    let invalid_precision = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(100.123),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(invalid_precision.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        invalid_precision.rejection_reason.as_deref(),
+        Some("invalid_price")
+    );
+
+    let post_only = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(90.0),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: true,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(post_only.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        post_only.rejection_reason.as_deref(),
+        Some("post_only_unsupported")
+    );
+}
+
+#[tokio::test]
+async fn futures_reduce_only_funding_margin_and_liquidation_follow_account_mode() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 1_000.0).await;
+    service
+        .set_account_mode(
+            "acct",
+            PaperAccountMode::Futures,
+            PaperMarginMode::Cross,
+            10.0,
+            0.005,
+        )
+        .await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let short = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Sell,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 2.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(short.status, PaperOrderStatus::New);
+
+    service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    let position = service.list_positions(Some("acct")).await.remove(0);
+    assert_eq!(position.mode, PaperAccountMode::Futures);
+    assert_eq!(position.qty, -2.0);
+    assert!((position.initial_margin - 20.0).abs() < 1e-9);
+    assert!(position.liquidation_price.is_some());
+
+    let rejected_reduce_only = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Sell,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: true,
+        })
+        .await;
+    assert_eq!(rejected_reduce_only.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        rejected_reduce_only.rejection_reason.as_deref(),
+        Some("reduce_only_would_increase")
+    );
+
+    let resting_reduce_only = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(90.0),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: true,
+        })
+        .await;
+    assert_eq!(resting_reduce_only.status, PaperOrderStatus::New);
+
+    let before_funding = service.get_account("acct").await.unwrap().balance;
+    let accounts = service
+        .apply_funding_rate_bps(Some("acct"), "BTCUSDT", 10.0, 2)
+        .await;
+    assert_eq!(accounts.len(), 1);
+    assert!(accounts[0].balance > before_funding);
+    assert!(service.list_positions(Some("acct")).await[0].funding_paid < 0.0);
+
+    let update = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 3,
+                price: 110.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert!(update
+        .fills
+        .iter()
+        .any(|fill| fill.order_id.starts_with("liquidation-")));
+    assert!(update
+        .orders
+        .iter()
+        .any(|order| order.id == resting_reduce_only.id
+            && order.status == PaperOrderStatus::Canceled));
+    let liquidated_position = service.list_positions(Some("acct")).await.remove(0);
+    assert_eq!(liquidated_position.qty, 0.0);
+    assert_eq!(liquidated_position.initial_margin, 0.0);
+    assert!(liquidated_position.liquidation_price.is_none());
 }

@@ -299,6 +299,7 @@ pub(super) async fn close_bot_position_runtime(
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: true,
         })
         .await
         .map_err(|error| error.message)?

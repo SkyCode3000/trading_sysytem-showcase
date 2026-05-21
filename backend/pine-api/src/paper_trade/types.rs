@@ -72,6 +72,21 @@ pub enum PaperLiquidityRole {
     Taker,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperAccountMode {
+    Spot,
+    Margin,
+    Futures,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperMarginMode {
+    Cross,
+    Isolated,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PaperFeeTierSnapshot {
     pub min_volume: f64,
@@ -83,8 +98,22 @@ pub struct PaperFeeTierSnapshot {
 pub struct PaperAccount {
     pub id: String,
     pub currency: String,
+    #[serde(default = "default_account_mode")]
+    pub mode: PaperAccountMode,
+    #[serde(default = "default_margin_mode")]
+    pub margin_mode: PaperMarginMode,
+    #[serde(default = "default_leverage")]
+    pub leverage: f64,
+    #[serde(default = "default_maintenance_margin_rate")]
+    pub maintenance_margin_rate: f64,
     pub balance: f64,
     pub equity: f64,
+    #[serde(default)]
+    pub used_margin: f64,
+    #[serde(default)]
+    pub maintenance_margin: f64,
+    #[serde(default)]
+    pub available_balance: f64,
     pub updated_at: i64,
 }
 
@@ -103,6 +132,8 @@ pub struct PaperOrder {
     pub time_in_force: PaperTimeInForce,
     #[serde(default)]
     pub post_only: bool,
+    #[serde(default)]
+    pub reduce_only: bool,
     pub liquidity_role: PaperLiquidityRole,
     pub qty: f64,
     pub price: Option<f64>,
@@ -141,10 +172,24 @@ pub struct PaperOrder {
 pub struct PaperPosition {
     pub account_id: String,
     pub symbol: String,
+    #[serde(default = "default_account_mode")]
+    pub mode: PaperAccountMode,
+    #[serde(default = "default_margin_mode")]
+    pub margin_mode: PaperMarginMode,
+    #[serde(default = "default_leverage")]
+    pub leverage: f64,
     pub qty: f64,
     pub avg_price: f64,
     pub realized_pnl: f64,
     pub unrealized_pnl: f64,
+    #[serde(default)]
+    pub initial_margin: f64,
+    #[serde(default)]
+    pub maintenance_margin: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liquidation_price: Option<f64>,
+    #[serde(default)]
+    pub funding_paid: f64,
     pub updated_at: i64,
 }
 
@@ -196,6 +241,22 @@ pub struct PaperOrderEvent {
 
 fn default_order_lifecycle() -> PaperOrderLifecycle {
     PaperOrderLifecycle::Open
+}
+
+fn default_account_mode() -> PaperAccountMode {
+    PaperAccountMode::Margin
+}
+
+fn default_margin_mode() -> PaperMarginMode {
+    PaperMarginMode::Cross
+}
+
+fn default_leverage() -> f64 {
+    1.0
+}
+
+fn default_maintenance_margin_rate() -> f64 {
+    0.005
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -396,6 +457,8 @@ pub struct PaperOrderRequest {
     pub slippage_bps: Option<f64>,
     #[serde(default)]
     pub post_only: bool,
+    #[serde(default)]
+    pub reduce_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -421,6 +484,56 @@ pub struct SymbolRules {
     pub max_qty: Option<f64>,
     pub qty_step: Option<f64>,
     pub min_notional: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SymbolExecutionRules {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_precision: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qty_precision: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supported_order_types: Option<Vec<PaperOrderType>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reduce_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_leverage: Option<f64>,
+}
+
+impl Default for SymbolExecutionRules {
+    fn default() -> Self {
+        Self {
+            price_precision: None,
+            qty_precision: None,
+            supported_order_types: None,
+            post_only: None,
+            reduce_only: None,
+            max_leverage: None,
+        }
+    }
+}
+
+impl SymbolExecutionRules {
+    pub(super) fn supports_order_type(&self, order_type: PaperOrderType) -> bool {
+        self.supported_order_types
+            .as_ref()
+            .map_or(true, |items| items.contains(&order_type))
+    }
+
+    pub(super) fn supports_post_only(&self) -> bool {
+        self.post_only.unwrap_or(true)
+    }
+
+    pub(super) fn supports_reduce_only(&self) -> bool {
+        self.reduce_only.unwrap_or(true)
+    }
+
+    pub(super) fn max_leverage(&self) -> Option<f64> {
+        self.max_leverage
+            .filter(|value| value.is_finite() && *value > 0.0)
+    }
 }
 
 impl SymbolRules {
@@ -545,6 +658,7 @@ pub(super) struct PaperTradeState {
     pub(super) market_sequence_by_symbol: HashMap<String, u64>,
     pub(super) market_gaps: Vec<PaperMarketReplayGap>,
     pub(super) symbol_rules: HashMap<String, SymbolRules>,
+    pub(super) symbol_execution_rules: HashMap<String, SymbolExecutionRules>,
     pub(super) account_metrics: HashMap<String, RollingMetrics>,
     pub(super) next_order_id: u64,
     pub(super) next_event_id: u64,

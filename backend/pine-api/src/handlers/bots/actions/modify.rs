@@ -104,6 +104,7 @@ async fn modify_paper_order(
             taker_fee_bps: Some(current_order.taker_fee_bps),
             slippage_bps: Some(current_order.slippage_bps),
             post_only: current_order.post_only,
+            reduce_only: current_order.reduce_only,
         })
         .await;
 

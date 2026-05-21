@@ -14,6 +14,10 @@ const REJECT_INVALID_PRICE_TICK: &str = "invalid_price_tick";
 const REJECT_INVALID_STOP_PRICE_TICK: &str = "invalid_stop_price_tick";
 const REJECT_INVALID_POST_ONLY: &str = "invalid_post_only";
 const REJECT_POST_ONLY_WOULD_CROSS: &str = "post_only_would_cross";
+const REJECT_UNSUPPORTED_ORDER_TYPE: &str = "unsupported_order_type";
+const REJECT_POST_ONLY_UNSUPPORTED: &str = "post_only_unsupported";
+const REJECT_REDUCE_ONLY_UNSUPPORTED: &str = "reduce_only_unsupported";
+const REJECT_REDUCE_ONLY_WOULD_INCREASE: &str = "reduce_only_would_increase";
 const REJECT_INSUFFICIENT_POSITION: &str = "insufficient_position";
 const REJECT_MISSING_REFERENCE_PRICE: &str = "missing_reference_price";
 const REJECT_BELOW_MIN_NOTIONAL: &str = "below_min_notional";
@@ -123,6 +127,28 @@ impl PaperTradeService {
         };
         let slippage_bps = sanitize_bps(request.slippage_bps.unwrap_or(self.config.slippage_bps));
         let rules = state.symbol_rules.get(&request.symbol).cloned();
+        let execution_rules = state
+            .symbol_execution_rules
+            .get(&request.symbol)
+            .cloned()
+            .unwrap_or_default();
+        let account = state.accounts.get(&request.account_id).cloned();
+        let leverage = account
+            .as_ref()
+            .map(|account| account.leverage)
+            .unwrap_or(1.0);
+        if let Some(max_leverage) = execution_rules.max_leverage() {
+            if leverage - 1e-12 > max_leverage {
+                reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_ORDER);
+            }
+        }
+        if !execution_rules.supports_order_type(request.order_type) {
+            reject_order(
+                &mut status,
+                &mut rejection_reason,
+                REJECT_UNSUPPORTED_ORDER_TYPE,
+            );
+        }
         let qty = request.qty;
         let price = request.price;
         let stop_price = request.stop_price;
@@ -163,6 +189,23 @@ impl PaperTradeService {
                 }
             }
         }
+        if let Some(precision) = execution_rules.qty_precision {
+            if !has_decimal_precision(qty, precision) {
+                reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_QUANTITY);
+            }
+        }
+        if let Some(precision) = execution_rules.price_precision {
+            if price.map_or(false, |value| !has_decimal_precision(value, precision)) {
+                reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_PRICE);
+            }
+            if stop_price.map_or(false, |value| !has_decimal_precision(value, precision)) {
+                reject_order(
+                    &mut status,
+                    &mut rejection_reason,
+                    REJECT_INVALID_STOP_PRICE,
+                );
+            }
+        }
         let liquidity_role = resolve_liquidity_role(
             request.order_type,
             request.side,
@@ -176,6 +219,13 @@ impl PaperTradeService {
             false,
         );
         if request.post_only {
+            if !execution_rules.supports_post_only() {
+                reject_order(
+                    &mut status,
+                    &mut rejection_reason,
+                    REJECT_POST_ONLY_UNSUPPORTED,
+                );
+            }
             match request.order_type {
                 PaperOrderType::Limit => {
                     if liquidity_role == PaperLiquidityRole::Taker {
@@ -191,9 +241,32 @@ impl PaperTradeService {
                 }
             }
         }
+        if request.reduce_only {
+            if !execution_rules.supports_reduce_only() {
+                reject_order(
+                    &mut status,
+                    &mut rejection_reason,
+                    REJECT_REDUCE_ONLY_UNSUPPORTED,
+                );
+            }
+            let position_qty = state
+                .positions
+                .get(&position_key(&request.account_id, &request.symbol))
+                .map(|position| position.qty)
+                .unwrap_or(0.0);
+            if !reduce_only_would_reduce(position_qty, request.side, qty) {
+                reject_order(
+                    &mut status,
+                    &mut rejection_reason,
+                    REJECT_REDUCE_ONLY_WOULD_INCREASE,
+                );
+            }
+        }
         if status == PaperOrderStatus::New {
             if let Some(account) = state.accounts.get(&request.account_id) {
-                if !self.config.allow_short && request.side == PaperSide::Sell {
+                if !account_allows_short(Some(account), self.config.allow_short)
+                    && request.side == PaperSide::Sell
+                {
                     let pos_key = position_key(&request.account_id, &request.symbol);
                     let position_qty = state
                         .positions
@@ -243,8 +316,31 @@ impl PaperTradeService {
                         };
                         let est_commission = compute_commission(price_check, qty, fee_rate);
                         let reserved = reserved_buy_notional(&state, &request.account_id);
-                        let est_total = price_check * qty + est_commission;
-                        if account.balance - reserved + 1e-12 < est_total {
+                        let notional = price_check * qty;
+                        let est_total =
+                            account_required_margin(Some(account), notional) + est_commission;
+                        if account_available_balance(account) - reserved + 1e-12 < est_total {
+                            reject_order(
+                                &mut status,
+                                &mut rejection_reason,
+                                REJECT_INSUFFICIENT_BALANCE,
+                            );
+                        }
+                    } else if account.mode == PaperAccountMode::Futures {
+                        let fee_rate = match request.order_type {
+                            PaperOrderType::Limit => match liquidity_role {
+                                PaperLiquidityRole::Maker => maker_fee_bps,
+                                PaperLiquidityRole::Taker => taker_fee_bps,
+                            },
+                            PaperOrderType::StopLimit
+                            | PaperOrderType::Stop
+                            | PaperOrderType::Market => taker_fee_bps,
+                        };
+                        let notional = price_check * qty;
+                        let est_commission = compute_commission(price_check, qty, fee_rate);
+                        let est_total =
+                            account_required_margin(Some(account), notional) + est_commission;
+                        if account.available_balance + 1e-12 < est_total {
                             reject_order(
                                 &mut status,
                                 &mut rejection_reason,
@@ -299,6 +395,7 @@ impl PaperTradeService {
             rejection_reason: rejection_reason.map(str::to_string),
             time_in_force: request.time_in_force,
             post_only: request.post_only,
+            reduce_only: request.reduce_only,
             liquidity_role,
             qty,
             price,
@@ -533,6 +630,7 @@ impl PaperTradeService {
                 taker_fee_bps: Some(current_order.taker_fee_bps),
                 slippage_bps: Some(current_order.slippage_bps),
                 post_only: current_order.post_only,
+                reduce_only: current_order.reduce_only,
             })
             .await;
 
@@ -592,6 +690,17 @@ fn resolve_replacement_levels(
             request.stop_price.or(order.stop_price),
         )),
     }
+}
+
+fn has_decimal_precision(value: f64, precision: u32) -> bool {
+    if !value.is_finite() {
+        return false;
+    }
+    if precision > 12 {
+        return true;
+    }
+    let scale = 10_f64.powi(precision as i32);
+    ((value * scale).round() - value * scale).abs() <= 1e-9
 }
 
 fn initial_passive_queue(

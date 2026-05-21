@@ -885,7 +885,10 @@ impl PaperTradeService {
                     rules.as_ref().and_then(|rule| rule.mintick),
                 );
 
-                if !self.config.allow_short && side == PaperSide::Sell {
+                let account_snapshot = state.accounts.get(&account_id).cloned();
+                if !account_allows_short(account_snapshot.as_ref(), self.config.allow_short)
+                    && side == PaperSide::Sell
+                {
                     let pos_key = position_key(&account_id, &order_symbol);
                     let position_qty = state
                         .positions
@@ -905,6 +908,32 @@ impl PaperTradeService {
                     }
                     if fill_qty > position_qty {
                         fill_qty = position_qty;
+                        if let Some(rules) = &rules {
+                            fill_qty = rules.quantize_fill_qty(fill_qty);
+                        }
+                    }
+                }
+                if order_snapshot.reduce_only {
+                    let pos_key = position_key(&account_id, &order_symbol);
+                    let position_qty = state
+                        .positions
+                        .get(&pos_key)
+                        .map(|pos| pos.qty)
+                        .unwrap_or(0.0);
+                    let reducible_qty = reduce_only_available_qty(position_qty, side);
+                    if reducible_qty + 1e-12 <= 0.0 {
+                        cancel_order(
+                            &mut state,
+                            &order_id,
+                            now,
+                            timestamp,
+                            &mut updated_orders,
+                            &mut events,
+                        );
+                        continue;
+                    }
+                    if fill_qty > reducible_qty {
+                        fill_qty = reducible_qty;
                         if let Some(rules) = &rules {
                             fill_qty = rules.quantize_fill_qty(fill_qty);
                         }
@@ -932,8 +961,13 @@ impl PaperTradeService {
 
                 if let Some(account) = state.accounts.get(&account_id) {
                     if side == PaperSide::Buy {
-                        let max_affordable =
-                            max_affordable_qty(account.balance, adjusted_price, fee_rate);
+                        let available = account_available_balance(account);
+                        let max_affordable = max_affordable_qty_for_account(
+                            Some(account),
+                            available,
+                            adjusted_price,
+                            fee_rate,
+                        );
                         if max_affordable + 1e-12 <= 0.0 {
                             cancel_order(
                                 &mut state,
@@ -1144,36 +1178,65 @@ impl PaperTradeService {
                     timestamp,
                 );
 
+                let pos_key = position_key(&account_id, &order_symbol);
+                let account_snapshot = state.accounts.get(&account_id).cloned();
+                let (realized_delta, position_snapshot) = {
+                    let position =
+                        state
+                            .positions
+                            .entry(pos_key.clone())
+                            .or_insert(PaperPosition {
+                                account_id: account_id.clone(),
+                                symbol: order_symbol.clone(),
+                                mode: account_snapshot
+                                    .as_ref()
+                                    .map(|account| account.mode)
+                                    .unwrap_or(PaperAccountMode::Margin),
+                                margin_mode: account_snapshot
+                                    .as_ref()
+                                    .map(|account| account.margin_mode)
+                                    .unwrap_or(PaperMarginMode::Cross),
+                                leverage: account_snapshot
+                                    .as_ref()
+                                    .map(|account| account.leverage)
+                                    .unwrap_or(1.0),
+                                qty: 0.0,
+                                avg_price: 0.0,
+                                realized_pnl: 0.0,
+                                unrealized_pnl: 0.0,
+                                initial_margin: 0.0,
+                                maintenance_margin: 0.0,
+                                liquidation_price: None,
+                                funding_paid: 0.0,
+                                updated_at: now,
+                            });
+                    let realized_before = position.realized_pnl;
+                    apply_fill_to_position(position, side, fill_qty, adjusted_price);
+                    update_unrealized(position, last_price);
+                    update_position_risk(position, account_snapshot.as_ref(), last_price);
+                    position.updated_at = now;
+                    (position.realized_pnl - realized_before, position.clone())
+                };
+                updated_positions.insert(pos_key, position_snapshot);
+
                 if let Some(account) = state.accounts.get_mut(&account_id) {
-                    match side {
-                        PaperSide::Buy => {
-                            account.balance -= adjusted_price * fill_qty + commission;
+                    match account.mode {
+                        PaperAccountMode::Futures => {
+                            account.balance += realized_delta;
+                            account.balance -= commission;
                         }
-                        PaperSide::Sell => {
-                            account.balance += adjusted_price * fill_qty - commission;
-                        }
+                        PaperAccountMode::Spot | PaperAccountMode::Margin => match side {
+                            PaperSide::Buy => {
+                                account.balance -= adjusted_price * fill_qty + commission;
+                            }
+                            PaperSide::Sell => {
+                                account.balance += adjusted_price * fill_qty - commission;
+                            }
+                        },
                     }
                     account.updated_at = now;
                     updated_accounts.insert(account.id.clone(), account.clone());
                 }
-
-                let pos_key = position_key(&account_id, &order_symbol);
-                let position = state
-                    .positions
-                    .entry(pos_key.clone())
-                    .or_insert(PaperPosition {
-                        account_id: account_id.clone(),
-                        symbol: order_symbol.clone(),
-                        qty: 0.0,
-                        avg_price: 0.0,
-                        realized_pnl: 0.0,
-                        unrealized_pnl: 0.0,
-                        updated_at: now,
-                    });
-                apply_fill_to_position(position, side, fill_qty, adjusted_price);
-                update_unrealized(position, last_price);
-                position.updated_at = now;
-                updated_positions.insert(pos_key, position.clone());
 
                 if !plan.uses_book {
                     remaining_liquidity -= fill_qty;
@@ -1181,6 +1244,7 @@ impl PaperTradeService {
             }
         }
 
+        let account_snapshots = state.accounts.clone();
         for (key, position) in state.positions.iter_mut() {
             if position.symbol != symbol {
                 continue;
@@ -1191,9 +1255,25 @@ impl PaperTradeService {
                 }
             }
             update_unrealized(position, last_price);
+            let account_snapshot = account_snapshots.get(&position.account_id).cloned();
+            update_position_risk(position, account_snapshot.as_ref(), last_price);
             position.updated_at = now;
             updated_positions.insert(key.clone(), position.clone());
         }
+
+        liquidate_crossed_futures_positions(
+            &mut state,
+            &self.config,
+            symbol,
+            account_id_filter,
+            last_price,
+            timestamp,
+            &mut fills,
+            &mut updated_orders,
+            &mut updated_positions,
+            &mut updated_accounts,
+            &mut events,
+        );
 
         if !fills.is_empty() {
             state.fills.extend(fills.iter().cloned());
@@ -1215,5 +1295,117 @@ impl PaperTradeService {
             events,
             market_gaps: Vec::new(),
         }
+    }
+}
+
+fn liquidate_crossed_futures_positions(
+    state: &mut PaperTradeState,
+    config: &PaperTradeConfig,
+    symbol: &str,
+    account_id_filter: Option<&str>,
+    last_price: f64,
+    event_time: i64,
+    fills: &mut Vec<PaperFill>,
+    updated_orders: &mut HashMap<String, PaperOrder>,
+    updated_positions: &mut HashMap<String, PaperPosition>,
+    updated_accounts: &mut HashMap<String, PaperAccount>,
+    events: &mut Vec<PaperOrderEvent>,
+) {
+    let targets: Vec<(String, String, f64, PaperSide, f64)> = state
+        .positions
+        .iter()
+        .filter_map(|(key, position)| {
+            if position.symbol != symbol {
+                return None;
+            }
+            if account_id_filter.map_or(false, |id| position.account_id != id) {
+                return None;
+            }
+            if position.mode != PaperAccountMode::Futures || position.qty.abs() < 1e-12 {
+                return None;
+            }
+            let liquidation_price = position.liquidation_price?;
+            let crossed = if position.qty > 0.0 {
+                last_price <= liquidation_price
+            } else {
+                last_price >= liquidation_price
+            };
+            if !crossed {
+                return None;
+            }
+            let side = if position.qty > 0.0 {
+                PaperSide::Sell
+            } else {
+                PaperSide::Buy
+            };
+            Some((
+                key.clone(),
+                position.account_id.clone(),
+                position.qty.abs(),
+                side,
+                liquidation_price,
+            ))
+        })
+        .collect();
+
+    for (_, account_id, _, _, _) in &targets {
+        let order_ids: Vec<String> = state
+            .orders
+            .values()
+            .filter(|order| {
+                order.account_id == *account_id
+                    && order.symbol == symbol
+                    && matches!(
+                        order.status,
+                        PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+                    )
+            })
+            .map(|order| order.id.clone())
+            .collect();
+        for order_id in order_ids {
+            set_order_canceled(
+                state,
+                &order_id,
+                event_time,
+                event_time,
+                Some("liquidated".to_string()),
+                updated_orders,
+                events,
+            );
+        }
+    }
+
+    for (position_key, account_id, qty, side, liquidation_price) in targets {
+        let commission = compute_commission(liquidation_price, qty, config.taker_fee_bps);
+        let account_snapshot = state.accounts.get(&account_id).cloned();
+        let Some((realized_delta, position_snapshot)) =
+            state.positions.get_mut(&position_key).map(|position| {
+                let realized_before = position.realized_pnl;
+                apply_fill_to_position(position, side, qty, liquidation_price);
+                update_unrealized(position, last_price);
+                update_position_risk(position, account_snapshot.as_ref(), last_price);
+                position.updated_at = event_time;
+                (position.realized_pnl - realized_before, position.clone())
+            })
+        else {
+            continue;
+        };
+
+        if let Some(account) = state.accounts.get_mut(&account_id) {
+            account.balance += realized_delta;
+            account.balance -= commission;
+            account.updated_at = event_time;
+            updated_accounts.insert(account.id.clone(), account.clone());
+        }
+        updated_positions.insert(position_key, position_snapshot);
+        fills.push(PaperFill {
+            order_id: format!("liquidation-{account_id}-{symbol}-{event_time}"),
+            account_id,
+            symbol: symbol.to_string(),
+            qty,
+            price: liquidation_price,
+            commission,
+            timestamp: event_time,
+        });
     }
 }

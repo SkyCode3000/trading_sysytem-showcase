@@ -53,7 +53,9 @@ pub(in crate::paper_trade) fn reserved_buy_notional(
                 PaperLiquidityRole::Taker => order.taker_fee_bps,
             };
             let commission = compute_commission(price, remaining, fee_rate);
-            price * remaining + commission
+            let notional = price * remaining;
+            let account = state.accounts.get(&order.account_id);
+            account_required_margin(account, notional) + commission
         })
         .sum()
 }

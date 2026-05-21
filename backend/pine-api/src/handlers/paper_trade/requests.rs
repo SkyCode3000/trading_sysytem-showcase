@@ -5,6 +5,39 @@ pub struct PaperAccountRequest {
     pub account_id: String,
     pub currency: String,
     pub balance: f64,
+    #[serde(default)]
+    pub mode: Option<PaperAccountMode>,
+    #[serde(default)]
+    pub margin_mode: Option<PaperMarginMode>,
+    #[serde(default)]
+    pub leverage: Option<f64>,
+    #[serde(default)]
+    pub maintenance_margin_rate: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperAccountModeRequest {
+    pub mode: PaperAccountMode,
+    #[serde(default)]
+    pub margin_mode: Option<PaperMarginMode>,
+    #[serde(default)]
+    pub leverage: Option<f64>,
+    #[serde(default)]
+    pub maintenance_margin_rate: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperSymbolExecutionRulesRequest {
+    pub symbol: String,
+    pub rules: SymbolExecutionRules,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperFundingRequest {
+    pub symbol: String,
+    pub rate_bps: f64,
+    #[serde(default)]
+    pub timestamp: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]

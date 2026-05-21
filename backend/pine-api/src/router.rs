@@ -165,7 +165,12 @@ fn paper_routes() -> Router<AppState> {
         .route("/v1/paper/accounts", post(handlers::paper_upsert_account))
         .route(
             "/v1/paper/accounts/:account_id",
-            get(handlers::paper_get_account),
+            get(handlers::paper_get_account).patch(handlers::paper_set_account_mode),
+        )
+        .route("/v1/paper/funding", post(handlers::paper_apply_funding))
+        .route(
+            "/v1/paper/symbol-execution-rules",
+            post(handlers::paper_set_symbol_execution_rules),
         )
         .route(
             "/v1/paper/snapshot/:account_id",

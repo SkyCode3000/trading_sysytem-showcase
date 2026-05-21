@@ -102,6 +102,18 @@ pub async fn paper_list_market_gaps(
     Ok(Json(gaps))
 }
 
+pub async fn paper_set_symbol_execution_rules(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Json(req): Json<PaperSymbolExecutionRulesRequest>,
+) -> Result<Json<SymbolExecutionRules>, (StatusCode, Json<ErrorResponse>)> {
+    let rules = state
+        .paper_trade()
+        .set_symbol_execution_rules(&req.symbol, req.rules)
+        .await;
+    Ok(Json(rules))
+}
+
 fn repo_error(error: sqlx::Error) -> (StatusCode, Json<ErrorResponse>) {
     error_response_with_code(
         StatusCode::INTERNAL_SERVER_ERROR,

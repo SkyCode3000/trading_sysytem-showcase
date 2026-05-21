@@ -75,6 +75,7 @@ pub(super) async fn execute_paper_trade(
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: false,
         })
         .await
         .ok()?

@@ -66,6 +66,7 @@ pub(super) async fn submit_pending_paper_order(
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
+            reduce_only: !pending_order.from_entry.is_empty(),
         })
         .await
         .ok()?

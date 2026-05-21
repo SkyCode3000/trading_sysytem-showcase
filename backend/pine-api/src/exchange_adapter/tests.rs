@@ -19,6 +19,7 @@ fn market_order(account_id: &str) -> PaperOrderRequest {
         taker_fee_bps: None,
         slippage_bps: None,
         post_only: false,
+        reduce_only: false,
     }
 }
 

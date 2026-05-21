@@ -14,6 +14,7 @@ mod data;
 mod db;
 mod error;
 mod events;
+mod exchange_adapter;
 mod handlers;
 mod logging;
 mod metrics;
