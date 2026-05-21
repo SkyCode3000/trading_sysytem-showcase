@@ -70,6 +70,8 @@ const drawCenteredTextLines = (
 const isDownMarkerShape = (shape: PlotMarkerShape): boolean =>
   shape === 'triangleDown' || shape === 'arrowDown' || shape === 'labelDown'
 
+const TEXT_TRIANGLE_MARKER_VISUAL_SCALE = 1.8
+
 class PlotMarkersRenderer implements IPrimitivePaneRenderer {
   constructor(private readonly getData: () => RenderPlotMarker[] | null) {}
 
@@ -113,6 +115,8 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
         }
         const size = marker.size
         const half = size / 2
+        const triangleScale =
+          textLines.length > 0 ? TEXT_TRIANGLE_MARKER_VISUAL_SCALE : 1
         ctx.strokeStyle = marker.color
         ctx.fillStyle = marker.color
 
@@ -136,17 +140,29 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             break
           case 'triangleUp':
             ctx.beginPath()
-            ctx.moveTo(marker.x, y - half)
-            ctx.lineTo(marker.x + half, y + half)
-            ctx.lineTo(marker.x - half, y + half)
+            ctx.moveTo(marker.x, y - half * triangleScale)
+            ctx.lineTo(
+              marker.x + half * triangleScale,
+              y + half * triangleScale
+            )
+            ctx.lineTo(
+              marker.x - half * triangleScale,
+              y + half * triangleScale
+            )
             ctx.closePath()
             ctx.fill()
             break
           case 'triangleDown':
             ctx.beginPath()
-            ctx.moveTo(marker.x, y + half)
-            ctx.lineTo(marker.x + half, y - half)
-            ctx.lineTo(marker.x - half, y - half)
+            ctx.moveTo(marker.x, y + half * triangleScale)
+            ctx.lineTo(
+              marker.x + half * triangleScale,
+              y - half * triangleScale
+            )
+            ctx.lineTo(
+              marker.x - half * triangleScale,
+              y - half * triangleScale
+            )
             ctx.closePath()
             ctx.fill()
             break
