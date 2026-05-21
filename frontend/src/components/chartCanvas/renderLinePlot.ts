@@ -36,7 +36,7 @@ const markerShapeForPoint = (
   point: PlotPoint
 ): PlotMarkerShape => {
   if (isPlotArrowPlot(plot) && point.sourceValue !== undefined) {
-    return point.sourceValue < 0 ? 'triangleDown' : 'triangleUp'
+    return point.sourceValue < 0 ? 'arrowDown' : 'arrowUp'
   }
   return fallbackShape
 }

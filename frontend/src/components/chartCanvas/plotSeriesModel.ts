@@ -168,6 +168,7 @@ export const markerShapeForPlot = (
       }
       switch (shape) {
         case 'plot_arrow':
+          return 'arrowUp'
         case 'shape_triangle_up':
           return 'triangleUp'
         case 'shape_label_up':

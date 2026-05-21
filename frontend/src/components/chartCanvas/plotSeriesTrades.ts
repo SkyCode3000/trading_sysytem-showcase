@@ -2,6 +2,21 @@ import type { SeriesMarker, Time } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
 import { toTimestamp } from './helpers'
 
+export type TradeMarkerTrade = {
+  entryBar: number
+  exitBar: number
+  entryTime?: number | null
+  exitTime?: number | null
+  entryPrice?: number
+  exitPrice?: number
+  qty?: number | null
+  direction?: string | null
+  entryId?: string | null
+  exitId?: string | null
+  entryComment?: string | null
+  exitComment?: string | null
+}
+
 export const findBarIndexByTime = (
   bars: { time: number }[],
   targetTime?: number | null
@@ -49,54 +64,65 @@ const resolveTradeIndex = (
   return adjusted
 }
 
+const isShortTrade = (trade: TradeMarkerTrade): boolean =>
+  (trade.direction ?? '').toLowerCase().includes('short')
+
+const firstNonEmpty = (...values: Array<string | null | undefined>): string | null => {
+  for (const value of values) {
+    const trimmed = value?.trim()
+    if (trimmed) return trimmed
+  }
+  return null
+}
+
+const entryMarkerText = (trade: TradeMarkerTrade): string => {
+  const defaultText = isShortTrade(trade) ? 'Short' : 'Long'
+  return firstNonEmpty(trade.entryComment, trade.entryId, defaultText) ?? defaultText
+}
+
+const exitMarkerText = (trade: TradeMarkerTrade): string =>
+  firstNonEmpty(
+    trade.exitComment,
+    trade.exitId,
+    'Exit'
+  ) ?? 'Exit'
+
+const withQuantity = (
+  text: string,
+  trade: TradeMarkerTrade,
+  includeQuantity: boolean
+): string =>
+  includeQuantity && Number.isFinite(trade.qty) ? `${text} (${trade.qty})` : text
+
 export const buildTradeMarkers = (
   bars: { time: number }[],
-  trades: {
-    entryBar: number
-    exitBar: number
-    entryTime?: number
-    exitTime?: number
-    entryPrice: number
-    exitPrice: number
-    qty?: number
-  }[],
+  trades: TradeMarkerTrade[],
   barIndexOffset: number = 0,
-  formatPrice?: (value: number) => string,
   options?: { includeQuantity?: boolean }
 ): SeriesMarker<Time>[] => {
   const markers: SeriesMarker<Time>[] = []
   const includeQuantity = Boolean(options?.includeQuantity)
-  const format =
-    formatPrice ??
-    ((value: number) => {
-      if (!Number.isFinite(value)) return String(value)
-      const fixed = value.toFixed(8)
-      return fixed.replace(/0+$/, '').replace(/\.$/, '')
-    })
 
   for (const trade of trades) {
+    const shortTrade = isShortTrade(trade)
     const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
     if (entryIndex !== null) {
-      const qtySuffix =
-        includeQuantity && Number.isFinite(trade.qty) ? ` (${trade.qty})` : ''
       markers.push({
         time: toTimestamp(bars[entryIndex].time),
-        position: 'belowBar',
-        color: TV_THEME.up,
-        shape: 'arrowUp',
-        text: `BUY ${format(trade.entryPrice)}${qtySuffix}`,
+        position: shortTrade ? 'aboveBar' : 'belowBar',
+        color: shortTrade ? TV_THEME.down : TV_THEME.up,
+        shape: shortTrade ? 'arrowDown' : 'arrowUp',
+        text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
       })
     }
     const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
     if (exitIndex !== null) {
-      const qtySuffix =
-        includeQuantity && Number.isFinite(trade.qty) ? ` (${trade.qty})` : ''
       markers.push({
         time: toTimestamp(bars[exitIndex].time),
-        position: 'aboveBar',
-        color: TV_THEME.down,
-        shape: 'arrowDown',
-        text: `SELL ${format(trade.exitPrice)}${qtySuffix}`,
+        position: shortTrade ? 'belowBar' : 'aboveBar',
+        color: shortTrade ? TV_THEME.up : TV_THEME.down,
+        shape: shortTrade ? 'arrowUp' : 'arrowDown',
+        text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
       })
     }
   }

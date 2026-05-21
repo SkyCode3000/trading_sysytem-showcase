@@ -155,7 +155,6 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   renderTradeMarkers({
     barIndexOffset,
     bars,
-    formatPrice,
     safeResult,
     showQuantity: settings.showQuantity,
     showTrades: settings.showTrades,

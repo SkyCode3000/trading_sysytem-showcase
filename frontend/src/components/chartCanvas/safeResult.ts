@@ -14,7 +14,7 @@ import type {
 
 export type SafeResult = {
   pineVersion?: string | null
-  trades: { entryBar: number; exitBar: number; entryPrice: number; exitPrice: number }[]
+  trades: BacktestResult['trades']
   plots: Record<string, (number | null)[]>
   plotColors: Record<string, (number | null)[]>
   plotDefinitions: PlotDef[]

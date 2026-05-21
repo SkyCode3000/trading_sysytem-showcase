@@ -63,7 +63,6 @@ export const renderHorizontalLines = ({
 type RenderTradeMarkersOptions = {
   barIndexOffset?: number
   bars: ChartRenderContext['bars']
-  formatPrice?: ChartRenderContext['formatPrice']
   safeResult: ChartRenderContext['safeResult']
   showQuantity: boolean
   showTrades: boolean
@@ -73,7 +72,6 @@ type RenderTradeMarkersOptions = {
 export const renderTradeMarkers = ({
   barIndexOffset,
   bars,
-  formatPrice,
   safeResult,
   showQuantity,
   showTrades,
@@ -97,7 +95,7 @@ export const renderTradeMarkers = ({
       structure.tradeMarkersPrimitive = null
     }
   } else {
-    const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffset, formatPrice, {
+    const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffset, {
       includeQuantity: showQuantity,
     })
     if (markers.length > 0) {
