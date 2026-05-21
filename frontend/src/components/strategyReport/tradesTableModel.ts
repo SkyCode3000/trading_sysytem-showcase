@@ -70,6 +70,19 @@ const findBarIndexByTime = (series: OhlcvBar[], time?: number | null) => {
   return Math.max(0, Math.min(series.length - 1, hi))
 }
 
+const resolveTradeBarIndex = (
+  bars: OhlcvBar[],
+  time?: number | null,
+  fallbackBar?: number | null
+) => {
+  const timeIndex = findBarIndexByTime(bars, time)
+  if (timeIndex !== null) return timeIndex
+  if (!Number.isFinite(fallbackBar) || !bars.length) return null
+  const index = Math.round(Number(fallbackBar))
+  if (index < 0 || index >= bars.length) return null
+  return index
+}
+
 const resolveTradeExcursions = (
   bars: OhlcvBar[],
   trade: Trade,
@@ -129,8 +142,8 @@ export const buildTradeRows = (bars: OhlcvBar[], trades: Trade[]): TradeTableRow
   const items = trades.map((trade, index) => {
     const entryTimeMs = normalizeTimeMs(trade.entryTime)
     const exitTimeMs = normalizeTimeMs(trade.exitTime)
-    const entryIndex = entryTimeMs !== null ? findBarIndexByTime(bars, entryTimeMs) : null
-    const exitIndex = exitTimeMs !== null ? findBarIndexByTime(bars, exitTimeMs) : null
+    const entryIndex = resolveTradeBarIndex(bars, entryTimeMs, trade.entryBar)
+    const exitIndex = resolveTradeBarIndex(bars, exitTimeMs, trade.exitBar)
     const sortTime = exitTimeMs ?? entryTimeMs ?? 0
     const key = buildTradeRowKey(trade, index)
     const { mfe, mae } = resolveTradeExcursions(bars, trade, entryIndex, exitIndex)
