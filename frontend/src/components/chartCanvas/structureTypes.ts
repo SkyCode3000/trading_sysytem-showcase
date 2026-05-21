@@ -50,7 +50,7 @@ export type ChartStructure = {
   mainPaneObjectsPrimitive: PaneObjectsPrimitive | null
   indicatorPaneObjectsPrimitive: PaneObjectsPrimitive | null
   indicatorPaneObjectsSeries: AnySeriesApi | null
-  tradeMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
+  tradeMarkersPrimitive: PlotMarkersPrimitive | null
   tradeMarkersSource: SafeResult['trades'] | null
   tradeMarkersVisible: boolean
   tradeMarkersShowQuantity: boolean

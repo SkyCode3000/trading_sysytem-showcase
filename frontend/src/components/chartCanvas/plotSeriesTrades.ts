@@ -1,6 +1,6 @@
-import type { SeriesMarker, Time } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
 import { toTimestamp } from './helpers'
+import type { PlotMarkerInput } from './markers'
 
 export type TradeMarkerTrade = {
   entryBar: number
@@ -81,11 +81,7 @@ const entryMarkerText = (trade: TradeMarkerTrade): string => {
 }
 
 const exitMarkerText = (trade: TradeMarkerTrade): string =>
-  firstNonEmpty(
-    trade.exitComment,
-    trade.exitId,
-    'Exit'
-  ) ?? 'Exit'
+  firstNonEmpty(trade.exitComment, trade.exitId, 'Exit') ?? 'Exit'
 
 const withQuantity = (
   text: string,
@@ -94,36 +90,63 @@ const withQuantity = (
 ): string =>
   includeQuantity && Number.isFinite(trade.qty) ? `${text} (${trade.qty})` : text
 
+const fallbackTradeMarkerPrice = (
+  bar: { high?: number; low?: number; open?: number; close?: number },
+  aboveBar: boolean
+): number | null => {
+  const directional = aboveBar ? bar.high : bar.low
+  if (Number.isFinite(directional)) return directional!
+  if (Number.isFinite(bar.close)) return bar.close!
+  if (Number.isFinite(bar.open)) return bar.open!
+  return null
+}
+
 export const buildTradeMarkers = (
-  bars: { time: number }[],
+  bars: Array<{ time: number; high?: number; low?: number; open?: number; close?: number }>,
   trades: TradeMarkerTrade[],
   barIndexOffset: number = 0,
   options?: { includeQuantity?: boolean }
-): SeriesMarker<Time>[] => {
-  const markers: SeriesMarker<Time>[] = []
+): PlotMarkerInput[] => {
+  const markers: PlotMarkerInput[] = []
   const includeQuantity = Boolean(options?.includeQuantity)
 
   for (const trade of trades) {
     const shortTrade = isShortTrade(trade)
     const entryIndex = resolveTradeIndex(bars, trade.entryTime, trade.entryBar, barIndexOffset)
     if (entryIndex !== null) {
-      markers.push({
-        time: toTimestamp(bars[entryIndex].time),
-        position: shortTrade ? 'aboveBar' : 'belowBar',
-        color: shortTrade ? TV_THEME.down : TV_THEME.up,
-        shape: shortTrade ? 'arrowDown' : 'arrowUp',
-        text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
-      })
+      const aboveBar = shortTrade
+      const value = Number.isFinite(trade.entryPrice)
+        ? trade.entryPrice!
+        : fallbackTradeMarkerPrice(bars[entryIndex], aboveBar)
+      if (value !== null) {
+        markers.push({
+          time: toTimestamp(bars[entryIndex].time),
+          value,
+          color: shortTrade ? TV_THEME.down : TV_THEME.up,
+          shape: shortTrade ? 'arrowDown' : 'arrowUp',
+          size: 14,
+          text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
+          verticalAnchor: 'price',
+        })
+      }
     }
     const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
     if (exitIndex !== null) {
-      markers.push({
-        time: toTimestamp(bars[exitIndex].time),
-        position: shortTrade ? 'belowBar' : 'aboveBar',
-        color: shortTrade ? TV_THEME.up : TV_THEME.down,
-        shape: shortTrade ? 'arrowUp' : 'arrowDown',
-        text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
-      })
+      const aboveBar = !shortTrade
+      const value = Number.isFinite(trade.exitPrice)
+        ? trade.exitPrice!
+        : fallbackTradeMarkerPrice(bars[exitIndex], aboveBar)
+      if (value !== null) {
+        markers.push({
+          time: toTimestamp(bars[exitIndex].time),
+          value,
+          color: shortTrade ? TV_THEME.up : TV_THEME.down,
+          shape: shortTrade ? 'arrowUp' : 'arrowDown',
+          size: 14,
+          text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
+          verticalAnchor: 'price',
+        })
+      }
     }
   }
 

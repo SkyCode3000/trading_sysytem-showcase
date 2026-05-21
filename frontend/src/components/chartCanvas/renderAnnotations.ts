@@ -1,6 +1,7 @@
 import { createSeriesMarkers } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
 import { colorFromRgba, toLineWidth, toTimestamp } from './helpers'
+import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
 import { buildTradeMarkers, resolveLineStyle } from './plotSeries'
 import { resolveStrategyXRayHighlightIndex } from '../../lib/chartFocus'
@@ -89,11 +90,15 @@ export const renderTradeMarkers = ({
     typeof performance !== 'undefined' && typeof performance.now === 'function'
       ? performance.now()
       : 0
-  if (!showTrades) {
+  const detachTradeMarkers = () => {
     if (structure.tradeMarkersPrimitive) {
-      structure.tradeMarkersPrimitive.detach()
+      structure.candleSeries.detachPrimitive(structure.tradeMarkersPrimitive)
       structure.tradeMarkersPrimitive = null
     }
+  }
+
+  if (!showTrades) {
+    detachTradeMarkers()
   } else {
     const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffset, {
       includeQuantity: showQuantity,
@@ -102,11 +107,12 @@ export const renderTradeMarkers = ({
       if (structure.tradeMarkersPrimitive) {
         structure.tradeMarkersPrimitive.setMarkers(markers)
       } else {
-        structure.tradeMarkersPrimitive = createSeriesMarkers(structure.candleSeries, markers)
+        const primitive = new PlotMarkersPrimitive(markers)
+        structure.candleSeries.attachPrimitive(primitive)
+        structure.tradeMarkersPrimitive = primitive
       }
-    } else if (structure.tradeMarkersPrimitive) {
-      structure.tradeMarkersPrimitive.detach()
-      structure.tradeMarkersPrimitive = null
+    } else {
+      detachTradeMarkers()
     }
   }
 

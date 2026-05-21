@@ -47,7 +47,7 @@ export const clearChartCycle = (
     currentStructure.plotMarkerPrimitives.clear()
     currentStructure.plotSeriesDataRefs.clear()
     if (currentStructure.tradeMarkersPrimitive) {
-      currentStructure.tradeMarkersPrimitive.detach()
+      currentStructure.candleSeries.detachPrimitive(currentStructure.tradeMarkersPrimitive)
       currentStructure.tradeMarkersPrimitive = null
     }
     currentStructure.tradeMarkersSource = null
