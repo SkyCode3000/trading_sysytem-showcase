@@ -35,27 +35,34 @@ export const buildChartStructure = ({
     showVolume,
   })
 
-  const series: AnySeriesApi[] = []
-  const { candleSeries, volumeSeries } = createBaseChartSeries({
-    chart,
-    series,
-    volumePaneIndex,
-  })
-
   const plotDefs = safeResult.plotDefinitions || []
   const plotDefMap = new Map(plotDefs.map((plot) => [plot.id, plot]))
   const plotIndexById = new Map(plotDefs.map((plot, index) => [plot.id, index]))
-  const { indicatorSeries, plotSeries } = createPlotSeries({
-    chart,
-    effectiveBarSpacing,
-    indicatorPaneIndex,
-    mainPriceFormat,
-    plotDefMap,
-    plotDefs,
-    plotStyles,
-    scriptMetadata,
-    series,
-  })
+  const series: AnySeriesApi[] = []
+  const createPlots = () =>
+    createPlotSeries({
+      chart,
+      effectiveBarSpacing,
+      indicatorPaneIndex,
+      mainPriceFormat,
+      plotDefMap,
+      plotDefs,
+      plotStyles,
+      scriptMetadata,
+      series,
+    })
+  const createBase = () =>
+    createBaseChartSeries({
+      chart,
+      series,
+      volumePaneIndex,
+    })
+  const overlayPlotsBehindCandles =
+    (scriptMetadata?.overlay ?? true) && safeResult.pineVersion === 'V2'
+  const builtSeries = overlayPlotsBehindCandles
+    ? { ...createPlots(), ...createBase() }
+    : { ...createBase(), ...createPlots() }
+  const { candleSeries, volumeSeries, indicatorSeries, plotSeries } = builtSeries
   const { plotBars, plotCandles } = createBarAndCandlePlotSeries({
     chart,
     safeResult,

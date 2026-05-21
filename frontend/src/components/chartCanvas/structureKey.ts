@@ -17,6 +17,7 @@ let previousStructureKeyInput:
       fills: SafeResult['fills']
       plotBars: SafeResult['plotBars']
       plotCandles: SafeResult['plotCandles']
+      pineVersion?: string | null
       overlay: boolean
       showVolume: boolean
       paneProportions?: PaneProportions
@@ -41,6 +42,7 @@ export const buildStructureKey = ({
   const fills = safeResult.fills ?? []
   const plotBars = safeResult.plotBars ?? []
   const plotCandles = safeResult.plotCandles ?? []
+  const pineVersion = safeResult.pineVersion ?? null
   const overlay = scriptMetadata?.overlay ?? true
   if (
     previousStructureKeyInput &&
@@ -48,6 +50,7 @@ export const buildStructureKey = ({
     previousStructureKeyInput.fills === fills &&
     previousStructureKeyInput.plotBars === plotBars &&
     previousStructureKeyInput.plotCandles === plotCandles &&
+    previousStructureKeyInput.pineVersion === pineVersion &&
     previousStructureKeyInput.overlay === overlay &&
     previousStructureKeyInput.showVolume === showVolume &&
     previousStructureKeyInput.paneProportions === paneProportions &&
@@ -81,6 +84,7 @@ export const buildStructureKey = ({
   const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')
   const key = [
     `o:${overlay ? 1 : 0}`,
+    `pv:${pineVersion ?? ''}`,
     `v:${showVolume ? 1 : 0}`,
     `pp:${formatPaneProportions(paneProportions)}`,
     `p:${plotsKey}`,
@@ -93,6 +97,7 @@ export const buildStructureKey = ({
     fills,
     plotBars,
     plotCandles,
+    pineVersion,
     overlay,
     showVolume,
     paneProportions,

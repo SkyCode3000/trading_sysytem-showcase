@@ -13,6 +13,7 @@ import type {
 } from '../../lib/api'
 
 export type SafeResult = {
+  pineVersion?: string | null
   trades: { entryBar: number; exitBar: number; entryPrice: number; exitPrice: number }[]
   plots: Record<string, (number | null)[]>
   plotColors: Record<string, (number | null)[]>
@@ -32,6 +33,7 @@ export type SafeResult = {
 }
 
 const DEFAULT_SAFE_RESULT: SafeResult = {
+  pineVersion: null,
   trades: [],
   plots: {},
   plotColors: {},
@@ -58,6 +60,7 @@ const recordOr = <T>(value: Record<string, T> | null | undefined): Record<string
 export const buildSafeResult = (result: BacktestResult | null): SafeResult => {
   if (!result) return DEFAULT_SAFE_RESULT
   return {
+    pineVersion: result.pineVersion ?? null,
     trades: arrayOr(result.trades),
     plots: recordOr(result.plots),
     plotColors: recordOr(result.plotColors),

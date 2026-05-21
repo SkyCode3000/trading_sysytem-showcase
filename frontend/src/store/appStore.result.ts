@@ -3,6 +3,7 @@ import type { BacktestResult } from './appStore.types'
 export const createEmptyBacktestResult = (): BacktestResult => ({
   runId: '',
   runHash: '',
+  pineVersion: null,
   sourceBarIndexOffset: 0,
   barsContextLength: 0,
   syminfo: null,

@@ -90,6 +90,7 @@ export const buildBacktestResult = ({
   return {
     runId: response.run_id || '',
     runHash: response.run_hash || '',
+    pineVersion: response.pine_version ?? previousResult?.pineVersion ?? null,
     sourceBarIndexOffset,
     barsContextLength,
     engineUsed: response.engine_used,

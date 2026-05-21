@@ -17,6 +17,7 @@ import type {
 export interface BacktestResult {
   runId: string
   runHash: string
+  pineVersion?: string | null
   sourceBarIndexOffset?: number
   barsContextLength?: number
   engineUsed?: string
