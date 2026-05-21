@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair } from 'lucide-react'
 import type { OhlcvBar } from '../../store/appStore'
-import { formatNumber, formatSignedNumber, formatSignedPercent } from './reportShared'
+import { formatNumber, formatSignedNumber, formatSignedPercent, metricTone, toneClassName } from './reportShared'
 import {
   buildTradeRowMetrics,
   buildTradeRows,
@@ -208,7 +208,7 @@ export default function StrategyReportTradesTable({
                   </td>
                   <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
-                      <span className={trade.pnl >= 0 ? 'text-[hsl(var(--tv-green))]' : 'text-[hsl(var(--tv-red))]'}>
+                      <span className={toneClassName[metricTone(trade.pnl)]}>
                         {formatSignedNumber(trade.pnl)} {currency}
                       </span>
                       <span className="text-[11px] text-muted-foreground">{formatSignedPercent(pnlPercent)}</span>
@@ -236,7 +236,7 @@ export default function StrategyReportTradesTable({
                   </td>
                   <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
-                      <span className="text-foreground">
+                      <span className={toneClassName[metricTone(item.cumulativePnl)]}>
                         {formatSignedNumber(item.cumulativePnl)} {currency}
                       </span>
                       <span className="text-[11px] text-muted-foreground">{formatSignedPercent(cumulativePercent)}</span>

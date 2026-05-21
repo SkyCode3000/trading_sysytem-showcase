@@ -176,7 +176,7 @@ export const buildTradeRows = (
   let cumulative = 0
   const cumulativeByKey = new Map<string, number>()
   ascending.forEach((item) => {
-    cumulative += item.trade.pnl || 0
+    cumulative += Number.isFinite(item.trade.pnl) ? item.trade.pnl : 0
     cumulativeByKey.set(item.key, cumulative)
   })
 
