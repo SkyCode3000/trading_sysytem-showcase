@@ -102,7 +102,7 @@ const withQuantity = (
 ): string => {
   if (!includeQuantity) return text
   const formattedQuantity = formatTradeQuantity(trade.qty)
-  return formattedQuantity ? `${text} (${formattedQuantity})` : text
+  return formattedQuantity ? `${text}\n${formattedQuantity}` : text
 }
 
 const fallbackTradeMarkerPrice = (
