@@ -4,6 +4,7 @@ import { colorFromRgba, toLineWidth, withAlpha } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
 import {
+  canUseCandleHostForMarkerPlot,
   isPlotArrowPlot,
   markerVerticalPlacementForPlot,
   type PlotPoint,
@@ -43,14 +44,17 @@ const markerHostSeriesForPlot = (
 }
 
 export const shouldUseCandleMarkerHost = ({
+  canUseCandleHost,
   lineVisible,
   markerShape,
   targetPaneIndex,
 }: {
+  canUseCandleHost: boolean
   lineVisible: boolean
   markerShape: PlotMarkerShape | null
   targetPaneIndex: number
-}): boolean => !lineVisible && targetPaneIndex === 0 && Boolean(markerShape)
+}): boolean =>
+  canUseCandleHost && !lineVisible && targetPaneIndex === 0 && Boolean(markerShape)
 
 const markerShapeForPoint = (
   plot: PlotDef,
@@ -226,6 +230,7 @@ export const renderLinePlot = ({
   // Marker-only plots on the main pane can use candles for coordinates,
   // which avoids a hidden carrier series stretching the visible price scale.
   const hideMarkerCarrierData = shouldUseCandleMarkerHost({
+    canUseCandleHost: canUseCandleHostForMarkerPlot(plot),
     lineVisible: lineOptions.lineVisible,
     markerShape: context.markerShape,
     targetPaneIndex: context.targetPaneIndex,

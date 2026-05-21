@@ -33,6 +33,10 @@ const isMarkerLocationPlot = (plot: PlotDef): boolean =>
 export const isPlotArrowPlot = (plot: PlotDef): boolean =>
   plot.plot_type === 'Circle' && plot.shape === 'plot_arrow'
 
+export const canUseCandleHostForMarkerPlot = (plot: PlotDef): boolean =>
+  isPlotArrowPlot(plot) ||
+  (isMarkerLocationPlot(plot) && plot.location !== LOCATION_ABSOLUTE)
+
 export const bridgesNullPlotValues = (plotType: PlotType): boolean =>
   plotType === 'Line' ||
   plotType === 'Area' ||
