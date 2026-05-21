@@ -74,6 +74,20 @@ const isDownMarkerShape = (shape: PlotMarkerShape): boolean =>
 
 const TEXT_TRIANGLE_MARKER_VISUAL_SCALE = 1.8
 
+export const labelMarkerVerticalLayout = (
+  shape: 'labelUp' | 'labelDown',
+  anchorY: number,
+  bodyHeight: number,
+  pointer: number
+): { tipY: number; bodyTop: number; bodyBottom: number } => {
+  const tipY = anchorY
+  const bodyTop =
+    shape === 'labelUp' ? tipY + pointer : tipY - pointer - bodyHeight
+  const bodyBottom = bodyTop + bodyHeight
+
+  return { tipY, bodyTop, bodyBottom }
+}
+
 class PlotMarkersRenderer implements IPrimitivePaneRenderer {
   constructor(private readonly getData: () => RenderPlotMarker[] | null) {}
 
@@ -233,9 +247,12 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             const pointer = Math.max(3, Math.round(size * 0.3))
             const left = marker.x - width / 2
             const isUp = marker.shape === 'labelUp'
-            const tipY = isUp ? y - half : y + half
-            const bodyTop = isUp ? tipY + pointer : tipY - pointer - bodyHeight
-            const bodyBottom = bodyTop + bodyHeight
+            const { tipY, bodyTop, bodyBottom } = labelMarkerVerticalLayout(
+              marker.shape,
+              y,
+              bodyHeight,
+              pointer
+            )
 
             ctx.fillStyle = marker.color
             ctx.fillRect(left, bodyTop, width, bodyHeight)
