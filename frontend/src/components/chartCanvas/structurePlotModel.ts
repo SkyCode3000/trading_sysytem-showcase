@@ -38,6 +38,24 @@ export type FillSeriesBuildMeta = {
   options: Record<string, unknown>
 }
 
+export const resolveFillReferencePlot = (
+  plot1: SafeResult['plotDefinitions'][number] | undefined,
+  plot2: SafeResult['plotDefinitions'][number] | undefined
+) => plot1 ?? plot2 ?? null
+
+export const resolveFillTargetPaneIndex = (
+  referencePlot: SafeResult['plotDefinitions'][number] | null,
+  scriptMetadata: ScriptMetadata | null,
+  indicatorPaneIndex: number
+): number =>
+  referencePlot
+    ? referencePlot.force_overlay || scriptMetadata?.overlay
+      ? 0
+      : indicatorPaneIndex
+    : scriptMetadata?.overlay
+      ? 0
+      : indicatorPaneIndex
+
 export const buildPlotSeriesMeta = ({
   plotDefs,
   plotStyles,
@@ -134,18 +152,18 @@ export const buildFillSeriesMeta = ({
     .map((fill) => {
       if (!isPlotPaneDisplayEnabled(fill.display)) return null
       const plot1 = plotDefMap.get(fill.plot1_id)
+      const plot2 = plotDefMap.get(fill.plot2_id)
       const hline1 = hlineDefMap.get(fill.plot1_id)
       const hasSecondSource = plotDefMap.has(fill.plot2_id) || hlineDefMap.has(fill.plot2_id)
       if ((!plot1 && !hline1) || !hasSecondSource) return null
-      const targetPaneIndex = plot1
-        ? plot1.force_overlay || scriptMetadata?.overlay
-          ? 0
-          : indicatorPaneIndex
-        : scriptMetadata?.overlay
-          ? 0
-          : indicatorPaneIndex
-      const fillPriceFormat = plot1
-        ? resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
+      const referencePlot = resolveFillReferencePlot(plot1, plot2)
+      const targetPaneIndex = resolveFillTargetPaneIndex(
+        referencePlot,
+        scriptMetadata,
+        indicatorPaneIndex
+      )
+      const fillPriceFormat = referencePlot
+        ? resolvePlotPriceFormat(referencePlot, targetPaneIndex, mainPriceFormat)
         : targetPaneIndex === 0
           ? mainPriceFormat
           : null

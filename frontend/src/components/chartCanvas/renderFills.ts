@@ -17,6 +17,10 @@ import { recordChartPerf } from './perf'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
 import { isPlotPaneDisplayEnabled } from './renderPlotContext'
+import {
+  resolveFillReferencePlot,
+  resolveFillTargetPaneIndex,
+} from './structurePlotModel'
 
 type RenderFillSeriesInput = {
   barIndexOffset?: number
@@ -163,10 +167,14 @@ export function renderFillSeries({
     }
 
     const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
-    const targetPaneIndex =
-      plot1?.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
-    const fillPriceFormat = plot1
-      ? resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat, precisionOverride)
+    const referencePlot = resolveFillReferencePlot(plot1, plot2)
+    const targetPaneIndex = resolveFillTargetPaneIndex(
+      referencePlot,
+      scriptMetadata,
+      structure.indicatorPaneIndex
+    )
+    const fillPriceFormat = referencePlot
+      ? resolvePlotPriceFormat(referencePlot, targetPaneIndex, mainPriceFormat, precisionOverride)
       : targetPaneIndex === 0
         ? mainPriceFormat
         : null
