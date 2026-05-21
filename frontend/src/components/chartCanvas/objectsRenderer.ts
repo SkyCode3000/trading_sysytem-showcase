@@ -27,7 +27,7 @@ export class PaneObjectsRenderer implements IPrimitivePaneRenderer {
       ctx.save()
       for (const rect of data.bgRects) {
         ctx.fillStyle = rect.color
-        ctx.fillRect(rect.x - rect.width / 2, 0, rect.width, mediaSize.height)
+        ctx.fillRect(rect.left, 0, rect.right - rect.left, mediaSize.height)
       }
       ctx.restore()
     })

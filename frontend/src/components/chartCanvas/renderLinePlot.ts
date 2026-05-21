@@ -156,7 +156,7 @@ export const renderLinePlot = ({
         : 0
     const data = normalizeVisiblePlotSeries(plot, bars, context)
     seriesState.series.setData(
-      context.plotVisible
+      context.plotVisible && lineOptions.lineVisible
         ? (data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
         : []
     )

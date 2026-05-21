@@ -8,7 +8,7 @@ import type {
   TableObject,
 } from '../../lib/api'
 import type { ObjectLabelStyle } from './helpers'
-export type RenderBgRect = { x: number; width: number; color: string }
+export type RenderBgRect = { left: number; right: number; color: string }
 
 export type RenderLine = {
   id: number
