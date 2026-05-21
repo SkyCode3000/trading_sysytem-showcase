@@ -68,6 +68,8 @@ export const buildChartOptions = ({
       ? { color: 'transparent', visible: false }
       : useCustomVertGrid
         ? { color: gridColor ?? TV_THEME.grid, visible: false }
+        : hideLabels
+          ? { color: 'transparent', visible: false }
         : { color: gridColor ?? TV_THEME.grid },
     horzLines: hideGrid
       ? { color: 'transparent', visible: false }
