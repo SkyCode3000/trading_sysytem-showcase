@@ -7,7 +7,7 @@ export const STRATEGY_TRADE_MARKER_SIZE = 18
 
 export type TradeMarkerTrade = {
   entryBar: number
-  exitBar: number
+  exitBar?: number
   entryTime?: number | null
   exitTime?: number | null
   entryPrice?: number
@@ -62,7 +62,9 @@ const resolveTradeIndex = (
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
+  if (!Number.isFinite(fallback)) return null
   const adjusted = Math.round(fallback + barIndexOffset)
+  if (!Number.isFinite(adjusted)) return null
   if (adjusted < 0 || adjusted >= bars.length) return null
   return adjusted
 }
