@@ -114,6 +114,44 @@ pub async fn paper_set_symbol_execution_rules(
     Ok(Json(rules))
 }
 
+pub async fn paper_sync_binance_symbol_rules(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Json(req): Json<PaperSyncBinanceRulesRequest>,
+) -> Result<Json<BinanceSymbolRuleSet>, (StatusCode, Json<ErrorResponse>)> {
+    let rule_set = if let Some(exchange_info) = req.exchange_info {
+        parse_binance_exchange_info(&exchange_info, &req.symbol, req.market, req.max_leverage)
+    } else {
+        fetch_binance_symbol_rules(
+            &req.symbol,
+            req.market,
+            req.testnet,
+            req.endpoint.as_deref(),
+            req.max_leverage,
+        )
+        .await
+    }
+    .map_err(|error| {
+        error_response_with_code(
+            StatusCode::BAD_GATEWAY,
+            ErrorCode::ApiInvalidRequest,
+            error.to_string(),
+            ErrorMetadata::default(),
+        )
+    })?;
+
+    state
+        .paper_trade()
+        .set_symbol_rules(&rule_set.symbol, rule_set.symbol_rules.clone())
+        .await;
+    state
+        .paper_trade()
+        .set_symbol_execution_rules(&rule_set.symbol, rule_set.execution_rules.clone())
+        .await;
+
+    Ok(Json(rule_set))
+}
+
 fn repo_error(error: sqlx::Error) -> (StatusCode, Json<ErrorResponse>) {
     error_response_with_code(
         StatusCode::INTERNAL_SERVER_ERROR,

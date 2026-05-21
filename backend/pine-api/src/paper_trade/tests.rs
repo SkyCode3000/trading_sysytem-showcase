@@ -9,6 +9,8 @@ async fn market_buy_is_clamped_to_affordable_qty_and_fills_cleanly() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -72,6 +74,8 @@ async fn market_roundtrip_flattens_position_and_records_two_fills() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -170,6 +174,8 @@ async fn short_market_sell_opens_short_when_enabled() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -260,6 +266,8 @@ async fn stop_limit_buy_triggers_and_fills_end_to_end() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -343,6 +351,8 @@ async fn moved_stop_and_take_profit_orders_execute_at_replacement_levels() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -556,6 +566,8 @@ async fn account_scoped_tick_does_not_fill_other_accounts_orders() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),
@@ -655,6 +667,8 @@ async fn rejected_order_keeps_rejection_reason() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.05),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.001),
                 max_qty: None,
                 qty_step: Some(0.001),
@@ -697,6 +711,74 @@ async fn rejected_order_keeps_rejection_reason() {
         .expect("rejected order should remain inspectable");
     assert_eq!(
         stored.rejection_reason.as_deref(),
+        Some("invalid_price_tick")
+    );
+}
+
+#[tokio::test]
+async fn price_filter_rejects_prices_outside_exchange_bounds() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service
+        .set_symbol_rules(
+            "BTCUSDT",
+            SymbolRules {
+                mintick: Some(0.01),
+                min_price: Some(10.0),
+                max_price: Some(1_000.0),
+                min_qty: Some(0.001),
+                max_qty: Some(100.0),
+                qty_step: Some(0.001),
+                min_notional: Some(5.0),
+            },
+        )
+        .await;
+
+    let too_low = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(9.99),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(too_low.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        too_low.rejection_reason.as_deref(),
+        Some("invalid_price_tick")
+    );
+
+    let too_high = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(1_000.01),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(too_high.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        too_high.rejection_reason.as_deref(),
         Some("invalid_price_tick")
     );
 }
@@ -791,6 +873,8 @@ async fn exact_step_multiples_do_not_create_dust_remainders() {
             "BTCUSDT",
             SymbolRules {
                 mintick: Some(0.01),
+                min_price: None,
+                max_price: None,
                 min_qty: Some(0.00001),
                 max_qty: None,
                 qty_step: Some(0.00001),

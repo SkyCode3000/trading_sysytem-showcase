@@ -9,6 +9,10 @@ use serde::Deserialize;
 
 use super::common::{error_response_with_code, ErrorResponse};
 use crate::auth::AuthUser;
+use crate::exchange_adapter::{
+    fetch_binance_symbol_rules, parse_binance_exchange_info, BinanceRuleMarket,
+    BinanceSymbolRuleSet,
+};
 use crate::paper_trade::{
     PaperAccount, PaperAccountMetrics, PaperAccountMode, PaperMarginMode, PaperMarketBar,
     PaperMarketBook, PaperMarketReplayGap, PaperMarketReplayReport, PaperMarketStreamEvent,
@@ -33,7 +37,7 @@ pub use accounts::{
 pub use market::{
     paper_list_market_gaps, paper_list_market_stream, paper_process_bar,
     paper_process_stream_event, paper_process_tick, paper_replay_market_stream,
-    paper_set_symbol_execution_rules,
+    paper_set_symbol_execution_rules, paper_sync_binance_symbol_rules,
 };
 pub use orders::{
     paper_cancel_order, paper_list_fills, paper_list_orders, paper_list_positions, paper_metrics,
@@ -43,4 +47,5 @@ pub use requests::{
     PaperAccountModeRequest, PaperAccountQuery, PaperAccountRequest, PaperFundingRequest,
     PaperMarketBarRequest, PaperMarketReplayRequest, PaperMarketStreamEventRequest,
     PaperMarketStreamQuery, PaperMarketTickRequest, PaperSymbolExecutionRulesRequest,
+    PaperSyncBinanceRulesRequest,
 };

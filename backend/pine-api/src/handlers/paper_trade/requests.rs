@@ -33,6 +33,21 @@ pub struct PaperSymbolExecutionRulesRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PaperSyncBinanceRulesRequest {
+    pub symbol: String,
+    #[serde(default)]
+    pub market: BinanceRuleMarket,
+    #[serde(default)]
+    pub testnet: bool,
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    #[serde(default)]
+    pub max_leverage: Option<f64>,
+    #[serde(default)]
+    pub exchange_info: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct PaperFundingRequest {
     pub symbol: String,
     pub rate_bps: f64,

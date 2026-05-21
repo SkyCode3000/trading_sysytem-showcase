@@ -480,6 +480,10 @@ pub struct PaperOrderReplaceResult {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SymbolRules {
     pub mintick: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_price: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_price: Option<f64>,
     pub min_qty: Option<f64>,
     pub max_qty: Option<f64>,
     pub qty_step: Option<f64>,
@@ -540,6 +544,16 @@ impl SymbolRules {
     pub(super) fn validate_price(&self, value: f64) -> bool {
         if !value.is_finite() || value <= 0.0 {
             return false;
+        }
+        if let Some(min_price) = self.min_price {
+            if value + 1e-12 < min_price {
+                return false;
+            }
+        }
+        if let Some(max_price) = self.max_price {
+            if value - 1e-12 > max_price {
+                return false;
+            }
         }
         if let Some(step) = self.mintick {
             return is_multiple_of_step(value, step);

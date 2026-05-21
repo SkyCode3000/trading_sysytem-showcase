@@ -173,6 +173,10 @@ fn paper_routes() -> Router<AppState> {
             post(handlers::paper_set_symbol_execution_rules),
         )
         .route(
+            "/v1/paper/symbol-rules/binance",
+            post(handlers::paper_sync_binance_symbol_rules),
+        )
+        .route(
             "/v1/paper/snapshot/:account_id",
             get(handlers::paper_snapshot),
         )

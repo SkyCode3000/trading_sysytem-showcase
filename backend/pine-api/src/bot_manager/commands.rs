@@ -236,6 +236,8 @@ pub(super) async fn close_bot_position_runtime(
     if let Ok(meta) = state.data_provider().get_symbol_metadata(&bot.symbol).await {
         let rules = SymbolRules {
             mintick: meta.mintick,
+            min_price: None,
+            max_price: None,
             min_qty: meta.min_qty,
             max_qty: meta.max_qty,
             qty_step: meta.qty_step,
