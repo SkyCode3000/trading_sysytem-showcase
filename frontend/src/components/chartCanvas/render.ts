@@ -91,6 +91,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
 
   const { plotColorsMap, plotDefMap, plotDefs, plotIndexById, plotValues } =
     getRenderPlotDefinitions(safeResult, structure)
+  const hlineDefMap = new Map((safeResult.hlines ?? []).map((hline) => [hline.title, hline]))
   let indicatorSeries = structure.indicatorSeries
 
   indicatorSeries = renderPlotSeries({
@@ -119,6 +120,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   renderFillSeries({
     barIndexOffset,
     bars,
+    hlineDefMap,
     mainPriceFormat,
     plotDefMap,
     plotValues,

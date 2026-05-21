@@ -20,6 +20,7 @@ import {
   type SeriesPriceFormat,
 } from './priceFormat'
 import type { SafeResult } from './safeResult'
+import { isPlotPaneDisplayEnabled } from './renderPlotContext'
 
 export type PlotSeriesBuildMeta = {
   plot: SafeResult['plotDefinitions'][number]
@@ -116,12 +117,14 @@ export const buildPlotSeriesMeta = ({
 
 export const buildFillSeriesMeta = ({
   fills,
+  hlineDefMap,
   plotDefMap,
   scriptMetadata,
   indicatorPaneIndex,
   mainPriceFormat,
 }: {
   fills: SafeResult['fills']
+  hlineDefMap: Map<string, SafeResult['hlines'][number]>
   plotDefMap: Map<string, SafeResult['plotDefinitions'][number]>
   scriptMetadata: ScriptMetadata | null
   indicatorPaneIndex: number
@@ -129,10 +132,23 @@ export const buildFillSeriesMeta = ({
 }): FillSeriesBuildMeta[] =>
   fills
     .map((fill) => {
+      if (!isPlotPaneDisplayEnabled(fill.display)) return null
       const plot1 = plotDefMap.get(fill.plot1_id)
-      if (!plot1) return null
-      const targetPaneIndex = plot1.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex
-      const fillPriceFormat = resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
+      const hline1 = hlineDefMap.get(fill.plot1_id)
+      const hasSecondSource = plotDefMap.has(fill.plot2_id) || hlineDefMap.has(fill.plot2_id)
+      if ((!plot1 && !hline1) || !hasSecondSource) return null
+      const targetPaneIndex = plot1
+        ? plot1.force_overlay || scriptMetadata?.overlay
+          ? 0
+          : indicatorPaneIndex
+        : scriptMetadata?.overlay
+          ? 0
+          : indicatorPaneIndex
+      const fillPriceFormat = plot1
+        ? resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat)
+        : targetPaneIndex === 0
+          ? mainPriceFormat
+          : null
       const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
       return {
         key: `${fill.plot1_id}:${fill.plot2_id}`,

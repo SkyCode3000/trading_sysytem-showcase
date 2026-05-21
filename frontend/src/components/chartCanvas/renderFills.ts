@@ -21,6 +21,7 @@ import { isPlotPaneDisplayEnabled } from './renderPlotContext'
 type RenderFillSeriesInput = {
   barIndexOffset?: number
   bars: OhlcvBar[]
+  hlineDefMap: Map<string, SafeResult['hlines'][number]>
   mainPriceFormat: SeriesPriceFormat | null
   plotDefMap: Map<string, SafeResult['plotDefinitions'][number]>
   plotValues: SafeResult['plots']
@@ -34,6 +35,7 @@ type RenderFillSeriesInput = {
 export function renderFillSeries({
   barIndexOffset,
   bars,
+  hlineDefMap,
   mainPriceFormat,
   plotDefMap,
   plotValues,
@@ -61,10 +63,13 @@ export function renderFillSeries({
   safeResult.fills.forEach((fill) => {
     const plot1 = plotDefMap.get(fill.plot1_id)
     const plot2 = plotDefMap.get(fill.plot2_id)
+    const hline1 = hlineDefMap.get(fill.plot1_id)
+    const hline2 = hlineDefMap.get(fill.plot2_id)
     const values1 = plotValues[fill.plot1_id]
     const values2 = plotValues[fill.plot2_id]
 
-    if (!plot1 || !plot2 || !values1 || !values2) return
+    if ((!plot1 && !hline1) || (!plot2 && !hline2)) return
+    if ((plot1 && !values1) || (plot2 && !values2)) return
 
     const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
     if (!fillSeries) return
@@ -72,10 +77,10 @@ export function renderFillSeries({
       fillSeries.applyOptions({ visible: false })
       structure.fillSeriesDataRefs.set(`${fill.plot1_id}:${fill.plot2_id}`, {
         bars,
-        plot1,
-        plot2,
-        values1,
-        values2,
+        plot1: plot1 ?? hline1,
+        plot2: plot2 ?? hline2,
+        values1: values1 ?? null,
+        values2: values2 ?? null,
         barIndexOffset: barIndexOffset ?? 0,
         visible: false,
       })
@@ -84,13 +89,12 @@ export function renderFillSeries({
 
     const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
     const targetPaneIndex =
-      plot1.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
-    const fillPriceFormat = resolvePlotPriceFormat(
-      plot1,
-      targetPaneIndex,
-      mainPriceFormat,
-      precisionOverride
-    )
+      plot1?.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
+    const fillPriceFormat = plot1
+      ? resolvePlotPriceFormat(plot1, targetPaneIndex, mainPriceFormat, precisionOverride)
+      : targetPaneIndex === 0
+        ? mainPriceFormat
+        : null
     const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
     const fillKey = `${fill.plot1_id}:${fill.plot2_id}`
     const fillCache = structure.fillSeriesDataRefs.get(fillKey)
@@ -98,10 +102,10 @@ export function renderFillSeries({
     const fillChanged =
       !fillCache ||
       fillCache.bars !== bars ||
-      fillCache.plot1 !== plot1 ||
-      fillCache.plot2 !== plot2 ||
-      fillCache.values1 !== values1 ||
-      fillCache.values2 !== values2 ||
+      fillCache.plot1 !== (plot1 ?? hline1) ||
+      fillCache.plot2 !== (plot2 ?? hline2) ||
+      fillCache.values1 !== (values1 ?? null) ||
+      fillCache.values2 !== (values2 ?? null) ||
       fillCache.barIndexOffset !== normalizedBarIndexOffset ||
       !fillCache.visible
 
@@ -122,8 +126,12 @@ export function renderFillSeries({
       structure.fillSeriesOptionKeys.set(fillKey, fillOptionsKey)
     }
     if (fillChanged) {
-      const aligned1 = alignPlotValues(plot1, values1, bars.length, normalizedBarIndexOffset)
-      const aligned2 = alignPlotValues(plot2, values2, bars.length, normalizedBarIndexOffset)
+      const aligned1 = plot1
+        ? alignPlotValues(plot1, values1 ?? [], bars.length, normalizedBarIndexOffset)
+        : new Array<number | null>(bars.length).fill(hline1?.price ?? null)
+      const aligned2 = plot2
+        ? alignPlotValues(plot2, values2 ?? [], bars.length, normalizedBarIndexOffset)
+        : new Array<number | null>(bars.length).fill(hline2?.price ?? null)
       const fillData: FillBandData[] = bars.map((bar, idx) => {
         const v1 = aligned1[idx]
         const v2 = aligned2[idx]
@@ -139,10 +147,10 @@ export function renderFillSeries({
       fillSeries.setData(fillData)
       structure.fillSeriesDataRefs.set(fillKey, {
         bars,
-        plot1,
-        plot2,
-        values1,
-        values2,
+        plot1: plot1 ?? hline1,
+        plot2: plot2 ?? hline2,
+        values1: values1 ?? null,
+        values2: values2 ?? null,
         barIndexOffset: normalizedBarIndexOffset,
         visible: true,
       })

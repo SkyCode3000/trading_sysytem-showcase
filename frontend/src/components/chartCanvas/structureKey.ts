@@ -15,6 +15,7 @@ let previousStructureKeyInput:
   | {
       plotDefs: SafeResult['plotDefinitions']
       fills: SafeResult['fills']
+      hlines: SafeResult['hlines']
       plotBars: SafeResult['plotBars']
       plotCandles: SafeResult['plotCandles']
       pineVersion?: string | null
@@ -40,6 +41,7 @@ export const buildStructureKey = ({
 }: StructureKeyInput) => {
   const plotDefs = safeResult.plotDefinitions ?? []
   const fills = safeResult.fills ?? []
+  const hlines = safeResult.hlines ?? []
   const plotBars = safeResult.plotBars ?? []
   const plotCandles = safeResult.plotCandles ?? []
   const pineVersion = safeResult.pineVersion ?? null
@@ -48,6 +50,7 @@ export const buildStructureKey = ({
     previousStructureKeyInput &&
     previousStructureKeyInput.plotDefs === plotDefs &&
     previousStructureKeyInput.fills === fills &&
+    previousStructureKeyInput.hlines === hlines &&
     previousStructureKeyInput.plotBars === plotBars &&
     previousStructureKeyInput.plotCandles === plotCandles &&
     previousStructureKeyInput.pineVersion === pineVersion &&
@@ -84,6 +87,11 @@ export const buildStructureKey = ({
   const fillsKey = fills
     .map((fill) => `${fill.plot1_id}:${fill.plot2_id}:${fill.color}:${fill.display ?? ''}`)
     .join('|')
+  const hlinesKey = hlines
+    .map((hline) =>
+      `${hline.title}:${hline.price}:${hline.color}:${hline.linestyle}:${hline.linewidth}:${hline.display ?? ''}`
+    )
+    .join('|')
   const plotBarsKey = plotBars.map((plot) => plot.id).join('|')
   const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')
   const key = [
@@ -93,12 +101,14 @@ export const buildStructureKey = ({
     `pp:${formatPaneProportions(paneProportions)}`,
     `p:${plotsKey}`,
     `f:${fillsKey}`,
+    `h:${hlinesKey}`,
     `b:${plotBarsKey}`,
     `c:${plotCandlesKey}`,
   ].join(';')
   previousStructureKeyInput = {
     plotDefs,
     fills,
+    hlines,
     plotBars,
     plotCandles,
     pineVersion,

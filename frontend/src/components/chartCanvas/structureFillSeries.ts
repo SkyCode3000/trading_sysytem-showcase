@@ -26,6 +26,7 @@ export const createFillSeries = ({
 }) => {
   const fillBuildMeta = buildFillSeriesMeta({
     fills: safeResult.fills,
+    hlineDefMap: new Map((safeResult.hlines ?? []).map((hline) => [hline.title, hline])),
     plotDefMap,
     scriptMetadata,
     indicatorPaneIndex,
