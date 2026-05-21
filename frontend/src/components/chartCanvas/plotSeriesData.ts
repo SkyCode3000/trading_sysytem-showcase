@@ -77,14 +77,14 @@ export const markerVerticalPlacementForPlot = (
         anchor: 'price',
         offsetPx: hasMarkerText
           ? -Math.round(markerSize * TEXT_MARKER_ABOVEBAR_OFFSET_MULTIPLIER)
-          : 0,
+          : -barPadding,
       }
     case LOCATION_BELOWBAR:
       return {
         anchor: 'price',
         offsetPx: hasMarkerText
           ? Math.round(markerSize * TEXT_MARKER_BELOWBAR_OFFSET_MULTIPLIER)
-          : 0,
+          : barPadding,
       }
     case LOCATION_TOP:
       return { anchor: 'top', offsetPx: Math.max(4, barPadding) }
