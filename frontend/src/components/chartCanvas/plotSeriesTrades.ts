@@ -4,6 +4,7 @@ import type { PlotMarkerInput } from './markers'
 
 export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
 export const STRATEGY_TRADE_MARKER_SIZE = 18
+export const STRATEGY_TRADE_MARKER_STACK_GAP = 6
 
 export type TradeMarkerTrade = {
   entryBar: number
@@ -121,6 +122,27 @@ const fallbackTradeMarkerPrice = (
   return null
 }
 
+export const stackedTradeMarkerOffsetPx = (
+  shape: 'labelUp' | 'labelDown',
+  stackIndex: number,
+  markerSize: number = STRATEGY_TRADE_MARKER_SIZE
+): number => {
+  if (stackIndex <= 0) return 0
+  const step = markerSize + STRATEGY_TRADE_MARKER_STACK_GAP
+  return shape === 'labelUp' ? stackIndex * step : -stackIndex * step
+}
+
+const nextStackOffset = (
+  stackCounts: Map<string, number>,
+  time: number,
+  shape: 'labelUp' | 'labelDown'
+): number => {
+  const key = `${time}:${shape}`
+  const stackIndex = stackCounts.get(key) ?? 0
+  stackCounts.set(key, stackIndex + 1)
+  return stackedTradeMarkerOffsetPx(shape, stackIndex)
+}
+
 export const buildTradeMarkers = (
   bars: Array<{ time: number; high?: number; low?: number; open?: number; close?: number }>,
   trades: TradeMarkerTrade[],
@@ -129,6 +151,7 @@ export const buildTradeMarkers = (
 ): PlotMarkerInput[] => {
   const markers: PlotMarkerInput[] = []
   const includeQuantity = Boolean(options?.includeQuantity)
+  const stackCounts = new Map<string, number>()
 
   for (const trade of trades) {
     const shortTrade = isShortTrade(trade)
@@ -139,15 +162,18 @@ export const buildTradeMarkers = (
         ? trade.entryPrice!
         : fallbackTradeMarkerPrice(bars[entryIndex], aboveBar)
       if (value !== null) {
+        const time = toTimestamp(bars[entryIndex].time)
+        const shape = shortTrade ? 'labelDown' : 'labelUp'
         markers.push({
-          time: toTimestamp(bars[entryIndex].time),
+          time,
           value,
           color: shortTrade ? TV_THEME.down : TV_THEME.up,
-          shape: shortTrade ? 'labelDown' : 'labelUp',
+          shape,
           size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
           textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
           verticalAnchor: 'price',
+          verticalOffsetPx: nextStackOffset(stackCounts, Number(time), shape),
         })
       }
     }
@@ -158,15 +184,18 @@ export const buildTradeMarkers = (
         ? trade.exitPrice!
         : fallbackTradeMarkerPrice(bars[exitIndex], aboveBar)
       if (value !== null) {
+        const time = toTimestamp(bars[exitIndex].time)
+        const shape = shortTrade ? 'labelUp' : 'labelDown'
         markers.push({
-          time: toTimestamp(bars[exitIndex].time),
+          time,
           value,
           color: shortTrade ? TV_THEME.up : TV_THEME.down,
-          shape: shortTrade ? 'labelUp' : 'labelDown',
+          shape,
           size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
           textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
           verticalAnchor: 'price',
+          verticalOffsetPx: nextStackOffset(stackCounts, Number(time), shape),
         })
       }
     }
