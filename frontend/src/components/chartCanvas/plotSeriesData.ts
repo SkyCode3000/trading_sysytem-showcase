@@ -32,6 +32,12 @@ const isMarkerLocationPlot = (plot: PlotDef): boolean =>
 export const isPlotArrowPlot = (plot: PlotDef): boolean =>
   plot.plot_type === 'Circle' && plot.shape === 'plot_arrow'
 
+export const bridgesNullPlotValues = (plotType: PlotType): boolean =>
+  plotType === 'Line' ||
+  plotType === 'Area' ||
+  plotType === 'Stepline' ||
+  plotType === 'SteplineWithDiamonds'
+
 const resolveMarkerLocationValue = (
   plot: PlotDef,
   value: number,
@@ -109,6 +115,7 @@ export const buildPlotSeriesData = (
     const time = toTimestamp(bars[shiftedIndex].time)
     const value = values[i]
     if (value === null || value === undefined) {
+      if (bridgesNullPlotValues(plot.plot_type)) continue
       data.push({ time })
     } else {
       const markerValue = resolveMarkerLocationValue(plot, value, bars[shiftedIndex])
