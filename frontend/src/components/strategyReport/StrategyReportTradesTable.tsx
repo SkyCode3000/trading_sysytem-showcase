@@ -10,6 +10,15 @@ import {
   type Trade,
 } from './tradesTableModel'
 
+const formatOptionalPrice = (value: number, currency: string) =>
+  Number.isFinite(value) ? (
+    <>
+      {formatNumber(value)} <span className="text-[10px] text-muted-foreground">{currency}</span>
+    </>
+  ) : (
+    <span className="text-muted-foreground">--</span>
+  )
+
 export default function StrategyReportTradesTable({
   bars,
   baseCapital,
@@ -147,6 +156,7 @@ export default function StrategyReportTradesTable({
             const trade = item.trade
             const tradeNumber = totalRows - (startIndex + index)
             const {
+              closed,
               isLong,
               positionValue,
               pnlPercent,
@@ -169,14 +179,16 @@ export default function StrategyReportTradesTable({
                     </div>
                   </td>
                   <td className="pt-3">
-                    <FocusButton label="Show exit on chart" onClick={() => onFocusTrade(null, item.exitIndex)} />
+                    {closed && item.exitIndex !== null ? (
+                      <FocusButton label="Show exit on chart" onClick={() => onFocusTrade(null, item.exitIndex)} />
+                    ) : (
+                      <span className="block h-6 w-6" />
+                    )}
                   </td>
-                  <td className="pt-3 text-foreground">Exit</td>
-                  <td className="pt-3 text-muted-foreground">{formatTradeDateTime(trade.exitTime)}</td>
+                  <td className="pt-3 text-foreground">{closed ? 'Exit' : 'Open'}</td>
+                  <td className="pt-3 text-muted-foreground">{closed ? formatTradeDateTime(trade.exitTime) : '--'}</td>
                   <td className="pt-3 text-foreground">{exitSignal}</td>
-                  <td className="pt-3 text-foreground">
-                    {formatNumber(trade.exitPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
-                  </td>
+                  <td className="pt-3 text-foreground">{closed ? formatOptionalPrice(trade.exitPrice, currency) : '--'}</td>
                   <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
@@ -231,9 +243,7 @@ export default function StrategyReportTradesTable({
                   <td className="pb-3 text-foreground">Entry</td>
                   <td className="pb-3 text-muted-foreground">{formatTradeDateTime(trade.entryTime)}</td>
                   <td className="pb-3 text-foreground">{entrySignal}</td>
-                  <td className="pb-3 text-foreground">
-                    {formatNumber(trade.entryPrice)} <span className="text-[10px] text-muted-foreground">{currency}</span>
-                  </td>
+                  <td className="pb-3 text-foreground">{formatOptionalPrice(trade.entryPrice, currency)}</td>
                 </tr>
               </tbody>
             )

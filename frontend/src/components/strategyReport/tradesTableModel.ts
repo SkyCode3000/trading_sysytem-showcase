@@ -26,6 +26,10 @@ export type TradeTableRow = {
   cumulativePnl: number
 }
 
+export const isClosedTrade = (trade: Trade) =>
+  Number.isFinite(trade.exitBar) &&
+  Number.isFinite(trade.exitPrice)
+
 export const normalizeTimeMs = (value?: number | null) => {
   if (!Number.isFinite(value) || (value ?? 0) <= 0) return null
   const next = Number(value)
@@ -140,11 +144,13 @@ const resolveTradeExcursions = (
 
 export const buildTradeRows = (bars: OhlcvBar[], trades: Trade[]): TradeTableRow[] => {
   const items = trades.map((trade, index) => {
+    const closed = isClosedTrade(trade)
     const entryTimeMs = normalizeTimeMs(trade.entryTime)
-    const exitTimeMs = normalizeTimeMs(trade.exitTime)
+    const exitTimeMs = closed ? normalizeTimeMs(trade.exitTime) : null
     const entryIndex = resolveTradeBarIndex(bars, entryTimeMs, trade.entryBar)
-    const exitIndex = resolveTradeBarIndex(bars, exitTimeMs, trade.exitBar)
-    const sortTime = exitTimeMs ?? entryTimeMs ?? 0
+    const exitIndex = closed ? resolveTradeBarIndex(bars, exitTimeMs, trade.exitBar) : null
+    const sortIndex = exitIndex ?? entryIndex
+    const sortTime = exitTimeMs ?? entryTimeMs ?? (sortIndex !== null ? bars[sortIndex]?.time : undefined) ?? 0
     const key = buildTradeRowKey(trade, index)
     const { mfe, mae } = resolveTradeExcursions(bars, trade, entryIndex, exitIndex)
     return {
@@ -176,6 +182,7 @@ export const buildTradeRows = (bars: OhlcvBar[], trades: Trade[]): TradeTableRow
 
 export const buildTradeRowMetrics = (item: TradeTableRow, baseCapital: number) => {
   const trade = item.trade
+  const closed = isClosedTrade(trade)
   const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
   const positionValue =
     Number.isFinite(trade.qty) && Number.isFinite(trade.entryPrice)
@@ -195,10 +202,11 @@ export const buildTradeRowMetrics = (item: TradeTableRow, baseCapital: number) =
       : item.mae !== null && positionValue > 0
         ? -((item.mae / positionValue) * 100)
         : NaN
-  const exitSignal = trade.exitComment || trade.exitId || 'Close entry(s) order'
+  const exitSignal = closed ? trade.exitComment || trade.exitId || 'Close entry(s) order' : 'Open trade'
   const entrySignal = trade.entryComment || trade.entryId || trade.direction || 'Long'
 
   return {
+    closed,
     isLong,
     positionValue,
     pnlPercent,
