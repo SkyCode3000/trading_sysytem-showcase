@@ -9,6 +9,7 @@ import {
 } from './plotSeriesData'
 import {
   lineVisibleForPlot,
+  plotCharTextForShape,
   resolveLineStyle,
   resolveLineType,
   type PlotMarkerShape,
@@ -64,6 +65,7 @@ const syncPlotMarkers = ({
 
   const data = normalizeVisiblePlotSeries(plot, bars, context)
   const markerVerticalPlacement = markerVerticalPlacementForPlot(plot, context.markerSize)
+  const markerText = plotCharTextForShape(plot.shape) ?? undefined
   const markers = data
     .filter((point): point is PlotPoint & { time: UTCTimestamp; value: number } =>
       point.value !== undefined
@@ -77,6 +79,7 @@ const syncPlotMarkers = ({
       ),
       shape: markerShapeForPoint(plot, context.markerShape!, point),
       size: context.markerSize,
+      text: markerText,
       verticalAnchor: markerVerticalPlacement.anchor,
       verticalOffsetPx: markerVerticalPlacement.offsetPx,
     }))

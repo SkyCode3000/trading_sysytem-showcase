@@ -6,6 +6,7 @@ import {
   type SeriesAttachedParameter,
   type Time,
 } from 'lightweight-charts'
+import { TV_THEME_FONT } from '../../chart/theme'
 import type { CanvasRenderingTarget2D } from './rendering'
 import type { AnySeriesApi } from './seriesTypes'
 import type { PlotMarkerShape } from './plotSeries'
@@ -17,6 +18,7 @@ type RenderPlotMarker = {
   color: string
   shape: PlotMarkerShape
   size: number
+  text?: string
   verticalAnchor: PlotMarkerVerticalAnchor
   verticalOffsetPx: number
 }
@@ -27,6 +29,7 @@ export type PlotMarkerInput = {
   color: string
   shape: PlotMarkerShape
   size: number
+  text?: string
   verticalAnchor?: PlotMarkerVerticalAnchor
   verticalOffsetPx?: number
 }
@@ -40,10 +43,6 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
 
     target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const ctx = context
-      let margin = 16
-      for (const marker of markers) {
-        margin = Math.max(margin, marker.size)
-      }
       ctx.save()
       ctx.beginPath()
       ctx.rect(0, 0, mediaSize.width, mediaSize.height)
@@ -51,6 +50,10 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
       ctx.lineCap = 'butt'
 
       for (const marker of markers) {
+        const markerMargin =
+          marker.shape === 'char'
+            ? Math.max(16, marker.size * Math.max(1, marker.text?.length ?? 1))
+            : Math.max(16, marker.size)
         const y =
           marker.verticalAnchor === 'top'
             ? marker.verticalOffsetPx
@@ -61,10 +64,10 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
                 : marker.y + marker.verticalOffsetPx
         if (y === null) continue
         if (
-          marker.x < -margin ||
-          marker.x > mediaSize.width + margin ||
-          y < -margin ||
-          y > mediaSize.height + margin
+          marker.x < -markerMargin ||
+          marker.x > mediaSize.width + markerMargin ||
+          y < -markerMargin ||
+          y > mediaSize.height + markerMargin
         ) {
           continue
         }
@@ -124,6 +127,13 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             ctx.moveTo(marker.x + half, y - half)
             ctx.lineTo(marker.x - half, y + half)
             ctx.stroke()
+            break
+          case 'char':
+            if (!marker.text) break
+            ctx.font = `600 ${Math.max(10, Math.round(size * 1.15))}px ${TV_THEME_FONT}`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(marker.text, marker.x, y)
             break
           default:
             break
@@ -205,6 +215,7 @@ export class PlotMarkersPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         color: marker.color,
         shape: marker.shape,
         size: marker.size,
+        text: marker.text,
         verticalAnchor,
         verticalOffsetPx: marker.verticalOffsetPx ?? 0,
       })

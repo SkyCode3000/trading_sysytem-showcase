@@ -4,6 +4,7 @@ import type { PlotStyle, PlotType } from '../../lib/api'
 export type PlotMarkerShape =
   | 'cross'
   | 'circle'
+  | 'char'
   | 'diamond'
   | 'square'
   | 'triangleUp'
@@ -144,6 +145,11 @@ export const isHistogramPlot = (plotType: PlotType): boolean =>
 export const isAreaPlot = (plotType: PlotType): boolean =>
   plotType === 'Area' || plotType === 'AreaBr'
 
+export const plotCharTextForShape = (shape?: string | null): string | null => {
+  if (!shape || shape === 'plot_arrow' || shape.startsWith('shape_')) return null
+  return Array.from(shape.trim())[0] ?? null
+}
+
 export const markerShapeForPlot = (
   plotType: PlotType,
   shape?: string | null
@@ -152,6 +158,9 @@ export const markerShapeForPlot = (
     case 'Cross':
       return 'cross'
     case 'Circle':
+      if (plotCharTextForShape(shape)) {
+        return 'char'
+      }
       switch (shape) {
         case 'plot_arrow':
         case 'shape_triangle_up':
