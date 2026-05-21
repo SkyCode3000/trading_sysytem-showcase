@@ -95,6 +95,8 @@ export interface PlotDef {
   size?: string | null
   text?: string | null
   textcolor?: number | null
+  minheight?: number | null
+  maxheight?: number | null
 }
 
 export type PlotType =

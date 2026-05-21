@@ -63,6 +63,41 @@ const markerShapeForPoint = (
   return fallbackShape
 }
 
+const DEFAULT_PLOT_ARROW_MIN_HEIGHT = 5
+const DEFAULT_PLOT_ARROW_MAX_HEIGHT = 100
+
+const numericPlotArrowHeight = (height: number | null | undefined): number | null =>
+  typeof height === 'number' && Number.isFinite(height) && height > 0
+    ? height
+    : null
+
+export const resolvePlotArrowMarkerSize = (
+  plot: PlotDef,
+  point: PlotPoint,
+  maxMagnitude: number,
+  fallbackSize: number
+): number => {
+  if (!isPlotArrowPlot(plot) || point.sourceValue === undefined) return fallbackSize
+
+  const minHeight = numericPlotArrowHeight(plot.minheight) ?? DEFAULT_PLOT_ARROW_MIN_HEIGHT
+  const maxHeight = Math.max(
+    minHeight,
+    numericPlotArrowHeight(plot.maxheight) ?? DEFAULT_PLOT_ARROW_MAX_HEIGHT
+  )
+  if (!Number.isFinite(maxMagnitude) || maxMagnitude <= 0) {
+    return Math.round(minHeight)
+  }
+  const ratio = Math.min(Math.abs(point.sourceValue) / maxMagnitude, 1)
+  return Math.round(minHeight + (maxHeight - minHeight) * ratio)
+}
+
+const plotArrowVerticalOffsetPx = (plot: PlotDef, point: PlotPoint, size: number): number | null => {
+  if (!isPlotArrowPlot(plot) || point.sourceValue === undefined || point.sourceValue === 0) {
+    return null
+  }
+  return point.sourceValue > 0 ? Math.round(size / 2) : -Math.round(size / 2)
+}
+
 const markerTextForPlot = (plot: PlotDef): string | undefined => {
   const charText = plotCharTextForShape(plot.shape)
   return charText ?? (plot.text && plot.text.trim() ? plot.text : undefined)
@@ -104,24 +139,40 @@ const syncPlotMarkers = ({
   const markerTextColor = markerText && !plotCharText
     ? resolvePlotMarkerTextColor(plot.textcolor, context.opacity)
     : undefined
+  const arrowMaxMagnitude = isPlotArrowPlot(plot)
+    ? data.reduce(
+        (max, point) =>
+          Math.max(max, Math.abs(point.sourceValue ?? 0)),
+        0
+      )
+    : 0
   const markers = data
     .filter((point): point is PlotPoint & { time: UTCTimestamp; value: number } =>
       point.value !== undefined
     )
-    .map((point) => ({
-      time: point.time,
-      value: point.value,
-      color: withAlpha(
-        context.overrideColor ? context.baseColor : point.color ?? context.baseColor,
-        context.opacity
-      ),
-      shape: markerShapeForPoint(plot, context.markerShape!, point),
-      size: context.markerSize,
-      text: markerText,
-      textColor: markerTextColor,
-      verticalAnchor: markerVerticalPlacement.anchor,
-      verticalOffsetPx: markerVerticalPlacement.offsetPx,
-    }))
+    .map((point) => {
+      const size = resolvePlotArrowMarkerSize(
+        plot,
+        point,
+        arrowMaxMagnitude,
+        context.markerSize
+      )
+      return {
+        time: point.time,
+        value: point.value,
+        color: withAlpha(
+          context.overrideColor ? context.baseColor : point.color ?? context.baseColor,
+          context.opacity
+        ),
+        shape: markerShapeForPoint(plot, context.markerShape!, point),
+        size,
+        text: markerText,
+        textColor: markerTextColor,
+        verticalAnchor: markerVerticalPlacement.anchor,
+        verticalOffsetPx:
+          plotArrowVerticalOffsetPx(plot, point, size) ?? markerVerticalPlacement.offsetPx,
+      }
+    })
   const existing = structure.plotMarkerPrimitives.get(plot.id)
   if (markers.length > 0) {
     if (existing && existing.series === markerSeries) {

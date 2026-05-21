@@ -208,6 +208,8 @@ mod tests {
             size: None,
             text: None,
             textcolor: None,
+            minheight: None,
+            maxheight: None,
         }];
 
         let hash_a = build_result_hash(

@@ -83,6 +83,8 @@ export const buildStructureKey = ({
         plot.size ?? '',
         plot.text ?? '',
         plot.textcolor ?? '',
+        plot.minheight ?? '',
+        plot.maxheight ?? '',
         plotStyles?.[plot.id]?.seriesType ?? '',
       ].join(':')
     )
