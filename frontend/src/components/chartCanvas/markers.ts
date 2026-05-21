@@ -270,13 +270,13 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
           marker.shape !== 'labelUp' &&
           marker.shape !== 'labelDown'
         ) {
-          const fontSize = Math.max(9, Math.round(size * 0.72))
+          const fontSize = Math.max(10, Math.round(size * 1.2))
           const direction = isDownMarkerShape(marker.shape) ? -1 : 1
           drawCenteredTextLines(
             ctx,
             textLines,
             marker.x,
-            y + direction * (half + fontSize),
+            y + direction * (half + fontSize * 1.15),
             marker.textColor ?? marker.color,
             fontSize
           )
