@@ -58,6 +58,10 @@ export type RenderPlotContext = {
   values: (number | null)[]
 }
 
+export const isPlotPaneDisplayEnabled = (
+  display: SafeResult['plotDefinitions'][number]['display']
+): boolean => display !== 0
+
 export const buildRenderPlotContext = ({
   barIndexOffset,
   bars,
@@ -94,7 +98,8 @@ export const buildRenderPlotContext = ({
   const lineStyle = plotStyleFromLineStyle(plotStyle?.lineStyle, plot.style)
   const lineWidth = plotStyle?.thickness ?? plot.linewidth
   const markerSize = markerSizeForPlot(plot.size, lineWidth)
-  const plotVisible = showIndicator && (plotStyle?.visible ?? true)
+  const plotVisible =
+    showIndicator && isPlotPaneDisplayEnabled(plot.display) && (plotStyle?.visible ?? true)
   const targetPaneIndex =
     plot.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
   const plotPriceFormat = resolvePlotPriceFormat(

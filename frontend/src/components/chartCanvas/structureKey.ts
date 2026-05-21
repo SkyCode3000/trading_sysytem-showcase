@@ -69,6 +69,7 @@ export const buildStructureKey = ({
         plot.histbase ?? '',
         plot.offset,
         plot.show_last ?? '',
+        plot.display ?? '',
         plot.precision ?? '',
         plot.force_overlay ?? '',
         plot.location ?? '',
