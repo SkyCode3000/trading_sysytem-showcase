@@ -18,6 +18,48 @@ import type { CanvasRenderingTarget2D } from './rendering'
 export type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number; color?: string }
 export type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' | 'gradient' }
 
+export type FillBandRenderPoint = {
+  x: number
+  upperY: number
+  lowerY: number
+  color: string
+}
+
+export type FillBandRenderSegment = {
+  color: string
+  points: FillBandRenderPoint[]
+}
+
+export const splitFillBandRenderSegments = (
+  points: FillBandRenderPoint[]
+): FillBandRenderSegment[] => {
+  const segments: FillBandRenderSegment[] = []
+  let current: FillBandRenderPoint[] = []
+  let currentColor: string | null = null
+
+  const flush = () => {
+    if (currentColor !== null && current.length >= 2) {
+      segments.push({ color: currentColor, points: current })
+    }
+    current = []
+  }
+
+  points.forEach((point) => {
+    if (currentColor !== null && point.color !== currentColor) {
+      const previous = current[current.length - 1]
+      flush()
+      current = previous ? [previous] : []
+      currentColor = point.color
+    } else if (currentColor === null) {
+      currentColor = point.color
+    }
+    current.push(point)
+  })
+
+  flush()
+  return segments
+}
+
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, FillBandData>[] = []
   private visibleRange: IRange<number> | null = null
@@ -53,30 +95,22 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
       ctx.rect(0, 0, mediaSize.width, mediaSize.height)
       ctx.clip()
 
-      let xs: number[] = []
-      let upper: number[] = []
-      let lower: number[] = []
-      let minY = Infinity
-      let maxY = -Infinity
+      let points: FillBandRenderPoint[] = []
 
-      let segmentColor = this.color
-
-      const flush = () => {
-        if (xs.length < 2) {
-          xs = []
-          upper = []
-          lower = []
-          minY = Infinity
-          maxY = -Infinity
+      const drawSegment = (segment: FillBandRenderSegment) => {
+        const { color: segmentColor, points: segmentPoints } = segment
+        if (segmentPoints.length < 2) {
           return
         }
+        const minY = Math.min(...segmentPoints.flatMap((point) => [point.upperY, point.lowerY]))
+        const maxY = Math.max(...segmentPoints.flatMap((point) => [point.upperY, point.lowerY]))
         ctx.beginPath()
-        ctx.moveTo(xs[0], upper[0])
-        for (let i = 1; i < xs.length; i += 1) {
-          ctx.lineTo(xs[i], upper[i])
+        ctx.moveTo(segmentPoints[0].x, segmentPoints[0].upperY)
+        for (let i = 1; i < segmentPoints.length; i += 1) {
+          ctx.lineTo(segmentPoints[i].x, segmentPoints[i].upperY)
         }
-        for (let i = xs.length - 1; i >= 0; i -= 1) {
-          ctx.lineTo(xs[i], lower[i])
+        for (let i = segmentPoints.length - 1; i >= 0; i -= 1) {
+          ctx.lineTo(segmentPoints[i].x, segmentPoints[i].lowerY)
         }
         ctx.closePath()
         if (this.fillMode === 'gradient' && Number.isFinite(minY) && Number.isFinite(maxY)) {
@@ -88,11 +122,11 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           ctx.fillStyle = segmentColor
         }
         ctx.fill()
-        xs = []
-        upper = []
-        lower = []
-        minY = Infinity
-        maxY = -Infinity
+      }
+
+      const flush = () => {
+        splitFillBandRenderSegments(points).forEach(drawSegment)
+        points = []
       }
 
       for (let index = from; index < to; index += 1) {
@@ -107,10 +141,6 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           continue
         }
         const barColor = color ?? this.color
-        if (xs.length > 0 && barColor !== segmentColor) {
-          flush()
-        }
-        segmentColor = barColor
         const upperY = priceConverter(upperVal)
         const lowerY = priceConverter(lowerVal)
         if (
@@ -122,11 +152,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           flush()
           continue
         }
-        xs.push(bar.x)
-        upper.push(upperY)
-        lower.push(lowerY)
-        minY = Math.min(minY, upperY, lowerY)
-        maxY = Math.max(maxY, upperY, lowerY)
+        points.push({ x: bar.x, upperY, lowerY, color: barColor })
       }
 
       flush()
