@@ -3,7 +3,12 @@ import { FALLBACK_PALETTE } from '../../chart/theme'
 import type { PlotDef, PlotType } from '../../lib/api'
 import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
-type PlotPoint = { time: UTCTimestamp; value?: number; color?: string }
+export type PlotPoint = {
+  time: UTCTimestamp
+  value?: number
+  color?: string
+  sourceValue?: number
+}
 
 export type PlotMarkerVerticalAnchor = 'price' | 'top' | 'bottom'
 
@@ -21,11 +26,21 @@ const LOCATION_ABSOLUTE = 4
 const isMarkerLocationPlot = (plot: PlotDef): boolean =>
   plot.plot_type === 'Circle' && plot.location !== null && plot.location !== undefined
 
+export const isPlotArrowPlot = (plot: PlotDef): boolean =>
+  plot.plot_type === 'Circle' && plot.shape === 'plot_arrow'
+
 const resolveMarkerLocationValue = (
   plot: PlotDef,
   value: number,
   bar: { high?: number; low?: number }
 ): number | null => {
+  if (isPlotArrowPlot(plot)) {
+    if (value === 0) return null
+    if (value > 0) {
+      return Number.isFinite(bar.low) ? (bar.low as number) : value
+    }
+    return Number.isFinite(bar.high) ? (bar.high as number) : value
+  }
   if (!isMarkerLocationPlot(plot) || plot.location === LOCATION_ABSOLUTE) return value
   if (value === 0) return null
   if (plot.location === LOCATION_BELOWBAR || plot.location === LOCATION_BOTTOM) {
@@ -38,6 +53,9 @@ export const markerVerticalPlacementForPlot = (
   plot: PlotDef,
   markerSize: number
 ): PlotMarkerVerticalPlacement => {
+  if (isPlotArrowPlot(plot)) {
+    return { anchor: 'price', offsetPx: 0 }
+  }
   if (!isMarkerLocationPlot(plot) || plot.location === LOCATION_ABSOLUTE) {
     return { anchor: 'price', offsetPx: 0 }
   }
@@ -84,7 +102,11 @@ export const buildPlotSeriesData = (
         continue
       }
       const color = plotColors ? colorFromRgba(plotColors[i]) : undefined
-      data.push(color ? { time, value: markerValue, color } : { time, value: markerValue })
+      data.push(
+        color
+          ? { time, value: markerValue, color, sourceValue: value }
+          : { time, value: markerValue, sourceValue: value }
+      )
     }
   }
 

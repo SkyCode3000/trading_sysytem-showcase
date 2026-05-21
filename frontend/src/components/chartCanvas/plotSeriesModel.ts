@@ -153,6 +153,7 @@ export const markerShapeForPlot = (
       return 'cross'
     case 'Circle':
       switch (shape) {
+        case 'plot_arrow':
         case 'shape_triangle_up':
         case 'shape_arrow_up':
         case 'shape_label_up':

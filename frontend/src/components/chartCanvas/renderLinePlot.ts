@@ -2,11 +2,16 @@ import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
 import { toLineWidth, withAlpha } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
-import { markerVerticalPlacementForPlot } from './plotSeriesData'
+import {
+  isPlotArrowPlot,
+  markerVerticalPlacementForPlot,
+  type PlotPoint,
+} from './plotSeriesData'
 import {
   lineVisibleForPlot,
   resolveLineStyle,
   resolveLineType,
+  type PlotMarkerShape,
 } from './plotSeries'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { AnySeriesApi } from './seriesTypes'
@@ -23,6 +28,17 @@ import {
 import type { OhlcvBar } from '../../store/appStore'
 
 type LineSeriesState = Extract<PlotSeriesState, { kind: 'line' }>
+
+const markerShapeForPoint = (
+  plot: PlotDef,
+  fallbackShape: PlotMarkerShape,
+  point: PlotPoint
+): PlotMarkerShape => {
+  if (isPlotArrowPlot(plot) && point.sourceValue !== undefined) {
+    return point.sourceValue < 0 ? 'triangleDown' : 'triangleUp'
+  }
+  return fallbackShape
+}
 
 const syncPlotMarkers = ({
   bars,
@@ -49,7 +65,7 @@ const syncPlotMarkers = ({
   const data = normalizeVisiblePlotSeries(plot, bars, context)
   const markerVerticalPlacement = markerVerticalPlacementForPlot(plot, context.markerSize)
   const markers = data
-    .filter((point): point is { time: UTCTimestamp; value: number; color?: string } =>
+    .filter((point): point is PlotPoint & { time: UTCTimestamp; value: number } =>
       point.value !== undefined
     )
     .map((point) => ({
@@ -59,7 +75,7 @@ const syncPlotMarkers = ({
         context.overrideColor ? context.baseColor : point.color ?? context.baseColor,
         context.opacity
       ),
-      shape: context.markerShape!,
+      shape: markerShapeForPoint(plot, context.markerShape!, point),
       size: context.markerSize,
       verticalAnchor: markerVerticalPlacement.anchor,
       verticalOffsetPx: markerVerticalPlacement.offsetPx,
