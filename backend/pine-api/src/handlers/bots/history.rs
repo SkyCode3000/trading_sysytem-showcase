@@ -50,6 +50,7 @@ pub async fn list_bot_orders(
             order_type: order.order_type,
             qty: order.qty,
             price: order.price,
+            stop_price: order.stop_price,
             status: order.status,
             filled_qty: order.filled_qty,
             avg_fill_price: order.avg_fill_price,

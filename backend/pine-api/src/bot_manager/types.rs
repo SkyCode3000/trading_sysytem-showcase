@@ -6,6 +6,7 @@ pub(super) struct BotOrderMeta {
     pub(super) order_type: PaperOrderType,
     pub(super) qty: f64,
     pub(super) price: Option<f64>,
+    pub(super) stop_price: Option<f64>,
 }
 
 #[derive(Debug, Clone)]

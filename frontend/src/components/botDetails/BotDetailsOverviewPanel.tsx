@@ -84,7 +84,7 @@ export default function BotDetailsOverviewPanel({
                 <div className="mt-2 text-sm text-foreground">
                   {orders[0].side.toUpperCase()} {formatNumber(orders[0].qty, 4)} {orders[0].order_type}
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {formatTime(orders[0].created_at)} | {orders[0].status}
+                    {formatTime(orders[0].created_at)} | {orders[0].status} | {formatNumber(orders[0].stop_price ?? orders[0].price, 4)}
                   </div>
                 </div>
               ) : (

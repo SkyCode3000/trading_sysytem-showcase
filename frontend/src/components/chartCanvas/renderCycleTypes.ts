@@ -9,6 +9,7 @@ import type { SeriesPriceFormat } from './priceFormat'
 import type { ChartPrimitive, PriceLineHandle } from './render'
 import type { LogicalRange } from './range'
 import type { ChartPriceRanges, ChartViewRange } from './types'
+import type { BotChartOrderLevel, BotChartTradeMarker } from './types'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure } from './structure'
 
@@ -58,6 +59,9 @@ export type RenderCycleInput = {
   indicatorPriceTicks?: number[]
   normalizedPriceScaleMargins?: { top: number; bottom: number } | null
   normalizedIndicatorScaleMargins?: { top: number; bottom: number } | null
+  botSessionDividerTime?: number | null
+  botTradeMarkers?: BotChartTradeMarker[]
+  botOrderLevels?: BotChartOrderLevel[]
   useCustomVertGrid: boolean
   formatPrice: (value: number) => string
   onReady?: () => void

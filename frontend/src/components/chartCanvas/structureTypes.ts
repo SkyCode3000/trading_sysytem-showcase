@@ -21,6 +21,7 @@ import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 import type { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './gridLines'
 import type { PlotMarkersPrimitive } from './markers'
+import type { SessionDividerPrimitive } from './sessionDivider'
 
 export type PlotSeriesState =
   | { kind: 'histogram'; series: AnySeriesApi }
@@ -50,6 +51,12 @@ export type ChartStructure = {
   tradeMarkersShowQuantity: boolean
   xRayMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
   xRayMarkersSourceKey: string | null
+  botTradeMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
+  botTradeMarkersSourceKey: string | null
+  botOrderPriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
+  botOrderLevelsSourceKey: string | null
+  sessionDividerPrimitive: SessionDividerPrimitive | null
+  sessionDividerSource: number | null
   hlinePriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
   hlineSource: SafeResult['hlines'] | null
   hlineVisible: boolean

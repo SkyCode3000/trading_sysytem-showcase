@@ -10,6 +10,7 @@ pub(super) async fn handle_bot_command(
     run_id: Option<Uuid>,
     bot_orders: &mut HashMap<String, BotOrderMeta>,
     bot_order_ids: &mut HashSet<String>,
+    pending_order_bindings: &mut HashMap<String, PendingOrderBinding>,
     position_state: &mut BotPositionState,
     stats: &mut BotRuntimeStats,
 ) {
@@ -41,6 +42,61 @@ pub(super) async fn handle_bot_command(
                         run_id,
                         "error",
                         "order_cancel_failed",
+                        json!({ "order_id": order_id, "error": message }),
+                    )
+                    .await;
+                }
+            }
+            let _ = respond.send(result);
+        }
+        BotCommand::ModifyOrder {
+            order_id,
+            price,
+            stop_price,
+            respond,
+        } => {
+            let result = modify_bot_order_runtime(
+                state,
+                bot_repo,
+                paper_repo,
+                bot,
+                owner_id,
+                run_id,
+                bot_orders,
+                bot_order_ids,
+                pending_order_bindings,
+                stats,
+                &order_id,
+                price,
+                stop_price,
+            )
+            .await;
+            match &result {
+                Ok(order) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "info",
+                        "order_modified",
+                        json!({
+                            "previous_order_id": order_id,
+                            "order_id": order.id,
+                            "side": format!("{:?}", order.side).to_lowercase(),
+                            "order_type": format!("{:?}", order.order_type).to_lowercase(),
+                            "price": order.price,
+                            "stop_price": order.stop_price,
+                        }),
+                    )
+                    .await;
+                }
+                Err(message) => {
+                    log_bot_event(
+                        bot_repo,
+                        bot.id,
+                        run_id,
+                        "error",
+                        "order_modify_failed",
                         json!({ "order_id": order_id, "error": message }),
                     )
                     .await;
@@ -139,6 +195,7 @@ pub(super) async fn cancel_bot_order_runtime(
             &order_type,
             order.qty,
             order.price,
+            order.stop_price,
             &status,
             order.filled_qty,
             order.avg_fill_price,

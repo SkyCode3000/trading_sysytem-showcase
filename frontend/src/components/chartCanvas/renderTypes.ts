@@ -12,6 +12,7 @@ import type { SafeResult } from './safeResult'
 import type { SeriesPriceFormat } from './priceFormat'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure } from './structure'
+import type { BotChartOrderLevel, BotChartTradeMarker } from './types'
 export type ChartPrimitive = ISeriesPrimitiveBase<SeriesAttachedParameter<Time>>
 export type PriceLineHandle = ReturnType<AnySeriesApi['createPriceLine']>
 
@@ -36,6 +37,9 @@ export type ChartRenderContext = {
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
   indicatorScaleMargins?: { top: number; bottom: number } | null
+  botSessionDividerTime?: number | null
+  botTradeMarkers?: BotChartTradeMarker[]
+  botOrderLevels?: BotChartOrderLevel[]
   mainPriceFormat: SeriesPriceFormat | null
   effectiveBarSpacing: number
   useCustomVertGrid: boolean

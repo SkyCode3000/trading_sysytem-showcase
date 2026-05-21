@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback } from 'react'
+import { Suspense, lazy, useCallback, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
 import { mergePrependedHistory } from '../lib/historyPaging'
@@ -6,11 +6,32 @@ import { timeframeToMs } from '../lib/timeframe'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
+import {
+  alignBotBoundaryTime,
+  buildBotOrderLevels,
+  buildBotTradeMarkers,
+} from './botChart/botChartOverlayModel'
+import { cn } from '../lib/cn'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
 
+const stageLabel: Record<string, string> = {
+  idle: 'Idle',
+  loading: 'Preparing',
+  history: 'History',
+  backtest: 'Backtest',
+  realtime: 'Realtime',
+  running: 'Running',
+  error: 'Error',
+}
+
 export default function BotChartPanel() {
   const {
+    loadStage,
+    loadMessage,
+    loadError,
+    selectedBot,
+    liveBoundaryTime,
     bars,
     result,
     scriptMetadata,
@@ -19,9 +40,19 @@ export default function BotChartPanel() {
     setBars,
     marketSyminfo,
     realtimeSessionId,
+    botOrders,
+    botFills,
+    setBotOrders,
+    setBotFills,
+    updateBotOrderLevel,
     applyRealtimeSnapshot,
   } = useBotChartStore(
     (state) => ({
+      loadStage: state.loadStage,
+      loadMessage: state.loadMessage,
+      loadError: state.loadError,
+      selectedBot: state.selectedBot,
+      liveBoundaryTime: state.liveBoundaryTime,
       bars: state.bars,
       result: state.result,
       scriptMetadata: state.scriptMetadata,
@@ -30,6 +61,11 @@ export default function BotChartPanel() {
       setBars: state.setBars,
       marketSyminfo: state.marketSyminfo,
       realtimeSessionId: state.realtimeSessionId,
+      botOrders: state.botOrders,
+      botFills: state.botFills,
+      setBotOrders: state.setBotOrders,
+      setBotFills: state.setBotFills,
+      updateBotOrderLevel: state.updateBotOrderLevel,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
     }),
     shallow
@@ -37,6 +73,65 @@ export default function BotChartPanel() {
   const { selectedBotId } = useBotWorkspaceStore(
     (state) => ({ selectedBotId: state.selectedBotId }),
     shallow
+  )
+  const [pendingLevelId, setPendingLevelId] = useState<string | null>(null)
+  const [levelError, setLevelError] = useState<string | null>(null)
+
+  const botSessionDividerTime = useMemo(
+    () => alignBotBoundaryTime(bars, liveBoundaryTime),
+    [bars, liveBoundaryTime],
+  )
+  const botTradeMarkers = useMemo(
+    () => buildBotTradeMarkers(botFills, botOrders),
+    [botFills, botOrders],
+  )
+  const botOrderLevels = useMemo(
+    () => buildBotOrderLevels(botOrders, selectedBot?.stats?.position_qty, pendingLevelId),
+    [botOrders, pendingLevelId, selectedBot?.stats?.position_qty],
+  )
+
+  const refreshExecutionData = useCallback(async () => {
+    if (!selectedBotId) return
+    const [orders, fills] = await Promise.all([
+      api.listBotOrders(selectedBotId, 1000),
+      api.listBotFills(selectedBotId, 1000),
+    ])
+    setBotOrders(orders)
+    setBotFills(fills)
+  }, [selectedBotId, setBotFills, setBotOrders])
+
+  const handleLevelPreview = useCallback(
+    (levelId: string, price: number) => {
+      const level = botOrderLevels.find((item) => item.id === levelId)
+      if (!level) return
+      setPendingLevelId(levelId)
+      updateBotOrderLevel(level.orderId, level.valueKind, price)
+    },
+    [botOrderLevels, updateBotOrderLevel],
+  )
+
+  const handleLevelCommit = useCallback(
+    async (levelId: string, price: number) => {
+      const level = botOrderLevels.find((item) => item.id === levelId)
+      if (!level || !selectedBotId) {
+        setPendingLevelId(null)
+        return
+      }
+      setPendingLevelId(levelId)
+      setLevelError(null)
+      try {
+        await api.modifyBotOrder(selectedBotId, level.orderId, {
+          [level.valueKind]: price,
+        })
+        await refreshExecutionData()
+      } catch (err) {
+        setLevelError(err instanceof Error ? err.message : 'Failed to modify order level')
+        await refreshExecutionData().catch(() => undefined)
+      } finally {
+        setPendingLevelId(null)
+      }
+    },
+    [botOrderLevels, refreshExecutionData, selectedBotId],
   )
 
   const handleRequestMoreHistory = useCallback(
@@ -114,7 +209,40 @@ export default function BotChartPanel() {
   }
 
   return (
-    <div className="h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden">
+      <div className="pointer-events-none absolute left-4 top-4 z-10 flex max-w-[min(720px,calc(100%-2rem))] flex-wrap items-center gap-2">
+        <div
+          className={cn(
+            'rounded-lg border bg-background/82 px-3 py-2 text-xs shadow-lg backdrop-blur',
+            loadStage === 'error'
+              ? 'border-[hsl(var(--tv-red)/0.35)] text-[hsl(var(--tv-red))]'
+              : 'border-border/70 text-foreground',
+          )}
+        >
+          <span className="font-semibold">{stageLabel[loadStage] ?? loadStage}</span>
+          {loadMessage ? <span className="ml-2 text-muted-foreground">{loadMessage}</span> : null}
+          {loadError ? <span className="ml-2">{loadError}</span> : null}
+        </div>
+        <div className="rounded-lg border border-border/70 bg-background/82 px-3 py-2 text-xs text-muted-foreground shadow-lg backdrop-blur">
+          <span className="mr-3 inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-green))]" />
+            Backtest
+          </span>
+          <span className="mr-3 inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
+            Bot buy
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
+            Bot sell
+          </span>
+        </div>
+        {levelError ? (
+          <div className="rounded-lg border border-[hsl(var(--tv-red)/0.35)] bg-background/88 px-3 py-2 text-xs text-[hsl(var(--tv-red))] shadow-lg backdrop-blur">
+            {levelError}
+          </div>
+        ) : null}
+      </div>
       <Suspense
         fallback={
           <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
@@ -128,6 +256,11 @@ export default function BotChartPanel() {
           marketSyminfo={marketSyminfo}
           scriptMetadata={scriptMetadata}
           contextKey={contextKey}
+          botSessionDividerTime={botSessionDividerTime}
+          botTradeMarkers={botTradeMarkers}
+          botOrderLevels={botOrderLevels}
+          onBotOrderLevelPreview={handleLevelPreview}
+          onBotOrderLevelCommit={handleLevelCommit}
           onRequestMoreHistory={handleRequestMoreHistory}
         />
       </Suspense>

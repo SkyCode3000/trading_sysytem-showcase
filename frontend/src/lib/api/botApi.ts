@@ -59,6 +59,15 @@ export const botApi = {
     return res.data
   },
 
+  async modifyBotOrder(
+    id: string,
+    orderId: string,
+    request: { price?: number; stop_price?: number }
+  ): Promise<BotOrderRecord> {
+    const res = await client.patch<BotOrderRecord>(`/v1/bots/${id}/orders/${orderId}`, request)
+    return res.data
+  },
+
   async closeBotPosition(id: string): Promise<BotPositionActionResponse> {
     const res = await client.post<BotPositionActionResponse>(`/v1/bots/${id}/positions/close`)
     return res.data

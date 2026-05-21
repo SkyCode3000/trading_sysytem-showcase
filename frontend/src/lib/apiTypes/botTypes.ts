@@ -8,6 +8,7 @@ export interface BotResponse {
   config: Record<string, unknown>
   created_at: number
   updated_at: number
+  latest_run_started_at?: number | null
   stats?: BotStats | null
 }
 
@@ -31,6 +32,7 @@ export interface BotOrderRecord {
   order_type: string
   qty: number
   price?: number | null
+  stop_price?: number | null
   status: string
   filled_qty: number
   avg_fill_price?: number | null

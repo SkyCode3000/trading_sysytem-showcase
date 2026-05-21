@@ -251,6 +251,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                         run_id,
                         &mut bot_orders,
                         &mut bot_order_ids,
+                        &mut pending_order_bindings,
                         &mut position_state,
                         &mut stats,
                     ).await;

@@ -57,6 +57,7 @@ export default function BotDetailsOrdersPanel({
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span>Filled {formatNumber(order.filled_qty, 4)}</span>
                     <span>Limit {formatNumber(order.price, 4)}</span>
+                    <span>Stop {formatNumber(order.stop_price, 4)}</span>
                   </div>
                   <Button
                     onClick={() => order.order_id && onCancelOrder(order.order_id)}

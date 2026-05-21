@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
 import type {
@@ -20,6 +20,8 @@ import { buildStructureKey } from './chartCanvas/structureKey'
 import {
   type ChartPriceRanges,
   type ChartViewRange,
+  type BotChartOrderLevel,
+  type BotChartTradeMarker,
   type HistoryLoadResult,
   type HistoryRequest,
 } from './chartCanvas/types'
@@ -54,6 +56,11 @@ type ChartCanvasProps = {
   hideLabels?: boolean
   hideGrid?: boolean
   gridLineTimes?: number[]
+  botSessionDividerTime?: number | null
+  botTradeMarkers?: BotChartTradeMarker[]
+  botOrderLevels?: BotChartOrderLevel[]
+  onBotOrderLevelPreview?: (levelId: string, price: number) => void
+  onBotOrderLevelCommit?: (levelId: string, price: number) => void
   priceScaleWidth?: number
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
@@ -86,6 +93,11 @@ export default function ChartCanvas({
   hideLabels = false,
   hideGrid = false,
   gridLineTimes,
+  botSessionDividerTime,
+  botTradeMarkers,
+  botOrderLevels,
+  onBotOrderLevelPreview,
+  onBotOrderLevelCommit,
   priceScaleWidth,
   priceTicks,
   indicatorPriceTicks,
@@ -98,6 +110,9 @@ export default function ChartCanvas({
 }: ChartCanvasProps) {
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
   const chartRefs = useChartCanvasRefs({ bars, contextKey })
+  const outerRef = useRef<HTMLDivElement | null>(null)
+  const activeDragRef = useRef<{ levelId: string; pointerId: number } | null>(null)
+  const [draggingLevelId, setDraggingLevelId] = useState<string | null>(null)
   const pageVisible = usePageVisibility()
 
   const safeResult = useMemo(() => buildSafeResult(result), [result])
@@ -277,6 +292,9 @@ export default function ChartCanvas({
         indicatorPriceTicks,
         normalizedPriceScaleMargins,
         normalizedIndicatorScaleMargins,
+        botSessionDividerTime,
+        botTradeMarkers,
+        botOrderLevels,
         useCustomVertGrid,
         formatPrice: priceLabelFormatter,
         onReady,
@@ -325,6 +343,9 @@ export default function ChartCanvas({
     indicatorPriceTicks,
     normalizedPriceScaleMargins,
     normalizedIndicatorScaleMargins,
+    botSessionDividerTime,
+    botTradeMarkers,
+    botOrderLevels,
     useCustomVertGrid,
     priceLabelFormatter,
     onReady,
@@ -339,6 +360,87 @@ export default function ChartCanvas({
     pageVisible,
   ])
 
+  const priceFromPointer = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): number | null => {
+      const root = outerRef.current
+      const series = chartRefs.structureRef.current?.candleSeries
+      if (!root || !series) return null
+      const rect = root.getBoundingClientRect()
+      const y = event.clientY - rect.top
+      const price = series.coordinateToPrice(y)
+      return typeof price === 'number' && Number.isFinite(price) ? price : null
+    },
+    [chartRefs.structureRef],
+  )
+
+  const nearestLevelId = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): string | null => {
+      const root = outerRef.current
+      const series = chartRefs.structureRef.current?.candleSeries
+      if (!root || !series || !botOrderLevels || botOrderLevels.length === 0) return null
+      const rect = root.getBoundingClientRect()
+      const pointerY = event.clientY - rect.top
+      let nearest: { id: string; distance: number } | null = null
+      for (const level of botOrderLevels) {
+        if (!level.editable || !Number.isFinite(level.price)) continue
+        const y = series.priceToCoordinate(level.price)
+        if (y === null) continue
+        const distance = Math.abs(Number(y) - pointerY)
+        if (distance <= 10 && (!nearest || distance < nearest.distance)) {
+          nearest = { id: level.id, distance }
+        }
+      }
+      return nearest?.id ?? null
+    },
+    [botOrderLevels, chartRefs.structureRef],
+  )
+
+  const handlePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const levelId = nearestLevelId(event)
+      if (!levelId) return
+      activeDragRef.current = { levelId, pointerId: event.pointerId }
+      setDraggingLevelId(levelId)
+      event.currentTarget.setPointerCapture(event.pointerId)
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    [nearestLevelId],
+  )
+
+  const handlePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const active = activeDragRef.current
+      if (!active || active.pointerId !== event.pointerId) return
+      const price = priceFromPointer(event)
+      if (price !== null) {
+        onBotOrderLevelPreview?.(active.levelId, price)
+      }
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    [onBotOrderLevelPreview, priceFromPointer],
+  )
+
+  const finishDrag = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const active = activeDragRef.current
+      if (!active || active.pointerId !== event.pointerId) return
+      const price = priceFromPointer(event)
+      activeDragRef.current = null
+      setDraggingLevelId(null)
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+      if (price !== null) {
+        onBotOrderLevelCommit?.(active.levelId, price)
+      }
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    [onBotOrderLevelCommit, priceFromPointer],
+  )
+
   useHistoryLoader({
     chartRef,
     chartReady,
@@ -350,7 +452,15 @@ export default function ChartCanvas({
   })
 
   return (
-    <div className="h-full w-full relative">
+    <div
+      ref={outerRef}
+      className="h-full w-full relative"
+      onPointerDownCapture={handlePointerDown}
+      onPointerMoveCapture={handlePointerMove}
+      onPointerUpCapture={finishDrag}
+      onPointerCancelCapture={finishDrag}
+      style={draggingLevelId ? { cursor: 'ns-resize' } : undefined}
+    >
       {!hasData && (
         <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
           No data - loading market history...

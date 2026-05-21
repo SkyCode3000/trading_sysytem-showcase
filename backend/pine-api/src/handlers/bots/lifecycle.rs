@@ -31,7 +31,7 @@ pub async fn create_bot(
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
-    Ok(Json(BotResponse::from_record(bot, None)))
+    Ok(Json(BotResponse::from_record(bot, None, None)))
 }
 
 pub async fn list_bots(
@@ -46,12 +46,15 @@ pub async fn list_bots(
 
     let mut responses = Vec::with_capacity(bots.len());
     for bot in bots {
-        let stats = repo
+        let latest_run = repo
             .latest_run(bot.id)
             .await
-            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
-            .map(|run| run.stats);
-        responses.push(BotResponse::from_record(bot, stats));
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        let stats = latest_run.as_ref().map(|run| run.stats.clone());
+        let latest_run_started_at = latest_run
+            .as_ref()
+            .map(|run| run.started_at.timestamp_millis());
+        responses.push(BotResponse::from_record(bot, stats, latest_run_started_at));
     }
 
     Ok(Json(responses))

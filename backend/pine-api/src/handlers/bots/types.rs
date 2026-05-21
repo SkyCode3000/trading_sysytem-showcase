@@ -21,11 +21,16 @@ pub struct BotResponse {
     pub config: serde_json::Value,
     pub created_at: i64,
     pub updated_at: i64,
+    pub latest_run_started_at: Option<i64>,
     pub stats: Option<serde_json::Value>,
 }
 
 impl BotResponse {
-    pub(super) fn from_record(bot: BotRecord, stats: Option<serde_json::Value>) -> Self {
+    pub(super) fn from_record(
+        bot: BotRecord,
+        stats: Option<serde_json::Value>,
+        latest_run_started_at: Option<i64>,
+    ) -> Self {
         Self {
             id: bot.id.to_string(),
             script_id: bot.script_id.map(|id| id.to_string()),
@@ -36,6 +41,7 @@ impl BotResponse {
             config: bot.config,
             created_at: bot.created_at.timestamp_millis(),
             updated_at: bot.updated_at.timestamp_millis(),
+            latest_run_started_at,
             stats,
         }
     }
@@ -60,10 +66,17 @@ pub struct BotOrderResponse {
     pub order_type: String,
     pub qty: f64,
     pub price: Option<f64>,
+    pub stop_price: Option<f64>,
     pub status: String,
     pub filled_qty: f64,
     pub avg_fill_price: Option<f64>,
     pub created_at: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ModifyBotOrderRequest {
+    pub price: Option<f64>,
+    pub stop_price: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]

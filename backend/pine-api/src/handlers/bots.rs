@@ -26,13 +26,13 @@ mod history;
 mod lifecycle;
 mod types;
 
-pub use actions::{cancel_bot_order, close_bot_position};
+pub use actions::{cancel_bot_order, close_bot_position, modify_bot_order};
 pub use history::{list_bot_fills, list_bot_logs, list_bot_orders};
 pub use lifecycle::{create_bot, delete_bot, list_bots, start_bot, stop_bot};
 use types::BotStatsPayload;
 pub use types::{
     BotFillResponse, BotListQuery, BotLogResponse, BotLogsQuery, BotOrderResponse,
-    BotPositionActionResponse, BotResponse, CreateBotRequest,
+    BotPositionActionResponse, BotResponse, CreateBotRequest, ModifyBotOrderRequest,
 };
 
 async fn hydrate_symbol_rules(state: &AppState, symbol: &str) {

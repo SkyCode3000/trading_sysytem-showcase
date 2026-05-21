@@ -201,6 +201,10 @@ fn bot_routes() -> Router<AppState> {
             "/v1/bots/:id/orders/:order_id/cancel",
             post(handlers::cancel_bot_order),
         )
+        .route(
+            "/v1/bots/:id/orders/:order_id",
+            patch(handlers::modify_bot_order),
+        )
         .route("/v1/bots/:id/fills", get(handlers::list_bot_fills))
         .route(
             "/v1/bots/:id/positions/close",

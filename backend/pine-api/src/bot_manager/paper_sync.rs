@@ -115,6 +115,7 @@ pub(super) async fn record_bot_order(
             order_type: order.order_type,
             qty: order.qty,
             price: order.price,
+            stop_price: order.stop_price,
         },
     );
     stats.orders = stats.orders.saturating_add(1);
@@ -129,6 +130,7 @@ pub(super) async fn record_bot_order(
             &order_type,
             order.qty,
             order.price,
+            order.stop_price,
             &status,
             order.filled_qty,
             order.avg_fill_price,
@@ -175,6 +177,7 @@ pub(super) async fn record_bot_updates(
                 order_type: order.order_type,
                 qty: order.qty,
                 price: order.price,
+                stop_price: order.stop_price,
             },
         );
         let status = format!("{:?}", order.status).to_lowercase();
@@ -188,6 +191,7 @@ pub(super) async fn record_bot_updates(
                 &order_type,
                 order.qty,
                 order.price,
+                order.stop_price,
                 &status,
                 order.filled_qty,
                 order.avg_fill_price,

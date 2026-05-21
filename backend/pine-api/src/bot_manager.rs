@@ -33,6 +33,7 @@ use crate::state::{AppState, AppStateInitOptions};
 
 mod commands;
 mod loop_runtime;
+mod order_modify;
 mod orders;
 mod paper_sync;
 mod sync;
@@ -40,6 +41,7 @@ mod types;
 
 use commands::*;
 use loop_runtime::*;
+use order_modify::*;
 use orders::*;
 use paper_sync::*;
 use sync::*;
@@ -67,6 +69,12 @@ pub struct BotManager {
 enum BotCommand {
     CancelOrder {
         order_id: String,
+        respond: oneshot::Sender<Result<PaperOrder, String>>,
+    },
+    ModifyOrder {
+        order_id: String,
+        price: Option<f64>,
+        stop_price: Option<f64>,
         respond: oneshot::Sender<Result<PaperOrder, String>>,
     },
     ClosePosition {
@@ -166,6 +174,36 @@ impl BotManager {
             .send(BotCommand::CancelOrder { order_id, respond })
             .await
             .map_err(|_| "Failed to send cancel command.".to_string())?;
+        rx.await
+            .map_err(|_| "Bot command channel closed.".to_string())?
+    }
+
+    pub async fn modify_order(
+        &self,
+        bot_id: Uuid,
+        order_id: String,
+        price: Option<f64>,
+        stop_price: Option<f64>,
+    ) -> Result<PaperOrder, String> {
+        let sender = {
+            let map = self.inner.lock().await;
+            map.get(&bot_id).and_then(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
+                BotHandle::Process { .. } => None,
+            })
+        }
+        .ok_or_else(|| "Bot is not running.".to_string())?;
+
+        let (respond, rx) = oneshot::channel();
+        sender
+            .send(BotCommand::ModifyOrder {
+                order_id,
+                price,
+                stop_price,
+                respond,
+            })
+            .await
+            .map_err(|_| "Failed to send modify command.".to_string())?;
         rx.await
             .map_err(|_| "Bot command channel closed.".to_string())?
     }

@@ -1,5 +1,6 @@
 import BotDetailsFillsPanel from './botDetails/BotDetailsFillsPanel'
 import BotDetailsHeader from './botDetails/BotDetailsHeader'
+import BotDetailsLevelsPanel from './botDetails/BotDetailsLevelsPanel'
 import BotDetailsLogsPanel from './botDetails/BotDetailsLogsPanel'
 import BotDetailsOrdersPanel from './botDetails/BotDetailsOrdersPanel'
 import BotDetailsOverviewPanel from './botDetails/BotDetailsOverviewPanel'
@@ -44,6 +45,8 @@ export default function BotDetailsRail() {
             {details.error}
           </div>
         ) : null}
+
+        <BotDetailsLevelsPanel bot={details.selectedBot} orders={details.botOrders} />
 
         {details.activeTab === 'overview' ? (
           <BotDetailsOverviewPanel

@@ -24,3 +24,26 @@ export type ChartPriceRanges = {
   main?: { min: number; max: number }
   indicator?: { min: number; max: number }
 }
+
+export type BotChartTradeMarker = {
+  id: string
+  time: number
+  price: number
+  side: 'buy' | 'sell' | 'unknown'
+  qty?: number | null
+  label?: string
+}
+
+export type BotChartOrderLevel = {
+  id: string
+  orderId: string
+  valueKind: 'price' | 'stop_price'
+  price: number
+  side: 'buy' | 'sell' | 'unknown'
+  orderType: string
+  status: string
+  role: 'entry' | 'stop_loss' | 'take_profit' | 'stop' | 'limit' | 'target'
+  label: string
+  editable?: boolean
+  pending?: boolean
+}

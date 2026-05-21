@@ -89,6 +89,7 @@ async fn cancel_paper_order(
         &order_type,
         order.qty,
         order.price,
+        order.stop_price,
         &status,
         order.filled_qty,
         order.avg_fill_price,

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
+import { buildBacktestResult } from '../lib/backtestRunnerResponse'
 import { detectPineVersion } from '../lib/pineVersion'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import type { OhlcvBar } from '../store/appStore'
+import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
@@ -15,7 +17,14 @@ export default function BotMarketDataController() {
     (state) => ({ selectedBotId: state.selectedBotId }),
     shallow
   )
+  const { lastBotUpdate } = useAppEventsStore(
+    (state) => ({ lastBotUpdate: state.lastBotUpdate }),
+    shallow,
+  )
   const {
+    setLoadState,
+    setSelectedBot,
+    setLiveBoundaryTime,
     setSymbol,
     setTimeframe,
     setBars,
@@ -28,9 +37,14 @@ export default function BotMarketDataController() {
     applyRealtimeDelta,
     applyRealtimeSnapshot,
     setScriptMetadata,
+    setBotOrders,
+    setBotFills,
     reset,
   } = useBotChartStore(
     (state) => ({
+      setLoadState: state.setLoadState,
+      setSelectedBot: state.setSelectedBot,
+      setLiveBoundaryTime: state.setLiveBoundaryTime,
       setSymbol: state.setSymbol,
       setTimeframe: state.setTimeframe,
       setBars: state.setBars,
@@ -43,6 +57,8 @@ export default function BotMarketDataController() {
       applyRealtimeDelta: state.applyRealtimeDelta,
       applyRealtimeSnapshot: state.applyRealtimeSnapshot,
       setScriptMetadata: state.setScriptMetadata,
+      setBotOrders: state.setBotOrders,
+      setBotFills: state.setBotFills,
       reset: state.reset,
     }),
     shallow
@@ -53,6 +69,19 @@ export default function BotMarketDataController() {
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
+
+  const refreshExecutionData = useCallback(
+    async (botId: string) => {
+      const [orders, fills] = await Promise.all([
+        api.listBotOrders(botId, 1000),
+        api.listBotFills(botId, 1000),
+      ])
+      if (stoppedRef.current) return
+      setBotOrders(orders)
+      setBotFills(fills)
+    },
+    [setBotFills, setBotOrders],
+  )
 
   const handleBarUpdate = useCallback(
     (update: { bar: OhlcvBar; is_new_bar: boolean; confirmed_bar?: OhlcvBar | null }) => {
@@ -107,10 +136,15 @@ export default function BotMarketDataController() {
         return
       }
       try {
+        setLoadState('loading', 'Preparing bot monitor')
         setBars([])
         setBarsMeta(null, null)
         setResult(null)
         setScriptMetadata(null)
+        setSelectedBot(null)
+        setLiveBoundaryTime(null)
+        setBotOrders([])
+        setBotFills([])
 
         if (sessionRef.current) {
           await api.realtimeStop(sessionRef.current)
@@ -125,12 +159,15 @@ export default function BotMarketDataController() {
           reset()
           return
         }
+        setSelectedBot(bot)
+        setLiveBoundaryTime(bot.latest_run_started_at ?? bot.created_at ?? null)
 
         const botSymbol = bot.symbol
         const botTimeframe = normalizeTimeframe(bot.timeframe)
         setSymbol(botSymbol)
         setTimeframe(botTimeframe)
 
+        setLoadState('history', `Loading ${botSymbol} ${botTimeframe}`)
         const dataRes = await api.getData(
           botSymbol,
           botTimeframe,
@@ -143,10 +180,13 @@ export default function BotMarketDataController() {
         setBars(historyBars)
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
+        await refreshExecutionData(selectedBotId).catch(() => undefined)
 
         if (!bot.script_id) {
+          setLoadState('running', 'Chart history loaded')
           return
         }
+        setLoadState('backtest', 'Compiling strategy')
         const strategy = await api.getScript(bot.script_id)
         if (stoppedRef.current) return
         const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
@@ -158,6 +198,29 @@ export default function BotMarketDataController() {
             : undefined
 
         if (historyBars.length > 0) {
+          setLoadState('backtest', 'Running historical backtest')
+          const backtestRes = await api.backtest(
+            compileRes.ir_id,
+            botSymbol,
+            botTimeframe,
+            undefined,
+            inputs,
+            'cpu',
+            undefined,
+            historyBars,
+            { include_logs: false },
+          )
+          if (stoppedRef.current) return
+          setResult(buildBacktestResult({
+            response: backtestRes,
+            previousResult: null,
+            sourceBarIndexOffset: 0,
+            barsContextLength: historyBars.length,
+          }))
+        }
+
+        if (historyBars.length > 0) {
+          setLoadState('realtime', 'Starting realtime monitor')
           const realtimeRes = await api.realtimeStart({
             ir_id: compileRes.ir_id,
             symbol: botSymbol,
@@ -168,8 +231,13 @@ export default function BotMarketDataController() {
           setRealtimeSessionId(realtimeRes.session_id)
           applyRealtimeSnapshot(realtimeRes.snapshot)
         }
-      } catch {
-        reset()
+        setLoadState('running', 'Bot monitor is live')
+      } catch (err) {
+        setLoadState(
+          'error',
+          'Bot monitor failed',
+          err instanceof Error ? err.message : 'Failed to load bot monitor',
+        )
       }
     }
 
@@ -188,9 +256,29 @@ export default function BotMarketDataController() {
     setScriptMetadata,
     setSymbol,
     setTimeframe,
+    setLoadState,
+    setSelectedBot,
+    setLiveBoundaryTime,
+    setBotOrders,
+    setBotFills,
+    refreshExecutionData,
     applyRealtimeSnapshot,
     reset,
   ])
+
+  useEffect(() => {
+    if (!selectedBotId || !lastBotUpdate || lastBotUpdate.bot_id !== selectedBotId) return
+    const current = useBotChartStore.getState().selectedBot
+    if (current) {
+      setSelectedBot({
+        ...current,
+        status: lastBotUpdate.status,
+        stats: lastBotUpdate.stats as typeof current.stats,
+        updated_at: lastBotUpdate.updated_at,
+      })
+    }
+    void refreshExecutionData(selectedBotId).catch(() => undefined)
+  }, [lastBotUpdate, refreshExecutionData, selectedBotId, setSelectedBot])
 
   return null
 }

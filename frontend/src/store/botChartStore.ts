@@ -16,6 +16,17 @@ import type { BotChartState } from './botChartStore.types'
 export type { BotChartState } from './botChartStore.types'
 
 export const useBotChartStore = create<BotChartState>((set) => ({
+  loadStage: 'idle',
+  loadMessage: null,
+  loadError: null,
+  setLoadState: (loadStage, loadMessage = null, loadError = null) =>
+    set({ loadStage, loadMessage, loadError }),
+
+  selectedBot: null,
+  setSelectedBot: (selectedBot) => set({ selectedBot }),
+  liveBoundaryTime: null,
+  setLiveBoundaryTime: (liveBoundaryTime) => set({ liveBoundaryTime }),
+
   symbol: null,
   timeframe: null,
   setSymbol: (symbol) => set({ symbol }),
@@ -215,8 +226,29 @@ export const useBotChartStore = create<BotChartState>((set) => ({
   realtimeSessionId: null,
   setRealtimeSessionId: (realtimeSessionId) => set({ realtimeSessionId }),
 
+  botOrders: [],
+  botFills: [],
+  setBotOrders: (botOrders) => set({ botOrders }),
+  setBotFills: (botFills) => set({ botFills }),
+  updateBotOrderLevel: (orderId, valueKind, price) =>
+    set((state) => ({
+      botOrders: state.botOrders.map((order) =>
+        order.order_id === orderId
+          ? {
+              ...order,
+              [valueKind]: price,
+            }
+          : order,
+      ),
+    })),
+
   reset: () =>
     set({
+      loadStage: 'idle',
+      loadMessage: null,
+      loadError: null,
+      selectedBot: null,
+      liveBoundaryTime: null,
       symbol: null,
       timeframe: null,
       bars: [],
@@ -226,5 +258,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       scriptMetadata: null,
       marketSyminfo: null,
       realtimeSessionId: null,
+      botOrders: [],
+      botFills: [],
     }),
 }))

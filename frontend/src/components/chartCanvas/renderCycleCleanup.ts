@@ -62,6 +62,21 @@ export const clearChartCycle = (
       currentStructure.xRayMarkersPrimitive = null
     }
     currentStructure.xRayMarkersSourceKey = null
+    if (currentStructure.botTradeMarkersPrimitive) {
+      currentStructure.botTradeMarkersPrimitive.detach()
+      currentStructure.botTradeMarkersPrimitive = null
+    }
+    currentStructure.botTradeMarkersSourceKey = null
+    currentStructure.botOrderPriceLines.forEach(({ series, line }) => {
+      series.removePriceLine(line)
+    })
+    currentStructure.botOrderPriceLines = []
+    currentStructure.botOrderLevelsSourceKey = null
+    if (currentStructure.sessionDividerPrimitive) {
+      currentStructure.candleSeries.detachPrimitive(currentStructure.sessionDividerPrimitive)
+      currentStructure.sessionDividerPrimitive = null
+    }
+    currentStructure.sessionDividerSource = null
   }
 
   primitivesRef.current.forEach(({ series, primitive }) => {

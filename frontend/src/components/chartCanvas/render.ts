@@ -10,6 +10,8 @@ import { renderPaneObjects } from './renderPaneObjects'
 import { createRenderGridAdapters } from './renderGridAdapters'
 import { applyIndicatorScaleMargins } from './renderIndicatorScale'
 import { getRenderPlotDefinitions } from './renderPlotDefinitionCache'
+import { renderBotOrderLevels, renderBotTradeMarkers } from './botOverlays'
+import { SessionDividerPrimitive } from './sessionDivider'
 export type {
   ChartPrimitive,
   ChartRenderAttachments,
@@ -37,6 +39,9 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     priceTicks,
     indicatorPriceTicks,
     indicatorScaleMargins,
+    botSessionDividerTime,
+    botTradeMarkers,
+    botOrderLevels,
     mainPriceFormat,
     effectiveBarSpacing,
     useCustomVertGrid,
@@ -162,6 +167,31 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     strategyXRay,
     structure,
   })
+  renderBotTradeMarkers({
+    bars,
+    botTradeMarkers,
+    structure,
+  })
+  renderBotOrderLevels({
+    botOrderLevels,
+    formatPrice,
+    structure,
+  })
+
+  if (structure.sessionDividerSource !== (botSessionDividerTime ?? null)) {
+    if (!botSessionDividerTime) {
+      if (structure.sessionDividerPrimitive) {
+        structure.candleSeries.detachPrimitive(structure.sessionDividerPrimitive)
+        structure.sessionDividerPrimitive = null
+      }
+    } else if (structure.sessionDividerPrimitive) {
+      structure.sessionDividerPrimitive.setTime(botSessionDividerTime)
+    } else {
+      structure.sessionDividerPrimitive = new SessionDividerPrimitive(botSessionDividerTime)
+      structure.candleSeries.attachPrimitive(structure.sessionDividerPrimitive)
+    }
+    structure.sessionDividerSource = botSessionDividerTime ?? null
+  }
 
   renderPaneObjects({
     attachGridLines,

@@ -1,0 +1,2 @@
+ALTER TABLE bot_orders
+    ADD COLUMN IF NOT EXISTS stop_price DOUBLE PRECISION;

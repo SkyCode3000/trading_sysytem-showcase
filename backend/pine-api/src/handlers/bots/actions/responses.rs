@@ -15,6 +15,7 @@ pub(super) fn order_response(
         order_type,
         qty: order.qty,
         price: order.price,
+        stop_price: order.stop_price,
         status,
         filled_qty: order.filled_qty,
         avg_fill_price: order.avg_fill_price,
