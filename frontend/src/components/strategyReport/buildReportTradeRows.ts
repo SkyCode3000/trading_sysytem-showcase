@@ -21,8 +21,8 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       label: 'Total open trades',
       cells: {
         all: integerCell(report.summary.openTradesCount),
-        long: integerCell(report.summary.openTradesCount > 0 && report.summary.openTradeDirection === 'long' ? 1 : 0),
-        short: integerCell(report.summary.openTradesCount > 0 && report.summary.openTradeDirection === 'short' ? 1 : 0),
+        long: integerCell(report.summary.openLongTradesCount),
+        short: integerCell(report.summary.openShortTradesCount),
       },
     },
     {

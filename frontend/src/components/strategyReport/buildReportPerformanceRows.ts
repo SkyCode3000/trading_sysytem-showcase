@@ -11,14 +11,6 @@ import {
 
 export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
   const basePercent = report.baseCapital > 0 ? (report.summary.openPnl / report.baseCapital) * 100 : null
-  const openLongPnl =
-    report.summary.openTradesCount > 0 && report.summary.openTradeDirection === 'long'
-      ? report.summary.openPnl
-      : null
-  const openShortPnl =
-    report.summary.openTradesCount > 0 && report.summary.openTradeDirection === 'short'
-      ? report.summary.openPnl
-      : null
 
   return [
     {
@@ -33,8 +25,8 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       label: 'Open P&L',
       cells: {
         all: currencyCell(report.summary.openPnl, report.currency, { percent: basePercent }),
-        long: currencyCell(openLongPnl, report.currency),
-        short: currencyCell(openShortPnl, report.currency),
+        long: currencyCell(report.summary.openLongPnl, report.currency),
+        short: currencyCell(report.summary.openShortPnl, report.currency),
       },
     },
     {

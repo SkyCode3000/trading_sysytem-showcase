@@ -145,6 +145,22 @@ export const buildStrategyReportModel = ({
     ? normalizeDirection(openTrades[openTrades.length - 1].direction)
     : null
   const openTradesCount = openTrades.length
+  const openLongTrades = openTrades.filter((trade) => normalizeDirection(trade.direction) === 'long')
+  const openShortTrades = openTrades.filter((trade) => normalizeDirection(trade.direction) === 'short')
+  const openLongTradesCount = openLongTrades.length
+  const openShortTradesCount = openShortTrades.length
+  const openTradePnlSum = sum(openTrades.map((trade) => trade.pnl).filter((value) => Number.isFinite(value)))
+  const hasDirectionalOpenPnl = Math.abs(openTradePnlSum) > EPSILON
+  const openLongPnl = hasDirectionalOpenPnl
+    ? sum(openLongTrades.map((trade) => trade.pnl).filter((value) => Number.isFinite(value)))
+    : openTradeDirection === 'long' && Math.abs(openPnl) > EPSILON
+      ? openPnl
+      : null
+  const openShortPnl = hasDirectionalOpenPnl
+    ? sum(openShortTrades.map((trade) => trade.pnl).filter((value) => Number.isFinite(value)))
+    : openTradeDirection === 'short' && Math.abs(openPnl) > EPSILON
+      ? openPnl
+      : null
 
   const buyHoldSeries = chartBars.map((bar) => {
     if (chartBars.length < 2 || chartBars[0].close <= EPSILON) return 0
@@ -261,6 +277,10 @@ export const buildStrategyReportModel = ({
       outperformance,
       openTradesCount,
       openTradeDirection,
+      openLongTradesCount,
+      openShortTradesCount,
+      openLongPnl,
+      openShortPnl,
     },
     chart: {
       times: chartTimes,

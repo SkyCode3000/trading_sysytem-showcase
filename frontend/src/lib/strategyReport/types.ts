@@ -81,6 +81,10 @@ export type StrategyReportModel = {
     outperformance: number
     openTradesCount: number
     openTradeDirection: Direction | null
+    openLongTradesCount: number
+    openShortTradesCount: number
+    openLongPnl: number | null
+    openShortPnl: number | null
   }
   chart: {
     times: number[]
