@@ -9,6 +9,22 @@ import { FALLBACK_PALETTE, TV_THEME } from '../../chart/theme'
 import type { BarPlot, CandlePlot } from '../../lib/api'
 import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
+const TRANSPARENT_COLOR = 'rgba(0, 0, 0, 0)'
+
+const hasExplicitColorSeries = (colors: readonly (number | null)[] | undefined): boolean =>
+  colors?.some((color) => color !== null && color !== undefined) ?? false
+
+const colorFromOhlcSeries = (
+  colors: readonly (number | null)[] | undefined,
+  index: number,
+  fallback: string,
+  explicitSeries = hasExplicitColorSeries(colors)
+): string => {
+  const color = colorFromRgba(colors?.[index])
+  if (color) return color
+  return explicitSeries ? TRANSPARENT_COLOR : fallback
+}
+
 export const buildCandles = (
   bars: { time: number; open: number; high: number; low: number; close: number }[],
   barcolors: (number | null)[]
@@ -47,6 +63,7 @@ export const buildBarPlotData = (
 ): Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
   const data: Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
   const { start, end } = clampShowLast(plot.open, plot.show_last)
+  const hasExplicitColor = hasExplicitColorSeries(plot.color)
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
@@ -61,7 +78,7 @@ export const buildBarPlotData = (
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
       continue
     }
-    const color = colorFromRgba(plot.color[i]) ?? FALLBACK_PALETTE[0]
+    const color = colorFromOhlcSeries(plot.color, i, FALLBACK_PALETTE[0], hasExplicitColor)
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
@@ -81,6 +98,9 @@ export const buildCandlePlotData = (
 ): Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
   const data: Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
   const { start, end } = clampShowLast(plot.open, plot.show_last)
+  const hasExplicitColor = hasExplicitColorSeries(plot.color)
+  const hasExplicitWickColor = hasExplicitColorSeries(plot.wickcolor)
+  const hasExplicitBorderColor = hasExplicitColorSeries(plot.bordercolor)
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
@@ -95,9 +115,9 @@ export const buildCandlePlotData = (
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
       continue
     }
-    const color = colorFromRgba(plot.color[i]) ?? FALLBACK_PALETTE[0]
-    const wickColor = colorFromRgba(plot.wickcolor[i]) ?? color
-    const borderColor = colorFromRgba(plot.bordercolor[i]) ?? color
+    const color = colorFromOhlcSeries(plot.color, i, FALLBACK_PALETTE[0], hasExplicitColor)
+    const wickColor = colorFromOhlcSeries(plot.wickcolor, i, color, hasExplicitWickColor)
+    const borderColor = colorFromOhlcSeries(plot.bordercolor, i, color, hasExplicitBorderColor)
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
       open: plot.open[i] as number,
