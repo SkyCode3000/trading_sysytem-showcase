@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { TV_THEME } from '../chart/theme'
-import type { BacktestResult, OhlcvBar, StyleSettings } from '../store/appStore'
+import type { BacktestResult, OhlcvBar, PlotStyle, StyleSettings } from '../store/appStore'
 import type { BacktestResponse, ScriptMetadata } from '../lib/api'
 import { mapReportBacktestResponse } from '../lib/reportBacktest'
 
@@ -48,6 +48,7 @@ export type ChartRenderPayload = {
   barIndexOffset?: number
   showVolume?: boolean
   paneProportions?: { main: number; indicator: number }
+  plotStyles?: Record<string, PlotStyle> | null
   styleSettings?: StyleSettings | null
   hideLabels?: boolean
   hideGrid?: boolean
@@ -175,6 +176,7 @@ export default function RenderApp() {
             barIndexOffset={payload.barIndexOffset}
             showVolume={payload.showVolume ?? false}
             paneProportions={payload.paneProportions}
+            plotStyles={payload.plotStyles ?? null}
             styleSettings={payload.styleSettings ?? null}
             hideLabels={payload.hideLabels ?? true}
             hideGrid={payload.hideGrid ?? false}
