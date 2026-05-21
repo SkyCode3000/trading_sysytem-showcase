@@ -58,6 +58,9 @@ type ChartCanvasProps = {
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
   backgroundColor?: string
+  backgroundTopColor?: string
+  backgroundBottomColor?: string
+  gridColor?: string
   onRequestMoreHistory?: (request: HistoryRequest) => Promise<HistoryLoadResult>
   onReady?: () => void
 }
@@ -87,6 +90,9 @@ export default function ChartCanvas({
   priceTicks,
   indicatorPriceTicks,
   backgroundColor,
+  backgroundTopColor,
+  backgroundBottomColor,
+  gridColor,
   onRequestMoreHistory,
   onReady,
 }: ChartCanvasProps) {
@@ -164,11 +170,17 @@ export default function ChartCanvas({
       barSpacing: effectiveBarSpacing,
       minBarSpacing: 0.002,
       backgroundColor,
+      backgroundTopColor,
+      backgroundBottomColor,
+      gridColor,
     })
   }, [
     backgroundColor,
+    backgroundTopColor,
+    backgroundBottomColor,
     effectiveBarSpacing,
     effectiveRightOffset,
+    gridColor,
     hideLabels,
     hideGrid,
     useCustomVertGrid,

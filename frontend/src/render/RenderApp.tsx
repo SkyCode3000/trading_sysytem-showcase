@@ -25,6 +25,9 @@ type RenderInputBar =
 export type ChartRenderPayload = {
   maskRects?: Array<{ x: number; y: number; width: number; height: number }> | null
   backgroundColor?: string | null
+  backgroundTopColor?: string | null
+  backgroundBottomColor?: string | null
+  gridColor?: string | null
   bars: RenderInputBar[]
   result: BacktestResult | BacktestResponse | null
   scriptMetadata: ScriptMetadata | null
@@ -104,6 +107,13 @@ const normalizeRenderResult = (value: unknown): BacktestResult | null => {
   return null
 }
 
+const chartBackgroundCss = (payload?: ChartRenderPayload): string => {
+  if (payload?.backgroundColor) return payload.backgroundColor
+  const top = payload?.backgroundTopColor ?? TV_THEME.backgroundTop
+  const bottom = payload?.backgroundBottomColor ?? TV_THEME.backgroundBottom
+  return `linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`
+}
+
 declare global {
   interface Window {
     __PINE_RENDER_PAYLOAD__?: ChartRenderPayload
@@ -115,11 +125,12 @@ export default function RenderApp() {
   const payload = window.__PINE_RENDER_PAYLOAD__
   const normalizedBars = useMemo(() => normalizeRenderBars(payload?.bars ?? []), [payload])
   const normalizedResult = useMemo(() => normalizeRenderResult(payload?.result ?? null), [payload])
+  const backgroundCss = useMemo(() => chartBackgroundCss(payload), [payload])
 
   useEffect(() => {
     document.body.style.margin = '0'
-    document.body.style.background = payload?.backgroundColor ?? TV_THEME.background
-  }, [payload?.backgroundColor])
+    document.body.style.background = backgroundCss
+  }, [backgroundCss])
 
   const contextKey = useMemo(() => {
     if (!payload) return 'render'
@@ -172,6 +183,9 @@ export default function RenderApp() {
             priceTicks={payload.priceTicks}
             indicatorPriceTicks={payload.indicatorPriceTicks}
             backgroundColor={payload.backgroundColor ?? undefined}
+            backgroundTopColor={payload.backgroundTopColor ?? undefined}
+            backgroundBottomColor={payload.backgroundBottomColor ?? undefined}
+            gridColor={payload.gridColor ?? undefined}
             onReady={() => {
               window.__PINE_RENDER_READY__ = true
             }}
@@ -185,7 +199,9 @@ export default function RenderApp() {
                 top: `${rect.y}px`,
                 width: `${rect.width}px`,
                 height: `${rect.height}px`,
-                background: TV_THEME.background,
+                background: backgroundCss,
+                backgroundPosition: `-${rect.x}px -${rect.y}px`,
+                backgroundSize: '100vw 100vh',
                 pointerEvents: 'none',
               }}
             />

@@ -21,10 +21,16 @@ export type ChartOptionsInput = {
   barSpacing: number
   minBarSpacing: number
   backgroundColor?: string
+  backgroundTopColor?: string
+  backgroundBottomColor?: string
+  gridColor?: string
 }
 
 export const buildChartOptions = ({
   backgroundColor,
+  backgroundTopColor,
+  backgroundBottomColor,
+  gridColor,
   hideLabels,
   hideGrid,
   showScales,
@@ -44,13 +50,13 @@ export const buildChartOptions = ({
         }
       : {
           type: ColorType.VerticalGradient,
-          topColor: TV_THEME.backgroundTop,
-          bottomColor: TV_THEME.backgroundBottom,
+          topColor: backgroundTopColor ?? TV_THEME.backgroundTop,
+          bottomColor: backgroundBottomColor ?? TV_THEME.backgroundBottom,
         },
     textColor: TV_THEME.text,
     fontFamily: TV_THEME_FONT,
     panes: {
-      separatorColor: TV_THEME.grid,
+      separatorColor: gridColor ?? TV_THEME.grid,
       separatorHoverColor: 'transparent',
     },
   },
@@ -61,13 +67,13 @@ export const buildChartOptions = ({
     vertLines: hideGrid
       ? { color: 'transparent', visible: false }
       : useCustomVertGrid
-        ? { color: TV_THEME.grid, visible: false }
-        : { color: TV_THEME.grid },
+        ? { color: gridColor ?? TV_THEME.grid, visible: false }
+        : { color: gridColor ?? TV_THEME.grid },
     horzLines: hideGrid
       ? { color: 'transparent', visible: false }
       : useCustomHorzGrid
-        ? { color: TV_THEME.grid, visible: false }
-        : { color: TV_THEME.grid },
+        ? { color: gridColor ?? TV_THEME.grid, visible: false }
+        : { color: gridColor ?? TV_THEME.grid },
   },
   crosshair: {
     mode: 0,
@@ -83,7 +89,7 @@ export const buildChartOptions = ({
     },
   },
   rightPriceScale: {
-    borderColor: TV_THEME.axisBorder,
+    borderColor: gridColor ?? TV_THEME.axisBorder,
     textColor: hideLabels ? 'transparent' : TV_THEME.text,
     visible: showScales,
     borderVisible: showScales,
@@ -95,7 +101,7 @@ export const buildChartOptions = ({
     ...(priceScaleMargins ? { scaleMargins: priceScaleMargins } : {}),
   },
   timeScale: {
-    borderColor: TV_THEME.axisBorder,
+    borderColor: gridColor ?? TV_THEME.axisBorder,
     visible: showScales,
     timeVisible: showScales,
     secondsVisible: false,
