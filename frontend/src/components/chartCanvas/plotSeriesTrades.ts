@@ -88,12 +88,27 @@ const entryMarkerText = (trade: TradeMarkerTrade): string => {
 const exitMarkerText = (trade: TradeMarkerTrade): string =>
   firstNonEmpty(trade.exitComment, trade.exitId, 'Exit') ?? 'Exit'
 
+export const formatTradeQuantity = (quantity?: number | null): string | null => {
+  if (!Number.isFinite(quantity)) return null
+  const absoluteQuantity = Math.abs(quantity!)
+  if (absoluteQuantity === 0) return '0'
+  if (absoluteQuantity >= 1_000_000) {
+    return absoluteQuantity.toPrecision(7).replace(/0+$/, '').replace(/\.$/, '')
+  }
+  const fixed = absoluteQuantity.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
+  if (fixed !== '0') return fixed
+  return absoluteQuantity.toExponential(2)
+}
+
 const withQuantity = (
   text: string,
   trade: TradeMarkerTrade,
   includeQuantity: boolean
-): string =>
-  includeQuantity && Number.isFinite(trade.qty) ? `${text} (${trade.qty})` : text
+): string => {
+  if (!includeQuantity) return text
+  const formattedQuantity = formatTradeQuantity(trade.qty)
+  return formattedQuantity ? `${text} (${formattedQuantity})` : text
+}
 
 const fallbackTradeMarkerPrice = (
   bar: { high?: number; low?: number; open?: number; close?: number },
