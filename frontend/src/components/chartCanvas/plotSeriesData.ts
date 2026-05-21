@@ -25,6 +25,7 @@ const LOCATION_ABSOLUTE = 4
 
 const TEXT_MARKER_ABOVEBAR_OFFSET_MULTIPLIER = 2
 const TEXT_MARKER_BELOWBAR_OFFSET_MULTIPLIER = 2.8
+const FALLBACK_FUTURE_BAR_STEP_MS = 60_000
 
 const isMarkerLocationPlot = (plot: PlotDef): boolean =>
   plot.plot_type === 'Circle' && plot.location !== null && plot.location !== undefined
@@ -57,6 +58,30 @@ const resolveMarkerLocationValue = (
   }
   return Number.isFinite(bar.high) ? (bar.high as number) : value
 }
+
+const inferFutureBarStepMs = (bars: { time: number }[]): number => {
+  for (let i = bars.length - 1; i > 0; i -= 1) {
+    const step = bars[i].time - bars[i - 1].time
+    if (Number.isFinite(step) && step > 0) return step
+  }
+  return FALLBACK_FUTURE_BAR_STEP_MS
+}
+
+export const timeForPlotIndex = (
+  bars: { time: number }[],
+  index: number
+): number | null => {
+  if (index < 0 || !Number.isFinite(index) || bars.length === 0) return null
+  if (index < bars.length) return bars[index].time
+  const lastBar = bars[bars.length - 1]
+  const step = inferFutureBarStepMs(bars)
+  return lastBar.time + step * (index - bars.length + 1)
+}
+
+const markerReferenceBar = (
+  bars: { high?: number; low?: number }[],
+  index: number
+): { high?: number; low?: number } => bars[Math.min(index, bars.length - 1)] ?? {}
 
 export const markerVerticalPlacementForPlot = (
   plot: PlotDef,
@@ -111,10 +136,11 @@ export const buildPlotSeriesData = (
 
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + offset + barIndexOffset
-    if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
+    const rawTime = timeForPlotIndex(bars, shiftedIndex)
+    if (rawTime === null) {
       continue
     }
-    const time = toTimestamp(bars[shiftedIndex].time)
+    const time = toTimestamp(rawTime)
     const value = values[i]
     if (value === null || value === undefined) {
       if (bridgesNullPlotValues(plot.plot_type)) continue
@@ -124,7 +150,11 @@ export const buildPlotSeriesData = (
         data.push({ time })
         continue
       }
-      const markerValue = resolveMarkerLocationValue(plot, value, bars[shiftedIndex])
+      const markerValue = resolveMarkerLocationValue(
+        plot,
+        value,
+        markerReferenceBar(bars, shiftedIndex)
+      )
       if (markerValue === null) {
         data.push({ time })
         continue
