@@ -82,7 +82,7 @@ export const buildStructureKey = ({
     )
     .join('|')
   const fillsKey = fills
-    .map((fill) => `${fill.plot1_id}:${fill.plot2_id}:${fill.color}`)
+    .map((fill) => `${fill.plot1_id}:${fill.plot2_id}:${fill.color}:${fill.display ?? ''}`)
     .join('|')
   const plotBarsKey = plotBars.map((plot) => plot.id).join('|')
   const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')

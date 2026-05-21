@@ -16,6 +16,7 @@ import { optionKey, priceFormatKeyParts } from './renderOptions'
 import { recordChartPerf } from './perf'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
+import { isPlotPaneDisplayEnabled } from './renderPlotContext'
 
 type RenderFillSeriesInput = {
   barIndexOffset?: number
@@ -67,6 +68,19 @@ export function renderFillSeries({
 
     const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
     if (!fillSeries) return
+    if (!isPlotPaneDisplayEnabled(fill.display)) {
+      fillSeries.applyOptions({ visible: false })
+      structure.fillSeriesDataRefs.set(`${fill.plot1_id}:${fill.plot2_id}`, {
+        bars,
+        plot1,
+        plot2,
+        values1,
+        values2,
+        barIndexOffset: barIndexOffset ?? 0,
+        visible: false,
+      })
+      return
+    }
 
     const fillColor = colorFromRgba(fill.color) ?? TV_THEME.text
     const targetPaneIndex =

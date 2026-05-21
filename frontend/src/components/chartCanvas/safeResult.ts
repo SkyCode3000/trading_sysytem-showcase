@@ -18,8 +18,15 @@ export type SafeResult = {
   plots: Record<string, (number | null)[]>
   plotColors: Record<string, (number | null)[]>
   plotDefinitions: PlotDef[]
-  hlines: { price: number; title: string; color: number; linestyle: PlotStyle; linewidth: number }[]
-  fills: { plot1_id: string; plot2_id: string; color: number }[]
+  hlines: {
+    price: number
+    title: string
+    color: number
+    linestyle: PlotStyle
+    linewidth: number
+    display?: number | null
+  }[]
+  fills: { plot1_id: string; plot2_id: string; color: number; display?: number | null }[]
   bgcolors: (number | null)[]
   barcolors: (number | null)[]
   plotCandles: CandlePlot[]

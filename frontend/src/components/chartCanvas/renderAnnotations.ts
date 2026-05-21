@@ -5,6 +5,7 @@ import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
 import { buildTradeMarkers, resolveLineStyle } from './plotSeries'
 import { resolveStrategyXRayHighlightIndex } from '../../lib/chartFocus'
+import { isPlotPaneDisplayEnabled } from './renderPlotContext'
 import type { ChartRenderContext } from './renderTypes'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure } from './structure'
@@ -43,6 +44,7 @@ export const renderHorizontalLines = ({
 
   if (lineObjectsVisible) {
     safeResult.hlines.forEach((hline) => {
+      if (!isPlotPaneDisplayEnabled(hline.display)) return
       const line = hlineSeries.createPriceLine({
         price: hline.price,
         color: colorFromRgba(hline.color) ?? TV_THEME.text,

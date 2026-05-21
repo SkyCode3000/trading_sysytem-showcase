@@ -60,7 +60,12 @@ export type RenderPlotContext = {
 
 export const isPlotPaneDisplayEnabled = (
   display: SafeResult['plotDefinitions'][number]['display']
-): boolean => display !== 0
+): boolean => {
+  if (display === null || display === undefined) return true
+  if (display === 0) return false
+  if (display === 1) return true
+  return display > 0 && (display & 16) !== 0
+}
 
 export const buildRenderPlotContext = ({
   barIndexOffset,
