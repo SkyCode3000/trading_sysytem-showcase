@@ -33,6 +33,12 @@ export type {
   Trade,
   TradeBreakdown,
 } from './strategyReport/types'
+
+const isClosedTrade = (trade: BacktestResult['trades'][number]) =>
+  Number.isFinite(trade.exitBar) &&
+  Number.isFinite(trade.exitTime) &&
+  Number.isFinite(trade.exitPrice)
+
 export const buildStrategyReportModel = ({
   bars,
   chartViewRange,
@@ -78,6 +84,8 @@ export const buildStrategyReportModel = ({
     const exitTime = normalizeTimeMs(trade.exitTime) ?? entryTime
     return entryTime <= range.to && exitTime >= range.from
   })
+  const closedTrades = filteredTrades.filter(isClosedTrade)
+  const openTrades = filteredTrades.filter((trade) => !isClosedTrade(trade))
 
   const baseCapital =
     rangeKey === 'all'
@@ -93,13 +101,13 @@ export const buildStrategyReportModel = ({
         : 0
   const netProfitPercent =
     baseCapital > EPSILON ? (netProfit / baseCapital) * 100 : result?.metrics?.netProfitPercent ?? 0
-  const grossProfit = sum(filteredTrades.filter((trade) => trade.pnl > 0).map((trade) => trade.pnl))
+  const grossProfit = sum(closedTrades.filter((trade) => trade.pnl > 0).map((trade) => trade.pnl))
   const grossLossAbs = Math.abs(
-    sum(filteredTrades.filter((trade) => trade.pnl < 0).map((trade) => trade.pnl))
+    sum(closedTrades.filter((trade) => trade.pnl < 0).map((trade) => trade.pnl))
   )
-  const totalTrades = filteredTrades.length
-  const winningTrades = filteredTrades.filter((trade) => trade.pnl > 0).length
-  const losingTrades = filteredTrades.filter((trade) => trade.pnl < 0).length
+  const totalTrades = closedTrades.length
+  const winningTrades = closedTrades.filter((trade) => trade.pnl > 0).length
+  const losingTrades = closedTrades.filter((trade) => trade.pnl < 0).length
   const winRate = safeRatio(winningTrades * 100, totalTrades)
   const profitFactor = safeRatio(grossProfit, grossLossAbs)
 
@@ -131,13 +139,13 @@ export const buildStrategyReportModel = ({
   const buyHoldReturn = (baseCapital * buyHoldPercent) / 100
   const outperformance = netProfit - buyHoldReturn
 
-  const estimatedCommission = estimateCommission(filteredTrades, strategyProperties)
-  const closedTradePnl = sum(filteredTrades.map((trade) => trade.pnl))
+  const estimatedCommission = estimateCommission(closedTrades, strategyProperties)
+  const closedTradePnl = sum(closedTrades.map((trade) => trade.pnl))
   const openPnl = netProfit - closedTradePnl
-  const openTradeDirection = filteredTrades.length
-    ? normalizeDirection(filteredTrades[filteredTrades.length - 1].direction)
+  const openTradeDirection = openTrades.length
+    ? normalizeDirection(openTrades[openTrades.length - 1].direction)
     : null
-  const openTradesCount = Math.abs(openPnl) > EPSILON ? 1 : 0
+  const openTradesCount = openTrades.length
 
   const buyHoldSeries = chartBars.map((bar) => {
     if (chartBars.length < 2 || chartBars[0].close <= EPSILON) return 0
@@ -155,7 +163,7 @@ export const buildStrategyReportModel = ({
   const strategyMax = equityPercent.length ? Math.max(...equityPercent) : null
   const strategyMin = equityPercent.length ? Math.min(...equityPercent) : null
 
-  const tradeReturnPercents = filteredTrades
+  const tradeReturnPercents = closedTrades
     .map((trade) => {
       const notional = Math.abs(trade.entryPrice * trade.qty)
       if (notional <= EPSILON) return null
@@ -165,12 +173,12 @@ export const buildStrategyReportModel = ({
   const profitPercents = tradeReturnPercents.filter((value) => value > 0)
   const lossPercents = tradeReturnPercents.filter((value) => value < 0).map((value) => Math.abs(value))
 
-  const breakdownAll = buildTradeBreakdown(filteredTrades)
+  const breakdownAll = buildTradeBreakdown(closedTrades)
   const breakdownLong = buildTradeBreakdown(
-    filteredTrades.filter((trade) => normalizeDirection(trade.direction) === 'long')
+    closedTrades.filter((trade) => normalizeDirection(trade.direction) === 'long')
   )
   const breakdownShort = buildTradeBreakdown(
-    filteredTrades.filter((trade) => normalizeDirection(trade.direction) === 'short')
+    closedTrades.filter((trade) => normalizeDirection(trade.direction) === 'short')
   )
 
   const { runUps, drawdowns } = buildEpisodes(filteredEquityCurve, chartTimes)
