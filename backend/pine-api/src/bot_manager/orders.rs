@@ -12,6 +12,10 @@ pub(super) async fn submit_pending_paper_order(
     if pending_order.qty <= 0.0 {
         return None;
     }
+    if !pending_order_ready_for_paper(pending_order) {
+        return None;
+    }
+    let mut symbol_rules = None;
     if let Ok(meta) = state.data_provider().get_symbol_metadata(symbol).await {
         let rules = SymbolRules {
             mintick: meta.mintick,
@@ -20,21 +24,37 @@ pub(super) async fn submit_pending_paper_order(
             qty_step: meta.qty_step,
             min_notional: meta.min_notional,
         };
-        let _ = state.paper_trade().set_symbol_rules(symbol, rules).await;
+        let _ = state
+            .paper_trade()
+            .set_symbol_rules(symbol, rules.clone())
+            .await;
+        symbol_rules = Some(rules);
     };
     let account_id = user_id.to_string();
     let account_currency = state.resolve_account_currency(&account_id, symbol).await;
-    let _ = state
+    let account = state
         .paper_trade()
         .ensure_account(&account_id, &account_currency)
         .await;
     state.paper_trade().set_last_price(symbol, last_price).await;
     let (side, order_type, price, stop_price) = map_pending_order(pending_order);
-    let mut qty = normalized_pending_order_qty(pending_order, position_state.qty);
-    if pending_order.from_entry.is_empty() && order_type == PaperOrderType::Market {
+    let (price, stop_price) = snap_pending_order_prices(
+        price,
+        stop_price,
+        symbol_rules.as_ref().and_then(|rules| rules.mintick),
+    );
+    let price_for_qty =
+        pending_order_qty_reference_price(pending_order, price, stop_price, last_price);
+    let mut qty = normalized_pending_order_qty(
+        pending_order,
+        position_state.qty,
+        price_for_qty,
+        account.equity,
+    );
+    if pending_order.from_entry.is_empty() {
         qty = state
             .paper_trade()
-            .clamp_market_order_qty(&account_id, symbol, side, qty)
+            .clamp_order_qty_at_price(&account_id, symbol, side, qty, price_for_qty)
             .await;
     };
     if qty <= 0.0 {

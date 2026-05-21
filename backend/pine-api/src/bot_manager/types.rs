@@ -133,10 +133,103 @@ pub(super) fn map_pending_order(
     }
 }
 
-pub(super) fn normalized_pending_order_qty(pending_order: &PendingOrder, position_qty: f64) -> f64 {
-    let mut qty = pending_order.qty.abs();
-    if !pending_order.from_entry.is_empty() {
-        qty = qty.min(position_qty.abs());
+pub(super) fn pending_order_ready_for_paper(order: &PendingOrder) -> bool {
+    order
+        .trailing
+        .as_ref()
+        .map_or(true, |trailing| trailing.activated)
+}
+
+pub(super) fn snap_pending_order_prices(
+    price: Option<f64>,
+    stop_price: Option<f64>,
+    mintick: Option<f64>,
+) -> (Option<f64>, Option<f64>) {
+    (
+        price.map(|value| snap_order_price_to_mintick(value, mintick)),
+        stop_price.map(|value| snap_order_price_to_mintick(value, mintick)),
+    )
+}
+
+fn snap_order_price_to_mintick(value: f64, mintick: Option<f64>) -> f64 {
+    let Some(mintick) = mintick else {
+        return value;
+    };
+    if !value.is_finite() || !mintick.is_finite() || mintick <= 0.0 {
+        return value;
     }
-    qty
+    let snapped = (value / mintick).round() * mintick;
+    if snapped.abs() < 1e-12 {
+        0.0
+    } else {
+        snapped
+    }
+}
+
+pub(super) fn pending_order_qty_reference_price(
+    pending_order: &PendingOrder,
+    price: Option<f64>,
+    stop_price: Option<f64>,
+    last_price: f64,
+) -> f64 {
+    if pending_order.placement_price_for_qty.is_finite()
+        && pending_order.placement_price_for_qty > 0.0
+    {
+        return pending_order.placement_price_for_qty;
+    }
+    price.or(stop_price).unwrap_or(last_price)
+}
+
+pub(super) fn normalized_pending_order_qty(
+    pending_order: &PendingOrder,
+    position_qty: f64,
+    price_for_qty: f64,
+    account_equity: f64,
+) -> f64 {
+    if !pending_order.from_entry.is_empty() {
+        return pending_order.qty.abs().min(position_qty.abs());
+    }
+
+    match pending_order.qty_type {
+        pine_ir::program::QtyType::Contracts => pending_order.qty.abs(),
+        pine_ir::program::QtyType::Cash => cash_sized_order_qty(pending_order, price_for_qty),
+        pine_ir::program::QtyType::PercentOfEquity => {
+            if !account_equity.is_finite() || account_equity <= 0.0 {
+                return 0.0;
+            }
+            cash_sized_qty_to_contracts(
+                pending_order,
+                account_equity * pending_order.qty_value.abs() / 100.0,
+                price_for_qty,
+            )
+        }
+    }
+}
+
+fn cash_sized_order_qty(pending_order: &PendingOrder, price_for_qty: f64) -> f64 {
+    cash_sized_qty_to_contracts(pending_order, pending_order.qty_value.abs(), price_for_qty)
+}
+
+fn cash_sized_qty_to_contracts(
+    pending_order: &PendingOrder,
+    account_cash: f64,
+    price_for_qty: f64,
+) -> f64 {
+    if !account_cash.is_finite()
+        || account_cash <= 0.0
+        || !price_for_qty.is_finite()
+        || price_for_qty <= 0.0
+    {
+        return 0.0;
+    }
+    let account_to_symbol_rate = if pending_order.defer_initial_qty_conversion {
+        1.0
+    } else if pending_order.qty_account_to_symbol_rate.is_finite()
+        && pending_order.qty_account_to_symbol_rate > f64::EPSILON
+    {
+        pending_order.qty_account_to_symbol_rate
+    } else {
+        1.0
+    };
+    account_cash * account_to_symbol_rate / price_for_qty
 }

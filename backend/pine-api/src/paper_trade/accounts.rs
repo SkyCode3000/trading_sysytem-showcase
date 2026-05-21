@@ -204,4 +204,61 @@ impl PaperTradeService {
             0.0
         }
     }
+
+    pub async fn clamp_order_qty_at_price(
+        &self,
+        account_id: &str,
+        symbol: &str,
+        side: PaperSide,
+        qty: f64,
+        price: f64,
+    ) -> f64 {
+        if !qty.is_finite() || qty <= 0.0 {
+            return 0.0;
+        }
+        let mut state = self.inner.write().await;
+        let mut adjusted_qty = qty;
+        match side {
+            PaperSide::Buy => {
+                if !price.is_finite() || price <= 0.0 {
+                    return 0.0;
+                }
+                let Some(balance) = state
+                    .accounts
+                    .get(account_id)
+                    .map(|account| account.balance)
+                else {
+                    return qty;
+                };
+                let reserved = reserved_buy_notional(&state, account_id);
+                let available_balance = (balance - reserved).max(0.0);
+                let tier = resolve_fee_tier(&mut state, &self.config, account_id, unix_now_ms());
+                adjusted_qty = adjusted_qty.min(max_affordable_qty(
+                    available_balance,
+                    price,
+                    tier.taker_fee_bps,
+                ));
+            }
+            PaperSide::Sell => {
+                if !self.config.allow_short {
+                    let pos_key = position_key(account_id, symbol);
+                    let position_qty = state
+                        .positions
+                        .get(&pos_key)
+                        .map(|position| position.qty)
+                        .unwrap_or(0.0);
+                    let reserved = reserved_sell_qty(&state, account_id, symbol);
+                    adjusted_qty = adjusted_qty.min((position_qty - reserved).max(0.0));
+                }
+            }
+        }
+        if let Some(rules) = state.symbol_rules.get(symbol) {
+            adjusted_qty = rules.quantize_fill_qty(adjusted_qty);
+        }
+        if adjusted_qty.is_finite() {
+            adjusted_qty.max(0.0)
+        } else {
+            0.0
+        }
+    }
 }
