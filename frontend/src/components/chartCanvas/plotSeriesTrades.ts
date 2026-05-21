@@ -28,8 +28,9 @@ export const findBarIndexByTime = (
   if (!targetTime || !Number.isFinite(targetTime) || bars.length === 0) return null
   let lo = 0
   let hi = bars.length - 1
-  if (targetTime <= bars[0].time) return 0
-  if (targetTime >= bars[hi].time) return hi
+  if (targetTime < bars[0].time || targetTime > bars[hi].time) return null
+  if (targetTime === bars[0].time) return 0
+  if (targetTime === bars[hi].time) return hi
 
   while (lo <= hi) {
     const mid = Math.floor((lo + hi) / 2)
@@ -53,13 +54,6 @@ const resolveTradeIndex = (
   fallback?: number,
   barIndexOffset: number = 0
 ): number | null => {
-  if (Number.isFinite(time) && bars.length > 0) {
-    const firstTime = bars[0].time
-    const lastTime = bars[bars.length - 1].time
-    if (time! < firstTime || time! > lastTime) {
-      return null
-    }
-  }
   const timeIndex = findBarIndexByTime(bars, time)
   if (timeIndex !== null) return timeIndex
   if (fallback === undefined) return null
