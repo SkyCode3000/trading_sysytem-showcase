@@ -3,6 +3,8 @@ use super::*;
 pub(super) async fn sync_strategy_state(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     strategy_state: &pine_runtime::strategy::StrategyState,
@@ -45,6 +47,8 @@ pub(super) async fn sync_strategy_state(
                     cancel_pending_paper_order(
                         state,
                         exchange,
+                        calibration_repo,
+                        calibration_context,
                         bot_repo,
                         paper_repo,
                         bot_id,
@@ -76,6 +80,8 @@ pub(super) async fn sync_strategy_state(
                         cancel_pending_paper_order(
                             state,
                             exchange,
+                            calibration_repo,
+                            calibration_context,
                             bot_repo,
                             paper_repo,
                             bot_id,
@@ -114,6 +120,8 @@ pub(super) async fn sync_strategy_state(
         {
             known_by_id.insert(order.id.clone(), order.clone());
             record_bot_order(
+                calibration_repo,
+                calibration_context,
                 bot_repo,
                 bot_id,
                 &order,
@@ -121,6 +129,9 @@ pub(super) async fn sync_strategy_state(
                 bot_orders,
                 bot_order_ids,
                 stats,
+                BotLiquidityRegime::Unknown,
+                last_price,
+                last_time,
             )
             .await;
             pending_order_bindings.insert(

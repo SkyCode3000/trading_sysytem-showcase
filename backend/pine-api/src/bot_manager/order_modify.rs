@@ -4,6 +4,8 @@ use super::*;
 pub(super) async fn modify_bot_order_runtime(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -63,6 +65,14 @@ pub(super) async fn modify_bot_order_runtime(
         .map_err(|error| error.message)?;
     let current_order = replace.canceled_order;
     let replacement = replace.replacement_order;
+    let replace_events = replace
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            crate::exchange_adapter::ExchangeAdapterEvent::Order(event) => Some(event.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
 
     paper_repo
         .upsert_orders(owner_id, &[current_order.clone(), replacement.clone()])
@@ -70,6 +80,47 @@ pub(super) async fn modify_bot_order_runtime(
         .map_err(|e| format!("Failed to persist orders: {e}"))?;
     persist_bot_order_snapshot(bot_repo, bot.id, &current_order).await?;
     persist_bot_order_snapshot(bot_repo, bot.id, &replacement).await?;
+    record_calibration_for_order(
+        calibration_repo,
+        bot_repo,
+        bot.id,
+        run_id,
+        stats,
+        calibration_context,
+        BotLiquidityRegime::Unknown,
+        &replacement,
+        replacement
+            .price
+            .or(replacement.stop_price)
+            .unwrap_or_default(),
+        replacement.updated_at,
+    )
+    .await;
+    record_calibration_for_update(
+        calibration_repo,
+        bot_repo,
+        bot.id,
+        run_id,
+        stats,
+        calibration_context,
+        BotLiquidityRegime::Unknown,
+        &PaperMarketUpdate {
+            fills: Vec::new(),
+            orders: vec![current_order.clone(), replacement.clone()],
+            positions: Vec::new(),
+            accounts: Vec::new(),
+            events: replace_events,
+            market_gaps: Vec::new(),
+        },
+        bot_order_ids,
+        bot_orders,
+        replacement
+            .price
+            .or(replacement.stop_price)
+            .unwrap_or_default(),
+        replacement.updated_at,
+    )
+    .await;
 
     if replacement.status == PaperOrderStatus::Rejected {
         return Err(format!(
@@ -90,6 +141,7 @@ pub(super) async fn modify_bot_order_runtime(
             qty: replacement.qty,
             price: replacement.price,
             stop_price: replacement.stop_price,
+            created_at: replacement.created_at,
         },
     );
     for binding in pending_order_bindings.values_mut() {

@@ -119,6 +119,8 @@ pub(super) struct BotStatsPayload {
     pub(super) trades: u64,
     pub(super) last_price: Option<f64>,
     pub(super) last_update: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) calibration: Option<serde_json::Value>,
 }
 
 impl BotStatsPayload {

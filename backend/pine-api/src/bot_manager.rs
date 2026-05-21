@@ -30,11 +30,13 @@ use crate::paper_trade::{
 };
 use crate::realtime_support::TickAggregator;
 use crate::repositories::{
-    bot_repo::BotRepository, paper_repo::PaperRepository, script_repo::ScriptRepository,
+    bot_repo::BotRepository, exchange_calibration_repo::ExchangeCalibrationRepository,
+    paper_repo::PaperRepository, script_repo::ScriptRepository,
 };
 use crate::runtime_safety;
 use crate::state::{AppState, AppStateInitOptions};
 
+mod calibration;
 mod commands;
 mod loop_runtime;
 mod order_modify;
@@ -43,6 +45,7 @@ mod paper_sync;
 mod sync;
 mod types;
 
+use calibration::*;
 use commands::*;
 use loop_runtime::*;
 use order_modify::*;

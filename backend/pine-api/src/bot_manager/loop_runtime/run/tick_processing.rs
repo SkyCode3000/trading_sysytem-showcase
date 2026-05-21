@@ -4,6 +4,8 @@ use super::*;
 pub(super) async fn process_market_tick(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot_id: Uuid,
@@ -46,6 +48,8 @@ pub(super) async fn process_market_tick(
         sync_interpreter_pending_orders(
             state,
             exchange,
+            calibration_repo,
+            calibration_context,
             bot_repo,
             paper_repo,
             interpreter,
@@ -87,6 +91,8 @@ pub(super) async fn process_market_tick(
         sync_interpreter_pending_orders(
             state,
             exchange,
+            calibration_repo,
+            calibration_context,
             bot_repo,
             paper_repo,
             interpreter,
@@ -107,6 +113,7 @@ pub(super) async fn process_market_tick(
     }
 
     let account_id = owner_id.to_string();
+    let liquidity_regime = BotLiquidityRegime::from_trade(tick.price, tick.volume);
     let Ok(exchange_update) = exchange
         .process_tick_for_account(
             &account_id,
@@ -128,6 +135,8 @@ pub(super) async fn process_market_tick(
     let _ = paper_repo.insert_fills(owner_id, &update.fills).await;
     let _ = paper_repo.upsert_orders(owner_id, &update.orders).await;
     record_bot_updates(
+        calibration_repo,
+        calibration_context,
         bot_repo,
         bot_id,
         &update,
@@ -136,6 +145,7 @@ pub(super) async fn process_market_tick(
         bot_orders,
         position_state,
         stats,
+        liquidity_regime,
         tick.price,
         tick.time,
     )
@@ -173,6 +183,8 @@ fn should_process_current_bar(
 async fn sync_interpreter_pending_orders(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     interpreter: &Interpreter,
@@ -192,6 +204,8 @@ async fn sync_interpreter_pending_orders(
         sync_strategy_state(
             state,
             exchange,
+            calibration_repo,
+            calibration_context,
             bot_repo,
             paper_repo,
             &strategy_state,

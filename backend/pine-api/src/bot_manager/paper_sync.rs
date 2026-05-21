@@ -102,6 +102,8 @@ pub(super) async fn execute_paper_trade(
 }
 
 pub(super) async fn record_bot_order(
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     bot_id: Uuid,
     order: &PaperOrder,
@@ -109,6 +111,9 @@ pub(super) async fn record_bot_order(
     bot_orders: &mut HashMap<String, BotOrderMeta>,
     bot_order_ids: &mut HashSet<String>,
     stats: &mut BotRuntimeStats,
+    liquidity_regime: BotLiquidityRegime,
+    reference_price: f64,
+    reference_time: i64,
 ) {
     bot_order_ids.insert(order.id.clone());
     bot_orders.insert(
@@ -119,6 +124,7 @@ pub(super) async fn record_bot_order(
             qty: order.qty,
             price: order.price,
             stop_price: order.stop_price,
+            created_at: order.created_at,
         },
     );
     stats.orders = stats.orders.saturating_add(1);
@@ -163,9 +169,24 @@ pub(super) async fn record_bot_order(
         }),
     )
     .await;
+    record_calibration_for_order(
+        calibration_repo,
+        bot_repo,
+        bot_id,
+        run_id,
+        stats,
+        calibration_context,
+        liquidity_regime,
+        order,
+        reference_price,
+        reference_time,
+    )
+    .await;
 }
 
 pub(super) async fn record_bot_updates(
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     bot_id: Uuid,
     update: &crate::paper_trade::PaperMarketUpdate,
@@ -174,6 +195,7 @@ pub(super) async fn record_bot_updates(
     bot_orders: &mut HashMap<String, BotOrderMeta>,
     position: &mut BotPositionState,
     stats: &mut BotRuntimeStats,
+    liquidity_regime: BotLiquidityRegime,
     last_price: f64,
     last_time: i64,
 ) {
@@ -189,6 +211,7 @@ pub(super) async fn record_bot_updates(
                 qty: order.qty,
                 price: order.price,
                 stop_price: order.stop_price,
+                created_at: order.created_at,
             },
         );
         let status = format!("{:?}", order.status).to_lowercase();
@@ -255,6 +278,21 @@ pub(super) async fn record_bot_updates(
     stats.unrealized_pnl = compute_unrealized(position, last_price);
     stats.last_price = last_price;
     stats.last_update = last_time;
+    record_calibration_for_update(
+        calibration_repo,
+        bot_repo,
+        bot_id,
+        run_id,
+        stats,
+        calibration_context,
+        liquidity_regime,
+        update,
+        bot_order_ids,
+        bot_orders,
+        last_price,
+        last_time,
+    )
+    .await;
 }
 
 pub(super) fn apply_fill_to_position(

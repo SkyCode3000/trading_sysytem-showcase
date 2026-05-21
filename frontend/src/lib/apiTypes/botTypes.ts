@@ -23,6 +23,60 @@ export interface BotStats {
   trades: number
   last_price?: number | null
   last_update?: number | null
+  calibration?: BotCalibrationStats | null
+}
+
+export interface BotCalibrationStats {
+  profiles: BotCalibrationProfile[]
+  active_profile?: BotCalibrationProfile | null
+  last_observation?: BotCalibrationObservation | null
+}
+
+export interface BotCalibrationProfile {
+  venue: string
+  symbol: string
+  timeframe: string
+  liquidity_regime: string
+  observation_count: number
+  fill_count: number
+  rejected_order_count: number
+  partial_fill_count: number
+  cancel_race_count: number
+  replace_race_count: number
+  ack_latency_count: number
+  fill_latency_count: number
+  avg_signed_fill_price_bps: number
+  avg_abs_fill_price_bps: number
+  max_abs_fill_price_bps: number
+  avg_ack_latency_ms: number
+  max_ack_latency_ms: number
+  avg_fill_latency_ms: number
+  max_fill_latency_ms: number
+  avg_partial_fill_ratio: number
+  max_partial_fill_ratio: number
+  rejection_rate: number
+  cancel_race_rate: number
+  replace_race_rate: number
+  updated_at: number
+}
+
+export interface BotCalibrationObservation {
+  kind: string
+  key: {
+    venue: string
+    symbol: string
+    timeframe: string
+    liquidity_regime: string
+  }
+  order_id?: string | null
+  expected_price?: number | null
+  actual_price?: number | null
+  price_diff?: number | null
+  price_diff_bps?: number | null
+  latency_ms?: number | null
+  partial_fill_ratio?: number | null
+  rejection_reason?: string | null
+  timestamp: number
 }
 
 export interface BotOrderRecord {

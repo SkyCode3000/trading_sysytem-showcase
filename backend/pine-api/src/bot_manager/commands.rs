@@ -4,6 +4,8 @@ pub(super) async fn handle_bot_command(
     command: BotCommand,
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -60,6 +62,8 @@ pub(super) async fn handle_bot_command(
             let result = modify_bot_order_runtime(
                 state,
                 exchange,
+                calibration_repo,
+                calibration_context,
                 bot_repo,
                 paper_repo,
                 bot,
@@ -111,6 +115,8 @@ pub(super) async fn handle_bot_command(
             let result = close_bot_position_runtime(
                 state,
                 exchange,
+                calibration_repo,
+                calibration_context,
                 bot_repo,
                 paper_repo,
                 bot,
@@ -215,6 +221,8 @@ pub(super) async fn cancel_bot_order_runtime(
 pub(super) async fn close_bot_position_runtime(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot: &crate::repositories::bot_repo::BotRecord,
@@ -296,6 +304,19 @@ pub(super) async fn close_bot_position_runtime(
         .map_err(|error| error.message)?
         .order;
     if order.status == crate::paper_trade::PaperOrderStatus::Rejected {
+        record_calibration_for_order(
+            calibration_repo,
+            bot_repo,
+            bot.id,
+            run_id,
+            stats,
+            calibration_context,
+            BotLiquidityRegime::Unknown,
+            &order,
+            last_price,
+            last_time,
+        )
+        .await;
         return Err(format!(
             "Close order rejected: {}.",
             order
@@ -337,6 +358,8 @@ pub(super) async fn close_bot_position_runtime(
         .map_err(|e| format!("Failed to persist order updates: {e}"))?;
 
     let _ = record_bot_order(
+        calibration_repo,
+        calibration_context,
         bot_repo,
         bot.id,
         &order,
@@ -344,9 +367,14 @@ pub(super) async fn close_bot_position_runtime(
         bot_orders,
         bot_order_ids,
         stats,
+        BotLiquidityRegime::Unknown,
+        last_price,
+        last_time,
     )
     .await;
     record_bot_updates(
+        calibration_repo,
+        calibration_context,
         bot_repo,
         bot.id,
         &update,
@@ -355,6 +383,7 @@ pub(super) async fn close_bot_position_runtime(
         bot_orders,
         position_state,
         stats,
+        BotLiquidityRegime::Unknown,
         last_price,
         last_time,
     )

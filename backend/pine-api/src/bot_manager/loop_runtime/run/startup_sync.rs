@@ -4,6 +4,8 @@ use super::*;
 pub(super) async fn sync_initial_strategy_state(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     strategy_state: &pine_runtime::strategy::StrategyState,
@@ -38,6 +40,8 @@ pub(super) async fn sync_initial_strategy_state(
         .await
         {
             record_bot_order(
+                calibration_repo,
+                calibration_context,
                 bot_repo,
                 bot_id,
                 &order,
@@ -45,9 +49,14 @@ pub(super) async fn sync_initial_strategy_state(
                 bot_orders,
                 bot_order_ids,
                 stats,
+                BotLiquidityRegime::Unknown,
+                startup_price,
+                startup_time,
             )
             .await;
             record_bot_updates(
+                calibration_repo,
+                calibration_context,
                 bot_repo,
                 bot_id,
                 &update,
@@ -56,6 +65,7 @@ pub(super) async fn sync_initial_strategy_state(
                 bot_orders,
                 position_state,
                 stats,
+                BotLiquidityRegime::Unknown,
                 startup_price,
                 startup_time,
             )
@@ -66,6 +76,8 @@ pub(super) async fn sync_initial_strategy_state(
     sync_strategy_state(
         state,
         exchange,
+        calibration_repo,
+        calibration_context,
         bot_repo,
         paper_repo,
         strategy_state,

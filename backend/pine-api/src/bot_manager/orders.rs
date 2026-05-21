@@ -77,6 +77,8 @@ pub(super) async fn submit_pending_paper_order(
 pub(super) async fn cancel_pending_paper_order(
     _state: &AppState,
     exchange: &PaperExchangeAdapter,
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
     bot_repo: &BotRepository,
     paper_repo: &PaperRepository,
     bot_id: Uuid,
@@ -93,9 +95,19 @@ pub(super) async fn cancel_pending_paper_order(
     let Ok(response) = exchange.cancel_order(order_id).await else {
         return;
     };
+    let events = response
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            crate::exchange_adapter::ExchangeAdapterEvent::Order(event) => Some(event.clone()),
+            _ => None,
+        })
+        .collect();
     let order = response.order;
     let _ = paper_repo.upsert_orders(owner_id, &[order.clone()]).await;
     record_bot_updates(
+        calibration_repo,
+        calibration_context,
         bot_repo,
         bot_id,
         &PaperMarketUpdate {
@@ -103,7 +115,7 @@ pub(super) async fn cancel_pending_paper_order(
             orders: vec![order.clone()],
             positions: Vec::new(),
             accounts: Vec::new(),
-            events: Vec::new(),
+            events,
             market_gaps: Vec::new(),
         },
         run_id,
@@ -111,6 +123,7 @@ pub(super) async fn cancel_pending_paper_order(
         bot_orders,
         position_state,
         stats,
+        BotLiquidityRegime::Unknown,
         last_price,
         last_time,
     )

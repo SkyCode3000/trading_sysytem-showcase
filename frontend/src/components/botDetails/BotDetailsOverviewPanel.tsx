@@ -19,6 +19,9 @@ type BotDetailsOverviewPanelProps = {
 const pnlTone = (value?: number | null) =>
   value != null && value > 0 ? 'positive' : value != null && value < 0 ? 'negative' : undefined
 
+const formatRegime = (value?: string | null) =>
+  value ? value.replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()) : '--'
+
 export default function BotDetailsOverviewPanel({
   bot,
   scriptName,
@@ -27,6 +30,7 @@ export default function BotDetailsOverviewPanel({
   logs,
 }: BotDetailsOverviewPanelProps) {
   const stats = bot.stats
+  const calibrationProfile = stats?.calibration?.active_profile ?? stats?.calibration?.profiles?.[0] ?? null
   const netPnl = stats?.net_pnl ?? null
   const unrealizedPnl = stats?.unrealized_pnl ?? null
   const realizedPnl = stats?.realized_pnl ?? null
@@ -56,6 +60,18 @@ export default function BotDetailsOverviewPanel({
           label="Trades / Orders"
           value={`${formatCompact(stats?.trades)} / ${formatCompact(stats?.orders)}`}
         />
+        <StatTile
+          label="Fill drift"
+          value={formatSignedNumber(calibrationProfile?.avg_signed_fill_price_bps, 2, ' bps')}
+        />
+        <StatTile
+          label="Fill latency"
+          value={
+            calibrationProfile
+              ? `${formatNumber(calibrationProfile.avg_fill_latency_ms, 0)} ms`
+              : '--'
+          }
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -68,6 +84,8 @@ export default function BotDetailsOverviewPanel({
             <KeyValueRow label="Symbol" value={bot.symbol} />
             <KeyValueRow label="Timeframe" value={bot.timeframe} />
             <KeyValueRow label="Mode" value={bot.mode} />
+            <KeyValueRow label="Venue" value={calibrationProfile?.venue ?? 'paper'} />
+            <KeyValueRow label="Liquidity" value={formatRegime(calibrationProfile?.liquidity_regime)} />
             <KeyValueRow label="Created" value={formatTime(bot.created_at)} />
             <KeyValueRow label="Updated" value={formatTime(stats?.last_update ?? bot.updated_at)} />
           </PanelContent>
@@ -103,6 +121,20 @@ export default function BotDetailsOverviewPanel({
                 </div>
               ) : (
                 <div className="mt-2 text-sm text-muted-foreground">No fills yet</div>
+              )}
+            </div>
+
+            <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-3">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Calibration</div>
+              {calibrationProfile ? (
+                <div className="mt-2 text-sm text-foreground">
+                  {formatCompact(calibrationProfile.observation_count)} samples | max {formatNumber(calibrationProfile.max_abs_fill_price_bps, 2)} bps
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    rejects {formatNumber(calibrationProfile.rejection_rate * 100, 2)}% | cancel races {calibrationProfile.cancel_race_count}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 text-sm text-muted-foreground">No drift samples yet</div>
               )}
             </div>
 

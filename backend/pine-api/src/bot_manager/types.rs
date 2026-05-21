@@ -7,6 +7,7 @@ pub(super) struct BotOrderMeta {
     pub(super) qty: f64,
     pub(super) price: Option<f64>,
     pub(super) stop_price: Option<f64>,
+    pub(super) created_at: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -41,6 +42,7 @@ pub(super) struct BotRuntimeStats {
     pub(super) trades: u64,
     pub(super) last_price: f64,
     pub(super) last_update: i64,
+    pub(super) calibration: super::calibration::BotCalibrationState,
 }
 
 impl BotRuntimeStats {
@@ -56,6 +58,7 @@ impl BotRuntimeStats {
             "trades": self.trades,
             "last_price": if self.last_price == 0.0 { json!(null) } else { json!(self.last_price) },
             "last_update": if self.last_update == 0 { json!(null) } else { json!(self.last_update) },
+            "calibration": if self.calibration.is_empty() { json!(null) } else { self.calibration.to_json() },
         })
     }
 }

@@ -18,6 +18,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     let bot_repo = BotRepository::new(state.db().pool().clone());
     let script_repo = ScriptRepository::new(state.db().pool().clone());
     let paper_repo = PaperRepository::new(state.db().pool().clone());
+    let calibration_repo = ExchangeCalibrationRepository::new(state.db().pool().clone());
 
     let bot = match bot_repo.get(bot_id).await.ok().flatten() {
         Some(bot) if bot.owner_id == owner_id => bot,
@@ -50,6 +51,8 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         .unwrap_or(500) as u32;
     let execution_mode = parse_execution_mode(&bot.config);
     let exchange_venue = ExchangeVenue::from_config(&bot.config);
+    let calibration_context =
+        BotCalibrationContext::new(exchange_venue, bot.symbol.clone(), bot.timeframe.clone());
     let exchange =
         match PaperExchangeAdapter::for_venue(state.paper_trade().clone(), exchange_venue) {
             Ok(exchange) => exchange,
@@ -207,6 +210,8 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         sync_initial_strategy_state(
             &state,
             &exchange,
+            &calibration_repo,
+            &calibration_context,
             &bot_repo,
             &paper_repo,
             &strategy_state,
@@ -272,6 +277,8 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                         command,
                         &state,
                         &exchange,
+                        &calibration_repo,
+                        &calibration_context,
                         &bot_repo,
                         &paper_repo,
                         &bot,
@@ -303,6 +310,8 @@ pub(in crate::bot_manager) async fn run_bot_loop(
                 process_market_tick(
                     &state,
                     &exchange,
+                    &calibration_repo,
+                    &calibration_context,
                     &bot_repo,
                     &paper_repo,
                     bot_id,
