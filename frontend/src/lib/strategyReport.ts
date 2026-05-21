@@ -38,9 +38,16 @@ const isClosedTrade = (trade: BacktestResult['trades'][number]) =>
   Number.isFinite(trade.exitBar) &&
   Number.isFinite(trade.exitPrice)
 
-const barTimeAtIndex = (bars: OhlcvBar[], index?: number | null): number | null => {
+const barTimeAtIndex = (
+  bars: OhlcvBar[],
+  index?: number | null,
+  result?: Pick<BacktestResult, 'sourceBarIndexOffset' | 'barsContextLength'> | null
+): number | null => {
   if (!Number.isFinite(index)) return null
-  const roundedIndex = Math.round(Number(index))
+  const sourceOffset = result?.sourceBarIndexOffset ?? 0
+  const resultBarsContextLength = result?.barsContextLength ?? bars.length
+  const prependShift = Math.max(0, bars.length - resultBarsContextLength)
+  const roundedIndex = Math.round(Number(index) + sourceOffset + prependShift)
   if (roundedIndex < 0 || roundedIndex >= bars.length) return null
   return normalizeTimeMs(bars[roundedIndex].time) ?? bars[roundedIndex].time
 }
@@ -86,9 +93,9 @@ export const buildStrategyReportModel = ({
   const trades = result?.trades ?? []
   const filteredTrades = trades.filter((trade) => {
     if (!range) return true
-    const entryTime = normalizeTimeMs(trade.entryTime) ?? barTimeAtIndex(bars, trade.entryBar) ?? range.from
+    const entryTime = normalizeTimeMs(trade.entryTime) ?? barTimeAtIndex(bars, trade.entryBar, result) ?? range.from
     const exitTime = isClosedTrade(trade)
-      ? normalizeTimeMs(trade.exitTime) ?? barTimeAtIndex(bars, trade.exitBar) ?? entryTime
+      ? normalizeTimeMs(trade.exitTime) ?? barTimeAtIndex(bars, trade.exitBar, result) ?? entryTime
       : range.to
     return entryTime <= range.to && exitTime >= range.from
   })
