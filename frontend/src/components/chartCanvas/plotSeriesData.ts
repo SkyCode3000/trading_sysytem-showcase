@@ -66,7 +66,7 @@ export const markerVerticalPlacementForPlot = (
     case LOCATION_ABOVEBAR:
       return {
         anchor: 'price',
-        offsetPx: hasMarkerText ? -Math.round(markerSize / 2) : 0,
+        offsetPx: hasMarkerText ? -Math.round(markerSize * 2) : 0,
       }
     case LOCATION_BELOWBAR:
       return {
