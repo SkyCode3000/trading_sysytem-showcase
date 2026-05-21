@@ -178,5 +178,29 @@ export const markerShapeForPlot = (
   }
 }
 
+export const markerSizeForPlot = (
+  size?: string | null,
+  lineWidth: number = 1
+): number => {
+  switch (size) {
+    case 'tiny':
+      return 6
+    case 'small':
+      return 9
+    case 'large':
+      return 16
+    case 'huge':
+      return 22
+    case 'normal':
+    case 'auto':
+      return 12
+    case null:
+    case undefined:
+      return Math.max(4, Math.round(lineWidth * 2 + 2))
+    default:
+      return Math.max(6, Math.round(lineWidth * 2 + 6))
+  }
+}
+
 export const lineVisibleForPlot = (plotType: PlotType): boolean =>
   plotType !== 'Cross' && plotType !== 'Circle'

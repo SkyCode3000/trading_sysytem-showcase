@@ -59,6 +59,12 @@ export const samePlotDefinitions = (
     show_last?: number | null
     precision?: number | null
     force_overlay?: boolean | null
+    color?: number | null
+    display?: number | null
+    style_code?: number | null
+    location?: number | null
+    shape?: string | null
+    size?: string | null
   }>,
   next: typeof prev,
 ) =>
@@ -75,7 +81,13 @@ export const samePlotDefinitions = (
       item.offset === other.offset &&
       (item.show_last ?? null) === (other.show_last ?? null) &&
       (item.precision ?? null) === (other.precision ?? null) &&
-      (item.force_overlay ?? null) === (other.force_overlay ?? null)
+      (item.force_overlay ?? null) === (other.force_overlay ?? null) &&
+      (item.color ?? null) === (other.color ?? null) &&
+      (item.display ?? null) === (other.display ?? null) &&
+      (item.style_code ?? null) === (other.style_code ?? null) &&
+      (item.location ?? null) === (other.location ?? null) &&
+      (item.shape ?? null) === (other.shape ?? null) &&
+      (item.size ?? null) === (other.size ?? null)
     )
   })
 

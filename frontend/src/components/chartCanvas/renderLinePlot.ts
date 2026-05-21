@@ -46,7 +46,6 @@ const syncPlotMarkers = ({
   }
 
   const data = normalizeVisiblePlotSeries(plot, bars, context)
-  const markerSize = Math.max(4, Math.round(context.lineWidth * 2 + 2))
   const markers = data
     .filter((point): point is { time: UTCTimestamp; value: number; color?: string } =>
       point.value !== undefined
@@ -59,7 +58,7 @@ const syncPlotMarkers = ({
         context.opacity
       ),
       shape: context.markerShape!,
-      size: markerSize,
+      size: context.markerSize,
     }))
   const existingPrimitive = structure.plotMarkerPrimitives.get(plot.id)
   if (markers.length > 0) {

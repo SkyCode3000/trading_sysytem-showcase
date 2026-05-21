@@ -69,6 +69,7 @@ export type ChartStructure = {
       visible: boolean
       colorKey: string
       markerShape: string | null
+      markerSize: number
     }
   >
   plotMarkerPrimitives: Map<string, PlotMarkersPrimitive>

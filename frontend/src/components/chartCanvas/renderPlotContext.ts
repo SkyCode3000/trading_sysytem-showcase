@@ -8,6 +8,7 @@ import {
 } from './priceFormat'
 import {
   markerShapeForPlot,
+  markerSizeForPlot,
   plotStyleFromLineStyle,
   resolvePlotColor,
   resolvePlotTypeOverride,
@@ -43,6 +44,7 @@ export type RenderPlotContext = {
   lineStyle: SafeResult['plotDefinitions'][number]['style']
   lineWidth: number
   markerShape: PlotMarkerShape | null
+  markerSize: number
   opacity: number
   overrideColor: boolean
   paletteIndex: number
@@ -91,6 +93,7 @@ export const buildRenderPlotContext = ({
   const effectivePlotType = resolvePlotTypeOverride(plot.plot_type, plotStyle?.seriesType)
   const lineStyle = plotStyleFromLineStyle(plotStyle?.lineStyle, plot.style)
   const lineWidth = plotStyle?.thickness ?? plot.linewidth
+  const markerSize = markerSizeForPlot(plot.size, lineWidth)
   const plotVisible = showIndicator && (plotStyle?.visible ?? true)
   const targetPaneIndex =
     plot.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
@@ -113,7 +116,8 @@ export const buildRenderPlotContext = ({
     plotSeriesCache.barIndexOffset !== barIndexOffsetValue ||
     plotSeriesCache.visible !== plotVisible ||
     plotSeriesCache.colorKey !== color ||
-    plotSeriesCache.markerShape !== markerShape
+    plotSeriesCache.markerShape !== markerShape ||
+    plotSeriesCache.markerSize !== markerSize
 
   return {
     barIndexOffsetValue,
@@ -125,6 +129,7 @@ export const buildRenderPlotContext = ({
     lineStyle,
     lineWidth,
     markerShape,
+    markerSize,
     opacity,
     overrideColor,
     paletteIndex,
@@ -155,5 +160,6 @@ export const rememberPlotSeriesData = (
     barIndexOffset: context.barIndexOffsetValue,
     colorKey: context.color,
     markerShape: context.markerShape,
+    markerSize: context.markerSize,
   })
 }
