@@ -19,6 +19,7 @@ type RenderPlotMarker = {
   shape: PlotMarkerShape
   size: number
   text?: string
+  labelText?: string
   textColor?: string
   verticalAnchor: PlotMarkerVerticalAnchor
   verticalOffsetPx: number
@@ -31,6 +32,7 @@ export type PlotMarkerInput = {
   shape: PlotMarkerShape
   size: number
   text?: string
+  labelText?: string
   textColor?: string
   verticalAnchor?: PlotMarkerVerticalAnchor
   verticalOffsetPx?: number
@@ -89,12 +91,21 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
 
       for (const marker of markers) {
         const textLines = splitMarkerText(marker.text)
-        const longestText = textLines.reduce((max, line) => Math.max(max, line.length), 0)
+        const labelTextLines = splitMarkerText(marker.labelText)
+        const annotationLines = marker.shape === 'char' ? labelTextLines : textLines
+        const longestAnnotationText = annotationLines.reduce(
+          (max, line) => Math.max(max, line.length),
+          0
+        )
         const markerMargin =
           marker.shape === 'char'
-            ? Math.max(16, marker.size * Math.max(1, marker.text?.length ?? 1))
-            : textLines.length > 0
-              ? Math.max(16, marker.size * 2 + longestText * marker.size * 0.5)
+            ? Math.max(
+                16,
+                marker.size * Math.max(1, marker.text?.length ?? 1),
+                marker.size * 2 + longestAnnotationText * marker.size * 0.5
+              )
+            : annotationLines.length > 0
+              ? Math.max(16, marker.size * 2 + longestAnnotationText * marker.size * 0.5)
             : Math.max(16, marker.size)
         const y =
           marker.verticalAnchor === 'top'
@@ -271,7 +282,7 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
           case 'char':
             if (!marker.text) break
             ctx.font = `600 ${Math.max(10, Math.round(size * 1.15))}px ${TV_THEME_FONT}`
-            ctx.fillStyle = marker.textColor ?? marker.color
+            ctx.fillStyle = marker.color
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             ctx.fillText(marker.text, marker.x, y)
@@ -281,8 +292,7 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
         }
 
         if (
-          textLines.length > 0 &&
-          marker.shape !== 'char' &&
+          annotationLines.length > 0 &&
           marker.shape !== 'labelUp' &&
           marker.shape !== 'labelDown'
         ) {
@@ -294,7 +304,7 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
               : half
           drawCenteredTextLines(
             ctx,
-            textLines,
+            annotationLines,
             marker.x,
             y + direction * (markerTextHalf + fontSize * 1.15),
             marker.textColor ?? marker.color,
@@ -379,6 +389,7 @@ export class PlotMarkersPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         shape: marker.shape,
         size: marker.size,
         text: marker.text,
+        labelText: marker.labelText,
         textColor: marker.textColor,
         verticalAnchor,
         verticalOffsetPx: marker.verticalOffsetPx ?? 0,

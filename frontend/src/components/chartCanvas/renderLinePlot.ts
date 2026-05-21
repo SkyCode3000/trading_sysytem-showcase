@@ -103,6 +103,11 @@ const markerTextForPlot = (plot: PlotDef): string | undefined => {
   return charText ?? (plot.text && plot.text.trim() ? plot.text : undefined)
 }
 
+export const markerLabelTextForPlot = (plot: PlotDef): string | undefined =>
+  plotCharTextForShape(plot.shape) && plot.text && plot.text.trim()
+    ? plot.text
+    : undefined
+
 export const resolvePlotMarkerTextColor = (
   textcolor: number | null | undefined,
   opacity: number
@@ -136,7 +141,8 @@ const syncPlotMarkers = ({
   const markerVerticalPlacement = markerVerticalPlacementForPlot(plot, context.markerSize)
   const plotCharText = plotCharTextForShape(plot.shape)
   const markerText = markerTextForPlot(plot)
-  const markerTextColor = markerText && !plotCharText
+  const markerLabelText = markerLabelTextForPlot(plot)
+  const markerTextColor = (markerLabelText || (markerText && !plotCharText))
     ? resolvePlotMarkerTextColor(plot.textcolor, context.opacity)
     : undefined
   const arrowMaxMagnitude = isPlotArrowPlot(plot)
@@ -167,6 +173,7 @@ const syncPlotMarkers = ({
         shape: markerShapeForPoint(plot, context.markerShape!, point),
         size,
         text: markerText,
+        labelText: markerLabelText,
         textColor: markerTextColor,
         verticalAnchor: markerVerticalPlacement.anchor,
         verticalOffsetPx:
