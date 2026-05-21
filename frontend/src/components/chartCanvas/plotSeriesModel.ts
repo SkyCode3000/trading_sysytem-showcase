@@ -163,6 +163,9 @@ export const markerShapeForPlot = (
     case 'Cross':
       return 'cross'
     case 'Circle':
+      if (shape !== null && shape !== undefined && shape.trim() === '') {
+        return null
+      }
       if (plotCharTextForShape(shape)) {
         return 'char'
       }
