@@ -11,6 +11,7 @@ import { createRenderGridAdapters } from './renderGridAdapters'
 import { applyIndicatorScaleMargins } from './renderIndicatorScale'
 import { getRenderPlotDefinitions } from './renderPlotDefinitionCache'
 import { renderBotOrderLevels, renderBotTradeMarkers } from './botOverlays'
+import { syncIndicatorHlineCarrierSeries } from './hlineCarrier'
 import { SessionDividerPrimitive } from './sessionDivider'
 export type {
   ChartPrimitive,
@@ -145,9 +146,22 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
   })
 
   const overlayEnabled = scriptMetadata?.overlay ?? true
+  const hlineCarrierSource =
+    !overlayEnabled && showIndicator && lineObjectsVisible ? safeResult.hlines : []
+  const hlineCarrierSeries = syncIndicatorHlineCarrierSeries({
+    attachGridLines,
+    attachPriceGridLines,
+    attachments,
+    bars,
+    chart,
+    hlines: hlineCarrierSource,
+    indicatorPaneIndex: structure.indicatorPaneIndex,
+    indicatorPriceTicks,
+    structure,
+  })
   const hlineSeries =
-    structure.indicatorPaneIndex !== 0 && !overlayEnabled && indicatorSeries
-      ? indicatorSeries
+    structure.indicatorPaneIndex !== 0 && !overlayEnabled && (indicatorSeries || hlineCarrierSeries)
+      ? (indicatorSeries ?? hlineCarrierSeries ?? structure.candleSeries)
       : structure.candleSeries
   renderHorizontalLines({
     hlineSeries,

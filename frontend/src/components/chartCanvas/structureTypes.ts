@@ -67,6 +67,10 @@ export type ChartStructure = {
   sessionDividerPrimitive: SessionDividerPrimitive | null
   sessionDividerSource: number | null
   hlinePriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
+  hlineSeries: AnySeriesApi | null
+  hlineCarrierSeries: AnySeriesApi | null
+  hlineCarrierBarsSource: readonly unknown[] | null
+  hlineCarrierPricesKey: string | null
   hlineSource: SafeResult['hlines'] | null
   hlineVisible: boolean
   hlineShowLabels: boolean

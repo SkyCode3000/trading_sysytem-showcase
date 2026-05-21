@@ -40,6 +40,10 @@ export const clearChartCycle = (
       series.removePriceLine(line)
     })
     currentStructure.hlinePriceLines = []
+    currentStructure.hlineSeries = null
+    currentStructure.hlineCarrierSeries = null
+    currentStructure.hlineCarrierBarsSource = null
+    currentStructure.hlineCarrierPricesKey = null
     currentStructure.hlineSource = null
     currentStructure.plotMarkerPrimitives.forEach(({ series, primitive }) => {
       series.detachPrimitive(primitive)

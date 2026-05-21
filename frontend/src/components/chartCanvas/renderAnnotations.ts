@@ -27,6 +27,7 @@ export const renderHorizontalLines = ({
 }: RenderHorizontalLinesOptions) => {
   if (
     structure.hlineSource === safeResult.hlines &&
+    structure.hlineSeries === hlineSeries &&
     structure.hlineVisible === lineObjectsVisible &&
     structure.hlineShowLabels === showPriceScaleLabels
   ) {
@@ -58,6 +59,7 @@ export const renderHorizontalLines = ({
   }
 
   structure.hlineSource = safeResult.hlines
+  structure.hlineSeries = hlineSeries
   structure.hlineVisible = lineObjectsVisible
   structure.hlineShowLabels = showPriceScaleLabels
   if (t0 > 0) recordChartPerf('render_hlines_ms', performance.now() - t0)
