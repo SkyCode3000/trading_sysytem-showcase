@@ -150,7 +150,6 @@ export const renderLinePlot = ({
   plot,
   plotStart,
   seriesState,
-  showPriceScaleLabels,
   structure,
 }: RenderBranchInput<LineSeriesState>): AnySeriesApi | null => {
   const lineOptions = {
@@ -160,7 +159,7 @@ export const renderLinePlot = ({
     lineType: resolveLineType(context.effectivePlotType),
     lineVisible: lineVisibleForPlot(context.effectivePlotType),
     priceLineVisible: context.priceLineVisible,
-    lastValueVisible: context.plotVisible && showPriceScaleLabels,
+    lastValueVisible: context.plotVisible && context.priceScaleVisible,
     pointMarkersVisible: false,
     visible: context.plotVisible,
     ...context.plotPriceFormatOptions,

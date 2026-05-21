@@ -26,7 +26,6 @@ export const renderAreaPlot = ({
   plot,
   plotStart,
   seriesState,
-  showPriceScaleLabels,
   structure,
 }: RenderBranchInput<AreaSeriesState>): AnySeriesApi | null => {
   const baseValue = plot.histbase ?? 0
@@ -53,7 +52,7 @@ export const renderAreaPlot = ({
     lineStyle: resolveLineStyle(context.lineStyle),
     lineType: resolveLineType(context.effectivePlotType),
     priceLineVisible: context.priceLineVisible,
-    lastValueVisible: context.plotVisible && showPriceScaleLabels,
+    lastValueVisible: context.plotVisible && context.priceScaleVisible,
     visible: context.plotVisible,
     ...context.plotPriceFormatOptions,
   }

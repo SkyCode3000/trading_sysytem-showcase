@@ -52,6 +52,7 @@ export type RenderPlotContext = {
   plotPriceFormatOptions: ReturnType<typeof buildPriceFormatOptions>
   plotStyle?: PlotStyleOverride
   plotVisible: boolean
+  priceScaleVisible: boolean
   priceLineVisible: boolean
   seriesState: PlotSeriesState
   targetPaneIndex: number
@@ -65,6 +66,15 @@ export const isPlotPaneDisplayEnabled = (
   if (display === 0) return false
   if (display === 1) return true
   return display > 0 && (display & 16) !== 0
+}
+
+export const isPlotPriceScaleDisplayEnabled = (
+  display: SafeResult['plotDefinitions'][number]['display']
+): boolean => {
+  if (display === null || display === undefined) return true
+  if (display === 0) return false
+  if (display === 1) return true
+  return display > 0 && (display & 2) !== 0
 }
 
 export const buildRenderPlotContext = ({
@@ -105,6 +115,8 @@ export const buildRenderPlotContext = ({
   const markerSize = markerSizeForPlot(plot.size, lineWidth)
   const plotVisible =
     showIndicator && isPlotPaneDisplayEnabled(plot.display) && (plotStyle?.visible ?? true)
+  const priceScaleVisible =
+    showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
   const targetPaneIndex =
     plot.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
   const plotPriceFormat = resolvePlotPriceFormat(
@@ -147,8 +159,9 @@ export const buildRenderPlotContext = ({
     plotPriceFormatOptions,
     plotStyle,
     plotVisible,
+    priceScaleVisible,
     priceLineVisible:
-      plotVisible && showPriceScaleLabels && (plotStyle?.priceLine ?? plot.trackprice),
+      plotVisible && priceScaleVisible && (plotStyle?.priceLine ?? plot.trackprice),
     seriesState,
     targetPaneIndex,
     values,

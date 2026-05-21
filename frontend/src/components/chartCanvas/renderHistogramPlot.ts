@@ -26,7 +26,6 @@ export const renderHistogramPlot = ({
   plot,
   plotStart,
   seriesState,
-  showPriceScaleLabels,
   structure,
 }: RenderBranchInput<HistogramSeriesState>): AnySeriesApi | null => {
   const baseValue = plot.histbase ?? 0
@@ -40,7 +39,7 @@ export const renderHistogramPlot = ({
     baseValue,
     barWidth,
     priceLineVisible: context.priceLineVisible,
-    lastValueVisible: context.plotVisible && showPriceScaleLabels,
+    lastValueVisible: context.plotVisible && context.priceScaleVisible,
     visible: context.plotVisible,
     ...context.plotPriceFormatOptions,
   } as HistogramSeriesOptions
