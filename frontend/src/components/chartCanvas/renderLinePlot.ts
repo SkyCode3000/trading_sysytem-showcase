@@ -42,6 +42,16 @@ const markerHostSeriesForPlot = (
   return seriesState.series
 }
 
+export const shouldUseCandleMarkerHost = ({
+  lineVisible,
+  markerShape,
+  targetPaneIndex,
+}: {
+  lineVisible: boolean
+  markerShape: PlotMarkerShape | null
+  targetPaneIndex: number
+}): boolean => !lineVisible && targetPaneIndex === 0 && Boolean(markerShape)
+
 const markerShapeForPoint = (
   plot: PlotDef,
   fallbackShape: PlotMarkerShape,
@@ -155,12 +165,13 @@ export const renderLinePlot = ({
     visible: context.plotVisible,
     ...context.plotPriceFormatOptions,
   }
-  // Textual plotshape markers on the main pane can use candles for coordinates,
-  // which avoids a hidden marker-only series stretching the visible price scale.
-  const hideMarkerCarrierData =
-    !lineOptions.lineVisible &&
-    context.targetPaneIndex === 0 &&
-    Boolean(markerTextForPlot(plot))
+  // Marker-only plots on the main pane can use candles for coordinates,
+  // which avoids a hidden carrier series stretching the visible price scale.
+  const hideMarkerCarrierData = shouldUseCandleMarkerHost({
+    lineVisible: lineOptions.lineVisible,
+    markerShape: context.markerShape,
+    targetPaneIndex: context.targetPaneIndex,
+  })
   const markerSeries = markerHostSeriesForPlot(hideMarkerCarrierData, seriesState, structure)
   const lineOptionsKey = optionKey(
     context.color,
