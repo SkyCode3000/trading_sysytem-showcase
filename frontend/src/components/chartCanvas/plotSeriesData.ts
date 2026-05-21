@@ -23,6 +23,9 @@ const LOCATION_TOP = 2
 const LOCATION_BOTTOM = 3
 const LOCATION_ABSOLUTE = 4
 
+const TEXT_MARKER_ABOVEBAR_OFFSET_MULTIPLIER = 2
+const TEXT_MARKER_BELOWBAR_OFFSET_MULTIPLIER = 2.8
+
 const isMarkerLocationPlot = (plot: PlotDef): boolean =>
   plot.plot_type === 'Circle' && plot.location !== null && plot.location !== undefined
 
@@ -66,12 +69,16 @@ export const markerVerticalPlacementForPlot = (
     case LOCATION_ABOVEBAR:
       return {
         anchor: 'price',
-        offsetPx: hasMarkerText ? -Math.round(markerSize * 2) : 0,
+        offsetPx: hasMarkerText
+          ? -Math.round(markerSize * TEXT_MARKER_ABOVEBAR_OFFSET_MULTIPLIER)
+          : 0,
       }
     case LOCATION_BELOWBAR:
       return {
         anchor: 'price',
-        offsetPx: hasMarkerText ? Math.round(markerSize / 2) : 0,
+        offsetPx: hasMarkerText
+          ? Math.round(markerSize * TEXT_MARKER_BELOWBAR_OFFSET_MULTIPLIER)
+          : 0,
       }
     case LOCATION_TOP:
       return { anchor: 'top', offsetPx: Math.max(4, barPadding) }
