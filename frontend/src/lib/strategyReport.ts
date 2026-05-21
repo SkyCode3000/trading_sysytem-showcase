@@ -36,7 +36,6 @@ export type {
 
 const isClosedTrade = (trade: BacktestResult['trades'][number]) =>
   Number.isFinite(trade.exitBar) &&
-  Number.isFinite(trade.exitTime) &&
   Number.isFinite(trade.exitPrice)
 
 export const buildStrategyReportModel = ({

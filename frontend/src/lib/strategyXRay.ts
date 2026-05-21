@@ -78,7 +78,6 @@ const hasPattern = (source: string, pattern: RegExp) => pattern.test(source)
 
 const isClosedTrade = (trade: Trade) =>
   Number.isFinite(trade.exitBar) &&
-  Number.isFinite(trade.exitTime) &&
   Number.isFinite(trade.exitPrice)
 
 const hashText = (value: string) => {

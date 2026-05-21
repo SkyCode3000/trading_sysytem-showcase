@@ -85,6 +85,9 @@ const exitMarkerText = (trade: TradeMarkerTrade): string =>
   firstNonEmpty(trade.exitComment, trade.exitId, STRATEGY_TRADE_DEFAULT_EXIT_TEXT) ??
   STRATEGY_TRADE_DEFAULT_EXIT_TEXT
 
+const hasClosedTradeExit = (trade: TradeMarkerTrade): boolean =>
+  Number.isFinite(trade.exitBar) && Number.isFinite(trade.exitPrice)
+
 export const formatTradeQuantity = (quantity?: number | null): string | null => {
   if (!Number.isFinite(quantity)) return null
   const absoluteQuantity = Math.abs(quantity!)
@@ -182,7 +185,9 @@ export const buildTradeMarkers = (
         })
       }
     }
-    const exitIndex = resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
+    const exitIndex = hasClosedTradeExit(trade)
+      ? resolveTradeIndex(bars, trade.exitTime, trade.exitBar, barIndexOffset)
+      : null
     if (exitIndex !== null) {
       const aboveBar = !shortTrade
       const value = Number.isFinite(trade.exitPrice)
