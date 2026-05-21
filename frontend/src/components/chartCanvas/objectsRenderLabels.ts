@@ -1,5 +1,6 @@
 import {
   buildRenderLabel,
+  labelYlocVerticalOffsetPx,
   resolvePreparedLabelPriceValue,
 } from './objectsLabels'
 import type { PaneObjectCoordinateContext } from './objectsCoordinates'
@@ -27,7 +28,7 @@ export const buildRenderLabels = (
     )
     const y = context.resolvePrice(yValue)
     if (y === null) return
-    labels.push(buildRenderLabel(prepared, x, y))
+    labels.push(buildRenderLabel(prepared, x, y + labelYlocVerticalOffsetPx(prepared)))
   })
   return labels
 }

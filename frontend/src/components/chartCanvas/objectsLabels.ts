@@ -105,6 +105,16 @@ export const buildRenderLabel = (
   }
 }
 
+export const labelYlocVerticalOffsetPx = (prepared: PreparedLabel): number => {
+  if (prepared.yloc === 'abovebar') {
+    return -Math.max(7, Math.round(prepared.fontSize / 2 + 4))
+  }
+  if (prepared.yloc === 'belowbar') {
+    return Math.max(7, Math.round(prepared.fontSize / 2 + 4))
+  }
+  return 0
+}
+
 const markerSizeForLabelStyle = (style: ObjectLabelStyle, baseSize: number): number => {
   switch (style) {
     case 'arrowUp':
