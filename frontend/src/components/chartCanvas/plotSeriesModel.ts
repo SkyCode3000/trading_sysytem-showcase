@@ -8,6 +8,8 @@ export type PlotMarkerShape =
   | 'circle'
   | 'char'
   | 'flag'
+  | 'labelDown'
+  | 'labelUp'
   | 'diamond'
   | 'square'
   | 'triangleUp'
@@ -167,13 +169,15 @@ export const markerShapeForPlot = (
       switch (shape) {
         case 'plot_arrow':
         case 'shape_triangle_up':
-        case 'shape_label_up':
           return 'triangleUp'
+        case 'shape_label_up':
+          return 'labelUp'
         case 'shape_arrow_up':
           return 'arrowUp'
         case 'shape_triangle_down':
-        case 'shape_label_down':
           return 'triangleDown'
+        case 'shape_label_down':
+          return 'labelDown'
         case 'shape_arrow_down':
           return 'arrowDown'
         case 'shape_flag':

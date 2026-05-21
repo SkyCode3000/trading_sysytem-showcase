@@ -19,6 +19,7 @@ type RenderPlotMarker = {
   shape: PlotMarkerShape
   size: number
   text?: string
+  textColor?: string
   verticalAnchor: PlotMarkerVerticalAnchor
   verticalOffsetPx: number
 }
@@ -30,9 +31,44 @@ export type PlotMarkerInput = {
   shape: PlotMarkerShape
   size: number
   text?: string
+  textColor?: string
   verticalAnchor?: PlotMarkerVerticalAnchor
   verticalOffsetPx?: number
 }
+
+const splitMarkerText = (text?: string): string[] =>
+  text
+    ? text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+    : []
+
+const measureTextWidth = (ctx: CanvasRenderingContext2D, lines: string[]): number =>
+  lines.reduce((maxWidth, line) => Math.max(maxWidth, ctx.measureText(line).width), 0)
+
+const drawCenteredTextLines = (
+  ctx: CanvasRenderingContext2D,
+  lines: string[],
+  x: number,
+  y: number,
+  color: string,
+  fontSize: number
+) => {
+  if (lines.length === 0) return
+  const lineHeight = Math.max(fontSize + 1, Math.round(fontSize * 1.15))
+  const firstY = y - ((lines.length - 1) * lineHeight) / 2
+  ctx.fillStyle = color
+  ctx.font = `600 ${fontSize}px ${TV_THEME_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  lines.forEach((line, index) => {
+    ctx.fillText(line, x, firstY + index * lineHeight)
+  })
+}
+
+const isDownMarkerShape = (shape: PlotMarkerShape): boolean =>
+  shape === 'triangleDown' || shape === 'arrowDown' || shape === 'labelDown'
 
 class PlotMarkersRenderer implements IPrimitivePaneRenderer {
   constructor(private readonly getData: () => RenderPlotMarker[] | null) {}
@@ -50,9 +86,13 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
       ctx.lineCap = 'butt'
 
       for (const marker of markers) {
+        const textLines = splitMarkerText(marker.text)
+        const longestText = textLines.reduce((max, line) => Math.max(max, line.length), 0)
         const markerMargin =
           marker.shape === 'char'
             ? Math.max(16, marker.size * Math.max(1, marker.text?.length ?? 1))
+            : textLines.length > 0
+              ? Math.max(16, marker.size * 2 + longestText * marker.size * 0.5)
             : Math.max(16, marker.size)
         const y =
           marker.verticalAnchor === 'top'
@@ -155,6 +195,45 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             ctx.fill()
             break
           }
+          case 'labelUp':
+          case 'labelDown': {
+            const fontSize = Math.max(9, Math.round(size * 0.72))
+            ctx.font = `600 ${fontSize}px ${TV_THEME_FONT}`
+            const lineHeight = Math.max(fontSize + 1, Math.round(fontSize * 1.15))
+            const textWidth = measureTextWidth(ctx, textLines)
+            const width = Math.max(size * 1.3, textWidth + 8)
+            const bodyHeight = Math.max(size, textLines.length * lineHeight + 6)
+            const pointer = Math.max(3, Math.round(size * 0.3))
+            const left = marker.x - width / 2
+            const isUp = marker.shape === 'labelUp'
+            const tipY = isUp ? y - half : y + half
+            const bodyTop = isUp ? tipY + pointer : tipY - pointer - bodyHeight
+            const bodyBottom = bodyTop + bodyHeight
+
+            ctx.fillStyle = marker.color
+            ctx.fillRect(left, bodyTop, width, bodyHeight)
+            ctx.beginPath()
+            if (isUp) {
+              ctx.moveTo(marker.x, tipY)
+              ctx.lineTo(marker.x - pointer, bodyTop)
+              ctx.lineTo(marker.x + pointer, bodyTop)
+            } else {
+              ctx.moveTo(marker.x, tipY)
+              ctx.lineTo(marker.x - pointer, bodyBottom)
+              ctx.lineTo(marker.x + pointer, bodyBottom)
+            }
+            ctx.closePath()
+            ctx.fill()
+            drawCenteredTextLines(
+              ctx,
+              textLines,
+              marker.x,
+              bodyTop + bodyHeight / 2,
+              marker.textColor ?? '#FFFFFF',
+              fontSize
+            )
+            break
+          }
           case 'cross':
             ctx.lineWidth = Math.max(1, Math.round(size / 3))
             ctx.beginPath()
@@ -176,12 +255,31 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
           case 'char':
             if (!marker.text) break
             ctx.font = `600 ${Math.max(10, Math.round(size * 1.15))}px ${TV_THEME_FONT}`
+            ctx.fillStyle = marker.textColor ?? marker.color
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             ctx.fillText(marker.text, marker.x, y)
             break
           default:
             break
+        }
+
+        if (
+          textLines.length > 0 &&
+          marker.shape !== 'char' &&
+          marker.shape !== 'labelUp' &&
+          marker.shape !== 'labelDown'
+        ) {
+          const fontSize = Math.max(9, Math.round(size * 0.72))
+          const direction = isDownMarkerShape(marker.shape) ? -1 : 1
+          drawCenteredTextLines(
+            ctx,
+            textLines,
+            marker.x,
+            y + direction * (half + fontSize),
+            marker.textColor ?? marker.color,
+            fontSize
+          )
         }
       }
 
@@ -261,6 +359,7 @@ export class PlotMarkersPrimitive implements ISeriesPrimitiveBase<SeriesAttached
         shape: marker.shape,
         size: marker.size,
         text: marker.text,
+        textColor: marker.textColor,
         verticalAnchor,
         verticalOffsetPx: marker.verticalOffsetPx ?? 0,
       })

@@ -1,5 +1,5 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
-import { toLineWidth, withAlpha } from './helpers'
+import { colorFromRgba, toLineWidth, withAlpha } from './helpers'
 import { PlotMarkersPrimitive } from './markers'
 import { recordChartPerf } from './perf'
 import {
@@ -41,6 +41,11 @@ const markerShapeForPoint = (
   return fallbackShape
 }
 
+const markerTextForPlot = (plot: PlotDef): string | undefined => {
+  const charText = plotCharTextForShape(plot.shape)
+  return charText ?? (plot.text && plot.text.trim() ? plot.text : undefined)
+}
+
 const syncPlotMarkers = ({
   bars,
   context,
@@ -65,7 +70,11 @@ const syncPlotMarkers = ({
 
   const data = normalizeVisiblePlotSeries(plot, bars, context)
   const markerVerticalPlacement = markerVerticalPlacementForPlot(plot, context.markerSize)
-  const markerText = plotCharTextForShape(plot.shape) ?? undefined
+  const plotCharText = plotCharTextForShape(plot.shape)
+  const markerText = markerTextForPlot(plot)
+  const markerTextColor = markerText && !plotCharText
+    ? colorFromRgba(plot.textcolor, context.opacity)
+    : undefined
   const markers = data
     .filter((point): point is PlotPoint & { time: UTCTimestamp; value: number } =>
       point.value !== undefined
@@ -80,6 +89,7 @@ const syncPlotMarkers = ({
       shape: markerShapeForPoint(plot, context.markerShape!, point),
       size: context.markerSize,
       text: markerText,
+      textColor: markerTextColor,
       verticalAnchor: markerVerticalPlacement.anchor,
       verticalOffsetPx: markerVerticalPlacement.offsetPx,
     }))

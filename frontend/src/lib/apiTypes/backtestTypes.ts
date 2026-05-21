@@ -93,6 +93,8 @@ export interface PlotDef {
   location?: number | null
   shape?: string | null
   size?: string | null
+  text?: string | null
+  textcolor?: number | null
 }
 
 export type PlotType =
