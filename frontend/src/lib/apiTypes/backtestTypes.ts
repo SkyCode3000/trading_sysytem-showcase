@@ -165,6 +165,8 @@ export interface CandlePlot {
   show_last?: number | null
   display?: number | null
   force_overlay?: boolean | null
+  format?: string | null
+  precision?: number | null
   open: (number | null)[]
   high: (number | null)[]
   low: (number | null)[]
@@ -180,6 +182,8 @@ export interface BarPlot {
   show_last?: number | null
   display?: number | null
   force_overlay?: boolean | null
+  format?: string | null
+  precision?: number | null
   open: (number | null)[]
   high: (number | null)[]
   low: (number | null)[]

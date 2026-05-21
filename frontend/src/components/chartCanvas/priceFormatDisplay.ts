@@ -1,4 +1,3 @@
-import type { PlotDef } from '../../lib/api'
 import {
   MAX_DECIMALS,
   normalizePrecision,
@@ -7,7 +6,7 @@ import {
 import type { SeriesPriceFormat } from './priceFormatTypes'
 
 export const resolvePlotPriceFormat = (
-  plot: PlotDef,
+  plot: { precision?: number | null },
   paneIndex: number,
   mainFormat: SeriesPriceFormat | null,
   precisionOverride?: number | null
