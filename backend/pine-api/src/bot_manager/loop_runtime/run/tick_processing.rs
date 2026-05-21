@@ -103,9 +103,11 @@ pub(super) async fn process_market_tick(
         *last_bar_time = (*last_bar_time).max(bar.time);
     }
 
+    let account_id = owner_id.to_string();
     let update = state
         .paper_trade()
-        .process_tick(
+        .process_tick_for_account(
+            &account_id,
             symbol,
             PaperMarketTick {
                 time: tick.time,

@@ -7,7 +7,11 @@ pub async fn paper_process_bar(
     Json(req): Json<PaperMarketBarRequest>,
 ) -> Result<Json<PaperMarketUpdate>, (StatusCode, Json<ErrorResponse>)> {
     hydrate_symbol_rules(&state, &req.symbol).await;
-    let update = state.paper_trade().process_bar(&req.symbol, req.bar).await;
+    let account_id = auth.id.to_string();
+    let update = state
+        .paper_trade()
+        .process_bar_for_account(&account_id, &req.symbol, req.bar)
+        .await;
     persist_paper_update(&state, auth.id, &update).await?;
     Ok(Json(update))
 }
@@ -18,9 +22,10 @@ pub async fn paper_process_tick(
     Json(req): Json<PaperMarketTickRequest>,
 ) -> Result<Json<PaperMarketUpdate>, (StatusCode, Json<ErrorResponse>)> {
     hydrate_symbol_rules(&state, &req.symbol).await;
+    let account_id = auth.id.to_string();
     let update = state
         .paper_trade()
-        .process_tick(&req.symbol, req.tick)
+        .process_tick_for_account(&account_id, &req.symbol, req.tick)
         .await;
     persist_paper_update(&state, auth.id, &update).await?;
     Ok(Json(update))

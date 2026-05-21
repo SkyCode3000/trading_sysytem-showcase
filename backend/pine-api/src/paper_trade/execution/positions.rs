@@ -54,14 +54,25 @@ pub(in crate::paper_trade) fn update_unrealized(position: &mut PaperPosition, la
 
 pub(in crate::paper_trade) fn recompute_equity(
     state: &mut PaperTradeState,
+    account_id_filter: Option<&str>,
     now: i64,
     updated_accounts: &mut HashMap<String, PaperAccount>,
 ) {
     let mut equity_map: HashMap<String, f64> = HashMap::new();
     for account in state.accounts.values() {
+        if let Some(account_id) = account_id_filter {
+            if account.id != account_id {
+                continue;
+            }
+        }
         equity_map.insert(account.id.clone(), account.balance);
     }
     for position in state.positions.values() {
+        if let Some(account_id) = account_id_filter {
+            if position.account_id != account_id {
+                continue;
+            }
+        }
         let entry = equity_map.entry(position.account_id.clone()).or_insert(0.0);
         *entry += position.unrealized_pnl;
     }

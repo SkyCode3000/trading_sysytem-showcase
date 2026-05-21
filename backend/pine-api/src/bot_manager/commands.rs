@@ -237,7 +237,8 @@ pub(super) async fn close_bot_position_runtime(
 
     let update = state
         .paper_trade()
-        .process_tick(
+        .process_tick_for_account(
+            &account_id,
             &bot.symbol,
             PaperMarketTick {
                 time: last_time,

@@ -23,7 +23,8 @@ pub(super) async fn close_paper_position(
     let order = submit_close_order(state, &account_id, &bot.symbol, &position, last_price).await?;
     let update = state
         .paper_trade()
-        .process_tick(
+        .process_tick_for_account(
+            &account_id,
             &bot.symbol,
             PaperMarketTick {
                 time: last_time,

@@ -3,6 +3,7 @@ use super::*;
 impl PaperTradeService {
     pub(super) async fn process_market(
         &self,
+        account_id_filter: Option<&str>,
         symbol: &str,
         high: f64,
         low: f64,
@@ -34,6 +35,11 @@ impl PaperTradeService {
             }
             if order_snapshot.symbol != symbol {
                 continue;
+            }
+            if let Some(account_id) = account_id_filter {
+                if order_snapshot.account_id != account_id {
+                    continue;
+                }
             }
             let remaining_qty = order_snapshot.qty - order_snapshot.filled_qty;
             if remaining_qty <= 0.0 {
@@ -296,6 +302,11 @@ impl PaperTradeService {
             if position.symbol != symbol {
                 continue;
             }
+            if let Some(account_id) = account_id_filter {
+                if position.account_id != account_id {
+                    continue;
+                }
+            }
             update_unrealized(position, last_price);
             position.updated_at = now;
             updated_positions.insert(key.clone(), position.clone());
@@ -305,7 +316,7 @@ impl PaperTradeService {
             state.fills.extend(fills.iter().cloned());
         }
 
-        recompute_equity(&mut state, now, &mut updated_accounts);
+        recompute_equity(&mut state, account_id_filter, now, &mut updated_accounts);
 
         PaperMarketUpdate {
             fills,

@@ -63,7 +63,7 @@ pub(super) async fn execute_paper_trade(
     let order = state
         .paper_trade()
         .submit_order(PaperOrderRequest {
-            account_id,
+            account_id: account_id.clone(),
             symbol: symbol.to_string(),
             side,
             order_type: PaperOrderType::Market,
@@ -79,7 +79,8 @@ pub(super) async fn execute_paper_trade(
         .await;
     let update = state
         .paper_trade()
-        .process_tick(
+        .process_tick_for_account(
+            &account_id,
             symbol,
             PaperMarketTick {
                 time,

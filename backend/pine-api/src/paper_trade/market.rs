@@ -5,6 +5,25 @@ mod process;
 impl PaperTradeService {
     pub async fn process_bar(&self, symbol: &str, bar: PaperMarketBar) -> PaperMarketUpdate {
         self.process_market(
+            None,
+            symbol,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.time,
+            Some(bar.volume),
+        )
+        .await
+    }
+
+    pub async fn process_bar_for_account(
+        &self,
+        account_id: &str,
+        symbol: &str,
+        bar: PaperMarketBar,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            Some(account_id),
             symbol,
             bar.high,
             bar.low,
@@ -17,6 +36,25 @@ impl PaperTradeService {
 
     pub async fn process_tick(&self, symbol: &str, tick: PaperMarketTick) -> PaperMarketUpdate {
         self.process_market(
+            None,
+            symbol,
+            tick.price,
+            tick.price,
+            tick.price,
+            tick.time,
+            Some(tick.volume),
+        )
+        .await
+    }
+
+    pub async fn process_tick_for_account(
+        &self,
+        account_id: &str,
+        symbol: &str,
+        tick: PaperMarketTick,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            Some(account_id),
             symbol,
             tick.price,
             tick.price,
