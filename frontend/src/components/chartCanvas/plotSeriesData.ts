@@ -143,7 +143,13 @@ export const resolveHistogramBarWidth = (
   lineWidth: number,
   barSpacing: number
 ): number => {
-  const base = Math.round(lineWidth * 2 + (plotType === 'Columns' ? 2 : 1))
+  if (plotType === 'Columns') {
+    if (!Number.isFinite(barSpacing) || barSpacing <= 0) {
+      return Math.max(2, Math.round(lineWidth * 2 + 2))
+    }
+    return Math.max(1, Math.floor(barSpacing * 0.8))
+  }
+  const base = Math.round(lineWidth * 2 + 1)
   if (!Number.isFinite(barSpacing) || barSpacing <= 0) {
     return Math.max(1, base)
   }
