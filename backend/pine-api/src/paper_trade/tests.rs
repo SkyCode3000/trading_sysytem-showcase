@@ -2013,6 +2013,145 @@ async fn cancel_order_records_canceled_lifecycle_event() {
 }
 
 #[tokio::test]
+async fn delayed_cancel_ack_cancels_order_on_market_time() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        command_latency_ms: 1_000,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price_at("BTCUSDT", 100.0, 1_000).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(90.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+
+    let cancel_pending = service
+        .cancel_order(&order.id)
+        .await
+        .expect("cancel request should be accepted");
+    assert_eq!(cancel_pending.status, PaperOrderStatus::New);
+    assert_eq!(cancel_pending.cancel_requested_at, Some(1_000));
+    assert_eq!(cancel_pending.cancel_effective_at, Some(2_000));
+
+    let early = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1_500,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert!(early.fills.is_empty());
+    assert!(early
+        .orders
+        .iter()
+        .all(|candidate| candidate.status != PaperOrderStatus::Canceled));
+
+    let canceled = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 2_000,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    let order_update = canceled
+        .orders
+        .iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("cancel ack should update the order");
+    assert_eq!(order_update.status, PaperOrderStatus::Canceled);
+    assert_eq!(order_update.cancel_requested_at, None);
+    assert_eq!(order_update.cancel_effective_at, None);
+    assert_eq!(
+        canceled.events.last().map(|event| event.kind),
+        Some(PaperOrderEventKind::Canceled)
+    );
+}
+
+#[tokio::test]
+async fn delayed_cancel_can_lose_race_to_fill_before_ack() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        command_latency_ms: 1_000,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price_at("BTCUSDT", 100.0, 1_000).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+    service
+        .cancel_order(&order.id)
+        .await
+        .expect("cancel request should be accepted");
+
+    let update = service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1_500,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert_eq!(update.fills.len(), 1);
+    let filled = update
+        .orders
+        .iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("fill should update the order");
+    assert_eq!(filled.status, PaperOrderStatus::Filled);
+    assert_eq!(filled.cancel_requested_at, None);
+    assert_eq!(filled.cancel_effective_at, None);
+    let event_kinds = update
+        .events
+        .iter()
+        .map(|event| event.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        event_kinds,
+        vec![
+            PaperOrderEventKind::Filled,
+            PaperOrderEventKind::CancelRejected,
+        ]
+    );
+}
+
+#[tokio::test]
 async fn replace_order_records_cancel_new_linked_lifecycle_events() {
     let service = PaperTradeService::new();
     service.upsert_account("acct", "USDT", 100_000.0).await;

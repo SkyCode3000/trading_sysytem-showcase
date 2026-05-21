@@ -314,6 +314,8 @@ impl PaperTradeService {
             avg_fill_price: None,
             created_at: now,
             activate_at,
+            cancel_requested_at: None,
+            cancel_effective_at: None,
             updated_at: now,
         };
         state.orders.insert(order_id, order.clone());
@@ -368,6 +370,38 @@ impl PaperTradeService {
     pub async fn cancel_order(&self, order_id: &str) -> Option<PaperOrder> {
         let mut state = self.inner.write().await;
         let now = unix_now_ms();
+        if self.config.command_latency_ms > 0 {
+            let order = state.orders.get(order_id)?.clone();
+            if !matches!(
+                order.status,
+                PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+            ) {
+                return Some(order);
+            }
+            let request_time = state
+                .last_market_times
+                .get(&order.symbol)
+                .copied()
+                .unwrap_or(now);
+            let effective_at = request_time.saturating_add(self.config.command_latency_ms);
+            let updated_order = {
+                let order = state.orders.get_mut(order_id)?;
+                order.cancel_requested_at = Some(request_time);
+                order.cancel_effective_at = Some(effective_at);
+                order.updated_at = now;
+                order.clone()
+            };
+            push_order_event(
+                &mut state,
+                &updated_order,
+                PaperOrderEventKind::CancelRequested,
+                None,
+                None,
+                None,
+                request_time,
+            );
+            return Some(updated_order);
+        }
         let mut updated_orders = HashMap::new();
         let mut events = Vec::new();
         set_order_canceled(

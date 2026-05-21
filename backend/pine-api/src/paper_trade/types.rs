@@ -48,6 +48,8 @@ pub enum PaperOrderEventKind {
     PartiallyFilled,
     Filled,
     Canceled,
+    CancelRequested,
+    CancelRejected,
     Rejected,
     ReplaceRequested,
     Replaced,
@@ -120,6 +122,10 @@ pub struct PaperOrder {
     pub created_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activate_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cancel_requested_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cancel_effective_at: Option<i64>,
     pub updated_at: i64,
 }
 
@@ -418,6 +424,7 @@ pub struct PaperTradeConfig {
     pub market_impact_bps: f64,
     pub volume_participation_rate: f64,
     pub latency_ms: i64,
+    pub command_latency_ms: i64,
     pub passive_queue_model: bool,
     pub allow_short: bool,
     pub fee_tiers: Vec<PaperFeeTier>,
@@ -434,6 +441,7 @@ impl Default for PaperTradeConfig {
             market_impact_bps: 0.0,
             volume_participation_rate: 1.0,
             latency_ms: 0,
+            command_latency_ms: 0,
             passive_queue_model: false,
             allow_short: true,
             fee_tiers: Vec::new(),

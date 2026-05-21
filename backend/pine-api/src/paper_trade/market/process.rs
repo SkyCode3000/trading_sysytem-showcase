@@ -424,6 +424,44 @@ fn advance_passive_queue(
     Some(fillable_qty)
 }
 
+fn process_due_cancel_requests(
+    state: &mut PaperTradeState,
+    account_id_filter: Option<&str>,
+    symbol: &str,
+    now: i64,
+    timestamp: i64,
+    updated_orders: &mut HashMap<String, PaperOrder>,
+    events: &mut Vec<PaperOrderEvent>,
+) {
+    let order_ids: Vec<String> = state
+        .orders
+        .values()
+        .filter(|order| {
+            matches!(
+                order.status,
+                PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+            ) && order.symbol == symbol
+                && account_id_filter.map_or(true, |account_id| order.account_id == account_id)
+                && order
+                    .cancel_effective_at
+                    .map_or(false, |effective_at| effective_at <= timestamp)
+        })
+        .map(|order| order.id.clone())
+        .collect();
+
+    for order_id in order_ids {
+        set_order_canceled(
+            state,
+            &order_id,
+            now,
+            timestamp,
+            Some("cancel_ack".to_string()),
+            updated_orders,
+            events,
+        );
+    }
+}
+
 impl PaperTradeService {
     pub(super) async fn process_market(
         &self,
@@ -456,6 +494,16 @@ impl PaperTradeService {
         let mut updated_accounts: HashMap<String, PaperAccount> = HashMap::new();
         let mut fills: Vec<PaperFill> = Vec::new();
         let mut events: Vec<PaperOrderEvent> = Vec::new();
+
+        process_due_cancel_requests(
+            &mut state,
+            account_id_filter,
+            symbol,
+            now,
+            timestamp,
+            &mut updated_orders,
+            &mut events,
+        );
 
         let mut order_snapshots: Vec<PaperOrder> = state
             .orders
@@ -848,7 +896,9 @@ impl PaperTradeService {
                 let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
 
                 let mut fill_event = None;
+                let mut cancel_rejected_after_fill = None;
                 if let Some(order) = state.orders.get_mut(&order_id) {
+                    let had_pending_cancel = order.cancel_requested_at.is_some();
                     if triggered {
                         order.stop_triggered = true;
                     }
@@ -870,10 +920,14 @@ impl PaperTradeService {
                     let event_kind = if new_filled + 1e-12 >= order.qty {
                         order.status = PaperOrderStatus::Filled;
                         order.lifecycle = PaperOrderLifecycle::Filled;
+                        order.cancel_requested_at = None;
+                        order.cancel_effective_at = None;
                         PaperOrderEventKind::Filled
                     } else if order.time_in_force == PaperTimeInForce::Ioc {
                         order.status = PaperOrderStatus::Canceled;
                         order.lifecycle = PaperOrderLifecycle::Canceled;
+                        order.cancel_requested_at = None;
+                        order.cancel_effective_at = None;
                         PaperOrderEventKind::Canceled
                     } else {
                         order.status = PaperOrderStatus::PartiallyFilled;
@@ -895,15 +949,29 @@ impl PaperTradeService {
                     updated_orders.insert(updated_order.id.clone(), updated_order.clone());
                     fills.push(fill);
                     fill_event = Some((
-                        updated_order,
+                        updated_order.clone(),
                         event_kind,
                         (event_kind == PaperOrderEventKind::Canceled)
                             .then_some("ioc_remainder_canceled".to_string()),
                     ));
+                    if had_pending_cancel && event_kind == PaperOrderEventKind::Filled {
+                        cancel_rejected_after_fill = Some(updated_order.clone());
+                    }
                 }
                 if let Some((order, event_kind, reason)) = fill_event {
                     events.push(push_order_event(
                         &mut state, &order, event_kind, reason, None, None, timestamp,
+                    ));
+                }
+                if let Some(order) = cancel_rejected_after_fill {
+                    events.push(push_order_event(
+                        &mut state,
+                        &order,
+                        PaperOrderEventKind::CancelRejected,
+                        Some("already_filled".to_string()),
+                        None,
+                        None,
+                        timestamp,
                     ));
                 }
 

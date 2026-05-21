@@ -105,6 +105,11 @@ impl PaperTradeSettings {
                 settings.latency_ms = parsed.max(0);
             }
         }
+        if let Ok(value) = env::var("PAPER_TRADE_COMMAND_LATENCY_MS") {
+            if let Ok(parsed) = value.parse::<i64>() {
+                settings.command_latency_ms = parsed.max(0);
+            }
+        }
         if let Ok(value) = env::var("PAPER_TRADE_PASSIVE_QUEUE_MODEL") {
             let normalized = value.trim().to_ascii_lowercase();
             settings.passive_queue_model =

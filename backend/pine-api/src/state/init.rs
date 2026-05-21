@@ -54,6 +54,7 @@ impl AppState {
             market_impact_bps: config.paper_trade.market_impact_bps,
             volume_participation_rate: config.paper_trade.volume_participation_rate,
             latency_ms: config.paper_trade.latency_ms,
+            command_latency_ms: config.paper_trade.command_latency_ms,
             passive_queue_model: config.paper_trade.passive_queue_model,
             allow_short: config.paper_trade.allow_short,
             fee_tiers: config.paper_trade.fee_tiers.clone(),
