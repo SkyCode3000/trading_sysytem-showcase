@@ -253,7 +253,8 @@ export const objectLabelStyleFromCode = (style?: number | null): ObjectLabelStyl
 }
 
 export const clampShowLast = <T>(values: T[], showLast?: number | null) => {
-  if (!showLast || showLast <= 0) return { start: 0, end: values.length }
+  if (showLast === null || showLast === undefined) return { start: 0, end: values.length }
+  if (showLast <= 0) return { start: values.length, end: values.length }
   const start = Math.max(values.length - showLast, 0)
   return { start, end: values.length }
 }
