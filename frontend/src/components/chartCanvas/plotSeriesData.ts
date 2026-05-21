@@ -191,7 +191,7 @@ export const normalizePlotSeries = (
     plot,
     values,
     bars,
-    plot.offset,
+    0,
     barIndexOffset,
     plot.show_last ?? undefined,
     plotColors
@@ -210,7 +210,7 @@ export const alignPlotValues = (
   const { start, end } = clampShowLast(values, plot.show_last ?? undefined)
 
   for (let i = start; i < end; i += 1) {
-    const shiftedIndex = i + plot.offset + barIndexOffset
+    const shiftedIndex = i + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= barsLength) continue
     const value = values[i]
     if (value === null || value === undefined) continue
