@@ -110,6 +110,51 @@ class PlotMarkersRenderer implements IPrimitivePaneRenderer {
             ctx.closePath()
             ctx.fill()
             break
+          case 'arrowUp':
+            ctx.lineWidth = Math.max(1, Math.round(size / 5))
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.beginPath()
+            ctx.moveTo(marker.x, y + half)
+            ctx.lineTo(marker.x, y - half)
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x - half * 0.65, y - half * 0.25)
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x + half * 0.65, y - half * 0.25)
+            ctx.stroke()
+            ctx.lineCap = 'butt'
+            ctx.lineJoin = 'miter'
+            break
+          case 'arrowDown':
+            ctx.lineWidth = Math.max(1, Math.round(size / 5))
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.beginPath()
+            ctx.moveTo(marker.x, y - half)
+            ctx.lineTo(marker.x, y + half)
+            ctx.moveTo(marker.x, y + half)
+            ctx.lineTo(marker.x - half * 0.65, y + half * 0.25)
+            ctx.moveTo(marker.x, y + half)
+            ctx.lineTo(marker.x + half * 0.65, y + half * 0.25)
+            ctx.stroke()
+            ctx.lineCap = 'butt'
+            ctx.lineJoin = 'miter'
+            break
+          case 'flag': {
+            const poleX = marker.x - half * 0.45
+            ctx.lineWidth = Math.max(1, Math.round(size / 6))
+            ctx.beginPath()
+            ctx.moveTo(poleX, y + half)
+            ctx.lineTo(poleX, y - half)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(poleX, y - half)
+            ctx.lineTo(marker.x + half, y - half * 0.65)
+            ctx.lineTo(poleX, y - half * 0.1)
+            ctx.closePath()
+            ctx.fill()
+            break
+          }
           case 'cross':
             ctx.lineWidth = Math.max(1, Math.round(size / 3))
             ctx.beginPath()
