@@ -56,6 +56,7 @@ export type RenderCycleInput = {
   gridLineTimes?: number[]
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
+  normalizedPriceScaleMargins?: { top: number; bottom: number } | null
   normalizedIndicatorScaleMargins?: { top: number; bottom: number } | null
   useCustomVertGrid: boolean
   formatPrice: (value: number) => string

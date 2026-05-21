@@ -3,6 +3,8 @@ import type { ChartPriceRanges } from './types'
 import type { ChartStructure } from './structure'
 import type { ChartRenderRefs } from './renderCycleTypes'
 
+type ScaleMargins = { top: number; bottom: number }
+
 const isFinitePriceRange = (range?: { min: number; max: number } | null) =>
   Boolean(
     range &&
@@ -14,11 +16,13 @@ const isFinitePriceRange = (range?: { min: number; max: number } | null) =>
 export const applyExplicitOrPersistedPriceRanges = ({
   chart,
   priceRanges,
+  priceScaleMargins,
   refs,
   structure,
 }: {
   chart: IChartApi
   priceRanges?: ChartPriceRanges
+  priceScaleMargins?: ScaleMargins | null
   refs: ChartRenderRefs
   structure: ChartStructure
 }) => {
@@ -32,8 +36,11 @@ export const applyExplicitOrPersistedPriceRanges = ({
 
   let appliedExplicitRange = false
   if (hasMainRange) {
-    const mainScale = chart.priceScale('right', 0)
-    mainScale.applyOptions({ autoScale: false })
+    const mainScale = structure.candleSeries.priceScale()
+    mainScale.applyOptions({
+      autoScale: false,
+      ...(priceScaleMargins ? { scaleMargins: priceScaleMargins } : {}),
+    })
     mainScale.setVisibleRange({
       from: priceRanges!.main!.min,
       to: priceRanges!.main!.max,
@@ -41,8 +48,13 @@ export const applyExplicitOrPersistedPriceRanges = ({
     appliedExplicitRange = true
   }
   if (hasIndicatorRange && structure.indicatorPaneIndex !== 0) {
-    const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
-    indicatorScale.applyOptions({ autoScale: false })
+    const indicatorScale =
+      structure.indicatorSeries?.priceScale() ??
+      chart.priceScale('right', structure.indicatorPaneIndex)
+    indicatorScale.applyOptions({
+      autoScale: false,
+      ...(priceScaleMargins ? { scaleMargins: priceScaleMargins } : {}),
+    })
     indicatorScale.setVisibleRange({
       from: priceRanges!.indicator!.min,
       to: priceRanges!.indicator!.max,
@@ -55,8 +67,11 @@ export const applyExplicitOrPersistedPriceRanges = ({
   if (!appliedExplicitRange && needsPriceRangeRestoreRef.current && persistedPriceRangesRef.current) {
     const persistedRanges = persistedPriceRangesRef.current
     if (persistedRanges.main) {
-      const mainScale = chart.priceScale('right', 0)
-      mainScale.applyOptions({ autoScale: false })
+      const mainScale = structure.candleSeries.priceScale()
+      mainScale.applyOptions({
+        autoScale: false,
+        ...(priceScaleMargins ? { scaleMargins: priceScaleMargins } : {}),
+      })
       mainScale.setVisibleRange({
         from: persistedRanges.main.min,
         to: persistedRanges.main.max,
@@ -67,8 +82,13 @@ export const applyExplicitOrPersistedPriceRanges = ({
       structure.indicatorPaneIndex !== 0 &&
       persistedIndicatorPaneIndexRef.current === structure.indicatorPaneIndex
     ) {
-      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
-      indicatorScale.applyOptions({ autoScale: false })
+      const indicatorScale =
+        structure.indicatorSeries?.priceScale() ??
+        chart.priceScale('right', structure.indicatorPaneIndex)
+      indicatorScale.applyOptions({
+        autoScale: false,
+        ...(priceScaleMargins ? { scaleMargins: priceScaleMargins } : {}),
+      })
       indicatorScale.setVisibleRange({
         from: persistedRanges.indicator.min,
         to: persistedRanges.indicator.max,
@@ -91,7 +111,7 @@ export const applyViewRangePriceOptions = ({
 }) => {
   const { needsPriceRangeRestoreRef, persistedPriceRangesRef } = refs
   if (viewRange?.priceRange) {
-    const mainScale = chart.priceScale('right', 0)
+    const mainScale = structure.candleSeries.priceScale()
     const min = viewRange.priceRange.min
     const max = viewRange.priceRange.max
     if (Number.isFinite(min) && Number.isFinite(max) && min !== max) {
@@ -104,10 +124,12 @@ export const applyViewRangePriceOptions = ({
   }
 
   if (viewRange?.autoScale) {
-    const mainScale = chart.priceScale('right', 0)
+    const mainScale = structure.candleSeries.priceScale()
     mainScale.applyOptions({ autoScale: true })
     if (structure.indicatorPaneIndex !== 0) {
-      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
+      const indicatorScale =
+        structure.indicatorSeries?.priceScale() ??
+        chart.priceScale('right', structure.indicatorPaneIndex)
       indicatorScale.applyOptions({ autoScale: true })
     }
     persistedPriceRangesRef.current = null

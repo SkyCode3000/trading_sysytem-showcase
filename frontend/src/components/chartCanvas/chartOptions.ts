@@ -20,9 +20,11 @@ export type ChartOptionsInput = {
   rightOffset: number
   barSpacing: number
   minBarSpacing: number
+  backgroundColor?: string
 }
 
 export const buildChartOptions = ({
+  backgroundColor,
   hideLabels,
   hideGrid,
   showScales,
@@ -35,11 +37,16 @@ export const buildChartOptions = ({
   minBarSpacing,
 }: ChartOptionsInput): DeepPartial<ChartOptions> => ({
   layout: {
-    background: {
-      type: ColorType.VerticalGradient,
-      topColor: TV_THEME.backgroundTop,
-      bottomColor: TV_THEME.backgroundBottom,
-    },
+    background: backgroundColor
+      ? {
+          type: ColorType.Solid,
+          color: backgroundColor,
+        }
+      : {
+          type: ColorType.VerticalGradient,
+          topColor: TV_THEME.backgroundTop,
+          bottomColor: TV_THEME.backgroundBottom,
+        },
     textColor: TV_THEME.text,
     fontFamily: TV_THEME_FONT,
     panes: {

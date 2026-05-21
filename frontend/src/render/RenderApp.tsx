@@ -24,6 +24,7 @@ type RenderInputBar =
 
 export type ChartRenderPayload = {
   maskRects?: Array<{ x: number; y: number; width: number; height: number }> | null
+  backgroundColor?: string | null
   bars: RenderInputBar[]
   result: BacktestResult | BacktestResponse | null
   scriptMetadata: ScriptMetadata | null
@@ -117,8 +118,8 @@ export default function RenderApp() {
 
   useEffect(() => {
     document.body.style.margin = '0'
-    document.body.style.background = TV_THEME.background
-  }, [])
+    document.body.style.background = payload?.backgroundColor ?? TV_THEME.background
+  }, [payload?.backgroundColor])
 
   const contextKey = useMemo(() => {
     if (!payload) return 'render'
@@ -170,6 +171,7 @@ export default function RenderApp() {
             priceScaleWidth={payload.priceScaleWidth}
             priceTicks={payload.priceTicks}
             indicatorPriceTicks={payload.indicatorPriceTicks}
+            backgroundColor={payload.backgroundColor ?? undefined}
             onReady={() => {
               window.__PINE_RENDER_READY__ = true
             }}

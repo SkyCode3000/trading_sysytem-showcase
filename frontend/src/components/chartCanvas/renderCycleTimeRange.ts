@@ -88,10 +88,10 @@ export const applyCycleTimeRange = ({
     applyViewRangePriceOptions({ chart, refs, structure, viewRange })
     let appliedLogicalRange: LogicalRange | null = null
     if (hasLogicalRange) {
-      appliedLogicalRange = ensureMinRightLogicalRange({
+      appliedLogicalRange = {
         from: (viewRangeFromIndex ?? 0) - normalizedLeftOffset,
         to: (viewRangeToIndex ?? 0) + normalizedRightOffset,
-      }, minRightIndex)
+      }
       applyRangeUpdate(() => {
         chart.timeScale().setVisibleLogicalRange(appliedLogicalRange!)
       })
@@ -99,10 +99,10 @@ export const applyCycleTimeRange = ({
       const fromIndex = findBarIndexByTime(bars, viewRange?.from)
       const toIndex = findBarIndexByTime(bars, viewRange?.to)
       if (useLogicalRange && fromIndex !== null && toIndex !== null) {
-        appliedLogicalRange = ensureMinRightLogicalRange({
+        appliedLogicalRange = {
           from: fromIndex - normalizedLeftOffset,
           to: toIndex + normalizedRightOffset,
-        }, minRightIndex)
+        }
         applyRangeUpdate(() => {
           chart.timeScale().setVisibleLogicalRange(appliedLogicalRange!)
         })
@@ -114,10 +114,7 @@ export const applyCycleTimeRange = ({
           })
           const nextRange = chart.timeScale().getVisibleLogicalRange()
           if (isValidLogicalRange(nextRange)) {
-            appliedLogicalRange = ensureMinRightLogicalRange(
-              { from: nextRange.from, to: nextRange.to },
-              minRightIndex
-            )
+            appliedLogicalRange = { from: nextRange.from, to: nextRange.to }
             chart.timeScale().setVisibleLogicalRange(appliedLogicalRange)
           }
         })

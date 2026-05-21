@@ -31,6 +31,7 @@ export const renderChartCycle = ({
   gridLineTimes,
   priceTicks,
   indicatorPriceTicks,
+  normalizedPriceScaleMargins,
   normalizedIndicatorScaleMargins,
   useCustomVertGrid,
   formatPrice,
@@ -131,12 +132,6 @@ export const renderChartCycle = ({
     seriesRef.current.push(...renderResult.attachments.createdSeries)
   }
 
-  applyExplicitOrPersistedPriceRanges({
-    chart,
-    priceRanges,
-    refs,
-    structure,
-  })
   applyCycleTimeRange({
     applyRangeUpdate,
     bars,
@@ -153,6 +148,13 @@ export const renderChartCycle = ({
     viewRange,
     viewRangeFromIndex,
     viewRangeToIndex,
+  })
+  applyExplicitOrPersistedPriceRanges({
+    chart,
+    priceRanges,
+    priceScaleMargins: normalizedPriceScaleMargins ?? null,
+    refs,
+    structure,
   })
   if (renderStart > 0) {
     recordChartPerf('render_data_ms', performance.now() - renderStart)
