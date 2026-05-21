@@ -1,6 +1,9 @@
 import type { BacktestResult, OhlcvBar } from '../../store/appStore'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
-import { formatStrategyTradeQuantity } from '../../lib/strategyTradeFormat'
+import {
+  formatStrategyTradeQuantity,
+  normalizeStrategyTradeDirection,
+} from '../../lib/strategyTradeFormat'
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -129,7 +132,7 @@ const resolveTradeExcursions = (
       if (bar.high > maxHigh) maxHigh = bar.high
       if (bar.low < minLow) minLow = bar.low
     }
-    const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
+    const isLong = normalizeStrategyTradeDirection(trade.direction) === 'long'
     if (mfe === null) {
       const favorablePriceDelta = isLong
         ? Math.max(0, maxHigh - trade.entryPrice)
@@ -191,7 +194,7 @@ export const buildTradeRows = (
 export const buildTradeRowMetrics = (item: TradeTableRow, baseCapital: number) => {
   const trade = item.trade
   const closed = isClosedTrade(trade)
-  const isLong = (trade.direction || 'Long').toLowerCase() !== 'short'
+  const isLong = normalizeStrategyTradeDirection(trade.direction) === 'long'
   const positionValue =
     Number.isFinite(trade.qty) && Number.isFinite(trade.entryPrice)
       ? Math.abs(trade.qty * trade.entryPrice)

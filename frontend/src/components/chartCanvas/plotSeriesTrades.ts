@@ -1,6 +1,9 @@
 import { TV_THEME } from '../../chart/theme'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
-import { formatStrategyTradeQuantity } from '../../lib/strategyTradeFormat'
+import {
+  formatStrategyTradeQuantity,
+  normalizeStrategyTradeDirection,
+} from '../../lib/strategyTradeFormat'
 import { toTimestamp } from './helpers'
 import type { PlotMarkerInput } from './markers'
 
@@ -80,7 +83,7 @@ const resolveTradeIndex = (
 }
 
 const isShortTrade = (trade: TradeMarkerTrade): boolean =>
-  (trade.direction ?? '').toLowerCase().includes('short')
+  normalizeStrategyTradeDirection(trade.direction) === 'short'
 
 const firstNonEmpty = (...values: Array<string | null | undefined>): string | null => {
   for (const value of values) {

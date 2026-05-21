@@ -1,9 +1,10 @@
 import type { StrategyProperties } from '../../store/appStore'
+import { normalizeStrategyTradeDirection } from '../strategyTradeFormat'
 import { EPSILON, mean, safeRatio, sum } from './math'
 import type { Direction, Trade, TradeBreakdown } from './types'
 
 export const normalizeDirection = (value?: string | null): Direction =>
-  value?.toLowerCase() === 'short' ? 'short' : 'long'
+  normalizeStrategyTradeDirection(value)
 
 const tradeNotional = (trade: Trade) => {
   const value = trade.entryPrice * trade.qty

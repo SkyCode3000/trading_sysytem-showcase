@@ -1,3 +1,10 @@
+export type StrategyTradeDirection = 'long' | 'short'
+
+export const normalizeStrategyTradeDirection = (value?: string | null): StrategyTradeDirection => {
+  const normalized = value?.trim().toLowerCase() ?? ''
+  return normalized.includes('short') ? 'short' : 'long'
+}
+
 export const formatStrategyTradeQuantity = (quantity?: number | null): string | null => {
   if (!Number.isFinite(quantity)) return null
   const absoluteQuantity = Math.abs(quantity!)
