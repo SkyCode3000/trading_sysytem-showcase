@@ -52,6 +52,8 @@ export type ChartStructure = {
   indicatorPaneObjectsSeries: AnySeriesApi | null
   tradeMarkersPrimitive: PlotMarkersPrimitive | null
   tradeMarkersSource: SafeResult['trades'] | null
+  tradeMarkersBarsSource: readonly unknown[] | null
+  tradeMarkersBarIndexOffset: number
   tradeMarkersVisible: boolean
   tradeMarkersShowQuantity: boolean
   xRayMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null

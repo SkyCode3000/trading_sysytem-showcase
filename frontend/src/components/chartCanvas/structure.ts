@@ -99,6 +99,8 @@ export const buildChartStructure = ({
       indicatorPaneObjectsSeries: null,
       tradeMarkersPrimitive: null,
       tradeMarkersSource: null,
+      tradeMarkersBarsSource: null,
+      tradeMarkersBarIndexOffset: 0,
       tradeMarkersVisible: false,
       tradeMarkersShowQuantity: false,
       xRayMarkersPrimitive: null,

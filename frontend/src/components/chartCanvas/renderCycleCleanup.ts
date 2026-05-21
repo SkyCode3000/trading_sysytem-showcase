@@ -51,6 +51,8 @@ export const clearChartCycle = (
       currentStructure.tradeMarkersPrimitive = null
     }
     currentStructure.tradeMarkersSource = null
+    currentStructure.tradeMarkersBarsSource = null
+    currentStructure.tradeMarkersBarIndexOffset = 0
     currentStructure.tradeMarkersVisible = false
     currentStructure.tradeMarkersShowQuantity = false
     if (currentStructure.xRayMarkersPrimitive) {

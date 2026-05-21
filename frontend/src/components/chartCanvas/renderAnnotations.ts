@@ -72,6 +72,20 @@ type RenderTradeMarkersOptions = {
   structure: ChartStructure
 }
 
+export const canReuseTradeMarkers = (
+  structure: ChartStructure,
+  trades: ChartRenderContext['safeResult']['trades'],
+  bars: ChartRenderContext['bars'],
+  barIndexOffset: number,
+  showTrades: boolean,
+  showQuantity: boolean
+): boolean =>
+  structure.tradeMarkersSource === trades &&
+  structure.tradeMarkersBarsSource === bars &&
+  structure.tradeMarkersBarIndexOffset === barIndexOffset &&
+  structure.tradeMarkersVisible === showTrades &&
+  structure.tradeMarkersShowQuantity === showQuantity
+
 export const renderTradeMarkers = ({
   barIndexOffset,
   bars,
@@ -80,10 +94,16 @@ export const renderTradeMarkers = ({
   showTrades,
   structure,
 }: RenderTradeMarkersOptions) => {
+  const normalizedBarIndexOffset = barIndexOffset ?? 0
   if (
-    structure.tradeMarkersSource === safeResult.trades &&
-    structure.tradeMarkersVisible === showTrades &&
-    structure.tradeMarkersShowQuantity === showQuantity
+    canReuseTradeMarkers(
+      structure,
+      safeResult.trades,
+      bars,
+      normalizedBarIndexOffset,
+      showTrades,
+      showQuantity
+    )
   ) {
     return
   }
@@ -102,9 +122,14 @@ export const renderTradeMarkers = ({
   if (!showTrades) {
     detachTradeMarkers()
   } else {
-    const markers = buildTradeMarkers(bars, safeResult.trades, barIndexOffset, {
-      includeQuantity: showQuantity,
-    })
+    const markers = buildTradeMarkers(
+      bars,
+      safeResult.trades,
+      normalizedBarIndexOffset,
+      {
+        includeQuantity: showQuantity,
+      }
+    )
     if (markers.length > 0) {
       if (structure.tradeMarkersPrimitive) {
         structure.tradeMarkersPrimitive.setMarkers(markers)
@@ -119,6 +144,8 @@ export const renderTradeMarkers = ({
   }
 
   structure.tradeMarkersSource = safeResult.trades
+  structure.tradeMarkersBarsSource = bars
+  structure.tradeMarkersBarIndexOffset = normalizedBarIndexOffset
   structure.tradeMarkersVisible = showTrades
   structure.tradeMarkersShowQuantity = showQuantity
   if (t0 > 0) recordChartPerf('render_trade_markers_ms', performance.now() - t0)
