@@ -1,7 +1,6 @@
 import type {
   BacktestResponse,
   MetricsResponse,
-  TradeResponse,
 } from './api'
 import {
   normalizeArray,
@@ -13,6 +12,7 @@ import {
   sameSerializedArray,
 } from './backtestRunnerResult'
 import type { BacktestResult, Trade } from '../store/appStore.types'
+import { mapStrategyTrades } from '../store/strategyTradeMapper'
 
 interface BuildBacktestResultParams {
   response: BacktestResponse
@@ -39,28 +39,11 @@ const mapMetrics = (metrics: MetricsResponse | null): BacktestResult['metrics'] 
   }
 }
 
-const mapTrade = (trade: TradeResponse): Trade => ({
-  entryBar: trade.entry_bar || 0,
-  entryTime: trade.entry_time || 0,
-  entryPrice: trade.entry_price || 0,
-  entryEquity: trade.entry_equity || 0,
-  exitBar: trade.exit_bar || 0,
-  exitTime: trade.exit_time || 0,
-  exitPrice: trade.exit_price || 0,
-  qty: trade.qty || 0,
-  direction: trade.direction || 'Long',
-  pnl: trade.pnl || 0,
-  commission: trade.commission || 0,
-  entryId: trade.entry_id || trade.id || '',
-  exitId: trade.exit_id ?? null,
-  entryComment: trade.entry_comment ?? null,
-  exitComment: trade.exit_comment ?? null,
-  maxDrawdown: trade.max_drawdown || 0,
-  maxDrawdownPercent: trade.max_drawdown_percent || 0,
-  maxRunup: trade.max_runup || 0,
-  maxRunupPercent: trade.max_runup_percent || 0,
-  id: trade.id || '',
-})
+const mapBacktestTrades = (response: BacktestResponse): Trade[] =>
+  mapStrategyTrades({
+    trades: response.trades || [],
+    open_trades: response.open_trades || [],
+  }) ?? []
 
 export const buildBacktestResult = ({
   response,
@@ -99,7 +82,7 @@ export const buildBacktestResult = ({
     syminfo: response.syminfo ?? null,
     performance: response.performance,
     metrics: mapMetrics(response.metrics),
-    trades: (response.trades || []).map(mapTrade),
+    trades: mapBacktestTrades(response),
     equityCurve: normalizeArray(response.equity_curve, previousResult?.equityCurve),
     plots: normalizeRecord(response.plots, previousResult?.plots),
     plotColors: normalizeRecord(response.plot_colors, previousResult?.plotColors),

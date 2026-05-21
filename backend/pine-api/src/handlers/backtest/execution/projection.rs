@@ -1,4 +1,6 @@
-use pine_runtime::strategy::{StrategyMetrics, Trade};
+use pine_runtime::strategy::{OpenTrade, StrategyMetrics, Trade};
+
+use crate::handlers::backtest::types::OpenTradeResponse;
 
 use super::*;
 
@@ -27,6 +29,16 @@ pub(super) fn project_trades(trades: Vec<Trade>, mintick: Option<f64>) -> Vec<Tr
     trades
         .into_iter()
         .map(|trade| project_trade(trade, mintick))
+        .collect()
+}
+
+pub(super) fn project_open_trades(
+    trades: Vec<OpenTrade>,
+    mintick: Option<f64>,
+) -> Vec<OpenTradeResponse> {
+    trades
+        .into_iter()
+        .map(|trade| project_open_trade(trade, mintick))
         .collect()
 }
 
@@ -59,6 +71,26 @@ fn project_trade(trade: Trade, mintick: Option<f64>) -> TradeResponse {
             trade.entry_price,
             trade.qty,
         )),
+        id: trade.entry_id,
+    }
+}
+
+fn project_open_trade(trade: OpenTrade, mintick: Option<f64>) -> OpenTradeResponse {
+    OpenTradeResponse {
+        entry_bar: trade.entry_bar,
+        entry_time: trade.entry_time,
+        entry_price: finite_or_zero(round_to_mintick(trade.entry_price, mintick)),
+        entry_equity: finite_or_zero(trade.entry_equity),
+        qty: finite_or_zero(trade.qty),
+        direction: format!("{:?}", trade.direction),
+        pnl: finite_or_zero(trade.profit),
+        commission: finite_or_zero(trade.commission),
+        entry_id: trade.entry_id.clone(),
+        entry_comment: trade.entry_comment.clone(),
+        max_drawdown: finite_or_zero(trade.max_drawdown),
+        max_drawdown_percent: finite_or_zero(trade.max_drawdown_percent),
+        max_runup: finite_or_zero(trade.max_runup),
+        max_runup_percent: finite_or_zero(trade.max_runup_percent),
         id: trade.entry_id,
     }
 }

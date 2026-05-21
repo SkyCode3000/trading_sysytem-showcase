@@ -11,7 +11,7 @@ use std::{process::Stdio, time::Duration};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-use super::projection::{project_metrics, project_trades};
+use super::projection::{project_metrics, project_open_trades, project_trades};
 use super::*;
 
 const BACKTEST_WORKER_CHILD_ENV: &str = "PINE_BACKTEST_WORKER_CHILD";
@@ -420,6 +420,7 @@ async fn run_cpu_backtest_inline(
     api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
     let metrics = result.metrics.map(project_metrics);
     let trades = project_trades(result.trades, mintick);
+    let open_trades = project_open_trades(result.open_trades, mintick);
     let result_hash = None;
     api_stages.push(elapsed_stage("result_projection", stage_started));
 
@@ -459,6 +460,7 @@ async fn run_cpu_backtest_inline(
         engine_fallback_reason,
         metrics,
         trades,
+        open_trades,
         equity_curve: result.equity_curve,
         plots: if include_visuals {
             result.plots

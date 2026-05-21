@@ -284,6 +284,8 @@ pub struct BacktestResponse {
     pub engine_fallback_reason: Option<String>,
     pub metrics: Option<MetricsResponse>,
     pub trades: Vec<TradeResponse>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_trades: Vec<OpenTradeResponse>,
     pub equity_curve: Vec<f64>,
     pub plots: std::collections::HashMap<String, Vec<Option<f64>>>,
     #[serde(default, skip_serializing)]
@@ -365,6 +367,25 @@ pub struct TradeResponse {
     pub exit_id: Option<String>,
     pub entry_comment: Option<String>,
     pub exit_comment: Option<String>,
+    pub max_drawdown: f64,
+    pub max_drawdown_percent: f64,
+    pub max_runup: f64,
+    pub max_runup_percent: f64,
+    pub id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct OpenTradeResponse {
+    pub entry_bar: usize,
+    pub entry_time: i64,
+    pub entry_price: f64,
+    pub entry_equity: f64,
+    pub qty: f64,
+    pub direction: String,
+    pub pnl: f64,
+    pub commission: f64,
+    pub entry_id: String,
+    pub entry_comment: Option<String>,
     pub max_drawdown: f64,
     pub max_drawdown_percent: f64,
     pub max_runup: f64,

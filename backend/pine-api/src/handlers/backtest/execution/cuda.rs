@@ -186,6 +186,7 @@ async fn build_cuda_backtest_response(
         engine_fallback_reason: None,
         metrics,
         trades,
+        open_trades: Vec::new(),
         equity_curve: cuda_result.equity_curve,
         plots: if include_visuals {
             cuda_result.plots

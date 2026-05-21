@@ -14,6 +14,7 @@ export interface BacktestResponse {
   syminfo?: Syminfo
   metrics: MetricsResponse | null
   trades: TradeResponse[]
+  open_trades?: OpenTradeResponse[]
   equity_curve: number[]
   plots: Record<string, (number | null)[]>
   plot_colors?: Record<string, (number | null)[]>
@@ -65,6 +66,24 @@ export interface TradeResponse {
   exit_id?: string | null
   entry_comment?: string | null
   exit_comment?: string | null
+  max_drawdown: number
+  max_drawdown_percent: number
+  max_runup: number
+  max_runup_percent: number
+  id: string
+}
+
+export interface OpenTradeResponse {
+  entry_bar: number
+  entry_time: number
+  entry_price: number
+  entry_equity: number
+  qty: number
+  direction: string
+  pnl: number
+  commission: number
+  entry_id: string
+  entry_comment?: string | null
   max_drawdown: number
   max_drawdown_percent: number
   max_runup: number
