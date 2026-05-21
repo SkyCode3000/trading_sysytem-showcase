@@ -99,8 +99,9 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
     })
   })
 
-  const totalWidth = colWidths.reduce((sum, value) => sum + value, 0)
-  const totalHeight = rowHeights.reduce((sum, value) => sum + value, 0)
+  const hasCells = cells.length > 0
+  const totalWidth = hasCells ? colWidths.reduce((sum, value) => sum + value, 0) : 0
+  const totalHeight = hasCells ? rowHeights.reduce((sum, value) => sum + value, 0) : 0
 
   return {
     position: table.position,
@@ -116,15 +117,17 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
     totalWidth,
     totalHeight,
     cells,
-    bitmap: renderObjectTableBitmap({
-      cells,
-      colWidths,
-      columns,
-      height: Math.max(1, Math.ceil(totalHeight)),
-      rowHeights,
-      rows,
-      table,
-      width: Math.max(1, Math.ceil(totalWidth)),
-    }),
+    bitmap: hasCells
+      ? renderObjectTableBitmap({
+          cells,
+          colWidths,
+          columns,
+          height: Math.max(1, Math.ceil(totalHeight)),
+          rowHeights,
+          rows,
+          table,
+          width: Math.max(1, Math.ceil(totalWidth)),
+        })
+      : undefined,
   }
 }

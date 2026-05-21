@@ -48,6 +48,7 @@ export const drawObjectTables = (
   mediaSize: { width: number; height: number }
 ) => {
   for (const table of data.tables) {
+    if (table.totalWidth <= 0 || table.totalHeight <= 0) continue
     const { originX, originY } = resolveTableOrigin(table, mediaSize)
 
     if (table.bitmap) {
