@@ -1,8 +1,11 @@
 import { TV_THEME } from '../../chart/theme'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
 import {
+  formatStrategyEntrySignal,
+  formatStrategyExitSignal,
   formatStrategyTradeQuantity,
   normalizeStrategyTradeDirection,
+  STRATEGY_TRADE_DEFAULT_EXIT_MARKER_TEXT,
 } from '../../lib/strategyTradeFormat'
 import { toTimestamp } from './helpers'
 import type { PlotMarkerInput } from './markers'
@@ -15,7 +18,7 @@ export type TradeMarkerBarIndexContext = {
 export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
 export const STRATEGY_TRADE_MARKER_SIZE = 18
 export const STRATEGY_TRADE_MARKER_STACK_GAP = 6
-export const STRATEGY_TRADE_DEFAULT_EXIT_TEXT = 'Close entry(s)\norder'
+export const STRATEGY_TRADE_DEFAULT_EXIT_TEXT = STRATEGY_TRADE_DEFAULT_EXIT_MARKER_TEXT
 
 export type TradeMarkerTrade = {
   entryBar: number
@@ -85,22 +88,11 @@ const resolveTradeIndex = (
 const isShortTrade = (trade: TradeMarkerTrade): boolean =>
   normalizeStrategyTradeDirection(trade.direction) === 'short'
 
-const firstNonEmpty = (...values: Array<string | null | undefined>): string | null => {
-  for (const value of values) {
-    const trimmed = value?.trim()
-    if (trimmed) return trimmed
-  }
-  return null
-}
-
-const entryMarkerText = (trade: TradeMarkerTrade): string => {
-  const defaultText = isShortTrade(trade) ? 'Short' : 'Long'
-  return firstNonEmpty(trade.entryComment, trade.entryId, defaultText) ?? defaultText
-}
+const entryMarkerText = (trade: TradeMarkerTrade): string =>
+  formatStrategyEntrySignal(trade)
 
 const exitMarkerText = (trade: TradeMarkerTrade): string =>
-  firstNonEmpty(trade.exitComment, trade.exitId, STRATEGY_TRADE_DEFAULT_EXIT_TEXT) ??
-  STRATEGY_TRADE_DEFAULT_EXIT_TEXT
+  formatStrategyExitSignal({ ...trade, marker: true })
 
 const hasClosedTradeExit = (trade: TradeMarkerTrade): boolean =>
   Number.isFinite(trade.exitBar) && Number.isFinite(trade.exitPrice)

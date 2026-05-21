@@ -1,8 +1,11 @@
 import type { BacktestResult, OhlcvBar } from '../../store/appStore'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
 import {
+  formatStrategyEntrySignal,
+  formatStrategyExitSignal,
   formatStrategyTradeQuantity,
   normalizeStrategyTradeDirection,
+  STRATEGY_TRADE_OPEN_TEXT,
 } from '../../lib/strategyTradeFormat'
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -213,8 +216,8 @@ export const buildTradeRowMetrics = (item: TradeTableRow, baseCapital: number) =
       : item.mae !== null && positionValue > 0
         ? -((item.mae / positionValue) * 100)
         : NaN
-  const exitSignal = closed ? trade.exitComment || trade.exitId || 'Close entry(s) order' : 'Open trade'
-  const entrySignal = trade.entryComment || trade.entryId || trade.direction || 'Long'
+  const exitSignal = closed ? formatStrategyExitSignal(trade) : STRATEGY_TRADE_OPEN_TEXT
+  const entrySignal = formatStrategyEntrySignal(trade)
 
   return {
     closed,
