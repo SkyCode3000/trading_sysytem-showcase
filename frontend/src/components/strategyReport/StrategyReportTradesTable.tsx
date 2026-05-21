@@ -6,6 +6,7 @@ import {
   buildTradeRowMetrics,
   buildTradeRows,
   formatCompactNumber,
+  formatTradeQuantity,
   formatTradeDateTime,
   type Trade,
   type TradeRowsBarIndexContext,
@@ -198,7 +199,7 @@ export default function StrategyReportTradesTable({
                   <td rowSpan={2} className="py-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-foreground">
-                        {Number.isFinite(trade.qty) ? formatNumber(trade.qty, 0) : '--'}
+                        {formatTradeQuantity(trade.qty) ?? '--'}
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         {Number.isFinite(positionValue) ? formatCompactNumber(positionValue) : '--'} {currency}

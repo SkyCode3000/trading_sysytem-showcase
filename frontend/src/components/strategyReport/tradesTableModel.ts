@@ -1,5 +1,6 @@
 import type { BacktestResult, OhlcvBar } from '../../store/appStore'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
+import { formatStrategyTradeQuantity } from '../../lib/strategyTradeFormat'
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -45,6 +46,8 @@ export const formatTradeDateTime = (time?: number | null) => {
 }
 
 export const formatCompactNumber = (value: number) => COMPACT_NUMBER_FORMATTER.format(value)
+
+export const formatTradeQuantity = formatStrategyTradeQuantity
 
 const buildTradeRowKey = (trade: Trade, index: number) =>
   [

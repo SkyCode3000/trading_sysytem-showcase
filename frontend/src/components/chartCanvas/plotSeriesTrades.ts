@@ -1,4 +1,5 @@
 import { TV_THEME } from '../../chart/theme'
+import { formatStrategyTradeQuantity } from '../../lib/strategyTradeFormat'
 import { toTimestamp } from './helpers'
 import type { PlotMarkerInput } from './markers'
 
@@ -88,17 +89,7 @@ const exitMarkerText = (trade: TradeMarkerTrade): string =>
 const hasClosedTradeExit = (trade: TradeMarkerTrade): boolean =>
   Number.isFinite(trade.exitBar) && Number.isFinite(trade.exitPrice)
 
-export const formatTradeQuantity = (quantity?: number | null): string | null => {
-  if (!Number.isFinite(quantity)) return null
-  const absoluteQuantity = Math.abs(quantity!)
-  if (absoluteQuantity === 0) return '0'
-  if (absoluteQuantity >= 1_000_000) {
-    return absoluteQuantity.toPrecision(7).replace(/0+$/, '').replace(/\.$/, '')
-  }
-  const fixed = absoluteQuantity.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
-  if (fixed !== '0') return fixed
-  return absoluteQuantity.toExponential(2)
-}
+export const formatTradeQuantity = formatStrategyTradeQuantity
 
 const withQuantity = (
   text: string,
