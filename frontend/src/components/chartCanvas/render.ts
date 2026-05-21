@@ -154,31 +154,6 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure,
   })
 
-  renderTradeMarkers({
-    barIndexOffset,
-    bars,
-    safeResult,
-    showQuantity: settings.showQuantity,
-    showTrades: settings.showTrades,
-    structure,
-  })
-  renderStrategyXRayMarkers({
-    bars,
-    resultBarIndexContext,
-    strategyXRay,
-    structure,
-  })
-  renderBotTradeMarkers({
-    bars,
-    botTradeMarkers,
-    structure,
-  })
-  renderBotOrderLevels({
-    botOrderLevels,
-    formatPrice,
-    structure,
-  })
-
   if (structure.sessionDividerSource !== (botSessionDividerTime ?? null)) {
     if (!botSessionDividerTime) {
       if (structure.sessionDividerPrimitive) {
@@ -208,6 +183,31 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     safeResult,
     settings,
     showIndicator,
+    structure,
+  })
+
+  renderTradeMarkers({
+    barIndexOffset,
+    bars,
+    safeResult,
+    showQuantity: settings.showQuantity,
+    showTrades: settings.showTrades,
+    structure,
+  })
+  renderStrategyXRayMarkers({
+    bars,
+    resultBarIndexContext,
+    strategyXRay,
+    structure,
+  })
+  renderBotTradeMarkers({
+    bars,
+    botTradeMarkers,
+    structure,
+  })
+  renderBotOrderLevels({
+    botOrderLevels,
+    formatPrice,
     structure,
   })
 
