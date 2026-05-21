@@ -143,15 +143,26 @@ const nextStackOffset = (
   return stackedTradeMarkerOffsetPx(shape, stackIndex)
 }
 
+type TradeMarkerEvent = {
+  barIndex: number
+  order: number
+  time: PlotMarkerInput['time']
+  value: number
+  color: string
+  shape: 'labelUp' | 'labelDown'
+  text: string
+}
+
 export const buildTradeMarkers = (
   bars: Array<{ time: number; high?: number; low?: number; open?: number; close?: number }>,
   trades: TradeMarkerTrade[],
   barIndexOffset: number = 0,
   options?: { includeQuantity?: boolean }
 ): PlotMarkerInput[] => {
-  const markers: PlotMarkerInput[] = []
+  const markerEvents: TradeMarkerEvent[] = []
   const includeQuantity = Boolean(options?.includeQuantity)
   const stackCounts = new Map<string, number>()
+  let order = 0
 
   for (const trade of trades) {
     const shortTrade = isShortTrade(trade)
@@ -164,16 +175,14 @@ export const buildTradeMarkers = (
       if (value !== null) {
         const time = toTimestamp(bars[entryIndex].time)
         const shape = shortTrade ? 'labelDown' : 'labelUp'
-        markers.push({
+        markerEvents.push({
+          barIndex: entryIndex,
+          order: order++,
           time,
           value,
           color: shortTrade ? TV_THEME.down : TV_THEME.up,
           shape,
-          size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
-          textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
-          verticalAnchor: 'price',
-          verticalOffsetPx: nextStackOffset(stackCounts, Number(time), shape),
         })
       }
     }
@@ -186,20 +195,30 @@ export const buildTradeMarkers = (
       if (value !== null) {
         const time = toTimestamp(bars[exitIndex].time)
         const shape = shortTrade ? 'labelUp' : 'labelDown'
-        markers.push({
+        markerEvents.push({
+          barIndex: exitIndex,
+          order: order++,
           time,
           value,
           color: shortTrade ? TV_THEME.up : TV_THEME.down,
           shape,
-          size: STRATEGY_TRADE_MARKER_SIZE,
           text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
-          textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
-          verticalAnchor: 'price',
-          verticalOffsetPx: nextStackOffset(stackCounts, Number(time), shape),
         })
       }
     }
   }
 
-  return markers
+  return markerEvents
+    .sort((a, b) => a.barIndex - b.barIndex || a.order - b.order)
+    .map((event) => ({
+      time: event.time,
+      value: event.value,
+      color: event.color,
+      shape: event.shape,
+      size: STRATEGY_TRADE_MARKER_SIZE,
+      text: event.text,
+      textColor: STRATEGY_TRADE_MARKER_TEXT_COLOR,
+      verticalAnchor: 'price',
+      verticalOffsetPx: nextStackOffset(stackCounts, Number(event.time), event.shape),
+    }))
 }
