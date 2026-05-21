@@ -32,6 +32,46 @@ type RenderFillSeriesInput = {
   structure: ChartStructure
 }
 
+export function buildFillBandData({
+  aligned1,
+  aligned2,
+  bars,
+  fillGaps,
+  showLast,
+}: {
+  aligned1: Array<number | null | undefined>
+  aligned2: Array<number | null | undefined>
+  bars: OhlcvBar[]
+  fillGaps: boolean
+  showLast?: number | null
+}): FillBandData[] {
+  const visibleRange = clampShowLast(bars, showLast)
+  let last1: number | null = null
+  let last2: number | null = null
+
+  return bars.map((bar, idx) => {
+    if (idx < visibleRange.start || idx >= visibleRange.end) {
+      return { time: toTimestamp(bar.time) }
+    }
+
+    const raw1 = aligned1[idx]
+    const raw2 = aligned2[idx]
+    if (raw1 !== null && raw1 !== undefined) last1 = raw1
+    if (raw2 !== null && raw2 !== undefined) last2 = raw2
+
+    const v1 = raw1 ?? (fillGaps ? last1 : null)
+    const v2 = raw2 ?? (fillGaps ? last2 : null)
+    if (v1 === null || v2 === null) {
+      return { time: toTimestamp(bar.time) }
+    }
+    return {
+      time: toTimestamp(bar.time),
+      upper: Math.max(v1, v2),
+      lower: Math.min(v1, v2),
+    }
+  })
+}
+
 export function renderFillSeries({
   barIndexOffset,
   bars,
@@ -73,6 +113,7 @@ export function renderFillSeries({
 
     const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
     if (!fillSeries) return
+    const fillGaps = fill.fillgaps ?? true
     if (!isPlotPaneDisplayEnabled(fill.display)) {
       fillSeries.applyOptions({ visible: false })
       structure.fillSeriesDataRefs.set(`${fill.plot1_id}:${fill.plot2_id}`, {
@@ -83,6 +124,7 @@ export function renderFillSeries({
         values2: values2 ?? null,
         barIndexOffset: barIndexOffset ?? 0,
         showLast: fill.show_last ?? null,
+        fillGaps,
         visible: false,
       })
       return
@@ -109,6 +151,7 @@ export function renderFillSeries({
       fillCache.values2 !== (values2 ?? null) ||
       fillCache.barIndexOffset !== normalizedBarIndexOffset ||
       fillCache.showLast !== (fill.show_last ?? null) ||
+      fillCache.fillGaps !== fillGaps ||
       !fillCache.visible
 
     const fillOptions = {
@@ -134,21 +177,12 @@ export function renderFillSeries({
       const aligned2 = plot2
         ? alignPlotValues(plot2, values2 ?? [], bars.length, normalizedBarIndexOffset)
         : new Array<number | null>(bars.length).fill(hline2?.price ?? null)
-      const visibleRange = clampShowLast(bars, fill.show_last)
-      const fillData: FillBandData[] = bars.map((bar, idx) => {
-        if (idx < visibleRange.start || idx >= visibleRange.end) {
-          return { time: toTimestamp(bar.time) }
-        }
-        const v1 = aligned1[idx]
-        const v2 = aligned2[idx]
-        if (v1 === null || v1 === undefined || v2 === null || v2 === undefined) {
-          return { time: toTimestamp(bar.time) }
-        }
-        return {
-          time: toTimestamp(bar.time),
-          upper: Math.max(v1, v2),
-          lower: Math.min(v1, v2),
-        }
+      const fillData = buildFillBandData({
+        aligned1,
+        aligned2,
+        bars,
+        fillGaps,
+        showLast: fill.show_last,
       })
       fillSeries.setData(fillData)
       structure.fillSeriesDataRefs.set(fillKey, {
@@ -159,6 +193,7 @@ export function renderFillSeries({
         values2: values2 ?? null,
         barIndexOffset: normalizedBarIndexOffset,
         showLast: fill.show_last ?? null,
+        fillGaps,
         visible: true,
       })
     }

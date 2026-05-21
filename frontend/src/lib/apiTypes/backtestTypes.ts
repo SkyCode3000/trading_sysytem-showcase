@@ -154,6 +154,7 @@ export interface FillDef {
   color: number
   title?: string | null
   show_last?: number | null
+  fillgaps?: boolean | null
   display?: number | null
 }
 

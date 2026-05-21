@@ -92,7 +92,14 @@ export const samePlotDefinitions = (
   })
 
 export const sameFills = (
-  prev: Array<{ plot1_id: string; plot2_id: string; color: number }>,
+  prev: Array<{
+    plot1_id: string
+    plot2_id: string
+    color: number
+    show_last?: number | null
+    fillgaps?: boolean | null
+    display?: number | null
+  }>,
   next: typeof prev,
 ) =>
   prev.length === next.length &&
@@ -101,7 +108,10 @@ export const sameFills = (
     return (
       item.plot1_id === other.plot1_id &&
       item.plot2_id === other.plot2_id &&
-      item.color === other.color
+      item.color === other.color &&
+      (item.show_last ?? null) === (other.show_last ?? null) &&
+      (item.fillgaps ?? null) === (other.fillgaps ?? null) &&
+      (item.display ?? null) === (other.display ?? null)
     )
   })
 

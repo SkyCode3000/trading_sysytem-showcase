@@ -31,6 +31,7 @@ export type SafeResult = {
     plot2_id: string
     color: number
     show_last?: number | null
+    fillgaps?: boolean | null
     display?: number | null
   }[]
   bgcolors: (number | null)[]
