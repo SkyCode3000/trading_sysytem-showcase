@@ -38,6 +38,7 @@ fn taker_adverse_bps(
     liquidity_role: PaperLiquidityRole,
     fill_qty: f64,
     remaining_liquidity: f64,
+    include_synthetic_spread: bool,
 ) -> f64 {
     if liquidity_role != PaperLiquidityRole::Taker {
         return 0.0;
@@ -47,7 +48,245 @@ fn taker_adverse_bps(
     } else {
         0.0
     };
-    order_slippage_bps + config.spread_bps * 0.5 + config.market_impact_bps * participation
+    order_slippage_bps
+        + if include_synthetic_spread {
+            config.spread_bps * 0.5
+        } else {
+            0.0
+        }
+        + config.market_impact_bps * participation
+}
+
+#[derive(Debug, Clone, Copy)]
+struct FillPlan {
+    price: f64,
+    book_limit: Option<f64>,
+    uses_book: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BookQuote {
+    qty: f64,
+    price: f64,
+    available_before: f64,
+}
+
+#[derive(Debug, Clone)]
+struct BookLiquidity {
+    bids: Vec<PaperMarketDepthLevel>,
+    asks: Vec<PaperMarketDepthLevel>,
+}
+
+impl BookLiquidity {
+    fn new(book: &PaperMarketBook, participation_rate: f64) -> Option<Self> {
+        let mut bids = sanitize_levels(&book.bids, participation_rate);
+        let mut asks = sanitize_levels(&book.asks, participation_rate);
+        bids.sort_by(|left, right| {
+            right
+                .price
+                .partial_cmp(&left.price)
+                .unwrap_or(Ordering::Equal)
+        });
+        asks.sort_by(|left, right| {
+            left.price
+                .partial_cmp(&right.price)
+                .unwrap_or(Ordering::Equal)
+        });
+        if bids.is_empty() && asks.is_empty() {
+            None
+        } else {
+            Some(Self { bids, asks })
+        }
+    }
+
+    fn snapshot(&self) -> PaperMarketBook {
+        PaperMarketBook {
+            bids: self.bids.clone(),
+            asks: self.asks.clone(),
+        }
+    }
+
+    fn best_price(&self, side: PaperSide) -> Option<f64> {
+        match side {
+            PaperSide::Buy => self.asks.first().map(|level| level.price),
+            PaperSide::Sell => self.bids.first().map(|level| level.price),
+        }
+    }
+
+    fn available_qty(&self, side: PaperSide, limit: Option<f64>) -> f64 {
+        self.levels(side)
+            .iter()
+            .filter(|level| level_executable(side, level.price, limit))
+            .map(|level| level.qty)
+            .sum()
+    }
+
+    fn quote(&self, side: PaperSide, qty: f64, limit: Option<f64>) -> Option<BookQuote> {
+        quote_levels(self.levels(side), side, qty, limit)
+    }
+
+    fn consume(&mut self, side: PaperSide, qty: f64, limit: Option<f64>) -> Option<BookQuote> {
+        let levels = self.levels_mut(side);
+        let quote = quote_levels(levels, side, qty, limit)?;
+        let mut remaining = quote.qty;
+        for level in levels {
+            if remaining <= 1e-12 || !level_executable(side, level.price, limit) {
+                continue;
+            }
+            let take = remaining.min(level.qty);
+            level.qty -= take;
+            remaining -= take;
+        }
+        Some(quote)
+    }
+
+    fn levels(&self, side: PaperSide) -> &[PaperMarketDepthLevel] {
+        match side {
+            PaperSide::Buy => &self.asks,
+            PaperSide::Sell => &self.bids,
+        }
+    }
+
+    fn levels_mut(&mut self, side: PaperSide) -> &mut [PaperMarketDepthLevel] {
+        match side {
+            PaperSide::Buy => &mut self.asks,
+            PaperSide::Sell => &mut self.bids,
+        }
+    }
+}
+
+fn sanitize_levels(
+    levels: &[PaperMarketDepthLevel],
+    participation_rate: f64,
+) -> Vec<PaperMarketDepthLevel> {
+    levels
+        .iter()
+        .filter(|level| {
+            level.price.is_finite() && level.price > 0.0 && level.qty.is_finite() && level.qty > 0.0
+        })
+        .map(|level| PaperMarketDepthLevel {
+            price: level.price,
+            qty: level.qty * participation_rate,
+        })
+        .filter(|level| level.qty > 0.0)
+        .collect()
+}
+
+fn level_executable(side: PaperSide, price: f64, limit: Option<f64>) -> bool {
+    limit.map_or(true, |limit| match side {
+        PaperSide::Buy => price <= limit + 1e-12,
+        PaperSide::Sell => price + 1e-12 >= limit,
+    })
+}
+
+fn quote_levels(
+    levels: &[PaperMarketDepthLevel],
+    side: PaperSide,
+    qty: f64,
+    limit: Option<f64>,
+) -> Option<BookQuote> {
+    if !qty.is_finite() || qty <= 0.0 {
+        return None;
+    }
+    let available_before: f64 = levels
+        .iter()
+        .filter(|level| level_executable(side, level.price, limit))
+        .map(|level| level.qty)
+        .sum();
+    if available_before + 1e-12 < qty {
+        return None;
+    }
+
+    let mut remaining = qty;
+    let mut filled = 0.0;
+    let mut notional = 0.0;
+    for level in levels {
+        if remaining <= 1e-12 || !level_executable(side, level.price, limit) {
+            continue;
+        }
+        let take = remaining.min(level.qty);
+        filled += take;
+        notional += take * level.price;
+        remaining -= take;
+    }
+    if filled <= 0.0 {
+        return None;
+    }
+    Some(BookQuote {
+        qty: filled,
+        price: notional / filled,
+        available_before,
+    })
+}
+
+fn book_triggered(order: &PaperOrder, book: &BookLiquidity, high: f64, low: f64) -> bool {
+    let Some(stop) = order.stop_price else {
+        return false;
+    };
+    match order.side {
+        PaperSide::Buy => book
+            .best_price(PaperSide::Buy)
+            .map_or(high >= stop, |ask| ask >= stop),
+        PaperSide::Sell => book
+            .best_price(PaperSide::Sell)
+            .map_or(low <= stop, |bid| bid <= stop),
+    }
+}
+
+fn book_fill_plan(
+    order: &PaperOrder,
+    book: &BookLiquidity,
+    high: f64,
+    low: f64,
+) -> (Option<FillPlan>, bool) {
+    match order.order_type {
+        PaperOrderType::Market => (
+            book.best_price(order.side).map(|price| FillPlan {
+                price,
+                book_limit: None,
+                uses_book: true,
+            }),
+            false,
+        ),
+        PaperOrderType::Limit => {
+            let Some(limit) = order.price else {
+                return (None, false);
+            };
+            let plan = (book.available_qty(order.side, Some(limit)) > 0.0).then(|| FillPlan {
+                price: book.best_price(order.side).unwrap_or(limit),
+                book_limit: Some(limit),
+                uses_book: true,
+            });
+            (plan, false)
+        }
+        PaperOrderType::Stop => {
+            let triggered = book_triggered(order, book, high, low);
+            let plan = triggered.then(|| {
+                book.best_price(order.side).map(|price| FillPlan {
+                    price,
+                    book_limit: None,
+                    uses_book: true,
+                })
+            });
+            (plan.flatten(), triggered)
+        }
+        PaperOrderType::StopLimit => {
+            let triggered = order.stop_triggered || book_triggered(order, book, high, low);
+            let newly_triggered = triggered && !order.stop_triggered;
+            let Some(limit) = order.price else {
+                return (None, newly_triggered);
+            };
+            let plan =
+                (triggered && book.available_qty(order.side, Some(limit)) > 0.0).then(|| {
+                    FillPlan {
+                        price: book.best_price(order.side).unwrap_or(limit),
+                        book_limit: Some(limit),
+                        uses_book: true,
+                    }
+                });
+            (plan, newly_triggered)
+        }
+    }
 }
 
 impl PaperTradeService {
@@ -60,6 +299,7 @@ impl PaperTradeService {
         last_price: f64,
         timestamp: i64,
         volume: Option<f64>,
+        book: Option<PaperMarketBook>,
     ) -> PaperMarketUpdate {
         let mut state = self.inner.write().await;
         let now = unix_now_ms();
@@ -70,6 +310,14 @@ impl PaperTradeService {
         let rules = state.symbol_rules.get(symbol).cloned();
         let mut remaining_liquidity =
             available_liquidity(volume, self.config.volume_participation_rate);
+        let mut book_liquidity = book
+            .as_ref()
+            .and_then(|book| BookLiquidity::new(book, self.config.volume_participation_rate));
+        if let Some(book) = &book_liquidity {
+            state.last_books.insert(symbol.to_string(), book.snapshot());
+        } else {
+            state.last_books.remove(symbol);
+        }
 
         let mut updated_orders: HashMap<String, PaperOrder> = HashMap::new();
         let mut updated_positions: HashMap<String, PaperPosition> = HashMap::new();
@@ -107,8 +355,19 @@ impl PaperTradeService {
                 continue;
             }
 
-            let (fill_price, should_trigger_stop) =
-                check_fill_price(&order_snapshot, high, low, last_price);
+            let (fill_plan, should_trigger_stop) = if let Some(book) = book_liquidity.as_ref() {
+                book_fill_plan(&order_snapshot, book, high, low)
+            } else {
+                let (price, triggered) = check_fill_price(&order_snapshot, high, low, last_price);
+                (
+                    price.map(|price| FillPlan {
+                        price,
+                        book_limit: None,
+                        uses_book: false,
+                    }),
+                    triggered,
+                )
+            };
             let triggered = order_snapshot.stop_triggered || should_trigger_stop;
 
             if should_trigger_stop {
@@ -129,7 +388,7 @@ impl PaperTradeService {
                 }
             }
 
-            if fill_price.is_none()
+            if fill_plan.is_none()
                 && matches!(
                     order_snapshot.time_in_force,
                     PaperTimeInForce::Ioc | PaperTimeInForce::Fok
@@ -148,8 +407,16 @@ impl PaperTradeService {
                 }
             }
 
-            if let Some(price) = fill_price {
-                if remaining_liquidity <= 0.0 {
+            if let Some(plan) = fill_plan {
+                let available_qty = if plan.uses_book {
+                    book_liquidity
+                        .as_ref()
+                        .map(|book| book.available_qty(order_snapshot.side, plan.book_limit))
+                        .unwrap_or(0.0)
+                } else {
+                    remaining_liquidity
+                };
+                if available_qty <= 0.0 {
                     if matches!(
                         order_snapshot.time_in_force,
                         PaperTimeInForce::Ioc | PaperTimeInForce::Fok
@@ -159,7 +426,7 @@ impl PaperTradeService {
                     }
                     continue;
                 }
-                let mut fill_qty = remaining_qty.min(remaining_liquidity);
+                let mut fill_qty = remaining_qty.min(available_qty);
                 if let Some(rules) = &rules {
                     fill_qty = rules.quantize_fill_qty(fill_qty);
                 }
@@ -211,15 +478,25 @@ impl PaperTradeService {
                 let account_id = order_snapshot.account_id.clone();
                 let order_symbol = order_snapshot.symbol.clone();
                 let side = order_snapshot.side;
+                let base_price = if plan.uses_book {
+                    book_liquidity
+                        .as_ref()
+                        .and_then(|book| book.quote(side, fill_qty, plan.book_limit))
+                        .map(|quote| quote.price)
+                        .unwrap_or(plan.price)
+                } else {
+                    plan.price
+                };
                 let mut adjusted_price = apply_execution_costs_with_tick(
-                    price,
+                    base_price,
                     side,
                     taker_adverse_bps(
                         &self.config,
                         order_snapshot.slippage_bps,
                         liquidity_role,
                         fill_qty,
-                        remaining_liquidity,
+                        available_qty,
+                        !plan.uses_book,
                     ),
                     rules.as_ref().and_then(|rule| rule.mintick),
                 );
@@ -284,26 +561,46 @@ impl PaperTradeService {
                     continue;
                 }
 
-                adjusted_price = apply_execution_costs_with_tick(
-                    price,
-                    side,
-                    taker_adverse_bps(
-                        &self.config,
-                        order_snapshot.slippage_bps,
-                        liquidity_role,
-                        fill_qty,
-                        remaining_liquidity,
-                    ),
-                    rules.as_ref().and_then(|rule| rule.mintick),
-                );
-                let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
-
                 if order_snapshot.time_in_force == PaperTimeInForce::Fok
                     && fill_qty + 1e-12 < remaining_qty
                 {
                     cancel_order(&mut state, &order_id, now, &mut updated_orders);
                     continue;
                 }
+
+                let consumed = if plan.uses_book {
+                    let Some(book) = book_liquidity.as_mut() else {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
+                        continue;
+                    };
+                    let Some(quote) = book.consume(side, fill_qty, plan.book_limit) else {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
+                        continue;
+                    };
+                    quote
+                } else {
+                    BookQuote {
+                        qty: fill_qty,
+                        price: plan.price,
+                        available_before: remaining_liquidity,
+                    }
+                };
+                fill_qty = consumed.qty;
+
+                adjusted_price = apply_execution_costs_with_tick(
+                    consumed.price,
+                    side,
+                    taker_adverse_bps(
+                        &self.config,
+                        order_snapshot.slippage_bps,
+                        liquidity_role,
+                        fill_qty,
+                        consumed.available_before,
+                        !plan.uses_book,
+                    ),
+                    rules.as_ref().and_then(|rule| rule.mintick),
+                );
+                let commission = compute_commission(adjusted_price, fill_qty, fee_rate);
 
                 if let Some(order) = state.orders.get_mut(&order_id) {
                     if triggered {
@@ -388,7 +685,9 @@ impl PaperTradeService {
                 position.updated_at = now;
                 updated_positions.insert(pos_key, position.clone());
 
-                remaining_liquidity -= fill_qty;
+                if !plan.uses_book {
+                    remaining_liquidity -= fill_qty;
+                }
             }
         }
 

@@ -152,6 +152,7 @@ impl PaperTradeService {
     pub async fn set_last_price(&self, symbol: &str, price: f64) {
         let mut state = self.inner.write().await;
         state.last_prices.insert(symbol.to_string(), price);
+        state.last_books.remove(symbol);
     }
 
     pub async fn set_last_price_at(&self, symbol: &str, price: f64, market_time: i64) {
@@ -160,6 +161,7 @@ impl PaperTradeService {
         state
             .last_market_times
             .insert(symbol.to_string(), market_time);
+        state.last_books.remove(symbol);
     }
 
     pub async fn clamp_market_order_qty(

@@ -156,7 +156,11 @@ impl PaperTradeService {
             request.side,
             price,
             stop_price,
-            state.last_prices.get(&request.symbol).copied(),
+            state
+                .last_books
+                .get(&request.symbol)
+                .and_then(|book| book.execution_reference_price(request.side))
+                .or_else(|| state.last_prices.get(&request.symbol).copied()),
             false,
         );
         if status == PaperOrderStatus::New {
@@ -178,7 +182,11 @@ impl PaperTradeService {
                     }
                 }
                 let price_check = match request.order_type {
-                    PaperOrderType::Market => state.last_prices.get(&request.symbol).copied(),
+                    PaperOrderType::Market => state
+                        .last_books
+                        .get(&request.symbol)
+                        .and_then(|book| book.execution_reference_price(request.side))
+                        .or_else(|| state.last_prices.get(&request.symbol).copied()),
                     PaperOrderType::Limit => price,
                     PaperOrderType::Stop => {
                         stop_price.or_else(|| state.last_prices.get(&request.symbol).copied())

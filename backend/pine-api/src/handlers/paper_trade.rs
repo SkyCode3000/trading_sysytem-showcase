@@ -10,8 +10,8 @@ use serde::Deserialize;
 use super::common::{error_response_with_code, ErrorResponse};
 use crate::auth::AuthUser;
 use crate::paper_trade::{
-    PaperAccount, PaperAccountMetrics, PaperMarketBar, PaperMarketTick, PaperMarketUpdate,
-    PaperOrder, PaperOrderRequest, PaperTradeSnapshot, SymbolRules,
+    PaperAccount, PaperAccountMetrics, PaperMarketBar, PaperMarketBook, PaperMarketTick,
+    PaperMarketUpdate, PaperOrder, PaperOrderRequest, PaperTradeSnapshot, SymbolRules,
 };
 use crate::repositories::paper_repo::PaperRepository;
 use crate::state::AppState;

@@ -12,6 +12,26 @@ impl PaperTradeService {
             bar.close,
             bar.time,
             Some(bar.volume),
+            None,
+        )
+        .await
+    }
+
+    pub async fn process_bar_with_book(
+        &self,
+        symbol: &str,
+        bar: PaperMarketBar,
+        book: Option<PaperMarketBook>,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            None,
+            symbol,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.time,
+            Some(bar.volume),
+            book,
         )
         .await
     }
@@ -30,6 +50,27 @@ impl PaperTradeService {
             bar.close,
             bar.time,
             Some(bar.volume),
+            None,
+        )
+        .await
+    }
+
+    pub async fn process_bar_for_account_with_book(
+        &self,
+        account_id: &str,
+        symbol: &str,
+        bar: PaperMarketBar,
+        book: Option<PaperMarketBook>,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            Some(account_id),
+            symbol,
+            bar.high,
+            bar.low,
+            bar.close,
+            bar.time,
+            Some(bar.volume),
+            book,
         )
         .await
     }
@@ -43,6 +84,26 @@ impl PaperTradeService {
             tick.price,
             tick.time,
             Some(tick.volume),
+            None,
+        )
+        .await
+    }
+
+    pub async fn process_tick_with_book(
+        &self,
+        symbol: &str,
+        tick: PaperMarketTick,
+        book: Option<PaperMarketBook>,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            None,
+            symbol,
+            tick.price,
+            tick.price,
+            tick.price,
+            tick.time,
+            Some(tick.volume),
+            book,
         )
         .await
     }
@@ -61,6 +122,27 @@ impl PaperTradeService {
             tick.price,
             tick.time,
             Some(tick.volume),
+            None,
+        )
+        .await
+    }
+
+    pub async fn process_tick_for_account_with_book(
+        &self,
+        account_id: &str,
+        symbol: &str,
+        tick: PaperMarketTick,
+        book: Option<PaperMarketBook>,
+    ) -> PaperMarketUpdate {
+        self.process_market(
+            Some(account_id),
+            symbol,
+            tick.price,
+            tick.price,
+            tick.price,
+            tick.time,
+            Some(tick.volume),
+            book,
         )
         .await
     }

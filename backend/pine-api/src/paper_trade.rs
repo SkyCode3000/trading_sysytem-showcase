@@ -17,9 +17,9 @@ mod types;
 use execution::*;
 pub use types::{
     PaperAccount, PaperAccountMetrics, PaperFeeTierSnapshot, PaperFill, PaperLiquidityRole,
-    PaperMarketBar, PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderRequest,
-    PaperOrderStatus, PaperOrderType, PaperPosition, PaperSide, PaperTimeInForce, PaperTradeConfig,
-    PaperTradeSnapshot, SymbolRules,
+    PaperMarketBar, PaperMarketBook, PaperMarketDepthLevel, PaperMarketTick, PaperMarketUpdate,
+    PaperOrder, PaperOrderRequest, PaperOrderStatus, PaperOrderType, PaperPosition, PaperSide,
+    PaperTimeInForce, PaperTradeConfig, PaperTradeSnapshot, SymbolRules,
 };
 use types::{PaperTradeState, RollingMetricEntry};
 

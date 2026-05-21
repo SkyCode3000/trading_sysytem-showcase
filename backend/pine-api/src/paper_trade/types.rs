@@ -126,6 +126,45 @@ pub struct PaperAccountMetrics {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketDepthLevel {
+    pub price: f64,
+    pub qty: f64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PaperMarketBook {
+    #[serde(default)]
+    pub bids: Vec<PaperMarketDepthLevel>,
+    #[serde(default)]
+    pub asks: Vec<PaperMarketDepthLevel>,
+}
+
+impl PaperMarketBook {
+    pub fn best_bid_price(&self) -> Option<f64> {
+        self.bids
+            .iter()
+            .filter(|level| level.price.is_finite() && level.price > 0.0 && level.qty > 0.0)
+            .map(|level| level.price)
+            .max_by(|left, right| left.partial_cmp(right).unwrap_or(Ordering::Equal))
+    }
+
+    pub fn best_ask_price(&self) -> Option<f64> {
+        self.asks
+            .iter()
+            .filter(|level| level.price.is_finite() && level.price > 0.0 && level.qty > 0.0)
+            .map(|level| level.price)
+            .min_by(|left, right| left.partial_cmp(right).unwrap_or(Ordering::Equal))
+    }
+
+    pub(super) fn execution_reference_price(&self, side: PaperSide) -> Option<f64> {
+        match side {
+            PaperSide::Buy => self.best_ask_price(),
+            PaperSide::Sell => self.best_bid_price(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PaperOrderRequest {
     #[serde(default)]
     pub account_id: String,
@@ -267,6 +306,7 @@ pub(super) struct PaperTradeState {
     pub(super) fills: Vec<PaperFill>,
     pub(super) last_prices: HashMap<String, f64>,
     pub(super) last_market_times: HashMap<String, i64>,
+    pub(super) last_books: HashMap<String, PaperMarketBook>,
     pub(super) symbol_rules: HashMap<String, SymbolRules>,
     pub(super) account_metrics: HashMap<String, RollingMetrics>,
     pub(super) next_order_id: u64,

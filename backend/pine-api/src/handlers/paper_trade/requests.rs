@@ -11,12 +11,16 @@ pub struct PaperAccountRequest {
 pub struct PaperMarketBarRequest {
     pub symbol: String,
     pub bar: PaperMarketBar,
+    #[serde(default)]
+    pub book: Option<PaperMarketBook>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct PaperMarketTickRequest {
     pub symbol: String,
     pub tick: PaperMarketTick,
+    #[serde(default)]
+    pub book: Option<PaperMarketBook>,
 }
 
 #[derive(Debug, Deserialize)]

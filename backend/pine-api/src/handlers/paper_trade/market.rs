@@ -10,7 +10,7 @@ pub async fn paper_process_bar(
     let account_id = auth.id.to_string();
     let update = state
         .paper_trade()
-        .process_bar_for_account(&account_id, &req.symbol, req.bar)
+        .process_bar_for_account_with_book(&account_id, &req.symbol, req.bar, req.book)
         .await;
     persist_paper_update(&state, auth.id, &update).await?;
     Ok(Json(update))
@@ -25,7 +25,7 @@ pub async fn paper_process_tick(
     let account_id = auth.id.to_string();
     let update = state
         .paper_trade()
-        .process_tick_for_account(&account_id, &req.symbol, req.tick)
+        .process_tick_for_account_with_book(&account_id, &req.symbol, req.tick, req.book)
         .await;
     persist_paper_update(&state, auth.id, &update).await?;
     Ok(Json(update))

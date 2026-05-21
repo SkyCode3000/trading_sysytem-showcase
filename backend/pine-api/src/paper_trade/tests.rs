@@ -1322,3 +1322,234 @@ async fn order_latency_delays_execution_until_market_time_reaches_activation() {
         .expect("order should fill after latency");
     assert_eq!(updated_order.status, PaperOrderStatus::Filled);
 }
+
+#[tokio::test]
+async fn market_buy_uses_ask_depth_vwap_without_double_counting_synthetic_spread() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        spread_bps: 20.0,
+        market_impact_bps: 0.0,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 2.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let update = service
+        .process_tick_with_book(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 100.0,
+                volume: 100.0,
+            },
+            Some(PaperMarketBook {
+                bids: vec![PaperMarketDepthLevel {
+                    price: 99.9,
+                    qty: 10.0,
+                }],
+                asks: vec![
+                    PaperMarketDepthLevel {
+                        price: 100.1,
+                        qty: 1.0,
+                    },
+                    PaperMarketDepthLevel {
+                        price: 100.2,
+                        qty: 1.0,
+                    },
+                ],
+            }),
+        )
+        .await;
+
+    assert_eq!(update.fills.len(), 1);
+    assert_eq!(update.fills[0].order_id, order.id);
+    assert_eq!(update.fills[0].qty, 2.0);
+    assert!((update.fills[0].price - 100.15).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn market_sell_uses_bid_depth_vwap() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        spread_bps: 20.0,
+        market_impact_bps: 0.0,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Sell,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 3.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let update = service
+        .process_tick_with_book(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 100.0,
+                volume: 100.0,
+            },
+            Some(PaperMarketBook {
+                bids: vec![
+                    PaperMarketDepthLevel {
+                        price: 99.9,
+                        qty: 1.0,
+                    },
+                    PaperMarketDepthLevel {
+                        price: 99.8,
+                        qty: 2.0,
+                    },
+                ],
+                asks: vec![PaperMarketDepthLevel {
+                    price: 100.1,
+                    qty: 10.0,
+                }],
+            }),
+        )
+        .await;
+
+    assert_eq!(update.fills.len(), 1);
+    assert_eq!(update.fills[0].order_id, order.id);
+    assert_eq!(update.fills[0].qty, 3.0);
+    assert!((update.fills[0].price - 99.83333333333333).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn book_aware_limit_buy_waits_when_best_ask_is_above_limit() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(100.0),
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let update = service
+        .process_tick_with_book(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 99.0,
+                volume: 100.0,
+            },
+            Some(PaperMarketBook {
+                bids: vec![PaperMarketDepthLevel {
+                    price: 99.0,
+                    qty: 10.0,
+                }],
+                asks: vec![PaperMarketDepthLevel {
+                    price: 101.0,
+                    qty: 10.0,
+                }],
+            }),
+        )
+        .await;
+
+    assert!(update.fills.is_empty());
+    assert!(update.orders.is_empty());
+    let stored = service
+        .list_orders(Some("acct"))
+        .await
+        .into_iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("order should remain open");
+    assert_eq!(stored.status, PaperOrderStatus::New);
+    assert_eq!(stored.filled_qty, 0.0);
+}
+
+#[tokio::test]
+async fn book_depth_participation_caps_displayed_liquidity() {
+    let service = PaperTradeService::with_config(PaperTradeConfig {
+        volume_participation_rate: 0.5,
+        ..PaperTradeConfig::default()
+    });
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 4.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    let update = service
+        .process_tick_with_book(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 100.0,
+                volume: 100.0,
+            },
+            Some(PaperMarketBook {
+                bids: Vec::new(),
+                asks: vec![PaperMarketDepthLevel {
+                    price: 100.1,
+                    qty: 4.0,
+                }],
+            }),
+        )
+        .await;
+
+    assert_eq!(update.fills.len(), 1);
+    assert_eq!(update.fills[0].order_id, order.id);
+    assert_eq!(update.fills[0].qty, 2.0);
+    let updated_order = update
+        .orders
+        .iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("order should be updated");
+    assert_eq!(updated_order.status, PaperOrderStatus::PartiallyFilled);
+}
