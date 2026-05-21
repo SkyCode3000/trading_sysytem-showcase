@@ -65,7 +65,6 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private visibleRange: IRange<number> | null = null
   private color = withAlpha(TV_THEME.textStrong, 0.2)
   private fillMode: 'solid' | 'gradient' = 'solid'
-  private transparentColor = withAlpha(TV_THEME.textStrong, 0)
 
   update(
     bars: readonly CustomBarItemData<Time, FillBandData>[],
@@ -77,7 +76,6 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
     this.visibleRange = visibleRange
     this.color = color
     this.fillMode = fillMode
-    this.transparentColor = fillMode === 'gradient' ? withAlpha(color, 0) : color
   }
 
   draw(target: CanvasRenderingTarget2D, priceConverter: PriceToCoordinateConverter): void {
@@ -116,7 +114,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
         if (this.fillMode === 'gradient' && Number.isFinite(minY) && Number.isFinite(maxY)) {
           const gradient = ctx.createLinearGradient(0, minY, 0, maxY)
           gradient.addColorStop(0, segmentColor)
-          gradient.addColorStop(1, this.transparentColor)
+          gradient.addColorStop(1, withAlpha(segmentColor, 0))
           ctx.fillStyle = gradient
         } else {
           ctx.fillStyle = segmentColor

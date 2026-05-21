@@ -13,8 +13,27 @@ import {
   updateIndicatorSeries,
   type RenderBranchInput,
 } from './renderPlotBranchShared'
+import type { PlotPoint } from './plotSeriesData'
 
 type AreaSeriesState = Extract<PlotSeriesState, { kind: 'area' }>
+
+export const buildAreaFillData = (
+  data: PlotPoint[],
+  baseValue: number,
+  visible: boolean
+): FillBandData[] =>
+  visible
+    ? data.map((point) =>
+        point.value === undefined
+          ? { time: point.time }
+          : {
+              time: point.time,
+              upper: point.value,
+              lower: baseValue,
+              color: point.color,
+            }
+      )
+    : []
 
 export const renderAreaPlot = ({
   attachGridLines,
@@ -79,17 +98,7 @@ export const renderAreaPlot = ({
         ? performance.now()
         : 0
     const data = normalizeVisiblePlotSeries(plot, bars, context)
-    const fillData: FillBandData[] = context.plotVisible
-      ? data.map((point) =>
-          point.value === undefined
-            ? { time: point.time }
-            : {
-                time: point.time,
-                upper: point.value,
-                lower: baseValue,
-              }
-        )
-      : []
+    const fillData = buildAreaFillData(data, baseValue, context.plotVisible)
     seriesState.fillSeries.setData(fillData)
     seriesState.lineSeries.setData(
       context.plotVisible
