@@ -41,12 +41,8 @@ export const clearChartCycle = (
     })
     currentStructure.hlinePriceLines = []
     currentStructure.hlineSource = null
-    currentStructure.plotMarkerPrimitives.forEach((primitive, plotId) => {
-      const state = currentStructure.plotSeries.get(plotId)
-      if (!state) return
-      if (state.kind === 'line') {
-        state.series.detachPrimitive(primitive)
-      }
+    currentStructure.plotMarkerPrimitives.forEach(({ series, primitive }) => {
+      series.detachPrimitive(primitive)
     })
     currentStructure.plotMarkerPrimitives.clear()
     currentStructure.plotSeriesDataRefs.clear()

@@ -23,6 +23,11 @@ import type { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './gridLine
 import type { PlotMarkersPrimitive } from './markers'
 import type { SessionDividerPrimitive } from './sessionDivider'
 
+export type PlotMarkerAttachment = {
+  series: AnySeriesApi
+  primitive: PlotMarkersPrimitive
+}
+
 export type PlotSeriesState =
   | { kind: 'histogram'; series: AnySeriesApi }
   | {
@@ -79,7 +84,7 @@ export type ChartStructure = {
       markerSize: number
     }
   >
-  plotMarkerPrimitives: Map<string, PlotMarkersPrimitive>
+  plotMarkerPrimitives: Map<string, PlotMarkerAttachment>
   fillSeriesDataRefs: Map<
     string,
     {

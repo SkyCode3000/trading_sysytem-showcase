@@ -16,7 +16,7 @@ import {
 } from './plotSeries'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { AnySeriesApi } from './seriesTypes'
-import type { PlotSeriesState } from './structureTypes'
+import type { PlotMarkerAttachment, PlotSeriesState } from './structureTypes'
 import type { RenderPlotContext } from './renderPlotContext'
 import {
   attachIndicatorGrid,
@@ -29,6 +29,17 @@ import {
 import type { OhlcvBar } from '../../store/appStore'
 
 type LineSeriesState = Extract<PlotSeriesState, { kind: 'line' }>
+
+const markerHostSeriesForPlot = (
+  hideCarrierData: boolean,
+  seriesState: LineSeriesState,
+  structure: { candleSeries: AnySeriesApi }
+): AnySeriesApi => {
+  if (hideCarrierData) {
+    return structure.candleSeries
+  }
+  return seriesState.series
+}
 
 const markerShapeForPoint = (
   plot: PlotDef,
@@ -50,19 +61,21 @@ const syncPlotMarkers = ({
   bars,
   context,
   plot,
-  seriesState,
+  markerSeries,
   structure,
 }: {
   bars: OhlcvBar[]
   context: RenderPlotContext
   plot: PlotDef
-  seriesState: LineSeriesState
-  structure: { plotMarkerPrimitives: Map<string, PlotMarkersPrimitive> }
+  markerSeries: AnySeriesApi
+  structure: {
+    plotMarkerPrimitives: Map<string, PlotMarkerAttachment>
+  }
 }) => {
   if (!context.markerShape || !context.plotVisible) {
-    const existingPrimitive = structure.plotMarkerPrimitives.get(plot.id)
-    if (existingPrimitive) {
-      seriesState.series.detachPrimitive(existingPrimitive)
+    const existing = structure.plotMarkerPrimitives.get(plot.id)
+    if (existing) {
+      existing.series.detachPrimitive(existing.primitive)
       structure.plotMarkerPrimitives.delete(plot.id)
     }
     return
@@ -93,17 +106,20 @@ const syncPlotMarkers = ({
       verticalAnchor: markerVerticalPlacement.anchor,
       verticalOffsetPx: markerVerticalPlacement.offsetPx,
     }))
-  const existingPrimitive = structure.plotMarkerPrimitives.get(plot.id)
+  const existing = structure.plotMarkerPrimitives.get(plot.id)
   if (markers.length > 0) {
-    if (existingPrimitive) {
-      existingPrimitive.setMarkers(markers)
+    if (existing && existing.series === markerSeries) {
+      existing.primitive.setMarkers(markers)
     } else {
+      if (existing) {
+        existing.series.detachPrimitive(existing.primitive)
+      }
       const primitive = new PlotMarkersPrimitive(markers)
-      seriesState.series.attachPrimitive(primitive)
-      structure.plotMarkerPrimitives.set(plot.id, primitive)
+      markerSeries.attachPrimitive(primitive)
+      structure.plotMarkerPrimitives.set(plot.id, { series: markerSeries, primitive })
     }
-  } else if (existingPrimitive) {
-    seriesState.series.detachPrimitive(existingPrimitive)
+  } else if (existing) {
+    existing.series.detachPrimitive(existing.primitive)
     structure.plotMarkerPrimitives.delete(plot.id)
   }
 }
@@ -133,6 +149,13 @@ export const renderLinePlot = ({
     visible: context.plotVisible,
     ...context.plotPriceFormatOptions,
   }
+  // Textual plotshape markers on the main pane can use candles for coordinates,
+  // which avoids a hidden marker-only series stretching the visible price scale.
+  const hideMarkerCarrierData =
+    !lineOptions.lineVisible &&
+    context.targetPaneIndex === 0 &&
+    Boolean(markerTextForPlot(plot))
+  const markerSeries = markerHostSeriesForPlot(hideMarkerCarrierData, seriesState, structure)
   const lineOptionsKey = optionKey(
     context.color,
     lineOptions.lineWidth,
@@ -156,11 +179,11 @@ export const renderLinePlot = ({
         : 0
     const data = normalizeVisiblePlotSeries(plot, bars, context)
     seriesState.series.setData(
-      context.plotVisible && lineOptions.lineVisible
+      context.plotVisible && !hideMarkerCarrierData
         ? (data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
         : []
     )
-    syncPlotMarkers({ bars, context, plot, seriesState, structure })
+    syncPlotMarkers({ bars, context, markerSeries, plot, structure })
     if (t0 > 0) recordChartPerf('render_line_plot_ms', performance.now() - t0)
   }
 
