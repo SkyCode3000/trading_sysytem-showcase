@@ -11,6 +11,7 @@ import {
   buildBotOrderLevels,
   buildBotTradeMarkers,
 } from './botChart/botChartOverlayModel'
+import { snapOrderLevelPrice } from './botChart/orderLevelPrice'
 import { cn } from '../lib/cn'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
@@ -89,6 +90,10 @@ export default function BotChartPanel() {
     () => buildBotOrderLevels(botOrders, selectedBot?.stats?.position_qty, pendingLevelId),
     [botOrders, pendingLevelId, selectedBot?.stats?.position_qty],
   )
+  const normalizeOrderLevelPrice = useCallback(
+    (price: number) => snapOrderLevelPrice(price, marketSyminfo?.mintick ?? null),
+    [marketSyminfo?.mintick],
+  )
 
   const refreshExecutionData = useCallback(async () => {
     if (!selectedBotId) return
@@ -104,10 +109,11 @@ export default function BotChartPanel() {
     (levelId: string, price: number) => {
       const level = botOrderLevels.find((item) => item.id === levelId)
       if (!level) return
+      const snappedPrice = normalizeOrderLevelPrice(price)
       setPendingLevelId(levelId)
-      updateBotOrderLevel(level.orderId, level.valueKind, price)
+      updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
     },
-    [botOrderLevels, updateBotOrderLevel],
+    [botOrderLevels, normalizeOrderLevelPrice, updateBotOrderLevel],
   )
 
   const handleLevelCommit = useCallback(
@@ -117,11 +123,12 @@ export default function BotChartPanel() {
         setPendingLevelId(null)
         return
       }
+      const snappedPrice = normalizeOrderLevelPrice(price)
       setPendingLevelId(levelId)
       setLevelError(null)
       try {
         await api.modifyBotOrder(selectedBotId, level.orderId, {
-          [level.valueKind]: price,
+          [level.valueKind]: snappedPrice,
         })
         await refreshExecutionData()
       } catch (err) {
@@ -131,7 +138,7 @@ export default function BotChartPanel() {
         setPendingLevelId(null)
       }
     },
-    [botOrderLevels, refreshExecutionData, selectedBotId],
+    [botOrderLevels, normalizeOrderLevelPrice, refreshExecutionData, selectedBotId],
   )
 
   const handleRequestMoreHistory = useCallback(
