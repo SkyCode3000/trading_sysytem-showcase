@@ -236,12 +236,12 @@ export default function StrategyReportPanel() {
 
   const handleFocusTrade = useCallback(
     (entryIndex: number | null, exitIndex: number | null) => {
-      const focusRange = buildFocusedTradeChartRange(bars, entryIndex, exitIndex)
+      const focusRange = buildFocusedTradeChartRange(effectiveReportBars, entryIndex, exitIndex)
       if (!focusRange) return
       setChartViewRange(focusRange)
       setRangeKey('chart')
     },
-    [bars, setChartViewRange]
+    [effectiveReportBars, setChartViewRange]
   )
 
   const performanceRows = useMemo(() => buildPerformanceRows(report), [report])
@@ -331,12 +331,12 @@ export default function StrategyReportPanel() {
       ) : (
         <div className="flex-1 min-h-0 overflow-hidden p-3.5">
           <StrategyReportTradesTable
-            bars={bars}
+            bars={effectiveReportBars}
             baseCapital={report.baseCapital}
             currency={report.currency}
             onFocusTrade={handleFocusTrade}
             rangeLabel={rangeLabel}
-            resultBarIndexContext={result}
+            resultBarIndexContext={effectiveReportResult}
             trades={report.filteredTrades}
           />
         </div>
