@@ -243,6 +243,16 @@ impl PaperTradeService {
                 }
             }
         }
+        let (queue_price, queue_ahead_qty) = initial_passive_queue(
+            &state,
+            &self.config,
+            &request.symbol,
+            request.order_type,
+            request.side,
+            price,
+            liquidity_role,
+            status,
+        );
         let activate_at = if status == PaperOrderStatus::New && self.config.latency_ms > 0 {
             state
                 .last_market_times
@@ -279,6 +289,8 @@ impl PaperTradeService {
             slippage_bps,
             fee_locked,
             stop_triggered: false,
+            queue_price,
+            queue_ahead_qty,
             filled_qty: 0.0,
             avg_fill_price: None,
             created_at: now,
@@ -486,4 +498,33 @@ fn resolve_replacement_levels(
             request.stop_price.or(order.stop_price),
         )),
     }
+}
+
+fn initial_passive_queue(
+    state: &PaperTradeState,
+    config: &PaperTradeConfig,
+    symbol: &str,
+    order_type: PaperOrderType,
+    side: PaperSide,
+    price: Option<f64>,
+    liquidity_role: PaperLiquidityRole,
+    status: PaperOrderStatus,
+) -> (Option<f64>, Option<f64>) {
+    if !config.passive_queue_model
+        || status != PaperOrderStatus::New
+        || liquidity_role != PaperLiquidityRole::Maker
+        || order_type != PaperOrderType::Limit
+    {
+        return (None, None);
+    }
+    let Some(price) = price else {
+        return (None, None);
+    };
+    let ahead = state
+        .last_books
+        .get(symbol)
+        .map(|book| book.resting_qty_at_price(side, price))
+        .unwrap_or(0.0)
+        .max(0.0);
+    (Some(price), Some(ahead))
 }

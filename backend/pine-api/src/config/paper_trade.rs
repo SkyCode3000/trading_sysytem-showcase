@@ -16,6 +16,8 @@ pub struct PaperTradeSettings {
     pub volume_participation_rate: f64,
     /// Market-time delay before newly submitted orders can execute
     pub latency_ms: i64,
+    /// Enable conservative queue-position tracking for passive maker limits
+    pub passive_queue_model: bool,
     /// Allow short selling (spot should be false)
     pub allow_short: bool,
     /// Optional fee tiers based on rolling volume
@@ -34,6 +36,7 @@ impl Default for PaperTradeSettings {
             market_impact_bps: 0.0,
             volume_participation_rate: 1.0,
             latency_ms: 0,
+            passive_queue_model: false,
             allow_short: true,
             fee_tiers: Vec::new(),
             fee_tier_window_days: 30,

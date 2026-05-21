@@ -68,6 +68,7 @@ struct FillPlan {
     price: f64,
     book_limit: Option<f64>,
     uses_book: bool,
+    available_qty: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -251,6 +252,7 @@ fn book_fill_plan(
                 price,
                 book_limit: None,
                 uses_book: true,
+                available_qty: None,
             }),
             false,
         ),
@@ -262,6 +264,7 @@ fn book_fill_plan(
                 price: book.best_price(order.side).unwrap_or(limit),
                 book_limit: Some(limit),
                 uses_book: true,
+                available_qty: None,
             });
             (plan, false)
         }
@@ -272,6 +275,7 @@ fn book_fill_plan(
                     price,
                     book_limit: None,
                     uses_book: true,
+                    available_qty: None,
                 })
             });
             (plan.flatten(), triggered)
@@ -288,11 +292,136 @@ fn book_fill_plan(
                         price: book.best_price(order.side).unwrap_or(limit),
                         book_limit: Some(limit),
                         uses_book: true,
+                        available_qty: None,
                     }
                 });
             (plan, newly_triggered)
         }
     }
+}
+
+fn passive_queue_candidate(
+    config: &PaperTradeConfig,
+    order: &PaperOrder,
+    liquidity_role: PaperLiquidityRole,
+    triggered: bool,
+) -> bool {
+    if !config.passive_queue_model || liquidity_role != PaperLiquidityRole::Maker {
+        return false;
+    }
+    match order.order_type {
+        PaperOrderType::Limit => true,
+        PaperOrderType::StopLimit => triggered,
+        PaperOrderType::Market | PaperOrderType::Stop => false,
+    }
+}
+
+fn trade_reaches_passive_price(
+    side: PaperSide,
+    price: f64,
+    high: f64,
+    low: f64,
+    last_price: f64,
+) -> bool {
+    match side {
+        PaperSide::Buy => low <= price + 1e-12 || last_price <= price + 1e-12,
+        PaperSide::Sell => high + 1e-12 >= price || last_price + 1e-12 >= price,
+    }
+}
+
+fn passive_queue_advance_qty(
+    order: &PaperOrder,
+    queue_price: f64,
+    high: f64,
+    low: f64,
+    last_price: f64,
+    available_volume: f64,
+    previous_book: Option<&PaperMarketBook>,
+    current_book: Option<&PaperMarketBook>,
+) -> f64 {
+    let trade_qty = if trade_reaches_passive_price(order.side, queue_price, high, low, last_price) {
+        available_volume.max(0.0)
+    } else {
+        0.0
+    };
+    let book_delta_qty = match (previous_book, current_book) {
+        (Some(previous), Some(current)) => {
+            let previous_qty = previous.resting_qty_at_price(order.side, queue_price);
+            let current_qty = current.resting_qty_at_price(order.side, queue_price);
+            (previous_qty - current_qty).max(0.0)
+        }
+        _ => 0.0,
+    };
+    trade_qty.max(book_delta_qty)
+}
+
+fn advance_passive_queue(
+    state: &mut PaperTradeState,
+    order_snapshot: &PaperOrder,
+    queue_price: f64,
+    high: f64,
+    low: f64,
+    last_price: f64,
+    available_volume: f64,
+    previous_book: Option<&PaperMarketBook>,
+    current_book: Option<&PaperMarketBook>,
+    now: i64,
+    updated_orders: &mut HashMap<String, PaperOrder>,
+) -> Option<f64> {
+    if !queue_price.is_finite() || queue_price <= 0.0 {
+        return None;
+    }
+    let current_level_qty = current_book
+        .map(|book| book.resting_qty_at_price(order_snapshot.side, queue_price))
+        .or_else(|| {
+            previous_book.map(|book| book.resting_qty_at_price(order_snapshot.side, queue_price))
+        })
+        .unwrap_or(0.0)
+        .max(0.0);
+    let has_existing_queue =
+        order_snapshot.queue_price == Some(queue_price) && order_snapshot.queue_ahead_qty.is_some();
+    let queue_ahead = if has_existing_queue {
+        order_snapshot.queue_ahead_qty.unwrap_or(current_level_qty)
+    } else {
+        current_level_qty
+    }
+    .max(0.0);
+    let advance_qty = if has_existing_queue {
+        passive_queue_advance_qty(
+            order_snapshot,
+            queue_price,
+            high,
+            low,
+            last_price,
+            available_volume,
+            previous_book,
+            current_book,
+        )
+    } else {
+        0.0
+    };
+    let remaining_qty = (order_snapshot.qty - order_snapshot.filled_qty).max(0.0);
+    let fillable_qty = (advance_qty - queue_ahead).max(0.0).min(remaining_qty);
+    let next_queue_ahead = if fillable_qty > 0.0 {
+        0.0
+    } else {
+        (queue_ahead - advance_qty).max(0.0)
+    };
+
+    if let Some(order) = state.orders.get_mut(&order_snapshot.id) {
+        let changed = order.queue_price != Some(queue_price)
+            || order
+                .queue_ahead_qty
+                .map_or(true, |qty| (qty - next_queue_ahead).abs() > 1e-12);
+        order.queue_price = Some(queue_price);
+        order.queue_ahead_qty = Some(next_queue_ahead);
+        if changed {
+            order.updated_at = now;
+            updated_orders.insert(order.id.clone(), order.clone());
+        }
+    }
+
+    Some(fillable_qty)
 }
 
 impl PaperTradeService {
@@ -316,14 +445,11 @@ impl PaperTradeService {
         let rules = state.symbol_rules.get(symbol).cloned();
         let mut remaining_liquidity =
             available_liquidity(volume, self.config.volume_participation_rate);
+        let previous_book = state.last_books.get(symbol).cloned();
         let mut book_liquidity = book
             .as_ref()
             .and_then(|book| BookLiquidity::new(book, self.config.volume_participation_rate));
-        if let Some(book) = &book_liquidity {
-            state.last_books.insert(symbol.to_string(), book.snapshot());
-        } else {
-            state.last_books.remove(symbol);
-        }
+        let current_book = book_liquidity.as_ref().map(BookLiquidity::snapshot);
 
         let mut updated_orders: HashMap<String, PaperOrder> = HashMap::new();
         let mut updated_positions: HashMap<String, PaperPosition> = HashMap::new();
@@ -373,7 +499,7 @@ impl PaperTradeService {
                 continue;
             }
 
-            let (fill_plan, should_trigger_stop) = if let Some(book) = book_liquidity.as_ref() {
+            let (mut fill_plan, should_trigger_stop) = if let Some(book) = book_liquidity.as_ref() {
                 book_fill_plan(&order_snapshot, book, high, low)
             } else {
                 let (price, triggered) = check_fill_price(&order_snapshot, high, low, last_price);
@@ -382,6 +508,7 @@ impl PaperTradeService {
                         price,
                         book_limit: None,
                         uses_book: false,
+                        available_qty: None,
                     }),
                     triggered,
                 )
@@ -403,6 +530,41 @@ impl PaperTradeService {
                     }
                     order.updated_at = now;
                     updated_orders.insert(order.id.clone(), order.clone());
+                }
+            }
+            let mut liquidity_role = order_snapshot.liquidity_role;
+            if should_trigger_stop && order_snapshot.order_type == PaperOrderType::StopLimit {
+                liquidity_role = resolve_liquidity_role(
+                    order_snapshot.order_type,
+                    order_snapshot.side,
+                    order_snapshot.price,
+                    order_snapshot.stop_price,
+                    Some(last_price),
+                    true,
+                );
+            }
+            if passive_queue_candidate(&self.config, &order_snapshot, liquidity_role, triggered) {
+                if let Some(queue_price) = order_snapshot.price {
+                    let fillable_qty = advance_passive_queue(
+                        &mut state,
+                        &order_snapshot,
+                        queue_price,
+                        high,
+                        low,
+                        last_price,
+                        remaining_liquidity,
+                        previous_book.as_ref(),
+                        current_book.as_ref(),
+                        now,
+                        &mut updated_orders,
+                    )
+                    .unwrap_or(0.0);
+                    fill_plan = (fillable_qty > 0.0).then_some(FillPlan {
+                        price: queue_price,
+                        book_limit: None,
+                        uses_book: false,
+                        available_qty: Some(fillable_qty),
+                    });
                 }
             }
 
@@ -430,7 +592,9 @@ impl PaperTradeService {
             }
 
             if let Some(plan) = fill_plan {
-                let available_qty = if plan.uses_book {
+                let available_qty = if let Some(available_qty) = plan.available_qty {
+                    available_qty
+                } else if plan.uses_book {
                     book_liquidity
                         .as_ref()
                         .map(|book| book.available_qty(order_snapshot.side, plan.book_limit))
@@ -491,17 +655,6 @@ impl PaperTradeService {
                     continue;
                 }
 
-                let mut liquidity_role = order_snapshot.liquidity_role;
-                if should_trigger_stop && order_snapshot.order_type == PaperOrderType::StopLimit {
-                    liquidity_role = resolve_liquidity_role(
-                        order_snapshot.order_type,
-                        order_snapshot.side,
-                        order_snapshot.price,
-                        order_snapshot.stop_price,
-                        Some(last_price),
-                        true,
-                    );
-                }
                 let (maker_fee_bps, taker_fee_bps) = if order_snapshot.fee_locked {
                     (order_snapshot.maker_fee_bps, order_snapshot.taker_fee_bps)
                 } else {
@@ -818,6 +971,12 @@ impl PaperTradeService {
 
         if !fills.is_empty() {
             state.fills.extend(fills.iter().cloned());
+        }
+
+        if let Some(book) = current_book {
+            state.last_books.insert(symbol.to_string(), book);
+        } else {
+            state.last_books.remove(symbol);
         }
 
         recompute_equity(&mut state, account_id_filter, now, &mut updated_accounts);

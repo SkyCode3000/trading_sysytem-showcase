@@ -105,6 +105,11 @@ impl PaperTradeSettings {
                 settings.latency_ms = parsed.max(0);
             }
         }
+        if let Ok(value) = env::var("PAPER_TRADE_PASSIVE_QUEUE_MODEL") {
+            let normalized = value.trim().to_ascii_lowercase();
+            settings.passive_queue_model =
+                matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
+        }
         if let Ok(value) = env::var("PAPER_TRADE_ALLOW_SHORT") {
             let normalized = value.trim().to_ascii_lowercase();
             settings.allow_short = matches!(normalized.as_str(), "1" | "true" | "yes" | "on");

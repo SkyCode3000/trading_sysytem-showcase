@@ -109,6 +109,10 @@ pub struct PaperOrder {
     #[serde(skip)]
     pub fee_locked: bool,
     pub stop_triggered: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_price: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_ahead_qty: Option<f64>,
     pub filled_qty: f64,
     pub avg_fill_price: Option<f64>,
     pub created_at: i64,
@@ -214,6 +218,26 @@ impl PaperMarketBook {
             PaperSide::Buy => self.best_ask_price(),
             PaperSide::Sell => self.best_bid_price(),
         }
+    }
+
+    pub(super) fn resting_qty_at_price(&self, side: PaperSide, price: f64) -> f64 {
+        if !price.is_finite() || price <= 0.0 {
+            return 0.0;
+        }
+        let levels = match side {
+            PaperSide::Buy => &self.bids,
+            PaperSide::Sell => &self.asks,
+        };
+        levels
+            .iter()
+            .filter(|level| {
+                level.price.is_finite()
+                    && (level.price - price).abs() <= 1e-9
+                    && level.qty.is_finite()
+                    && level.qty > 0.0
+            })
+            .map(|level| level.qty)
+            .sum()
     }
 }
 
@@ -390,6 +414,7 @@ pub struct PaperTradeConfig {
     pub market_impact_bps: f64,
     pub volume_participation_rate: f64,
     pub latency_ms: i64,
+    pub passive_queue_model: bool,
     pub allow_short: bool,
     pub fee_tiers: Vec<PaperFeeTier>,
     pub fee_tier_window_ms: i64,
@@ -405,6 +430,7 @@ impl Default for PaperTradeConfig {
             market_impact_bps: 0.0,
             volume_participation_rate: 1.0,
             latency_ms: 0,
+            passive_queue_model: false,
             allow_short: true,
             fee_tiers: Vec::new(),
             fee_tier_window_ms: 30 * 24 * 60 * 60 * 1000,
