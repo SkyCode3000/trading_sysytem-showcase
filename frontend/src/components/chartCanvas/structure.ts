@@ -68,7 +68,9 @@ export const buildChartStructure = ({
   const { candleSeries, volumeSeries, indicatorSeries, plotSeries } = builtSeries
   const { plotBars, plotCandles } = createBarAndCandlePlotSeries({
     chart,
+    indicatorPaneIndex,
     safeResult,
+    scriptMetadata,
     series,
   })
   const fillSeries = createFillSeries({

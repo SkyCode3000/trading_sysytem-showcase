@@ -95,8 +95,18 @@ export const buildStructureKey = ({
       `${hline.title}:${hline.price}:${hline.color}:${hline.linestyle}:${hline.linewidth}:${hline.display ?? ''}`
     )
     .join('|')
-  const plotBarsKey = plotBars.map((plot) => plot.id).join('|')
-  const plotCandlesKey = plotCandles.map((plot) => plot.id).join('|')
+  const plotBarsKey = plotBars
+    .map(
+      (plot) =>
+        `${plot.id}:${plot.show_last ?? ''}:${plot.display ?? ''}:${plot.force_overlay ?? ''}`
+    )
+    .join('|')
+  const plotCandlesKey = plotCandles
+    .map(
+      (plot) =>
+        `${plot.id}:${plot.show_last ?? ''}:${plot.display ?? ''}:${plot.force_overlay ?? ''}`
+    )
+    .join('|')
   const key = [
     `o:${overlay ? 1 : 0}`,
     `bc:${behindChart ?? ''}`,

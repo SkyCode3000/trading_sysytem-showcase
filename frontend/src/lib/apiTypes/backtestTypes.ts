@@ -138,6 +138,9 @@ export interface FillDef {
 export interface CandlePlot {
   id: string
   title: string
+  show_last?: number | null
+  display?: number | null
+  force_overlay?: boolean | null
   open: (number | null)[]
   high: (number | null)[]
   low: (number | null)[]
@@ -150,6 +153,9 @@ export interface CandlePlot {
 export interface BarPlot {
   id: string
   title: string
+  show_last?: number | null
+  display?: number | null
+  force_overlay?: boolean | null
   open: (number | null)[]
   high: (number | null)[]
   low: (number | null)[]

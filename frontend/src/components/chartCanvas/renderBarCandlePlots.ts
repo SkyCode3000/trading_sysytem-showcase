@@ -7,6 +7,10 @@ import {
   buildPriceFormatOptions,
   type SeriesPriceFormat,
 } from './priceFormat'
+import {
+  isPlotPaneDisplayEnabled,
+  isPlotPriceScaleDisplayEnabled,
+} from './renderPlotContext'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
@@ -37,10 +41,12 @@ export function renderBarAndCandlePlots({
     safeResult.plotBars.forEach((plot) => {
       const series = structure.plotBars.get(plot.id)
       if (!series) return
+      const plotVisible = isPlotPaneDisplayEnabled(plot.display)
+      const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
       const plotBarOptions = {
         priceLineVisible: false,
-        lastValueVisible: showPriceScaleLabels,
-        visible: true,
+        lastValueVisible: plotVisible && priceScaleVisible,
+        visible: plotVisible,
         ...mainPriceFormatOptions,
       }
       const plotBarOptionsKey = optionKey(
@@ -60,14 +66,16 @@ export function renderBarAndCandlePlots({
         prev.bars !== bars ||
         prev.plot !== plot ||
         prev.barIndexOffset !== normalizedBarIndexOffset ||
-        !prev.visible
+        prev.visible !== plotVisible
       ) {
-        series.setData(buildBarPlotData(bars, plot, normalizedBarIndexOffset))
+        series.setData(
+          plotVisible ? buildBarPlotData(bars, plot, normalizedBarIndexOffset) : []
+        )
         structure.plotBarsDataRefs.set(plot.id, {
           bars,
           plot,
           barIndexOffset: normalizedBarIndexOffset,
-          visible: true,
+          visible: plotVisible,
         })
       }
     })
@@ -85,10 +93,12 @@ export function renderBarAndCandlePlots({
     safeResult.plotCandles.forEach((plot) => {
       const series = structure.plotCandles.get(plot.id)
       if (!series) return
+      const plotVisible = isPlotPaneDisplayEnabled(plot.display)
+      const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
       const plotCandleOptions = {
         priceLineVisible: false,
-        lastValueVisible: showPriceScaleLabels,
-        visible: true,
+        lastValueVisible: plotVisible && priceScaleVisible,
+        visible: plotVisible,
         ...mainPriceFormatOptions,
       }
       const plotCandleOptionsKey = optionKey(
@@ -108,14 +118,16 @@ export function renderBarAndCandlePlots({
         prev.bars !== bars ||
         prev.plot !== plot ||
         prev.barIndexOffset !== normalizedBarIndexOffset ||
-        !prev.visible
+        prev.visible !== plotVisible
       ) {
-        series.setData(buildCandlePlotData(bars, plot, normalizedBarIndexOffset))
+        series.setData(
+          plotVisible ? buildCandlePlotData(bars, plot, normalizedBarIndexOffset) : []
+        )
         structure.plotCandlesDataRefs.set(plot.id, {
           bars,
           plot,
           barIndexOffset: normalizedBarIndexOffset,
-          visible: true,
+          visible: plotVisible,
         })
       }
     })

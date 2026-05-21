@@ -1,15 +1,26 @@
 import { BarSeries, CandlestickSeries, type IChartApi } from 'lightweight-charts'
+import type { ScriptMetadata } from '../../lib/api'
 import { recordChartPerf } from './perf'
 import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 
+const targetPaneIndexForOhlcPlot = (
+  plot: { force_overlay?: boolean | null },
+  scriptMetadata: ScriptMetadata | null,
+  indicatorPaneIndex: number
+): number => (plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex)
+
 export const createBarAndCandlePlotSeries = ({
   chart,
+  indicatorPaneIndex,
   safeResult,
+  scriptMetadata,
   series,
 }: {
   chart: IChartApi
+  indicatorPaneIndex: number
   safeResult: SafeResult
+  scriptMetadata: ScriptMetadata | null
   series: AnySeriesApi[]
 }) => {
   const plotBars = new Map<string, AnySeriesApi>()
@@ -24,7 +35,7 @@ export const createBarAndCandlePlotSeries = ({
         priceLineVisible: false,
         lastValueVisible: false,
       },
-      0
+      targetPaneIndexForOhlcPlot(plot, scriptMetadata, indicatorPaneIndex)
     )
     series.push(seriesApi)
     plotBars.set(plot.id, seriesApi)
@@ -45,7 +56,7 @@ export const createBarAndCandlePlotSeries = ({
         priceLineVisible: false,
         lastValueVisible: false,
       },
-      0
+      targetPaneIndexForOhlcPlot(plot, scriptMetadata, indicatorPaneIndex)
     )
     series.push(seriesApi)
     plotCandles.set(plot.id, seriesApi)

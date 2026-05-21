@@ -7,7 +7,7 @@ import type {
 } from 'lightweight-charts'
 import { TV_THEME } from '../../chart/theme'
 import type { BarPlot, CandlePlot } from '../../lib/api'
-import { colorFromRgba, toTimestamp } from './helpers'
+import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 
 export const buildCandles = (
   bars: { time: number; open: number; high: number; low: number; close: number }[],
@@ -44,10 +44,11 @@ export const buildBarPlotData = (
   barIndexOffset: number = 0
 ): Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
   const data: Array<BarData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
-  plot.open.forEach((_, i) => {
+  const { start, end } = clampShowLast(plot.open, plot.show_last)
+  for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
-      return
+      continue
     }
     if (
       plot.open[i] === null ||
@@ -56,7 +57,7 @@ export const buildBarPlotData = (
       plot.close[i] === null
     ) {
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
-      return
+      continue
     }
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
@@ -66,7 +67,7 @@ export const buildBarPlotData = (
       close: plot.close[i] as number,
       color: colorFromRgba(plot.color[i]) ?? undefined,
     })
-  })
+  }
   return data
 }
 
@@ -76,10 +77,11 @@ export const buildCandlePlotData = (
   barIndexOffset: number = 0
 ): Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> => {
   const data: Array<CandlestickData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
-  plot.open.forEach((_, i) => {
+  const { start, end } = clampShowLast(plot.open, plot.show_last)
+  for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= bars.length) {
-      return
+      continue
     }
     if (
       plot.open[i] === null ||
@@ -88,7 +90,7 @@ export const buildCandlePlotData = (
       plot.close[i] === null
     ) {
       data.push({ time: toTimestamp(bars[shiftedIndex].time) })
-      return
+      continue
     }
     data.push({
       time: toTimestamp(bars[shiftedIndex].time),
@@ -100,6 +102,6 @@ export const buildCandlePlotData = (
       wickColor: colorFromRgba(plot.wickcolor[i]) ?? undefined,
       borderColor: colorFromRgba(plot.bordercolor[i]) ?? undefined,
     })
-  })
+  }
   return data
 }
