@@ -43,9 +43,10 @@ pub(in crate::paper_trade) fn round_to_step(value: f64, step: f64, mode: StepRou
         return value;
     }
     let scaled = value / step;
+    let epsilon = 1e-9;
     let rounded = match mode {
-        StepRounding::Floor => scaled.floor(),
-        StepRounding::Ceil => scaled.ceil(),
+        StepRounding::Floor => (scaled + epsilon).floor(),
+        StepRounding::Ceil => (scaled - epsilon).ceil(),
     };
     let result = rounded * step;
     if result.abs() < 1e-12 {

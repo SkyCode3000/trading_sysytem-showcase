@@ -78,10 +78,8 @@ impl PaperTradeService {
                 }
             }
         }
-        if matches!(
-            request.order_type,
-            PaperOrderType::Market | PaperOrderType::Stop
-        ) && request.time_in_force != PaperTimeInForce::Gtc
+        if request.order_type == PaperOrderType::Stop
+            && request.time_in_force != PaperTimeInForce::Gtc
         {
             reject_order(
                 &mut status,

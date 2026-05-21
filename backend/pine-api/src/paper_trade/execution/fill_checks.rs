@@ -1,5 +1,31 @@
 use super::*;
 
+fn price_improved_limit_fill(side: PaperSide, limit: f64, last_price: f64) -> f64 {
+    match side {
+        PaperSide::Buy => {
+            if last_price <= limit {
+                last_price
+            } else {
+                limit
+            }
+        }
+        PaperSide::Sell => {
+            if last_price >= limit {
+                last_price
+            } else {
+                limit
+            }
+        }
+    }
+}
+
+fn stop_market_fill(side: PaperSide, stop: f64, last_price: f64) -> f64 {
+    match side {
+        PaperSide::Buy => stop.max(last_price),
+        PaperSide::Sell => stop.min(last_price),
+    }
+}
+
 /// Check fill price without mutating the order. Returns (fill_price, should_trigger_stop).
 pub(in crate::paper_trade) fn check_fill_price(
     order: &PaperOrder,
@@ -15,8 +41,10 @@ pub(in crate::paper_trade) fn check_fill_price(
                 None => return (None, false),
             };
             let fill = match order.side {
-                PaperSide::Buy => (low <= limit).then_some(limit),
-                PaperSide::Sell => (high >= limit).then_some(limit),
+                PaperSide::Buy => (low <= limit)
+                    .then_some(price_improved_limit_fill(order.side, limit, last_price)),
+                PaperSide::Sell => (high >= limit)
+                    .then_some(price_improved_limit_fill(order.side, limit, last_price)),
             };
             (fill, false)
         }
@@ -30,7 +58,7 @@ pub(in crate::paper_trade) fn check_fill_price(
                 PaperSide::Sell => low <= stop,
             };
             if triggered {
-                (Some(last_price), true)
+                (Some(stop_market_fill(order.side, stop, last_price)), true)
             } else {
                 (None, false)
             }
@@ -58,8 +86,10 @@ pub(in crate::paper_trade) fn check_fill_price(
                 return (None, false);
             }
             let fill = match order.side {
-                PaperSide::Buy => (low <= limit).then_some(limit),
-                PaperSide::Sell => (high >= limit).then_some(limit),
+                PaperSide::Buy => (low <= limit)
+                    .then_some(price_improved_limit_fill(order.side, limit, last_price)),
+                PaperSide::Sell => (high >= limit)
+                    .then_some(price_improved_limit_fill(order.side, limit, last_price)),
             };
             (fill, newly_triggered)
         }

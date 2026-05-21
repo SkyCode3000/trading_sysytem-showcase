@@ -1,5 +1,25 @@
 use super::*;
 
+fn order_sequence(order_id: &str) -> u64 {
+    order_id
+        .strip_prefix("pt-")
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(u64::MAX)
+}
+
+fn cancel_order(
+    state: &mut PaperTradeState,
+    order_id: &str,
+    now: i64,
+    updated_orders: &mut HashMap<String, PaperOrder>,
+) {
+    if let Some(order) = state.orders.get_mut(order_id) {
+        order.status = PaperOrderStatus::Canceled;
+        order.updated_at = now;
+        updated_orders.insert(order.id.clone(), order.clone());
+    }
+}
+
 impl PaperTradeService {
     pub(super) async fn process_market(
         &self,
@@ -22,25 +42,26 @@ impl PaperTradeService {
         let mut updated_accounts: HashMap<String, PaperAccount> = HashMap::new();
         let mut fills: Vec<PaperFill> = Vec::new();
 
-        let order_ids: Vec<String> = state.orders.keys().cloned().collect();
-        for order_id in order_ids {
-            let order_snapshot = match state.orders.get(&order_id).cloned() {
-                Some(order) => order,
-                None => continue,
-            };
-            if order_snapshot.status != PaperOrderStatus::New
-                && order_snapshot.status != PaperOrderStatus::PartiallyFilled
-            {
-                continue;
-            }
-            if order_snapshot.symbol != symbol {
-                continue;
-            }
-            if let Some(account_id) = account_id_filter {
-                if order_snapshot.account_id != account_id {
-                    continue;
-                }
-            }
+        let mut order_snapshots: Vec<PaperOrder> = state
+            .orders
+            .values()
+            .filter(|order| {
+                matches!(
+                    order.status,
+                    PaperOrderStatus::New | PaperOrderStatus::PartiallyFilled
+                ) && order.symbol == symbol
+                    && account_id_filter.map_or(true, |account_id| order.account_id == account_id)
+            })
+            .cloned()
+            .collect();
+        order_snapshots.sort_by(|left, right| {
+            left.created_at
+                .cmp(&right.created_at)
+                .then_with(|| order_sequence(&left.id).cmp(&order_sequence(&right.id)))
+        });
+
+        for order_snapshot in order_snapshots {
+            let order_id = order_snapshot.id.clone();
             let remaining_qty = order_snapshot.qty - order_snapshot.filled_qty;
             if remaining_qty <= 0.0 {
                 continue;
@@ -92,12 +113,9 @@ impl PaperTradeService {
                     if matches!(
                         order_snapshot.time_in_force,
                         PaperTimeInForce::Ioc | PaperTimeInForce::Fok
-                    ) {
-                        if let Some(order) = state.orders.get_mut(&order_id) {
-                            order.status = PaperOrderStatus::Canceled;
-                            order.updated_at = now;
-                            updated_orders.insert(order.id.clone(), order.clone());
-                        }
+                    ) || order_snapshot.order_type == PaperOrderType::Market
+                    {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
                     }
                     continue;
                 }
@@ -106,16 +124,20 @@ impl PaperTradeService {
                     fill_qty = rules.quantize_fill_qty(fill_qty);
                 }
                 if fill_qty <= 0.0 {
+                    if order_snapshot.order_type == PaperOrderType::Market
+                        || matches!(
+                            order_snapshot.time_in_force,
+                            PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                        )
+                    {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
+                    }
                     continue;
                 }
                 if order_snapshot.time_in_force == PaperTimeInForce::Fok
                     && fill_qty + 1e-12 < remaining_qty
                 {
-                    if let Some(order) = state.orders.get_mut(&order_id) {
-                        order.status = PaperOrderStatus::Canceled;
-                        order.updated_at = now;
-                        updated_orders.insert(order.id.clone(), order.clone());
-                    }
+                    cancel_order(&mut state, &order_id, now, &mut updated_orders);
                     continue;
                 }
 
@@ -171,11 +193,7 @@ impl PaperTradeService {
                         .map(|pos| pos.qty)
                         .unwrap_or(0.0);
                     if position_qty + 1e-12 <= 0.0 {
-                        if let Some(order) = state.orders.get_mut(&order_id) {
-                            order.status = PaperOrderStatus::Canceled;
-                            order.updated_at = now;
-                            updated_orders.insert(order.id.clone(), order.clone());
-                        }
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
                         continue;
                     }
                     if fill_qty > position_qty {
@@ -191,11 +209,7 @@ impl PaperTradeService {
                         let max_affordable =
                             max_affordable_qty(account.balance, adjusted_price, fee_rate);
                         if max_affordable + 1e-12 <= 0.0 {
-                            if let Some(order) = state.orders.get_mut(&order_id) {
-                                order.status = PaperOrderStatus::Canceled;
-                                order.updated_at = now;
-                                updated_orders.insert(order.id.clone(), order.clone());
-                            }
+                            cancel_order(&mut state, &order_id, now, &mut updated_orders);
                             continue;
                         }
                         if fill_qty > max_affordable {
@@ -208,6 +222,21 @@ impl PaperTradeService {
                 }
 
                 if fill_qty <= 0.0 {
+                    if order_snapshot.order_type == PaperOrderType::Market
+                        || matches!(
+                            order_snapshot.time_in_force,
+                            PaperTimeInForce::Ioc | PaperTimeInForce::Fok
+                        )
+                    {
+                        cancel_order(&mut state, &order_id, now, &mut updated_orders);
+                    }
+                    continue;
+                }
+
+                if order_snapshot.time_in_force == PaperTimeInForce::Fok
+                    && fill_qty + 1e-12 < remaining_qty
+                {
+                    cancel_order(&mut state, &order_id, now, &mut updated_orders);
                     continue;
                 }
 
