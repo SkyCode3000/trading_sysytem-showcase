@@ -201,6 +201,7 @@ const syncPlotMarkers = ({
 export const renderLinePlot = ({
   attachGridLines,
   attachPriceGridLines,
+  attachments,
   bars,
   context,
   indicatorPriceTicks,
@@ -275,6 +276,6 @@ export const renderLinePlot = ({
     indicatorPriceTicks,
     indicatorSeries: nextIndicatorSeries,
   })
-  finishPlotBranch(structure, plot, bars, context, plotStart)
+  finishPlotBranch(structure, plot, bars, context, plotStart, attachments, seriesState.series)
   return nextIndicatorSeries
 }

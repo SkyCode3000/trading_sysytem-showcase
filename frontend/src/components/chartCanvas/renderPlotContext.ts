@@ -161,7 +161,10 @@ export const buildRenderPlotContext = ({
     plotVisible,
     priceScaleVisible,
     priceLineVisible:
-      plotVisible && priceScaleVisible && (plotStyle?.priceLine ?? plot.trackprice),
+      plotVisible &&
+      priceScaleVisible &&
+      !plot.trackprice &&
+      (plotStyle?.priceLine ?? false),
     seriesState,
     targetPaneIndex,
     values,

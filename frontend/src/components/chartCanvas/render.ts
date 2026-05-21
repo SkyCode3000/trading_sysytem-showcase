@@ -112,6 +112,7 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     showIndicator,
     showPriceScaleLabels,
     structure,
+    attachments,
   })
   if (!structure.indicatorSeries && indicatorSeries) {
     structure.indicatorSeries = indicatorSeries

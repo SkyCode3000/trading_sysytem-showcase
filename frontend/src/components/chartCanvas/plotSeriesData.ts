@@ -135,6 +135,18 @@ export const buildPlotSeriesData = (
   return data
 }
 
+export const latestTrackPriceValue = (
+  values: (number | null)[],
+  showLast?: number | null
+): number | null => {
+  const { start, end } = clampShowLast(values, showLast)
+  for (let i = end - 1; i >= start; i -= 1) {
+    const value = values[i]
+    if (value !== null && value !== undefined && Number.isFinite(value)) return value
+  }
+  return null
+}
+
 export const resolvePlotColor = (plot: PlotDef, index: number): string =>
   colorFromRgba(plot.color) ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length]
 

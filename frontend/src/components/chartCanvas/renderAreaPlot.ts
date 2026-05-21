@@ -19,6 +19,7 @@ type AreaSeriesState = Extract<PlotSeriesState, { kind: 'area' }>
 export const renderAreaPlot = ({
   attachGridLines,
   attachPriceGridLines,
+  attachments,
   bars,
   context,
   indicatorPriceTicks,
@@ -112,6 +113,6 @@ export const renderAreaPlot = ({
     indicatorPriceTicks,
     indicatorSeries: nextIndicatorSeries,
   })
-  finishPlotBranch(structure, plot, bars, context, plotStart)
+  finishPlotBranch(structure, plot, bars, context, plotStart, attachments, seriesState.lineSeries)
   return nextIndicatorSeries
 }

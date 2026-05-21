@@ -1,11 +1,14 @@
 import type { OhlcvBar } from '../../store/appStore'
 import { recordChartPerf } from './perf'
-import { normalizePlotSeries } from './plotSeries'
+import { resolveLineStyle } from './plotSeries'
+import { latestTrackPriceValue, normalizePlotSeries } from './plotSeriesData'
 import type { PriceGridPane, TimeGridPane } from './renderGridPrimitives'
+import type { ChartRenderAttachments } from './renderTypes'
 import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure, PlotSeriesState } from './structureTypes'
 import { rememberPlotSeriesData, type RenderPlotContext } from './renderPlotContext'
+import { toLineWidth } from './helpers'
 
 export type PlotDef = SafeResult['plotDefinitions'][number]
 
@@ -26,6 +29,7 @@ export type RenderBranchInput<TSeriesState extends PlotSeriesState> = {
   seriesState: TSeriesState
   showPriceScaleLabels: boolean
   structure: ChartStructure
+  attachments: ChartRenderAttachments
 }
 
 export const updateIndicatorSeries = (
@@ -89,8 +93,32 @@ export const finishPlotBranch = (
   plot: PlotDef,
   bars: OhlcvBar[],
   context: RenderPlotContext,
-  plotStart: number
+  plotStart: number,
+  attachments: ChartRenderAttachments,
+  priceLineSeries: AnySeriesApi
 ) => {
+  if (
+    context.plotVisible &&
+    context.priceScaleVisible &&
+    plot.trackprice &&
+    (context.plotStyle?.priceLine ?? true)
+  ) {
+    const value = latestTrackPriceValue(context.values, plot.show_last ?? undefined)
+    if (value !== null) {
+      const line = priceLineSeries.createPriceLine({
+        price: value,
+        color: context.color,
+        lineWidth: toLineWidth(context.lineWidth),
+        lineStyle: resolveLineStyle(context.lineStyle),
+        axisLabelVisible: true,
+        title: showPriceLineTitle(context, plot) ? plot.title : '',
+      })
+      attachments.priceLines.push({ series: priceLineSeries, line })
+    }
+  }
   rememberPlotSeriesData(structure, plot, bars, context)
   if (plotStart > 0) recordChartPerf('render_plot_total_ms', performance.now() - plotStart)
 }
+
+const showPriceLineTitle = (context: RenderPlotContext, plot: PlotDef): boolean =>
+  context.priceScaleVisible && Boolean(plot.title && plot.title.trim())

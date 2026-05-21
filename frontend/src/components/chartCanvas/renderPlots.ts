@@ -8,6 +8,7 @@ import {
   renderLinePlot,
 } from './renderPlotSeriesBranches'
 import type { PriceGridPane, TimeGridPane } from './renderGridPrimitives'
+import type { ChartRenderAttachments } from './renderTypes'
 import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure } from './structure'
@@ -34,6 +35,7 @@ type RenderPlotSeriesInput = {
   showIndicator: boolean
   showPriceScaleLabels: boolean
   structure: ChartStructure
+  attachments: ChartRenderAttachments
 }
 
 export function renderPlotSeries({
@@ -54,6 +56,7 @@ export function renderPlotSeries({
   showIndicator,
   showPriceScaleLabels,
   structure,
+  attachments,
 }: RenderPlotSeriesInput): AnySeriesApi | null {
   let indicatorSeries = structure.indicatorSeries
 
@@ -94,6 +97,7 @@ export function renderPlotSeries({
         seriesState: context.seriesState,
         showPriceScaleLabels,
         structure,
+        attachments,
       })
       return
     }
@@ -112,6 +116,7 @@ export function renderPlotSeries({
         seriesState: context.seriesState,
         showPriceScaleLabels,
         structure,
+        attachments,
       })
       return
     }
@@ -129,6 +134,7 @@ export function renderPlotSeries({
       seriesState: context.seriesState,
       showPriceScaleLabels,
       structure,
+      attachments,
     })
   })
 

@@ -18,6 +18,7 @@ type HistogramSeriesState = Extract<PlotSeriesState, { kind: 'histogram' }>
 export const renderHistogramPlot = ({
   attachGridLines,
   attachPriceGridLines,
+  attachments,
   bars,
   context,
   effectiveBarSpacing,
@@ -94,6 +95,6 @@ export const renderHistogramPlot = ({
     indicatorPriceTicks,
     indicatorSeries: nextIndicatorSeries,
   })
-  finishPlotBranch(structure, plot, bars, context, plotStart)
+  finishPlotBranch(structure, plot, bars, context, plotStart, attachments, seriesState.series)
   return nextIndicatorSeries
 }
