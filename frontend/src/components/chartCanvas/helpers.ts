@@ -180,6 +180,78 @@ export const resolveLabelPointer = (
   }
 }
 
+export type ObjectLabelStyle =
+  | 'none'
+  | 'xCross'
+  | 'cross'
+  | 'triangleUp'
+  | 'triangleDown'
+  | 'flag'
+  | 'circle'
+  | 'arrowUp'
+  | 'arrowDown'
+  | 'labelUp'
+  | 'labelDown'
+  | 'labelLeft'
+  | 'labelRight'
+  | 'labelLowerLeft'
+  | 'labelLowerRight'
+  | 'labelUpperLeft'
+  | 'labelUpperRight'
+  | 'labelCenter'
+  | 'square'
+  | 'diamond'
+  | 'textOutline'
+
+export const objectLabelStyleFromCode = (style?: number | null): ObjectLabelStyle => {
+  switch (style) {
+    case 0:
+      return 'none'
+    case 1:
+      return 'xCross'
+    case 2:
+      return 'cross'
+    case 3:
+      return 'triangleUp'
+    case 4:
+      return 'triangleDown'
+    case 5:
+      return 'flag'
+    case 6:
+      return 'circle'
+    case 7:
+      return 'arrowUp'
+    case 8:
+      return 'arrowDown'
+    case 9:
+      return 'labelUp'
+    case 10:
+      return 'labelDown'
+    case 11:
+      return 'labelLeft'
+    case 12:
+      return 'labelRight'
+    case 13:
+      return 'labelLowerLeft'
+    case 14:
+      return 'labelLowerRight'
+    case 15:
+      return 'labelUpperLeft'
+    case 16:
+      return 'labelUpperRight'
+    case 17:
+      return 'labelCenter'
+    case 18:
+      return 'square'
+    case 19:
+      return 'diamond'
+    case 20:
+      return 'textOutline'
+    default:
+      return 'labelDown'
+  }
+}
+
 export const clampShowLast = (values: (number | null)[], showLast?: number | null) => {
   if (!showLast || showLast <= 0) return { start: 0, end: values.length }
   const start = Math.max(values.length - showLast, 0)

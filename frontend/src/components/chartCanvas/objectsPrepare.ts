@@ -8,8 +8,8 @@ import type {
 } from '../../lib/api'
 import {
   colorFromRgba,
+  objectLabelStyleFromCode,
   resolveArrowStyle,
-  resolveLabelPointer,
   resolveLineStyleCode,
   resolveXloc,
   resolveYloc,
@@ -25,6 +25,7 @@ import type {
   PreparedLineFill,
   PreparedPolyline,
 } from './objectsTypes'
+import type { ObjectLabelStyle } from './helpers'
 
 export type MeasureObjectText = (
   font: string,
@@ -35,6 +36,33 @@ export const preparePaneBgcolors = (bgcolors: (number | null)[]) =>
   bgcolors.map((color) =>
     color === null || color === undefined ? null : (colorFromRgba(color) ?? TV_THEME.surface),
   )
+
+const splitObjectText = (text: string): string[] =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.length > 0)
+
+const pointerForLabelStyle = (
+  style: ObjectLabelStyle,
+): 'up' | 'down' | 'left' | 'right' | null => {
+  switch (style) {
+    case 'labelUp':
+      return 'up'
+    case 'labelDown':
+      return 'down'
+    case 'labelLeft':
+    case 'labelLowerLeft':
+    case 'labelUpperLeft':
+      return 'left'
+    case 'labelRight':
+    case 'labelLowerRight':
+    case 'labelUpperRight':
+      return 'right'
+    default:
+      return null
+  }
+}
 
 export const preparePaneLines = (lines: LineObject[]): PreparedLine[] =>
   lines.map((line) => {
@@ -59,19 +87,30 @@ export const preparePaneLabels = (
     const fontSize = sizeToPx(label.size)
     const fontStyle = textFormatStyle(label.text_formatting)
     const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
-    const measured = measureText(font, label.text ?? '')
+    const text = label.text ?? ''
+    const lines = splitObjectText(text)
+    const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.2))
+    const measuredLines = lines.length > 0 ? lines.map((line) => measureText(font, line)) : []
+    const textWidth = measuredLines.reduce((width, line) => Math.max(width, line.width), 0)
+    const textHeight = lines.length > 0 ? lines.length * lineHeight : fontSize
+    const style = objectLabelStyleFromCode(label.style)
+    const minSize = Math.max(fontSize + 2, 10)
     return {
       source: label,
-      text: label.text ?? '',
+      text,
+      lines,
       bgColor: colorFromRgba(label.color) ?? TV_THEME.up,
       textColor: colorFromRgba(label.textcolor) ?? TV_THEME.textStrong,
       font,
+      fontSize,
+      lineHeight,
       align: textAlignFromCode(label.textalign),
-      pointer: resolveLabelPointer(label.style),
+      style,
+      pointer: pointerForLabelStyle(style),
       paddingX: 6,
       paddingY: 4,
-      width: measured.width + 12,
-      height: measured.height + 8,
+      width: Math.max(minSize, textWidth + 12),
+      height: Math.max(minSize, textHeight + 8),
       xloc: resolveXloc(label.xloc),
       yloc: resolveYloc(label.yloc),
     }

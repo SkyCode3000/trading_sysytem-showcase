@@ -7,6 +7,7 @@ import type {
   PolylineObject,
   TableObject,
 } from '../../lib/api'
+import type { ObjectLabelStyle } from './helpers'
 export type RenderBgRect = { x: number; width: number; color: string }
 
 export type RenderLine = {
@@ -24,17 +25,24 @@ export type RenderLine = {
 
 export type RenderLabel = {
   text: string
+  lines: string[]
   bgColor: string
   textColor: string
   font: string
+  fontSize: number
+  lineHeight: number
   align: CanvasTextAlign
   baseline: CanvasTextBaseline
+  style: ObjectLabelStyle
   width: number
   height: number
   left: number
   top: number
   textX: number
   textY: number
+  markerX: number
+  markerY: number
+  markerSize: number
   pointerPoints?: [number, number, number, number, number, number]
 }
 
@@ -131,10 +139,14 @@ export type PreparedLine = {
 export type PreparedLabel = {
   source: LabelObject
   text: string
+  lines: string[]
   bgColor: string
   textColor: string
   font: string
+  fontSize: number
+  lineHeight: number
   align: CanvasTextAlign
+  style: ObjectLabelStyle
   pointer: 'up' | 'down' | 'left' | 'right' | null
   paddingX: number
   paddingY: number
