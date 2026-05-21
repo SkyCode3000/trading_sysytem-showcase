@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
 import { mergePrependedHistory } from '../lib/historyPaging'
@@ -10,7 +10,9 @@ import {
   alignBotBoundaryTime,
   buildBotOrderLevels,
   buildBotTradeMarkers,
+  type BotOrderLevelEditState,
 } from './botChart/botChartOverlayModel'
+import { BotChartMicrostructureStrip } from './botChart/BotChartMicrostructureStrip'
 import { snapOrderLevelPrice } from './botChart/orderLevelPrice'
 import { cn } from '../lib/cn'
 
@@ -40,6 +42,7 @@ export default function BotChartPanel() {
     timeframe,
     setBars,
     marketSyminfo,
+    marketStat,
     realtimeSessionId,
     botOrders,
     botFills,
@@ -61,6 +64,7 @@ export default function BotChartPanel() {
       timeframe: state.timeframe,
       setBars: state.setBars,
       marketSyminfo: state.marketSyminfo,
+      marketStat: state.marketStat,
       realtimeSessionId: state.realtimeSessionId,
       botOrders: state.botOrders,
       botFills: state.botFills,
@@ -75,8 +79,11 @@ export default function BotChartPanel() {
     (state) => ({ selectedBotId: state.selectedBotId }),
     shallow
   )
-  const [pendingLevelId, setPendingLevelId] = useState<string | null>(null)
-  const [levelError, setLevelError] = useState<string | null>(null)
+  const [levelEditStates, setLevelEditStates] = useState<Record<string, BotOrderLevelEditState>>({})
+  const [levelNotice, setLevelNotice] = useState<{
+    status: BotOrderLevelEditState
+    message: string
+  } | null>(null)
 
   const botSessionDividerTime = useMemo(
     () => alignBotBoundaryTime(bars, liveBoundaryTime),
@@ -87,12 +94,48 @@ export default function BotChartPanel() {
     [botFills, botOrders],
   )
   const botOrderLevels = useMemo(
-    () => buildBotOrderLevels(botOrders, selectedBot?.stats?.position_qty, pendingLevelId),
-    [botOrders, pendingLevelId, selectedBot?.stats?.position_qty],
+    () => buildBotOrderLevels(botOrders, selectedBot?.stats?.position_qty, levelEditStates),
+    [botOrders, levelEditStates, selectedBot?.stats?.position_qty],
   )
   const normalizeOrderLevelPrice = useCallback(
     (price: number) => snapOrderLevelPrice(price, marketSyminfo?.mintick ?? null),
     [marketSyminfo?.mintick],
+  )
+
+  useEffect(() => {
+    if (!levelNotice || levelNotice.status === 'pending') return
+    const timer = window.setTimeout(() => {
+      setLevelNotice((current) =>
+        current?.status === levelNotice.status && current.message === levelNotice.message
+          ? null
+          : current,
+      )
+      setLevelEditStates((current) => {
+        const pendingEntries = Object.entries(current).filter(([, status]) => status === 'pending')
+        return pendingEntries.length === Object.keys(current).length
+          ? current
+          : Object.fromEntries(pendingEntries)
+      })
+    }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [levelNotice])
+
+  const setLevelEditState = useCallback(
+    (levelId: string, status: BotOrderLevelEditState) => {
+      setLevelEditStates((current) =>
+        current[levelId] === status ? current : { ...current, [levelId]: status },
+      )
+    },
+    [],
+  )
+
+  const setStableLevelNotice = useCallback(
+    (status: BotOrderLevelEditState, message: string) => {
+      setLevelNotice((current) =>
+        current?.status === status && current.message === message ? current : { status, message },
+      )
+    },
+    [],
   )
 
   const refreshExecutionData = useCallback(async () => {
@@ -110,36 +153,64 @@ export default function BotChartPanel() {
       const level = botOrderLevels.find((item) => item.id === levelId)
       if (!level) return
       const snappedPrice = normalizeOrderLevelPrice(price)
-      setPendingLevelId(levelId)
+      setLevelEditState(levelId, 'pending')
+      setStableLevelNotice('pending', `${level.label} modify pending`)
       updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
     },
-    [botOrderLevels, normalizeOrderLevelPrice, updateBotOrderLevel],
+    [
+      botOrderLevels,
+      normalizeOrderLevelPrice,
+      setLevelEditState,
+      setStableLevelNotice,
+      updateBotOrderLevel,
+    ],
   )
 
   const handleLevelCommit = useCallback(
     async (levelId: string, price: number) => {
       const level = botOrderLevels.find((item) => item.id === levelId)
       if (!level || !selectedBotId) {
-        setPendingLevelId(null)
+        setLevelEditStates((current) => {
+          if (!(levelId in current)) return current
+          const next = { ...current }
+          delete next[levelId]
+          return next
+        })
         return
       }
       const snappedPrice = normalizeOrderLevelPrice(price)
-      setPendingLevelId(levelId)
-      setLevelError(null)
+      setLevelEditState(levelId, 'pending')
+      setStableLevelNotice('pending', `${level.label} modify pending`)
       try {
         await api.modifyBotOrder(selectedBotId, level.orderId, {
           [level.valueKind]: snappedPrice,
         })
+        setLevelEditState(levelId, 'accepted')
+        setStableLevelNotice('accepted', `${level.label} modify accepted`)
         await refreshExecutionData()
       } catch (err) {
-        setLevelError(err instanceof Error ? err.message : 'Failed to modify order level')
+        const message = err instanceof Error ? err.message : 'Failed to modify order level'
+        setLevelEditState(levelId, 'rejected')
+        setStableLevelNotice('rejected', message)
         await refreshExecutionData().catch(() => undefined)
-      } finally {
-        setPendingLevelId(null)
       }
     },
-    [botOrderLevels, normalizeOrderLevelPrice, refreshExecutionData, selectedBotId],
+    [
+      botOrderLevels,
+      normalizeOrderLevelPrice,
+      refreshExecutionData,
+      selectedBotId,
+      setLevelEditState,
+      setStableLevelNotice,
+    ],
   )
+
+  const levelNoticeClass =
+    levelNotice?.status === 'accepted'
+      ? 'border-[#34D399]/40 text-[#34D399]'
+      : levelNotice?.status === 'rejected'
+        ? 'border-[hsl(var(--tv-red)/0.35)] text-[hsl(var(--tv-red))]'
+        : 'border-[#F59E0B]/40 text-[#F59E0B]'
 
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest): Promise<HistoryLoadResult> => {
@@ -244,9 +315,13 @@ export default function BotChartPanel() {
             Bot sell
           </span>
         </div>
-        {levelError ? (
-          <div className="rounded-lg border border-[hsl(var(--tv-red)/0.35)] bg-background/88 px-3 py-2 text-xs text-[hsl(var(--tv-red))] shadow-lg backdrop-blur">
-            {levelError}
+        <BotChartMicrostructureStrip
+          marketStat={marketStat}
+          lastPrice={selectedBot?.stats?.last_price ?? null}
+        />
+        {levelNotice ? (
+          <div className={cn('rounded-lg border bg-background/88 px-3 py-2 text-xs shadow-lg backdrop-blur', levelNoticeClass)}>
+            {levelNotice.message}
           </div>
         ) : null}
       </div>

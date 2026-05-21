@@ -46,4 +46,5 @@ export type BotChartOrderLevel = {
   label: string
   editable?: boolean
   pending?: boolean
+  modifyState?: 'pending' | 'accepted' | 'rejected'
 }

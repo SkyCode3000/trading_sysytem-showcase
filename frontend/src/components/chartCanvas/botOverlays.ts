@@ -16,6 +16,11 @@ const LEVEL_COLORS: Record<BotChartOrderLevel['role'], string> = {
   take_profit: '#34D399',
   target: '#34D399',
 }
+const MODIFY_STATE_STYLE = {
+  pending: { color: '#F59E0B', lineWidth: 3, lineStyle: 1, suffix: 'PENDING' },
+  accepted: { color: '#34D399', lineWidth: 3, lineStyle: 0, suffix: 'ACCEPTED' },
+  rejected: { color: '#FB7185', lineWidth: 3, lineStyle: 2, suffix: 'REJECTED' },
+} as const
 
 const sourceKey = (items: readonly unknown[] | undefined) =>
   JSON.stringify(items ?? [])
@@ -90,13 +95,15 @@ export const renderBotOrderLevels = ({
 
   for (const level of botOrderLevels ?? []) {
     if (!Number.isFinite(level.price) || level.price <= 0) continue
-    const color = LEVEL_COLORS[level.role] ?? TV_THEME.textStrong
-    const label = `${level.label} ${formatPrice ? formatPrice(level.price) : formatNumber(level.price)}`
+    const stateStyle = level.modifyState ? MODIFY_STATE_STYLE[level.modifyState] : null
+    const color = stateStyle?.color ?? LEVEL_COLORS[level.role] ?? TV_THEME.textStrong
+    const statusSuffix = stateStyle ? ` - ${stateStyle.suffix}` : ''
+    const label = `${level.label} ${formatPrice ? formatPrice(level.price) : formatNumber(level.price)}${statusSuffix}`
     const line = structure.candleSeries.createPriceLine({
       price: level.price,
       color,
-      lineWidth: level.pending ? 3 : 2,
-      lineStyle: level.pending ? 1 : 2,
+      lineWidth: stateStyle?.lineWidth ?? 2,
+      lineStyle: stateStyle?.lineStyle ?? 2,
       axisLabelVisible: true,
       title: label,
     })

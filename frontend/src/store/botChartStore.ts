@@ -222,6 +222,8 @@ export const useBotChartStore = create<BotChartState>((set) => ({
     set((state) => ({
       marketSyminfo: mergeSyminfo(state.marketSyminfo ?? null, marketSyminfo ?? null),
     })),
+  marketStat: null,
+  setMarketStat: (marketStat) => set({ marketStat }),
 
   realtimeSessionId: null,
   setRealtimeSessionId: (realtimeSessionId) => set({ realtimeSessionId }),
@@ -257,6 +259,7 @@ export const useBotChartStore = create<BotChartState>((set) => ({
       result: null,
       scriptMetadata: null,
       marketSyminfo: null,
+      marketStat: null,
       realtimeSessionId: null,
       botOrders: [],
       botFills: [],

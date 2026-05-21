@@ -3,7 +3,12 @@ import type { OhlcvBar } from '../../store/appStore'
 import type { BotChartOrderLevel, BotChartTradeMarker } from '../chartCanvas/types'
 import { findBarIndexByTime } from '../chartCanvas/plotSeriesTrades'
 
-const activeStatuses = new Set(['new', 'partially_filled'])
+const activeStatuses = new Set(['new', 'partiallyfilled'])
+
+const normalizeStatus = (status?: string | null) =>
+  (status ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+export type BotOrderLevelEditState = 'pending' | 'accepted' | 'rejected'
 
 const normalizeSide = (side?: string | null): 'buy' | 'sell' | 'unknown' => {
   const normalized = (side ?? '').toLowerCase()
@@ -81,11 +86,11 @@ export const buildBotTradeMarkers = (
 export const buildBotOrderLevels = (
   orders: BotOrderRecord[],
   positionQty: number | null | undefined,
-  pendingLevelId?: string | null,
+  levelEditStates?: Record<string, BotOrderLevelEditState> | null,
 ): BotChartOrderLevel[] => {
   const levels: BotChartOrderLevel[] = []
   for (const order of orders) {
-    const status = order.status.toLowerCase()
+    const status = normalizeStatus(order.status)
     if (!activeStatuses.has(status) || !order.order_id) continue
     const side = normalizeSide(order.side)
     const orderType = order.order_type.toLowerCase()
@@ -98,6 +103,7 @@ export const buildBotOrderLevels = (
       if (!Number.isFinite(price) || !price || price <= 0) return
       const role = levelRole(order, valueKind, positionQty)
       const id = `${order.order_id}:${valueKind}`
+      const modifyState = levelEditStates?.[id]
       levels.push({
         id,
         orderId: order.order_id as string,
@@ -109,7 +115,8 @@ export const buildBotOrderLevels = (
         role,
         label: levelLabel(role, orderType),
         editable,
-        pending: pendingLevelId === id,
+        pending: modifyState === 'pending',
+        modifyState,
       })
     }
 

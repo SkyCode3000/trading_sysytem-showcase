@@ -9,8 +9,28 @@ import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
 import { normalizeTimeframe } from '../lib/timeframe'
+import { loadSymbolMarketStats } from '../lib/marketMetadata'
+import type { SymbolMarketStat } from '../lib/api'
 
 const INITIAL_HISTORY_LIMIT = 4000
+const MARKET_STAT_REFRESH_MS = 15000
+
+const normalizeMarketSymbol = (symbol?: string | null) => (symbol ?? '').trim().toUpperCase()
+
+const stripMarketVenue = (symbol: string) => symbol.split(':').pop() ?? symbol
+
+const findSymbolMarketStat = (stats: SymbolMarketStat[], symbol?: string | null) => {
+  const target = normalizeMarketSymbol(symbol)
+  if (!target) return null
+  const targetBase = stripMarketVenue(target)
+  return (
+    stats.find((stat) => {
+      const current = normalizeMarketSymbol(stat.symbol)
+      const currentBase = stripMarketVenue(current)
+      return current === target || current === targetBase || currentBase === targetBase
+    }) ?? null
+  )
+}
 
 export default function BotMarketDataController() {
   const { selectedBotId } = useBotWorkspaceStore(
@@ -32,6 +52,8 @@ export default function BotMarketDataController() {
     setResult,
     applyBarUpdate,
     setMarketSyminfo,
+    setMarketStat,
+    activeSymbol,
     realtimeSessionId,
     setRealtimeSessionId,
     applyRealtimeDelta,
@@ -52,6 +74,8 @@ export default function BotMarketDataController() {
       setResult: state.setResult,
       applyBarUpdate: state.applyBarUpdate,
       setMarketSyminfo: state.setMarketSyminfo,
+      setMarketStat: state.setMarketStat,
+      activeSymbol: state.symbol,
       realtimeSessionId: state.realtimeSessionId,
       setRealtimeSessionId: state.setRealtimeSessionId,
       applyRealtimeDelta: state.applyRealtimeDelta,
@@ -81,6 +105,21 @@ export default function BotMarketDataController() {
       setBotFills(fills)
     },
     [setBotFills, setBotOrders],
+  )
+
+  const refreshMarketStat = useCallback(
+    async (symbol: string | null) => {
+      if (!symbol) {
+        setMarketStat(null)
+        return
+      }
+      const stats = await loadSymbolMarketStats({ forceRefresh: true })
+      if (stoppedRef.current) return
+      const currentSymbol = useBotChartStore.getState().symbol
+      if (normalizeMarketSymbol(currentSymbol) !== normalizeMarketSymbol(symbol)) return
+      setMarketStat(findSymbolMarketStat(stats, symbol))
+    },
+    [setMarketStat],
   )
 
   const handleBarUpdate = useCallback(
@@ -143,6 +182,7 @@ export default function BotMarketDataController() {
         setScriptMetadata(null)
         setSelectedBot(null)
         setLiveBoundaryTime(null)
+        setMarketStat(null)
         setBotOrders([])
         setBotFills([])
 
@@ -180,6 +220,9 @@ export default function BotMarketDataController() {
         setBars(historyBars)
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
+        void refreshMarketStat(botSymbol).catch(() => {
+          if (!stoppedRef.current) setMarketStat(null)
+        })
         await refreshExecutionData(selectedBotId).catch(() => undefined)
 
         if (!bot.script_id) {
@@ -253,6 +296,7 @@ export default function BotMarketDataController() {
     setResult,
     setRealtimeSessionId,
     setMarketSyminfo,
+    setMarketStat,
     setScriptMetadata,
     setSymbol,
     setTimeframe,
@@ -262,9 +306,20 @@ export default function BotMarketDataController() {
     setBotOrders,
     setBotFills,
     refreshExecutionData,
+    refreshMarketStat,
     applyRealtimeSnapshot,
     reset,
   ])
+
+  useEffect(() => {
+    if (!selectedBotId || !activeSymbol) return
+    const timer = window.setInterval(() => {
+      void refreshMarketStat(activeSymbol).catch(() => {
+        if (!stoppedRef.current) setMarketStat(null)
+      })
+    }, MARKET_STAT_REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [activeSymbol, refreshMarketStat, selectedBotId, setMarketStat])
 
   useEffect(() => {
     if (!selectedBotId || !lastBotUpdate || lastBotUpdate.bot_id !== selectedBotId) return
