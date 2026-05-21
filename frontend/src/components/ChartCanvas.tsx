@@ -134,7 +134,7 @@ export default function ChartCanvas({
   const viewRangeFromIndex = viewRange?.fromIndex
   const viewRangeToIndex = viewRange?.toIndex
   const futureRightReserve = useFutureRightReserve({
-    barsLength: bars.length,
+    bars,
     barIndexOffset,
     safeResult,
   })

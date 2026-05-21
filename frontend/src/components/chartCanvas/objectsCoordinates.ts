@@ -1,5 +1,6 @@
 import type { IChartApi, Logical, Time } from 'lightweight-charts'
 import { isNaF64, isNaI64, resolveXloc, toTimestamp } from './helpers'
+import { estimateLogicalIndexForTimeMs } from './objectTimeScale'
 import type { PaneObjectsInput } from './objectsTypes'
 import type { AnySeriesApi } from './seriesTypes'
 
@@ -42,7 +43,12 @@ export const createPaneObjectCoordinateContext = (
     : 0
 
   const resolveTimeMsX = (timeMs: number, timestamp?: number) =>
-    toCoordinateNumber(timeScale.timeToCoordinate((timestamp ?? toTimestamp(timeMs)) as Time))
+    toCoordinateNumber(timeScale.timeToCoordinate((timestamp ?? toTimestamp(timeMs)) as Time)) ??
+    (() => {
+      const logical = estimateLogicalIndexForTimeMs(timeMs, barTimestamps)
+      if (logical === null) return null
+      return toCoordinateNumber(timeScale.logicalToCoordinate(logical as unknown as Logical))
+    })()
 
   const resolveX = (x: number, xloc?: string | null) => {
     if (isNaI64(x)) return null
