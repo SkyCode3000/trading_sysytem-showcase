@@ -132,6 +132,7 @@ export interface FillDef {
   plot2_id: string
   color: number
   title?: string | null
+  show_last?: number | null
   display?: number | null
 }
 

@@ -94,6 +94,7 @@ export type ChartStructure = {
       values1: readonly unknown[] | null
       values2: readonly unknown[] | null
       barIndexOffset: number
+      showLast: number | null
       visible: boolean
     }
   >

@@ -2,7 +2,7 @@ import type { ScriptMetadata } from '../../lib/api'
 import type { OhlcvBar } from '../../store/appStore'
 import { TV_THEME } from '../../chart/theme'
 import { alignPlotValues } from './plotSeries'
-import { colorFromRgba, toTimestamp } from './helpers'
+import { clampShowLast, colorFromRgba, toTimestamp } from './helpers'
 import {
   buildPriceFormatOptions,
   resolvePlotPriceFormat,
@@ -82,6 +82,7 @@ export function renderFillSeries({
         values1: values1 ?? null,
         values2: values2 ?? null,
         barIndexOffset: barIndexOffset ?? 0,
+        showLast: fill.show_last ?? null,
         visible: false,
       })
       return
@@ -107,6 +108,7 @@ export function renderFillSeries({
       fillCache.values1 !== (values1 ?? null) ||
       fillCache.values2 !== (values2 ?? null) ||
       fillCache.barIndexOffset !== normalizedBarIndexOffset ||
+      fillCache.showLast !== (fill.show_last ?? null) ||
       !fillCache.visible
 
     const fillOptions = {
@@ -132,7 +134,11 @@ export function renderFillSeries({
       const aligned2 = plot2
         ? alignPlotValues(plot2, values2 ?? [], bars.length, normalizedBarIndexOffset)
         : new Array<number | null>(bars.length).fill(hline2?.price ?? null)
+      const visibleRange = clampShowLast(bars, fill.show_last)
       const fillData: FillBandData[] = bars.map((bar, idx) => {
+        if (idx < visibleRange.start || idx >= visibleRange.end) {
+          return { time: toTimestamp(bar.time) }
+        }
         const v1 = aligned1[idx]
         const v2 = aligned2[idx]
         if (v1 === null || v1 === undefined || v2 === null || v2 === undefined) {
@@ -152,6 +158,7 @@ export function renderFillSeries({
         values1: values1 ?? null,
         values2: values2 ?? null,
         barIndexOffset: normalizedBarIndexOffset,
+        showLast: fill.show_last ?? null,
         visible: true,
       })
     }

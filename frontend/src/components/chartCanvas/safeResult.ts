@@ -26,7 +26,13 @@ export type SafeResult = {
     linewidth: number
     display?: number | null
   }[]
-  fills: { plot1_id: string; plot2_id: string; color: number; display?: number | null }[]
+  fills: {
+    plot1_id: string
+    plot2_id: string
+    color: number
+    show_last?: number | null
+    display?: number | null
+  }[]
   bgcolors: (number | null)[]
   barcolors: (number | null)[]
   plotCandles: CandlePlot[]
