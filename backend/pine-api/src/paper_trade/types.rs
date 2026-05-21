@@ -255,6 +255,128 @@ impl PaperMarketBook {
             .map(|level| level.qty)
             .sum()
     }
+
+    pub fn normalized(&self) -> Self {
+        let mut bids = normalize_depth_levels(&self.bids);
+        let mut asks = normalize_depth_levels(&self.asks);
+        bids.sort_by(|left, right| {
+            right
+                .price
+                .partial_cmp(&left.price)
+                .unwrap_or(Ordering::Equal)
+        });
+        asks.sort_by(|left, right| {
+            left.price
+                .partial_cmp(&right.price)
+                .unwrap_or(Ordering::Equal)
+        });
+        Self { bids, asks }
+    }
+
+    pub fn apply_delta(&mut self, delta: &PaperMarketBook) {
+        apply_depth_delta(&mut self.bids, &delta.bids);
+        apply_depth_delta(&mut self.asks, &delta.asks);
+        *self = self.normalized();
+    }
+}
+
+fn normalize_depth_levels(levels: &[PaperMarketDepthLevel]) -> Vec<PaperMarketDepthLevel> {
+    let mut normalized: Vec<PaperMarketDepthLevel> = Vec::new();
+    for level in levels {
+        if !level.price.is_finite()
+            || level.price <= 0.0
+            || !level.qty.is_finite()
+            || level.qty <= 0.0
+        {
+            continue;
+        }
+        if let Some(existing) = normalized
+            .iter_mut()
+            .find(|candidate| (candidate.price - level.price).abs() <= 1e-9)
+        {
+            existing.qty += level.qty;
+        } else {
+            normalized.push(PaperMarketDepthLevel {
+                price: level.price,
+                qty: level.qty,
+            });
+        }
+    }
+    normalized
+}
+
+fn apply_depth_delta(levels: &mut Vec<PaperMarketDepthLevel>, deltas: &[PaperMarketDepthLevel]) {
+    for delta in deltas {
+        if !delta.price.is_finite() || delta.price <= 0.0 || !delta.qty.is_finite() {
+            continue;
+        }
+        if delta.qty <= 0.0 {
+            levels.retain(|level| (level.price - delta.price).abs() > 1e-9);
+            continue;
+        }
+        if let Some(existing) = levels
+            .iter_mut()
+            .find(|level| (level.price - delta.price).abs() <= 1e-9)
+        {
+            existing.qty = delta.qty;
+        } else {
+            levels.push(PaperMarketDepthLevel {
+                price: delta.price,
+                qty: delta.qty,
+            });
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaperMarketStreamKind {
+    Snapshot,
+    Delta,
+    Trade,
+    Bar,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketStreamEvent {
+    pub symbol: String,
+    pub sequence: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_sequence: Option<u64>,
+    pub timestamp: i64,
+    pub kind: PaperMarketStreamKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<PaperMarketBook>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PaperMarketReplayGap {
+    pub symbol: String,
+    pub expected_sequence: u64,
+    pub actual_sequence: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_sequence: Option<u64>,
+    pub timestamp: i64,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaperMarketReplayReport {
+    pub updates: Vec<PaperMarketUpdate>,
+    #[serde(default)]
+    pub gaps: Vec<PaperMarketReplayGap>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_sequence: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -418,6 +540,10 @@ pub(super) struct PaperTradeState {
     pub(super) last_prices: HashMap<String, f64>,
     pub(super) last_market_times: HashMap<String, i64>,
     pub(super) last_books: HashMap<String, PaperMarketBook>,
+    pub(super) market_replay_books: HashMap<String, PaperMarketBook>,
+    pub(super) market_stream: Vec<PaperMarketStreamEvent>,
+    pub(super) market_sequence_by_symbol: HashMap<String, u64>,
+    pub(super) market_gaps: Vec<PaperMarketReplayGap>,
     pub(super) symbol_rules: HashMap<String, SymbolRules>,
     pub(super) account_metrics: HashMap<String, RollingMetrics>,
     pub(super) next_order_id: u64,
@@ -468,6 +594,10 @@ pub struct PaperTradeSnapshot {
     pub fills: Vec<PaperFill>,
     #[serde(default)]
     pub events: Vec<PaperOrderEvent>,
+    #[serde(default)]
+    pub market_events: Vec<PaperMarketStreamEvent>,
+    #[serde(default)]
+    pub market_gaps: Vec<PaperMarketReplayGap>,
     pub metrics: Option<PaperAccountMetrics>,
 }
 
@@ -496,4 +626,6 @@ pub struct PaperMarketUpdate {
     pub accounts: Vec<PaperAccount>,
     #[serde(default)]
     pub events: Vec<PaperOrderEvent>,
+    #[serde(default)]
+    pub market_gaps: Vec<PaperMarketReplayGap>,
 }

@@ -2375,3 +2375,286 @@ async fn replace_order_records_cancel_new_linked_lifecycle_events() {
         Some(replaced.replacement_order.id.as_str())
     );
 }
+
+#[tokio::test]
+async fn market_stream_delta_reconstructs_book_for_paper_fills() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+
+    service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 1,
+            previous_sequence: None,
+            timestamp: 1,
+            kind: PaperMarketStreamKind::Snapshot,
+            price: Some(100.5),
+            volume: Some(0.0),
+            high: None,
+            low: None,
+            close: None,
+            book: Some(PaperMarketBook {
+                bids: vec![PaperMarketDepthLevel {
+                    price: 100.0,
+                    qty: 10.0,
+                }],
+                asks: vec![PaperMarketDepthLevel {
+                    price: 101.0,
+                    qty: 1.0,
+                }],
+            }),
+        })
+        .await;
+
+    service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 2,
+            previous_sequence: Some(1),
+            timestamp: 2,
+            kind: PaperMarketStreamKind::Delta,
+            price: Some(100.5),
+            volume: Some(0.0),
+            high: None,
+            low: None,
+            close: None,
+            book: Some(PaperMarketBook {
+                bids: Vec::new(),
+                asks: vec![
+                    PaperMarketDepthLevel {
+                        price: 101.0,
+                        qty: 0.0,
+                    },
+                    PaperMarketDepthLevel {
+                        price: 100.5,
+                        qty: 2.0,
+                    },
+                ],
+            }),
+        })
+        .await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+    assert_eq!(order.status, PaperOrderStatus::New);
+
+    let update = service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 3,
+            previous_sequence: Some(2),
+            timestamp: 3,
+            kind: PaperMarketStreamKind::Trade,
+            price: Some(100.5),
+            volume: Some(100.0),
+            high: None,
+            low: None,
+            close: None,
+            book: None,
+        })
+        .await;
+
+    assert!(update.market_gaps.is_empty());
+    assert_eq!(update.fills.len(), 1);
+    assert_eq!(update.fills[0].order_id, order.id);
+    assert_eq!(update.fills[0].price, 100.5);
+    assert_eq!(
+        service
+            .list_market_stream_events(Some("BTCUSDT"))
+            .await
+            .len(),
+        3
+    );
+}
+
+#[tokio::test]
+async fn market_stream_gap_invalidates_stale_book_for_fill_pricing() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+
+    service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 1,
+            previous_sequence: None,
+            timestamp: 1,
+            kind: PaperMarketStreamKind::Snapshot,
+            price: Some(90.0),
+            volume: Some(0.0),
+            high: None,
+            low: None,
+            close: None,
+            book: Some(PaperMarketBook {
+                bids: vec![PaperMarketDepthLevel {
+                    price: 89.5,
+                    qty: 10.0,
+                }],
+                asks: vec![PaperMarketDepthLevel {
+                    price: 90.0,
+                    qty: 10.0,
+                }],
+            }),
+        })
+        .await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            fee_bps: Some(0.0),
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+        })
+        .await;
+    assert_eq!(order.status, PaperOrderStatus::New);
+
+    let update = service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 3,
+            previous_sequence: Some(1),
+            timestamp: 3,
+            kind: PaperMarketStreamKind::Trade,
+            price: Some(100.0),
+            volume: Some(100.0),
+            high: None,
+            low: None,
+            close: None,
+            book: None,
+        })
+        .await;
+
+    assert_eq!(update.market_gaps.len(), 1);
+    assert_eq!(update.market_gaps[0].reason, "sequence_gap");
+    assert_eq!(update.market_gaps[0].expected_sequence, 2);
+    assert_eq!(update.market_gaps[0].actual_sequence, 3);
+    assert_eq!(update.fills.len(), 1);
+    assert_eq!(update.fills[0].order_id, order.id);
+    assert_eq!(update.fills[0].price, 100.0);
+}
+
+#[tokio::test]
+async fn market_stream_delta_without_book_is_reported_as_gap() {
+    let service = PaperTradeService::new();
+    service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 1,
+            previous_sequence: None,
+            timestamp: 1,
+            kind: PaperMarketStreamKind::Snapshot,
+            price: Some(100.0),
+            volume: Some(0.0),
+            high: None,
+            low: None,
+            close: None,
+            book: Some(PaperMarketBook {
+                bids: vec![PaperMarketDepthLevel {
+                    price: 99.5,
+                    qty: 10.0,
+                }],
+                asks: vec![PaperMarketDepthLevel {
+                    price: 100.5,
+                    qty: 10.0,
+                }],
+            }),
+        })
+        .await;
+
+    let update = service
+        .apply_market_stream_event(PaperMarketStreamEvent {
+            symbol: "BTCUSDT".to_string(),
+            sequence: 2,
+            previous_sequence: Some(1),
+            timestamp: 2,
+            kind: PaperMarketStreamKind::Delta,
+            price: Some(100.0),
+            volume: Some(0.0),
+            high: None,
+            low: None,
+            close: None,
+            book: None,
+        })
+        .await;
+
+    assert_eq!(update.market_gaps.len(), 1);
+    assert_eq!(update.market_gaps[0].reason, "delta_without_book");
+    assert_eq!(
+        service.list_market_replay_gaps(Some("BTCUSDT")).await.len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn replay_market_stream_returns_updates_and_gap_report() {
+    let service = PaperTradeService::new();
+    let report = service
+        .replay_market_stream(vec![
+            PaperMarketStreamEvent {
+                symbol: "ETHUSDT".to_string(),
+                sequence: 10,
+                previous_sequence: None,
+                timestamp: 10,
+                kind: PaperMarketStreamKind::Snapshot,
+                price: Some(2_000.0),
+                volume: Some(0.0),
+                high: None,
+                low: None,
+                close: None,
+                book: Some(PaperMarketBook {
+                    bids: vec![PaperMarketDepthLevel {
+                        price: 1_999.5,
+                        qty: 5.0,
+                    }],
+                    asks: vec![PaperMarketDepthLevel {
+                        price: 2_000.5,
+                        qty: 5.0,
+                    }],
+                }),
+            },
+            PaperMarketStreamEvent {
+                symbol: "ETHUSDT".to_string(),
+                sequence: 11,
+                previous_sequence: Some(10),
+                timestamp: 11,
+                kind: PaperMarketStreamKind::Bar,
+                price: None,
+                volume: Some(12.0),
+                high: Some(2_010.0),
+                low: Some(1_990.0),
+                close: Some(2_005.0),
+                book: None,
+            },
+        ])
+        .await;
+
+    assert_eq!(report.updates.len(), 2);
+    assert!(report.gaps.is_empty());
+    assert_eq!(report.last_sequence, Some(11));
+    let snapshot = service.snapshot().await;
+    assert_eq!(snapshot.market_events.len(), 2);
+    assert!(snapshot.market_gaps.is_empty());
+}

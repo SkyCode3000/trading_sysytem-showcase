@@ -13,14 +13,16 @@ mod execution;
 mod lifecycle;
 mod market;
 mod orders;
+mod replay;
 mod types;
 
 use execution::*;
 use lifecycle::*;
 pub use types::{
     PaperAccount, PaperAccountMetrics, PaperFeeTierSnapshot, PaperFill, PaperLiquidityRole,
-    PaperMarketBar, PaperMarketBook, PaperMarketDepthLevel, PaperMarketTick, PaperMarketUpdate,
-    PaperOrder, PaperOrderEvent, PaperOrderEventKind, PaperOrderLifecycle,
+    PaperMarketBar, PaperMarketBook, PaperMarketDepthLevel, PaperMarketReplayGap,
+    PaperMarketReplayReport, PaperMarketStreamEvent, PaperMarketStreamKind, PaperMarketTick,
+    PaperMarketUpdate, PaperOrder, PaperOrderEvent, PaperOrderEventKind, PaperOrderLifecycle,
     PaperOrderReplaceRequest, PaperOrderReplaceResult, PaperOrderRequest, PaperOrderStatus,
     PaperOrderType, PaperPosition, PaperSide, PaperTimeInForce, PaperTradeConfig,
     PaperTradeSnapshot, SymbolRules,

@@ -59,5 +59,15 @@ pub(super) async fn persist_paper_update(
                 ErrorMetadata::default(),
             )
         })?;
+    repo.insert_market_replay_gaps(user_id, &update.market_gaps)
+        .await
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(())
 }

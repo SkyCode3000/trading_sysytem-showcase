@@ -155,6 +155,8 @@ impl PaperTradeService {
             positions: state.positions.values().cloned().collect(),
             fills: state.fills.clone(),
             events: state.order_events.clone(),
+            market_events: state.market_stream.clone(),
+            market_gaps: state.market_gaps.clone(),
             metrics: None,
         }
     }

@@ -87,6 +87,8 @@ pub async fn paper_snapshot(
             .paper_trade()
             .list_order_events(Some(&account_id))
             .await,
+        market_events: state.paper_trade().list_market_stream_events(None).await,
+        market_gaps: state.paper_trade().list_market_replay_gaps(None).await,
         metrics,
     }))
 }

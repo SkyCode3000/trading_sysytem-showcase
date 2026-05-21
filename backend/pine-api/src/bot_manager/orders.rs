@@ -105,6 +105,7 @@ pub(super) async fn cancel_pending_paper_order(
             positions: Vec::new(),
             accounts: Vec::new(),
             events: Vec::new(),
+            market_gaps: Vec::new(),
         },
         run_id,
         bot_order_ids,

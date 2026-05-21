@@ -590,7 +590,7 @@ fn process_due_replace_requests(
 }
 
 impl PaperTradeService {
-    pub(super) async fn process_market(
+    pub(in crate::paper_trade) async fn process_market(
         &self,
         account_id_filter: Option<&str>,
         symbol: &str,
@@ -1213,6 +1213,7 @@ impl PaperTradeService {
             positions: updated_positions.into_values().collect(),
             accounts: updated_accounts.into_values().collect(),
             events,
+            market_gaps: Vec::new(),
         }
     }
 }

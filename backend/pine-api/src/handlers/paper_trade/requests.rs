@@ -24,6 +24,22 @@ pub struct PaperMarketTickRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PaperMarketStreamEventRequest {
+    pub event: PaperMarketStreamEvent,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperMarketReplayRequest {
+    #[serde(default)]
+    pub events: Vec<PaperMarketStreamEvent>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaperMarketStreamQuery {
+    pub symbol: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct PaperAccountQuery {
     pub account_id: Option<String>,
 }

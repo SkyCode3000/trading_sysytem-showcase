@@ -1,10 +1,15 @@
 //! Paper trade persistence
 
 use chrono::{TimeZone, Utc};
+use serde_json::Value;
 use sqlx::postgres::PgPool;
+use sqlx::Row;
 use uuid::Uuid;
 
-use crate::paper_trade::{PaperAccount, PaperFill, PaperOrder, PaperPosition};
+use crate::paper_trade::{
+    PaperAccount, PaperFill, PaperMarketReplayGap, PaperMarketStreamEvent, PaperMarketStreamKind,
+    PaperOrder, PaperPosition,
+};
 
 pub struct PaperRepository {
     pool: PgPool,
@@ -145,10 +150,200 @@ impl PaperRepository {
         }
         Ok(())
     }
+
+    pub async fn insert_market_stream_events(
+        &self,
+        user_id: Uuid,
+        events: &[PaperMarketStreamEvent],
+    ) -> Result<(), sqlx::Error> {
+        for event in events {
+            let book = event
+                .book
+                .as_ref()
+                .and_then(|book| serde_json::to_value(book).ok());
+            sqlx::query(
+                r#"
+                INSERT INTO paper_market_stream_events
+                  (user_id, symbol, sequence, previous_sequence, kind, price, volume,
+                   high, low, close, book, timestamp)
+                VALUES
+                  ($1, $2, $3, $4, $5, $6, $7,
+                   $8, $9, $10, $11, $12)
+                ON CONFLICT (user_id, symbol, sequence)
+                DO UPDATE SET previous_sequence = EXCLUDED.previous_sequence,
+                              kind = EXCLUDED.kind,
+                              price = EXCLUDED.price,
+                              volume = EXCLUDED.volume,
+                              high = EXCLUDED.high,
+                              low = EXCLUDED.low,
+                              close = EXCLUDED.close,
+                              book = EXCLUDED.book,
+                              timestamp = EXCLUDED.timestamp
+                "#,
+            )
+            .bind(user_id)
+            .bind(&event.symbol)
+            .bind(sequence_to_i64(event.sequence))
+            .bind(event.previous_sequence.map(sequence_to_i64))
+            .bind(market_stream_kind_to_db(event.kind))
+            .bind(event.price)
+            .bind(event.volume)
+            .bind(event.high)
+            .bind(event.low)
+            .bind(event.close)
+            .bind(book)
+            .bind(to_ts(event.timestamp))
+            .execute(&self.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn list_market_stream_events(
+        &self,
+        user_id: Uuid,
+        symbol: Option<&str>,
+    ) -> Result<Vec<PaperMarketStreamEvent>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT symbol, sequence, previous_sequence, kind, price, volume,
+                   high, low, close, book, timestamp
+            FROM paper_market_stream_events
+            WHERE user_id = $1 AND ($2::TEXT IS NULL OR symbol = $2)
+            ORDER BY symbol ASC, sequence ASC
+            "#,
+        )
+        .bind(user_id)
+        .bind(symbol)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                let kind: String = row.try_get("kind")?;
+                let book: Option<Value> = row.try_get("book")?;
+                let timestamp: chrono::DateTime<Utc> = row.try_get("timestamp")?;
+                Ok(PaperMarketStreamEvent {
+                    symbol: row.try_get("symbol")?,
+                    sequence: i64_to_sequence(row.try_get("sequence")?),
+                    previous_sequence: row
+                        .try_get::<Option<i64>, _>("previous_sequence")?
+                        .map(i64_to_sequence),
+                    timestamp: timestamp.timestamp_millis(),
+                    kind: market_stream_kind_from_db(&kind),
+                    price: row.try_get("price")?,
+                    volume: row.try_get("volume")?,
+                    high: row.try_get("high")?,
+                    low: row.try_get("low")?,
+                    close: row.try_get("close")?,
+                    book: book.and_then(|value| {
+                        if value.is_null() {
+                            None
+                        } else {
+                            serde_json::from_value(value).ok()
+                        }
+                    }),
+                })
+            })
+            .collect()
+    }
+
+    pub async fn insert_market_replay_gaps(
+        &self,
+        user_id: Uuid,
+        gaps: &[PaperMarketReplayGap],
+    ) -> Result<(), sqlx::Error> {
+        for gap in gaps {
+            sqlx::query(
+                r#"
+                INSERT INTO paper_market_replay_gaps
+                  (user_id, symbol, expected_sequence, actual_sequence,
+                   previous_sequence, timestamp, reason)
+                VALUES
+                  ($1, $2, $3, $4, $5, $6, $7)
+                ON CONFLICT (user_id, symbol, actual_sequence, reason)
+                DO UPDATE SET expected_sequence = EXCLUDED.expected_sequence,
+                              previous_sequence = EXCLUDED.previous_sequence,
+                              timestamp = EXCLUDED.timestamp
+                "#,
+            )
+            .bind(user_id)
+            .bind(&gap.symbol)
+            .bind(sequence_to_i64(gap.expected_sequence))
+            .bind(sequence_to_i64(gap.actual_sequence))
+            .bind(gap.previous_sequence.map(sequence_to_i64))
+            .bind(to_ts(gap.timestamp))
+            .bind(&gap.reason)
+            .execute(&self.pool)
+            .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn list_market_replay_gaps(
+        &self,
+        user_id: Uuid,
+        symbol: Option<&str>,
+    ) -> Result<Vec<PaperMarketReplayGap>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT symbol, expected_sequence, actual_sequence, previous_sequence, timestamp, reason
+            FROM paper_market_replay_gaps
+            WHERE user_id = $1 AND ($2::TEXT IS NULL OR symbol = $2)
+            ORDER BY symbol ASC, actual_sequence ASC, reason ASC
+            "#,
+        )
+        .bind(user_id)
+        .bind(symbol)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                let timestamp: chrono::DateTime<Utc> = row.try_get("timestamp")?;
+                Ok(PaperMarketReplayGap {
+                    symbol: row.try_get("symbol")?,
+                    expected_sequence: i64_to_sequence(row.try_get("expected_sequence")?),
+                    actual_sequence: i64_to_sequence(row.try_get("actual_sequence")?),
+                    previous_sequence: row
+                        .try_get::<Option<i64>, _>("previous_sequence")?
+                        .map(i64_to_sequence),
+                    timestamp: timestamp.timestamp_millis(),
+                    reason: row.try_get("reason")?,
+                })
+            })
+            .collect()
+    }
 }
 
 fn to_ts(value_ms: i64) -> chrono::DateTime<Utc> {
     Utc.timestamp_millis_opt(value_ms)
         .single()
         .unwrap_or_else(Utc::now)
+}
+
+fn sequence_to_i64(value: u64) -> i64 {
+    value.min(i64::MAX as u64) as i64
+}
+
+fn i64_to_sequence(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or(0)
+}
+
+fn market_stream_kind_to_db(kind: PaperMarketStreamKind) -> &'static str {
+    match kind {
+        PaperMarketStreamKind::Snapshot => "snapshot",
+        PaperMarketStreamKind::Delta => "delta",
+        PaperMarketStreamKind::Trade => "trade",
+        PaperMarketStreamKind::Bar => "bar",
+    }
+}
+
+fn market_stream_kind_from_db(value: &str) -> PaperMarketStreamKind {
+    match value {
+        "snapshot" => PaperMarketStreamKind::Snapshot,
+        "delta" => PaperMarketStreamKind::Delta,
+        "bar" => PaperMarketStreamKind::Bar,
+        _ => PaperMarketStreamKind::Trade,
+    }
 }

@@ -188,6 +188,18 @@ fn paper_routes() -> Router<AppState> {
         .route("/v1/paper/metrics", get(handlers::paper_metrics))
         .route("/v1/paper/market/bar", post(handlers::paper_process_bar))
         .route("/v1/paper/market/tick", post(handlers::paper_process_tick))
+        .route(
+            "/v1/paper/market/stream",
+            get(handlers::paper_list_market_stream).post(handlers::paper_process_stream_event),
+        )
+        .route(
+            "/v1/paper/market/replay",
+            post(handlers::paper_replay_market_stream),
+        )
+        .route(
+            "/v1/paper/market/gaps",
+            get(handlers::paper_list_market_gaps),
+        )
 }
 
 fn bot_routes() -> Router<AppState> {
