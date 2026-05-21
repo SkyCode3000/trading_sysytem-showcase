@@ -68,6 +68,8 @@ pub struct BotOrderResponse {
     pub price: Option<f64>,
     pub stop_price: Option<f64>,
     pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rejection_reason: Option<String>,
     pub filled_qty: f64,
     pub avg_fill_price: Option<f64>,
     pub created_at: i64,

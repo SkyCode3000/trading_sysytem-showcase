@@ -11,6 +11,9 @@ type BotDetailsOrdersPanelProps = {
   onCancelOrder: (orderId: string) => void
 }
 
+const formatRejectionReason = (reason?: string | null) =>
+  reason ? reason.replace(/_/g, ' ') : 'unknown reason'
+
 export default function BotDetailsOrdersPanel({
   orders,
   isLoading,
@@ -31,6 +34,7 @@ export default function BotDetailsOrdersPanel({
           orders.slice(0, 16).map((order) => {
             const status = order.status.toLowerCase()
             const canCancel = order.order_id && (status === 'new' || status === 'partially_filled')
+            const rejectionReason = status === 'rejected' ? formatRejectionReason(order.rejection_reason) : null
             return (
               <div
                 key={order.id}
@@ -52,6 +56,11 @@ export default function BotDetailsOrdersPanel({
                     <div className="mt-1 text-xs text-muted-foreground">{order.status}</div>
                   </div>
                 </div>
+                {rejectionReason ? (
+                  <div className="mt-2 rounded bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                    Rejected: {rejectionReason}
+                  </div>
+                ) : null}
 
                 <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

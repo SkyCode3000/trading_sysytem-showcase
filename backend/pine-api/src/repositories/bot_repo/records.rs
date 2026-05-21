@@ -38,6 +38,7 @@ pub struct BotOrderRecord {
     pub price: Option<f64>,
     pub stop_price: Option<f64>,
     pub status: String,
+    pub rejection_reason: Option<String>,
     pub filled_qty: f64,
     pub avg_fill_price: Option<f64>,
     pub created_at: DateTime<Utc>,

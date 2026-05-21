@@ -34,6 +34,7 @@ export interface BotOrderRecord {
   price?: number | null
   stop_price?: number | null
   status: string
+  rejection_reason?: string | null
   filled_qty: number
   avg_fill_price?: number | null
   created_at: number

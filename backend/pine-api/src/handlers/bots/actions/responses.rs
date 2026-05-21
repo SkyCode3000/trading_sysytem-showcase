@@ -17,6 +17,7 @@ pub(super) fn order_response(
         price: order.price,
         stop_price: order.stop_price,
         status,
+        rejection_reason: order.rejection_reason.clone(),
         filled_qty: order.filled_qty,
         avg_fill_price: order.avg_fill_price,
         created_at: order.created_at,

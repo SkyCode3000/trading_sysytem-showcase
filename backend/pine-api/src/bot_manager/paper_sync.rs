@@ -132,23 +132,31 @@ pub(super) async fn record_bot_order(
             order.price,
             order.stop_price,
             &status,
+            order.rejection_reason.as_deref(),
             order.filled_qty,
             order.avg_fill_price,
         )
         .await;
+    let (level, message) = if order.status == PaperOrderStatus::Rejected {
+        ("warning", "order_rejected")
+    } else {
+        ("info", "order_submitted")
+    };
     log_bot_event(
         bot_repo,
         bot_id,
         run_id,
-        "info",
-        "order_submitted",
+        level,
+        message,
         json!({
             "order_id": order.id,
             "side": side,
             "order_type": order_type,
             "qty": order.qty,
             "price": order.price,
+            "stop_price": order.stop_price,
             "status": status,
+            "rejection_reason": order.rejection_reason.as_deref(),
         }),
     )
     .await;
@@ -193,6 +201,7 @@ pub(super) async fn record_bot_updates(
                 order.price,
                 order.stop_price,
                 &status,
+                order.rejection_reason.as_deref(),
                 order.filled_qty,
                 order.avg_fill_price,
             )

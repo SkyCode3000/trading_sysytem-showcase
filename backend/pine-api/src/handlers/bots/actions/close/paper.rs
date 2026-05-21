@@ -136,7 +136,13 @@ async fn submit_close_order(
         })
         .await;
     if order.status == PaperOrderStatus::Rejected {
-        return Err(errors::bad_request("Close order rejected."));
+        return Err(errors::bad_request(format!(
+            "Close order rejected: {}.",
+            order
+                .rejection_reason
+                .as_deref()
+                .unwrap_or("unknown_reason")
+        )));
     }
     Ok(order)
 }

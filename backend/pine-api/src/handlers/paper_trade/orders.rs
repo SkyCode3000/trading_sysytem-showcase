@@ -10,10 +10,17 @@ pub async fn paper_submit_order(
     req.account_id = auth.id.to_string();
     let order = state.paper_trade().submit_order(req).await;
     if order.status == crate::paper_trade::PaperOrderStatus::Rejected {
+        let message = format!(
+            "Order rejected: {}.",
+            order
+                .rejection_reason
+                .as_deref()
+                .unwrap_or("unknown_reason")
+        );
         return Err(error_response_with_code(
             StatusCode::BAD_REQUEST,
             ErrorCode::ApiInvalidRequest,
-            "Order rejected.",
+            message,
             ErrorMetadata::default(),
         ));
     }

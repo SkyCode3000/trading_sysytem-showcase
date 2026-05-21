@@ -12,6 +12,7 @@ impl BotRepository {
         price: Option<f64>,
         stop_price: Option<f64>,
         status: &str,
+        rejection_reason: Option<&str>,
         filled_qty: f64,
         avg_fill_price: Option<f64>,
     ) -> Result<(), sqlx::Error> {
@@ -19,11 +20,12 @@ impl BotRepository {
         sqlx::query(
             r#"
             INSERT INTO bot_orders
-              (id, bot_id, order_id, side, order_type, qty, price, stop_price, status, filled_qty, avg_fill_price, created_at)
+              (id, bot_id, order_id, side, order_type, qty, price, stop_price, status, rejection_reason, filled_qty, avg_fill_price, created_at)
             VALUES
-              ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+              ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             ON CONFLICT (bot_id, order_id)
             DO UPDATE SET status = EXCLUDED.status,
+                          rejection_reason = EXCLUDED.rejection_reason,
                           price = EXCLUDED.price,
                           stop_price = EXCLUDED.stop_price,
                           qty = EXCLUDED.qty,
@@ -40,6 +42,7 @@ impl BotRepository {
         .bind(price)
         .bind(stop_price)
         .bind(status)
+        .bind(rejection_reason)
         .bind(filled_qty)
         .bind(avg_fill_price)
         .bind(now)
@@ -81,7 +84,7 @@ impl BotRepository {
     ) -> Result<Vec<BotOrderRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
-            SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, filled_qty, avg_fill_price, created_at
+            SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, rejection_reason, filled_qty, avg_fill_price, created_at
             FROM bot_orders
             WHERE bot_id = $1
             ORDER BY created_at DESC
@@ -103,7 +106,7 @@ impl BotRepository {
     ) -> Result<Option<BotOrderRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, filled_qty, avg_fill_price, created_at
+            SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, rejection_reason, filled_qty, avg_fill_price, created_at
             FROM bot_orders
             WHERE bot_id = $1 AND order_id = $2
             LIMIT 1

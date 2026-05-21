@@ -1,5 +1,31 @@
 use super::*;
 
+const REJECT_INVALID_ORDER: &str = "invalid_order";
+const REJECT_ACCOUNT_NOT_FOUND: &str = "account_not_found";
+const REJECT_INVALID_MARKET_LEVELS: &str = "invalid_market_levels";
+const REJECT_INVALID_LIMIT_LEVELS: &str = "invalid_limit_levels";
+const REJECT_INVALID_STOP_LEVELS: &str = "invalid_stop_levels";
+const REJECT_INVALID_STOP_LIMIT_LEVELS: &str = "invalid_stop_limit_levels";
+const REJECT_INVALID_TIME_IN_FORCE: &str = "invalid_time_in_force";
+const REJECT_INVALID_PRICE: &str = "invalid_price";
+const REJECT_INVALID_STOP_PRICE: &str = "invalid_stop_price";
+const REJECT_INVALID_QUANTITY: &str = "invalid_quantity";
+const REJECT_INVALID_PRICE_TICK: &str = "invalid_price_tick";
+const REJECT_INVALID_STOP_PRICE_TICK: &str = "invalid_stop_price_tick";
+const REJECT_INSUFFICIENT_POSITION: &str = "insufficient_position";
+const REJECT_MISSING_REFERENCE_PRICE: &str = "missing_reference_price";
+const REJECT_BELOW_MIN_NOTIONAL: &str = "below_min_notional";
+const REJECT_INSUFFICIENT_BALANCE: &str = "insufficient_balance";
+
+fn reject_order(
+    status: &mut PaperOrderStatus,
+    reason: &mut Option<&'static str>,
+    value: &'static str,
+) {
+    *status = PaperOrderStatus::Rejected;
+    reason.get_or_insert(value);
+}
+
 impl PaperTradeService {
     pub async fn submit_order(&self, request: PaperOrderRequest) -> PaperOrder {
         let mut state = self.inner.write().await;
@@ -7,31 +33,48 @@ impl PaperTradeService {
         state.next_order_id = state.next_order_id.saturating_add(1);
         let order_id = format!("pt-{}", state.next_order_id);
         let mut status = PaperOrderStatus::New;
+        let mut rejection_reason = None;
         if !request.qty.is_finite() || request.qty <= 0.0 || request.symbol.trim().is_empty() {
-            status = PaperOrderStatus::Rejected;
+            reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_ORDER);
         }
         if !state.accounts.contains_key(&request.account_id) {
-            status = PaperOrderStatus::Rejected;
+            reject_order(&mut status, &mut rejection_reason, REJECT_ACCOUNT_NOT_FOUND);
         }
         match request.order_type {
             PaperOrderType::Market => {
                 if request.price.is_some() || request.stop_price.is_some() {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_MARKET_LEVELS,
+                    );
                 }
             }
             PaperOrderType::Limit => {
                 if request.price.is_none() || request.stop_price.is_some() {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_LIMIT_LEVELS,
+                    );
                 }
             }
             PaperOrderType::Stop => {
                 if request.stop_price.is_none() || request.price.is_some() {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_STOP_LEVELS,
+                    );
                 }
             }
             PaperOrderType::StopLimit => {
                 if request.stop_price.is_none() || request.price.is_none() {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_STOP_LIMIT_LEVELS,
+                    );
                 }
             }
         }
@@ -40,7 +83,11 @@ impl PaperTradeService {
             PaperOrderType::Market | PaperOrderType::Stop
         ) && request.time_in_force != PaperTimeInForce::Gtc
         {
-            status = PaperOrderStatus::Rejected;
+            reject_order(
+                &mut status,
+                &mut rejection_reason,
+                REJECT_INVALID_TIME_IN_FORCE,
+            );
         }
         let fee_locked = request.maker_fee_bps.is_some()
             || request.taker_fee_bps.is_some()
@@ -71,26 +118,38 @@ impl PaperTradeService {
         let stop_price = request.stop_price;
         if let Some(value) = price {
             if !value.is_finite() || value <= 0.0 {
-                status = PaperOrderStatus::Rejected;
+                reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_PRICE);
             }
         }
         if let Some(value) = stop_price {
             if !value.is_finite() || value <= 0.0 {
-                status = PaperOrderStatus::Rejected;
+                reject_order(
+                    &mut status,
+                    &mut rejection_reason,
+                    REJECT_INVALID_STOP_PRICE,
+                );
             }
         }
         if let Some(rules) = &rules {
             if !rules.validate_qty(qty) {
-                status = PaperOrderStatus::Rejected;
+                reject_order(&mut status, &mut rejection_reason, REJECT_INVALID_QUANTITY);
             }
             if let Some(value) = price {
                 if !rules.validate_price(value) {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_PRICE_TICK,
+                    );
                 }
             }
             if let Some(value) = stop_price {
                 if !rules.validate_price(value) {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_INVALID_STOP_PRICE_TICK,
+                    );
                 }
             }
         }
@@ -113,7 +172,11 @@ impl PaperTradeService {
                         .unwrap_or(0.0);
                     let reserved = reserved_sell_qty(&state, &request.account_id, &request.symbol);
                     if position_qty - reserved + 1e-12 < qty {
-                        status = PaperOrderStatus::Rejected;
+                        reject_order(
+                            &mut status,
+                            &mut rejection_reason,
+                            REJECT_INSUFFICIENT_POSITION,
+                        );
                     }
                 }
                 let price_check = match request.order_type {
@@ -127,7 +190,11 @@ impl PaperTradeService {
                 if let Some(price_check) = price_check {
                     if let Some(rules) = &rules {
                         if !rules.meets_min_notional(price_check * qty) {
-                            status = PaperOrderStatus::Rejected;
+                            reject_order(
+                                &mut status,
+                                &mut rejection_reason,
+                                REJECT_BELOW_MIN_NOTIONAL,
+                            );
                         }
                     }
                     if request.side == PaperSide::Buy {
@@ -144,11 +211,19 @@ impl PaperTradeService {
                         let reserved = reserved_buy_notional(&state, &request.account_id);
                         let est_total = price_check * qty + est_commission;
                         if account.balance - reserved + 1e-12 < est_total {
-                            status = PaperOrderStatus::Rejected;
+                            reject_order(
+                                &mut status,
+                                &mut rejection_reason,
+                                REJECT_INSUFFICIENT_BALANCE,
+                            );
                         }
                     }
                 } else {
-                    status = PaperOrderStatus::Rejected;
+                    reject_order(
+                        &mut status,
+                        &mut rejection_reason,
+                        REJECT_MISSING_REFERENCE_PRICE,
+                    );
                 }
             }
         }
@@ -159,6 +234,7 @@ impl PaperTradeService {
             side: request.side,
             order_type: request.order_type,
             status,
+            rejection_reason: rejection_reason.map(str::to_string),
             time_in_force: request.time_in_force,
             liquidity_role,
             qty,

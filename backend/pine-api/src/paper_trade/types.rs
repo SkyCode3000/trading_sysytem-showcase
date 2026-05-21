@@ -65,6 +65,8 @@ pub struct PaperOrder {
     pub side: PaperSide,
     pub order_type: PaperOrderType,
     pub status: PaperOrderStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection_reason: Option<String>,
     pub time_in_force: PaperTimeInForce,
     pub liquidity_role: PaperLiquidityRole,
     pub qty: f64,

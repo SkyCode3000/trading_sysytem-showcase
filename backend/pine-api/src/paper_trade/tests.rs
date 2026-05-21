@@ -616,3 +616,56 @@ async fn account_scoped_tick_does_not_fill_other_accounts_orders() {
     assert_eq!(updated_b.status, PaperOrderStatus::New);
     assert_eq!(updated_b.filled_qty, 0.0);
 }
+
+#[tokio::test]
+async fn rejected_order_keeps_rejection_reason() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 100_000.0).await;
+    service
+        .set_symbol_rules(
+            "BTCUSDT",
+            SymbolRules {
+                mintick: Some(0.05),
+                min_qty: Some(0.001),
+                max_qty: None,
+                qty_step: Some(0.001),
+                min_notional: Some(5.0),
+            },
+        )
+        .await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let order = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Limit,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 1.0,
+            price: Some(100.03),
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+        })
+        .await;
+
+    assert_eq!(order.status, PaperOrderStatus::Rejected);
+    assert_eq!(
+        order.rejection_reason.as_deref(),
+        Some("invalid_price_tick")
+    );
+
+    let stored = service
+        .list_orders(Some("acct"))
+        .await
+        .into_iter()
+        .find(|candidate| candidate.id == order.id)
+        .expect("rejected order should remain inspectable");
+    assert_eq!(
+        stored.rejection_reason.as_deref(),
+        Some("invalid_price_tick")
+    );
+}

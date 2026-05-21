@@ -116,7 +116,13 @@ async fn modify_paper_order(
     persist_bot_order(repo, bot.id, &replacement).await?;
 
     if replacement.status == PaperOrderStatus::Rejected {
-        return Err(errors::bad_request("Replacement order rejected."));
+        return Err(errors::bad_request(format!(
+            "Replacement order rejected: {}.",
+            replacement
+                .rejection_reason
+                .as_deref()
+                .unwrap_or("unknown_reason")
+        )));
     }
 
     Ok(responses::order_response_with_order_id(&replacement))
@@ -190,6 +196,7 @@ async fn persist_bot_order(
         order.price,
         order.stop_price,
         &status,
+        order.rejection_reason.as_deref(),
         order.filled_qty,
         order.avg_fill_price,
     )

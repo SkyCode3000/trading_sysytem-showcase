@@ -197,6 +197,7 @@ pub(super) async fn cancel_bot_order_runtime(
             order.price,
             order.stop_price,
             &status,
+            order.rejection_reason.as_deref(),
             order.filled_qty,
             order.avg_fill_price,
         )
@@ -289,7 +290,13 @@ pub(super) async fn close_bot_position_runtime(
         })
         .await;
     if order.status == crate::paper_trade::PaperOrderStatus::Rejected {
-        return Err("Close order rejected.".to_string());
+        return Err(format!(
+            "Close order rejected: {}.",
+            order
+                .rejection_reason
+                .as_deref()
+                .unwrap_or("unknown_reason")
+        ));
     }
 
     let update = state

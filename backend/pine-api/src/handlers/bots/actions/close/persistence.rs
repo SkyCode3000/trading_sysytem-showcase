@@ -43,6 +43,7 @@ pub(super) async fn persist_bot_order(
         order.price,
         order.stop_price,
         &status,
+        order.rejection_reason.as_deref(),
         order.filled_qty,
         order.avg_fill_price,
     )

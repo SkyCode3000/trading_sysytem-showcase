@@ -74,7 +74,13 @@ pub(super) async fn modify_bot_order_runtime(
     persist_bot_order_snapshot(bot_repo, bot.id, &replacement).await?;
 
     if replacement.status == PaperOrderStatus::Rejected {
-        return Err("Replacement order rejected.".to_string());
+        return Err(format!(
+            "Replacement order rejected: {}.",
+            replacement
+                .rejection_reason
+                .as_deref()
+                .unwrap_or("unknown_reason")
+        ));
     }
 
     bot_order_ids.insert(replacement.id.clone());
@@ -151,6 +157,7 @@ async fn persist_bot_order_snapshot(
             order.price,
             order.stop_price,
             &status,
+            order.rejection_reason.as_deref(),
             order.filled_qty,
             order.avg_fill_price,
         )

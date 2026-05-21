@@ -82,13 +82,14 @@ impl PaperRepository {
                 INSERT INTO paper_orders
                   (user_id, order_id, symbol, side, order_type, status, time_in_force,
                    qty, price, stop_price, filled_qty, avg_fill_price,
-                   maker_fee_bps, taker_fee_bps, slippage_bps, updated_at, created_at)
+                   maker_fee_bps, taker_fee_bps, slippage_bps, rejection_reason, updated_at, created_at)
                 VALUES
                   ($1, $2, $3, $4, $5, $6, $7,
                    $8, $9, $10, $11, $12,
-                   $13, $14, $15, $16, $17)
+                   $13, $14, $15, $16, $17, $18)
                 ON CONFLICT (user_id, order_id)
                 DO UPDATE SET status = EXCLUDED.status,
+                              rejection_reason = EXCLUDED.rejection_reason,
                               filled_qty = EXCLUDED.filled_qty,
                               avg_fill_price = EXCLUDED.avg_fill_price,
                               updated_at = EXCLUDED.updated_at
@@ -109,6 +110,7 @@ impl PaperRepository {
             .bind(order.maker_fee_bps)
             .bind(order.taker_fee_bps)
             .bind(order.slippage_bps)
+            .bind(order.rejection_reason.as_deref())
             .bind(to_ts(order.updated_at))
             .bind(to_ts(order.created_at))
             .execute(&self.pool)

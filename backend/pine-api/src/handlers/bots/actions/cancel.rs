@@ -91,6 +91,7 @@ async fn cancel_paper_order(
         order.price,
         order.stop_price,
         &status,
+        order.rejection_reason.as_deref(),
         order.filled_qty,
         order.avg_fill_price,
     )
