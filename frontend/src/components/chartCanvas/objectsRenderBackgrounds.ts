@@ -33,11 +33,12 @@ export const buildRenderBgRects = (
     const left = prevX === null ? x - fallbackHalfWidth : (prevX + x) / 2
     const right = nextX === null ? x + fallbackHalfWidth : (x + nextX) / 2
     if (!Number.isFinite(left) || !Number.isFinite(right) || right <= left) return
-    bgRects.push({
-      left,
-      right,
-      color,
-    })
+    const previous = bgRects[bgRects.length - 1]
+    if (previous && previous.color === color && Math.abs(previous.right - left) <= 0.5) {
+      previous.right = right
+      return
+    }
+    bgRects.push({ left, right, color })
   })
   return bgRects
 }
