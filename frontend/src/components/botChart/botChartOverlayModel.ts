@@ -50,7 +50,8 @@ const levelRole = (
 
 export const alignBotBoundaryTime = (bars: OhlcvBar[], boundaryTime?: number | null) => {
   if (!boundaryTime || bars.length === 0) return null
-  const index = findBarIndexByTime(bars, boundaryTime)
+  if (boundaryTime <= bars[0].time) return bars[0].time
+  const index = findBarIndexByTime(bars, boundaryTime, { clampAfterLast: true })
   return index === null ? null : bars[index].time
 }
 
@@ -70,8 +71,8 @@ export const buildBotTradeMarkers = (
       const side = fill.order_id ? orderSideById.get(fill.order_id) ?? 'unknown' : 'unknown'
       const label =
         side === 'unknown'
-          ? `BOT FILL ${fill.price}`
-          : `${side === 'sell' ? 'BOT SELL' : 'BOT BUY'} ${fill.price}`
+          ? 'BOT FILL'
+          : side === 'sell' ? 'BOT SELL' : 'BOT BUY'
       return {
         id: fill.id,
         time: fill.timestamp,

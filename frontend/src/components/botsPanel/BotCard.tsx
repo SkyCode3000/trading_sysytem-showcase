@@ -33,6 +33,35 @@ interface BotCardProps {
   onDeleteBot: (bot: BotResponse) => void
 }
 
+type MetricTone = 'positive' | 'negative'
+
+function FooterMetric({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone?: MetricTone
+}) {
+  return (
+    <div className="min-w-0 rounded-md border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1.5">
+      <div className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={cn(
+          'mt-1 truncate text-[11px] font-semibold text-foreground/90',
+          tone === 'positive' && 'text-[hsl(var(--tv-green))]',
+          tone === 'negative' && 'text-[hsl(var(--tv-red))]',
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
 export default function BotCard({
   bot,
   scriptName,
@@ -60,37 +89,49 @@ export default function BotCard({
   const trades = stats?.trades ?? 0
   const updatedAt = stats?.last_update ?? bot.updated_at
   const metaTone = netPnl != null && netPnl > 0 ? 'positive' : netPnl != null && netPnl < 0 ? 'negative' : undefined
+  const unrealizedTone =
+    unrealizedPnl != null && unrealizedPnl > 0
+      ? 'positive'
+      : unrealizedPnl != null && unrealizedPnl < 0
+        ? 'negative'
+        : undefined
+  const realizedTone =
+    realizedPnl != null && realizedPnl > 0
+      ? 'positive'
+      : realizedPnl != null && realizedPnl < 0
+        ? 'negative'
+        : undefined
 
   return (
-    <div
+    <article
       className={cn(
         'relative overflow-visible rounded-lg border transition-all',
         isSelected
-          ? 'border-[hsl(var(--primary)/0.26)] bg-[hsl(var(--surface-soft)/0.26)] shadow-[0_12px_28px_hsl(var(--shadow)/0.18)]'
-          : 'border-border/70 bg-[hsl(var(--surface-soft)/0.16)] hover:border-[hsl(var(--primary)/0.16)] hover:bg-[hsl(var(--surface-soft)/0.22)]',
+          ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.28)] shadow-[0_14px_30px_hsl(var(--shadow)/0.2)]'
+          : 'border-border/65 bg-[hsl(var(--surface-soft)/0.14)] hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.2)]',
       )}
     >
-      <div className="cursor-pointer px-4 py-4" onClick={() => onSelect(bot.id)}>
+      <div className="cursor-pointer px-3.5 py-3.5" onClick={() => onSelect(bot.id)}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="font-mono text-[15px] font-semibold text-foreground">{bot.symbol}</div>
-              <span className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-1 text-[11px] text-muted-foreground">
+              <span className="rounded-full border border-border/75 bg-[hsl(var(--surface-soft)/0.45)] px-2 py-0.5 text-[11px] text-muted-foreground">
                 {bot.timeframe}
               </span>
               <span
                 className={cn(
-                  'rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]',
+                  'rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]',
                   statusClass,
                 )}
               >
                 {formatStatusLabel(t, bot.status)}
               </span>
             </div>
-            <div className="mt-2 truncate text-sm text-foreground/88">{scriptName}</div>
+            <div className="mt-2 truncate text-[13px] text-foreground/88">{scriptName}</div>
           </div>
 
-          <div className="flex items-start gap-2">
+          <div className="flex shrink-0 items-start gap-2">
             <div className="hidden text-right text-[11px] text-muted-foreground md:block">
               <div>{t('bots.updated')}</div>
               <div className="mt-1 text-foreground/80">{formatRelativeTime(t, updatedAt)}</div>
@@ -154,33 +195,45 @@ export default function BotCard({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <InlineStat label={t('bots.netPnl')} value={formatSignedNumber(netPnl, 2)} tone={metaTone} />
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <InlineStat
+            label={t('bots.netPnl')}
+            value={formatSignedNumber(netPnl, 2)}
+            tone={metaTone}
+            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+          />
           <InlineStat
             label={t('bots.unrealized')}
             value={formatSignedNumber(unrealizedPnl, 2)}
-            tone={
-              unrealizedPnl != null && unrealizedPnl > 0
-                ? 'positive'
-                : unrealizedPnl != null && unrealizedPnl < 0
-                  ? 'negative'
-                  : undefined
-            }
+            tone={unrealizedTone}
+            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
           />
-          <InlineStat label={t('bots.position')} value={buildPositionLabel(t, stats)} />
-          <InlineStat label={t('bots.last')} value={formatNumber(lastPrice, 4)} />
         </div>
 
-        <div className="mt-3 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{t('bots.realized')} {formatSignedNumber(realizedPnl, 2)}</span>
-            <span>{t('bots.fees')} {formatNumber(feesPaid, 2)}</span>
-            <span>{t('bots.orders')} {formatCompact(orders)}</span>
-            <span>{t('bots.trades')} {formatCompact(trades)}</span>
-            <span className="md:hidden">{t('bots.updated')} {formatRelativeTime(t, updatedAt)}</span>
+        <div className="mt-2 grid grid-cols-[minmax(0,1.2fr)_minmax(112px,0.8fr)] gap-2">
+          <InlineStat
+            label={t('bots.position')}
+            value={buildPositionLabel(t, stats)}
+            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+            valueClassName="whitespace-normal break-words text-[12px] leading-snug"
+          />
+          <InlineStat
+            label={t('bots.last')}
+            value={formatNumber(lastPrice, 4)}
+            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+          />
+        </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-border/55 pt-2 min-[1500px]:grid-cols-4">
+          <FooterMetric label={t('bots.realized')} value={formatSignedNumber(realizedPnl, 2)} tone={realizedTone} />
+          <FooterMetric label={t('bots.fees')} value={formatNumber(feesPaid, 2)} />
+          <FooterMetric label={t('bots.orders')} value={formatCompact(orders)} />
+          <FooterMetric label={t('bots.trades')} value={formatCompact(trades)} />
+          <div className="col-span-2 text-[11px] text-muted-foreground md:hidden min-[1500px]:col-span-4">
+            {t('bots.updated')} {formatRelativeTime(t, updatedAt)}
           </div>
         </div>
       </div>
-    </div>
+    </article>
   )
 }

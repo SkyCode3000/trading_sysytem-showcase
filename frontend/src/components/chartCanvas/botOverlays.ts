@@ -8,6 +8,7 @@ import type { ChartRenderContext } from './renderTypes'
 
 const LIVE_BUY = '#38BDF8'
 const LIVE_SELL = '#F59E0B'
+const BOT_MARKER_TEXT_LIMIT = 48
 const LEVEL_COLORS: Record<BotChartOrderLevel['role'], string> = {
   entry: '#60A5FA',
   limit: '#60A5FA',
@@ -30,6 +31,16 @@ const formatNumber = (value: number) => {
   return value.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
 }
 
+const botMarkerText = (
+  marker: BotChartTradeMarker,
+  dense: boolean,
+  isSell: boolean,
+  isUnknown: boolean,
+) => {
+  if (dense) return undefined
+  return marker.label ?? `${isUnknown ? 'BOT FILL' : isSell ? 'BOT SELL' : 'BOT BUY'} ${formatNumber(marker.price)}`
+}
+
 type RenderBotTradeMarkersOptions = {
   bars: ChartRenderContext['bars']
   botTradeMarkers?: BotChartTradeMarker[]
@@ -45,19 +56,24 @@ export const renderBotTradeMarkers = ({
   if (structure.botTradeMarkersSourceKey === key) return
 
   const markers: SeriesMarker<Time>[] = []
+  const denseMarkers = (botTradeMarkers?.length ?? 0) > BOT_MARKER_TEXT_LIMIT
+  const denseBuckets = new Set<string>()
   for (const marker of botTradeMarkers ?? []) {
     const index = findBarIndexByTime(bars, marker.time)
     if (index === null) continue
     const isSell = marker.side === 'sell'
     const isUnknown = marker.side === 'unknown'
+    if (denseMarkers) {
+      const bucketKey = `${index}:${marker.side}`
+      if (denseBuckets.has(bucketKey)) continue
+      denseBuckets.add(bucketKey)
+    }
     markers.push({
       time: toTimestamp(bars[index].time),
       position: isSell ? 'aboveBar' : 'belowBar',
       color: isUnknown ? TV_THEME.textStrong : isSell ? LIVE_SELL : LIVE_BUY,
       shape: isUnknown ? 'circle' : isSell ? 'arrowDown' : 'arrowUp',
-      text:
-        marker.label ??
-        `${isUnknown ? 'BOT FILL' : isSell ? 'BOT SELL' : 'BOT BUY'} ${formatNumber(marker.price)}`,
+      text: botMarkerText(marker, denseMarkers, isSell, isUnknown),
     })
   }
 

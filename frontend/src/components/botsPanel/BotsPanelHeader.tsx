@@ -41,7 +41,7 @@ export function BotsPanelHeader({
   const { t } = useI18n()
   const hasStrategyOptions = scopeOptions.length > 0
   return (
-    <PanelHeader className="px-4 py-3">
+    <PanelHeader className="items-start px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-3">
           <Bot size={16} className="text-muted-foreground" />
@@ -75,13 +75,13 @@ export function BotsPanelHeader({
           </div>
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-1">
             {totalBots} {t('bots.total')}
           </span>
-          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-1">
             {runningBots} {t('bots.live')}
           </span>
-          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.3)] px-2 py-1">
+          <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-1">
             {positionedBots} {t('bots.inPosition')}
           </span>
         </div>
@@ -112,13 +112,14 @@ export function BotsPanelSummary({
   return (
     <div className="border-b border-border/60 px-4 py-3">
       <div className="grid grid-cols-3 gap-2">
-        <SummaryTile label={t('bots.live')} value={formatCompact(runningBots)} />
+        <SummaryTile label={t('bots.live')} value={formatCompact(runningBots)} className="py-2.5" />
         <SummaryTile
           label={t('bots.netPnl')}
           value={formatSignedNumber(netPnl, 2)}
           tone={netPnl > 0 ? 'positive' : netPnl < 0 ? 'negative' : undefined}
+          className="py-2.5"
         />
-        <SummaryTile label={t('bots.inPosition')} value={formatCompact(positionedBots)} />
+        <SummaryTile label={t('bots.inPosition')} value={formatCompact(positionedBots)} className="py-2.5" />
       </div>
     </div>
   )

@@ -67,8 +67,8 @@ export default function BotsWorkspace({
   const contentGridClassName = useMemo(
     () =>
       isBuilderVisible
-        ? 'grid min-h-0 flex-1 gap-4 xl:grid-cols-[408px_minmax(0,1fr)]'
-        : 'grid min-h-0 flex-1 gap-4 xl:grid-cols-[408px_minmax(0,1fr)_360px]',
+        ? 'grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(460px,0.34fr)_minmax(0,1fr)] 2xl:grid-cols-[520px_minmax(0,1fr)]'
+        : 'grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(460px,0.3fr)_minmax(0,1fr)_380px] 2xl:grid-cols-[520px_minmax(0,1fr)_400px]',
     [isBuilderVisible],
   )
 
@@ -98,10 +98,10 @@ export default function BotsWorkspace({
   }
 
   return (
-    <main className="flex-1 overflow-hidden px-4 pb-4">
+    <main className="flex-1 overflow-hidden px-3 pb-3 lg:px-4 lg:pb-4">
       <div className="flex h-full min-h-0 flex-col gap-4">
         <div className={contentGridClassName}>
-          <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
+          <div className="shell-panel min-h-0 min-w-0 overflow-hidden rounded-lg">
             <BotsPanel
               scriptId={scriptId}
               selectedBotId={selectedBotId}
@@ -114,7 +114,7 @@ export default function BotsWorkspace({
           </div>
 
           {isBuilderVisible ? (
-            <div className="shell-panel min-h-0 overflow-hidden rounded-lg">
+            <div className="shell-panel min-h-0 min-w-0 overflow-hidden rounded-lg">
               <BotBuilderPanel
                 key={builderKey}
                 seed={builderSeed}
@@ -124,7 +124,7 @@ export default function BotsWorkspace({
             </div>
           ) : (
             <>
-              <div className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg">
+              <div className="shell-panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
                   <div className="min-w-0">
                     <h2 className="text-2xl font-semibold text-foreground">
@@ -148,7 +148,7 @@ export default function BotsWorkspace({
                 </div>
               </div>
 
-              <div className="min-h-0">
+              <div className="min-h-0 min-w-0">
                 <BotDetailsRail />
               </div>
             </>

@@ -257,13 +257,13 @@ export default function BotsPanel({
           </div>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {isLoading && bots.length === 0 ? (
             <PanelContent className="px-0 py-6 text-sm text-muted-foreground">{t('bots.loading')}</PanelContent>
           ) : bots.length === 0 ? (
             <BotsPanelEmptyState onOpenBuilder={onOpenBuilder} />
           ) : (
-            <div className="space-y-3 pt-3">
+            <div className="space-y-2.5 pt-3">
               {bots.map((bot) => (
                 <BotCard
                   key={bot.id}
