@@ -229,5 +229,10 @@ export const markerSizeForPlot = (
   }
 }
 
-export const lineVisibleForPlot = (plotType: PlotType): boolean =>
-  plotType !== 'Cross' && plotType !== 'Circle'
+export const lineVisibleForPlot = (
+  plotType: PlotType,
+  join?: boolean | null
+): boolean => {
+  if (plotType === 'Cross' || plotType === 'Circle') return Boolean(join)
+  return true
+}

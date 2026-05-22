@@ -85,7 +85,7 @@ export const buildPlotSeriesMeta = ({
     const resolvedLineWidth = toLineWidth(lineWidth)
     const resolvedLineStyle = resolveLineStyle(lineStyle)
     const resolvedLineType = resolveLineType(effectivePlotType)
-    const resolvedLineVisible = lineVisibleForPlot(effectivePlotType)
+    const resolvedLineVisible = lineVisibleForPlot(effectivePlotType, plot.join)
     const histogramOptions = isHistogramPlot(effectivePlotType)
       ? ({
           color,
