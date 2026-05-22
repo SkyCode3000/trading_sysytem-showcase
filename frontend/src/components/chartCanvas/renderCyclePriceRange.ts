@@ -2,6 +2,7 @@ import type { IChartApi } from 'lightweight-charts'
 import type { ChartPriceRanges } from './types'
 import type { ChartStructure } from './structure'
 import type { ChartRenderRefs } from './renderCycleTypes'
+import { enableStructureAutoscale } from './priceScaleAutoscale'
 
 type ScaleMargins = { top: number; bottom: number }
 
@@ -124,14 +125,7 @@ export const applyViewRangePriceOptions = ({
   }
 
   if (viewRange?.autoScale) {
-    const mainScale = structure.candleSeries.priceScale()
-    mainScale.applyOptions({ autoScale: true })
-    if (structure.indicatorPaneIndex !== 0) {
-      const indicatorScale =
-        structure.indicatorSeries?.priceScale() ??
-        chart.priceScale('right', structure.indicatorPaneIndex)
-      indicatorScale.applyOptions({ autoScale: true })
-    }
+    enableStructureAutoscale({ chart, structure })
     persistedPriceRangesRef.current = null
     needsPriceRangeRestoreRef.current = false
   }

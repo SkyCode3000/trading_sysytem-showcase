@@ -14,6 +14,7 @@ import {
   restorePendingLogicalRange,
 } from './renderCycleRange'
 import { applyViewRangePriceOptions } from './renderCyclePriceRange'
+import { enableStructureAutoscale } from './priceScaleAutoscale'
 import type { ChartRenderRefs } from './renderCycleTypes'
 import type { ChartViewRange } from './types'
 import type { ChartStructure } from './structure'
@@ -141,12 +142,7 @@ export const applyCycleTimeRange = ({
     applyRangeUpdate(() => {
       chart.timeScale().setVisibleLogicalRange(initialRange)
     })
-    const mainScale = chart.priceScale('right', 0)
-    mainScale.applyOptions({ autoScale: true })
-    if (structure.indicatorPaneIndex !== 0) {
-      const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
-      indicatorScale.applyOptions({ autoScale: true })
-    }
+    enableStructureAutoscale({ chart, structure })
     persistedPriceRangesRef.current = null
     needsPriceRangeRestoreRef.current = false
     persistedRangeRef.current = initialRange

@@ -11,7 +11,9 @@ import {
 import {
   isPlotPaneDisplayEnabled,
   isPlotPriceScaleDisplayEnabled,
+  plotFitsMainPriceScale,
 } from './renderPlotContext'
+import { autoscaleOptionsForPriceScale } from './renderPlotBranchShared'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
@@ -39,6 +41,13 @@ const targetPaneIndexForOhlcPlot = (
   scriptMetadata: { overlay?: boolean | null } | null,
   indicatorPaneIndex: number
 ): number => (plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex)
+
+const ohlcPlotValues = (plot: {
+  close: (number | null)[]
+  high: (number | null)[]
+  low: (number | null)[]
+  open: (number | null)[]
+}) => [...plot.open, ...plot.high, ...plot.low, ...plot.close]
 
 export const shouldUseOhlcPlotAsIndicatorSeries = (
   plotVisible: boolean,
@@ -74,12 +83,18 @@ export function renderBarAndCandlePlots({
       const series = structure.plotBars.get(plot.id)
       if (!series) return
       const plotVisible = isPlotPaneDisplayEnabled(plot.display)
-      const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
       const targetPaneIndex = targetPaneIndexForOhlcPlot(
         plot,
         scriptMetadata,
         structure.indicatorPaneIndex
       )
+      const affectsPriceScale = plotFitsMainPriceScale({
+        bars,
+        targetPaneIndex,
+        values: ohlcPlotValues(plot),
+      })
+      const priceScaleVisible =
+        showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display) && affectsPriceScale
       const plotPriceFormat = resolvePlotPriceFormat(
         plot,
         targetPaneIndex,
@@ -91,6 +106,7 @@ export function renderBarAndCandlePlots({
         priceLineVisible: false,
         lastValueVisible: plotVisible && priceScaleVisible,
         visible: plotVisible,
+        ...autoscaleOptionsForPriceScale(affectsPriceScale),
         ...plotPriceFormatOptions,
       }
       const plotBarOptionsKey = optionKey(
@@ -98,6 +114,7 @@ export function renderBarAndCandlePlots({
         plotBarOptions.priceLineVisible,
         plotBarOptions.lastValueVisible,
         plotBarOptions.visible,
+        affectsPriceScale,
         ...priceFormatKeyParts(plotPriceFormat)
       )
       if (structure.plotBarsOptionKeys.get(plot.id) !== plotBarOptionsKey) {
@@ -151,12 +168,18 @@ export function renderBarAndCandlePlots({
       const series = structure.plotCandles.get(plot.id)
       if (!series) return
       const plotVisible = isPlotPaneDisplayEnabled(plot.display)
-      const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
       const targetPaneIndex = targetPaneIndexForOhlcPlot(
         plot,
         scriptMetadata,
         structure.indicatorPaneIndex
       )
+      const affectsPriceScale = plotFitsMainPriceScale({
+        bars,
+        targetPaneIndex,
+        values: ohlcPlotValues(plot),
+      })
+      const priceScaleVisible =
+        showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display) && affectsPriceScale
       const plotPriceFormat = resolvePlotPriceFormat(
         plot,
         targetPaneIndex,
@@ -168,6 +191,7 @@ export function renderBarAndCandlePlots({
         priceLineVisible: false,
         lastValueVisible: plotVisible && priceScaleVisible,
         visible: plotVisible,
+        ...autoscaleOptionsForPriceScale(affectsPriceScale),
         ...plotPriceFormatOptions,
       }
       const plotCandleOptionsKey = optionKey(
@@ -175,6 +199,7 @@ export function renderBarAndCandlePlots({
         plotCandleOptions.priceLineVisible,
         plotCandleOptions.lastValueVisible,
         plotCandleOptions.visible,
+        affectsPriceScale,
         ...priceFormatKeyParts(plotPriceFormat)
       )
       if (structure.plotCandlesOptionKeys.get(plot.id) !== plotCandleOptionsKey) {

@@ -103,9 +103,12 @@ export const applyPlotPointOpacity = (
     )
 }
 
-export const plotAutoscaleOptions = (context: RenderPlotContext) => ({
-  autoscaleInfoProvider: context.affectsPriceScale ? undefined : IGNORE_AUTOSCALE_PROVIDER,
+export const autoscaleOptionsForPriceScale = (affectsPriceScale: boolean) => ({
+  autoscaleInfoProvider: affectsPriceScale ? undefined : IGNORE_AUTOSCALE_PROVIDER,
 })
+
+export const plotAutoscaleOptions = (context: RenderPlotContext) =>
+  autoscaleOptionsForPriceScale(context.affectsPriceScale)
 
 export const finishPlotBranch = (
   structure: ChartStructure,
