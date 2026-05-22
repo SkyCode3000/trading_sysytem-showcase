@@ -13,6 +13,18 @@ import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 import { buildPlotSeriesMeta } from './structurePlotModel'
 import type { PlotSeriesState } from './structureTypes'
+import { isPlotPaneDisplayEnabled } from './renderPlotContext'
+
+export const shouldUsePlotAsInitialIndicatorSeries = (
+  plot: SafeResult['plotDefinitions'][number],
+  targetPaneIndex: number,
+  indicatorPaneIndex: number,
+  currentIndicatorSeries: AnySeriesApi | null
+): boolean =>
+  indicatorPaneIndex !== 0 &&
+  targetPaneIndex === indicatorPaneIndex &&
+  !currentIndicatorSeries &&
+  isPlotPaneDisplayEnabled(plot.display)
 
 export const createPlotSeries = ({
   chart,
@@ -70,7 +82,14 @@ export const createPlotSeries = ({
         )
         series.push(seriesApi)
         plotSeries.set(plot.id, { kind: 'histogram', series: seriesApi })
-        if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+        if (
+          shouldUsePlotAsInitialIndicatorSeries(
+            plot,
+            targetPaneIndex,
+            indicatorPaneIndex,
+            indicatorSeries
+          )
+        ) {
           indicatorSeries = seriesApi
         }
         return
@@ -91,7 +110,14 @@ export const createPlotSeries = ({
         )
         series.push(lineSeries)
         plotSeries.set(plot.id, { kind: 'area', fillSeries, lineSeries })
-        if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+        if (
+          shouldUsePlotAsInitialIndicatorSeries(
+            plot,
+            targetPaneIndex,
+            indicatorPaneIndex,
+            indicatorSeries
+          )
+        ) {
           indicatorSeries = lineSeries
         }
         return
@@ -104,7 +130,14 @@ export const createPlotSeries = ({
       )
       series.push(lineSeries)
       plotSeries.set(plot.id, { kind: 'line', series: lineSeries })
-      if (indicatorPaneIndex !== 0 && targetPaneIndex === indicatorPaneIndex && !indicatorSeries) {
+      if (
+        shouldUsePlotAsInitialIndicatorSeries(
+          plot,
+          targetPaneIndex,
+          indicatorPaneIndex,
+          indicatorSeries
+        )
+      ) {
         indicatorSeries = lineSeries
       }
     }
