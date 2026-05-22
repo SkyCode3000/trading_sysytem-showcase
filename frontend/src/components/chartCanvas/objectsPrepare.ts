@@ -15,6 +15,7 @@ import {
   resolveYloc,
   sizeToPx,
   textAlignFromCode,
+  textFontFamily,
   textFormatStyle,
   textValignFromCode,
 } from './helpers'
@@ -86,7 +87,7 @@ export const preparePaneLabels = (
   labels.map((label) => {
     const fontSize = sizeToPx(label.size)
     const fontStyle = textFormatStyle(label.text_formatting)
-    const font = `${fontStyle} ${fontSize}px ${TV_THEME_FONT}`
+    const font = `${fontStyle} ${fontSize}px ${textFontFamily(label.text_font_family, TV_THEME_FONT)}`
     const text = label.text ?? ''
     const lines = splitObjectText(text)
     const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.2))
@@ -120,7 +121,7 @@ export const preparePaneBoxes = (boxes: BoxObject[]): PreparedBox[] =>
   boxes.map((box) => {
     const textSize = sizeToPx(box.text_size)
     const textStyle = textFormatStyle(box.text_formatting)
-    const font = `${textStyle} ${textSize}px ${TV_THEME_FONT}`
+    const font = `${textStyle} ${textSize}px ${textFontFamily(box.text_font_family, TV_THEME_FONT)}`
     return {
       source: box,
       fillColor: colorFromRgba(box.bgcolor),

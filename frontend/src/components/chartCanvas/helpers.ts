@@ -139,6 +139,9 @@ export const textFormatStyle = (format?: number | null): string => {
   }
 }
 
+export const textFontFamily = (family: number | null | undefined, defaultFont: string): string =>
+  family === 1 ? "Consolas, 'Courier New', monospace" : defaultFont
+
 export const resolveLineStyleCode = (style?: number | null): LineStyle => {
   switch (style) {
     case 3:

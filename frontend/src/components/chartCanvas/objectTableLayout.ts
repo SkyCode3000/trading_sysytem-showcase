@@ -4,6 +4,7 @@ import {
   colorFromRgba,
   sizeToPx,
   textAlignFromCode,
+  textFontFamily,
   textFormatStyle,
   textValignFromCode,
 } from './helpers'
@@ -72,7 +73,7 @@ export const computeTableLayout = (table: TableObject): RenderTable => {
 
     const textSize = sizeToPx(cell.text_size)
     const fontStyle = textFormatStyle(cell.text_formatting)
-    const font = `${fontStyle} ${textSize}px ${TV_THEME_FONT}`
+    const font = `${fontStyle} ${textSize}px ${textFontFamily(cell.text_font_family, TV_THEME_FONT)}`
     let cellWidth = 0
     let cellHeight = 0
     for (let c = 0; c < colSpan; c += 1) {
