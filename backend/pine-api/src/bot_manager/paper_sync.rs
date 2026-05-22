@@ -187,6 +187,40 @@ pub(super) async fn record_bot_order(
     .await;
 }
 
+pub(super) async fn mark_missing_bot_order_canceled(
+    bot_repo: &BotRepository,
+    bot_id: Uuid,
+    order_id: &str,
+) -> Result<(), sqlx::Error> {
+    let Some(order) = bot_repo.get_bot_order_by_order_id(bot_id, order_id).await? else {
+        return Ok(());
+    };
+    let normalized_status = order
+        .status
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if normalized_status != "new" && normalized_status != "partiallyfilled" {
+        return Ok(());
+    }
+    bot_repo
+        .upsert_bot_order(
+            bot_id,
+            Some(order_id),
+            &order.side,
+            &order.order_type,
+            order.qty,
+            order.price,
+            order.stop_price,
+            "canceled",
+            None,
+            order.filled_qty,
+            order.avg_fill_price,
+        )
+        .await
+}
+
 pub(super) async fn record_bot_updates(
     calibration_repo: &ExchangeCalibrationRepository,
     calibration_context: &BotCalibrationContext,

@@ -298,6 +298,7 @@ export const en = {
   'botChart.level.modifyPending': '{label} modify pending',
   'botChart.level.modifyAccepted': '{label} modify accepted',
   'botChart.level.modifyFailed': 'Failed to modify order level',
+  'botChart.level.staleOrderRefreshed': 'Order was already refreshed by the bot, levels synced',
   'botBuilder.newFromSetup': 'New Bot From Setup',
   'botBuilder.newBot': 'New Bot',
   'botBuilder.scriptSource': 'Script source',

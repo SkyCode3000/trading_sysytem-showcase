@@ -14,6 +14,16 @@ import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 import type { BotChartOrderLevel } from '../chartCanvas/types'
 import { isBotStats, type BotDetailsTab } from './botDetailsTypes'
 
+const isStaleOrderError = (message: string) => {
+  const normalized = message.toLowerCase()
+  return (
+    normalized.includes('order not found') ||
+    normalized.includes('no longer active') ||
+    normalized.includes('not modifiable') ||
+    normalized.includes('no remaining quantity')
+  )
+}
+
 export function useBotDetailsRailState() {
   const { selectedBotId } = useBotWorkspaceStore(
     (state) => ({ selectedBotId: state.selectedBotId }),
@@ -175,6 +185,7 @@ export function useBotDetailsRailState() {
 
   const handleModifyLevel = useCallback(async (level: BotChartOrderLevel, price: number) => {
     if (!selectedBotId || !Number.isFinite(price) || price <= 0) return
+    if (Math.abs(price - level.price) < 1e-12) return
     setModifyingLevelId(level.id)
     setError(null)
     useBotChartStore.getState().updateBotOrderLevel(level.orderId, level.valueKind, price)
@@ -185,7 +196,10 @@ export function useBotDetailsRailState() {
       await loadDetails(selectedBotId)
     } catch (err) {
       await loadDetails(selectedBotId).catch(() => undefined)
-      setError(err instanceof Error ? err.message : 'Failed to modify order level')
+      const message = err instanceof Error ? err.message : 'Failed to modify order level'
+      if (!isStaleOrderError(message)) {
+        setError(message)
+      }
     } finally {
       setModifyingLevelId(null)
     }

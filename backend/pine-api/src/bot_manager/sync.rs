@@ -64,6 +64,9 @@ pub(super) async fn sync_strategy_state(
                     )
                     .await;
                 }
+            } else {
+                let _ = mark_missing_bot_order_canceled(bot_repo, bot_id, &binding.paper_order_id)
+                    .await;
             }
         }
     }
@@ -99,6 +102,10 @@ pub(super) async fn sync_strategy_state(
                         )
                         .await;
                     }
+                } else {
+                    let _ =
+                        mark_missing_bot_order_canceled(bot_repo, bot_id, &binding.paper_order_id)
+                            .await;
                 }
                 pending_order_bindings.remove(&pending_order.id);
             }

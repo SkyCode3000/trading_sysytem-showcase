@@ -300,6 +300,7 @@ export const ru = {
   'botChart.level.modifyPending': '{label}: изменение ожидает подтверждения',
   'botChart.level.modifyAccepted': '{label}: изменение принято',
   'botChart.level.modifyFailed': 'Не удалось изменить уровень ордера',
+  'botChart.level.staleOrderRefreshed': 'Ордер уже обновился ботом, уровни синхронизированы',
   'botBuilder.newFromSetup': 'Новый бот из настроек',
   'botBuilder.newBot': 'Новый бот',
   'botBuilder.scriptSource': 'Источник скрипта',

@@ -20,6 +20,16 @@ import { cn } from '../lib/cn'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
 
+const isStaleOrderError = (message: string) => {
+  const normalized = message.toLowerCase()
+  return (
+    normalized.includes('order not found') ||
+    normalized.includes('no longer active') ||
+    normalized.includes('not modifiable') ||
+    normalized.includes('no remaining quantity')
+  )
+}
+
 export default function BotChartPanel() {
   const { t } = useI18n()
   const {
@@ -139,6 +149,15 @@ export default function BotChartPanel() {
     [],
   )
 
+  const clearLevelEditState = useCallback((levelId: string) => {
+    setLevelEditStates((current) => {
+      if (!(levelId in current)) return current
+      const next = { ...current }
+      delete next[levelId]
+      return next
+    })
+  }, [])
+
   const setStableLevelNotice = useCallback(
     (status: BotOrderLevelEditState, message: string) => {
       setLevelNotice((current) =>
@@ -171,6 +190,11 @@ export default function BotChartPanel() {
         return
       }
       const snappedPrice = normalizeOrderLevelPrice(price)
+      const currentPrice = normalizeOrderLevelPrice(level.price)
+      if (Math.abs(snappedPrice - currentPrice) < 1e-12) {
+        clearLevelEditState(levelId)
+        return
+      }
       setLevelEditState(levelId, 'pending')
       setStableLevelNotice('pending', t('botChart.level.modifyPending', { label: level.label }))
       updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
@@ -183,13 +207,19 @@ export default function BotChartPanel() {
         await refreshExecutionData()
       } catch (err) {
         const message = err instanceof Error ? err.message : t('botChart.level.modifyFailed')
-        setLevelEditState(levelId, 'rejected')
-        setStableLevelNotice('rejected', message)
         await refreshExecutionData().catch(() => undefined)
+        if (isStaleOrderError(message)) {
+          clearLevelEditState(levelId)
+          setStableLevelNotice('accepted', t('botChart.level.staleOrderRefreshed'))
+        } else {
+          setLevelEditState(levelId, 'rejected')
+          setStableLevelNotice('rejected', message)
+        }
       }
     },
     [
       botOrderLevels,
+      clearLevelEditState,
       normalizeOrderLevelPrice,
       refreshExecutionData,
       selectedBotId,

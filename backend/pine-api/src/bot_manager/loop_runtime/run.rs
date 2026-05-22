@@ -98,6 +98,10 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         .await
         .ok()
         .map(|run| run.id);
+    let canceled_stale_orders = bot_repo
+        .mark_active_bot_orders_canceled(bot_id)
+        .await
+        .unwrap_or(0);
     log_bot_event(
         &bot_repo,
         bot_id,
@@ -111,6 +115,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
             "script_id": script_id,
             "exchange_venue": exchange.venue().as_str(),
             "exchange_capabilities": exchange_capabilities,
+            "canceled_stale_orders": canceled_stale_orders,
         }),
     )
     .await;

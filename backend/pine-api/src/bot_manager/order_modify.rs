@@ -35,8 +35,16 @@ pub(super) async fn modify_bot_order_runtime(
         .await
         .map_err(|error| error.message)?
         .into_iter()
-        .find(|order| order.id == order_id)
-        .ok_or_else(|| "Order not found.".to_string())?;
+        .find(|order| order.id == order_id);
+    let Some(current_order) = current_order else {
+        mark_missing_bot_order_canceled(bot_repo, bot.id, order_id)
+            .await
+            .map_err(|e| format!("Failed to mark missing order canceled: {e}"))?;
+        bot_order_ids.remove(order_id);
+        bot_orders.remove(order_id);
+        pending_order_bindings.retain(|_, binding| binding.paper_order_id != order_id);
+        return Err("Order is no longer active.".to_string());
+    };
     if current_order.account_id != owner_id.to_string() {
         return Err("Forbidden.".to_string());
     }

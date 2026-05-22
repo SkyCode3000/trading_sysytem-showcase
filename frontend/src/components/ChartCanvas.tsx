@@ -115,6 +115,9 @@ export default function ChartCanvas({
   const activeDragRef = useRef<{
     level: BotChartOrderLevel
     pointerId: number
+    startX: number
+    startY: number
+    moved: boolean
     latestPrice: number | null
     latestY: number | null
   } | null>(null)
@@ -473,7 +476,15 @@ export default function ChartCanvas({
       if (!level) return
       const price = priceFromPointer(event) ?? level.price
       const y = yFromPointer(event)
-      activeDragRef.current = { level, pointerId: event.pointerId, latestPrice: price, latestY: y }
+      activeDragRef.current = {
+        level,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+        latestPrice: price,
+        latestY: y,
+      }
       setDraggingLevelId(level.id)
       setDragPreviewLevel(level)
       if (y !== null) {
@@ -496,6 +507,9 @@ export default function ChartCanvas({
       const y = yFromPointer(event)
       if (price !== null) {
         active.latestPrice = price
+        if (Math.hypot(event.clientX - active.startX, event.clientY - active.startY) >= 3) {
+          active.moved = true
+        }
         previewOrderLevelPrice(active.level.id, price)
         if (y !== null) {
           active.latestY = y
@@ -519,7 +533,7 @@ export default function ChartCanvas({
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId)
       }
-      if (price !== null) {
+      if (price !== null && active.moved) {
         onBotOrderLevelCommit?.(active.level.id, price)
       } else {
         clearOrderLevelPreview(active.level.id)

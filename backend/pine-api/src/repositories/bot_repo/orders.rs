@@ -99,6 +99,22 @@ impl BotRepository {
         rows.into_iter().map(row_to_order).collect()
     }
 
+    pub async fn mark_active_bot_orders_canceled(&self, bot_id: Uuid) -> Result<u64, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            UPDATE bot_orders
+            SET status = 'canceled',
+                rejection_reason = NULL
+            WHERE bot_id = $1
+              AND LOWER(REPLACE(status, '_', '')) IN ('new', 'partiallyfilled')
+            "#,
+        )
+        .bind(bot_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn get_bot_order_by_order_id(
         &self,
         bot_id: Uuid,
