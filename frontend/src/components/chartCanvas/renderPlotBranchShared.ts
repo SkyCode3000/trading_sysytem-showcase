@@ -2,13 +2,14 @@ import type { OhlcvBar } from '../../store/appStore'
 import { recordChartPerf } from './perf'
 import { resolveLineStyle } from './plotSeries'
 import { latestTrackPriceValue, normalizePlotSeries } from './plotSeriesData'
+import type { PlotPoint } from './plotSeriesData'
 import type { PriceGridPane, TimeGridPane } from './renderGridPrimitives'
 import type { ChartRenderAttachments } from './renderTypes'
 import type { SafeResult } from './safeResult'
 import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure, PlotSeriesState } from './structureTypes'
 import { rememberPlotSeriesData, type RenderPlotContext } from './renderPlotContext'
-import { toLineWidth } from './helpers'
+import { toLineWidth, withAlpha } from './helpers'
 
 export type PlotDef = SafeResult['plotDefinitions'][number]
 
@@ -87,6 +88,18 @@ export const normalizeVisiblePlotSeries = (
     context.barIndexOffsetValue,
     context.colors
   ).data
+
+export const applyPlotPointOpacity = (
+  data: PlotPoint[],
+  opacity: number
+): PlotPoint[] => {
+  if (opacity >= 1) return data
+  return data.map((point) =>
+    point.color
+      ? { ...point, color: withAlpha(point.color, opacity) }
+      : point
+  )
+}
 
 export const finishPlotBranch = (
   structure: ChartStructure,

@@ -1,12 +1,13 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts'
 import { type FillBandData, type FillBandSeriesOptions } from './customSeries'
-import { toLineWidth } from './helpers'
+import { toLineWidth, withAlpha } from './helpers'
 import { recordChartPerf } from './perf'
 import { resolveLineStyle, resolveLineType } from './plotSeries'
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { AnySeriesApi } from './seriesTypes'
 import type { PlotSeriesState } from './structureTypes'
 import {
+  applyPlotPointOpacity,
   attachIndicatorGrid,
   finishPlotBranch,
   normalizeVisiblePlotSeries,
@@ -16,6 +17,8 @@ import {
 import type { PlotPoint } from './plotSeriesData'
 
 type AreaSeriesState = Extract<PlotSeriesState, { kind: 'area' }>
+
+const TV_AREA_FILL_OPACITY_MULTIPLIER = 0.45
 
 export const buildAreaFillData = (
   data: PlotPoint[],
@@ -30,7 +33,9 @@ export const buildAreaFillData = (
               time: point.time,
               upper: point.value,
               lower: baseValue,
-              color: point.color,
+              color: point.color
+                ? withAlpha(point.color, TV_AREA_FILL_OPACITY_MULTIPLIER)
+                : undefined,
             }
       )
     : []
@@ -98,11 +103,12 @@ export const renderAreaPlot = ({
         ? performance.now()
         : 0
     const data = normalizeVisiblePlotSeries(plot, bars, context)
-    const fillData = buildAreaFillData(data, baseValue, context.plotVisible)
+    const styledData = applyPlotPointOpacity(data, context.opacity)
+    const fillData = buildAreaFillData(styledData, baseValue, context.plotVisible)
     seriesState.fillSeries.setData(fillData)
     seriesState.lineSeries.setData(
       context.plotVisible
-        ? (data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
+        ? (styledData as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
         : []
     )
     if (t0 > 0) recordChartPerf('render_area_plot_ms', performance.now() - t0)

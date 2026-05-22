@@ -20,6 +20,7 @@ import type { AnySeriesApi } from './seriesTypes'
 import type { PlotMarkerAttachment, PlotSeriesState } from './structureTypes'
 import type { RenderPlotContext } from './renderPlotContext'
 import {
+  applyPlotPointOpacity,
   attachIndicatorGrid,
   finishPlotBranch,
   normalizeVisiblePlotSeries,
@@ -257,9 +258,10 @@ export const renderLinePlot = ({
         ? performance.now()
         : 0
     const data = normalizeVisiblePlotSeries(plot, bars, context)
+    const lineData = applyPlotPointOpacity(data, context.opacity)
     seriesState.series.setData(
       context.plotVisible && !hideMarkerCarrierData
-        ? (data as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
+        ? (lineData as Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>>)
         : []
     )
     syncPlotMarkers({ bars, context, markerSeries, plot, structure })
