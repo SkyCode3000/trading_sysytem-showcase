@@ -1,8 +1,9 @@
-import { useEffect, type CSSProperties } from 'react'
+import { useEffect, useMemo, type CSSProperties } from 'react'
 import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  Globe2,
   Grid3X3,
   LineChart,
   LockKeyhole,
@@ -11,19 +12,10 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react'
+import { useI18n, type AppLanguage } from '../i18n'
 import {
-  architectureSteps,
-  botSignals,
-  comparisonRows,
-  faqs,
+  buildMarketingLandingContent,
   heatmapCells,
-  navLinks,
-  painPoints,
-  plans,
-  productPillars,
-  proofPoints,
-  reportSamples,
-  reportSignals,
   type IconCard,
   type ReportSample,
   type ReportSampleTone,
@@ -37,8 +29,32 @@ type MarketingLandingProps = {
 }
 
 function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: MarketingLandingProps) {
-  const authActionLabel = isAuthenticated ? 'Workspace' : 'Sign in'
+  const { language, languages, setLanguage, t } = useI18n()
+  const content = useMemo(() => buildMarketingLandingContent(t), [t])
+  const authActionLabel = isAuthenticated ? t('landing.nav.workspace') : t('landing.nav.signIn')
   const handleAuthAction = isAuthenticated ? onOpenWorkspace : onSignIn
+  const {
+    architectureSteps,
+    botOpsPreview,
+    botSignals,
+    comparisonProofRows,
+    comparisonRows,
+    demoFlowSteps,
+    demoProgress,
+    faqs,
+    navLinks,
+    painPoints,
+    plans,
+    pricingBenchmarks,
+    productPillars,
+    proofPoints,
+    reportSamples,
+    reportSignals,
+    reportSourceRows,
+    validationPreview,
+    workflowOutcomes,
+    workflowSteps,
+  } = content
 
   useEffect(() => {
     if (!window.location.hash) return
@@ -50,14 +66,14 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
     <main className="marketing-shell">
       <header className="marketing-nav sticky top-0 z-50 border-b border-white/10">
         <div className="mx-auto flex min-h-[72px] w-full max-w-7xl items-center justify-between gap-6 px-5 sm:px-6 lg:px-8">
-          <a href="#top" className="flex items-center gap-3 text-white" aria-label="Stratix home">
+          <a href="#top" className="flex items-center gap-3 text-white" aria-label={t('landing.nav.home')}>
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-300/10">
               <LineChart className="h-5 w-5 text-emerald-200" aria-hidden="true" />
             </span>
             <span className="text-lg font-semibold">Stratix</span>
           </a>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
+          <nav className="hidden items-center gap-1 md:flex" aria-label={t('landing.nav.primary')}>
             {navLinks.map((link) => (
               <a
                 key={link.href}
@@ -69,14 +85,22 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={handleAuthAction}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/14 bg-white/8 px-4 text-sm font-medium text-white transition hover:border-white/28 hover:bg-white/12"
-          >
-            <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-            {authActionLabel}
-          </button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher
+              language={language}
+              languages={languages}
+              label={t('landing.nav.language')}
+              onChange={setLanguage}
+            />
+            <button
+              type="button"
+              onClick={handleAuthAction}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/14 bg-white/8 px-4 text-sm font-medium text-white transition hover:border-white/28 hover:bg-white/12"
+            >
+              <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+              {authActionLabel}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -90,16 +114,14 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="max-w-3xl self-center">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-medium text-emerald-100">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              For Pine strategy authors and systematic traders
+              {t('landing.hero.kicker')}
             </div>
 
             <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
-              Find robust strategy settings before a bot touches the market.
+              {t('landing.hero.title')}
             </h1>
             <p className="mt-6 max-w-2xl text-xl leading-8 text-white/78">
-              Stratix turns a promising backtest into a defensible decision: scan the
-              parameter landscape, verify stable zones, launch paper/live bots only when
-              the evidence is clear, and keep every bot under scheduled health checks.
+              {t('landing.hero.copy')}
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -107,14 +129,14 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
                 href="#private-demo"
                 className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                Request private demo
+                {t('landing.cta.privateDemo')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
               <a
                 href="#workflow"
                 className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                See validation flow
+                {t('landing.cta.validationFlow')}
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
@@ -133,15 +155,15 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div className="marketing-card-soft p-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
-                  <div className="text-sm font-semibold text-white">Private demo outcome</div>
-                  <div className="mt-1 text-xs text-white/52">Decision evidence, not just a chart</div>
+                  <div className="text-sm font-semibold text-white">{t('landing.hero.demoOutcomeTitle')}</div>
+                  <div className="mt-1 text-xs text-white/52">{t('landing.hero.demoOutcomeCopy')}</div>
                 </div>
                 <span className="rounded-full bg-emerald-300/14 px-3 py-1 text-xs font-medium text-emerald-100">
-                  Paper-ready path
+                  {t('landing.hero.demoOutcomePill')}
                 </span>
               </div>
               <div className="mt-4 space-y-3">
-                {['Stable parameter zone', 'Exact replay', 'Bot guardrails'].map((label, index) => (
+                {demoProgress.map((label, index) => (
                   <div key={label} className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/8 text-emerald-100">
                       {index === 0 ? (
@@ -184,26 +206,21 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-end">
             <div>
-              <SectionLabel>Workflow</SectionLabel>
+              <SectionLabel>{t('landing.section.workflow')}</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                One strategy in. A clear launch decision out.
+                {t('landing.workflow.title')}
               </h2>
               <p className="mt-5 text-lg leading-8 text-white/66">
-                The public promise is simple: bring strategy logic, get evidence about
-                whether it deserves more capital, more compute, or a careful paper launch.
+                {t('landing.workflow.copy')}
               </p>
             </div>
 
             <div className="workflow-outcome-panel">
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
-                What a demo should prove
+                {t('landing.workflow.outcomeTitle')}
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {[
-                  ['Robust zone', 'Stable settings survive nearby changes.'],
-                  ['Fragility risk', 'Narrow peaks and weak regimes are visible.'],
-                  ['Next action', 'Paper, rescan, revise, or reject.'],
-                ].map(([label, text]) => (
+                {workflowOutcomes.map(([label, text]) => (
                   <div key={label} className="workflow-outcome-item">
                     <div>{label}</div>
                     <p>{text}</p>
@@ -214,12 +231,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           </div>
 
           <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {[
-              ['01', 'Import the idea', 'Load Pine-style logic, inputs, fees, symbol, timeframe, and assumptions.'],
-              ['02', 'Scan nearby settings', 'Search the parameter landscape instead of celebrating one lucky point.'],
-              ['03', 'Verify the candidate', 'Replay promising zones, compare metrics, and mark fragile edges.'],
-              ['04', 'Control the bot', 'Launch paper/live only with guardrails, health snapshots, rescans, and stop rules.'],
-            ].map(([step, title, text]) => (
+            {workflowSteps.map(([step, title, text]) => (
               <div key={step} className="workflow-step-card">
                 <span>{step}</span>
                 <h3>{title}</h3>
@@ -233,15 +245,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       <section id="product" className="marketing-section py-24">
         <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
           <div>
-            <SectionLabel>Product</SectionLabel>
+            <SectionLabel>{t('landing.section.product')}</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              From promising backtest to evidence-backed launch decision.
+              {t('landing.product.title')}
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              Stratix is not another charting app and not a promise of returns. It is the
-              validation and operations layer between strategy code and controlled
-              deployment: import, scan, verify, diagnose, launch, rescan, and stop when
-              evidence degrades.
+              {t('landing.product.copy')}
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {productPillars.map((item) => (
@@ -250,22 +259,19 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             </div>
           </div>
 
-          <ValidationPreview />
+          <ValidationPreview preview={validationPreview} />
         </div>
       </section>
 
       <section id="engine" className="marketing-section marketing-band py-24">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
-            <SectionLabel>Engine</SectionLabel>
+            <SectionLabel>{t('landing.section.engine')}</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Pine is the wedge. The real product is repeatable strategy evidence.
+              {t('landing.engine.title')}
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              The user experience stays straightforward, while the infrastructure does the
-              heavy lifting: strategy import, normalized behavior, large scans, exact
-              verification, diagnostics, bot execution, scheduled rescans, and stop
-              decisions.
+              {t('landing.engine.copy')}
             </p>
           </div>
 
@@ -294,14 +300,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       <section id="bots" className="marketing-section bot-ops-band py-24">
         <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
-            <SectionLabel>Bots</SectionLabel>
+            <SectionLabel>{t('landing.section.bots')}</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Launch only after validation. Keep watching after launch.
+              {t('landing.bots.title')}
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              A strategy does not become trustworthy because it is deployed. Stratix treats
-              every bot as an observable object with settings, position state, orders, fills,
-              logs, health snapshots, and degradation rules.
+              {t('landing.bots.copy')}
             </p>
             <div className="mt-8 space-y-4">
               {botSignals.map((item) => (
@@ -310,7 +314,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             </div>
           </div>
 
-          <BotOpsPreview />
+          <BotOpsPreview preview={botOpsPreview} />
         </div>
       </section>
 
@@ -318,28 +322,21 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
             <div>
-              <SectionLabel>Reports</SectionLabel>
+              <SectionLabel>{t('landing.section.reports')}</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                Reports that explain the decision, not just the curve.
+                {t('landing.reports.title')}
               </h2>
               <p className="mt-5 text-lg leading-8 text-white/66">
-                A strong strategy report should answer the questions a trader actually
-                has: what worked, where it is fragile, whether the settings are stable,
-                what still needs verification, and whether a bot should be allowed to run.
+                {t('landing.reports.copy')}
               </p>
             </div>
 
             <div className="report-source-panel">
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
-                Report data sources
+                {t('landing.reports.sourceTitle')}
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {[
-                  'Backtest: trades, equity curve, P&L, drawdown, risk',
-                  'Optimizer: coverage, top settings, metric bands, fragile edges',
-                  'Passport: readiness gates, exact checks, identity, next action',
-                  'Bot health: positions, logs, rescans, policies, action history',
-                ].map((item) => (
+                {reportSourceRows.map((item) => (
                   <div key={item} className="report-source-row">
                     <CheckCircle2 className="h-4 w-4 text-emerald-200" aria-hidden="true" />
                     <span>{item}</span>
@@ -357,19 +354,15 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
 
           <div className="mt-12 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div>
-              <SectionLabel>Reports</SectionLabel>
+              <SectionLabel>{t('landing.section.reports')}</SectionLabel>
               <h3 className="mt-4 text-3xl font-semibold leading-tight text-white sm:text-4xl">
-                Make every decision auditable before and after launch.
+                {t('landing.reports.auditTitle')}
               </h3>
               <p className="mt-5 text-lg leading-8 text-white/66">
-                A good report should make the weak spots obvious. Stratix packages scan
-                results into evidence: robustness, regimes, verification status, bot readiness,
-                and the next rescan worth scheduling.
+                {t('landing.reports.auditCopy')}
               </p>
               <p className="mt-4 text-sm leading-6 text-white/44">
-                Sample numbers are illustrative, but the report types are grounded in the
-                current product model. The page stays aspirational without inventing
-                fantasy outputs.
+                {t('landing.reports.auditNote')}
               </p>
             </div>
 
@@ -385,22 +378,15 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       <section className="marketing-section marketing-band comparison-band py-24">
         <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
           <div>
-            <SectionLabel>Comparison</SectionLabel>
+            <SectionLabel>{t('landing.section.comparison')}</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Backtest screenshot vs repeatable evidence.
+              {t('landing.comparison.title')}
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/62">
-              The difference is not prettier charts. It is whether a strategy has a
-              repeatable chain of evidence from code to scan to verification to controlled
-              runtime.
+              {t('landing.comparison.copy')}
             </p>
             <div className="comparison-proof-list mt-8">
-              {[
-                ['Code', 'Imported strategy, compile status, strategy properties'],
-                ['Scan', 'Grid size, evaluated configs, metric distributions'],
-                ['Verify', 'Exact replay, parity status, drift and gate results'],
-                ['Run', 'Bot link, policy, health snapshot, action history'],
-              ].map(([label, text]) => (
+              {comparisonProofRows.map(([label, text]) => (
                 <div key={label} className="comparison-proof-row">
                   <span>{label}</span>
                   <p>{text}</p>
@@ -412,9 +398,9 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="overflow-hidden rounded-lg border border-white/12">
             <div className="grid grid-cols-2 bg-white/7 text-sm font-semibold text-white">
               <div className="border-r border-white/10 px-4 py-4 sm:px-6">
-                Traditional backtesting
+                {t('landing.comparison.header.traditional')}
               </div>
-              <div className="px-4 py-4 sm:px-6">Stratix lifecycle platform</div>
+              <div className="px-4 py-4 sm:px-6">{t('landing.comparison.header.stratix')}</div>
             </div>
             {comparisonRows.map(([classic, stratix]) => (
               <div key={classic} className="grid grid-cols-2 border-t border-white/10">
@@ -436,32 +422,25 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-3xl">
-              <SectionLabel>Packaging</SectionLabel>
+              <SectionLabel>{t('landing.section.packaging')}</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                Start with validation. Scale compute and bots only when needed.
+                {t('landing.plans.title')}
               </h2>
               <p className="mt-5 text-lg leading-8 text-white/62">
-                Keep the first step focused: validate one strategy, understand the weak
-                spots, and decide whether deeper scans, live routing, or dedicated compute
-                are worth it.
+                {t('landing.plans.copy')}
               </p>
             </div>
             <a
               href="#private-demo"
               className="marketing-secondary-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition"
             >
-              Talk about access
+              {t('landing.plans.cta')}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
           </div>
 
           <div className="pricing-benchmark-strip mt-10">
-            {[
-              ['First validation', 'one strategy, clear evidence package'],
-              ['Solo research', 'deep scans + exact verify + 5 bots'],
-              ['Team desk', 'shared reports + 25 managed bots'],
-              ['Private compute', 'dedicated hosts + custom integrations'],
-            ].map(([label, text]) => (
+            {pricingBenchmarks.map(([label, text]) => (
               <div key={label} className="pricing-benchmark-item">
                 <div className="text-sm font-semibold text-white">{label}</div>
                 <div className="mt-1 text-xs leading-5 text-white/50">{text}</div>
@@ -495,21 +474,19 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       <section id="private-demo" className="marketing-section demo-band py-24">
         <div className="mx-auto grid w-full max-w-7xl items-start gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
-            <SectionLabel>Private demo</SectionLabel>
+            <SectionLabel>{t('landing.section.privateDemo')}</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Bring one strategy. Leave with a validation path.
+              {t('landing.demo.title')}
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              The best next step is practical: choose one Pine-style strategy, inspect the
-              weak spots, review the evidence package, and decide what would make it safe
-              enough for a paper bot.
+              {t('landing.demo.copy')}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
                 href="mailto:hello@stratix.dev?subject=Stratix private demo request"
                 className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                Request private demo
+                {t('landing.cta.privateDemo')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
               <button
@@ -517,16 +494,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
                 onClick={onOpenWorkspace}
                 className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                Open workspace
+                {t('landing.nav.workspace')}
                 <LockKeyhole className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <div className="demo-flow-grid mt-10">
-              {[
-                ['01', 'Import a strategy', 'Pine-style code, inputs, properties, compile state.'],
-                ['02', 'Generate evidence', 'Backtest report, optimizer diagnostics, health windows.'],
-                ['03', 'Promote carefully', 'Passport gates, paper bot, policy, rescan schedule.'],
-              ].map(([step, title, text]) => (
+              {demoFlowSteps.map(([step, title, text]) => (
                 <div key={step} className="demo-flow-step">
                   <span>{step}</span>
                   <h3>{title}</h3>
@@ -544,10 +517,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </div>
             ))}
             <p className="text-xs leading-6 text-white/42">
-              Stratix is an independent strategy research, validation, and bot operations
-              platform. References to third-party strategy languages or platforms are
-              descriptive only. Stratix is not affiliated with, endorsed by, or sponsored
-              by TradingView.
+              {t('landing.disclaimer')}
             </p>
           </div>
         </div>
@@ -558,12 +528,70 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="flex items-center gap-3">
             <LineChart className="h-4 w-4 text-emerald-200" aria-hidden="true" />
             <span className="font-medium text-white">Stratix</span>
-            <span>Strategy validation and bot platform</span>
+            <span>{t('landing.footer.description')}</span>
           </div>
-          <div>Pine-style first. Scan, verify, run, rescan.</div>
+          <div>{t('landing.footer.slogan')}</div>
         </div>
       </footer>
     </main>
+  )
+}
+
+type PreviewMetric = {
+  label: string
+  value: string
+  pct: number
+  tone: 'emerald' | 'sky' | 'amber'
+}
+
+type ValidationPreviewContent = {
+  title: string
+  subtitle: string
+  status: string
+  metrics: PreviewMetric[]
+  stats: string[][]
+}
+
+type BotOpsPreviewContent = {
+  title: string
+  subtitle: string
+  status: string
+  metricCards: string[][]
+  controlLoopLabel: string
+  controlLoopCadence: string
+  controlMetrics: PreviewMetric[]
+  logTitle: string
+  logStatus: string
+  logLines: string[]
+}
+
+function LanguageSwitcher({
+  language,
+  languages,
+  label,
+  onChange,
+}: {
+  language: AppLanguage
+  languages: Array<{ code: AppLanguage; nativeLabel: string }>
+  label: string
+  onChange: (language: AppLanguage) => void
+}) {
+  return (
+    <label className="marketing-language-switcher">
+      <Globe2 className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+      <select
+        value={language}
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value as AppLanguage)}
+      >
+        {languages.map((item) => (
+          <option key={item.code} value={item.code}>
+            {item.nativeLabel}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -602,15 +630,15 @@ function MiniFeature({ item }: { item: IconCard }) {
   )
 }
 
-function ValidationPreview() {
+function ValidationPreview({ preview }: { preview: ValidationPreviewContent }) {
   return (
     <div className="validation-preview p-4 sm:p-5">
       <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <div>
-          <div className="text-sm font-semibold text-white">Robustness landscape</div>
-          <div className="mt-1 text-xs text-white/48">EMA / ATR regime scan</div>
+          <div className="text-sm font-semibold text-white">{preview.title}</div>
+          <div className="mt-1 text-xs text-white/48">{preview.subtitle}</div>
         </div>
-        <StatusPill tone="good" label="Ready for paper" />
+        <StatusPill tone="good" label={preview.status} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.82fr]">
@@ -627,19 +655,20 @@ function ValidationPreview() {
         </div>
 
         <div className="space-y-3">
-          <MetricLine label="Robustness zone" value="Wide" pct={86} tone="emerald" />
-          <MetricLine label="Parameter cliffs" value="Low" pct={32} tone="sky" />
-          <MetricLine label="Overfit pressure" value="Moderate" pct={48} tone="amber" />
-          <MetricLine label="Replay parity" value="Verified" pct={92} tone="emerald" />
+          {preview.metrics.map((item) => (
+            <MetricLine
+              key={item.label}
+              label={item.label}
+              value={item.value}
+              pct={item.pct}
+              tone={item.tone}
+            />
+          ))}
         </div>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {[
-          ['18.4M', 'candidate evaluations'],
-          ['41', 'market windows'],
-          ['7', 'fragility warnings'],
-        ].map(([value, label]) => (
+        {preview.stats.map(([value, label]) => (
           <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
             <div className="text-xl font-semibold text-white">{value}</div>
             <div className="mt-1 text-xs text-white/48">{label}</div>
@@ -650,23 +679,19 @@ function ValidationPreview() {
   )
 }
 
-function BotOpsPreview() {
+function BotOpsPreview({ preview }: { preview: BotOpsPreviewContent }) {
   return (
     <div className="validation-preview overflow-hidden p-5 sm:p-6">
       <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="text-sm font-semibold text-white">Bot operations console</div>
-          <div className="mt-1 text-sm text-white/52">Validated SMA regime candidate</div>
+          <div className="text-sm font-semibold text-white">{preview.title}</div>
+          <div className="mt-1 text-sm text-white/52">{preview.subtitle}</div>
         </div>
-        <StatusPill tone="good" label="Paper bot active" />
+        <StatusPill tone="good" label={preview.status} />
       </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-3">
-        {[
-          ['PnL', '+3.8%', 'Since last exact verify'],
-          ['Position', 'Long 0.42x', 'BTCUSDT 1h'],
-          ['Health', '82/100', 'Stable, watch regime'],
-        ].map(([label, value, subcopy]) => (
+        {preview.metricCards.map(([label, value, subcopy]) => (
           <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-4">
             <div className="text-xs font-semibold uppercase text-white/44">{label}</div>
             <div className="mt-2 text-2xl font-semibold text-white">{value}</div>
@@ -678,16 +703,11 @@ function BotOpsPreview() {
       <div className="mt-5 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="rounded-lg border border-white/10 bg-black/18 p-4">
           <div className="flex items-center justify-between text-xs text-white/48">
-            <span>Scheduled control loop</span>
-            <span>Every 6h</span>
+            <span>{preview.controlLoopLabel}</span>
+            <span>{preview.controlLoopCadence}</span>
           </div>
           <div className="mt-4 space-y-3">
-            {[
-              { label: 'Exact pre-start', value: 'Passed', pct: 100, tone: 'emerald' as const },
-              { label: 'Fresh data rescan', value: 'Queued', pct: 58, tone: 'amber' as const },
-              { label: 'Regime fit', value: 'Acceptable', pct: 74, tone: 'sky' as const },
-              { label: 'Auto-stop threshold', value: 'Armed', pct: 86, tone: 'emerald' as const },
-            ].map((item) => (
+            {preview.controlMetrics.map((item) => (
               <MetricLine
                 key={item.label}
                 label={item.label}
@@ -700,17 +720,11 @@ function BotOpsPreview() {
         </div>
 
         <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
-          <div className="text-xs font-semibold uppercase text-white/44">Execution log</div>
+          <div className="text-xs font-semibold uppercase text-white/44">{preview.logTitle}</div>
           <div className="mt-4 space-y-3 font-mono text-xs text-white/62">
-            {[
-              '12:00 health snapshot stored',
-              '12:01 regime confidence 0.78',
-              '12:03 limit order filled: +0.42x',
-              '12:05 degradation penalty unchanged',
-              '12:06 next exact verify scheduled',
-            ].map((line) => (
+            {preview.logLines.map((line) => (
               <div key={line} className="flex gap-3 rounded-md bg-black/16 px-3 py-2">
-                <span className="text-emerald-200">ok</span>
+                <span className="text-emerald-200">{preview.logStatus}</span>
                 <span>{line}</span>
               </div>
             ))}
@@ -722,6 +736,8 @@ function BotOpsPreview() {
 }
 
 function ReportSampleCard({ sample }: { sample: ReportSample }) {
+  const { t } = useI18n()
+
   return (
     <article className={`sample-report-card sample-report-card-${sample.tone}`}>
       <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start sm:justify-between">
@@ -743,7 +759,7 @@ function ReportSampleCard({ sample }: { sample: ReportSample }) {
       </div>
 
       <div className="mt-5 rounded-lg border border-white/10 bg-black/18 px-4 py-3 text-xs leading-5 text-white/54">
-        <span className="font-semibold text-white/78">Source: </span>
+        <span className="font-semibold text-white/78">{t('landing.reports.sourceLabel')} </span>
         {sample.source}
       </div>
 

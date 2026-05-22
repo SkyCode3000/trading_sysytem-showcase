@@ -12,6 +12,44 @@
   backdrop-filter: blur(18px);
 }
 
+.marketing-language-switcher {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(229, 241, 235, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0 10px;
+  color: rgba(246, 251, 248, 0.76);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.marketing-language-switcher:hover,
+.marketing-language-switcher:focus-within {
+  border-color: rgba(246, 251, 248, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.marketing-language-switcher select {
+  max-width: 104px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.marketing-language-switcher option {
+  background: #071014;
+  color: #f6fbf8;
+}
+
 .marketing-hero {
   position: relative;
   min-height: 78svh;
