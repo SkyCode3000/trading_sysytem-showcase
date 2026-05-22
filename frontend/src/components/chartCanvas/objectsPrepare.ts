@@ -137,6 +137,7 @@ export const preparePaneBoxes = (boxes: BoxObject[]): PreparedBox[] =>
             align: textAlignFromCode(box.text_halign),
             baseline: textValignFromCode(box.text_valign),
             padding: 6,
+            wrap: box.text_wrap === 0,
           }
         : undefined,
     }

@@ -62,6 +62,7 @@ export type RenderBox = {
     align: CanvasTextAlign
     baseline: CanvasTextBaseline
     padding: number
+    wrap: boolean
   }
 }
 
@@ -172,6 +173,7 @@ export type PreparedBox = {
     align: CanvasTextAlign
     baseline: CanvasTextBaseline
     padding: number
+    wrap: boolean
   }
 }
 

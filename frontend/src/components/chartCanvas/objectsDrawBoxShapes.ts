@@ -1,6 +1,47 @@
 import type { DrawingUtils } from 'lightweight-charts'
 import type { RenderData } from './objectsTypes'
 
+export const wrapBoxTextLines = (
+  text: string,
+  maxWidth: number,
+  measureText: (value: string) => number
+): string[] => {
+  if (maxWidth <= 0) return []
+  const lines: string[] = []
+  text.split(/\r?\n/).forEach((sourceLine) => {
+    const words = sourceLine.trim().split(/\s+/).filter(Boolean)
+    if (words.length === 0) {
+      lines.push('')
+      return
+    }
+    let line = ''
+    words.forEach((word) => {
+      const candidate = line ? `${line} ${word}` : word
+      if (!line || measureText(candidate) <= maxWidth) {
+        line = candidate
+        return
+      }
+      lines.push(line)
+      line = word
+    })
+    lines.push(line)
+  })
+  return lines
+}
+
+const textBlockTop = (
+  baseline: CanvasTextBaseline,
+  top: number,
+  bottom: number,
+  padding: number,
+  lineHeight: number,
+  lineCount: number
+) => {
+  if (baseline === 'top') return top + padding
+  if (baseline === 'bottom') return bottom - padding - lineHeight * lineCount
+  return (top + bottom - lineHeight * lineCount) / 2
+}
+
 export const drawObjectBoxes = (
   ctx: CanvasRenderingContext2D,
   data: RenderData,
@@ -39,7 +80,36 @@ export const drawObjectBoxes = (
           : box.text.baseline === 'bottom'
             ? bottom - padding
             : (top + bottom) / 2
-      ctx.fillText(box.text.text, textX, textY)
+      if (!box.text.wrap) {
+        ctx.fillText(box.text.text, textX, textY)
+        continue
+      }
+      const maxTextWidth = Math.max(0, right - left - padding * 2)
+      const lines = wrapBoxTextLines(
+        box.text.text,
+        maxTextWidth,
+        (value) => ctx.measureText(value).width
+      )
+      const fontSizeMatch = box.text.font.match(/(\d+(?:\.\d+)?)px/)
+      const fontSize = fontSizeMatch ? Number(fontSizeMatch[1]) : 12
+      const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.2))
+      const startY = textBlockTop(
+        box.text.baseline,
+        top,
+        bottom,
+        padding,
+        lineHeight,
+        lines.length
+      )
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(left, top, right - left, bottom - top)
+      ctx.clip()
+      ctx.textBaseline = 'top'
+      lines.forEach((line, index) => {
+        ctx.fillText(line, textX, startY + index * lineHeight)
+      })
+      ctx.restore()
     }
   }
 }
