@@ -27,14 +27,16 @@ impl Database {
             .connect(&config.url)
             .await?;
 
-        let mut conn = pool.acquire().await?;
-        (&mut *conn).ensure_migrations_table().await?;
-        let before = (&mut *conn).list_applied_migrations().await?;
+        if std::env::var_os("PINE_SKIP_MIGRATIONS").is_none() {
+            let mut conn = pool.acquire().await?;
+            (&mut *conn).ensure_migrations_table().await?;
+            let before = (&mut *conn).list_applied_migrations().await?;
 
-        MIGRATOR.run_direct(&mut *conn).await?;
+            MIGRATOR.run_direct(&mut *conn).await?;
 
-        let after = (&mut *conn).list_applied_migrations().await?;
-        log_migration_report(&before, &after);
+            let after = (&mut *conn).list_applied_migrations().await?;
+            log_migration_report(&before, &after);
+        }
 
         Ok(Self { pool })
     }
