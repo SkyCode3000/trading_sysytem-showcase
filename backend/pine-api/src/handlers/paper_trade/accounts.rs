@@ -126,14 +126,16 @@ pub async fn paper_apply_funding(
         })?;
     }
     let positions = state.paper_trade().list_positions(Some(&account_id)).await;
-    repo.upsert_positions(auth.id, &positions).await.map_err(|e| {
-        error_response_with_code(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorCode::ApiInternal,
-            e.to_string(),
-            ErrorMetadata::default(),
-        )
-    })?;
+    repo.upsert_positions(auth.id, &positions)
+        .await
+        .map_err(|e| {
+            error_response_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorCode::ApiInternal,
+                e.to_string(),
+                ErrorMetadata::default(),
+            )
+        })?;
     Ok(Json(accounts))
 }
 
