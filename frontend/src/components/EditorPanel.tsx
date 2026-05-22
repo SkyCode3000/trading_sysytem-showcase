@@ -1,5 +1,6 @@
 import Editor, { loader } from '@monaco-editor/react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n'
 import { api } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { addHistoryEntry } from '../lib/editorHistory'
@@ -35,6 +36,7 @@ type EditorPanelProps = {
 }
 
 export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanelProps) {
+  const { t } = useI18n()
   const {
     code,
     setCode,
@@ -140,7 +142,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   }, [activeEditorDialog, currentScript?.name])
 
   const handleSave = async () => {
-    const name = scriptName || currentScript?.name || 'Untitled Script'
+    const name = scriptName || currentScript?.name || t('workspace.untitledScript')
     try {
       const saved = await api.saveScript(name, code, currentScript?.id)
       setCurrentScript(toScriptListItem(saved))
@@ -296,22 +298,22 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         panelClassName="p-4 w-80"
       >
         <h3 id="save-script-title" className="font-bold mb-4">
-          Save Script
+          {t('editor.saveScript')}
         </h3>
         <Input
           type="text"
           value={scriptName}
           onChange={(e) => setScriptName(e.target.value)}
-          placeholder="Script name"
+          placeholder={t('editor.scriptName')}
           className="mb-4"
           autoFocus
         />
         <div className="flex gap-2 justify-end">
           <Button onClick={closeEditorDialog} variant="secondary" size="sm">
-            Cancel
+            {t('editor.cancel')}
           </Button>
           <Button onClick={handleSave} variant="primary" size="sm">
-            Save
+            {t('editor.save')}
           </Button>
         </div>
       </Modal>
@@ -323,7 +325,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         onSelect={handleSelectSavedScript}
         onClose={closeEditorDialog}
         onOpenLibrary={onOpenLibrary}
-        title="Open script"
+        title={t('editor.openScript')}
         defaultKindFilter="strategy"
       />
 

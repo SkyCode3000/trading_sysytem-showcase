@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../../i18n'
 import BotBuilderPanel, { type BotBuilderSeed } from '../BotBuilderPanel'
 import BotDetailsRail from '../BotDetailsRail'
 import BotChartPanel from '../BotChartPanel'
@@ -15,6 +16,7 @@ type BotsWorkspaceProps = {
 }
 
 export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
+  const { t } = useI18n()
   const { selectedBotId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
     (state) => ({
       selectedBotId: state.selectedBotId,
@@ -112,17 +114,17 @@ export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
                   <div className="min-w-0">
                     <h2 className="text-2xl font-semibold text-foreground">
-                      {selectedBotId ? 'Bot monitoring' : 'Choose a bot'}
+                      {selectedBotId ? t('bots.monitoring') : t('bots.chooseBot')}
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {selectedBotId
-                        ? 'Chart, position state and intervention controls.'
-                        : 'Select a bot from the list or create a paper/live draft.'}
+                        ? t('bots.monitoringCopy')
+                        : t('bots.chooseBotCopy')}
                     </p>
                   </div>
                   <Button variant="secondary" size="sm" onClick={openFreshBuilder}>
                     <Plus size={14} />
-                    New bot
+                    {t('bots.newBot')}
                   </Button>
                 </div>
 

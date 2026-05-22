@@ -14,6 +14,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import Input from './Input'
 
 type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> & {
@@ -90,6 +91,7 @@ export default function Select({
   searchPlaceholder = 'Search...',
   'aria-label': ariaLabel,
 }: SelectProps) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -106,6 +108,8 @@ export default function Select({
         : options[0]?.value ?? ''
   const selectedOption = options.find((option) => option.value === selectedValue) ?? null
   const displayLabel = selectedOption?.label || placeholder || selectedValue || 'Select'
+  const resolvedSearchPlaceholder =
+    searchPlaceholder === 'Search...' ? t('common.search') : searchPlaceholder
   const showSearch = searchable ?? options.length >= 18
   const normalizedQuery = query.trim().toLowerCase()
   const filteredOptions = useMemo(() => {
@@ -249,7 +253,7 @@ export default function Select({
                         ref={searchInputRef}
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        placeholder={searchPlaceholder}
+                        placeholder={resolvedSearchPlaceholder}
                         size="sm"
                         className="h-9 pl-9 pr-3"
                         aria-label={`${ariaLabel ?? title ?? 'Select'} search`}
@@ -259,7 +263,9 @@ export default function Select({
                 ) : null}
                 <div className="p-1.5">
                   {filteredOptions.length === 0 ? (
-                    <div className="px-3 py-3 text-[13px] text-muted-foreground">No matches.</div>
+                    <div className="px-3 py-3 text-[13px] text-muted-foreground">
+                      {t('common.noMatches')}
+                    </div>
                   ) : (
                     filteredOptions.map((option) => {
                       const isSelected = option.value === selectedValue

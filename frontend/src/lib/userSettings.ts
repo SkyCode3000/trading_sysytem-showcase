@@ -1,3 +1,5 @@
+import { isAppLanguage, type AppLanguage } from '../i18n/locales'
+
 const SETTINGS_STORAGE_KEY = 'strategy_lab_user_settings_v1'
 
 export type WorkspaceTab = 'strategies' | 'studio' | 'scan' | 'library' | 'imports' | 'bots'
@@ -52,6 +54,7 @@ export type SymbolSearchSortMode =
   | 'recent'
 
 export type UserSettings = {
+  language?: AppLanguage
   symbol?: string
   timeframe?: string
   autoRecalculateInputs?: boolean
@@ -342,6 +345,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
     : undefined
 
   return {
+    language: isAppLanguage(value.language) ? value.language : undefined,
     symbol: asTrimmedString(value.symbol),
     timeframe: asTrimmedString(value.timeframe),
     autoRecalculateInputs: asBoolean(value.autoRecalculateInputs),

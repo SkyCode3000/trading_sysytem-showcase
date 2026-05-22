@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback } from 'react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { useAppStore } from '../../store/appStore'
 import { AiCodeReviewActions } from '../editor/AiCodeReviewPanel'
@@ -24,6 +25,7 @@ export default function EditorWorkspace({
   onOpenLibrary,
   onOpenScript,
 }: EditorWorkspaceProps) {
+  const { t } = useI18n()
   const layout = useEditorWorkspaceLayout()
   const { logCount, aiCodeReview, setAiCodeReview, setCode } = useAppStore(
     (state) => ({
@@ -67,7 +69,7 @@ export default function EditorWorkspace({
             )}
           >
             <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-lg">
-              <Suspense fallback={<EditorWorkspacePanelFallback label="Editor" />}>
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.editor')} />}>
                 <EditorPanel onOpenLibrary={onOpenLibrary} onOpenScript={onOpenScript} />
               </Suspense>
             </div>
@@ -79,7 +81,7 @@ export default function EditorWorkspace({
                   style={{ height: layout.consoleHeight }}
                   className="shell-panel flex-shrink-0 overflow-hidden rounded-lg"
                 >
-                  <Suspense fallback={<EditorWorkspacePanelFallback label="Pine Console" />}>
+                  <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.console')} />}>
                     <ConsolePanel
                       embedded
                       onHide={() => layout.setIsConsoleVisible(false)}
@@ -104,7 +106,7 @@ export default function EditorWorkspace({
           />
 
           <div className={cn('shell-panel flex min-w-0 overflow-hidden rounded-lg', layout.isCompactWorkspace ? 'min-h-[360px] flex-none' : 'flex-1')}>
-            <Suspense fallback={<EditorWorkspacePanelFallback label="Chart" />}>
+            <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.chart')} />}>
               <ChartPanel showToolbar />
             </Suspense>
           </div>
@@ -120,7 +122,7 @@ export default function EditorWorkspace({
               style={{ width: layout.settingsWidth }}
               className="shell-panel flex-shrink-0 overflow-hidden rounded-lg"
             >
-              <Suspense fallback={<EditorWorkspacePanelFallback label="Settings" />}>
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.settings')} />}>
                 <StrategySettingsPanel />
               </Suspense>
             </div>
@@ -140,7 +142,7 @@ export default function EditorWorkspace({
             layout.isCompactWorkspace && 'min-h-[360px]'
           )}
         >
-          <Suspense fallback={<EditorWorkspacePanelFallback label="Script Report" />}>
+          <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.report')} />}>
             <StrategyReportPanel />
           </Suspense>
         </div>

@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../../i18n'
 import { api, type StrategyControlSnapshot } from '../../lib/api'
 import {
   loadScripts,
@@ -78,6 +79,7 @@ export default function StrategyHubWorkspace({
   onOpenLibrary,
   onDeletedActiveStrategy,
 }: StrategyHubWorkspaceProps) {
+  const { t } = useI18n()
   const { cachedScripts, setScripts } = useAppStore(
     (state) => ({
       cachedScripts: state.scripts,
@@ -318,7 +320,7 @@ export default function StrategyHubWorkspace({
   const deleteFromWorkspace = useCallback(
     async (script: SavedScriptListItem) => {
       const confirmed = window.confirm(
-        `Delete "${script.name}" from this workspace? This marks your workspace copy as deleted. Shared library sources stay available. Active bots or schedules must be stopped or removed first.`,
+        t('strategyHub.deleteConfirm', { name: script.name }),
       )
       if (!confirmed) return
 
@@ -363,7 +365,7 @@ export default function StrategyHubWorkspace({
         setPassportArtifactScript(null)
       }
     },
-    [onDeletedActiveStrategy, passportArtifactScript?.id, scripts, selectedScriptId, setScripts],
+    [onDeletedActiveStrategy, passportArtifactScript?.id, scripts, selectedScriptId, setScripts, t],
   )
 
   return (
@@ -374,10 +376,15 @@ export default function StrategyHubWorkspace({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={17} className="text-[hsl(var(--primary)/0.92)]" />
-                <h2 className="text-base font-semibold text-foreground">Strategy passports</h2>
+                <h2 className="text-base font-semibold text-foreground">
+                  {t('strategyHub.title')}
+                </h2>
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
-                {visibleScripts.length} shown / {workspaceScripts.length} workspace strategies
+                {t('strategyHub.count', {
+                  shown: visibleScripts.length,
+                  total: workspaceScripts.length,
+                })}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -386,20 +393,20 @@ export default function StrategyHubWorkspace({
                   size={14}
                   className={isLoading || isRefreshingStatus ? 'animate-spin' : undefined}
                 />
-                Refresh
+                {t('common.refresh')}
               </Button>
               <Button size="sm" variant="primary" onClick={() => setIsOpenStrategyModalOpen(true)}>
                 <Globe2 size={14} />
-                Import strategy
+                {t('strategyHub.importStrategy')}
               </Button>
             </div>
           </div>
 
           <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <HubStat label="Ready" value={summary.ready} tone="good" />
-            <HubStat label="Blocked" value={summary.blocked} tone={summary.blocked > 0 ? 'bad' : 'neutral'} />
-            <HubStat label="Active scans" value={summary.activeScans} tone={summary.activeScans > 0 ? 'running' : 'neutral'} />
-            <HubStat label="Live bots" value={summary.runningBots} tone={summary.runningBots > 0 ? 'good' : 'neutral'} />
+            <HubStat label={t('strategyHub.ready')} value={summary.ready} tone="good" />
+            <HubStat label={t('strategyHub.blocked')} value={summary.blocked} tone={summary.blocked > 0 ? 'bad' : 'neutral'} />
+            <HubStat label={t('strategyHub.activeScans')} value={summary.activeScans} tone={summary.activeScans > 0 ? 'running' : 'neutral'} />
+            <HubStat label={t('strategyHub.liveBots')} value={summary.runningBots} tone={summary.runningBots > 0 ? 'good' : 'neutral'} />
           </div>
 
           <div className="mt-4 flex items-center gap-2">
@@ -411,7 +418,7 @@ export default function StrategyHubWorkspace({
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search strategies"
+                placeholder={t('strategyHub.searchPlaceholder')}
                 className="pl-9"
               />
             </div>
@@ -427,7 +434,7 @@ export default function StrategyHubWorkspace({
         <section className="min-h-0 flex-1 overflow-y-auto">
           {isLoading && scripts.length === 0 ? (
             <div className="shell-panel flex min-h-[360px] items-center justify-center rounded-lg text-sm text-muted-foreground">
-              Loading strategies...
+              {t('strategyHub.loading')}
             </div>
           ) : visibleScripts.length === 0 ? (
             <div className="shell-panel flex min-h-[420px] items-center justify-center rounded-lg px-6 text-center">
@@ -437,10 +444,10 @@ export default function StrategyHubWorkspace({
                 </div>
                 <div className="text-lg font-semibold text-foreground">
                   {scripts.length === 0
-                    ? 'No strategies yet'
+                    ? t('strategyHub.noStrategiesYet')
                     : workspaceScripts.length === 0
-                      ? 'No strategies in workspace'
-                      : 'No matching strategies'}
+                      ? t('strategyHub.noStrategiesWorkspace')
+                      : t('strategyHub.noMatchingStrategies')}
                 </div>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <Button
@@ -449,7 +456,7 @@ export default function StrategyHubWorkspace({
                     onClick={() => setIsOpenStrategyModalOpen(true)}
                   >
                     <Globe2 size={15} />
-                    Open strategy
+                    {t('strategyHub.openStrategy')}
                   </Button>
                 </div>
               </div>
@@ -515,7 +522,7 @@ export default function StrategyHubWorkspace({
         }}
         onClose={() => setIsOpenStrategyModalOpen(false)}
         onOpenLibrary={onOpenLibrary}
-        title="Open strategy"
+        title={t('strategyHub.openStrategy')}
         allowedKinds={STRATEGY_MODAL_KINDS}
         defaultKindFilter="strategy"
       />

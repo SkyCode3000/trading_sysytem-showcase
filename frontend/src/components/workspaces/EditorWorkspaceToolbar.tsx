@@ -6,6 +6,7 @@ import {
   Save,
   Settings2,
 } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import ScriptCompileArtifactModal from '../scriptCompile/ScriptCompileArtifactModal'
 import Button from '../ui/Button'
@@ -26,6 +27,7 @@ export default function EditorWorkspaceToolbar({
   isInspectorCollapsed: boolean
   onToggleInspector: () => void
 }) {
+  const { t } = useI18n()
   const toolbar = useEditorWorkspaceToolbarState()
 
   return (
@@ -39,30 +41,30 @@ export default function EditorWorkspaceToolbar({
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('load')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
-                title="Open saved script"
+                title={t('editor.openTitle')}
               >
                 <FolderOpen size={15} />
-                Open
+                {t('editor.open')}
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('save')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
-                title="Save current script"
+                title={t('editor.saveTitle')}
               >
                 <Save size={15} />
-                Save
+                {t('editor.save')}
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('history')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
-                title="Open local history"
+                title={t('editor.historyTitle')}
               >
                 <History size={15} />
-                History
+                {t('editor.history')}
               </Button>
             </ToolbarGroup>
 
@@ -75,14 +77,14 @@ export default function EditorWorkspaceToolbar({
                 variant="primary"
                 size="sm"
                 className="min-h-[38px] min-w-[124px] rounded-xl px-4"
-                title="Compile and run full backtest (Ctrl/Cmd+Enter)"
+                title={t('editor.compileRunTitle')}
               >
                 {toolbar.isLoading ? (
                   <span className="h-3.5 w-3.5 rounded-full border-2 border-foreground/40 border-t-foreground animate-spin" />
                 ) : (
                   <Play size={14} fill="currentColor" />
                 )}
-                {toolbar.isLoading ? 'Running...' : 'Compile & Run'}
+                {toolbar.isLoading ? t('editor.running') : t('editor.compileRun')}
               </Button>
               <Button
                 onClick={toolbar.handleRunLoadedHistory}
@@ -90,9 +92,9 @@ export default function EditorWorkspaceToolbar({
                 variant="secondary"
                 size="sm"
                 className="min-h-[38px] rounded-xl px-4"
-                title="Run full backtest on loaded history"
+                title={t('editor.runTitle')}
               >
-                Run
+                {t('editor.run')}
               </Button>
               <ToolbarStateChip
                 tone={toolbar.statusInfo.tone}
@@ -121,7 +123,9 @@ export default function EditorWorkspaceToolbar({
                   {toolbar.pipelineInfo.badge}
                 </span>
                 <div className="min-w-0 leading-tight">
-                  <div className="text-[11px] font-semibold text-foreground">Saved pipeline</div>
+                  <div className="text-[11px] font-semibold text-foreground">
+                    {t('editor.savedPipeline')}
+                  </div>
                   <div className="truncate text-[10px] text-muted-foreground">
                     {toolbar.pipelineInfo.summary}
                   </div>
@@ -139,9 +143,9 @@ export default function EditorWorkspaceToolbar({
                       ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.95)]'
                       : 'border-border/80 bg-[hsl(var(--surface-soft)/0.68)] text-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.82)]'
                   )}
-                  title={`${toolbar.compileArtifacts.length} saved compile artifacts`}
+                  title={t('editor.artifactsTitle', { count: toolbar.compileArtifacts.length })}
                 >
-                  <span>Artifacts</span>
+                  <span>{t('editor.artifacts')}</span>
                   <span className="rounded-full border border-current/10 bg-background/35 px-2 py-0.5 text-[10px] leading-none text-current/78">
                     {toolbar.compileArtifacts.length}
                   </span>
@@ -153,9 +157,9 @@ export default function EditorWorkspaceToolbar({
             <div className="ml-auto flex items-center gap-2">
               <ToolbarToggleButton
                 icon={<Settings2 size={14} />}
-                label="Inspector"
+                label={t('editor.inspector')}
                 active={!isInspectorCollapsed}
-                title="Toggle strategy inspector (Alt+S)"
+                title={t('editor.inspectorTitle')}
                 onClick={onToggleInspector}
               />
             </div>

@@ -1,5 +1,6 @@
 import { shallow } from 'zustand/shallow'
 import type { AuxPanel, WorkspaceTab } from '../lib/userSettings'
+import { useI18n } from '../i18n'
 import { useAppStore } from '../store/appStore'
 import { useNotificationsStore } from '../store/notificationsStore'
 import { useThemeStore } from '../store/themeStore'
@@ -27,6 +28,7 @@ export default function Header({
   onToggleMonitorPanel,
   onOpenSettings,
 }: HeaderProps) {
+  const { t } = useI18n()
   const {
     symbol,
     timeframe,
@@ -78,8 +80,14 @@ export default function Header({
   const activeTitleMeta = WORKSPACE_TITLE_META[activeTab]
   const ActiveTitleIcon = activeTitleMeta.icon
   const studioScriptTitle =
-    scriptMetadata?.title?.trim() || currentScript?.name?.trim() || 'Untitled Script'
-  const titleSecondary = activeTab === 'studio' ? studioScriptTitle : activeTitleMeta.secondary
+    scriptMetadata?.title?.trim() || currentScript?.name?.trim() || t('workspace.untitledScript')
+  const titlePrimary = t(activeTitleMeta.primaryKey)
+  const titleSecondary =
+    activeTab === 'studio'
+      ? studioScriptTitle
+      : 'secondaryKey' in activeTitleMeta && activeTitleMeta.secondaryKey
+        ? t(activeTitleMeta.secondaryKey)
+        : activeTitleMeta.secondary
 
   return (
     <header className="relative z-40 border-b border-white/5 px-3 py-2 backdrop-blur-xl sm:px-4">
@@ -92,9 +100,9 @@ export default function Header({
             <div className="flex min-w-0 items-center gap-2">
               <h1
                 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground sm:text-lg"
-                title={`${activeTitleMeta.primary} / ${titleSecondary ?? ''}`}
+                title={`${titlePrimary} / ${titleSecondary ?? ''}`}
               >
-                <span className="shrink-0">{activeTitleMeta.primary}</span>
+                <span className="shrink-0">{titlePrimary}</span>
                 {titleSecondary ? (
                   <>
                     <span className="shrink-0 text-sm font-medium text-muted-foreground/70">

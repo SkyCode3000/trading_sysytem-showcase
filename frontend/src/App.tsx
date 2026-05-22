@@ -11,6 +11,7 @@ import {
   useRootRoute,
   workspaceHomePath,
 } from './app/rootRoutes'
+import { useI18n } from './i18n'
 import { preloadSymbolSearchData } from './lib/marketMetadata'
 import { useAuthStore } from './store/authStore'
 import { useThemeStore } from './store/themeStore'
@@ -19,6 +20,7 @@ const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const MarketingLanding = lazy(() => import('./landing/MarketingLanding'))
 
 function App() {
+  const { t } = useI18n()
   const { isReady, user, initialize } = useAuthStore(
     (state) => ({
       isReady: state.isReady,
@@ -75,9 +77,9 @@ function App() {
     if (user) {
       return (
         <AppBootScreen
-          eyebrow="Opening workspace"
-          title="Loading Stratix workspace..."
-          copy="Your session is ready. Moving into the research terminal."
+          eyebrow={t('boot.openingEyebrow')}
+          title={t('boot.openingTitle')}
+          copy={t('boot.openingCopy')}
         />
       )
     }

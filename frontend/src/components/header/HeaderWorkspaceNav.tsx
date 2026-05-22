@@ -1,5 +1,6 @@
 import { Bug, ChevronDown, Globe2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { WorkspaceTab } from '../../lib/userSettings'
 import {
@@ -20,6 +21,7 @@ export default function HeaderWorkspaceNav({
   activeTab,
   onTabChange,
 }: HeaderWorkspaceNavProps) {
+  const { t } = useI18n()
   const navMenusRef = useRef<HTMLDivElement | null>(null)
   const [openNavMenu, setOpenNavMenu] = useState<'import' | 'debug' | null>(null)
   const [debugMenuEnabled] = useState(() => {
@@ -70,7 +72,7 @@ export default function HeaderWorkspaceNav({
       <div
         className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.66)] p-1"
         role="tablist"
-        aria-label="Primary workspace"
+        aria-label={t('workspace.primaryNav')}
       >
         {visibleMainTabs.map((tab) => {
           const isActive = activeTab === tab.id
@@ -82,14 +84,14 @@ export default function HeaderWorkspaceNav({
               role="tab"
               aria-selected={isActive}
               onClick={() => handleWorkspaceChange(tab.id)}
-              title={tab.description}
+              title={t(tab.descriptionKey)}
               className={cn(navControlClassName, 'shrink-0', navControlStateClassName(isActive))}
             >
               <Icon
                 size={14}
                 className={isActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
               />
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
             </button>
           )
         })}
@@ -101,13 +103,17 @@ export default function HeaderWorkspaceNav({
           onClick={() => setOpenNavMenu((current) => (current === 'import' ? null : 'import'))}
           aria-expanded={openNavMenu === 'import'}
           className={cn(navControlClassName, navControlStateClassName(importActive))}
-          title={IMPORT_WORKSPACE.description}
+          title={t(IMPORT_WORKSPACE.descriptionKey)}
         >
           <Globe2
             size={14}
             className={importActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
           />
-          <span>{IMPORT_WORKSPACE.shortLabel}</span>
+          <span>
+            {IMPORT_WORKSPACE.shortLabelKey
+              ? t(IMPORT_WORKSPACE.shortLabelKey)
+              : IMPORT_WORKSPACE.shortLabel}
+          </span>
           <ChevronDown
             size={13}
             className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')}
@@ -123,10 +129,10 @@ export default function HeaderWorkspaceNav({
               <Globe2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--primary)/0.92)]" />
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-foreground">
-                  {IMPORT_WORKSPACE.label}
+                  {t(IMPORT_WORKSPACE.labelKey)}
                 </span>
                 <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                  {IMPORT_WORKSPACE.description}
+                  {t(IMPORT_WORKSPACE.descriptionKey)}
                 </span>
               </span>
             </button>
@@ -146,13 +152,13 @@ export default function HeaderWorkspaceNav({
                 ? navControlStateClassName(true)
                 : 'border border-border/60 bg-transparent text-muted-foreground hover:border-border/80 hover:bg-[hsl(var(--surface-soft)/0.6)] hover:text-foreground',
             )}
-            title="Internal debug workspaces"
+            title={t('header.debugTitle')}
           >
             <Bug
               size={14}
               className={debugActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
             />
-            <span>Debug</span>
+            <span>{t('header.debug')}</span>
             <ChevronDown
               size={13}
               className={cn('transition-transform', openNavMenu === 'debug' && 'rotate-180')}
@@ -161,7 +167,7 @@ export default function HeaderWorkspaceNav({
           {openNavMenu === 'debug' ? (
             <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
               <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Internal tools
+                {t('header.internalTools')}
               </div>
               {DEBUG_WORKSPACES.map((item) => {
                 const Icon = item.icon
@@ -175,10 +181,10 @@ export default function HeaderWorkspaceNav({
                     <Icon size={16} className="mt-0.5 shrink-0 text-[hsl(var(--tv-amber)/0.9)]" />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium text-foreground">
-                        {item.label}
+                        {t(item.labelKey)}
                       </span>
                       <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                        {item.description}
+                        {t(item.descriptionKey)}
                       </span>
                     </span>
                   </button>

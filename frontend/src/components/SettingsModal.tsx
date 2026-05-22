@@ -1,5 +1,6 @@
 import { ChevronRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useI18n } from '../i18n'
 import { cn } from '../lib/cn'
 import {
   TABS,
@@ -22,6 +23,7 @@ export default function SettingsModal({
   onClose: () => void
   initialTab?: SettingsTab
 }) {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
 
   useEffect(() => {
@@ -51,9 +53,9 @@ export default function SettingsModal({
       >
         <aside className="flex w-[320px] flex-shrink-0 flex-col border-r border-border/40 bg-[hsl(var(--surface-soft)/0.14)] p-6">
           <div className="mb-7 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.035)]">
-            <h2 className="text-lg font-semibold text-foreground">Settings</h2>
+            <h2 className="text-lg font-semibold text-foreground">{t('settings.title')}</h2>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Workspace preferences, integrations and delivery.
+              {t('settings.copy')}
             </p>
           </div>
 
@@ -84,9 +86,11 @@ export default function SettingsModal({
                     <Icon size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground">{tab.label}</span>
+                    <span className="block text-sm font-semibold text-foreground">
+                      {t(tab.labelKey)}
+                    </span>
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {tab.description}
+                      {t(tab.descriptionKey)}
                     </span>
                   </span>
                   {isActive ? (
@@ -102,18 +106,18 @@ export default function SettingsModal({
           <div className="flex items-start justify-between gap-4 border-b border-border/40 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.14),transparent)] px-7 py-5">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/70">
-                Preferences
+                {t('settings.preferences')}
               </div>
               <h3 className="mt-2 text-xl font-semibold text-foreground">
-                {activeTabMeta?.label}
+                {activeTabMeta ? t(activeTabMeta.labelKey) : null}
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                {activeTabMeta?.description}
+                {activeTabMeta ? t(activeTabMeta.descriptionKey) : null}
               </p>
             </div>
             <button
               type="button"
-              aria-label="Close settings"
+              aria-label={t('settings.close')}
               onClick={onClose}
               className="rounded-[14px] border border-transparent p-2 text-muted-foreground transition hover:border-border/60 hover:bg-[hsl(var(--surface-soft)/0.7)] hover:text-foreground"
             >

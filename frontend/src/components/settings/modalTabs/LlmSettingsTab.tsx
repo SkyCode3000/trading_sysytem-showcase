@@ -1,4 +1,5 @@
 import { Key, Loader2 } from 'lucide-react'
+import { useI18n } from '../../../i18n'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
@@ -14,6 +15,7 @@ import {
 import { useLlmSettingsController } from './llmSettingsController'
 
 export function LlmSettingsTab() {
+  const { t } = useI18n()
   const {
     token,
     setToken,
@@ -36,25 +38,29 @@ export function LlmSettingsTab() {
   return (
     <div className="space-y-5">
       <SettingsHero
-        eyebrow="Model routing"
-        title="OpenRouter configuration"
-        description="Choose the default model for AI workflows and keep your OpenRouter token local to this workspace."
+        eyebrow={t('settings.llm.eyebrow')}
+        title={t('settings.llm.title')}
+        description={t('settings.llm.description')}
         aside={
           <>
-            <StatusPill active={hasToken} activeLabel="API key set" inactiveLabel="No API key" />
+            <StatusPill
+              active={hasToken}
+              activeLabel={t('settings.llm.apiKeySet')}
+              inactiveLabel={t('settings.llm.noApiKey')}
+            />
             <StatusPill
               active={catalogReady}
-              activeLabel="Catalog ready"
-              inactiveLabel="Catalog loading"
+              activeLabel={t('settings.llm.catalogReady')}
+              inactiveLabel={t('settings.llm.catalogLoading')}
             />
           </>
         }
       />
 
       <SettingsCard>
-        <SectionTitle>OpenRouter</SectionTitle>
+        <SectionTitle>{t('settings.llm.section')}</SectionTitle>
         <div className="space-y-4">
-          <Field label="API Key">
+          <Field label={t('settings.llm.apiKey')}>
             <div className="relative">
               <Key
                 size={14}
@@ -74,18 +80,18 @@ export function LlmSettingsTab() {
                 onClick={() => setShowToken((current) => !current)}
                 className="absolute right-2 top-1/2 min-w-[66px] -translate-y-1/2 justify-center rounded-[10px] px-3"
               >
-                {showToken ? 'Hide' : 'Show'}
+                {showToken ? t('common.hide') : t('common.show')}
               </Button>
             </div>
           </Field>
 
-          <Field label="Default model">
+          <Field label={t('settings.llm.defaultModel')}>
             <div className="space-y-2">
               <Select
                 value={model}
                 onChange={(event) => setModel(event.target.value)}
                 searchable
-                searchPlaceholder="Search models..."
+                searchPlaceholder={t('settings.llm.searchModels')}
                 disabled={modelsLoading && models.length === 0}
               >
                 {models.length === 0 ? (
@@ -101,7 +107,7 @@ export function LlmSettingsTab() {
               {modelsLoading ? (
                 <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                   <Loader2 size={13} className="animate-spin" />
-                  Loading models...
+                  {t('settings.llm.loadingModels')}
                 </div>
               ) : null}
               {modelsError ? <p className="text-xs text-[hsl(var(--tv-red))]">{modelsError}</p> : null}
@@ -113,13 +119,17 @@ export function LlmSettingsTab() {
                   <div className="mt-1 font-mono text-[11px]">{selectedModel.id}</div>
                   {selectedModel.context_length ? (
                     <div className="mt-2">
-                      {(selectedModel.context_length / 1000).toFixed(0)}k context window
+                      {t('settings.llm.contextWindow', {
+                        count: (selectedModel.context_length / 1000).toFixed(0),
+                      })}
                     </div>
                   ) : null}
                   {selectedModel.pricing ? (
                     <div className="mt-1">
-                      in {formatPrice(selectedModel.pricing.prompt)} / out{' '}
-                      {formatPrice(selectedModel.pricing.completion)}
+                      {t('settings.llm.pricing', {
+                        input: formatPrice(selectedModel.pricing.prompt, t('common.free')),
+                        output: formatPrice(selectedModel.pricing.completion, t('common.free')),
+                      })}
                     </div>
                   ) : null}
                 </div>
@@ -137,8 +147,8 @@ export function LlmSettingsTab() {
         <SettingsActionBar
           note={
             saved
-              ? 'LLM settings saved. AI chat and tool calls will use the updated configuration.'
-              : 'These settings apply to the AI workspace, chat responses and tool calls.'
+              ? t('settings.llm.savedNote')
+              : t('settings.llm.note')
           }
         >
           <Button
@@ -149,7 +159,7 @@ export function LlmSettingsTab() {
             size="md"
             className="min-w-[154px] justify-center"
           >
-            {saving ? 'Saving...' : saved ? 'Saved' : 'Save changes'}
+            {saving ? t('common.saving') : saved ? t('common.saved') : t('common.saveChanges')}
           </Button>
         </SettingsActionBar>
       </SettingsCard>

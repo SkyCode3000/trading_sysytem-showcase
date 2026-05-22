@@ -1,4 +1,5 @@
 import { Send, ShieldCheck } from 'lucide-react'
+import { useI18n } from '../../../i18n'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import {
@@ -12,6 +13,7 @@ import {
 import { useTelegramSettingsController } from './telegramSettingsController'
 
 export function TelegramSettingsTab() {
+  const { t } = useI18n()
   const {
     token,
     setToken,
@@ -29,20 +31,20 @@ export function TelegramSettingsTab() {
   return (
     <div className="space-y-5">
       <SettingsHero
-        eyebrow="Notifications"
-        title="Telegram delivery"
-        description="Configure a personal bot token for notification delivery. Chat ID and event routing remain in the notifications panel."
+        eyebrow={t('settings.telegram.eyebrow')}
+        title={t('settings.telegram.title')}
+        description={t('settings.telegram.description')}
         aside={
           <>
             <StatusPill
               active={deliveryReady}
-              activeLabel="Delivery ready"
-              inactiveLabel="Delivery offline"
+              activeLabel={t('settings.telegram.deliveryReady')}
+              inactiveLabel={t('settings.telegram.deliveryOffline')}
             />
             <StatusPill
               active={personalReady}
-              activeLabel="Personal bot"
-              inactiveLabel="No personal bot"
+              activeLabel={t('settings.telegram.personalBot')}
+              inactiveLabel={t('settings.telegram.noPersonalBot')}
             />
           </>
         }
@@ -53,36 +55,37 @@ export function TelegramSettingsTab() {
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <ShieldCheck size={15} className="text-primary" />
-              Personal bot
+              {t('settings.telegram.personalBot')}
             </div>
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
-              Use your own BotFather token for private delivery and independent Telegram routing.
+              {t('settings.telegram.personalBotCopy')}
             </div>
             <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              {personalReady ? 'Configured' : 'Not configured'}
+              {personalReady
+                ? t('settings.telegram.configured')
+                : t('settings.telegram.notConfigured')}
             </div>
           </div>
 
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Send size={15} className="text-primary" />
-              Workspace fallback
+              {t('settings.telegram.workspaceFallback')}
             </div>
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
-              If no personal token is set, Pine can still use the workspace default bot when the
-              server provides one.
+              {t('settings.telegram.workspaceFallbackCopy')}
             </div>
             <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              {fallbackReady ? 'Available' : 'Unavailable'}
+              {fallbackReady ? t('settings.telegram.available') : t('settings.telegram.unavailable')}
             </div>
           </div>
         </div>
       </SettingsCard>
 
       <SettingsCard className="bg-[hsl(var(--surface-soft)/0.18)]">
-        <SectionTitle>Bot Token</SectionTitle>
+        <SectionTitle>{t('settings.telegram.botToken')}</SectionTitle>
         <div className="space-y-4">
-          <Field label="Telegram bot token">
+          <Field label={t('settings.telegram.tokenField')}>
             <div className="relative">
               <Send
                 size={14}
@@ -102,12 +105,11 @@ export function TelegramSettingsTab() {
                 onClick={() => setShowToken((current) => !current)}
                 className="absolute right-2 top-1/2 min-w-[66px] -translate-y-1/2 justify-center rounded-[10px] px-3"
               >
-                {showToken ? 'Hide' : 'Show'}
+                {showToken ? t('common.hide') : t('common.show')}
               </Button>
             </div>
             <div className="text-xs leading-5 text-muted-foreground">
-              Create a bot in BotFather, paste the token here, then configure `chat_id` inside the
-              notifications panel.
+              {t('settings.telegram.tokenHelp')}
             </div>
           </Field>
 
@@ -118,7 +120,7 @@ export function TelegramSettingsTab() {
           ) : null}
         </div>
 
-        <SettingsActionBar note="Empty value removes the personal token and falls back to the workspace bot when one is available.">
+        <SettingsActionBar note={t('settings.telegram.note')}>
           <Button
             type="button"
             onClick={() => void handleSave()}
@@ -127,7 +129,7 @@ export function TelegramSettingsTab() {
             size="md"
             className="min-w-[144px] justify-center"
           >
-            {saving ? 'Saving...' : saved ? 'Saved' : 'Save token'}
+            {saving ? t('common.saving') : saved ? t('common.saved') : t('common.saveToken')}
           </Button>
         </SettingsActionBar>
       </SettingsCard>

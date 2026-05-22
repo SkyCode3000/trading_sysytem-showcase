@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
+import { useI18n, type TranslationKey } from '../i18n'
 import Input from './ui/Input'
 import { useAuthStore } from '../store/authStore'
 
@@ -27,19 +28,31 @@ const accessSignals = [
   {
     icon: Grid3X3,
     title: 'Parameter landscape',
+    titleKey: 'auth.signal.landscape.title',
     copy: 'Scan wide ranges and keep the surface visible.',
+    copyKey: 'auth.signal.landscape.copy',
   },
   {
     icon: ShieldCheck,
     title: 'Validation reports',
+    titleKey: 'auth.signal.reports.title',
     copy: 'Review robustness, regimes, and replay status.',
+    copyKey: 'auth.signal.reports.copy',
   },
   {
     icon: Power,
     title: 'Bot control',
+    titleKey: 'auth.signal.bots.title',
     copy: 'Launch paper/live bots only after validation.',
+    copyKey: 'auth.signal.bots.copy',
   },
-]
+] satisfies Array<{
+  icon: typeof Grid3X3
+  title: string
+  titleKey: TranslationKey
+  copy: string
+  copyKey: TranslationKey
+}>
 
 const authInputClass =
   'mt-2 !border-white/15 !bg-[rgba(255,255,255,0.08)] !text-white placeholder:!text-white/35 focus:!bg-[rgba(255,255,255,0.11)] focus-visible:!bg-[rgba(255,255,255,0.11)]'
@@ -49,6 +62,7 @@ export default function AuthScreen({
   onBack,
   onModeChange,
 }: AuthScreenProps) {
+  const { t } = useI18n()
   const { login, register, isLoading, error } = useAuthStore(
     (state) => ({
       login: state.login,
@@ -107,7 +121,7 @@ export default function AuthScreen({
             disabled={!onBack}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Site
+            {t('auth.backToSite')}
           </button>
 
           <div className="flex items-center gap-3">
@@ -122,15 +136,13 @@ export default function AuthScreen({
           <div className="order-2 max-w-2xl lg:order-1">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-semibold text-emerald-100">
               <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-              Strategy workspace access
+              {t('auth.accessEyebrow')}
             </div>
             <h1 className="mt-6 text-5xl font-semibold leading-[1.03] sm:text-6xl">
-              Enter the strategy control room.
+              {t('auth.heroTitle')}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-white/68">
-              Bring strategy logic into Stratix, scan the landscape, launch verified
-              bots, and keep every running candidate tied to health, regime, and
-              execution evidence.
+              {t('auth.heroCopy')}
             </p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:mt-9">
@@ -140,8 +152,8 @@ export default function AuthScreen({
                   className="rounded-lg border border-white/10 bg-white/[0.045] p-4 backdrop-blur-md"
                 >
                   <item.icon className="h-5 w-5 text-emerald-100" aria-hidden="true" />
-                  <h2 className="mt-4 text-sm font-semibold text-white">{item.title}</h2>
-                  <p className="mt-2 text-xs leading-5 text-white/52">{item.copy}</p>
+                  <h2 className="mt-4 text-sm font-semibold text-white">{t(item.titleKey)}</h2>
+                  <p className="mt-2 text-xs leading-5 text-white/52">{t(item.copyKey)}</p>
                 </div>
               ))}
             </div>
@@ -158,7 +170,7 @@ export default function AuthScreen({
                     : 'text-white/58 hover:bg-white/7 hover:text-white'
                 }`}
               >
-                Sign in
+                {t('auth.signIn')}
               </button>
               <button
                 type="button"
@@ -169,18 +181,18 @@ export default function AuthScreen({
                     : 'text-white/58 hover:bg-white/7 hover:text-white'
                 }`}
               >
-                Register
+                {t('auth.register')}
               </button>
             </div>
 
             <div>
               <h2 className="text-2xl font-semibold">
-                {isRegister ? 'Create research account' : 'Welcome back'}
+                {isRegister ? t('auth.createAccountTitle') : t('auth.welcomeTitle')}
               </h2>
               <p className="mt-2 text-sm leading-6 text-white/56">
                 {isRegister
-                  ? 'Set up access to the Stratix strategy lifecycle workspace.'
-                  : 'Continue into scans, reports, bot operations, strategy library, and runtime diagnostics.'}
+                  ? t('auth.createAccountCopy')
+                  : t('auth.welcomeCopy')}
               </p>
             </div>
 
@@ -189,7 +201,7 @@ export default function AuthScreen({
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    Display name
+                    {t('auth.displayName')}
                   </span>
                   <Input
                     value={displayName}
@@ -206,7 +218,7 @@ export default function AuthScreen({
               <label className="block">
                 <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  Email
+                  {t('auth.email')}
                 </span>
                 <Input
                   type="email"
@@ -224,7 +236,7 @@ export default function AuthScreen({
               <label className="block">
                 <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                   <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
-                  Password
+                  {t('auth.password')}
                 </span>
                 <Input
                   type="password"
@@ -254,17 +266,18 @@ export default function AuthScreen({
                 disabled={isLoading}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200/36 bg-[linear-gradient(135deg,rgba(72,224,178,0.96),rgba(64,145,245,0.92))] px-5 text-sm font-semibold text-[#03100d] shadow-[0_18px_44px_rgba(38,210,166,0.22)] transition hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-55"
               >
-                {isLoading ? 'Please wait...' : isRegister ? 'Create account' : 'Open workspace'}
+                {isLoading
+                  ? t('auth.pleaseWait')
+                  : isRegister
+                    ? t('auth.createAccount')
+                    : t('auth.openWorkspace')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
 
             <div className="mt-6 flex items-start gap-3 rounded-lg border border-emerald-200/14 bg-emerald-300/8 p-3 text-sm leading-6 text-white/62">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
-              <p>
-                Stratix keeps validation independent: Pine-style support is the first input
-                format, while the runtime is designed for scan, verify, bot, and rescan workflows.
-              </p>
+              <p>{t('auth.validationNote')}</p>
             </div>
           </div>
         </section>

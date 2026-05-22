@@ -1,7 +1,9 @@
 import { Check } from 'lucide-react'
+import { useI18n, type AppLanguage, type TranslationKey } from '../../../i18n'
 import { cn } from '../../../lib/cn'
 import { THEMES } from '../../../lib/themes'
 import { useThemeStore } from '../../../store/themeStore'
+import Select from '../../ui/Select'
 import {
   SectionTitle,
   SettingsActionBar,
@@ -12,24 +14,45 @@ import {
 import { THEME_META } from './appearanceThemeMeta'
 
 export function AppearanceSettingsTab() {
+  const { language, languages, setLanguage, t } = useI18n()
   const { themeId, setTheme } = useThemeStore((state) => ({
     themeId: state.themeId,
     setTheme: state.setTheme,
   }))
+  const themeLabelKeys: Record<string, TranslationKey> = {
+    'dark-pro': 'theme.dark-pro',
+    'light-pro': 'theme.light-pro',
+    contrast: 'theme.contrast',
+  }
+  const themeDescriptionKeys: Record<string, TranslationKey> = {
+    'dark-pro': 'theme.dark-pro.description',
+    'light-pro': 'theme.light-pro.description',
+    contrast: 'theme.contrast.description',
+  }
 
   const activeTheme = THEMES.find((theme) => theme.id === themeId)
 
   return (
     <div className="space-y-5">
       <SettingsHero
-        eyebrow="Visual mode"
-        title={activeTheme?.label ?? 'Theme'}
-        description="Themes apply instantly across the workspace, including panels, charts and overlays."
-        aside={<StatusPill active activeLabel="Live preview" inactiveLabel="Static" />}
+        eyebrow={t('settings.appearance.eyebrow')}
+        title={
+          activeTheme
+            ? t(themeLabelKeys[activeTheme.id] ?? 'settings.appearance.titleFallback')
+            : t('settings.appearance.titleFallback')
+        }
+        description={t('settings.appearance.description')}
+        aside={
+          <StatusPill
+            active
+            activeLabel={t('settings.appearance.livePreview')}
+            inactiveLabel={t('settings.appearance.static')}
+          />
+        }
       />
 
       <SettingsCard>
-        <SectionTitle>Theme</SectionTitle>
+        <SectionTitle>{t('settings.appearance.themeSection')}</SectionTitle>
         <div className="grid grid-cols-1 gap-3">
           {THEMES.map((theme) => {
             const isActive = themeId === theme.id
@@ -59,9 +82,13 @@ export function AppearanceSettingsTab() {
                     ))}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-foreground">{theme.label}</div>
+                    <div className="text-sm font-semibold text-foreground">
+                      {t(themeLabelKeys[theme.id] ?? 'settings.appearance.titleFallback')}
+                    </div>
                     <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                      {meta?.description}
+                      {themeDescriptionKeys[theme.id]
+                        ? t(themeDescriptionKeys[theme.id])
+                        : meta?.description}
                     </div>
                   </div>
                 </div>
@@ -71,7 +98,28 @@ export function AppearanceSettingsTab() {
           })}
         </div>
 
-        <SettingsActionBar note="Theme changes apply immediately. No extra save step is required." />
+        <SettingsActionBar note={t('settings.appearance.themeNote')} />
+      </SettingsCard>
+
+      <SettingsCard>
+        <SectionTitle>{t('settings.appearance.languageSection')}</SectionTitle>
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px] md:items-center">
+          <div className="text-sm leading-6 text-muted-foreground">
+            {t('settings.appearance.languageDescription')}
+          </div>
+          <Select
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as AppLanguage)}
+            title={t('common.language')}
+          >
+            {languages.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.nativeLabel}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <SettingsActionBar note={t('settings.appearance.languageNote')} />
       </SettingsCard>
     </div>
   )

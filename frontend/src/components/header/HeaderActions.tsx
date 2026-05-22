@@ -1,4 +1,5 @@
 import { Activity, Bell, MessageSquare, Settings } from 'lucide-react'
+import { useI18n, type TranslationKey } from '../../i18n'
 import type { ThemeDefinition } from '../../lib/themes'
 import type { AuxPanel } from '../../lib/userSettings'
 import IconButton from '../ui/IconButton'
@@ -27,12 +28,19 @@ export default function HeaderActions({
   onOpenSettings,
   onSetTheme,
 }: HeaderActionsProps) {
+  const { t } = useI18n()
+  const themeLabelKeys: Record<string, TranslationKey> = {
+    'dark-pro': 'theme.dark-pro',
+    'light-pro': 'theme.light-pro',
+    contrast: 'theme.contrast',
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
       <button
         type="button"
         onClick={onToggleNotificationsPanel}
-        title="Notifications"
+        title={t('header.notifications')}
         className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all ${
           auxPanel === 'notifications'
             ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
@@ -48,11 +56,11 @@ export default function HeaderActions({
           ) : null}
         </span>
       </button>
-      <IconButton icon={<Settings size={18} />} title="Settings" onClick={onOpenSettings} />
+      <IconButton icon={<Settings size={18} />} title={t('header.settings')} onClick={onOpenSettings} />
       <button
         type="button"
         onClick={onToggleAiPanel}
-        title="AI Assistant"
+        title={t('header.aiAssistant')}
         className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
           auxPanel === 'ai'
             ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
@@ -65,7 +73,7 @@ export default function HeaderActions({
       <button
         type="button"
         onClick={onToggleMonitorPanel}
-        title="System Monitor"
+        title={t('header.systemMonitor')}
         className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
           auxPanel === 'monitor'
             ? 'border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] text-[hsl(var(--primary)/0.92)]'
@@ -73,19 +81,19 @@ export default function HeaderActions({
         }`}
       >
         <Activity size={14} />
-        <span>Monitor</span>
+        <span>{t('header.monitor')}</span>
       </button>
       <label className="flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 py-1.5 text-xs text-muted-foreground">
-        <span className="hidden sm:inline">Theme</span>
+        <span className="hidden sm:inline">{t('header.theme')}</span>
         <Select
           value={themeId}
           onChange={(event) => onSetTheme(event.target.value)}
           className="h-auto min-w-[108px] border-none bg-transparent px-0 py-0 text-xs font-medium text-foreground shadow-none focus-visible:ring-0"
-          title="Theme"
+          title={t('header.theme')}
         >
           {themes.map((theme) => (
             <option key={theme.id} value={theme.id}>
-              {theme.label}
+              {themeLabelKeys[theme.id] ? t(themeLabelKeys[theme.id]) : theme.label}
             </option>
           ))}
         </Select>
