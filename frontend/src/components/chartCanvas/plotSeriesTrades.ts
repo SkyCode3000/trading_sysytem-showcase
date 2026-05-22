@@ -1,4 +1,3 @@
-import { TV_THEME } from '../../chart/theme'
 import { resolveResultRelativeBarIndex } from '../../lib/chartFocus'
 import {
   formatStrategyEntrySignal,
@@ -15,9 +14,11 @@ export type TradeMarkerBarIndexContext = {
   barsContextLength?: number
 } | null
 
-export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#FFFFFF'
-export const STRATEGY_TRADE_MARKER_SIZE = 18
-export const STRATEGY_TRADE_MARKER_STACK_GAP = 6
+export const STRATEGY_TRADE_ENTRY_MARKER_COLOR = '#2962FF'
+export const STRATEGY_TRADE_EXIT_MARKER_COLOR = '#E040FB'
+export const STRATEGY_TRADE_MARKER_TEXT_COLOR = '#B2B5BE'
+export const STRATEGY_TRADE_MARKER_SIZE = 12
+export const STRATEGY_TRADE_MARKER_STACK_GAP = 4
 export const STRATEGY_TRADE_DEFAULT_EXIT_TEXT = STRATEGY_TRADE_DEFAULT_EXIT_MARKER_TEXT
 
 export type TradeMarkerTrade = {
@@ -123,19 +124,19 @@ const fallbackTradeMarkerPrice = (
 }
 
 export const stackedTradeMarkerOffsetPx = (
-  shape: 'labelUp' | 'labelDown',
+  shape: 'arrowUp' | 'arrowDown',
   stackIndex: number,
   markerSize: number = STRATEGY_TRADE_MARKER_SIZE
 ): number => {
   if (stackIndex <= 0) return 0
   const step = markerSize + STRATEGY_TRADE_MARKER_STACK_GAP
-  return shape === 'labelUp' ? stackIndex * step : -stackIndex * step
+  return shape === 'arrowUp' ? stackIndex * step : -stackIndex * step
 }
 
 const nextStackOffset = (
   stackCounts: Map<string, number>,
   time: number,
-  shape: 'labelUp' | 'labelDown'
+  shape: 'arrowUp' | 'arrowDown'
 ): number => {
   const key = `${time}:${shape}`
   const stackIndex = stackCounts.get(key) ?? 0
@@ -149,7 +150,7 @@ type TradeMarkerEvent = {
   time: PlotMarkerInput['time']
   value: number
   color: string
-  shape: 'labelUp' | 'labelDown'
+  shape: 'arrowUp' | 'arrowDown'
   text: string
 }
 
@@ -184,13 +185,15 @@ export const buildTradeMarkers = (
         : fallbackTradeMarkerPrice(bars[entryIndex], aboveBar)
       if (value !== null) {
         const time = toTimestamp(bars[entryIndex].time)
-        const shape = shortTrade ? 'labelDown' : 'labelUp'
+        const shape = shortTrade ? 'arrowDown' : 'arrowUp'
         markerEvents.push({
           barIndex: entryIndex,
           order: order++,
           time,
           value,
-          color: shortTrade ? TV_THEME.down : TV_THEME.up,
+          color: shortTrade
+            ? STRATEGY_TRADE_EXIT_MARKER_COLOR
+            : STRATEGY_TRADE_ENTRY_MARKER_COLOR,
           shape,
           text: withQuantity(entryMarkerText(trade), trade, includeQuantity),
         })
@@ -212,13 +215,15 @@ export const buildTradeMarkers = (
         : fallbackTradeMarkerPrice(bars[exitIndex], aboveBar)
       if (value !== null) {
         const time = toTimestamp(bars[exitIndex].time)
-        const shape = shortTrade ? 'labelUp' : 'labelDown'
+        const shape = shortTrade ? 'arrowUp' : 'arrowDown'
         markerEvents.push({
           barIndex: exitIndex,
           order: order++,
           time,
           value,
-          color: shortTrade ? TV_THEME.up : TV_THEME.down,
+          color: shortTrade
+            ? STRATEGY_TRADE_ENTRY_MARKER_COLOR
+            : STRATEGY_TRADE_EXIT_MARKER_COLOR,
           shape,
           text: withQuantity(exitMarkerText(trade), trade, includeQuantity),
         })
