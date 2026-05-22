@@ -33,7 +33,7 @@ export const mergeInputValues = (
 }
 
 export const normalizeArray = <T>(value?: T[], previous?: T[]): T[] => {
-  if (value && value.length > 0) return value
+  if (Array.isArray(value)) return value
   if (previous && previous.length === 0) return previous
   return EMPTY_LIST as T[]
 }
@@ -42,7 +42,7 @@ export const normalizeRecord = <T>(
   value?: Record<string, T>,
   previous?: Record<string, T>,
 ): Record<string, T> => {
-  if (value && Object.keys(value).length > 0) return value
+  if (value && typeof value === 'object') return value
   if (previous && Object.keys(previous).length === 0) return previous
   return EMPTY_MAP as Record<string, T>
 }
