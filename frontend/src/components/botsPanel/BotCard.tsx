@@ -107,11 +107,11 @@ export default function BotCard({
       className={cn(
         'relative overflow-visible rounded-lg border transition-all',
         isSelected
-          ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.28)] shadow-[0_14px_30px_hsl(var(--shadow)/0.2)]'
-          : 'border-border/65 bg-[hsl(var(--surface-soft)/0.14)] hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.2)]',
+          ? 'border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--surface-soft)/0.3)] shadow-[0_12px_26px_hsl(var(--shadow)/0.18)]'
+          : 'border-border/60 bg-[hsl(var(--surface-soft)/0.12)] hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.18)]',
       )}
     >
-      <div className="cursor-pointer px-3.5 py-3.5" onClick={() => onSelect(bot.id)}>
+      <div className="cursor-pointer px-3 py-3" onClick={() => onSelect(bot.id)}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -128,7 +128,7 @@ export default function BotCard({
                 {formatStatusLabel(t, bot.status)}
               </span>
             </div>
-            <div className="mt-2 truncate text-[13px] text-foreground/88">{scriptName}</div>
+            <div className="mt-1.5 truncate text-[13px] text-foreground/88">{scriptName}</div>
           </div>
 
           <div className="flex shrink-0 items-start gap-2">
@@ -195,36 +195,33 @@ export default function BotCard({
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-1.5 min-[1500px]:grid-cols-[minmax(0,0.72fr)_minmax(0,0.72fr)_minmax(0,1.24fr)_minmax(92px,0.72fr)]">
           <InlineStat
             label={t('bots.netPnl')}
             value={formatSignedNumber(netPnl, 2)}
             tone={metaTone}
-            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+            className="rounded-md border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1.5"
           />
           <InlineStat
             label={t('bots.unrealized')}
             value={formatSignedNumber(unrealizedPnl, 2)}
             tone={unrealizedTone}
-            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+            className="rounded-md border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1.5"
           />
-        </div>
-
-        <div className="mt-2 grid grid-cols-[minmax(0,1.2fr)_minmax(112px,0.8fr)] gap-2">
           <InlineStat
             label={t('bots.position')}
             value={buildPositionLabel(t, stats)}
-            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+            className="rounded-md border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1.5"
             valueClassName="whitespace-normal break-words text-[12px] leading-snug"
           />
           <InlineStat
             label={t('bots.last')}
             value={formatNumber(lastPrice, 4)}
-            className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2.5 py-2"
+            className="rounded-md border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1.5"
           />
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-border/55 pt-2 min-[1500px]:grid-cols-4">
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5 min-[1500px]:grid-cols-4">
           <FooterMetric label={t('bots.realized')} value={formatSignedNumber(realizedPnl, 2)} tone={realizedTone} />
           <FooterMetric label={t('bots.fees')} value={formatNumber(feesPaid, 2)} />
           <FooterMetric label={t('bots.orders')} value={formatCompact(orders)} />

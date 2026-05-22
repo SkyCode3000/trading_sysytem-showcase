@@ -41,7 +41,7 @@ export default function BotDetailsRail() {
         onClosePosition={() => void details.handleClosePosition()}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {details.error ? (
           <div className="mb-4 rounded-[14px] border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-3 text-xs text-[hsl(var(--tv-red))]">
             {details.error}

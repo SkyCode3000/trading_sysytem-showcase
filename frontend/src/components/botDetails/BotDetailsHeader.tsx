@@ -53,23 +53,23 @@ export default function BotDetailsHeader({
   const stats = bot.stats
 
   return (
-    <div className="border-b border-border/70 px-5 py-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="border-b border-border/70 px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-xl font-semibold text-foreground">
+            <h3 className="text-lg font-semibold text-foreground">
               {bot.symbol} {bot.timeframe}
             </h3>
             <span
               className={cn(
-                'rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]',
+                'rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]',
                 statusBadgeClass(bot.status),
               )}
             >
               {formatStatusLabel(t, bot.status)}
             </span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span>{scriptName}</span>
             <span className="inline-flex items-center gap-2">
               <span className={cn('h-2 w-2 rounded-full', statusDotClass(bot.status))} />
@@ -113,7 +113,7 @@ export default function BotDetailsHeader({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {tabs.map((tab) => (
           <TabButton
             key={tab.id}
