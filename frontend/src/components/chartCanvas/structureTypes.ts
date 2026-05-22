@@ -88,6 +88,7 @@ export type ChartStructure = {
       barIndexOffset: number
       visible: boolean
       colorKey: string
+      lineVisible: boolean
       markerShape: string | null
       markerSize: number
     }

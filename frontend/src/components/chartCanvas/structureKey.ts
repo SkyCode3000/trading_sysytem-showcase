@@ -71,6 +71,7 @@ export const buildStructureKey = ({
         plot.plot_type,
         plot.linewidth,
         plot.style,
+        plot.join ?? '',
         plot.trackprice ? 1 : 0,
         plot.histbase ?? '',
         plot.offset,

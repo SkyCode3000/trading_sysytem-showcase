@@ -10,7 +10,6 @@ import {
   type PlotPoint,
 } from './plotSeriesData'
 import {
-  lineVisibleForPlot,
   plotCharTextForShape,
   resolveLineStyle,
   resolveLineType,
@@ -220,7 +219,7 @@ export const renderLinePlot = ({
     lineWidth: toLineWidth(context.lineWidth),
     lineStyle: resolveLineStyle(context.lineStyle),
     lineType: resolveLineType(context.effectivePlotType),
-    lineVisible: lineVisibleForPlot(context.effectivePlotType, plot.join),
+    lineVisible: context.lineVisible,
     priceLineVisible: context.priceLineVisible,
     lastValueVisible: context.plotVisible && context.priceScaleVisible,
     pointMarkersVisible: false,
