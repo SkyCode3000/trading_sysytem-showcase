@@ -1,11 +1,16 @@
 import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { shallow } from 'zustand/shallow'
 import Button from './ui/Button'
 import Input from './ui/Input'
 import { Panel, PanelContent } from './ui/Panel'
 
-export default function AuthScreen() {
+type AuthScreenProps = {
+  onBack?: () => void
+}
+
+export default function AuthScreen({ onBack }: AuthScreenProps) {
   const { login, register, isLoading, error } = useAuthStore(
     (state) => ({
       login: state.login,
@@ -31,6 +36,16 @@ export default function AuthScreen() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-6">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="absolute left-6 top-6 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.82)] px-4 text-sm font-medium text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)] hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to site
+        </button>
+      )}
       <Panel className="w-full max-w-md rounded-2xl shadow-xl bg-secondary/40">
         <PanelContent className="p-6">
           <div className="mb-6">

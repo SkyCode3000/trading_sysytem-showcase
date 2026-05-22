@@ -31,6 +31,7 @@ import { useAuxPanelLayout } from './app/useAuxPanelLayout'
 const SettingsModal = lazy(() => import('./components/SettingsModal'))
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
 const ChartPanel = lazy(() => import('./components/ChartPanel'))
+const MarketingLanding = lazy(() => import('./landing/MarketingLanding'))
 
 const initialUserSettings = readUserSettings()
 const initialAppUi = initialUserSettings.appUi
@@ -96,6 +97,7 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
   const [settingsKey, setSettingsKey] = useState(0)
+  const [authScreenOpen, setAuthScreenOpen] = useState(false)
 
   const routeScriptId = scriptIdFromRoute(route)
   const lastStudioRouteScriptIdRef = useRef<string | null>(null)
@@ -214,9 +216,17 @@ function App() {
   }
 
   if (!user) {
+    if (authScreenOpen) {
+      return (
+        <Suspense fallback={<WorkspaceFallback />}>
+          <AuthScreen onBack={() => setAuthScreenOpen(false)} />
+        </Suspense>
+      )
+    }
+
     return (
       <Suspense fallback={<WorkspaceFallback />}>
-        <AuthScreen />
+        <MarketingLanding onOpenAuth={() => setAuthScreenOpen(true)} />
       </Suspense>
     )
   }

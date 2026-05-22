@@ -175,7 +175,9 @@ test_output.txt
 # Golden data from TradingView capture (stored next to scripts)
 **/__golden__/
 /temp-target/
-/frontend/public/
+/frontend/public/*
+!/frontend/public/assets/
+!/frontend/public/assets/stratix-validation-hero.png
 /.chrome-profile/
 /deploy/ubuntu/bundle/
 /deploy/ubuntu/.artifacts/
