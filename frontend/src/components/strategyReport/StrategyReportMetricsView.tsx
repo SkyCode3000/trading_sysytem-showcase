@@ -97,7 +97,6 @@ export default function StrategyReportMetricsView({
 
           <div className="rounded-xl border border-border/65 bg-[hsl(var(--surface-soft)/0.10)] p-0.5 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]">
             <OverviewChart
-              t={t}
               times={report.chart.times}
               equityPercent={report.chart.equityPercent}
               buyHoldPercent={report.chart.buyHoldPercent}

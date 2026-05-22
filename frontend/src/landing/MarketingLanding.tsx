@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   BarChart3,
@@ -576,22 +576,69 @@ function LanguageSwitcher({
   label: string
   onChange: (language: AppLanguage) => void
 }) {
+  const [open, setOpen] = useState(false)
+  const switcherRef = useRef<HTMLDivElement | null>(null)
+  const activeLanguage = languages.find((item) => item.code === language) ?? languages[0]
+
+  useEffect(() => {
+    if (!open) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && switcherRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
   return (
-    <label className="marketing-language-switcher">
-      <Globe2 className="h-4 w-4" aria-hidden="true" />
+    <div ref={switcherRef} className="marketing-language-switcher">
       <span className="sr-only">{label}</span>
-      <select
-        value={language}
+      <button
+        type="button"
+        className="marketing-language-trigger"
         aria-label={label}
-        onChange={(event) => onChange(event.target.value as AppLanguage)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
       >
-        {languages.map((item) => (
-          <option key={item.code} value={item.code}>
-            {item.nativeLabel}
-          </option>
-        ))}
-      </select>
-    </label>
+        <Globe2 className="h-4 w-4" aria-hidden="true" />
+        <span>{activeLanguage?.nativeLabel ?? language}</span>
+        <span className="marketing-language-chevron" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="marketing-language-menu" role="listbox" aria-label={label}>
+          {languages.map((item) => {
+            const selected = item.code === language
+            return (
+              <button
+                key={item.code}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                className="marketing-language-option"
+                onClick={() => {
+                  onChange(item.code)
+                  setOpen(false)
+                }}
+              >
+                <span>{item.nativeLabel}</span>
+                {selected ? <span className="marketing-language-check" aria-hidden="true" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
   )
 }
 

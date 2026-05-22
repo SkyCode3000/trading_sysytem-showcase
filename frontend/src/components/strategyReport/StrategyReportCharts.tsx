@@ -1,9 +1,10 @@
 import { useId, useMemo } from 'react'
+import { useI18n } from '../../i18n'
 import { useResponsiveSvgWidth } from './chartSvg'
 import {
   buildOverviewChartModel,
 } from './overviewChartModel'
-import { formatSignedPercent, type ReportTranslate } from './reportShared'
+import { formatSignedPercent } from './reportShared'
 
 export {
   BenchmarkingCard,
@@ -18,15 +19,14 @@ export function OverviewChart({
   buyHoldPercent,
   drawdownPercent,
   pnlDeltaPercent,
-  t,
 }: {
   times: number[]
   equityPercent: number[]
   buyHoldPercent: number[]
   drawdownPercent: number[]
   pnlDeltaPercent: number[]
-  t: ReportTranslate
 }) {
+  const { t } = useI18n()
   const clipPathId = useId()
   const chartId = useId().replace(/:/g, '')
   const { containerRef, width } = useResponsiveSvgWidth(1000)
