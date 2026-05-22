@@ -11,6 +11,8 @@ export const applyIndicatorScaleMargins = ({
   structure: ChartStructure
 }) => {
   if (!indicatorScaleMargins || structure.indicatorPaneIndex === 0) return
-  const indicatorScale = chart.priceScale('right', structure.indicatorPaneIndex)
+  const indicatorScale =
+    structure.indicatorSeries?.priceScale() ??
+    chart.priceScale('right', structure.indicatorPaneIndex)
   indicatorScale.applyOptions({ scaleMargins: indicatorScaleMargins })
 }
