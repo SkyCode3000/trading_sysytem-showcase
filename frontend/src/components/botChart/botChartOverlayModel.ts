@@ -55,6 +55,24 @@ export const alignBotBoundaryTime = (bars: OhlcvBar[], boundaryTime?: number | n
   return index === null ? null : bars[index].time
 }
 
+export const filterBacktestTradesBeforeBoundary = <
+  TTrade extends { entryTime: number; exitTime: number },
+>(
+  trades: TTrade[],
+  boundaryTime?: number | null,
+) => {
+  if (!boundaryTime) return trades
+  return trades.filter((trade) => {
+    const entryTime = Number(trade.entryTime)
+    const exitTime = Number(trade.exitTime)
+    const latestTradeTime = Math.max(
+      Number.isFinite(entryTime) ? entryTime : Number.NEGATIVE_INFINITY,
+      Number.isFinite(exitTime) ? exitTime : Number.NEGATIVE_INFINITY,
+    )
+    return latestTradeTime < boundaryTime
+  })
+}
+
 export const buildBotTradeMarkers = (
   fills: BotFillRecord[],
   orders: BotOrderRecord[],

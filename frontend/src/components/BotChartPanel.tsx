@@ -11,6 +11,7 @@ import {
   alignBotBoundaryTime,
   buildBotOrderLevels,
   buildBotTradeMarkers,
+  filterBacktestTradesBeforeBoundary,
   type BotOrderLevelEditState,
 } from './botChart/botChartOverlayModel'
 import { BotChartMicrostructureStrip } from './botChart/BotChartMicrostructureStrip'
@@ -93,6 +94,11 @@ export default function BotChartPanel() {
     () => alignBotBoundaryTime(bars, liveBoundaryTime),
     [bars, liveBoundaryTime],
   )
+  const chartResult = useMemo(() => {
+    if (!result || !botSessionDividerTime) return result
+    const trades = filterBacktestTradesBeforeBoundary(result.trades, botSessionDividerTime)
+    return trades.length === result.trades.length ? result : { ...result, trades }
+  }, [botSessionDividerTime, result])
   const botTradeMarkers = useMemo(
     () => buildBotTradeMarkers(botFills, botOrders),
     [botFills, botOrders],
@@ -344,7 +350,7 @@ export default function BotChartPanel() {
         <ChartCanvas
           key={contextKey}
           bars={bars}
-          result={result}
+          result={chartResult}
           marketSyminfo={marketSyminfo}
           scriptMetadata={scriptMetadata}
           contextKey={contextKey}

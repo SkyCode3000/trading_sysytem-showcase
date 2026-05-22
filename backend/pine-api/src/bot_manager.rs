@@ -364,6 +364,81 @@ mod tests {
         StrategyState::new(100_000.0)
     }
 
+    fn sample_paper_order(status: PaperOrderStatus) -> PaperOrder {
+        PaperOrder {
+            id: "paper-1".to_string(),
+            account_id: "account".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            status,
+            lifecycle: match status {
+                PaperOrderStatus::New => PaperOrderLifecycle::Open,
+                PaperOrderStatus::PartiallyFilled => PaperOrderLifecycle::PartiallyFilled,
+                PaperOrderStatus::Filled => PaperOrderLifecycle::Filled,
+                PaperOrderStatus::Canceled => PaperOrderLifecycle::Canceled,
+                PaperOrderStatus::Rejected => PaperOrderLifecycle::Rejected,
+            },
+            rejection_reason: None,
+            time_in_force: PaperTimeInForce::Gtc,
+            post_only: false,
+            reduce_only: false,
+            liquidity_role: PaperLiquidityRole::Taker,
+            qty: 1.0,
+            price: None,
+            stop_price: None,
+            maker_fee_bps: 0.0,
+            taker_fee_bps: 0.0,
+            slippage_bps: 0.0,
+            fee_locked: false,
+            stop_triggered: false,
+            queue_price: None,
+            queue_ahead_qty: None,
+            filled_qty: 0.0,
+            avg_fill_price: None,
+            created_at: 1,
+            activate_at: None,
+            cancel_requested_at: None,
+            cancel_effective_at: None,
+            replace_requested_at: None,
+            replace_effective_at: None,
+            replace_price: None,
+            replace_stop_price: None,
+            updated_at: 1,
+        }
+    }
+
+    #[test]
+    fn pending_binding_reuses_only_live_paper_order() {
+        let binding = PendingOrderBinding {
+            paper_order_id: "paper-1".to_string(),
+            fingerprint: "same".to_string(),
+        };
+        for status in [PaperOrderStatus::New, PaperOrderStatus::PartiallyFilled] {
+            let mut known = HashMap::new();
+            known.insert("paper-1".to_string(), sample_paper_order(status));
+            assert!(binding_points_to_active_order(&known, &binding));
+        }
+    }
+
+    #[test]
+    fn pending_binding_does_not_reuse_terminal_or_missing_paper_order() {
+        let binding = PendingOrderBinding {
+            paper_order_id: "paper-1".to_string(),
+            fingerprint: "same".to_string(),
+        };
+        for status in [
+            PaperOrderStatus::Filled,
+            PaperOrderStatus::Canceled,
+            PaperOrderStatus::Rejected,
+        ] {
+            let mut known = HashMap::new();
+            known.insert("paper-1".to_string(), sample_paper_order(status));
+            assert!(!binding_points_to_active_order(&known, &binding));
+        }
+        assert!(!binding_points_to_active_order(&HashMap::new(), &binding));
+    }
+
     #[test]
     fn exit_order_qty_is_clamped_to_open_position() {
         let order = sample_pending_order(StrategyOrderType::Stop { price: 10.0 }, "L", 1.0);

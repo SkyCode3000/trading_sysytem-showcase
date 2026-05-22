@@ -72,7 +72,9 @@ pub(super) async fn sync_strategy_state(
         let fingerprint = pending_order_fingerprint(pending_order);
         let mut needs_submit = true;
         if let Some(binding) = pending_order_bindings.get(&pending_order.id) {
-            if binding.fingerprint == fingerprint {
+            if binding.fingerprint == fingerprint
+                && binding_points_to_active_order(&known_by_id, binding)
+            {
                 needs_submit = false;
             } else {
                 if let Some(existing) = known_by_id.get(&binding.paper_order_id) {

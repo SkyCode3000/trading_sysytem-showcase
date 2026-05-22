@@ -83,6 +83,15 @@ pub(super) fn is_active_order_status(status: PaperOrderStatus) -> bool {
     )
 }
 
+pub(super) fn binding_points_to_active_order(
+    known_by_id: &HashMap<String, PaperOrder>,
+    binding: &PendingOrderBinding,
+) -> bool {
+    known_by_id
+        .get(&binding.paper_order_id)
+        .is_some_and(|order| is_active_order_status(order.status))
+}
+
 pub(super) fn pending_order_fingerprint(order: &PendingOrder) -> String {
     let trailing = order
         .trailing
