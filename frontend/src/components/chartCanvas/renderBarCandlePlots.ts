@@ -15,10 +15,16 @@ import {
 import { optionKey, priceFormatKeyParts } from './renderOptions'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
+import type { AnySeriesApi } from './seriesTypes'
+import type { AttachGridLines, AttachPriceGridLines } from './renderBaseSeries'
 
 type RenderBarAndCandlePlotsInput = {
+  attachGridLines: AttachGridLines
+  attachPriceGridLines: AttachPriceGridLines
   barIndexOffset?: number
   bars: OhlcvBar[]
+  indicatorPriceTicks?: number[]
+  indicatorSeries: AnySeriesApi | null
   mainPriceFormat: SeriesPriceFormat | null
   precisionOverride: number | null
   safeResult: SafeResult
@@ -34,9 +40,24 @@ const targetPaneIndexForOhlcPlot = (
   indicatorPaneIndex: number
 ): number => (plot.force_overlay || scriptMetadata?.overlay ? 0 : indicatorPaneIndex)
 
+export const shouldUseOhlcPlotAsIndicatorSeries = (
+  plotVisible: boolean,
+  targetPaneIndex: number,
+  indicatorPaneIndex: number,
+  currentIndicatorSeries: AnySeriesApi | null
+): boolean =>
+  plotVisible &&
+  indicatorPaneIndex !== 0 &&
+  targetPaneIndex === indicatorPaneIndex &&
+  !currentIndicatorSeries
+
 export function renderBarAndCandlePlots({
+  attachGridLines,
+  attachPriceGridLines,
   barIndexOffset,
   bars,
+  indicatorPriceTicks,
+  indicatorSeries,
   mainPriceFormat,
   precisionOverride,
   safeResult,
@@ -44,8 +65,9 @@ export function renderBarAndCandlePlots({
   showIndicator,
   showPriceScaleLabels,
   structure,
-}: RenderBarAndCandlePlotsInput) {
+}: RenderBarAndCandlePlotsInput): AnySeriesApi | null {
   const normalizedBarIndexOffset = barIndexOffset ?? 0
+  let nextIndicatorSeries = indicatorSeries
 
   if (showIndicator) {
     safeResult.plotBars.forEach((plot) => {
@@ -53,9 +75,14 @@ export function renderBarAndCandlePlots({
       if (!series) return
       const plotVisible = isPlotPaneDisplayEnabled(plot.display)
       const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
+      const targetPaneIndex = targetPaneIndexForOhlcPlot(
+        plot,
+        scriptMetadata,
+        structure.indicatorPaneIndex
+      )
       const plotPriceFormat = resolvePlotPriceFormat(
         plot,
-        targetPaneIndexForOhlcPlot(plot, scriptMetadata, structure.indicatorPaneIndex),
+        targetPaneIndex,
         mainPriceFormat,
         precisionOverride
       )
@@ -95,6 +122,19 @@ export function renderBarAndCandlePlots({
           visible: plotVisible,
         })
       }
+      if (
+        shouldUseOhlcPlotAsIndicatorSeries(
+          plotVisible,
+          targetPaneIndex,
+          structure.indicatorPaneIndex,
+          nextIndicatorSeries
+        )
+      ) {
+        nextIndicatorSeries = series
+        structure.indicatorSeries = series
+        attachGridLines(series, 'indicator')
+        attachPriceGridLines(series, 'indicator', indicatorPriceTicks)
+      }
     })
   } else {
     structure.plotBars.forEach((series) => {
@@ -112,9 +152,14 @@ export function renderBarAndCandlePlots({
       if (!series) return
       const plotVisible = isPlotPaneDisplayEnabled(plot.display)
       const priceScaleVisible = showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
+      const targetPaneIndex = targetPaneIndexForOhlcPlot(
+        plot,
+        scriptMetadata,
+        structure.indicatorPaneIndex
+      )
       const plotPriceFormat = resolvePlotPriceFormat(
         plot,
-        targetPaneIndexForOhlcPlot(plot, scriptMetadata, structure.indicatorPaneIndex),
+        targetPaneIndex,
         mainPriceFormat,
         precisionOverride
       )
@@ -154,6 +199,19 @@ export function renderBarAndCandlePlots({
           visible: plotVisible,
         })
       }
+      if (
+        shouldUseOhlcPlotAsIndicatorSeries(
+          plotVisible,
+          targetPaneIndex,
+          structure.indicatorPaneIndex,
+          nextIndicatorSeries
+        )
+      ) {
+        nextIndicatorSeries = series
+        structure.indicatorSeries = series
+        attachGridLines(series, 'indicator')
+        attachPriceGridLines(series, 'indicator', indicatorPriceTicks)
+      }
     })
   } else {
     structure.plotCandles.forEach((series) => {
@@ -164,4 +222,6 @@ export function renderBarAndCandlePlots({
       structure.plotCandlesDataRefs.set(key, { ...prev, visible: false })
     })
   }
+
+  return nextIndicatorSeries
 }

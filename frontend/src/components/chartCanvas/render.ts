@@ -133,9 +133,13 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure,
   })
 
-  renderBarAndCandlePlots({
+  indicatorSeries = renderBarAndCandlePlots({
+    attachGridLines,
+    attachPriceGridLines,
     barIndexOffset,
     bars,
+    indicatorPriceTicks,
+    indicatorSeries,
     mainPriceFormat,
     precisionOverride,
     safeResult,
