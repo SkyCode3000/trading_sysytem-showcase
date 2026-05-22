@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 import {
-  Activity,
   ArrowRight,
   BarChart3,
   CheckCircle2,
   Grid3X3,
   LineChart,
   LockKeyhole,
+  Power,
   Radar,
   ShieldCheck,
   Sparkles,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import {
   architectureSteps,
+  botSignals,
   comparisonRows,
   faqs,
   heatmapCells,
@@ -85,12 +86,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             </div>
 
             <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
-              Strategy validation engine
+              Validate strategies. Launch bots with control.
             </h1>
             <p className="mt-6 max-w-2xl text-xl leading-8 text-white/78">
-              Stop trusting one optimized backtest. Stratix scans the whole parameter
-              landscape, finds robust zones, diagnoses fragile regimes, and turns strategy
-              logic into research evidence.
+              Stop trusting one optimized backtest. Stratix scans the parameter
+              landscape, verifies robust candidates, launches observable paper/live bots,
+              and keeps them under scheduled health and regime control.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -124,23 +125,23 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div className="marketing-card-soft p-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
-                  <div className="text-sm font-semibold text-white">Validation queue</div>
-                  <div className="mt-1 text-xs text-white/52">Robustness scan in progress</div>
+                  <div className="text-sm font-semibold text-white">Strategy lifecycle</div>
+                  <div className="mt-1 text-xs text-white/52">Scan, verify, run, rescan</div>
                 </div>
                 <span className="rounded-full bg-emerald-300/14 px-3 py-1 text-xs font-medium text-emerald-100">
-                  82% verified
+                  3 bots active
                 </span>
               </div>
               <div className="mt-4 space-y-3">
-                {['Regime windows', 'Parameter surface', 'Exact replay'].map((label, index) => (
+                {['Parameter surface', 'Exact replay', 'Bot health'].map((label, index) => (
                   <div key={label} className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/8 text-emerald-100">
                       {index === 0 ? (
-                        <Activity className="h-4 w-4" aria-hidden="true" />
-                      ) : index === 1 ? (
                         <Grid3X3 className="h-4 w-4" aria-hidden="true" />
-                      ) : (
+                      ) : index === 1 ? (
                         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Power className="h-4 w-4" aria-hidden="true" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -176,12 +177,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div>
             <SectionLabel>Product</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              From attractive backtest to validated research case.
+              From attractive backtest to a controlled running strategy.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
               Stratix is not another charting app and not a promise of returns. It is a
-              validation layer for strategy logic: import, scan, verify, diagnose, and
-              export a report you can challenge later.
+              control layer for strategy logic: import, scan, verify, diagnose, launch
+              bots, rescan fresh data, and stop candidates that begin to degrade.
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {productPillars.map((item) => (
@@ -199,12 +200,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="max-w-3xl">
             <SectionLabel>Engine</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Pine is the wedge. Validation infrastructure is the company.
+              Pine is the wedge. Strategy lifecycle infrastructure is the company.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
               The public story stays independent: strategy-language frontends compile into a
-              shared runtime, then flow through scans, exact verification, diagnostics, and
-              reports.
+              shared runtime, then flow through scans, exact verification, diagnostics,
+              bot execution, scheduled rescans, and stop decisions.
             </p>
           </div>
 
@@ -227,6 +228,29 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section id="bots" className="marketing-section bot-ops-band py-24">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
+          <div>
+            <SectionLabel>Bots</SectionLabel>
+            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+              Launch only after validation. Keep watching after launch.
+            </h2>
+            <p className="mt-5 text-lg leading-8 text-white/66">
+              A strategy does not become trustworthy because it is deployed. Stratix treats
+              every bot as an observable object with settings, position state, orders, fills,
+              logs, health snapshots, and degradation rules.
+            </p>
+            <div className="mt-8 space-y-4">
+              {botSignals.map((item) => (
+                <MiniFeature key={item.title} item={item} />
+              ))}
+            </div>
+          </div>
+
+          <BotOpsPreview />
         </div>
       </section>
 
@@ -287,12 +311,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div>
             <SectionLabel>Reports</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Make research easier to trust, repeat, and explain.
+              Make every decision auditable before and after launch.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
               A good report should make the weak spots obvious. Stratix packages scan
-              results into evidence: robustness, regimes, verification status, and the next
-              test worth running.
+              results into evidence: robustness, regimes, verification status, bot readiness,
+              and the next rescan worth scheduling.
             </p>
             <div className="mt-8 space-y-4">
               {reportSignals.map((item) => (
@@ -308,7 +332,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="max-w-3xl">
             <SectionLabel>Comparison</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Traditional backtesting vs validation engine.
+              Traditional backtesting vs lifecycle platform.
             </h2>
           </div>
 
@@ -317,7 +341,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               <div className="border-r border-white/10 px-4 py-4 sm:px-6">
                 Traditional backtesting
               </div>
-              <div className="px-4 py-4 sm:px-6">Stratix validation engine</div>
+              <div className="px-4 py-4 sm:px-6">Stratix lifecycle platform</div>
             </div>
             {comparisonRows.map(([classic, stratix]) => (
               <div key={classic} className="grid grid-cols-2 border-t border-white/10">
@@ -341,8 +365,13 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div className="max-w-3xl">
               <SectionLabel>Packaging</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                Built for serious strategy research, from solo work to private compute.
+                Pricing for compute-heavy research and managed bots.
               </h2>
+              <p className="mt-5 text-lg leading-8 text-white/62">
+                Benchmarked against automation tools, strategy research software, and
+                bot-capable platforms. Heavy scans, market data, broker routing, and
+                dedicated compute can be metered separately.
+              </p>
             </div>
             <a
               href="#private-demo"
@@ -357,6 +386,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             {plans.map((plan) => (
               <div key={plan.name} className="marketing-card flex h-full flex-col p-5">
                 <h3 className="text-xl font-semibold text-white">{plan.name}</h3>
+                <div className="mt-5 flex items-end gap-1">
+                  <span className="text-3xl font-semibold text-white">{plan.price}</span>
+                  <span className="pb-1 text-sm font-medium text-white/48">{plan.cadence}</span>
+                </div>
                 <p className="mt-3 text-sm leading-6 text-white/58">{plan.fit}</p>
                 <div className="mt-6 space-y-3">
                   {plan.features.map((feature) => (
@@ -377,12 +410,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div>
             <SectionLabel>Private demo</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Validate before you trust what looks profitable.
+              Validate before launch. Control after launch.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
               Stratix is strongest when it stays honest: no affiliation claims, no copied
               platform identity, no promised returns. Just infrastructure for traders who
-              want clearer evidence.
+              want clearer evidence and safer bot operations.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
@@ -411,9 +444,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </div>
             ))}
             <p className="text-xs leading-6 text-white/42">
-              Stratix is an independent research and validation platform. References to
-              third-party strategy languages or platforms are descriptive only. Stratix is
-              not affiliated with, endorsed by, or sponsored by TradingView.
+              Stratix is an independent strategy research, validation, and bot operations
+              platform. References to third-party strategy languages or platforms are
+              descriptive only. Stratix is not affiliated with, endorsed by, or sponsored
+              by TradingView.
             </p>
           </div>
         </div>
@@ -424,9 +458,9 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="flex items-center gap-3">
             <LineChart className="h-4 w-4 text-emerald-200" aria-hidden="true" />
             <span className="font-medium text-white">Stratix</span>
-            <span>Strategy validation engine</span>
+            <span>Strategy validation and bot platform</span>
           </div>
-          <div>Pine-style first. Multi-format by design.</div>
+          <div>Pine-style first. Scan, verify, run, rescan.</div>
         </div>
       </footer>
     </main>
@@ -476,7 +510,7 @@ function ValidationPreview() {
           <div className="text-sm font-semibold text-white">Robustness landscape</div>
           <div className="mt-1 text-xs text-white/48">EMA / ATR regime scan</div>
         </div>
-        <StatusPill tone="good" label="Research grade" />
+        <StatusPill tone="good" label="Ready for paper" />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.82fr]">
@@ -511,6 +545,77 @@ function ValidationPreview() {
             <div className="mt-1 text-xs text-white/48">{label}</div>
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+function BotOpsPreview() {
+  return (
+    <div className="validation-preview overflow-hidden p-5 sm:p-6">
+      <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="text-sm font-semibold text-white">Bot operations console</div>
+          <div className="mt-1 text-sm text-white/52">Validated SMA regime candidate</div>
+        </div>
+        <StatusPill tone="good" label="Paper bot active" />
+      </div>
+
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
+        {[
+          ['PnL', '+3.8%', 'Since last exact verify'],
+          ['Position', 'Long 0.42x', 'BTCUSDT 1h'],
+          ['Health', '82/100', 'Stable, watch regime'],
+        ].map(([label, value, subcopy]) => (
+          <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-4">
+            <div className="text-xs font-semibold uppercase text-white/44">{label}</div>
+            <div className="mt-2 text-2xl font-semibold text-white">{value}</div>
+            <div className="mt-1 text-xs text-white/46">{subcopy}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="rounded-lg border border-white/10 bg-black/18 p-4">
+          <div className="flex items-center justify-between text-xs text-white/48">
+            <span>Scheduled control loop</span>
+            <span>Every 6h</span>
+          </div>
+          <div className="mt-4 space-y-3">
+            {[
+              { label: 'Exact pre-start', value: 'Passed', pct: 100, tone: 'emerald' as const },
+              { label: 'Fresh data rescan', value: 'Queued', pct: 58, tone: 'amber' as const },
+              { label: 'Regime fit', value: 'Acceptable', pct: 74, tone: 'sky' as const },
+              { label: 'Auto-stop threshold', value: 'Armed', pct: 86, tone: 'emerald' as const },
+            ].map((item) => (
+              <MetricLine
+                key={item.label}
+                label={item.label}
+                value={item.value}
+                pct={item.pct}
+                tone={item.tone}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
+          <div className="text-xs font-semibold uppercase text-white/44">Execution log</div>
+          <div className="mt-4 space-y-3 font-mono text-xs text-white/62">
+            {[
+              '12:00 health snapshot stored',
+              '12:01 regime confidence 0.78',
+              '12:03 limit order filled: +0.42x',
+              '12:05 degradation penalty unchanged',
+              '12:06 next exact verify scheduled',
+            ].map((line) => (
+              <div key={line} className="flex gap-3 rounded-md bg-black/16 px-3 py-2">
+                <span className="text-emerald-200">ok</span>
+                <span>{line}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )

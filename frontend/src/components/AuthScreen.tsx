@@ -4,11 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Cpu,
   Grid3X3,
   LineChart,
   LockKeyhole,
   Mail,
+  Power,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
@@ -35,9 +35,9 @@ const accessSignals = [
     copy: 'Review robustness, regimes, and replay status.',
   },
   {
-    icon: Cpu,
-    title: 'Research runtime',
-    copy: 'Move from Pine-style logic into the scan engine.',
+    icon: Power,
+    title: 'Bot control',
+    copy: 'Launch paper/live bots only after validation.',
   },
 ]
 
@@ -122,14 +122,15 @@ export default function AuthScreen({
           <div className="order-2 max-w-2xl lg:order-1">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-semibold text-emerald-100">
               <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-              Research workspace access
+              Strategy workspace access
             </div>
             <h1 className="mt-6 text-5xl font-semibold leading-[1.03] sm:text-6xl">
-              Enter the validation terminal.
+              Enter the strategy control room.
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-white/68">
-              Bring strategy logic into Stratix, scan the landscape, and keep every
-              validation result tied to a repeatable research trail.
+              Bring strategy logic into Stratix, scan the landscape, launch verified
+              bots, and keep every running candidate tied to health, regime, and
+              execution evidence.
             </p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:mt-9">
@@ -178,8 +179,8 @@ export default function AuthScreen({
               </h2>
               <p className="mt-2 text-sm leading-6 text-white/56">
                 {isRegister
-                  ? 'Set up access to the Stratix validation workspace.'
-                  : 'Continue into scans, reports, strategy library, and runtime diagnostics.'}
+                  ? 'Set up access to the Stratix strategy lifecycle workspace.'
+                  : 'Continue into scans, reports, bot operations, strategy library, and runtime diagnostics.'}
               </p>
             </div>
 
@@ -262,7 +263,7 @@ export default function AuthScreen({
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
               <p>
                 Stratix keeps validation independent: Pine-style support is the first input
-                format, while the runtime is designed for a multi-format research path.
+                format, while the runtime is designed for scan, verify, bot, and rescan workflows.
               </p>
             </div>
           </div>

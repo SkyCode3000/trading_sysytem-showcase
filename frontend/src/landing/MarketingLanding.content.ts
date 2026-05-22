@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
-  BarChart3,
+  Bell,
+  Bot,
   Cpu,
   Database,
   FileCheck2,
@@ -10,6 +11,7 @@ import {
   Grid3X3,
   Layers3,
   Radar,
+  RefreshCw,
   ScanSearch,
   ShieldCheck,
   Target,
@@ -26,14 +28,15 @@ export type IconCard = {
 export const navLinks = [
   { label: 'Product', href: '#product' },
   { label: 'Engine', href: '#engine' },
+  { label: 'Bots', href: '#bots' },
   { label: 'Reports', href: '#reports' },
   { label: 'Plans', href: '#plans' },
 ]
 
 export const proofPoints = [
   { value: 'Pine-style', label: 'first strategy format' },
-  { value: 'IR runtime', label: 'built for more frontends' },
-  { value: 'CPU/GPU', label: 'large scan architecture' },
+  { value: 'Scan -> bot', label: 'full lifecycle workflow' },
+  { value: 'Auto-stop', label: 'degradation control loop' },
 ]
 
 export const painPoints: IconCard[] = [
@@ -49,8 +52,8 @@ export const painPoints: IconCard[] = [
   },
   {
     icon: FileCheck2,
-    title: 'Research needs repeatable proof',
-    copy: 'Turn scans into structured reports that explain what held up, what failed, and where to dig next.',
+    title: 'Reports alone do not manage live drift',
+    copy: 'A validated candidate still needs paper/live observation, logs, orders, fills, rescans, and stop rules.',
   },
 ]
 
@@ -71,9 +74,14 @@ export const productPillars: IconCard[] = [
     copy: 'Separate ideas that survive changing conditions from ideas that only worked in one market window.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Anti-overfitting reports',
-    copy: 'Summarize fragility, parameter dependence, verification status, and next-step risk in one exportable view.',
+    icon: Bot,
+    title: 'Bot launch and monitoring',
+    copy: 'Promote verified settings into observable paper/live bots with PnL, positions, orders, fills, and logs.',
+  },
+  {
+    icon: RefreshCw,
+    title: 'Scheduled rescans',
+    copy: 'Keep strategies under review with fresh health snapshots, regime fit, degradation checks, and auto-stop logic.',
   },
 ]
 
@@ -82,7 +90,7 @@ export const architectureSteps = [
   { icon: GitBranch, title: 'Internal IR', text: 'Normalize behavior into a shared execution layer.' },
   { icon: Cpu, title: 'Scan runtime', text: 'Run large parameter grids through optimized CPU/GPU paths.' },
   { icon: Gauge, title: 'Exact validation', text: 'Re-check promising candidates with stricter execution.' },
-  { icon: BarChart3, title: 'Research report', text: 'Export robustness, regimes, and fragility evidence.' },
+  { icon: Bot, title: 'Bot control loop', text: 'Launch, observe, rescan, reduce, or stop strategy instances.' },
 ]
 
 export const comparisonRows = [
@@ -90,7 +98,7 @@ export const comparisonRows = [
   ['Best-looking curve', 'Robustness zones and cliffs'],
   ['Manual iteration', 'Large-scale scan workflow'],
   ['Hard to detect overfitting', 'Fragility and sensitivity signals'],
-  ['Screenshot result', 'Repeatable validation report'],
+  ['Static report', 'Observable bots with rescan and stop rules'],
 ]
 
 export const reportSignals: IconCard[] = [
@@ -111,26 +119,52 @@ export const reportSignals: IconCard[] = [
   },
 ]
 
+export const botSignals: IconCard[] = [
+  {
+    icon: Bot,
+    title: 'Paper/live bot workspace',
+    copy: 'Turn verified candidates into running strategy instances with symbol, timeframe, settings, and risk state.',
+  },
+  {
+    icon: Bell,
+    title: 'Runtime visibility',
+    copy: 'Track PnL, current position, orders, fills, execution logs, and manual intervention points.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Controlled degradation',
+    copy: 'Use scheduled rescans, health snapshots, regime fit, and exact pre-start checks to reduce or stop weak bots.',
+  },
+]
+
 export const plans = [
   {
     name: 'Starter',
-    fit: 'Validate individual strategy ideas',
-    features: ['Basic scan budget', 'Parameter maps', 'Exportable summary'],
+    price: '$49',
+    cadence: '/mo',
+    fit: 'Validate individual ideas and paper-run early candidates',
+    features: ['Basic scan budget', 'Parameter maps', '1 paper bot', 'Exportable summary'],
   },
   {
     name: 'Pro',
-    fit: 'Serious solo traders and authors',
-    features: ['Larger scans', 'Walk-forward checks', 'Regime diagnostics'],
+    price: '$129',
+    cadence: '/mo',
+    fit: 'Serious solo traders and Pine strategy authors',
+    features: ['Deep scan budgets', 'Exact verification', 'Regime diagnostics', '5 paper/live bots'],
   },
   {
     name: 'Team',
-    fit: 'Small research groups',
-    features: ['Shared workspaces', 'Strategy libraries', 'Team reports'],
+    price: '$399',
+    cadence: '/mo',
+    fit: 'Small systematic teams and shared research desks',
+    features: ['Shared workspaces', 'Strategy libraries', 'Team reports', '25 managed bots'],
   },
   {
     name: 'Private Research',
-    fit: 'Advanced private setups',
-    features: ['Dedicated compute', 'Custom data', 'Priority integrations'],
+    price: 'from $1,500',
+    cadence: '/mo',
+    fit: 'Private compute, custom data, and broker workflows',
+    features: ['Dedicated compute', 'Private bot hosts', 'Custom data and broker integrations', 'Priority support'],
   },
 ]
 
@@ -143,12 +177,12 @@ export const faqs = [
   {
     question: 'Is this a signal service?',
     answer:
-      'No. Traders bring their own logic. Stratix helps test whether the idea is robust enough to deserve more trust and research.',
+      'No. Traders bring their own logic. Stratix helps test whether the idea is robust enough to deserve paper/live observation and continued control.',
   },
   {
     question: 'Does Stratix replace charting tools?',
     answer:
-      'No. Stratix focuses on validation, parameter landscapes, diagnostics, and research evidence. It is designed as the layer before execution decisions.',
+      'No. Stratix focuses on validation, parameter landscapes, diagnostics, bot operations, and degradation control. It is designed as the layer between strategy code and controlled deployment.',
   },
 ]
 
