@@ -96,6 +96,7 @@ export const buildChartStructure = ({
       fillSeries,
       mainPaneObjectsPrimitive: null,
       indicatorPaneObjectsPrimitive: null,
+      indicatorPaneObjectsPrimitiveSeries: null,
       indicatorPaneObjectsSeries: null,
       tradeMarkersPrimitive: null,
       tradeMarkersSource: null,

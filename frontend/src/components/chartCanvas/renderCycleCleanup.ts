@@ -92,6 +92,19 @@ export const clearChartCycle = (
       currentStructure.sessionDividerPrimitive = null
     }
     currentStructure.sessionDividerSource = null
+    if (currentStructure.indicatorPaneObjectsPrimitive) {
+      const series =
+        currentStructure.indicatorPaneObjectsPrimitiveSeries ??
+        currentStructure.indicatorPaneObjectsSeries ??
+        currentStructure.indicatorSeries
+      series?.detachPrimitive(currentStructure.indicatorPaneObjectsPrimitive)
+      currentStructure.indicatorPaneObjectsPrimitive = null
+      currentStructure.indicatorPaneObjectsPrimitiveSeries = null
+    }
+    if (currentStructure.mainPaneObjectsPrimitive) {
+      currentStructure.candleSeries.detachPrimitive(currentStructure.mainPaneObjectsPrimitive)
+      currentStructure.mainPaneObjectsPrimitive = null
+    }
   }
 
   primitivesRef.current.forEach(({ series, primitive }) => {

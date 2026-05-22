@@ -42,6 +42,20 @@ export const clearPaneObjectCarrierSeries = (structure: ChartStructure) => {
   structure.indicatorPaneObjectsSeries = null
 }
 
+export const detachIndicatorPaneObjectsPrimitive = (structure: ChartStructure) => {
+  const primitive = structure.indicatorPaneObjectsPrimitive
+  if (!primitive) return
+  const owner =
+    structure.indicatorPaneObjectsPrimitiveSeries ??
+    structure.indicatorPaneObjectsSeries ??
+    structure.indicatorSeries
+  if (owner) {
+    owner.detachPrimitive(primitive)
+  }
+  structure.indicatorPaneObjectsPrimitive = null
+  structure.indicatorPaneObjectsPrimitiveSeries = null
+}
+
 export const renderPaneObjects = ({
   attachGridLines,
   attachPriceGridLines,
@@ -137,21 +151,22 @@ export const renderPaneObjects = ({
       )
     }
     if (targetSeries) {
-      if (structure.indicatorPaneObjectsPrimitive) {
+      if (
+        structure.indicatorPaneObjectsPrimitive &&
+        structure.indicatorPaneObjectsPrimitiveSeries === targetSeries
+      ) {
         structure.indicatorPaneObjectsPrimitive.setInput(indicatorInput)
       } else {
+        detachIndicatorPaneObjectsPrimitive(structure)
         const primitive = new PaneObjectsPrimitive(indicatorInput)
         targetSeries.attachPrimitive(primitive)
         structure.indicatorPaneObjectsPrimitive = primitive
+        structure.indicatorPaneObjectsPrimitiveSeries = targetSeries
       }
     }
     if (t0 > 0) recordChartPerf('render_indicator_objects_ms', performance.now() - t0)
   } else if (structure.indicatorPaneObjectsPrimitive) {
-    const targetSeries = structure.indicatorPaneObjectsSeries ?? structure.indicatorSeries
-    if (targetSeries) {
-      targetSeries.detachPrimitive(structure.indicatorPaneObjectsPrimitive)
-    }
-    structure.indicatorPaneObjectsPrimitive = null
+    detachIndicatorPaneObjectsPrimitive(structure)
     clearPaneObjectCarrierSeries(structure)
   } else if (structure.indicatorPaneObjectsSeries) {
     clearPaneObjectCarrierSeries(structure)

@@ -49,6 +49,7 @@ export type ChartStructure = {
   fillSeries: Map<string, AnySeriesApi>
   mainPaneObjectsPrimitive: PaneObjectsPrimitive | null
   indicatorPaneObjectsPrimitive: PaneObjectsPrimitive | null
+  indicatorPaneObjectsPrimitiveSeries: AnySeriesApi | null
   indicatorPaneObjectsSeries: AnySeriesApi | null
   tradeMarkersPrimitive: PlotMarkersPrimitive | null
   tradeMarkersSource: SafeResult['trades'] | null
