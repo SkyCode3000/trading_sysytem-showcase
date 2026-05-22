@@ -119,10 +119,14 @@ export const renderChartData = (context: ChartRenderContext): ChartRenderResult 
     structure.indicatorSeries = indicatorSeries
   }
 
-  renderFillSeries({
+  indicatorSeries = renderFillSeries({
+    attachGridLines,
+    attachPriceGridLines,
     barIndexOffset,
     bars,
     hlineDefMap,
+    indicatorPriceTicks,
+    indicatorSeries,
     mainPriceFormat,
     plotDefMap,
     plotValues,

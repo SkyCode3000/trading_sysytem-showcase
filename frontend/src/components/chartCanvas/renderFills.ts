@@ -17,15 +17,21 @@ import { recordChartPerf } from './perf'
 import type { SafeResult } from './safeResult'
 import type { ChartStructure } from './structure'
 import { isPlotPaneDisplayEnabled } from './renderPlotContext'
+import type { AttachGridLines, AttachPriceGridLines } from './renderBaseSeries'
 import {
   resolveFillReferencePlot,
   resolveFillTargetPaneIndex,
 } from './structurePlotModel'
+import type { AnySeriesApi } from './seriesTypes'
 
 type RenderFillSeriesInput = {
+  attachGridLines: AttachGridLines
+  attachPriceGridLines: AttachPriceGridLines
   barIndexOffset?: number
   bars: OhlcvBar[]
   hlineDefMap: Map<string, SafeResult['hlines'][number]>
+  indicatorPriceTicks?: number[]
+  indicatorSeries: AnySeriesApi | null
   mainPriceFormat: SeriesPriceFormat | null
   plotDefMap: Map<string, SafeResult['plotDefinitions'][number]>
   plotValues: SafeResult['plots']
@@ -34,6 +40,40 @@ type RenderFillSeriesInput = {
   scriptMetadata: ScriptMetadata | null
   showIndicator: boolean
   structure: ChartStructure
+}
+
+export const shouldUseFillSeriesAsIndicatorAnchor = ({
+  currentIndicatorSeries,
+  fillVisible,
+  indicatorPaneIndex,
+  targetPaneIndex,
+}: {
+  currentIndicatorSeries: AnySeriesApi | null
+  fillVisible: boolean
+  indicatorPaneIndex: number
+  targetPaneIndex: number
+}): boolean =>
+  fillVisible &&
+  indicatorPaneIndex !== 0 &&
+  targetPaneIndex === indicatorPaneIndex &&
+  !currentIndicatorSeries
+
+const isFillSeriesAnchor = (
+  structure: ChartStructure,
+  candidate: AnySeriesApi | null
+): boolean => {
+  if (!candidate) return false
+  for (const fillSeries of structure.fillSeries.values()) {
+    if (candidate === fillSeries) return true
+  }
+  return false
+}
+
+const clearFillSeriesAnchor = (structure: ChartStructure) => {
+  const current = structure.indicatorSeries
+  if (isFillSeriesAnchor(structure, current)) {
+    structure.indicatorSeries = null
+  }
 }
 
 export function buildFillBandData({
@@ -108,9 +148,13 @@ export const alignFillColors = (
 }
 
 export function renderFillSeries({
+  attachGridLines,
+  attachPriceGridLines,
   barIndexOffset,
   bars,
   hlineDefMap,
+  indicatorPriceTicks,
+  indicatorSeries,
   mainPriceFormat,
   plotDefMap,
   plotValues,
@@ -119,7 +163,8 @@ export function renderFillSeries({
   scriptMetadata,
   showIndicator,
   structure,
-}: RenderFillSeriesInput) {
+}: RenderFillSeriesInput): AnySeriesApi | null {
+  let nextIndicatorSeries = indicatorSeries
   if (!showIndicator) {
     structure.fillSeries.forEach((series) => {
       series.applyOptions({ visible: false })
@@ -128,7 +173,11 @@ export function renderFillSeries({
     structure.fillSeriesDataRefs.forEach((cache, key) => {
       structure.fillSeriesDataRefs.set(key, { ...cache, visible: false })
     })
-    return
+    if (isFillSeriesAnchor(structure, nextIndicatorSeries)) {
+      nextIndicatorSeries = null
+    }
+    clearFillSeriesAnchor(structure)
+    return nextIndicatorSeries
   }
 
   const t0 =
@@ -253,6 +302,20 @@ export function renderFillSeries({
         visible: true,
       })
     }
+    if (
+      shouldUseFillSeriesAsIndicatorAnchor({
+        currentIndicatorSeries: nextIndicatorSeries,
+        fillVisible: true,
+        indicatorPaneIndex: structure.indicatorPaneIndex,
+        targetPaneIndex,
+      })
+    ) {
+      nextIndicatorSeries = fillSeries
+      structure.indicatorSeries = fillSeries
+      attachGridLines(fillSeries, 'indicator')
+      attachPriceGridLines(fillSeries, 'indicator', indicatorPriceTicks)
+    }
   })
   if (t0 > 0) recordChartPerf('render_fills_ms', performance.now() - t0)
+  return nextIndicatorSeries
 }
