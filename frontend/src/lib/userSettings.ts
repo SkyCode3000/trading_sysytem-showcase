@@ -103,6 +103,7 @@ export type UserSettings = {
     selectedBotId?: string | null
     lastOpenedScriptId?: string | null
     view?: BotsWorkspaceView
+    inspectorHeight?: number
   }
 }
 
@@ -341,6 +342,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
             : asTrimmedString(value.botsWorkspace.selectedBotId),
         lastOpenedScriptId: asNullableString(value.botsWorkspace.lastOpenedScriptId),
         view: asBotsWorkspaceView(value.botsWorkspace.view),
+        inspectorHeight: asFiniteNumber(value.botsWorkspace.inspectorHeight),
       }
     : undefined
 

@@ -343,6 +343,7 @@ export const en = {
   'botDetails.noActiveLevels': 'No active levels',
   'botDetails.noActiveLevelsCopy': 'Active stop, limit and target orders will appear here.',
   'botDetails.tabs.overview': 'Overview',
+  'botDetails.tabs.levels': 'Levels',
   'botDetails.tabs.orders': 'Orders',
   'botDetails.tabs.fills': 'Fills',
   'botDetails.tabs.logs': 'Logs',

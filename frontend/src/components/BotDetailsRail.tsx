@@ -48,8 +48,6 @@ export default function BotDetailsRail() {
           </div>
         ) : null}
 
-        <BotDetailsLevelsPanel bot={details.selectedBot} orders={details.botOrders} />
-
         {details.activeTab === 'overview' ? (
           <BotDetailsOverviewPanel
             bot={details.selectedBot}
@@ -58,6 +56,9 @@ export default function BotDetailsRail() {
             fills={details.botFills}
             logs={details.botLogs}
           />
+        ) : null}
+        {details.activeTab === 'levels' ? (
+          <BotDetailsLevelsPanel bot={details.selectedBot} orders={details.botOrders} />
         ) : null}
         {details.activeTab === 'orders' ? (
           <BotDetailsOrdersPanel

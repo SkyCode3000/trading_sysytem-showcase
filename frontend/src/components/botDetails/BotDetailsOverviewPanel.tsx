@@ -46,7 +46,7 @@ export default function BotDetailsOverviewPanel({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <StatTile label={t('bots.netPnl')} value={formatSignedNumber(netPnl, 2)} tone={pnlTone(netPnl)} />
         <StatTile
           label={t('bots.unrealized')}
@@ -76,7 +76,7 @@ export default function BotDetailsOverviewPanel({
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-3 xl:grid-cols-[minmax(320px,0.85fr)_minmax(0,1.15fr)]">
         <Panel>
           <PanelHeader className="px-4 py-3">
             <PanelTitle className="text-sm">{t('botDetails.executionContext')}</PanelTitle>

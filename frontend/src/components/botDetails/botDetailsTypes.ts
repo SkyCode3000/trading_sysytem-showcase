@@ -1,6 +1,6 @@
 import type { BotStats } from '../../lib/api'
 
-export type BotDetailsTab = 'overview' | 'orders' | 'fills' | 'logs'
+export type BotDetailsTab = 'overview' | 'levels' | 'orders' | 'fills' | 'logs'
 
 export const isBotStats = (value: unknown): value is BotStats => {
   if (!value || typeof value !== 'object') return false

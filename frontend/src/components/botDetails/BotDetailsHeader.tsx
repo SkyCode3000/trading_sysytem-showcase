@@ -1,4 +1,4 @@
-import { Activity, ListOrdered, Receipt, RefreshCw, ScrollText } from 'lucide-react'
+import { Activity, ListOrdered, Receipt, RefreshCw, ScrollText, SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { BotResponse } from '../../lib/api'
 import { cn } from '../../lib/cn'
@@ -28,8 +28,9 @@ type BotDetailsHeaderProps = {
   onClosePosition: () => void
 }
 
-const tabs: Array<{ id: BotDetailsTab; labelKey: 'botDetails.tabs.overview' | 'botDetails.tabs.orders' | 'botDetails.tabs.fills' | 'botDetails.tabs.logs'; icon: ReactNode }> = [
+const tabs: Array<{ id: BotDetailsTab; labelKey: 'botDetails.tabs.overview' | 'botDetails.tabs.levels' | 'botDetails.tabs.orders' | 'botDetails.tabs.fills' | 'botDetails.tabs.logs'; icon: ReactNode }> = [
   { id: 'overview', labelKey: 'botDetails.tabs.overview', icon: <Activity size={12} /> },
+  { id: 'levels', labelKey: 'botDetails.tabs.levels', icon: <SlidersHorizontal size={12} /> },
   { id: 'orders', labelKey: 'botDetails.tabs.orders', icon: <ListOrdered size={12} /> },
   { id: 'fills', labelKey: 'botDetails.tabs.fills', icon: <Receipt size={12} /> },
   { id: 'logs', labelKey: 'botDetails.tabs.logs', icon: <ScrollText size={12} /> },

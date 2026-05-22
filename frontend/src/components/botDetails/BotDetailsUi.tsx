@@ -11,11 +11,11 @@ export function StatTile({
   tone?: 'positive' | 'negative'
 }) {
   return (
-    <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-3.5 py-3.5">
+    <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-3 py-2.5">
       <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
       <div
         className={cn(
-          'mt-2 text-[15px] font-semibold text-foreground',
+          'mt-1.5 truncate text-[14px] font-semibold text-foreground',
           tone === 'positive' && 'text-[hsl(var(--tv-green))]',
           tone === 'negative' && 'text-[hsl(var(--tv-red))]',
         )}
@@ -77,7 +77,7 @@ export function EmptyPanel({
   subtitle: string
 }) {
   return (
-    <div className="rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-10 text-center">
+    <div className="rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-4 py-6 text-center">
       <div className="text-sm font-semibold text-foreground">{title}</div>
       <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div>
     </div>

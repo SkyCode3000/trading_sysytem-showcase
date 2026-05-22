@@ -1,6 +1,6 @@
 import type { BotFillRecord } from '../../lib/api'
 import { useI18n } from '../../i18n'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import { Panel, PanelContent } from '../ui/Panel'
 import { EmptyPanel } from './BotDetailsUi'
 import { formatNumber, formatTime } from './botDetailsFormatters'
 
@@ -16,9 +16,6 @@ export default function BotDetailsFillsPanel({
   const { t } = useI18n()
   return (
     <Panel>
-      <PanelHeader className="px-4 py-3">
-        <PanelTitle className="text-sm">{t('botDetails.recentFills')}</PanelTitle>
-      </PanelHeader>
       <PanelContent className="space-y-2 px-4 py-4">
         {isLoading ? (
           <div className="text-sm text-muted-foreground">{t('botDetails.loadingFills')}</div>

@@ -345,6 +345,7 @@ export const ru = {
   'botDetails.noActiveLevels': 'Активных уровней нет',
   'botDetails.noActiveLevelsCopy': 'Активные стопы, лимиты и целевые ордера появятся здесь.',
   'botDetails.tabs.overview': 'Обзор',
+  'botDetails.tabs.levels': 'Уровни',
   'botDetails.tabs.orders': 'Ордера',
   'botDetails.tabs.fills': 'Сделки',
   'botDetails.tabs.logs': 'Логи',

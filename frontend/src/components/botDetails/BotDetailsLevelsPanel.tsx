@@ -1,9 +1,8 @@
-import { SlidersHorizontal } from 'lucide-react'
 import type { BotOrderRecord, BotResponse } from '../../lib/api'
 import { useI18n } from '../../i18n'
 import { useBotChartStore } from '../../store/botChartStore'
 import { buildBotOrderLevels } from '../botChart/botChartOverlayModel'
-import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
+import { Panel, PanelContent } from '../ui/Panel'
 import { EmptyPanel } from './BotDetailsUi'
 import { formatNumber } from './botDetailsFormatters'
 
@@ -28,13 +27,7 @@ export default function BotDetailsLevelsPanel({ bot, orders }: BotDetailsLevelsP
   const levels = buildBotOrderLevels(sourceOrders, bot.stats?.position_qty)
 
   return (
-    <Panel className="mb-4">
-      <PanelHeader className="px-4 py-3">
-        <PanelTitle className="flex items-center gap-2 text-sm">
-          <SlidersHorizontal size={14} />
-          {t('botDetails.liveLevels')}
-        </PanelTitle>
-      </PanelHeader>
+    <Panel>
       <PanelContent className="px-4 py-3">
         {levels.length === 0 ? (
           <EmptyPanel title={t('botDetails.noActiveLevels')} subtitle={t('botDetails.noActiveLevelsCopy')} />
