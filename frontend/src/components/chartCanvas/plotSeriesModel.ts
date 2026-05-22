@@ -213,7 +213,7 @@ export const markerSizeForPlot = (
     case 'tiny':
       return 6
     case 'small':
-      return 9
+      return 6
     case 'large':
       return 16
     case 'huge':
