@@ -58,7 +58,12 @@ export default function BotDetailsRail() {
           />
         ) : null}
         {details.activeTab === 'levels' ? (
-          <BotDetailsLevelsPanel bot={details.selectedBot} orders={details.botOrders} />
+          <BotDetailsLevelsPanel
+            bot={details.selectedBot}
+            orders={details.botOrders}
+            modifyingLevelId={details.modifyingLevelId}
+            onModifyLevel={(level, price) => void details.handleModifyLevel(level, price)}
+          />
         ) : null}
         {details.activeTab === 'orders' ? (
           <BotDetailsOrdersPanel

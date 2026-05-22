@@ -225,6 +225,18 @@ export default function BotsPanel({
   }
 
   const aggregate = useMemo(() => buildBotsAggregate(bots), [bots])
+  const hasStartingBot = useMemo(
+    () => bots.some((bot) => (bot.status ?? '').toLowerCase() === 'starting'),
+    [bots],
+  )
+
+  useEffect(() => {
+    if (!hasStartingBot) return undefined
+    const timer = window.setInterval(() => {
+      void loadBots()
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [hasStartingBot, loadBots])
 
   return (
     <>

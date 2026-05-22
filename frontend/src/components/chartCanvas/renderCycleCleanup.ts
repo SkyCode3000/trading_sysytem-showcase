@@ -82,6 +82,10 @@ export const clearChartCycle = (
       currentStructure.botTradeMarkersPrimitive = null
     }
     currentStructure.botTradeMarkersSourceKey = null
+    if (currentStructure.botOrderLevelsPrimitive) {
+      currentStructure.candleSeries.detachPrimitive(currentStructure.botOrderLevelsPrimitive)
+      currentStructure.botOrderLevelsPrimitive = null
+    }
     currentStructure.botOrderPriceLines.forEach(({ series, line }) => {
       series.removePriceLine(line)
     })

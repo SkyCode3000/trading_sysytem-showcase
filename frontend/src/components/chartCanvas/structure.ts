@@ -110,6 +110,7 @@ export const buildChartStructure = ({
       xRayMarkersSourceKey: null,
       botTradeMarkersPrimitive: null,
       botTradeMarkersSourceKey: null,
+      botOrderLevelsPrimitive: null,
       botOrderPriceLines: [],
       botOrderLevelsSourceKey: null,
       sessionDividerPrimitive: null,

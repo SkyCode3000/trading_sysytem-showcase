@@ -9,7 +9,9 @@ import {
 } from '../../lib/api'
 import { loadScriptsByIds } from '../../lib/scriptCatalog'
 import { useAppEventsStore } from '../../store/appEventsStore'
+import { useBotChartStore } from '../../store/botChartStore'
 import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
+import type { BotChartOrderLevel } from '../chartCanvas/types'
 import { isBotStats, type BotDetailsTab } from './botDetailsTypes'
 
 export function useBotDetailsRailState() {
@@ -29,6 +31,7 @@ export function useBotDetailsRailState() {
   const [botLogs, setBotLogs] = useState<BotLogRecord[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null)
+  const [modifyingLevelId, setModifyingLevelId] = useState<string | null>(null)
   const [isClosingPosition, setIsClosingPosition] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<BotDetailsTab>('overview')
@@ -51,6 +54,8 @@ export function useBotDetailsRailState() {
       setBotOrders(orders)
       setBotFills(fills)
       setBotLogs(logs)
+      useBotChartStore.getState().setBotOrders(orders)
+      useBotChartStore.getState().setBotFills(fills)
       setScriptNames(Object.fromEntries(scripts.map((script) => [script.id, script.name])))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bot details')
@@ -104,6 +109,14 @@ export function useBotDetailsRailState() {
   const canManagePosition = Boolean(selectedBot && Math.abs(selectedBot.stats?.position_qty ?? 0) > 0)
   const canStart = !['running', 'starting'].includes(statusNormalized)
   const canStop = ['running', 'starting'].includes(statusNormalized)
+
+  useEffect(() => {
+    if (!selectedBotId || statusNormalized !== 'starting') return undefined
+    const timer = window.setInterval(() => {
+      void loadDetails(selectedBotId)
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [loadDetails, selectedBotId, statusNormalized])
 
   const refreshDetails = useCallback(async () => {
     if (!selectedBotId) return
@@ -160,6 +173,24 @@ export function useBotDetailsRailState() {
     }
   }, [loadDetails, selectedBotId])
 
+  const handleModifyLevel = useCallback(async (level: BotChartOrderLevel, price: number) => {
+    if (!selectedBotId || !Number.isFinite(price) || price <= 0) return
+    setModifyingLevelId(level.id)
+    setError(null)
+    useBotChartStore.getState().updateBotOrderLevel(level.orderId, level.valueKind, price)
+    try {
+      await api.modifyBotOrder(selectedBotId, level.orderId, {
+        [level.valueKind]: price,
+      })
+      await loadDetails(selectedBotId)
+    } catch (err) {
+      await loadDetails(selectedBotId).catch(() => undefined)
+      setError(err instanceof Error ? err.message : 'Failed to modify order level')
+    } finally {
+      setModifyingLevelId(null)
+    }
+  }, [loadDetails, selectedBotId])
+
   return {
     selectedBotId,
     selectedBot,
@@ -169,6 +200,7 @@ export function useBotDetailsRailState() {
     botLogs,
     isLoading,
     cancelingOrderId,
+    modifyingLevelId,
     isClosingPosition,
     error,
     activeTab,
@@ -181,5 +213,6 @@ export function useBotDetailsRailState() {
     handleStop,
     handleClosePosition,
     handleCancelOrder,
+    handleModifyLevel,
   }
 }

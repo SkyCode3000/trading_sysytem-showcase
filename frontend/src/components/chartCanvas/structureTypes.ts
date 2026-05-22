@@ -22,6 +22,7 @@ import type { AnySeriesApi } from './seriesTypes'
 import type { PriceGridLinesPrimitive, TimeGridLinesPrimitive } from './gridLines'
 import type { PlotMarkersPrimitive } from './markers'
 import type { SessionDividerPrimitive } from './sessionDivider'
+import type { BotOrderLevelsPrimitive } from './botOrderLevels'
 
 export type PlotMarkerAttachment = {
   series: AnySeriesApi
@@ -63,7 +64,8 @@ export type ChartStructure = {
   xRayMarkersSourceKey: string | null
   botTradeMarkersPrimitive: ISeriesMarkersPluginApi<Time> | null
   botTradeMarkersSourceKey: string | null
-  botOrderPriceLines: Array<{ series: AnySeriesApi; line: IPriceLine }>
+  botOrderLevelsPrimitive: BotOrderLevelsPrimitive | null
+  botOrderPriceLines: Array<{ series: AnySeriesApi; line: IPriceLine; levelId: string }>
   botOrderLevelsSourceKey: string | null
   sessionDividerPrimitive: SessionDividerPrimitive | null
   sessionDividerSource: number | null

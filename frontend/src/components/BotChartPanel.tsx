@@ -158,25 +158,6 @@ export default function BotChartPanel() {
     setBotFills(fills)
   }, [selectedBotId, setBotFills, setBotOrders])
 
-  const handleLevelPreview = useCallback(
-    (levelId: string, price: number) => {
-      const level = botOrderLevels.find((item) => item.id === levelId)
-      if (!level) return
-      const snappedPrice = normalizeOrderLevelPrice(price)
-      setLevelEditState(levelId, 'pending')
-      setStableLevelNotice('pending', t('botChart.level.modifyPending', { label: level.label }))
-      updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
-    },
-    [
-      botOrderLevels,
-      normalizeOrderLevelPrice,
-      setLevelEditState,
-      setStableLevelNotice,
-      t,
-      updateBotOrderLevel,
-    ],
-  )
-
   const handleLevelCommit = useCallback(
     async (levelId: string, price: number) => {
       const level = botOrderLevels.find((item) => item.id === levelId)
@@ -192,6 +173,7 @@ export default function BotChartPanel() {
       const snappedPrice = normalizeOrderLevelPrice(price)
       setLevelEditState(levelId, 'pending')
       setStableLevelNotice('pending', t('botChart.level.modifyPending', { label: level.label }))
+      updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
       try {
         await api.modifyBotOrder(selectedBotId, level.orderId, {
           [level.valueKind]: snappedPrice,
@@ -214,6 +196,7 @@ export default function BotChartPanel() {
       setLevelEditState,
       setStableLevelNotice,
       t,
+      updateBotOrderLevel,
     ],
   )
 
@@ -358,7 +341,6 @@ export default function BotChartPanel() {
           botSessionDividerTime={botSessionDividerTime}
           botTradeMarkers={botTradeMarkers}
           botOrderLevels={botOrderLevels}
-          onBotOrderLevelPreview={handleLevelPreview}
           onBotOrderLevelCommit={handleLevelCommit}
           onRequestMoreHistory={handleRequestMoreHistory}
         />

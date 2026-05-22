@@ -139,6 +139,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
             )
             .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
+            emit_bot_update(&state, owner_id, bot_id, "error", None);
             if let Some(run_id) = run_id {
                 let _ = bot_repo
                     .update_run_status(run_id, "error", Some("compile_error"))
@@ -168,6 +169,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
             )
             .await;
             let _ = bot_repo.update_status(bot_id, owner_id, "error").await;
+            emit_bot_update(&state, owner_id, bot_id, "error", None);
             if let Some(run_id) = run_id {
                 let _ = bot_repo
                     .update_run_status(run_id, "error", Some("data_error"))

@@ -5,18 +5,11 @@ import type { ChartStructure } from './structure'
 import { findBarIndexByTime } from './plotSeriesTrades'
 import { toTimestamp } from './helpers'
 import type { ChartRenderContext } from './renderTypes'
+import { BotOrderLevelsPrimitive, botOrderLevelColor } from './botOrderLevels'
 
 const LIVE_BUY = '#38BDF8'
 const LIVE_SELL = '#F59E0B'
 const BOT_MARKER_TEXT_LIMIT = 48
-const LEVEL_COLORS: Record<BotChartOrderLevel['role'], string> = {
-  entry: '#60A5FA',
-  limit: '#60A5FA',
-  stop: '#F59E0B',
-  stop_loss: '#FB7185',
-  take_profit: '#34D399',
-  target: '#34D399',
-}
 const MODIFY_STATE_STYLE = {
   pending: { color: '#F59E0B', lineWidth: 3, lineStyle: 1, suffix: 'PENDING' },
   accepted: { color: '#34D399', lineWidth: 3, lineStyle: 0, suffix: 'ACCEPTED' },
@@ -109,21 +102,41 @@ export const renderBotOrderLevels = ({
   })
   structure.botOrderPriceLines = []
 
-  for (const level of botOrderLevels ?? []) {
+  const levels = (botOrderLevels ?? []).filter((level) => Number.isFinite(level.price) && level.price > 0)
+  if (levels.length === 0) {
+    if (structure.botOrderLevelsPrimitive) {
+      structure.candleSeries.detachPrimitive(structure.botOrderLevelsPrimitive)
+      structure.botOrderLevelsPrimitive = null
+    }
+    structure.botOrderLevelsSourceKey = key
+    return
+  }
+
+  if (structure.botOrderLevelsPrimitive) {
+    structure.botOrderLevelsPrimitive.setLevels(levels, formatPrice)
+  } else {
+    structure.botOrderLevelsPrimitive = new BotOrderLevelsPrimitive()
+    structure.candleSeries.attachPrimitive(structure.botOrderLevelsPrimitive)
+    structure.botOrderLevelsPrimitive.setLevels(levels, formatPrice)
+  }
+
+  for (const level of levels) {
     if (!Number.isFinite(level.price) || level.price <= 0) continue
     const stateStyle = level.modifyState ? MODIFY_STATE_STYLE[level.modifyState] : null
-    const color = stateStyle?.color ?? LEVEL_COLORS[level.role] ?? TV_THEME.textStrong
-    const statusSuffix = stateStyle ? ` - ${stateStyle.suffix}` : ''
-    const label = `${level.label} ${formatPrice ? formatPrice(level.price) : formatNumber(level.price)}${statusSuffix}`
+    const color = stateStyle?.color ?? botOrderLevelColor(level) ?? TV_THEME.textStrong
+    const label = `${level.label}${stateStyle ? ` ${stateStyle.suffix}` : ''}`
     const line = structure.candleSeries.createPriceLine({
       price: level.price,
       color,
-      lineWidth: stateStyle?.lineWidth ?? 2,
+      lineWidth: stateStyle?.lineWidth ?? 1,
       lineStyle: stateStyle?.lineStyle ?? 2,
+      lineVisible: false,
       axisLabelVisible: true,
+      axisLabelColor: color,
+      axisLabelTextColor: '#F8FAFC',
       title: label,
     })
-    structure.botOrderPriceLines.push({ series: structure.candleSeries, line })
+    structure.botOrderPriceLines.push({ series: structure.candleSeries, line, levelId: level.id })
   }
 
   structure.botOrderLevelsSourceKey = key

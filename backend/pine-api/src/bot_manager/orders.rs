@@ -1,5 +1,40 @@
 use super::*;
 
+fn clamp_reduce_only_pending_qty(
+    position_qty: f64,
+    side: PaperSide,
+    requested_qty: f64,
+) -> Option<f64> {
+    if !requested_qty.is_finite() || requested_qty <= 0.0 || position_qty.abs() < 1e-12 {
+        return None;
+    }
+    let reducible_qty = match side {
+        PaperSide::Buy if position_qty < 0.0 => position_qty.abs(),
+        PaperSide::Sell if position_qty > 0.0 => position_qty,
+        _ => return None,
+    };
+    let qty = requested_qty.min(reducible_qty);
+    (qty > 0.0).then_some(qty)
+}
+
+async fn exchange_position_qty(
+    exchange: &PaperExchangeAdapter,
+    account_id: &str,
+    symbol: &str,
+) -> f64 {
+    exchange
+        .list_positions(Some(account_id))
+        .await
+        .ok()
+        .and_then(|positions| {
+            positions
+                .into_iter()
+                .find(|position| position.symbol.eq_ignore_ascii_case(symbol))
+        })
+        .map(|position| position.qty)
+        .unwrap_or(0.0)
+}
+
 pub(super) async fn submit_pending_paper_order(
     state: &AppState,
     exchange: &PaperExchangeAdapter,
@@ -34,17 +69,25 @@ pub(super) async fn submit_pending_paper_order(
     let _ = exchange
         .set_last_price_at(symbol, last_price, last_time)
         .await;
+    let reduce_only = !pending_order.from_entry.is_empty();
+    let external_position_qty = if reduce_only {
+        exchange_position_qty(exchange, &account_id, symbol).await
+    } else {
+        position_state.qty
+    };
     let materialized = strategy_state.materialize_pending_order_for_external_execution(
         pending_order,
         PendingOrderExecutionContext {
-            position_qty: position_state.qty,
+            position_qty: external_position_qty,
             last_price,
             mintick: symbol_rules.as_ref().and_then(|rules| rules.mintick),
         },
     )?;
     let (side, order_type, _, _) = map_pending_order(pending_order);
     let mut qty = materialized.qty;
-    if pending_order.from_entry.is_empty() {
+    if reduce_only {
+        qty = clamp_reduce_only_pending_qty(external_position_qty, side, qty)?;
+    } else {
         qty = exchange
             .clamp_order_qty_at_price(&account_id, symbol, side, qty, materialized.price_for_qty)
             .await
@@ -68,7 +111,7 @@ pub(super) async fn submit_pending_paper_order(
             taker_fee_bps: None,
             slippage_bps: None,
             post_only: false,
-            reduce_only: !pending_order.from_entry.is_empty(),
+            reduce_only,
         })
         .await
         .ok()?
@@ -145,4 +188,41 @@ pub(super) async fn cancel_pending_paper_order(
         }),
     )
     .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reduce_only_qty_waits_until_it_can_reduce_position() {
+        assert_eq!(
+            clamp_reduce_only_pending_qty(0.0, PaperSide::Sell, 100.0),
+            None
+        );
+        assert_eq!(
+            clamp_reduce_only_pending_qty(-25.0, PaperSide::Sell, 100.0),
+            None
+        );
+        assert_eq!(
+            clamp_reduce_only_pending_qty(25.0, PaperSide::Buy, 100.0),
+            None
+        );
+    }
+
+    #[test]
+    fn reduce_only_qty_clamps_to_reducible_position_side() {
+        assert_eq!(
+            clamp_reduce_only_pending_qty(25.0, PaperSide::Sell, 100.0),
+            Some(25.0)
+        );
+        assert_eq!(
+            clamp_reduce_only_pending_qty(-25.0, PaperSide::Buy, 100.0),
+            Some(25.0)
+        );
+        assert_eq!(
+            clamp_reduce_only_pending_qty(25.0, PaperSide::Sell, 10.0),
+            Some(10.0)
+        );
+    }
 }
