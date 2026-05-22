@@ -1,16 +1,54 @@
-import { useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
-import { useAuthStore } from '../store/authStore'
+import { useEffect, useState, type FormEvent } from 'react'
 import { shallow } from 'zustand/shallow'
-import Button from './ui/Button'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Cpu,
+  Grid3X3,
+  LineChart,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react'
 import Input from './ui/Input'
-import { Panel, PanelContent } from './ui/Panel'
+import { useAuthStore } from '../store/authStore'
+
+type AuthMode = 'login' | 'register'
 
 type AuthScreenProps = {
+  initialMode?: AuthMode
   onBack?: () => void
+  onModeChange?: (mode: AuthMode) => void
 }
 
-export default function AuthScreen({ onBack }: AuthScreenProps) {
+const accessSignals = [
+  {
+    icon: Grid3X3,
+    title: 'Parameter landscape',
+    copy: 'Scan wide ranges and keep the surface visible.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Validation reports',
+    copy: 'Review robustness, regimes, and replay status.',
+  },
+  {
+    icon: Cpu,
+    title: 'Research runtime',
+    copy: 'Move from Pine-style logic into the scan engine.',
+  },
+]
+
+const authInputClass =
+  'mt-2 !border-white/15 !bg-[rgba(255,255,255,0.08)] !text-white placeholder:!text-white/35 focus:!bg-[rgba(255,255,255,0.11)] focus-visible:!bg-[rgba(255,255,255,0.11)]'
+
+export default function AuthScreen({
+  initialMode = 'login',
+  onBack,
+  onModeChange,
+}: AuthScreenProps) {
   const { login, register, isLoading, error } = useAuthStore(
     (state) => ({
       login: state.login,
@@ -20,135 +58,216 @@ export default function AuthScreen({ onBack }: AuthScreenProps) {
     }),
     shallow
   )
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<AuthMode>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
 
-  const handleSubmit = async (event: React.FormEvent) => {
+  useEffect(() => {
+    setMode(initialMode)
+  }, [initialMode])
+
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode)
+    onModeChange?.(nextMode)
+  }
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (mode === 'login') {
-      await login(email, password)
-    } else {
-      await register(email, password, displayName.trim() || undefined)
+    try {
+      if (mode === 'login') {
+        await login(email, password)
+      } else {
+        await register(email, password, displayName.trim() || undefined)
+      }
+    } catch {
+      // The auth store owns the visible error state.
     }
   }
 
+  const isRegister = mode === 'register'
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-6">
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="absolute left-6 top-6 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.82)] px-4 text-sm font-medium text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)] hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to site
-        </button>
-      )}
-      <Panel className="w-full max-w-md rounded-2xl shadow-xl bg-secondary/40">
-        <PanelContent className="p-6">
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold">Strategy Lab</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {mode === 'login' ? 'Sign in to continue.' : 'Create an account to get started.'}
+    <main className="relative min-h-screen overflow-hidden bg-[#061014] text-white">
+      <div className="absolute inset-0" aria-hidden="true">
+        <img
+          src="/assets/stratix-validation-hero.png"
+          alt=""
+          className="h-full w-full object-cover object-[62%_48%] opacity-35"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,13,16,0.98)_0%,rgba(5,13,16,0.9)_40%,rgba(5,13,16,0.58)_100%),linear-gradient(180deg,rgba(5,13,16,0.48)_0%,rgba(5,13,16,0.96)_100%)]" />
+      </div>
+
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <header className="flex min-h-[72px] items-center justify-between border-b border-white/10 px-5 sm:px-8">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex min-h-10 items-center gap-3 rounded-lg border border-emerald-200/18 bg-emerald-200/8 px-3 text-sm font-medium text-white transition hover:border-emerald-100/32 hover:bg-emerald-100/12 disabled:pointer-events-none disabled:opacity-45"
+            disabled={!onBack}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Site
+          </button>
+
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-300/10">
+              <LineChart className="h-5 w-5 text-emerald-200" aria-hidden="true" />
+            </span>
+            <span className="text-lg font-semibold">Stratix</span>
+          </div>
+        </header>
+
+        <section className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-5 py-6 sm:px-8 sm:py-10 lg:grid-cols-[0.95fr_0.8fr]">
+          <div className="order-2 max-w-2xl lg:order-1">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-semibold text-emerald-100">
+              <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+              Research workspace access
+            </div>
+            <h1 className="mt-6 text-5xl font-semibold leading-[1.03] sm:text-6xl">
+              Enter the validation terminal.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 text-white/68">
+              Bring strategy logic into Stratix, scan the landscape, and keep every
+              validation result tied to a repeatable research trail.
             </p>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:mt-9">
+              {accessSignals.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-lg border border-white/10 bg-white/[0.045] p-4 backdrop-blur-md"
+                >
+                  <item.icon className="h-5 w-5 text-emerald-100" aria-hidden="true" />
+                  <h2 className="mt-4 text-sm font-semibold text-white">{item.title}</h2>
+                  <p className="mt-2 text-xs leading-5 text-white/52">{item.copy}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {mode === 'register' && (
-              <div>
-                <label className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Display name
+          <div className="order-1 rounded-lg border border-white/14 bg-[#0b1718]/90 p-5 shadow-[0_28px_80px_rgba(0,0,0,0.34)] backdrop-blur-xl sm:p-6 lg:order-2">
+            <div className="mb-6 flex rounded-lg border border-white/10 bg-white/[0.045] p-1">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
+                  !isRegister
+                    ? 'bg-white text-[#061014]'
+                    : 'text-white/58 hover:bg-white/7 hover:text-white'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
+                  isRegister
+                    ? 'bg-white text-[#061014]'
+                    : 'text-white/58 hover:bg-white/7 hover:text-white'
+                }`}
+              >
+                Register
+              </button>
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-semibold">
+                {isRegister ? 'Create research account' : 'Welcome back'}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-white/56">
+                {isRegister
+                  ? 'Set up access to the Stratix validation workspace.'
+                  : 'Continue into scans, reports, strategy library, and runtime diagnostics.'}
+              </p>
+            </div>
+
+            <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+              {isRegister && (
+                <label className="block">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                    <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    Display name
+                  </span>
+                  <Input
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    className={authInputClass}
+                    placeholder="Trader"
+                    name="displayName"
+                    autoComplete="name"
+                    variant="surface"
+                  />
                 </label>
+              )}
+
+              <label className="block">
+                <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  Email
+                </span>
                 <Input
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="mt-2"
-                  placeholder="Trader"
-                  name="displayName"
-                  autoComplete="name"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={authInputClass}
+                  placeholder="you@example.com"
+                  name="email"
+                  autoComplete="email"
                   variant="surface"
                 />
-              </div>
-            )}
-            <div>
-              <label className="text-xs uppercase tracking-wide text-muted-foreground">Email</label>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-2"
-                placeholder="you@example.com"
-                name="email"
-                autoComplete="email"
-                variant="surface"
-              />
-            </div>
-            <div>
-              <label className="text-xs uppercase tracking-wide text-muted-foreground">
-                Password
               </label>
-              <Input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-2"
-                placeholder="********"
-                name="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                variant="surface"
-              />
-            </div>
 
-            {error && (
-              <div
-                className="text-sm text-[hsl(var(--tv-red))] bg-[hsl(var(--tv-red)/0.1)] border border-[hsl(var(--tv-red)/0.3)] rounded-lg px-3 py-2"
-                role="alert"
+              <label className="block">
+                <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                  <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+                  Password
+                </span>
+                <Input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className={authInputClass}
+                  placeholder="********"
+                  name="password"
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  variant="surface"
+                />
+              </label>
+
+              {error && (
+                <div
+                  className="rounded-lg border border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-sm text-[hsl(var(--tv-red))]"
+                  role="alert"
+                >
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200/36 bg-[linear-gradient(135deg,rgba(72,224,178,0.96),rgba(64,145,245,0.92))] px-5 text-sm font-semibold text-[#03100d] shadow-[0_18px_44px_rgba(38,210,166,0.22)] transition hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-55"
               >
-                {error}
-              </div>
-            )}
+                {isLoading ? 'Please wait...' : isRegister ? 'Create account' : 'Open workspace'}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
 
-            <Button type="submit" disabled={isLoading} variant="primary" size="md" className="w-full">
-              {isLoading ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            {mode === 'login' ? (
-              <>
-                No account?{' '}
-                <Button
-                  type="button"
-                  onClick={() => setMode('register')}
-                  variant="ghost"
-                  size="xs"
-                  className="text-foreground underline-offset-4 hover:underline"
-                >
-                  Register
-                </Button>
-              </>
-            ) : (
-              <>
-                Already have an account?{' '}
-                <Button
-                  type="button"
-                  onClick={() => setMode('login')}
-                  variant="ghost"
-                  size="xs"
-                  className="text-foreground underline-offset-4 hover:underline"
-                >
-                  Sign in
-                </Button>
-              </>
-            )}
+            <div className="mt-6 flex items-start gap-3 rounded-lg border border-emerald-200/14 bg-emerald-300/8 p-3 text-sm leading-6 text-white/62">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
+              <p>
+                Stratix keeps validation independent: Pine-style support is the first input
+                format, while the runtime is designed for a multi-format research path.
+              </p>
+            </div>
           </div>
-        </PanelContent>
-      </Panel>
-    </div>
+        </section>
+      </div>
+    </main>
   )
 }

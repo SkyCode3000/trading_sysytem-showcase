@@ -1,0 +1,222 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { shallow } from 'zustand/shallow'
+import Header from '../components/Header'
+import AppEventsController from '../components/AppEventsController'
+import NotificationsController from '../components/NotificationsController'
+import MarketDataController from '../components/MarketDataController'
+import type { SettingsTab } from '../components/SettingsModal'
+import { readUserSettings, type WorkspaceTab } from '../lib/userSettings'
+import {
+  routeFromWorkspaceTab,
+  scriptIdFromRoute,
+  strategyRoute,
+  useAppRoute,
+} from './appRoutes'
+import { useAppStore } from '../store/appStore'
+import {
+  loadScript,
+  toScriptListItem,
+  toScriptListItems,
+  upsertCachedScript,
+} from '../lib/scriptCatalog'
+import AuxPanelHost from './AuxPanelHost'
+import WorkspaceRouter from './WorkspaceRouter'
+import { useAuxPanelLayout } from './useAuxPanelLayout'
+
+const SettingsModal = lazy(() => import('../components/SettingsModal'))
+
+const initialUserSettings = readUserSettings()
+const initialAppUi = initialUserSettings.appUi
+
+export default function WorkspaceApp() {
+  const { globalError, setGlobalError } = useAppStore(
+    (state) => ({
+      globalError: state.globalError,
+      setGlobalError: state.setGlobalError,
+    }),
+    shallow
+  )
+  const {
+    currentScript,
+    setCompileLog,
+    setCode,
+    setCurrentScript,
+    setResult,
+    setScriptMetadata,
+    setScripts,
+  } = useAppStore(
+    (state) => ({
+      currentScript: state.currentScript,
+      setCompileLog: state.setCompileLog,
+      setCode: state.setCode,
+      setCurrentScript: state.setCurrentScript,
+      setResult: state.setResult,
+      setScriptMetadata: state.setScriptMetadata,
+      setScripts: state.setScripts,
+    }),
+    shallow
+  )
+  const {
+    activeTab,
+    navigate,
+    route,
+  } = useAppRoute(
+    initialAppUi?.activeWorkspace ?? 'strategies',
+    initialUserSettings.lastOpenedScriptId ?? null,
+  )
+  const {
+    auxPanel,
+    auxPanelWidth,
+    beginAuxPanelResize,
+    closeAuxPanel,
+    toggleAuxPanel,
+  } = useAuxPanelLayout({
+    activeTab,
+    initialAppUi,
+  })
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
+  const [settingsKey, setSettingsKey] = useState(0)
+
+  const routeScriptId = scriptIdFromRoute(route)
+  const lastStudioRouteScriptIdRef = useRef<string | null>(null)
+
+  const openSettings = (tab: SettingsTab = 'llm') => {
+    setSettingsInitialTab(tab)
+    setSettingsOpen(true)
+  }
+
+  const navigateToWorkspace = (tab: WorkspaceTab, scriptIdOverride?: string | null) => {
+    const latestCurrentScriptId = useAppStore.getState().currentScript?.id ?? null
+    navigate(
+      routeFromWorkspaceTab(
+        tab,
+        route,
+        scriptIdOverride ?? routeScriptId ?? latestCurrentScriptId ?? currentScript?.id ?? null,
+      ),
+    )
+  }
+
+  const navigateToStrategy = (
+    scriptId: string | null,
+    view: 'overview' | 'studio' | 'scan' | 'bots',
+  ) => {
+    navigate(strategyRoute(scriptId, view))
+  }
+
+  useEffect(() => {
+    if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
+    if (lastStudioRouteScriptIdRef.current !== route.scriptId) {
+      lastStudioRouteScriptIdRef.current = route.scriptId
+      setCompileLog([])
+      setResult(null)
+      setScriptMetadata(null)
+    }
+    if (
+      currentScript?.id === route.scriptId &&
+      typeof currentScript.code === 'string' &&
+      currentScript.code.length > 0
+    ) {
+      return
+    }
+
+    let cancelled = false
+    void loadScript(route.scriptId)
+      .then((script) => {
+        if (cancelled) return
+        setScripts(toScriptListItems(upsertCachedScript(script)))
+        setCurrentScript(toScriptListItem(script))
+        setCode(script.code)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setGlobalError(err instanceof Error ? err.message : 'Failed to open strategy')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    currentScript?.code,
+    currentScript?.id,
+    route,
+    setCode,
+    setCompileLog,
+    setCurrentScript,
+    setGlobalError,
+    setResult,
+    setScriptMetadata,
+    setScripts,
+  ])
+
+  return (
+    <div
+      className="app-shell h-screen flex flex-col text-foreground"
+      data-aux-panel-open={auxPanel ? 'true' : 'false'}
+    >
+      <Header
+        activeTab={activeTab}
+        onTabChange={navigateToWorkspace}
+        auxPanel={auxPanel}
+        onToggleNotificationsPanel={() => toggleAuxPanel('notifications')}
+        onToggleAiPanel={() => toggleAuxPanel('ai')}
+        onToggleMonitorPanel={() => toggleAuxPanel('monitor')}
+        onOpenSettings={() => openSettings('llm')}
+      />
+      {globalError && (
+        <div
+          className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
+          role="alert"
+        >
+          <span>{globalError}</span>
+          <button
+            type="button"
+            onClick={() => setGlobalError(null)}
+            className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-3 py-1 text-[11px] font-medium text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
+          >
+            Close
+          </button>
+        </div>
+      )}
+      {activeTab !== 'bots' && <MarketDataController />}
+      <NotificationsController />
+      <AppEventsController />
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <WorkspaceRouter
+            activeTab={activeTab}
+            route={route}
+            routeScriptId={routeScriptId}
+            navigate={navigate}
+            navigateToStrategy={navigateToStrategy}
+            navigateToWorkspace={navigateToWorkspace}
+          />
+        </div>
+        {auxPanel && (
+          <AuxPanelHost
+            auxPanel={auxPanel}
+            panelWidth={auxPanelWidth}
+            settingsRevision={settingsKey}
+            onClose={closeAuxPanel}
+            onOpenSettings={openSettings}
+            onStartResize={beginAuxPanelResize}
+          />
+        )}
+      </div>
+
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            initialTab={settingsInitialTab}
+            onClose={() => {
+              setSettingsOpen(false)
+              setSettingsKey((k: number) => k + 1)
+            }}
+          />
+        </Suspense>
+      )}
+    </div>
+  )
+}
