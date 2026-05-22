@@ -151,7 +151,11 @@ export const buildPlotSeriesData = (
       if (bridgesNullPlotValues(plot.plot_type)) continue
       data.push({ time })
     } else {
-      if (hasExplicitSeriesColor && (plotColors?.[i] === null || plotColors?.[i] === undefined)) {
+      const colorIndex = bridgesNullPlotValues(plot.plot_type) ? Math.max(0, i - 1) : i
+      if (
+        hasExplicitSeriesColor &&
+        (plotColors?.[colorIndex] === null || plotColors?.[colorIndex] === undefined)
+      ) {
         data.push({ time })
         continue
       }
@@ -164,7 +168,7 @@ export const buildPlotSeriesData = (
         data.push({ time })
         continue
       }
-      const color = plotColors ? colorFromRgba(plotColors[i]) : undefined
+      const color = plotColors ? colorFromRgba(plotColors[colorIndex]) : undefined
       data.push(
         color
           ? { time, value: markerValue, color, sourceValue: value }
