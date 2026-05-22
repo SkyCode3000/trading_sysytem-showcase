@@ -13,9 +13,15 @@ import { useBotWorkspaceStore } from '../../store/botWorkspaceStore'
 
 type BotsWorkspaceProps = {
   scriptId?: string | null
+  routeBotId?: string | null
+  onRouteBotChange?: (botId: string | null) => void
 }
 
-export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
+export default function BotsWorkspace({
+  scriptId,
+  routeBotId = null,
+  onRouteBotChange,
+}: BotsWorkspaceProps) {
   const { t } = useI18n()
   const { selectedBotId, view, setSelectedBotId, setView } = useBotWorkspaceStore(
     (state) => ({
@@ -36,6 +42,12 @@ export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
   const [builderSeed, setBuilderSeed] = useState<BotBuilderSeed | null>(null)
   const [builderKey, setBuilderKey] = useState(0)
   const [refreshToken, setRefreshToken] = useState(0)
+
+  useEffect(() => {
+    if (!routeBotId || routeBotId === selectedBotId) return
+    setSelectedBotId(routeBotId)
+    setView('monitor')
+  }, [routeBotId, selectedBotId, setSelectedBotId, setView])
 
   useEffect(() => {
     if (!draft) return
@@ -76,11 +88,13 @@ export default function BotsWorkspace({ scriptId }: BotsWorkspaceProps) {
     setSelectedBotId(bot.id)
     setRefreshToken((current) => current + 1)
     setView('monitor')
+    onRouteBotChange?.(bot.id)
   }
 
   const handleSelectBot = (botId: string | null) => {
     setSelectedBotId(botId)
     setView('monitor')
+    onRouteBotChange?.(botId)
   }
 
   return (

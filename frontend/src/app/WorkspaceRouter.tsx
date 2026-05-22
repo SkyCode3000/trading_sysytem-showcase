@@ -69,7 +69,15 @@ export default function WorkspaceRouter({
           onOpenLibrary={() => navigate({ kind: 'library' })}
         />
       )}
-      {activeTab === 'bots' && <BotsWorkspace scriptId={routeScriptId} />}
+      {activeTab === 'bots' && (
+        <BotsWorkspace
+          scriptId={routeScriptId}
+          routeBotId={route.kind === 'bots' ? route.botId : null}
+          onRouteBotChange={
+            route.kind === 'bots' ? (botId) => navigate({ kind: 'bots', botId }) : undefined
+          }
+        />
+      )}
     </Suspense>
   )
 }

@@ -109,6 +109,7 @@ export default function BotMarketDataController() {
 
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)
+  const loadRunRef = useRef(0)
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
@@ -182,15 +183,41 @@ export default function BotMarketDataController() {
 
   useEffect(() => {
     stoppedRef.current = false
+    const loadRunId = loadRunRef.current + 1
+    loadRunRef.current = loadRunId
+    const isCurrentLoad = () => !stoppedRef.current && loadRunRef.current === loadRunId
+    const refreshExecutionDataForLoad = async (botId: string) => {
+      const [orders, fills] = await Promise.all([
+        api.listBotOrders(botId, 1000),
+        api.listBotFills(botId, 1000),
+      ])
+      if (!isCurrentLoad()) return
+      setBotOrders(orders)
+      setBotFills(fills)
+    }
+    const refreshMarketStatForLoad = async (symbol: string | null) => {
+      if (!symbol) {
+        if (isCurrentLoad()) setMarketStat(null)
+        return
+      }
+      const stats = await loadSymbolMarketStats({ forceRefresh: true })
+      if (!isCurrentLoad()) return
+      const currentSymbol = useBotChartStore.getState().symbol
+      if (normalizeMarketSymbol(currentSymbol) !== normalizeMarketSymbol(symbol)) return
+      setMarketStat(findSymbolMarketStat(stats, symbol))
+    }
+
     const loadBot = async () => {
       if (!selectedBotId) {
         if (sessionRef.current) {
           await api.realtimeStop(sessionRef.current)
-          if (!stoppedRef.current) {
+          if (isCurrentLoad()) {
             setRealtimeSessionId(null)
           }
         }
-        reset()
+        if (isCurrentLoad()) {
+          reset()
+        }
         return
       }
       try {
@@ -207,15 +234,17 @@ export default function BotMarketDataController() {
 
         if (sessionRef.current) {
           await api.realtimeStop(sessionRef.current)
-          if (!stoppedRef.current) {
-            setRealtimeSessionId(null)
-          }
+          if (!isCurrentLoad()) return
+          setRealtimeSessionId(null)
         }
 
         const bots = await api.listBots()
+        if (!isCurrentLoad()) return
         const bot = bots.find((item) => item.id === selectedBotId)
         if (!bot) {
-          reset()
+          if (isCurrentLoad()) {
+            reset()
+          }
           return
         }
         setSelectedBot(bot)
@@ -234,15 +263,15 @@ export default function BotMarketDataController() {
           undefined,
           INITIAL_HISTORY_LIMIT
         )
-        if (stoppedRef.current) return
+        if (!isCurrentLoad()) return
         const historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
         setBars(historyBars)
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
-        void refreshMarketStat(botSymbol).catch(() => {
-          if (!stoppedRef.current) setMarketStat(null)
+        void refreshMarketStatForLoad(botSymbol).catch(() => {
+          if (isCurrentLoad()) setMarketStat(null)
         })
-        await refreshExecutionData(selectedBotId).catch(() => undefined)
+        await refreshExecutionDataForLoad(selectedBotId).catch(() => undefined)
 
         if (!bot.script_id) {
           setLoadState('running', 'Chart history loaded')
@@ -250,8 +279,9 @@ export default function BotMarketDataController() {
         }
         setLoadState('backtest', 'Compiling strategy')
         const strategy = await api.getScript(bot.script_id)
-        if (stoppedRef.current) return
+        if (!isCurrentLoad()) return
         const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
+        if (!isCurrentLoad()) return
         setScriptMetadata(compileRes.script_metadata ?? null)
 
         const inputs =
@@ -272,7 +302,7 @@ export default function BotMarketDataController() {
             historyBars,
             { include_logs: false },
           )
-          if (stoppedRef.current) return
+          if (!isCurrentLoad()) return
           setResult(buildBacktestResult({
             response: backtestRes,
             previousResult: null,
@@ -292,11 +322,11 @@ export default function BotMarketDataController() {
               history: historyBars,
               inputs,
             })
-            if (stoppedRef.current) return
+            if (!isCurrentLoad()) return
             setRealtimeSessionId(realtimeRes.session_id)
             applyRealtimeSnapshot(realtimeRes.snapshot)
           } catch (err) {
-            if (stoppedRef.current) return
+            if (!isCurrentLoad()) return
             setRealtimeSessionId(null)
             realtimeWarning = realtimeFallbackMessage(err)
           }
@@ -307,6 +337,7 @@ export default function BotMarketDataController() {
           realtimeWarning,
         )
       } catch (err) {
+        if (!isCurrentLoad()) return
         setLoadState(
           'error',
           'Bot monitor failed',
@@ -318,7 +349,9 @@ export default function BotMarketDataController() {
     loadBot()
 
     return () => {
-      stoppedRef.current = true
+      if (loadRunRef.current === loadRunId) {
+        stoppedRef.current = true
+      }
     }
   }, [
     selectedBotId,
@@ -336,8 +369,6 @@ export default function BotMarketDataController() {
     setLiveBoundaryTime,
     setBotOrders,
     setBotFills,
-    refreshExecutionData,
-    refreshMarketStat,
     applyRealtimeSnapshot,
     reset,
   ])

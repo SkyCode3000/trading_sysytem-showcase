@@ -341,6 +341,7 @@ export default function BotChartPanel() {
           marketSyminfo={marketSyminfo}
           scriptMetadata={scriptMetadata}
           contextKey={contextKey}
+          timeframe={timeframe ?? undefined}
           botSessionDividerTime={botSessionDividerTime}
           botTradeMarkers={botTradeMarkers}
           botOrderLevels={botOrderLevels}
