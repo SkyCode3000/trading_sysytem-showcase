@@ -9,11 +9,14 @@ import type {
   OptimizerPreparedOverrides,
   ScheduleCadenceKind,
 } from './types'
+import type { TranslationKey } from '../../i18n'
 
 type ScriptSelection = {
   id: string
   name: string
 }
+
+type OptimizerTranslate = (key: TranslationKey, values?: Record<string, string | number>) => string
 
 export const parseScheduleTimeOfDay = (value: string) => {
   const [hourRaw = '0', minuteRaw = '0'] = value.split(':')
@@ -56,23 +59,25 @@ export const validateOptimizerScheduleDraft = ({
   selectedScript,
   selectedSymbols,
   selectedTimeframes,
+  t,
 }: {
   preparedOptimizerOverrides: OptimizerPreparedOverrides
   selectedScript: ScriptSelection | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
+  t: OptimizerTranslate
 }) => {
   if (!selectedScript) {
-    return 'Select a saved script before saving a scan plan'
+    return t('scan.validation.scheduleSelectScript')
   }
   if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
-    return 'Select at least one symbol and timeframe'
+    return t('scan.validation.scheduleSelectScope')
   }
   if (preparedOptimizerOverrides.invalidReasons.length > 0) {
     return preparedOptimizerOverrides.invalidReasons.join(' ')
   }
   if (preparedOptimizerOverrides.enabled.length === 0) {
-    return 'Enable at least one parameter to scan'
+    return t('scan.validation.scheduleEnableParam')
   }
   return null
 }

@@ -5,6 +5,7 @@ import { mergePrependedHistory } from '../lib/historyPaging'
 import { timeframeToMs } from '../lib/timeframe'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import { useI18n } from '../i18n'
 import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
 import {
   alignBotBoundaryTime,
@@ -18,17 +19,8 @@ import { cn } from '../lib/cn'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
 
-const stageLabel: Record<string, string> = {
-  idle: 'Idle',
-  loading: 'Preparing',
-  history: 'History',
-  backtest: 'Backtest',
-  realtime: 'Realtime',
-  running: 'Running',
-  error: 'Error',
-}
-
 export default function BotChartPanel() {
+  const { t } = useI18n()
   const {
     loadStage,
     loadMessage,
@@ -84,6 +76,18 @@ export default function BotChartPanel() {
     status: BotOrderLevelEditState
     message: string
   } | null>(null)
+  const stageLabel = useMemo<Record<string, string>>(
+    () => ({
+      idle: t('botChart.stage.idle'),
+      loading: t('botChart.stage.loading'),
+      history: t('botChart.stage.history'),
+      backtest: t('botChart.stage.backtest'),
+      realtime: t('botChart.stage.realtime'),
+      running: t('botChart.stage.running'),
+      error: t('botChart.stage.error'),
+    }),
+    [t],
+  )
 
   const botSessionDividerTime = useMemo(
     () => alignBotBoundaryTime(bars, liveBoundaryTime),
@@ -154,7 +158,7 @@ export default function BotChartPanel() {
       if (!level) return
       const snappedPrice = normalizeOrderLevelPrice(price)
       setLevelEditState(levelId, 'pending')
-      setStableLevelNotice('pending', `${level.label} modify pending`)
+      setStableLevelNotice('pending', t('botChart.level.modifyPending', { label: level.label }))
       updateBotOrderLevel(level.orderId, level.valueKind, snappedPrice)
     },
     [
@@ -162,6 +166,7 @@ export default function BotChartPanel() {
       normalizeOrderLevelPrice,
       setLevelEditState,
       setStableLevelNotice,
+      t,
       updateBotOrderLevel,
     ],
   )
@@ -180,16 +185,16 @@ export default function BotChartPanel() {
       }
       const snappedPrice = normalizeOrderLevelPrice(price)
       setLevelEditState(levelId, 'pending')
-      setStableLevelNotice('pending', `${level.label} modify pending`)
+      setStableLevelNotice('pending', t('botChart.level.modifyPending', { label: level.label }))
       try {
         await api.modifyBotOrder(selectedBotId, level.orderId, {
           [level.valueKind]: snappedPrice,
         })
         setLevelEditState(levelId, 'accepted')
-        setStableLevelNotice('accepted', `${level.label} modify accepted`)
+        setStableLevelNotice('accepted', t('botChart.level.modifyAccepted', { label: level.label }))
         await refreshExecutionData()
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to modify order level'
+        const message = err instanceof Error ? err.message : t('botChart.level.modifyFailed')
         setLevelEditState(levelId, 'rejected')
         setStableLevelNotice('rejected', message)
         await refreshExecutionData().catch(() => undefined)
@@ -202,6 +207,7 @@ export default function BotChartPanel() {
       selectedBotId,
       setLevelEditState,
       setStableLevelNotice,
+      t,
     ],
   )
 
@@ -278,9 +284,9 @@ export default function BotChartPanel() {
     return (
       <div className="surface-grid flex h-full w-full items-center justify-center bg-[hsl(var(--background)/0.42)] px-6 text-center">
         <div className="max-w-md">
-          <div className="text-xl font-semibold text-foreground">Select a bot to open the chart</div>
+          <div className="text-xl font-semibold text-foreground">{t('botChart.empty.title')}</div>
           <div className="mt-2 text-sm leading-6 text-muted-foreground">
-            Bot runtime, live candles and execution state will appear here once a bot is selected.
+            {t('botChart.empty.copy')}
           </div>
         </div>
       </div>
@@ -307,15 +313,15 @@ export default function BotChartPanel() {
         <div className="rounded-lg border border-border/70 bg-background/82 px-3 py-2 text-xs text-muted-foreground shadow-lg backdrop-blur">
           <span className="mr-3 inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-green))]" />
-            Backtest
+            {t('botChart.legend.backtest')}
           </span>
           <span className="mr-3 inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-            Bot buy
+            {t('botChart.legend.botBuy')}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
-            Bot sell
+            {t('botChart.legend.botSell')}
           </span>
         </div>
         <BotChartMicrostructureStrip
@@ -331,7 +337,7 @@ export default function BotChartPanel() {
       <Suspense
         fallback={
           <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-            Loading chart engine...
+            {t('botChart.loadingEngine')}
           </div>
         }
       >

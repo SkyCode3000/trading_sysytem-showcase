@@ -1,5 +1,6 @@
 import type { OptimizerHealthSnapshotSummary } from '../../lib/api'
 import { cn } from '../../lib/cn'
+import { useI18n, type TranslationKey } from '../../i18n'
 import {
   formatGridOptimizerHealthDateTime,
   formatGridOptimizerHealthList,
@@ -9,7 +10,15 @@ import {
   formatGridOptimizerHealthSortBy,
   gridOptimizerHealthStateMeta,
   normalizeGridOptimizerHealthState,
+  type GridOptimizerHealthState,
 } from './gridOptimizerHealthModel'
+
+const healthStateLabelKeys: Record<GridOptimizerHealthState, TranslationKey> = {
+  enabled: 'scan.health.state.enabled',
+  reduced: 'scan.health.state.reduced',
+  watchlist: 'scan.health.state.watchlist',
+  disabled: 'scan.health.state.disabled',
+}
 
 interface GridOptimizerHealthSnapshotCardProps {
   snapshot: OptimizerHealthSnapshotSummary
@@ -20,6 +29,7 @@ export default function GridOptimizerHealthSnapshotCard({
   snapshot,
   onSelectRun,
 }: GridOptimizerHealthSnapshotCardProps) {
+  const { t } = useI18n()
   const state = normalizeGridOptimizerHealthState(snapshot.monitor_state)
   const meta = gridOptimizerHealthStateMeta[state]
   const Icon = meta.icon
@@ -46,31 +56,31 @@ export default function GridOptimizerHealthSnapshotCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-foreground">
-            {snapshot.name || snapshot.script_id || 'Strategy scope'}
+            {snapshot.name || snapshot.script_id || t('scan.health.snapshot.strategyScope')}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-            <span>{formatGridOptimizerHealthList(snapshot.symbols, 'No symbols')}</span>
-            <span>{formatGridOptimizerHealthList(snapshot.timeframes, 'No timeframes')}</span>
+            <span>{formatGridOptimizerHealthList(snapshot.symbols, t('scan.health.noSymbols'))}</span>
+            <span>{formatGridOptimizerHealthList(snapshot.timeframes, t('scan.health.noTimeframes'))}</span>
             <span>{formatGridOptimizerHealthSortBy(snapshot.sort_by)}</span>
           </div>
         </div>
         <span className={cn('inline-flex min-h-7 flex-shrink-0 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium', meta.badge)}>
           <Icon size={13} />
-          {meta.label}
+          {t(healthStateLabelKeys[state])}
         </span>
       </div>
 
       <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
-        <GridOptimizerHealthMetricPill label="Health" value={formatGridOptimizerHealthPct(snapshot.health_score)} strong />
-        <GridOptimizerHealthMetricPill label="Regime" value={formatGridOptimizerHealthPct(snapshot.regime_score)} />
-        <GridOptimizerHealthMetricPill label="Degrade" value={formatGridOptimizerHealthPct(snapshot.degradation_penalty)} />
-        <GridOptimizerHealthMetricPill label="Ratio" value={formatGridOptimizerHealthRatio(snapshot.stability_ratio)} />
+        <GridOptimizerHealthMetricPill label={t('scan.control.health')} value={formatGridOptimizerHealthPct(snapshot.health_score)} strong />
+        <GridOptimizerHealthMetricPill label={t('scan.control.regime')} value={formatGridOptimizerHealthPct(snapshot.regime_score)} />
+        <GridOptimizerHealthMetricPill label={t('scan.control.degrade')} value={formatGridOptimizerHealthPct(snapshot.degradation_penalty)} />
+        <GridOptimizerHealthMetricPill label={t('scan.health.metric.ratio')} value={formatGridOptimizerHealthRatio(snapshot.stability_ratio)} />
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-1.5">
-        <GridOptimizerHealthWindowBar label="Short" value={snapshot.short_health} />
-        <GridOptimizerHealthWindowBar label="Mid" value={snapshot.mid_health} />
-        <GridOptimizerHealthWindowBar label="Long" value={snapshot.long_health} />
+        <GridOptimizerHealthWindowBar label={t('scan.health.window.short')} value={snapshot.short_health} />
+        <GridOptimizerHealthWindowBar label={t('scan.health.window.mid')} value={snapshot.mid_health} />
+        <GridOptimizerHealthWindowBar label={t('scan.health.window.long')} value={snapshot.long_health} />
       </div>
 
       {reasons.length > 0 ? (
@@ -85,7 +95,7 @@ export default function GridOptimizerHealthSnapshotCard({
 
       <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
         <span className="truncate">
-          {formatGridOptimizerHealthRegimeLabel(snapshot.regime_label)} / {snapshot.execution_mode}
+          {formatGridOptimizerHealthRegimeLabel(snapshot.regime_label, t('scan.health.unknown'))} / {snapshot.execution_mode}
         </span>
         <span>{formatGridOptimizerHealthDateTime(snapshot.created_at)}</span>
       </div>

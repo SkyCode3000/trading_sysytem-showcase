@@ -1,4 +1,5 @@
 import { Bot, Code2, Gauge, Microscope, Plus, Trash2 } from 'lucide-react'
+import { useI18n } from '../../../i18n'
 import { cn } from '../../../lib/cn'
 import Button from '../../ui/Button'
 import type { LabScript } from './strategyLabModel'
@@ -93,14 +94,16 @@ export default function StrategyLabListPanel({
 }
 
 function StrategyLabEmptyList({ onAddClick }: { onAddClick: () => void }) {
+  const { t } = useI18n()
+
   return (
     <div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-border/70 px-5 text-center">
       <div>
-        <div className="text-sm font-semibold text-foreground">No strategies</div>
-        <div className="mt-1 text-xs text-muted-foreground">Add a saved or library strategy.</div>
+        <div className="text-sm font-semibold text-foreground">{t('strategyLab.empty.title')}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{t('strategyLab.empty.copy')}</div>
         <Button size="sm" variant="secondary" className="mt-4" onClick={onAddClick}>
           <Plus size={14} />
-          Add strategy
+          {t('strategyLab.empty.add')}
         </Button>
       </div>
     </div>

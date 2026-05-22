@@ -66,13 +66,13 @@ export const formatGridOptimizerHealthSortBy = (value: string) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ')
 
-export const formatGridOptimizerHealthRegimeLabel = (value?: string | null) =>
+export const formatGridOptimizerHealthRegimeLabel = (value?: string | null, emptyLabel = 'Unknown') =>
   value
     ? value
         .split('_')
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
         .join(' ')
-    : 'Unknown'
+    : emptyLabel
 
 export const formatGridOptimizerHealthDateTime = (value: number) =>
   new Intl.DateTimeFormat(undefined, {

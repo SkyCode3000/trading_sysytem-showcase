@@ -12,6 +12,7 @@ import type {
   OptimizerPreparedOverrides,
   OptimizerSpaceEstimate,
 } from './types'
+import type { TranslationKey } from '../../i18n'
 import {
   buildGpuModeStatus,
   formatPresetCount,
@@ -23,74 +24,84 @@ type ScriptSelection = {
   name: string
 }
 
+type OptimizerTranslate = (key: TranslationKey, values?: Record<string, string | number>) => string
+
 export const resolveControllerGpuModeStatus = ({
   selectedScript,
   isScriptCompileLoading,
   scriptCompileStatus,
   scriptCompileError,
+  t,
 }: {
   selectedScript: ScriptSelection | null
   isScriptCompileLoading: boolean
   scriptCompileStatus: ScriptCompileStatus | null
   scriptCompileError: string | null
+  t: OptimizerTranslate
 }): GpuModeStatus => {
   if (!selectedScript) {
     return {
       disabled: true,
-      summary: 'Select a saved script to prepare CUDA',
-      details: ['GPU optimization is available only for saved scripts with a completed background compile pipeline.'],
+      summary: t('scan.gpu.selectScriptSummary'),
+      details: [t('scan.gpu.selectScriptDetails')],
     }
   }
   if (isScriptCompileLoading && !scriptCompileStatus) {
     return {
       disabled: true,
-      summary: 'Loading compile status...',
-      details: ['The frontend is waiting for the backend compile pipeline state for the selected script.'],
+      summary: t('scan.gpu.loadingCompileSummary'),
+      details: [t('scan.gpu.loadingCompileDetails')],
     }
   }
   if (scriptCompileError) {
     return {
       disabled: true,
-      summary: 'Compile status request failed',
+      summary: t('scan.gpu.compileFailed'),
       details: [scriptCompileError],
     }
   }
   if (!scriptCompileStatus || scriptCompileStatus.status === 'not_started') {
     return {
       disabled: true,
-      summary: 'CUDA kernel has not been prepared yet',
-      details: ['The saved script has not finished the background compile pipeline yet.'],
+      summary: t('scan.gpu.notPreparedSummary'),
+      details: [t('scan.gpu.notPreparedDetails')],
     }
   }
   if (scriptCompileStatus.status === 'queued' || scriptCompileStatus.status === 'running') {
     return {
       disabled: true,
-      summary: `CUDA preparation in progress: ${scriptCompileStatus.stage}`,
+      summary: t('scan.gpu.prepInProgress', { stage: scriptCompileStatus.stage }),
       details: [
-        scriptCompileStatus.message ?? 'The backend is still compiling IR and building CUDA kernels for this script.',
+        scriptCompileStatus.message ?? t('scan.gpu.prepInProgressDetails'),
       ],
     }
   }
   if (scriptCompileStatus.cuda_ready) {
     return {
       disabled: false,
-      summary: 'CUDA kernel is ready for optimizer runs',
-      details: ['The backend finished the compile pipeline and exported CUDA kernels for this script version.'],
+      summary: t('scan.gpu.readySummary'),
+      details: [t('scan.gpu.readyDetails')],
     }
   }
   return buildGpuModeStatus(
     scriptCompileStatus.cuda_reason ??
       scriptCompileStatus.error ??
-      'CUDA kernel is not ready for this script version'
+      t('scan.gpu.notReadyFallback'),
+    t,
   )
 }
 
-export const buildOptimizerSizeError = (estimate: OptimizerSpaceEstimate) => {
+export const buildOptimizerSizeError = (estimate: OptimizerSpaceEstimate, t: OptimizerTranslate) => {
   const topContributors = estimate.topDimensions
     .map((item) => `${item.id}=${formatPresetCount(item.count)}`)
     .join(', ')
 
-  return `Optimizer request is too large before launch: estimated ${formatPresetCount(estimate.inputCombinations)} input combinations x ${formatPresetCount(estimate.marketSlots)} symbol/timeframe slots = ${formatPresetCount(estimate.totalConfigs)} total configs. Main contributors: ${topContributors}.`
+  return t('scan.validation.tooLarge', {
+    combinations: formatPresetCount(estimate.inputCombinations),
+    slots: formatPresetCount(estimate.marketSlots),
+    total: formatPresetCount(estimate.totalConfigs),
+    contributors: topContributors,
+  })
 }
 
 export const validateGridOptimizerRunStart = ({
@@ -99,27 +110,29 @@ export const validateGridOptimizerRunStart = ({
   selectedTimeframes,
   preparedOptimizerOverrides,
   optimizerSpaceEstimate,
+  t,
 }: {
   selectedScript: ScriptSelection | null
   selectedSymbols: string[]
   selectedTimeframes: string[]
   preparedOptimizerOverrides: OptimizerPreparedOverrides
   optimizerSpaceEstimate: OptimizerSpaceEstimate
+  t: OptimizerTranslate
 }) => {
   if (!selectedScript) {
-    return 'Select a saved script to run optimization'
+    return t('scan.validation.runSelectScript')
   }
   if (selectedSymbols.length === 0 || selectedTimeframes.length === 0) {
-    return 'Select at least one symbol and timeframe'
+    return t('scan.validation.selectScope')
   }
   if (preparedOptimizerOverrides.invalidReasons.length > 0) {
     return preparedOptimizerOverrides.invalidReasons.join(' ')
   }
   if (preparedOptimizerOverrides.enabled.length === 0) {
-    return 'Enable at least one parameter to optimize'
+    return t('scan.validation.enableParam')
   }
   if (optimizerSpaceEstimate.exceedsBackendLimit) {
-    return buildOptimizerSizeError(optimizerSpaceEstimate)
+    return buildOptimizerSizeError(optimizerSpaceEstimate, t)
   }
   return null
 }

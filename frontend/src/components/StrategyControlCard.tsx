@@ -7,6 +7,7 @@ import {
   Square,
 } from 'lucide-react'
 import { api, type StrategyControlSnapshot } from '../lib/api'
+import { useI18n } from '../i18n'
 import { cn } from '../lib/cn'
 import StrategyControlAutoProgress from './strategyControl/StrategyControlAutoProgress'
 import StrategyControlEmptyState from './strategyControl/StrategyControlEmptyState'
@@ -45,6 +46,7 @@ export default function StrategyControlCard({
   onOpenScan,
   onOpenBots,
 }: StrategyControlCardProps) {
+  const { t } = useI18n()
   const [snapshot, setSnapshot] = useState<StrategyControlSnapshot | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isActionRunning, setIsActionRunning] = useState(false)
@@ -75,11 +77,11 @@ export default function StrategyControlCard({
       const next = await api.strategyControlStatus(scriptId)
       setSnapshot(next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load control snapshot')
+      setError(err instanceof Error ? err.message : t('strategyControl.error.loadSnapshot'))
     } finally {
       setIsLoading(false)
     }
-  }, [scriptId])
+  }, [scriptId, t])
 
   useEffect(() => {
     void load()
@@ -113,11 +115,11 @@ export default function StrategyControlCard({
       setSnapshot(response.snapshot)
       setActionNotice(response.action.reason)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to run control action')
+      setError(err instanceof Error ? err.message : t('strategyControl.error.runAction'))
     } finally {
       setIsActionRunning(false)
     }
-  }, [decision?.action, onOpenBots, onOpenScan, onOpenStudio, scriptId, snapshot])
+  }, [decision?.action, onOpenBots, onOpenScan, onOpenStudio, scriptId, snapshot, t])
 
   const primaryAction = useMemo(() => {
     const action = decision?.action
@@ -152,7 +154,7 @@ export default function StrategyControlCard({
 
   const passport = snapshot?.passport
   const runningBots = snapshot?.bots.filter((bot) => bot.status === 'running').length ?? 0
-  const title = snapshot?.script.name ?? scriptName ?? 'Strategy status'
+  const title = snapshot?.script.name ?? scriptName ?? t('strategyControl.status')
   const reasons = [
     ...(passport?.blockers ?? decision?.blockers ?? []),
     ...(passport?.warnings ?? decision?.warnings ?? []),
@@ -185,7 +187,7 @@ export default function StrategyControlCard({
                   toneClassName[stateTone(decision?.state)],
                 )}
               >
-                {decision?.label ?? (isLoading ? 'Loading' : 'No snapshot')}
+                {decision?.label ?? (isLoading ? t('common.loading') : t('strategyControl.noSnapshot'))}
               </span>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">

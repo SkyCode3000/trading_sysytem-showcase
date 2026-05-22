@@ -9,6 +9,7 @@ import type {
   OptimizerSchedule,
 } from '../../lib/api'
 import { cn } from '../../lib/cn'
+import { useI18n, type TranslationKey } from '../../i18n'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import Button from '../../components/ui/Button'
 import GridOptimizerHealthPolicyCard from './GridOptimizerHealthPolicyCard'
@@ -19,6 +20,13 @@ import {
   normalizeGridOptimizerHealthState,
   type GridOptimizerHealthState,
 } from './gridOptimizerHealthModel'
+
+const healthStateLabelKeys: Record<GridOptimizerHealthState, TranslationKey> = {
+  enabled: 'scan.health.state.enabled',
+  reduced: 'scan.health.state.reduced',
+  watchlist: 'scan.health.state.watchlist',
+  disabled: 'scan.health.state.disabled',
+}
 
 interface GridOptimizerHealthPanelProps {
   snapshots: OptimizerHealthSnapshotSummary[]
@@ -51,6 +59,7 @@ export default function GridOptimizerHealthPanel({
   onRunSchedule,
   onSelectRun,
 }: GridOptimizerHealthPanelProps) {
+  const { t } = useI18n()
   const currentSnapshots = useMemo(() => {
     const seen = new Set<string>()
     const current: OptimizerHealthSnapshotSummary[] = []
@@ -93,14 +102,14 @@ export default function GridOptimizerHealthPanel({
                 onClick={onBackToControl}
               >
                 <ArrowLeft size={13} />
-                Control
+                {t('scan.health.control')}
               </Button>
             ) : null}
             <HeartPulse size={16} className="text-muted-foreground" />
-            <PanelTitle>{onBackToControl ? 'Diagnostics' : 'Health Monitor'}</PanelTitle>
+            <PanelTitle>{onBackToControl ? t('scan.health.diagnostics') : t('scan.health.monitor')}</PanelTitle>
           </div>
           <div className="flex items-center gap-2">
-            {isLoading ? <span className="text-xs text-muted-foreground">Loading...</span> : null}
+            {isLoading ? <span className="text-xs text-muted-foreground">{t('common.loading')}</span> : null}
             <Button
               type="button"
               variant="ghost"
@@ -109,7 +118,7 @@ export default function GridOptimizerHealthPanel({
               onClick={onRefresh}
             >
               <RefreshCw size={14} />
-              Refresh
+              {t('common.refresh')}
             </Button>
           </div>
         </div>
@@ -133,7 +142,7 @@ export default function GridOptimizerHealthPanel({
               )}
             >
               <div className="text-sm font-semibold leading-5">{stateCounts[state]}</div>
-              <div className="truncate opacity-90">{meta.label}</div>
+              <div className="truncate opacity-90">{t(healthStateLabelKeys[state])}</div>
             </div>
           )
         })}
@@ -145,9 +154,9 @@ export default function GridOptimizerHealthPanel({
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground">
               <HeartPulse size={16} />
             </div>
-            <div className="mt-3 text-sm font-semibold text-foreground">No health snapshots</div>
+            <div className="mt-3 text-sm font-semibold text-foreground">{t('scan.health.emptySnapshots.title')}</div>
             <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
-              Completed CPU Adaptive runs with strategy health diagnostics will appear here.
+              {t('scan.health.emptySnapshots.copy')}
             </div>
           </div>
         </PanelContent>
@@ -166,15 +175,15 @@ export default function GridOptimizerHealthPanel({
       <div className="border-t border-border/55 px-4 pb-4 pt-3">
         <div className="mb-2 flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-foreground">Automation policies</div>
+            <div className="text-sm font-semibold text-foreground">{t('scan.health.policies.title')}</div>
             <div className="text-xs text-muted-foreground">
-              Scheduled CPU Adaptive rescans can observe or control linked bots.
+              {t('scan.health.policies.copy')}
             </div>
           </div>
         </div>
         {schedules.length === 0 ? (
           <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3 text-xs leading-5 text-muted-foreground">
-            Create a CPU Adaptive scan plan to turn it into a recurring health rescan campaign.
+            {t('scan.health.policies.empty')}
           </div>
         ) : (
           <div className="space-y-2">

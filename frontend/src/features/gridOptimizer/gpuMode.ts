@@ -1,12 +1,15 @@
+import type { TranslationKey } from '../../i18n'
 import type { GpuModeStatus } from './types'
 
-export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
+type OptimizerTranslate = (key: TranslationKey, values?: Record<string, string | number>) => string
+
+export const buildGpuModeStatus = (reason: string | null | undefined, t: OptimizerTranslate): GpuModeStatus => {
   const rawReason = reason?.trim()
   if (!rawReason) {
     return {
       disabled: true,
-      summary: 'CUDA compatibility has not been checked yet',
-      details: ['The optimizer has not received a GPU compatibility result from the backend yet.'],
+      summary: t('scan.gpu.compatUncheckedSummary'),
+      details: [t('scan.gpu.compatUncheckedDetails')],
     }
   }
 
@@ -14,11 +17,11 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
   if (normalized.includes('gpu adapter not available')) {
     return {
       disabled: true,
-      summary: 'CUDA is unavailable on the backend host',
+      summary: t('scan.gpu.unavailableSummary'),
       details: [
-        'The backend did not detect a usable NVIDIA CUDA device for GPU execution.',
-        'This is an environment issue, not a problem in the script code.',
-        `Backend reason: ${rawReason}`,
+        t('scan.gpu.unavailableDetailsDevice'),
+        t('scan.gpu.unavailableDetailsEnvironment'),
+        t('scan.gpu.backendReason', { reason: rawReason }),
       ],
     }
   }
@@ -30,11 +33,11 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
   ) {
     return {
       disabled: true,
-      summary: 'Only Pine strategies can run on CUDA',
+      summary: t('scan.gpu.strategyOnlySummary'),
       details: [
-        'The current script is not recognized as a valid Pine strategy for the CUDA optimizer path.',
-        'GPU execution requires a saved script with `strategy(...)` metadata and actual strategy execution logic.',
-        `Backend reason: ${rawReason}`,
+        t('scan.gpu.strategyOnlyDetailsRecognized'),
+        t('scan.gpu.strategyOnlyDetailsMetadata'),
+        t('scan.gpu.backendReason', { reason: rawReason }),
       ],
     }
   }
@@ -42,12 +45,12 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
   if (normalized.includes('script is not supported by the universal cuda vm runtime')) {
     return {
       disabled: true,
-      summary: 'This script uses constructs not supported by the current CUDA runtime',
+      summary: t('scan.gpu.unsupportedConstructsSummary'),
       details: [
-        'The script compiles, but the universal CUDA VM cannot build a valid GPU kernel for it.',
-        'In practice this usually means the code contains language features or runtime behavior that are still unsupported on the GPU path.',
-        'The optimizer will continue to work on CPU, but this script cannot currently be calculated on CUDA.',
-        `Backend reason: ${rawReason}`,
+        t('scan.gpu.unsupportedConstructsDetailsKernel'),
+        t('scan.gpu.unsupportedConstructsDetailsFeatures'),
+        t('scan.gpu.unsupportedConstructsDetailsCpu'),
+        t('scan.gpu.backendReason', { reason: rawReason }),
       ],
     }
   }
@@ -55,11 +58,11 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
   if (normalized.includes('failed to build universal cuda vm kernel')) {
     return {
       disabled: true,
-      summary: 'The backend failed to build a CUDA kernel for this script',
+      summary: t('scan.gpu.kernelBuildFailedSummary'),
       details: [
-        'The script reached the GPU compilation stage, but kernel generation failed.',
-        'This usually means an unsupported operation or an internal limitation in the current CUDA backend.',
-        `Backend reason: ${rawReason}`,
+        t('scan.gpu.kernelBuildFailedDetailsStage'),
+        t('scan.gpu.kernelBuildFailedDetailsLimit'),
+        t('scan.gpu.backendReason', { reason: rawReason }),
       ],
     }
   }
@@ -67,19 +70,19 @@ export const buildGpuModeStatus = (reason?: string | null): GpuModeStatus => {
   if (normalized.includes('checking cuda compatibility')) {
     return {
       disabled: true,
-      summary: 'Checking CUDA compatibility...',
+      summary: t('scan.gpu.checkingCompatibilitySummary'),
       details: [
-        'The frontend is compiling the script and asking the backend whether this code can run on the CUDA optimizer path.',
+        t('scan.gpu.checkingCompatibilityDetails'),
       ],
     }
   }
 
   return {
     disabled: true,
-    summary: 'GPU execution is unavailable for this script',
+    summary: t('scan.gpu.executionUnavailableSummary'),
     details: [
-      'The backend rejected this script for the current GPU execution path.',
-      `Backend reason: ${rawReason}`,
+      t('scan.gpu.executionUnavailableDetails'),
+      t('scan.gpu.backendReason', { reason: rawReason }),
     ],
   }
 }

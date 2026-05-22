@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { useI18n } from '../i18n'
 import { loadSymbols, peekCachedSymbols } from '../lib/marketMetadata'
 import { useAppStore } from '../store/appStore'
 import { shallow } from 'zustand/shallow'
@@ -30,6 +31,7 @@ type ChartPanelProps = {
 }
 
 export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
+  const { t } = useI18n()
   const {
     bars,
     result,
@@ -171,7 +173,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
       <Suspense
         fallback={
           <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-            Loading chart engine...
+            {t('chart.loadingEngine')}
           </div>
         }
       >

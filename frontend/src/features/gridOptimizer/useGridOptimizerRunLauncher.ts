@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useCallback } from 'react'
+import { useI18n } from '../../i18n'
 import type {
   GridOptimizeRequest,
   InputSchemaItem,
@@ -88,6 +89,8 @@ export default function useGridOptimizerRunLauncher({
   sortBy,
   topK,
 }: UseGridOptimizerRunLauncherOptions) {
+  const { t } = useI18n()
+
   return useCallback(async () => {
     const validationError = validateGridOptimizerRunStart({
       selectedScript,
@@ -95,6 +98,7 @@ export default function useGridOptimizerRunLauncher({
       selectedTimeframes,
       preparedOptimizerOverrides,
       optimizerSpaceEstimate,
+      t,
     })
     if (validationError) {
       setError(validationError)
@@ -186,7 +190,7 @@ export default function useGridOptimizerRunLauncher({
       setIsRunModalOpen(false)
       return true
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Scan failed')
+      setError(err instanceof Error ? err.message : t('scan.validation.runFailed'))
       setIsRunning(false)
       return false
     }
@@ -213,6 +217,7 @@ export default function useGridOptimizerRunLauncher({
     setRunHistory,
     setRunStatus,
     sortBy,
+    t,
     topK,
   ])
 }

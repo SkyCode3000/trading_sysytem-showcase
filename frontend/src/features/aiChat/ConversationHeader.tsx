@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { Bot, ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import type { AiConversation } from '../../lib/apiTypes'
 
 interface ConversationHeaderProps {
@@ -23,10 +24,11 @@ export function ConversationHeader({
   onCreateConversation,
   onDeleteConversation,
 }: ConversationHeaderProps) {
+  const { t } = useI18n()
   const safeConversations = Array.isArray(conversations) ? conversations : []
   const activeTitle =
     safeConversations.find((conversation) => conversation.id === activeConversationId)?.title ??
-    'New Conversation'
+    t('aiChat.conversation.new')
 
   return (
     <div className="flex flex-shrink-0 items-center gap-2 border-b border-border/50 px-3 py-2">
@@ -51,7 +53,9 @@ export function ConversationHeader({
         {open && (
           <div className="absolute left-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-[16px] border border-border/70 bg-[hsl(var(--surface)/0.98)] shadow-[0_16px_34px_hsl(var(--background)/0.34)] backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-border/40 px-3 py-2">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Conversations</span>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                {t('aiChat.conversation.title')}
+              </span>
               <button
                 type="button"
                 data-testid="ai-new-conversation-button"
@@ -59,12 +63,12 @@ export function ConversationHeader({
                 className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.6)] hover:text-foreground"
               >
                 <Plus size={11} />
-                New
+                {t('aiChat.conversation.newShort')}
               </button>
             </div>
             <div className="max-h-56 overflow-y-auto">
               {safeConversations.length === 0 && (
-                <p className="px-3 py-3 text-xs text-muted-foreground">No conversations yet</p>
+                <p className="px-3 py-3 text-xs text-muted-foreground">{t('aiChat.conversation.empty')}</p>
               )}
               {safeConversations.map((conversation) => (
                 <div

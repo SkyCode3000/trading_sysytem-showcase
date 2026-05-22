@@ -1,5 +1,6 @@
 import { SlidersHorizontal } from 'lucide-react'
 import type { BotOrderRecord, BotResponse } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { useBotChartStore } from '../../store/botChartStore'
 import { buildBotOrderLevels } from '../botChart/botChartOverlayModel'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
@@ -21,6 +22,7 @@ const roleTone: Record<string, string> = {
 }
 
 export default function BotDetailsLevelsPanel({ bot, orders }: BotDetailsLevelsPanelProps) {
+  const { t } = useI18n()
   const chartOrders = useBotChartStore((state) => state.botOrders)
   const sourceOrders = chartOrders.length > 0 ? chartOrders : orders
   const levels = buildBotOrderLevels(sourceOrders, bot.stats?.position_qty)
@@ -30,12 +32,12 @@ export default function BotDetailsLevelsPanel({ bot, orders }: BotDetailsLevelsP
       <PanelHeader className="px-4 py-3">
         <PanelTitle className="flex items-center gap-2 text-sm">
           <SlidersHorizontal size={14} />
-          Live levels
+          {t('botDetails.liveLevels')}
         </PanelTitle>
       </PanelHeader>
       <PanelContent className="px-4 py-3">
         {levels.length === 0 ? (
-          <EmptyPanel title="No active levels" subtitle="Active stop, limit and target orders will appear here." />
+          <EmptyPanel title={t('botDetails.noActiveLevels')} subtitle={t('botDetails.noActiveLevelsCopy')} />
         ) : (
           <div className="space-y-2">
             {levels.slice(0, 12).map((level) => (

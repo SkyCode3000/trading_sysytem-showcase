@@ -6,6 +6,7 @@ import type {
   ScriptCompileStatus,
 } from '../../lib/api'
 import { api } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import type { OptimizerRunUpdate } from '../../store/appEventsStore'
 import type { GpuModeStatus } from './types'
 import {
@@ -70,6 +71,7 @@ export default function useGridOptimizerController({
   isScriptCompileLoading: boolean
   scriptCompileError: string | null
 }) {
+  const { t } = useI18n()
   const [error, setError] = useState<string | null>(null)
   const lastAutoSelectedRunKeyRef = useRef<string | null>(null)
 
@@ -146,8 +148,9 @@ export default function useGridOptimizerController({
         isScriptCompileLoading,
         scriptCompileStatus,
         scriptCompileError,
+        t,
       }),
-    [isScriptCompileLoading, selectedScript, scriptCompileError, scriptCompileStatus]
+    [isScriptCompileLoading, selectedScript, scriptCompileError, scriptCompileStatus, t]
   )
   const estimatedPresetCount = selectedScript ? optimizerSpaceEstimate.inputCombinations : 0n
   const estimatedTotalJobs = selectedScript ? optimizerSpaceEstimate.totalConfigs : 0n

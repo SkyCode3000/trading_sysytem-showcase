@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import type {
   OptimizerAdaptiveQualityPolicy,
   OptimizerExecutionMode,
@@ -63,6 +64,7 @@ export default function useGridOptimizerSchedules({
   setError: (value: string | null) => void
   lastOptimizerUpdate: OptimizerRunUpdate | null
 }) {
+  const { t } = useI18n()
   const [schedules, setSchedules] = useState<OptimizerSchedule[]>([])
   const [isLoadingSchedules, setIsLoadingSchedules] = useState(false)
   const [isSavingSchedule, setIsSavingSchedule] = useState(false)
@@ -128,6 +130,7 @@ export default function useGridOptimizerSchedules({
       selectedScript,
       selectedSymbols,
       selectedTimeframes,
+      t,
     })
     if (validationError) {
       setScheduleError(validationError)
@@ -160,6 +163,7 @@ export default function useGridOptimizerSchedules({
     selectedTimeframes,
     sortBy,
     topK,
+    t,
   ])
 
   const handleSaveSchedule = useCallback(async () => {
@@ -167,7 +171,7 @@ export default function useGridOptimizerSchedules({
     if (!request || !selectedScript) return
     const trimmedName = scheduleName.trim()
     if (!trimmedName) {
-      setScheduleError('Plan name cannot be empty')
+      setScheduleError(t('scan.schedule.error.emptyName'))
       return
     }
 
@@ -210,6 +214,7 @@ export default function useGridOptimizerSchedules({
     selectedScript,
     setEditingScheduleId,
     setError,
+    t,
   ])
 
   const handleDeleteSchedule = useCallback(async (schedule: OptimizerSchedule) => {

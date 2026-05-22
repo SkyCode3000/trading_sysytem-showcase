@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useI18n } from '../../i18n'
 import type { InputSchemaItem } from '../../lib/api'
 import { api } from '../../lib/api'
 import { loadScript } from '../../lib/scriptCatalog'
@@ -22,6 +23,7 @@ export default function useGridOptimizerInputOverrides({
   selectedScript,
   setError,
 }: UseGridOptimizerInputOverridesOptions) {
+  const { t } = useI18n()
   const [paramOverrides, setParamOverrides] = useState<Record<string, ParamOverride>>({})
   const [inputSchema, setInputSchema] = useState<InputSchemaItem[]>([])
   const [isLoadingInputs, setIsLoadingInputs] = useState(false)
@@ -35,7 +37,7 @@ export default function useGridOptimizerInputOverrides({
     if (!selectedScript) {
       setInputSchema([])
       setParamOverrides({})
-      setError('Select a saved script to extract inputs')
+      setError(t('scan.inputOverrides.error.selectScript'))
       return
     }
     setIsLoadingInputs(true)
@@ -48,14 +50,14 @@ export default function useGridOptimizerInputOverrides({
       setInputSchema(response.inputs)
       setParamOverrides(buildDefaultParamOverrides(response.inputs))
       if (!response.is_strategy) {
-        setError('Warning: This script is not a script. Grid optimization requires script.entry/exit calls.')
+        setError(t('scan.inputOverrides.error.notStrategy'))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to extract inputs')
+      setError(err instanceof Error ? err.message : t('scan.inputOverrides.error.extractFailed'))
     } finally {
       setIsLoadingInputs(false)
     }
-  }, [selectedScript, setError])
+  }, [selectedScript, setError, t])
 
   useEffect(() => { loadInputs() }, [loadInputs])
 

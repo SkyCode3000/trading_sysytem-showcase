@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 
 type StrategyControlEmptyStateProps = {
@@ -8,6 +9,8 @@ type StrategyControlEmptyStateProps = {
 export default function StrategyControlEmptyState({
   className,
 }: StrategyControlEmptyStateProps) {
+  const { t } = useI18n()
+
   return (
     <section className={cn('shell-panel-soft rounded-lg px-4 py-3', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -16,9 +19,9 @@ export default function StrategyControlEmptyState({
             <ShieldCheck size={16} />
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-foreground">Strategy status</div>
+            <div className="text-sm font-semibold text-foreground">{t('strategyControl.status')}</div>
             <div className="truncate text-xs text-muted-foreground">
-              Select a saved strategy.
+              {t('strategyControl.empty.selectStrategy')}
             </div>
           </div>
         </div>

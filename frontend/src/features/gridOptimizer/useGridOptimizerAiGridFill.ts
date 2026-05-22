@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useI18n } from '../../i18n'
 import type { InputSchemaItem, OptimizerExecutionMode } from '../../lib/api'
 import { api } from '../../lib/api'
 import { DEFAULT_MODEL_ID } from '../aiChat/prompt'
@@ -63,16 +64,17 @@ export default function useGridOptimizerAiGridFill({
   sortBy,
   topK,
 }: UseGridOptimizerAiGridFillOptions) {
+  const { t } = useI18n()
   const [isAiFillingGrid, setIsAiFillingGrid] = useState(false)
   const [aiGridFillSummary, setAiGridFillSummary] = useState<string | null>(null)
 
   const handleAiFillGrid = useCallback(async () => {
     if (!selectedScript) {
-      setError('Select a saved strategy before using AI grid fill')
+      setError(t('scan.aiFill.error.selectStrategy'))
       return
     }
     if (inputSchema.length === 0) {
-      setError('Load strategy inputs before using AI grid fill')
+      setError(t('scan.aiFill.error.loadInputs'))
       return
     }
 
@@ -143,7 +145,7 @@ export default function useGridOptimizerAiGridFill({
       setShowParams(true)
       setAiGridFillSummary(result.summary)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to fill scan grid with AI')
+      setError(error instanceof Error ? error.message : t('scan.aiFill.error.failed'))
     } finally {
       if (conversationId) {
         api.deleteConversation(conversationId).catch(() => {})
@@ -170,6 +172,7 @@ export default function useGridOptimizerAiGridFill({
     setTopK,
     sortBy,
     topK,
+    t,
   ])
 
   return {

@@ -1,4 +1,5 @@
 import { RefreshCw, Search } from 'lucide-react'
+import { useI18n } from '../../../i18n'
 import type {
   TradingViewImportedScript,
   TradingViewSearchItem,
@@ -113,6 +114,8 @@ export default function TradingViewLibraryResultsPanel({
 }
 
 function TradingViewLibraryResultsEmptyState({ searching }: { searching: boolean }) {
+  const { t } = useI18n()
+
   return (
     <div className="flex h-full min-h-[320px] items-center justify-center rounded-lg border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.12)] px-6 text-center">
       <div>
@@ -122,17 +125,17 @@ function TradingViewLibraryResultsEmptyState({ searching }: { searching: boolean
               <RefreshCw size={22} className="animate-spin text-[hsl(var(--primary)/0.9)]" />
             </div>
             <div className="mt-4 text-lg font-semibold text-foreground">
-              Loading TradingView results
+              {t('tvLibrary.results.loadingTitle')}
             </div>
             <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Fetching public TradingView scripts for the current search.
+              {t('tvLibrary.results.loadingCopy')}
             </div>
           </>
         ) : (
           <>
-            <div className="text-lg font-semibold text-foreground">No scripts loaded yet</div>
+            <div className="text-lg font-semibold text-foreground">{t('tvLibrary.results.emptyTitle')}</div>
             <div className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Run a search to load public TradingView scripts.
+              {t('tvLibrary.results.emptyCopy')}
             </div>
           </>
         )}
