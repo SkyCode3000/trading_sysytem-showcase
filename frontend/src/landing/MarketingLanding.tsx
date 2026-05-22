@@ -7,7 +7,6 @@ import {
   LineChart,
   LockKeyhole,
   Power,
-  Radar,
   ShieldCheck,
   Sparkles,
   XCircle,
@@ -23,8 +22,11 @@ import {
   plans,
   productPillars,
   proofPoints,
+  reportSamples,
   reportSignals,
   type IconCard,
+  type ReportSample,
+  type ReportSampleTone,
 } from './MarketingLanding.content'
 import './MarketingLanding.css'
 
@@ -254,71 +256,66 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section id="reports" className="marketing-section py-24">
-        <div className="mx-auto grid w-full max-w-7xl gap-12 px-5 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
-          <div className="validation-preview overflow-hidden p-5 sm:p-6">
-            <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="text-sm font-semibold text-white">Example validation report</div>
-                <div className="mt-1 text-sm text-white/52">SMA crossover robustness scan</div>
-              </div>
-              <div className="flex gap-2">
-                <StatusPill tone="good" label="Stable zone found" />
-                <StatusPill tone="warn" label="2 fragile edges" />
-              </div>
+      <section id="reports" className="marketing-section reports-showcase py-24">
+        <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
+            <div>
+              <SectionLabel>Reports</SectionLabel>
+              <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+                Report examples from fields the system can really produce.
+              </h2>
+              <p className="mt-5 text-lg leading-8 text-white/66">
+                No fantasy dashboards. These examples map to the current report model,
+                optimizer diagnostics, strategy passport, health snapshots, policies,
+                control actions, and bot state.
+              </p>
             </div>
 
-            <div className="mt-6 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-              <div>
-                <div className="report-grid rounded-lg border border-white/10 bg-black/18 p-4">
-                  <div className="heatmap-grid">
-                    {heatmapCells.map((cell, index) => (
-                      <div
-                        key={index}
-                        className="heatmap-cell"
-                        style={{ background: cell.color } as CSSProperties}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="mt-4 grid grid-cols-3 gap-3">
-                  {[
-                    ['Robustness', '74%'],
-                    ['Sensitivity', 'Low'],
-                    ['Replay drift', '0.3%'],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
-                      <div className="text-xs text-white/48">{label}</div>
-                      <div className="mt-1 text-lg font-semibold text-white">{value}</div>
-                    </div>
-                  ))}
-                </div>
+            <div className="report-source-panel">
+              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
+                Report data sources
               </div>
-
-              <div className="space-y-3">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {[
-                  ['In-sample', 'Useful but parameter-sensitive', 'warn'],
-                  ['Out-of-sample', 'Neighboring values remain profitable', 'good'],
-                  ['Volatility regime', 'Avoid high-volatility edge window', 'bad'],
-                  ['Exact replay', 'Promising candidates verified', 'good'],
-                ].map(([title, text, tone]) => (
-                  <ReportRow key={title} title={title} text={text} tone={tone} />
+                  'BacktestResult: trades, equity curve, metrics',
+                  'StrategyReportModel: P&L, drawdown, risk, trade rows',
+                  'GridOptimizeResponse: configs, coverage, top parameters',
+                  'StrategyControlSnapshot: passport, gates, health, bots',
+                ].map((item) => (
+                  <div key={item} className="report-source-row">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-200" aria-hidden="true" />
+                    <span>{item}</span>
+                  </div>
                 ))}
               </div>
             </div>
           </div>
 
-          <div>
-            <SectionLabel>Reports</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Make every decision auditable before and after launch.
-            </h2>
-            <p className="mt-5 text-lg leading-8 text-white/66">
-              A good report should make the weak spots obvious. Stratix packages scan
-              results into evidence: robustness, regimes, verification status, bot readiness,
-              and the next rescan worth scheduling.
-            </p>
-            <div className="mt-8 space-y-4">
+          <div className="mt-12 grid gap-5 lg:grid-cols-2">
+            {reportSamples.map((sample) => (
+              <ReportSampleCard key={sample.title} sample={sample} />
+            ))}
+          </div>
+
+          <div className="mt-12 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+            <div>
+              <SectionLabel>Reports</SectionLabel>
+              <h3 className="mt-4 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+                Make every decision auditable before and after launch.
+              </h3>
+              <p className="mt-5 text-lg leading-8 text-white/66">
+                A good report should make the weak spots obvious. Stratix packages scan
+                results into evidence: robustness, regimes, verification status, bot readiness,
+                and the next rescan worth scheduling.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-white/44">
+                Sample numbers are illustrative, but every row type is grounded in an
+                existing frontend model or API shape. This keeps the public page aligned
+                with what the product can actually show.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
               {reportSignals.map((item) => (
                 <MiniFeature key={item.title} item={item} />
               ))}
@@ -327,16 +324,34 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section className="marketing-section marketing-band py-24">
-        <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
+      <section className="marketing-section marketing-band comparison-band py-24">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
+          <div>
             <SectionLabel>Comparison</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
               Traditional backtesting vs lifecycle platform.
             </h2>
+            <p className="mt-5 text-lg leading-8 text-white/62">
+              The difference is not prettier charts. It is whether a strategy has a
+              repeatable chain of evidence from code to scan to verification to controlled
+              runtime.
+            </p>
+            <div className="comparison-proof-list mt-8">
+              {[
+                ['Code', 'Imported strategy, compile status, strategy properties'],
+                ['Scan', 'Grid size, evaluated configs, metric distributions'],
+                ['Verify', 'Exact replay, parity status, drift and gate results'],
+                ['Run', 'Bot link, policy, health snapshot, action history'],
+              ].map(([label, text]) => (
+                <div key={label} className="comparison-proof-row">
+                  <span>{label}</span>
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-10 overflow-hidden rounded-lg border border-white/12">
+          <div className="overflow-hidden rounded-lg border border-white/12">
             <div className="grid grid-cols-2 bg-white/7 text-sm font-semibold text-white">
               <div className="border-r border-white/10 px-4 py-4 sm:px-6">
                 Traditional backtesting
@@ -359,7 +374,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section id="plans" className="marketing-section py-24">
+      <section id="plans" className="marketing-section pricing-band py-24">
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-3xl">
@@ -382,9 +397,23 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             </a>
           </div>
 
+          <div className="pricing-benchmark-strip mt-10">
+            {[
+              ['Starter budget', 'small scans + 1 paper bot'],
+              ['Pro workflow', 'deep scans + exact verify + 5 bots'],
+              ['Team desk', 'shared reports + 25 managed bots'],
+              ['Private compute', 'dedicated hosts + custom integrations'],
+            ].map(([label, text]) => (
+              <div key={label} className="pricing-benchmark-item">
+                <div className="text-sm font-semibold text-white">{label}</div>
+                <div className="mt-1 text-xs leading-5 text-white/50">{text}</div>
+              </div>
+            ))}
+          </div>
+
           <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {plans.map((plan) => (
-              <div key={plan.name} className="marketing-card flex h-full flex-col p-5">
+              <div key={plan.name} className="marketing-card plan-card flex h-full flex-col p-5">
                 <h3 className="text-xl font-semibold text-white">{plan.name}</h3>
                 <div className="mt-5 flex items-end gap-1">
                   <span className="text-3xl font-semibold text-white">{plan.price}</span>
@@ -405,7 +434,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section id="private-demo" className="marketing-section bg-[#081112] py-24">
+      <section id="private-demo" className="marketing-section demo-band py-24">
         <div className="mx-auto grid w-full max-w-7xl items-start gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
             <SectionLabel>Private demo</SectionLabel>
@@ -433,6 +462,19 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
                 Open workspace
                 <LockKeyhole className="h-4 w-4" aria-hidden="true" />
               </button>
+            </div>
+            <div className="demo-flow-grid mt-10">
+              {[
+                ['01', 'Import a strategy', 'Pine-style code, inputs, properties, compile state.'],
+                ['02', 'Generate evidence', 'Backtest report, optimizer diagnostics, health windows.'],
+                ['03', 'Promote carefully', 'Passport gates, paper bot, policy, rescan schedule.'],
+              ].map(([step, title, text]) => (
+                <div key={step} className="demo-flow-step">
+                  <span>{step}</span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -621,6 +663,58 @@ function BotOpsPreview() {
   )
 }
 
+function ReportSampleCard({ sample }: { sample: ReportSample }) {
+  return (
+    <article className={`sample-report-card sample-report-card-${sample.tone}`}>
+      <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/8 text-emerald-100">
+              <sample.icon className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-white/44">
+                {sample.eyebrow}
+              </div>
+              <h3 className="mt-1 text-xl font-semibold text-white">{sample.title}</h3>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-6 text-white/62">{sample.summary}</p>
+        </div>
+        <StatusPill tone={sample.tone} label={sample.verdict} />
+      </div>
+
+      <div className="mt-5 rounded-lg border border-white/10 bg-black/18 px-4 py-3 text-xs leading-5 text-white/54">
+        <span className="font-semibold text-white/78">Source: </span>
+        {sample.source}
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {sample.metrics.map((metric) => (
+          <div key={metric.label} className="report-metric-tile">
+            <div className="text-[11px] uppercase tracking-[0.12em] text-white/38">
+              {metric.label}
+            </div>
+            <div className="mt-2 text-lg font-semibold text-white">{metric.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 space-y-2">
+        {sample.evidence.map((item) => (
+          <div key={item.label} className="report-evidence-row">
+            <span className={`report-evidence-dot report-evidence-dot-${item.tone}`} />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-white">{item.label}</div>
+              <div className="mt-1 text-xs leading-5 text-white/50">{item.detail}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </article>
+  )
+}
+
 function MetricLine({
   label,
   value,
@@ -652,37 +746,18 @@ function MetricLine({
   )
 }
 
-function StatusPill({ tone, label }: { tone: 'good' | 'warn'; label: string }) {
+function StatusPill({ tone, label }: { tone: ReportSampleTone; label: string }) {
   const styles =
     tone === 'good'
       ? 'border-emerald-200/24 bg-emerald-300/12 text-emerald-100'
-      : 'border-amber-200/24 bg-amber-300/12 text-amber-100'
+      : tone === 'warn'
+        ? 'border-amber-200/24 bg-amber-300/12 text-amber-100'
+        : 'border-rose-200/24 bg-rose-300/12 text-rose-100'
 
   return (
-    <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium ${styles}`}>
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium leading-5 ${styles}`}>
       {label}
     </span>
-  )
-}
-
-function ReportRow({ title, text, tone }: { title: string; text: string; tone: string }) {
-  const icon =
-    tone === 'good' ? (
-      <CheckCircle2 className="h-4 w-4 text-emerald-200" aria-hidden="true" />
-    ) : tone === 'warn' ? (
-      <Radar className="h-4 w-4 text-amber-200" aria-hidden="true" />
-    ) : (
-      <XCircle className="h-4 w-4 text-rose-200" aria-hidden="true" />
-    )
-
-  return (
-    <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-      <div className="flex items-center gap-2 text-sm font-semibold text-white">
-        {icon}
-        {title}
-      </div>
-      <p className="mt-2 text-sm leading-6 text-white/58">{text}</p>
-    </div>
   )
 }
 

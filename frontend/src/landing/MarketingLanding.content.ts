@@ -1,8 +1,10 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
+  BarChart3,
   Bell,
   Bot,
+  ClipboardCheck,
   Cpu,
   Database,
   FileCheck2,
@@ -16,13 +18,33 @@ import {
   ShieldCheck,
   Target,
   TrendingUp,
-  Zap,
 } from 'lucide-react'
 
 export type IconCard = {
   icon: LucideIcon
   title: string
   copy: string
+}
+
+export type ReportSampleTone = 'good' | 'warn' | 'bad'
+
+export type ReportSample = {
+  icon: LucideIcon
+  eyebrow: string
+  title: string
+  source: string
+  verdict: string
+  tone: ReportSampleTone
+  summary: string
+  metrics: Array<{
+    label: string
+    value: string
+  }>
+  evidence: Array<{
+    label: string
+    detail: string
+    tone: ReportSampleTone
+  }>
 }
 
 export const navLinks = [
@@ -104,18 +126,18 @@ export const comparisonRows = [
 export const reportSignals: IconCard[] = [
   {
     icon: TrendingUp,
-    title: 'Robust zones',
-    copy: 'Find parameter regions that stay usable when neighboring values change.',
+    title: 'Performance report',
+    copy: 'Use real backtest fields: P&L, drawdown, trades, profit factor, Sharpe, Sortino, CAGR, margin, and trade stats.',
   },
   {
     icon: Database,
-    title: 'Window evidence',
-    copy: 'Compare in-sample, out-of-sample, and regime slices without losing the research trail.',
+    title: 'Optimizer evidence',
+    copy: 'Summarize evaluated configs, adaptive coverage, parameter influence, metric distributions, and local exact checks.',
   },
   {
-    icon: Zap,
-    title: 'Compute focus',
-    copy: 'Spend acceleration on the candidates and surfaces that deserve deeper validation.',
+    icon: ClipboardCheck,
+    title: 'Passport and bot readiness',
+    copy: 'Tie code hash, grid hash, health snapshots, gates, exact verification, risk, trust, and linked bots together.',
   },
 ]
 
@@ -134,6 +156,97 @@ export const botSignals: IconCard[] = [
     icon: ShieldCheck,
     title: 'Controlled degradation',
     copy: 'Use scheduled rescans, health snapshots, regime fit, and exact pre-start checks to reduce or stop weak bots.',
+  },
+]
+
+export const reportSamples: ReportSample[] = [
+  {
+    icon: BarChart3,
+    eyebrow: 'Backtest report',
+    title: 'Strategy performance summary',
+    source: 'Generated from bars, trades, equity curve, syminfo, and strategy properties.',
+    verdict: 'Research candidate',
+    tone: 'warn',
+    summary:
+      'This is the report the current workspace can build from a strategy run: core performance, buy-and-hold comparison, risk ratios, trade distribution, run-up and drawdown episodes.',
+    metrics: [
+      { label: 'Net P&L', value: '+12.4%' },
+      { label: 'Max equity drawdown', value: '-6.8%' },
+      { label: 'Total trades', value: '138' },
+      { label: 'Profit factor', value: '1.64' },
+    ],
+    evidence: [
+      { label: 'Performance rows', detail: 'Open P&L, net P&L, gross profit/loss, commission, expected payoff.', tone: 'good' },
+      { label: 'Risk rows', detail: 'Sharpe and Sortino are displayed when the equity curve supports them.', tone: 'good' },
+      { label: 'Trade rows', detail: 'Win rate, avg win/loss, largest win/loss, bars in winning and losing trades.', tone: 'good' },
+      { label: 'Launch gate', detail: 'Needs robustness scan and exact verification before bot promotion.', tone: 'warn' },
+    ],
+  },
+  {
+    icon: Grid3X3,
+    eyebrow: 'Optimizer report',
+    title: 'Robustness and parameter landscape',
+    source: 'Generated from GridOptimizeResponse and adaptive optimizer diagnostics.',
+    verdict: 'Stable zone found',
+    tone: 'good',
+    summary:
+      'The optimizer report should explain the whole surface, not only the best row: coverage, sampled combinations, metric distributions, top parameters, fragile edges, and exact follow-up.',
+    metrics: [
+      { label: 'Evaluated configs', value: '184K / 2.1M' },
+      { label: 'Coverage', value: '8.7%' },
+      { label: 'Seed confidence', value: 'High' },
+      { label: 'Fragility penalty', value: '0.14' },
+    ],
+    evidence: [
+      { label: 'Metric bands', detail: 'Min, p10, median, p90, max, and sample count per optimizer metric.', tone: 'good' },
+      { label: 'Parameter influence', detail: 'Top inputs, preferred values, score range, and worst-value warnings.', tone: 'good' },
+      { label: 'Adaptive quality', detail: 'Confidence, recommendation, seed stability, random baseline, local exact ratio.', tone: 'good' },
+      { label: 'Fragile edges', detail: 'Narrow peaks are marked as research risk instead of presented as proof.', tone: 'warn' },
+    ],
+  },
+  {
+    icon: ClipboardCheck,
+    eyebrow: 'Passport artifact',
+    title: 'Readiness and audit trail',
+    source: 'Generated from Strategy Control snapshot and Strategy Passport evidence.',
+    verdict: 'Paper-ready',
+    tone: 'good',
+    summary:
+      'The passport is the compact certification-style artifact: readiness, trust, risk, gates, stale reasons, code checksum, grid hash, market coverage, confidence, and next action.',
+    metrics: [
+      { label: 'Trust score', value: '78%' },
+      { label: 'Coverage score', value: '81%' },
+      { label: 'Exact verified', value: 'Yes' },
+      { label: 'Linked bots', value: '1 running' },
+    ],
+    evidence: [
+      { label: 'Identity', detail: 'Code checksum, script version, grid hash, artifact key, and formula version.', tone: 'good' },
+      { label: 'Validation gates', detail: 'Compile, scan, health, market coverage, confidence, and exact verification.', tone: 'good' },
+      { label: 'Risk label', detail: 'Risk is stored beside blockers, warnings, and the next recommended action.', tone: 'warn' },
+      { label: 'Staleness', detail: 'Changed code, data, grid, or health snapshot can make the passport stale.', tone: 'good' },
+    ],
+  },
+  {
+    icon: Bot,
+    eyebrow: 'Bot health report',
+    title: 'Runtime monitor and degradation control',
+    source: 'Generated from health snapshots, policies, control actions, and linked bot state.',
+    verdict: 'Auto-control armed',
+    tone: 'good',
+    summary:
+      'After launch, the report switches from historical proof to live supervision: short/mid/long health, regime score, degradation, fragility, policy thresholds, and action history.',
+    metrics: [
+      { label: 'Health score', value: '82%' },
+      { label: 'Short / Mid / Long', value: '76 / 84 / 79' },
+      { label: 'Regime fit', value: '0.73' },
+      { label: 'Degradation', value: '0.08' },
+    ],
+    evidence: [
+      { label: 'Policy thresholds', detail: 'Start threshold, stop threshold, max degradation, cooldown, pre-start verify.', tone: 'good' },
+      { label: 'Control action log', detail: 'Records would-start, would-stop, exact verify, rescan, start, stop, and errors.', tone: 'good' },
+      { label: 'Bot linkage', detail: 'Status, symbol, timeframe, mode, updated time, and linked/running counts.', tone: 'good' },
+      { label: 'Manual review', detail: 'Weak health can reduce confidence before it disables a strategy.', tone: 'warn' },
+    ],
   },
 ]
 
