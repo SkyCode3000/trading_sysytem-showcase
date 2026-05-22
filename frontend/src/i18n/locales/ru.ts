@@ -234,6 +234,8 @@ export const ru = {
   'bots.chooseBotCopy': 'Выберите бота из списка или создайте paper/live draft.',
   'bots.newBot': 'Новый бот',
   'bots.strategyBots': 'Боты стратегии',
+  'bots.scope.all': 'Все боты',
+  'bots.scope.strategy': 'Эта стратегия',
   'bots.total': 'всего',
   'bots.live': 'в работе',
   'bots.inPosition': 'в позиции',

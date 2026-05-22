@@ -232,6 +232,8 @@ export const en = {
   'bots.chooseBotCopy': 'Select a bot from the list or create a paper/live draft.',
   'bots.newBot': 'New bot',
   'bots.strategyBots': 'Strategy Bots',
+  'bots.scope.all': 'All bots',
+  'bots.scope.strategy': 'This strategy',
   'bots.total': 'total',
   'bots.live': 'live',
   'bots.inPosition': 'in position',

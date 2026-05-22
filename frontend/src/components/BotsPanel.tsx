@@ -26,6 +26,8 @@ type BotsPanelProps = {
   onDuplicateBot: (seed: BotBuilderSeed) => void
 }
 
+type BotListScope = 'all' | 'strategy'
+
 export default function BotsPanel({
   scriptId,
   selectedBotId,
@@ -49,14 +51,17 @@ export default function BotsPanel({
   const [menuBotId, setMenuBotId] = useState<string | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<BotResponse | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [scope, setScope] = useState<BotListScope>('all')
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const hasStrategyScope = Boolean(scriptId)
+  const effectiveScope: BotListScope = hasStrategyScope ? scope : 'all'
 
   const loadBots = useCallback(
     async () => {
       setIsLoading(true)
       try {
         const botList = await api.listBots()
-        const scopedBots = scriptId
+        const scopedBots = scriptId && effectiveScope === 'strategy'
           ? botList.filter((bot) => bot.script_id === scriptId)
           : botList
         const scriptIds = scopedBots
@@ -79,8 +84,13 @@ export default function BotsPanel({
         setIsLoading(false)
       }
     },
-    [builderActive, onSelectBot, scriptId, selectedBotId, t],
+    [builderActive, effectiveScope, onSelectBot, scriptId, selectedBotId, t],
   )
+
+  useEffect(() => {
+    if (hasStrategyScope || scope === 'all') return
+    setScope('all')
+  }, [hasStrategyScope, scope])
 
   useEffect(() => {
     void loadBots()
@@ -164,11 +174,14 @@ export default function BotsPanel({
     <>
       <div className="flex h-full min-h-0 flex-col">
         <BotsPanelHeader
-          scriptId={scriptId}
+          scriptId={effectiveScope === 'strategy' ? scriptId : null}
           totalBots={bots.length}
           runningBots={aggregate.running}
           positionedBots={aggregate.withPosition}
           builderActive={builderActive}
+          scope={effectiveScope}
+          canFilterByStrategy={hasStrategyScope}
+          onScopeChange={setScope}
           onOpenBuilder={onOpenBuilder}
         />
 
