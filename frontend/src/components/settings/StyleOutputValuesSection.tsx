@@ -1,4 +1,5 @@
 import type { StyleSettings } from '../../store/appStore'
+import { useI18n } from '../../i18n'
 import Select from '../ui/Select'
 import { SettingsCheckbox } from './SettingsControls'
 
@@ -15,18 +16,19 @@ export default function StyleOutputValuesSection({
   settings,
   setStyleSetting,
 }: StyleOutputValuesSectionProps) {
+  const { t } = useI18n()
   return (
     <div>
-      <div className={`px-4 py-2 ${sectionLabelClass}`}>Output Values</div>
+      <div className={`px-4 py-2 ${sectionLabelClass}`}>{t('settings.style.outputValues')}</div>
       <div className="space-y-3 px-4 py-3">
         <div className="flex items-center justify-between">
-          <span className="text-[13px] text-[hsl(var(--foreground))]">Precision</span>
+          <span className="text-[13px] text-[hsl(var(--foreground))]">{t('settings.style.precision')}</span>
           <Select
             value={settings.precision}
             onChange={(e) => setStyleSetting('precision', e.target.value)}
             className={`${baseInputClass} h-8 w-28 py-0`}
           >
-            <option value="Default">Default</option>
+            <option value="Default">{t('settings.common.default')}</option>
             <option value="0">0</option>
             <option value="1">1</option>
             <option value="2">2</option>
@@ -44,14 +46,14 @@ export default function StyleOutputValuesSection({
             onChange={(checked) => setStyleSetting('labelsOnPriceScale', checked)}
             layout="card"
           >
-            Labels on price scale
+            {t('settings.style.labelsOnPriceScale')}
           </SettingsCheckbox>
           <SettingsCheckbox
             checked={settings.valuesInStatusLine}
             onChange={(checked) => setStyleSetting('valuesInStatusLine', checked)}
             layout="card"
           >
-            Values in status line
+            {t('settings.style.valuesInStatusLine')}
           </SettingsCheckbox>
         </div>
       </div>

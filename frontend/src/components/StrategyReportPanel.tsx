@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../i18n'
 import { buildStrategyReportModel, formatRangeLabel, type ReportRangeKey } from '../lib/strategyReport'
 import { mergeSyminfo } from '../lib/syminfo'
 import {
@@ -35,6 +36,7 @@ import { useStrategyReportBacktest } from './strategyReport/useStrategyReportBac
 const initialStrategyReportSettings = readUserSettings().strategyReport
 
 export default function StrategyReportPanel() {
+  const { t } = useI18n()
   const [subTab, setSubTab] = useState<StrategyReportSubTab>(
     () => initialStrategyReportSettings?.subTab ?? 'metrics'
   )
@@ -117,6 +119,7 @@ export default function StrategyReportPanel() {
     setRangeKey,
     strategyProperties,
     symbol,
+    t,
     timeframe,
   })
 
@@ -195,7 +198,7 @@ export default function StrategyReportPanel() {
     symbol,
     timeframe,
   ])
-  const scriptName = currentScript?.name || 'Script Report'
+  const scriptName = currentScript?.name || t('report.scriptFallback')
   const runStatusText = useMemo(
     () =>
       buildBacktestRunStatusText({
@@ -204,8 +207,9 @@ export default function StrategyReportPanel() {
         runBarsCount,
         runMode,
         runStartedAt,
+        t,
       }),
-    [isLoading, now, runBarsCount, runMode, runStartedAt]
+    [isLoading, now, runBarsCount, runMode, runStartedAt, t]
   )
   const applyRangeSelection = useCallback(
     (nextRangeKey: ReportRangeKey, nextCustomRange?: { from: number; to: number } | null) => {
@@ -244,16 +248,16 @@ export default function StrategyReportPanel() {
     [effectiveReportBars, setChartViewRange]
   )
 
-  const performanceRows = useMemo(() => buildPerformanceRows(report), [report])
-  const benchmarkRows = useMemo(() => buildBenchmarkRows(report), [report])
-  const riskRows = useMemo(() => buildRiskRows(report), [report])
-  const tradeDetailRows = useMemo(() => buildTradeDetailRows(report), [report])
-  const capitalUsageRows = useMemo(() => buildCapitalUsageRows(report), [report])
-  const marginRows = useMemo(() => buildMarginRows(report), [report])
-  const runupRows = useMemo(() => buildRunupRows(report), [report])
-  const drawdownRows = useMemo(() => buildDrawdownRows(report), [report])
+  const performanceRows = useMemo(() => buildPerformanceRows(report, t), [report, t])
+  const benchmarkRows = useMemo(() => buildBenchmarkRows(report, t), [report, t])
+  const riskRows = useMemo(() => buildRiskRows(report, t), [report, t])
+  const tradeDetailRows = useMemo(() => buildTradeDetailRows(report, t), [report, t])
+  const capitalUsageRows = useMemo(() => buildCapitalUsageRows(report, t), [report, t])
+  const marginRows = useMemo(() => buildMarginRows(report, t), [report, t])
+  const runupRows = useMemo(() => buildRunupRows(report, t), [report, t])
+  const drawdownRows = useMemo(() => buildDrawdownRows(report, t), [report, t])
 
-  const summaryCards = useMemo(() => buildStrategyReportSummaryCards(report), [report])
+  const summaryCards = useMemo(() => buildStrategyReportSummaryCards(report, t), [report, t])
   const scriptKind = (scriptMetadata?.kind ?? '').toLowerCase()
   const isTradeableStrategy = !scriptKind || scriptKind === 'strategy'
   const showNoTradesNotice =
@@ -287,31 +291,29 @@ export default function StrategyReportPanel() {
         setSubTab={setSubTab}
         scriptName={scriptName}
         subTab={subTab}
+        t={t}
       />
 
       {!isTradeableStrategy ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div className="max-w-xl rounded-[18px] border border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
-            <div className="text-lg font-semibold text-foreground">This script is an indicator</div>
+            <div className="text-lg font-semibold text-foreground">{t('report.empty.indicatorTitle')}</div>
             <div className="mt-2 text-sm leading-6 text-muted-foreground">
-              Indicator scripts can draw plots on the chart, but they do not create strategy trades,
-              P&L, drawdown, or profit factor. Open a script declared with strategy() to run a
-              performance backtest.
+              {t('report.empty.indicatorCopy')}
             </div>
           </div>
         </div>
       ) : !report.hasData ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div className="rounded-[18px] border border-dashed border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
-              <div className="text-lg font-semibold text-foreground">Script report is empty</div>
+              <div className="text-lg font-semibold text-foreground">{t('report.empty.title')}</div>
           </div>
         </div>
       ) : subTab === 'metrics' ? (
         <div className="flex min-h-0 flex-1 flex-col">
           {showNoTradesNotice ? (
             <div className="mx-4 mt-3 rounded-lg border border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.08)] px-4 py-3 text-xs leading-5 text-[hsl(var(--tv-amber))]">
-              No strategy trades were generated for the selected symbol, timeframe and inputs.
-              The script compiled and ran, but its entry conditions did not fire in this history window.
+              {t('report.empty.noTradesNotice')}
             </div>
           ) : null}
           <StrategyReportMetricsView
@@ -325,6 +327,7 @@ export default function StrategyReportPanel() {
             riskRows={riskRows}
             runupRows={runupRows}
             summaryCards={summaryCards}
+            t={t}
             tradeDetailRows={tradeDetailRows}
           />
         </div>

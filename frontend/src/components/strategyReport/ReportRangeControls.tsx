@@ -8,6 +8,7 @@ import type {
   BacktestRunStatusText,
   ReportRunStatusText,
 } from './reportPanelState'
+import type { ReportTranslate } from './reportShared'
 
 type ReportRangeControlsProps = {
   applyCustomRange: () => void
@@ -24,6 +25,7 @@ type ReportRangeControlsProps = {
   setCustomRangeDraft: Dispatch<SetStateAction<{ from: string; to: string }>>
   setIsCustomRangeOpen: Dispatch<SetStateAction<boolean>>
   setIsRangeMenuOpen: Dispatch<SetStateAction<boolean>>
+  t: ReportTranslate
 }
 
 export default function ReportRangeControls({
@@ -41,6 +43,7 @@ export default function ReportRangeControls({
   setCustomRangeDraft,
   setIsCustomRangeOpen,
   setIsRangeMenuOpen,
+  t,
 }: ReportRangeControlsProps) {
   return (
     <div className="relative shrink-0 lg:justify-self-end" ref={rangeMenuRef}>
@@ -48,7 +51,9 @@ export default function ReportRangeControls({
         {runStatusText ? (
           <div className="inline-flex h-8 max-w-[190px] shrink-0 items-center gap-1.5 rounded-full border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--surface-soft)/0.56)] px-2.5 text-[10px] font-medium text-[hsl(var(--primary)/0.9)]">
             <RefreshCw size={11} className="shrink-0 animate-spin" />
-            <span className="shrink-0 uppercase tracking-[0.08em] text-current/75">Backtest</span>
+            <span className="shrink-0 uppercase tracking-[0.08em] text-current/75">
+              {t('report.status.backtest')}
+            </span>
             <span className="truncate text-[10px] text-current/72">{runStatusText.meta}</span>
           </div>
         ) : null}
@@ -67,7 +72,11 @@ export default function ReportRangeControls({
               <RefreshCw size={11} className="shrink-0 animate-spin" />
             ) : null}
             <span className="shrink-0 uppercase tracking-[0.08em] text-current/75">
-              {reportRunStatusText.tone === 'error' ? 'Error' : reportRunStatusText.tone === 'ok' ? 'Ready' : 'Report'}
+              {reportRunStatusText.tone === 'error'
+                ? t('report.status.error')
+                : reportRunStatusText.tone === 'ok'
+                  ? t('report.status.ready')
+                  : t('report.status.report')}
             </span>
             <span className="truncate text-[10px] text-current/72">{reportRunStatusText.meta}</span>
           </div>
@@ -106,10 +115,10 @@ export default function ReportRangeControls({
                   : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.42)] hover:text-foreground'
               )}
             >
-              <span>{option.label}</span>
+              <span>{t(option.labelKey)}</span>
               {option.key === rangeKey ? (
                 <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  Active
+                  {t('report.range.active')}
                 </span>
               ) : null}
             </button>
@@ -132,10 +141,10 @@ export default function ReportRangeControls({
                 : 'text-muted-foreground hover:bg-[hsl(var(--surface-soft)/0.42)] hover:text-foreground'
             )}
           >
-            <span>Custom date range...</span>
+            <span>{t('report.range.custom')}</span>
             {rangeKey === 'custom' ? (
               <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Active
+                {t('report.range.active')}
               </span>
             ) : null}
           </button>
@@ -144,7 +153,7 @@ export default function ReportRangeControls({
             <div className="mt-2 rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.5)] p-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  From
+                  {t('report.range.from')}
                   <Input
                     type="date"
                     value={customRangeDraft.from}
@@ -156,7 +165,7 @@ export default function ReportRangeControls({
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  To
+                  {t('report.range.to')}
                   <Input
                     type="date"
                     value={customRangeDraft.to}
@@ -175,14 +184,14 @@ export default function ReportRangeControls({
                   disabled={!customRangeDraft.from || !customRangeDraft.to}
                   className="rounded-[10px] border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-3 py-2 text-xs font-medium text-[hsl(var(--primary)/0.92)] transition disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Apply custom range
+                  {t('report.range.applyCustom')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsCustomRangeOpen(false)}
                   className="rounded-[10px] border border-border/80 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-[hsl(var(--surface-soft)/0.56)] hover:text-foreground"
                 >
-                  Cancel
+                  {t('report.range.cancel')}
                 </button>
               </div>
             </div>

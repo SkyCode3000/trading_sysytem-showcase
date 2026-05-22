@@ -7,6 +7,7 @@ import type {
   OptimizerAdaptiveDiagnostics,
   OptimizerRunSummary,
 } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { Panel, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import { formatOptimizerResultCount } from './gridOptimizerResultFormatters'
 import GridOptimizerAdaptiveSummary from './GridOptimizerAdaptiveSummary'
@@ -71,6 +72,7 @@ export default function GridOptimizerResultsPanel({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsPanelProps) {
+  const { t } = useI18n()
   const hasActiveRunState =
     activeRunSummary?.status === 'queued' ||
     activeRunSummary?.status === 'running' ||
@@ -162,6 +164,7 @@ export default function GridOptimizerResultsPanel({
     effectiveEvaluatedConfigs,
     resultCount: results.length,
     searchExhaustive,
+    t,
     totalConfigs,
   })
 
@@ -213,11 +216,27 @@ export default function GridOptimizerResultsPanel({
         <PanelTitle>{resultScopeLabel}</PanelTitle>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            {paramColumns.length > 0 && <span>{formatOptimizerResultCount(paramColumns.length)} scanned params</span>}
+            {paramColumns.length > 0 && (
+              <span>
+                {t('scan.results.scannedParams', {
+                  count: formatOptimizerResultCount(paramColumns.length),
+                })}
+              </span>
+            )}
             {searchExhaustive === false && adaptiveDiagnostics ? (
-              <span>{adaptiveDiagnostics.coverage_pct.toFixed(2)}% coverage</span>
+              <span>
+                {t('scan.results.coverage', {
+                  value: adaptiveDiagnostics.coverage_pct.toFixed(2),
+                })}
+              </span>
             ) : null}
-            {executionTime > 0 && <span>{formatOptimizerResultCount(executionTime)} ms</span>}
+            {executionTime > 0 && (
+              <span>
+                {t('scan.results.durationMs', {
+                  value: formatOptimizerResultCount(executionTime),
+                })}
+              </span>
+            )}
           </div>
           {results.length > 0 && (
             <div className="flex rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] p-0.5">
@@ -230,7 +249,7 @@ export default function GridOptimizerResultsPanel({
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Table
+                {t('scan.results.view.table')}
               </button>
               {canShowRobustnessMap && (
                 <button
@@ -242,7 +261,7 @@ export default function GridOptimizerResultsPanel({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Robustness
+                  {t('scan.results.view.robustness')}
                 </button>
               )}
               {canShowRobustnessCube && (
@@ -255,7 +274,7 @@ export default function GridOptimizerResultsPanel({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Cube
+                  {t('scan.results.view.cube')}
                 </button>
               )}
             </div>
@@ -277,7 +296,7 @@ export default function GridOptimizerResultsPanel({
             <Suspense
               fallback={
                 <div className="m-3 rounded-[18px] border border-border/65 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-5 text-sm text-muted-foreground">
-                  Loading 3D cube...
+                  {t('scan.results.loadingCube')}
                 </div>
               }
             >

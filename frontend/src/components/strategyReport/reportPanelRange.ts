@@ -1,12 +1,13 @@
 import type { ReportRangeKey } from '../../lib/strategyReport'
+import type { TranslationKey } from '../../i18n'
 
-export const RANGE_OPTIONS: Array<{ key: ReportRangeKey; label: string }> = [
-  { key: 'chart', label: 'Range from chart' },
-  { key: '7d', label: 'Last 7 days' },
-  { key: '30d', label: 'Last 30 days' },
-  { key: '90d', label: 'Last 90 days' },
-  { key: '365d', label: 'Last 365 days' },
-  { key: 'all', label: 'Entire history' },
+export const RANGE_OPTIONS: Array<{ key: ReportRangeKey; labelKey: TranslationKey }> = [
+  { key: 'chart', labelKey: 'report.range.chart' },
+  { key: '7d', labelKey: 'report.range.last7d' },
+  { key: '30d', labelKey: 'report.range.last30d' },
+  { key: '90d', labelKey: 'report.range.last90d' },
+  { key: '365d', labelKey: 'report.range.last365d' },
+  { key: 'all', labelKey: 'report.range.all' },
 ]
 
 export const normalizeTimeMs = (value?: number | null) => {

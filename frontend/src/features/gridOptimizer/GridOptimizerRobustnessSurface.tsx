@@ -1,6 +1,6 @@
+import { useI18n, type TranslationKey } from '../../i18n'
 import {
   formatRobustnessMetricValue,
-  getRobustnessMetricLabel,
   type RobustnessMapCell,
   type RobustnessMapModel,
   type RobustnessMetricId,
@@ -19,6 +19,14 @@ const TILE_WIDTH = 58
 const TILE_HEIGHT = 32
 const MAX_ELEVATION = 86
 const MARGIN = 28
+
+const ROBUSTNESS_METRIC_LABEL_KEYS: Record<RobustnessMetricId, TranslationKey> = {
+  stability: 'scan.robustness.metric.stability',
+  return: 'scan.robustness.metric.return',
+  profit_factor: 'scan.robustness.metric.profitFactor',
+  drawdown: 'scan.robustness.metric.drawdown',
+  trades: 'scan.robustness.metric.trades',
+}
 
 const polygonPoints = (points: Point[]) =>
   points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ')
@@ -50,6 +58,7 @@ export default function GridOptimizerRobustnessSurface({
   selectedKey,
   onSelectCell,
 }: GridOptimizerRobustnessSurfaceProps) {
+  const { t } = useI18n()
   const cols = model.xValues.length
   const rows = model.yValues.length
   const viewWidth = Math.max(420, ((cols + rows) * TILE_WIDTH) / 2 + MARGIN * 3)
@@ -164,7 +173,7 @@ export default function GridOptimizerRobustnessSurface({
           viewBox={`0 0 ${viewWidth} ${viewHeight}`}
           className="block min-h-[320px] w-full min-w-[520px]"
           role="img"
-          aria-label="3D parameter robustness surface"
+          aria-label={t('scan.robustness.surfaceAria')}
         >
           <defs>
             <linearGradient id="robustness-ground" x1="0" y1="0" x2="1" y2="1">
@@ -243,8 +252,8 @@ export default function GridOptimizerRobustnessSurface({
         </svg>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground">
-        <span>Height = normalized {getRobustnessMetricLabel(metric).toLowerCase()}</span>
-        <span>Green marker = stable zone, amber marker = best return spike</span>
+        <span>{t('scan.robustness.surfaceHeight', { metric: t(ROBUSTNESS_METRIC_LABEL_KEYS[metric]).toLowerCase() })}</span>
+        <span>{t('scan.robustness.surfaceLegend')}</span>
       </div>
     </div>
   )

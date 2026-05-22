@@ -3,12 +3,13 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import {
   emptyCell,
-  SECTION_TITLES,
+  getReportSectionTitle,
   toneClassName,
   type ColumnKey,
   type MetricCell,
   type ReportRow,
   type SectionKey,
+  type ReportTranslate,
 } from './reportShared'
 
 export function MetricStack({ cell }: { cell: MetricCell }) {
@@ -40,11 +41,13 @@ export function AccordionSection({
   expanded,
   onToggle,
   sectionKey,
+  t,
 }: {
   children: ReactNode
   expanded: boolean
   onToggle: (section: SectionKey) => void
   sectionKey: SectionKey
+  t: ReportTranslate
 }) {
   return (
     <section className="rounded-[20px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)]">
@@ -53,7 +56,9 @@ export function AccordionSection({
         onClick={() => onToggle(sectionKey)}
         className="flex w-full items-center justify-between px-5 py-4 text-left"
       >
-        <div className="text-[1.05rem] font-semibold text-foreground">{SECTION_TITLES[sectionKey]}</div>
+        <div className="text-[1.05rem] font-semibold text-foreground">
+          {getReportSectionTitle(t, sectionKey)}
+        </div>
         {expanded ? <ChevronUp size={18} className="text-muted-foreground" /> : <ChevronDown size={18} className="text-muted-foreground" />}
       </button>
       {expanded ? <div className="space-y-5 px-5 pb-5">{children}</div> : null}
@@ -65,15 +70,17 @@ export function SectionTable({
   columns,
   rows,
   title,
+  t,
 }: {
   columns: ColumnKey[]
   rows: ReportRow[]
   title: string
+  t: ReportTranslate
 }) {
   const labels: Record<ColumnKey, string> = {
-    all: 'All',
-    long: 'Long',
-    short: 'Short',
+    all: t('report.column.all'),
+    long: t('report.column.long'),
+    short: t('report.column.short'),
   }
 
   return (
@@ -90,7 +97,7 @@ export function SectionTable({
         </colgroup>
         <thead>
           <tr className="border-b border-border/55 text-left text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-            <th className="px-3 py-2 font-medium">Metric</th>
+            <th className="px-3 py-2 font-medium">{t('report.column.metric')}</th>
             {columns.map((column) => (
               <th key={column} className="px-3 py-2 font-medium">
                 {labels[column]}

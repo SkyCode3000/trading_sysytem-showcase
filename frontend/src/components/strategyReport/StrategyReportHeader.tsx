@@ -16,6 +16,7 @@ import type {
   BacktestRunStatusText,
   ReportRunStatusText,
 } from './reportPanelState'
+import type { ReportTranslate } from './reportShared'
 
 type StrategyReportHeaderProps = {
   applyCustomRange: () => void
@@ -40,6 +41,7 @@ type StrategyReportHeaderProps = {
   setSubTab: Dispatch<SetStateAction<StrategyReportSubTab>>
   scriptName: string
   subTab: StrategyReportSubTab
+  t: ReportTranslate
 }
 
 export default function StrategyReportHeader({
@@ -62,13 +64,14 @@ export default function StrategyReportHeader({
   setSubTab,
   scriptName,
   subTab,
+  t,
 }: StrategyReportHeaderProps) {
   return (
     <div className="border-b border-border/55 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--background)/0.06))] px-3 py-1.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <div className="rounded-md border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--primary)/0.07)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.9)]">
-            Report
+            {t('report.header.report')}
           </div>
           <div className="max-w-[280px] truncate text-[14px] font-semibold text-foreground">{scriptName}</div>
           <div className="mx-0.5 h-4 w-px shrink-0 bg-border/60" />
@@ -81,7 +84,7 @@ export default function StrategyReportHeader({
             )}
           >
             <BarChart3 size={13} />
-            Metrics
+            {t('report.header.metrics')}
           </button>
           <button
             type="button"
@@ -92,7 +95,7 @@ export default function StrategyReportHeader({
             )}
           >
             <ListOrdered size={13} />
-            List of trades
+            {t('report.header.trades')}
           </button>
 
           {subTab === 'metrics' ? (
@@ -110,7 +113,7 @@ export default function StrategyReportHeader({
                       : 'border-transparent text-muted-foreground hover:border-border/65 hover:bg-[hsl(var(--surface-soft)/0.32)] hover:text-foreground',
                   )}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </button>
               ))}
             </>
@@ -132,6 +135,7 @@ export default function StrategyReportHeader({
           setCustomRangeDraft={setCustomRangeDraft}
           setIsCustomRangeOpen={setIsCustomRangeOpen}
           setIsRangeMenuOpen={setIsRangeMenuOpen}
+          t={t}
         />
       </div>
     </div>

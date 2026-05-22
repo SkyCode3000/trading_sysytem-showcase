@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { runBacktest } from '../lib/backtestRunner'
+import { useI18n, type TranslationKey } from '../i18n'
 import { useAppStore } from '../store/appStore'
 import InputsTab from './settings/InputsTab'
 import PerformanceTab from './settings/PerformanceTab'
@@ -10,14 +11,15 @@ import Button from './ui/Button'
 
 type SettingsTab = 'inputs' | 'properties' | 'style' | 'performance'
 
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: 'inputs', label: 'Inputs' },
-  { id: 'properties', label: 'Properties' },
-  { id: 'style', label: 'Style' },
-  { id: 'performance', label: 'Performance' },
+const TABS: { id: SettingsTab; label: TranslationKey }[] = [
+  { id: 'inputs', label: 'settings.strategy.tab.inputs' },
+  { id: 'properties', label: 'settings.strategy.tab.properties' },
+  { id: 'style', label: 'settings.strategy.tab.style' },
+  { id: 'performance', label: 'settings.strategy.tab.performance' },
 ]
 
 export default function StrategySettingsPanel() {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<SettingsTab>('inputs')
   const {
     inputsSchema,
@@ -56,7 +58,7 @@ export default function StrategySettingsPanel() {
                   : 'border-transparent bg-transparent text-[hsl(var(--muted-foreground))] hover:border-border/70 hover:bg-[hsl(var(--surface-soft)/0.72)] hover:text-[hsl(var(--foreground))]'
               }`}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>
@@ -74,7 +76,7 @@ export default function StrategySettingsPanel() {
         data-testid="strategy-settings-footer"
       >
         <Button type="button" onClick={() => resetStrategySettings()} variant="outline" size="sm">
-          Defaults
+          {t('settings.strategy.defaults')}
           <svg viewBox="0 0 10 6" className="h-2 w-2" fill="none">
             <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -86,7 +88,7 @@ export default function StrategySettingsPanel() {
             className="rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-3 py-2"
             labelClassName="text-[12px] font-medium"
           >
-            Auto recalculate
+            {t('settings.strategy.autoRecalculate')}
           </SettingsCheckbox>
           <Button
             type="button"
@@ -97,7 +99,7 @@ export default function StrategySettingsPanel() {
             variant="primary"
             size="sm"
           >
-            Apply changes
+            {t('settings.strategy.applyChanges')}
           </Button>
         </div>
       </div>

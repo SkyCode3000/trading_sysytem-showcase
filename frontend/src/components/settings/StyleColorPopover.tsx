@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { useI18n } from '../../i18n'
 import { STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 import type { PlotStyle } from '../../store/appStore'
 import Slider from '../ui/Slider'
@@ -7,6 +8,8 @@ import {
   LINE_STYLES,
   linePreviewStyle,
 } from './styleTabModel'
+
+type StyleTranslate = ReturnType<typeof useI18n>['t']
 
 type StyleColorPopoverProps = {
   colorPopoverRef: Ref<HTMLDivElement>
@@ -31,6 +34,8 @@ export default function StyleColorPopover({
   onCustomColorClick,
   onUpdate,
 }: StyleColorPopoverProps) {
+  const { t } = useI18n()
+
   return (
     <div
       ref={colorPopoverRef}
@@ -40,7 +45,7 @@ export default function StyleColorPopover({
         type="button"
         onClick={onCustomColorClick}
         className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
-        aria-label="Add custom color"
+        aria-label={t('settings.style.addCustomColor')}
       >
         +
       </button>
@@ -65,7 +70,7 @@ export default function StyleColorPopover({
                 isActive ? 'border-[hsl(var(--primary))]' : 'border-[hsl(var(--border))]'
               }`}
               style={{ backgroundColor: color }}
-              aria-label={`Select ${color}`}
+              aria-label={t('settings.style.selectColor', { color })}
             />
           )
         })}
@@ -74,16 +79,19 @@ export default function StyleColorPopover({
         <StyleOpacityControl
           lineColor={lineColor}
           lineOpacity={lineOpacity}
+          t={t}
           onUpdate={onUpdate}
         />
         <StyleThicknessControl
           linePreviewColor={linePreviewColor}
           lineThickness={lineThickness}
+          t={t}
           onUpdate={onUpdate}
         />
         <StyleLineStyleControl
           linePreviewColor={linePreviewColor}
           lineStyle={lineStyle}
+          t={t}
           onUpdate={onUpdate}
         />
       </div>
@@ -94,15 +102,19 @@ export default function StyleColorPopover({
 function StyleOpacityControl({
   lineColor,
   lineOpacity,
+  t,
   onUpdate,
 }: {
   lineColor: string
   lineOpacity: number
+  t: StyleTranslate
   onUpdate: (next: Partial<PlotStyle>) => void
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">Opacity</div>
+      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">
+        {t('settings.style.opacity')}
+      </div>
       <div className="flex items-center gap-2">
         <Slider
           value={lineOpacity}
@@ -113,7 +125,7 @@ function StyleOpacityControl({
           trackClassName="bg-[hsl(var(--muted))]"
           fillStyle={{ backgroundColor: lineColor }}
           thumbStyle={{ borderColor: lineColor }}
-          ariaLabel="Opacity"
+          ariaLabel={t('settings.style.opacity')}
         />
         <div className="flex items-center gap-1.5">
           <NumericInput
@@ -141,15 +153,19 @@ function StyleOpacityControl({
 function StyleThicknessControl({
   linePreviewColor,
   lineThickness,
+  t,
   onUpdate,
 }: {
   linePreviewColor: string
   lineThickness: number
+  t: StyleTranslate
   onUpdate: (next: Partial<PlotStyle>) => void
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">Thickness</div>
+      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">
+        {t('settings.style.thickness')}
+      </div>
       <div className="grid grid-cols-4 gap-2">
         {[1, 2, 3, 4].map((value) => (
           <button
@@ -161,6 +177,7 @@ function StyleThicknessControl({
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--muted))]'
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))]'
             }`}
+            aria-label={t('settings.style.thickness')}
           >
             <span
               className="w-6 rounded-full"
@@ -179,15 +196,19 @@ function StyleThicknessControl({
 function StyleLineStyleControl({
   linePreviewColor,
   lineStyle,
+  t,
   onUpdate,
 }: {
   linePreviewColor: string
   lineStyle: PlotStyle['lineStyle']
+  t: StyleTranslate
   onUpdate: (next: Partial<PlotStyle>) => void
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">Line style</div>
+      <div className="text-[12px] text-[hsl(var(--muted-foreground))]">
+        {t('settings.style.lineStyle')}
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {LINE_STYLES.map((styleOption) => (
           <button
@@ -204,6 +225,7 @@ function StyleLineStyleControl({
                 ? 'border-[hsl(var(--primary))] bg-[hsl(var(--muted))]'
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))]'
             }`}
+            aria-label={t(styleOption.labelKey)}
           >
             <span
               className="h-[2px] w-6 rounded-full"

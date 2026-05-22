@@ -1,5 +1,5 @@
 import { cn } from '../../lib/cn'
-import { formatSignedPercent, metricTone, toneClassName } from './reportShared'
+import { formatSignedPercent, metricTone, toneClassName, type ReportTranslate } from './reportShared'
 import { useResponsiveSvgWidth } from './chartSvg'
 
 export function ProfitStructureChart({
@@ -81,22 +81,26 @@ export function ProfitStructureChart({
 
 export function BenchmarkingCard({
   benchmark,
+  t,
 }: {
   benchmark: {
     buyHold: { max: number | null; current: number | null; min: number | null }
     strategy: { max: number | null; current: number | null; min: number | null }
   }
+  t: ReportTranslate
 }) {
   return (
     <div className="space-y-4">
       <BenchmarkBand
-        label="P&L for buy & hold"
+        label={t('report.chart.pnlBuyHold')}
         color="bg-[hsl(var(--tv-amber))]"
+        t={t}
         values={benchmark.buyHold}
       />
       <BenchmarkBand
-        label="P&L for strategy"
+        label={t('report.chart.pnlStrategy')}
         color="bg-[hsl(var(--tv-blue))]"
+        t={t}
         values={benchmark.strategy}
       />
     </div>
@@ -106,16 +110,18 @@ export function BenchmarkingCard({
 function BenchmarkBand({
   color,
   label,
+  t,
   values,
 }: {
   color: string
   label: string
+  t: ReportTranslate
   values: { max: number | null; current: number | null; min: number | null }
 }) {
   const entries = [
-    { label: 'Max', value: values.max },
-    { label: 'Current', value: values.current },
-    { label: 'Min', value: values.min },
+    { label: t('report.chart.max'), value: values.max },
+    { label: t('report.chart.current'), value: values.current },
+    { label: t('report.chart.min'), value: values.min },
   ]
 
   return (
@@ -142,10 +148,12 @@ export function DistributionChart({
   averageLossPercent,
   averageProfitPercent,
   buckets,
+  t,
 }: {
   averageLossPercent: number | null
   averageProfitPercent: number | null
   buckets: Array<{ label: string; lossCount: number; profitCount: number }>
+  t: ReportTranslate
 }) {
   const { containerRef, width } = useResponsiveSvgWidth(700)
   const height = 280
@@ -207,11 +215,15 @@ export function DistributionChart({
       <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
         <LegendDot
           color="bg-[hsl(var(--tv-red))]"
-          label={`Average loss ${averageLossPercent === null ? '--' : formatSignedPercent(-averageLossPercent)}`}
+          label={t('report.chart.averageLoss', {
+            value: averageLossPercent === null ? '--' : formatSignedPercent(-averageLossPercent),
+          })}
         />
         <LegendDot
           color="bg-[hsl(var(--tv-green))]"
-          label={`Average profit ${averageProfitPercent === null ? '--' : formatSignedPercent(averageProfitPercent)}`}
+          label={t('report.chart.averageProfit', {
+            value: averageProfitPercent === null ? '--' : formatSignedPercent(averageProfitPercent),
+          })}
         />
       </div>
     </div>
@@ -221,11 +233,13 @@ export function DistributionChart({
 export function WinLossDonut({
   breakeven,
   losses,
+  t,
   total,
   wins,
 }: {
   breakeven: number
   losses: number
+  t: ReportTranslate
   total: number
   wins: number
 }) {
@@ -290,13 +304,13 @@ export function WinLossDonut({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <div className="text-3xl font-semibold text-foreground">{total}</div>
-          <div className="text-sm text-muted-foreground">Total trades</div>
+          <div className="text-sm text-muted-foreground">{t('report.metric.totalTrades')}</div>
         </div>
       </div>
       <div className="space-y-2 text-sm">
-        <LegendRow color="bg-[hsl(var(--tv-green))]" label="Wins" value={`${wins} trades`} suffix={`${winPercent.toFixed(2)}%`} />
-        <LegendRow color="bg-[hsl(var(--tv-red))]" label="Losses" value={`${losses} trades`} suffix={`${lossPercent.toFixed(2)}%`} />
-        <LegendRow color="bg-[hsl(var(--tv-amber))]" label="Break even" value={`${breakeven} trades`} suffix={`${breakEvenPercent.toFixed(2)}%`} />
+        <LegendRow color="bg-[hsl(var(--tv-green))]" label={t('report.chart.wins')} value={t('report.chart.tradeCount', { count: wins })} suffix={`${winPercent.toFixed(2)}%`} />
+        <LegendRow color="bg-[hsl(var(--tv-red))]" label={t('report.chart.losses')} value={t('report.chart.tradeCount', { count: losses })} suffix={`${lossPercent.toFixed(2)}%`} />
+        <LegendRow color="bg-[hsl(var(--tv-amber))]" label={t('report.chart.breakEven')} value={t('report.chart.tradeCount', { count: breakeven })} suffix={`${breakEvenPercent.toFixed(2)}%`} />
       </div>
     </div>
   )

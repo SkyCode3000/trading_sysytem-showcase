@@ -1,4 +1,5 @@
 import type { GridResult } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import type {
   OptimizerParamColumn,
   OptimizerResultsSortKey,
@@ -27,6 +28,7 @@ export default function GridOptimizerTimeframeResultTable({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerTimeframeResultTableProps) {
+  const { t } = useI18n()
   return (
     <div className="overflow-auto">
       <table className="w-full min-w-max text-sm">
@@ -53,7 +55,7 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="total_return_pct"
-                label="Return %"
+                label={t('scan.results.column.return')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
@@ -62,7 +64,7 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="num_trades"
-                label="Trades"
+                label={t('scan.results.column.trades')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
@@ -71,7 +73,7 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="win_rate"
-                label="Win %"
+                label={t('scan.results.column.winRate')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
@@ -80,7 +82,7 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="max_drawdown_pct"
-                label="DD %"
+                label={t('scan.results.column.drawdown')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
@@ -89,7 +91,7 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="sharpe_ratio"
-                label="Sharpe"
+                label={t('scan.results.column.sharpe')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
@@ -98,13 +100,13 @@ export default function GridOptimizerTimeframeResultTable({
             <th className="px-3 py-2 text-right">
               <GridOptimizerResultsSortHeader
                 sortKey="profit_factor"
-                label="PF"
+                label={t('scan.results.column.profitFactorShort')}
                 align="right"
                 tableSort={tableSort}
                 onToggleSort={onToggleSort}
               />
             </th>
-            <th className="px-3 py-2 text-left">Actions</th>
+            <th className="px-3 py-2 text-left">{t('scan.results.column.actions')}</th>
           </tr>
         </thead>
         <tbody>

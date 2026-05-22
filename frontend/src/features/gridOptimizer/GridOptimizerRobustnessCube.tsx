@@ -4,10 +4,10 @@ import * as THREE from 'three'
 import type { GridResult } from '../../lib/api'
 import Button from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
+import { useI18n, type TranslationKey } from '../../i18n'
 import {
   buildRobustnessCubeModel,
   buildRobustnessCubeParamOptions,
-  getRobustnessCubeMetricLabel,
   type RobustnessCubeCluster,
   type RobustnessCubeMetricId,
   type RobustnessCubeModel,
@@ -27,6 +27,15 @@ interface GridOptimizerRobustnessCubeProps {
 }
 
 const CUBE_METRICS: RobustnessCubeMetricId[] = ['volume', 'stability', 'return', 'profit_factor', 'drawdown', 'trades']
+
+const CUBE_METRIC_LABEL_KEYS: Record<RobustnessCubeMetricId, TranslationKey> = {
+  volume: 'scan.cube.metric.volume',
+  stability: 'scan.robustness.metric.stability',
+  return: 'scan.robustness.metric.return',
+  profit_factor: 'scan.robustness.metric.profitFactor',
+  drawdown: 'scan.robustness.metric.drawdown',
+  trades: 'scan.robustness.metric.trades',
+}
 
 const metricColor = (score: number) => {
   if (score >= 72) return new THREE.Color('#34d399')
@@ -99,6 +108,7 @@ function CubeScene({
   selectedKey: string | null
   onSelectPoint: (key: string) => void
 }) {
+  const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
 
@@ -362,34 +372,34 @@ function CubeScene({
     <div ref={wrapperRef} className="relative h-full min-h-[520px] self-stretch overflow-hidden rounded-[16px] border border-border/55 bg-[radial-gradient(circle_at_50%_20%,hsl(var(--primary)/0.13),transparent_44%),hsl(var(--surface)/0.18)]">
       <canvas
         ref={canvasRef}
-        aria-label="Parameter robustness cube"
+        aria-label={t('scan.cube.canvasAria')}
         className="block h-full w-full cursor-grab active:cursor-grabbing"
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface)/0.58),hsl(var(--surface)/0.86))] px-3 py-2 text-[10px] text-muted-foreground shadow-[0_-12px_28px_hsl(var(--shadow)/0.16)] backdrop-blur">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
-            X: {model.xParam.label}
+            {t('scan.robustness.xPrefix', { label: model.xParam.label })}
           </span>
           <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
-            Depth: {model.yParam.label}
+            {t('scan.cube.depthPrefix', { label: model.yParam.label })}
           </span>
           <span className="rounded-md border border-border/35 bg-[hsl(var(--surface-soft)/0.16)] px-2 py-1">
-            Height: symbol / timeframe
+            {t('scan.cube.heightLayer')}
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="hidden text-foreground/70 sm:inline">Drag rotate. Wheel zoom. Click inspect.</span>
+          <span className="hidden text-foreground/70 sm:inline">{t('scan.cube.controlsHint')}</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-green))]" />
-            robust
+            {t('scan.cube.legend.robust')}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-amber))]" />
-            mixed
+            {t('scan.cube.legend.mixed')}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--tv-red))]" />
-            fragile
+            {t('scan.cube.legend.fragile')}
           </span>
         </div>
       </div>
@@ -441,6 +451,7 @@ function VolumeRankList({
   stableVolumeKey: string | null
   onSelectPoint: (key: string) => void
 }) {
+  const { t } = useI18n()
   const topVolumes = volumes.slice(0, 3)
 
   return (
@@ -448,9 +459,9 @@ function VolumeRankList({
       <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Target size={11} />
-          Top parameter volumes
+          {t('scan.cube.topVolumes')}
         </span>
-        <span>{volumes.length} zones</span>
+        <span>{t('scan.cube.zones', { count: volumes.length })}</span>
       </div>
       <div className="grid gap-1.5">
         {topVolumes.map((volume, index) => {
@@ -475,8 +486,11 @@ function VolumeRankList({
                   {volume.xLabel} x {volume.yLabel}
                 </span>
                 <span className="mt-0.5 block truncate text-[10px]">
-                  support {volume.supportCount}/{volume.bestPoint.layerCount} | avg{' '}
-                  {formatSignedPercent(volume.averageReturn)}
+                  {t('scan.cube.volumeSupport', {
+                    support: volume.supportCount,
+                    total: volume.bestPoint.layerCount,
+                    avg: formatSignedPercent(volume.averageReturn),
+                  })}
                 </span>
               </span>
               <span
@@ -503,6 +517,7 @@ function LayerBreakdown({
   volume: RobustnessCubeVolume
   onSelectPoint: (key: string) => void
 }) {
+  const { t } = useI18n()
   const rows = [...volume.points].sort((lhs, rhs) => lhs.zLabel.localeCompare(rhs.zLabel))
   const missingLayerCount = Math.max(0, volume.bestPoint.layerCount - volume.points.length)
 
@@ -511,9 +526,14 @@ function LayerBreakdown({
       <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Layers size={11} />
-          Layer breakdown
+          {t('scan.cube.layerBreakdown')}
         </span>
-        <span>{volume.points.length}/{volume.bestPoint.layerCount} scanned</span>
+        <span>
+          {t('scan.cube.layersScanned', {
+            count: volume.points.length,
+            total: volume.bestPoint.layerCount,
+          })}
+        </span>
       </div>
       <div className="max-h-28 overflow-auto rounded-xl border border-border/35 bg-[hsl(var(--surface-soft)/0.08)]">
         {rows.map((point) => {
@@ -539,7 +559,7 @@ function LayerBreakdown({
         })}
         {missingLayerCount > 0 && (
           <div className="px-2.5 py-2 text-[10px] text-muted-foreground">
-            {missingLayerCount} layer{missingLayerCount === 1 ? '' : 's'} did not reach top results for this zone.
+            {t('scan.cube.missingLayers', { count: missingLayerCount })}
           </div>
         )}
       </div>
@@ -553,6 +573,7 @@ export default function GridOptimizerRobustnessCube({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerRobustnessCubeProps) {
+  const { t } = useI18n()
   const paramOptions = useMemo(() => buildRobustnessCubeParamOptions(results, paramColumns), [paramColumns, results])
   const [metric, setMetric] = useState<RobustnessCubeMetricId>('volume')
   const [xParamId, setXParamId] = useState<string | null>(null)
@@ -592,10 +613,10 @@ export default function GridOptimizerRobustnessCube({
       <div className="m-3 rounded-[18px] border border-border/65 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Box size={15} className="text-primary" />
-          Robustness Cube
+          {t('scan.cube.title')}
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
-          Need at least two varied parameters and two symbol/timeframe layers to build a useful 3D cube.
+          {t('scan.cube.needData')}
         </div>
       </div>
     )
@@ -631,9 +652,9 @@ export default function GridOptimizerRobustnessCube({
               <Box size={14} />
             </span>
             <div>
-              <div className="text-sm font-semibold text-foreground">Parameter Robustness Cube</div>
+              <div className="text-sm font-semibold text-foreground">{t('scan.cube.heading')}</div>
               <div className="text-[11px] text-muted-foreground">
-                X/Y are parameters, depth is symbol/timeframe. Good volumes are harder to overfit than single peaks.
+                {t('scan.cube.copy')}
               </div>
             </div>
           </div>
@@ -643,7 +664,7 @@ export default function GridOptimizerRobustnessCube({
               : 'border-[hsl(var(--tv-green)/0.26)] bg-[hsl(var(--tv-green)/0.08)] text-[hsl(var(--tv-green))]'
           }`}>
             {model.overfitRisk ? <AlertTriangle size={12} /> : <ShieldCheck size={12} />}
-            {model.overfitRisk ? 'Isolated peak risk' : 'Robust volume found'}
+            {model.overfitRisk ? t('scan.cube.isolatedPeakRisk') : t('scan.cube.robustVolumeFound')}
           </span>
         </div>
 
@@ -651,49 +672,49 @@ export default function GridOptimizerRobustnessCube({
           <Select
             value={metric}
             onChange={(event) => setMetric(event.target.value as RobustnessCubeMetricId)}
-            aria-label="Robustness cube metric"
+            aria-label={t('scan.cube.metricAria')}
             className="h-9 text-xs"
           >
             {CUBE_METRICS.map((item) => (
-              <option key={item} value={item}>{getRobustnessCubeMetricLabel(item)}</option>
+              <option key={item} value={item}>{t(CUBE_METRIC_LABEL_KEYS[item])}</option>
             ))}
           </Select>
           <Select
             value={model.xParam.id}
             onChange={(event) => setXParamId(event.target.value)}
-            aria-label="Robustness cube X parameter"
+            aria-label={t('scan.cube.xAria')}
             className="h-9 text-xs"
           >
             {paramOptions.map((option) => (
               <option key={option.id} value={option.id} disabled={option.id === model.yParam.id}>
-                X: {option.label}
+                {t('scan.robustness.xPrefix', { label: option.label })}
               </option>
             ))}
           </Select>
           <Select
             value={model.yParam.id}
             onChange={(event) => setYParamId(event.target.value)}
-            aria-label="Robustness cube Y parameter"
+            aria-label={t('scan.cube.yAria')}
             className="h-9 text-xs"
           >
             {paramOptions.map((option) => (
               <option key={option.id} value={option.id} disabled={option.id === model.xParam.id}>
-                Y: {option.label}
+                {t('scan.robustness.yPrefix', { label: option.label })}
               </option>
             ))}
           </Select>
         </div>
 
         <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Layers" value={String(model.zLayers.length)} />
-          <MetricCard label="Clusters" value={String(model.clusters.length)} />
+          <MetricCard label={t('scan.cube.layers')} value={String(model.zLayers.length)} />
+          <MetricCard label={t('scan.cube.clusters')} value={String(model.clusters.length)} />
           <MetricCard
-            label="Stable support"
+            label={t('scan.cube.stableSupport')}
             value={model.stableVolume ? `${model.stableVolume.supportCount}/${model.zLayers.length}` : '--'}
             tone={model.stableVolume && model.stableVolume.supportRatio >= 0.5 ? 'good' : 'warning'}
           />
           <MetricCard
-            label="Spike premium"
+            label={t('scan.cube.spikePremium')}
             value={bestReturnDelta == null ? '--' : formatSignedPercent(bestReturnDelta)}
             tone={model.overfitRisk ? 'warning' : 'neutral'}
           />
@@ -707,7 +728,7 @@ export default function GridOptimizerRobustnessCube({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <TrendingUp size={14} className="text-primary" />
-              Volume Lens
+              {t('scan.cube.lensTitle')}
             </div>
             {activePoint && (
               <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary">
@@ -715,24 +736,26 @@ export default function GridOptimizerRobustnessCube({
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">{model.insight}</p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            {model.overfitRisk ? t('scan.cube.insight.spike') : t('scan.cube.insight.robust')}
+          </p>
 
           {activePoint && (
             <>
               <div className="mt-2 grid grid-cols-2 gap-1.5">
                 <MetricCard
-                  label="Volume"
+                  label={t('scan.cube.volume')}
                   value={`${activePoint.supportCount}/${activePoint.layerCount}`}
                   tone={activePoint.supportRatio >= 0.5 ? 'good' : 'warning'}
                 />
                 <MetricCard
-                  label="Return"
+                  label={t('scan.robustness.return')}
                   value={`${activePoint.totalReturn.toFixed(1)}%`}
                   tone={activePoint.totalReturn >= 0 ? 'good' : 'danger'}
                 />
                 <MetricCard label="PF" value={activePoint.profitFactor.toFixed(2)} />
                 <MetricCard
-                  label="Zone avg"
+                  label={t('scan.cube.zoneAverage')}
                   value={activeVolume ? formatSignedPercent(activeVolume.averageReturn) : '--'}
                   tone={activeVolume && activeVolume.averageReturn >= 0 ? 'good' : 'danger'}
                 />
@@ -744,8 +767,10 @@ export default function GridOptimizerRobustnessCube({
                   : 'border-[hsl(var(--tv-green)/0.22)] bg-[hsl(var(--tv-green)/0.07)] text-[hsl(var(--tv-green))]'
               }`}>
                 {activeIsBestSpike
-                  ? 'This point is the best return, but it is not the strongest parameter volume.'
-                  : `Selected point belongs to a ${Math.round(activePoint.supportRatio * 100)}% supported parameter volume.`}
+                  ? t('scan.cube.pointBestButNotVolume')
+                  : t('scan.cube.pointSupported', {
+                    value: Math.round(activePoint.supportRatio * 100),
+                  })}
               </div>
 
               {activeCluster && (
@@ -757,8 +782,8 @@ export default function GridOptimizerRobustnessCube({
                     </span>
                   </div>
                   <div className="mt-1 grid grid-cols-3 gap-1 text-[10px] text-muted-foreground">
-                    <span>{activeCluster.zoneCount} zones</span>
-                    <span>{Math.round(activeCluster.densityRatio * 100)}% dense</span>
+                    <span>{t('scan.cube.zones', { count: activeCluster.zoneCount })}</span>
+                    <span>{t('scan.cube.dense', { value: Math.round(activeCluster.densityRatio * 100) })}</span>
                     <span>{formatSignedPercent(activeCluster.averageReturn)}</span>
                   </div>
                 </div>
@@ -777,7 +802,7 @@ export default function GridOptimizerRobustnessCube({
 
               <div className="mt-3">
                 <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">
-                  Config
+                  {t('scan.cube.config')}
                 </div>
                 <ParameterSummary point={activePoint} paramColumns={paramColumns} />
               </div>
@@ -788,13 +813,13 @@ export default function GridOptimizerRobustnessCube({
                   onClick={() => onOpenResultInStudio?.(activePoint.result)}
                 >
                   <ExternalLink size={12} />
-                  Studio
+                  {t('scan.results.action.studio')}
                 </CubeActionButton>
                 <CubeActionButton
                   disabled={!onCreateBotFromResult}
                   onClick={() => onCreateBotFromResult?.(activePoint.result)}
                 >
-                  Bot
+                  {t('scan.results.action.bot')}
                 </CubeActionButton>
               </div>
             </>

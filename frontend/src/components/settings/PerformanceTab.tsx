@@ -1,4 +1,5 @@
 import { Activity, Cpu } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import { useAppStore } from '../../store/appStore'
 
 const formatMs = (value?: number | null) => {
@@ -50,13 +51,14 @@ function StageRow({
 }
 
 export default function PerformanceTab() {
+  const { t } = useI18n()
   const performance = useAppStore((state) => state.result?.performance)
   const engineUsed = useAppStore((state) => state.result?.engineUsed)
 
   if (!performance?.compile && !performance?.runtime) {
     return (
       <div className="px-4 py-4 text-[13px] text-muted-foreground">
-        Run a backtest to see performance metrics.
+        {t('settings.performance.noMetrics')}
       </div>
     )
   }
@@ -68,39 +70,50 @@ export default function PerformanceTab() {
           <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
             <div className="flex items-center gap-2">
               <Activity size={15} className="text-primary/85" />
-              <div className={titleClass}>Runtime</div>
+              <div className={titleClass}>{t('settings.performance.runtime')}</div>
             </div>
             <div className="text-[12px] text-muted-foreground">
-              {performance.runtime.is_realtime ? 'Realtime' : 'Backtest'}
+              {performance.runtime.is_realtime
+                ? t('settings.performance.realtime')
+                : t('settings.performance.backtest')}
               {engineUsed ? ` · ${engineUsed.toUpperCase()}` : ''}
             </div>
           </div>
 
           <div className="space-y-4 px-4 py-4">
             <div className="grid grid-cols-2 gap-3">
-              <MetricCard label="Total" value={formatMs(performance.runtime.total_ms)} />
-              <MetricCard label="Avg per bar" value={formatMs(performance.runtime.avg_bar_ms)} />
-              <MetricCard label="Bars/s" value={formatRate(performance.runtime.bars_per_sec)} />
+              <MetricCard label={t('settings.performance.total')} value={formatMs(performance.runtime.total_ms)} />
+              <MetricCard label={t('settings.performance.avgPerBar')} value={formatMs(performance.runtime.avg_bar_ms)} />
               <MetricCard
-                label="Bars"
-                value={`${performance.runtime.bars_out} (in ${performance.runtime.bars_in})`}
+                label={t('settings.performance.barsPerSecond')}
+                value={formatRate(
+                  performance.runtime.bars_per_sec,
+                  t('settings.performance.barsPerSecondUnit'),
+                )}
               />
               <MetricCard
-                label="Processed total"
+                label={t('settings.performance.bars')}
+                value={t('settings.performance.barsIn', {
+                  out: performance.runtime.bars_out,
+                  input: performance.runtime.bars_in,
+                })}
+              />
+              <MetricCard
+                label={t('settings.performance.processedTotal')}
                 value={String(performance.runtime.bars_processed_total)}
               />
             </div>
 
             <div>
-              <div className={labelClass}>Stages</div>
+              <div className={labelClass}>{t('settings.performance.stages')}</div>
               <div className="mt-2 space-y-2">
-                <StageRow label="Setup" value={formatMs(performance.runtime.setup_ms)} />
-                <StageRow label="Reconstruct" value={formatMs(performance.runtime.reconstruct_ms)} />
-                <StageRow label="Transform" value={formatMs(performance.runtime.transform_ms)} />
-                <StageRow label="Execute" value={formatMs(performance.runtime.execute_ms)} />
-                <StageRow label="Plots" value={formatMs(performance.runtime.plot_ms)} />
-                <StageRow label="Equity" value={formatMs(performance.runtime.equity_ms)} />
-                <StageRow label="Finalize" value={formatMs(performance.runtime.finalize_ms)} />
+                <StageRow label={t('settings.performance.setup')} value={formatMs(performance.runtime.setup_ms)} />
+                <StageRow label={t('settings.performance.reconstruct')} value={formatMs(performance.runtime.reconstruct_ms)} />
+                <StageRow label={t('settings.performance.transform')} value={formatMs(performance.runtime.transform_ms)} />
+                <StageRow label={t('settings.performance.execute')} value={formatMs(performance.runtime.execute_ms)} />
+                <StageRow label={t('settings.performance.plots')} value={formatMs(performance.runtime.plot_ms)} />
+                <StageRow label={t('settings.performance.equity')} value={formatMs(performance.runtime.equity_ms)} />
+                <StageRow label={t('settings.performance.finalize')} value={formatMs(performance.runtime.finalize_ms)} />
               </div>
             </div>
           </div>
@@ -112,27 +125,29 @@ export default function PerformanceTab() {
           <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
             <div className="flex items-center gap-2">
               <Cpu size={15} className="text-primary/85" />
-              <div className={titleClass}>Compiler</div>
+              <div className={titleClass}>{t('settings.performance.compiler')}</div>
             </div>
             <div className="text-[12px] text-muted-foreground">
-              {performance.compile.from_cache ? 'Cache hit' : 'Compiled'}
+              {performance.compile.from_cache
+                ? t('settings.performance.cacheHit')
+                : t('settings.performance.compiled')}
             </div>
           </div>
 
           <div className="space-y-4 px-4 py-4">
             <div className="grid grid-cols-2 gap-3">
-              <MetricCard label="Total" value={formatMs(performance.compile.total_ms)} />
-              <MetricCard label="Tokens" value={String(performance.compile.counts.tokens)} />
+              <MetricCard label={t('settings.performance.total')} value={formatMs(performance.compile.total_ms)} />
+              <MetricCard label={t('settings.performance.tokens')} value={String(performance.compile.counts.tokens)} />
               <MetricCard
-                label="Instructions"
+                label={t('settings.performance.instructions')}
                 value={String(performance.compile.counts.instructions)}
               />
-              <MetricCard label="Functions" value={String(performance.compile.counts.functions)} />
-              <MetricCard label="Inputs" value={String(performance.compile.counts.inputs)} />
+              <MetricCard label={t('settings.performance.functions')} value={String(performance.compile.counts.functions)} />
+              <MetricCard label={t('settings.performance.inputs')} value={String(performance.compile.counts.inputs)} />
             </div>
 
             <div>
-              <div className={labelClass}>Stages</div>
+              <div className={labelClass}>{t('settings.performance.stages')}</div>
               <div className="mt-2 space-y-2">
                 {performance.compile.stages.map((stage) => (
                   <StageRow

@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
+import { useI18n } from '../../i18n'
 import { DEFAULT_STRATEGY_PROPERTIES, useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import { NumericInput, SettingsCheckbox } from './SettingsControls'
 import Select from '../ui/Select'
 
 export default function PropertiesTab() {
+  const { t } = useI18n()
   const { strategyProperties, setStrategyProperty, autoRecalculateInputs } = useAppStore(
     (state) => ({
       strategyProperties: state.strategyProperties,
@@ -51,7 +53,7 @@ export default function PropertiesTab() {
     <div className="text-[hsl(var(--foreground))]">
       {/* Main properties */}
       <div className="px-4 pt-4 pb-2 space-y-1">
-        <Row label="Initial capital">
+        <Row label={t('settings.properties.initialCapital')}>
           <NumericInput
             value={props.initialCapital}
             onChange={(value) => updateProperty('initialCapital', Math.trunc(value))}
@@ -61,13 +63,13 @@ export default function PropertiesTab() {
           />
         </Row>
 
-        <Row label="Base currency">
+        <Row label={t('settings.properties.baseCurrency')}>
           <Select
             value={props.baseCurrency}
             onChange={(e) => updateProperty('baseCurrency', e.target.value)}
             className="h-8 w-[90px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
           >
-            <option value="Default">Default</option>
+            <option value="Default">{t('settings.common.default')}</option>
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
             <option value="GBP">GBP</option>
@@ -75,7 +77,7 @@ export default function PropertiesTab() {
           </Select>
         </Row>
 
-        <Row label="Default order size">
+        <Row label={t('settings.properties.defaultOrderSize')}>
           <NumericInput
             value={props.orderSize}
             onChange={(value) => updateProperty('orderSize', value)}
@@ -88,13 +90,13 @@ export default function PropertiesTab() {
             onChange={(e) => updateProperty('orderSizeType', e.target.value)}
             className="h-8 w-[100px] rounded-[6px] bg-[hsl(var(--accent))] px-2.5 py-0 text-[13px] shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)] focus-visible:ring-0"
           >
-            <option value="contracts">Quantity</option>
-            <option value="percent">% equity</option>
-            <option value="cash">Cash</option>
+            <option value="contracts">{t('settings.properties.quantity')}</option>
+            <option value="percent">{t('settings.properties.percentEquity')}</option>
+            <option value="cash">{t('settings.properties.cash')}</option>
           </Select>
         </Row>
 
-        <Row label="Pyramiding">
+        <Row label={t('settings.properties.pyramiding')}>
           <NumericInput
             value={props.pyramiding}
             min={0}
@@ -103,17 +105,17 @@ export default function PropertiesTab() {
             size="sm"
             className="w-[96px]"
           />
-          <span className={mutedTextClass}>orders</span>
+          <span className={mutedTextClass}>{t('settings.properties.orders')}</span>
         </Row>
       </div>
 
       {/* Cost Simulation */}
       <div className="border-t border-[hsl(var(--border))] mt-2">
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
-          Cost Simulation
+          {t('settings.properties.costSimulation')}
         </div>
         <div className="px-4 pb-2 space-y-1">
-          <Row label="Commission">
+          <Row label={t('settings.properties.commission')}>
             <NumericInput
               value={props.commission}
               step={0.01}
@@ -132,7 +134,7 @@ export default function PropertiesTab() {
             </Select>
           </Row>
 
-          <Row label="Verify price for limit orders">
+          <Row label={t('settings.properties.verifyPrice')}>
             <NumericInput
               value={props.verifyPriceTicks}
               min={0}
@@ -141,10 +143,10 @@ export default function PropertiesTab() {
               size="sm"
               className="w-[96px]"
             />
-            <span className={mutedTextClass}>ticks</span>
+            <span className={mutedTextClass}>{t('settings.properties.ticks')}</span>
           </Row>
 
-          <Row label="Slippage">
+          <Row label={t('settings.properties.slippage')}>
             <NumericInput
               value={props.slippage}
               min={0}
@@ -153,7 +155,7 @@ export default function PropertiesTab() {
               size="sm"
               className="w-[96px]"
             />
-            <span className={mutedTextClass}>ticks</span>
+            <span className={mutedTextClass}>{t('settings.properties.ticks')}</span>
           </Row>
         </div>
       </div>
@@ -161,10 +163,10 @@ export default function PropertiesTab() {
       {/* Margin */}
       <div className="border-t border-[hsl(var(--border))]">
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
-          Margin
+          {t('settings.properties.margin')}
         </div>
         <div className="px-4 pb-2 space-y-1">
-          <Row label="Margin for long positions">
+          <Row label={t('settings.properties.marginLong')}>
             <NumericInput
               value={props.marginLong}
               min={0}
@@ -176,7 +178,7 @@ export default function PropertiesTab() {
             <span className={mutedTextClass}>%</span>
           </Row>
 
-          <Row label="Margin for short positions">
+          <Row label={t('settings.properties.marginShort')}>
             <NumericInput
               value={props.marginShort}
               min={0}
@@ -193,7 +195,7 @@ export default function PropertiesTab() {
       {/* Recalculate */}
       <div className="border-t border-[hsl(var(--border))]">
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
-          Recalculate
+          {t('settings.properties.recalculate')}
         </div>
         <div className="grid grid-cols-2 gap-2.5 px-4 pb-3" data-testid="properties-recalculate-grid">
           <SettingsCheckbox
@@ -202,7 +204,7 @@ export default function PropertiesTab() {
             layout="card"
             labelClassName={labelClass}
           >
-            After order is filled
+            {t('settings.properties.afterOrderFilled')}
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -211,7 +213,7 @@ export default function PropertiesTab() {
             layout="card"
             labelClassName={labelClass}
           >
-            On every tick
+            {t('settings.properties.onEveryTick')}
           </SettingsCheckbox>
         </div>
       </div>
@@ -219,7 +221,7 @@ export default function PropertiesTab() {
       {/* Fill Orders */}
       <div className="border-t border-[hsl(var(--border))]">
         <div className="px-4 py-2 text-[11px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
-          Fill Orders
+          {t('settings.properties.fillOrders')}
         </div>
         <div className="grid grid-cols-2 gap-2.5 px-4 pb-3" data-testid="properties-fill-orders-grid">
           <SettingsCheckbox
@@ -228,7 +230,7 @@ export default function PropertiesTab() {
             layout="card"
             labelClassName={labelClass}
           >
-            Using bar magnifier
+            {t('settings.properties.usingBarMagnifier')}
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -237,7 +239,7 @@ export default function PropertiesTab() {
             layout="card"
             labelClassName={labelClass}
           >
-            On bar close
+            {t('settings.properties.onBarClose')}
           </SettingsCheckbox>
 
           <SettingsCheckbox
@@ -246,7 +248,7 @@ export default function PropertiesTab() {
             layout="card"
             labelClassName={labelClass}
           >
-            Using standard OHLC
+            {t('settings.properties.usingStandardOhlc')}
           </SettingsCheckbox>
         </div>
       </div>

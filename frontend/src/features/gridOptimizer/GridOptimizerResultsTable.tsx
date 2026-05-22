@@ -1,4 +1,5 @@
 import type { GridResult } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import {
   type OptimizerParamColumn,
   type OptimizerResultsSortKey,
@@ -39,6 +40,7 @@ export default function GridOptimizerResultsTable({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsTableProps) {
+  const { t } = useI18n()
   return (
     <div className="flex-1 min-h-0 overflow-auto p-3">
       <div className="min-w-max space-y-3">
@@ -61,14 +63,16 @@ export default function GridOptimizerResultsTable({
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-foreground">{symbolGroup.symbol}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      {formatOptimizerResultCount(symbolGroup.rows.length)} results across{' '}
-                      {formatOptimizerResultCount(symbolGroup.timeframes.length)} timeframes
+                      {t('scan.results.symbolSummary', {
+                        results: formatOptimizerResultCount(symbolGroup.rows.length),
+                        timeframes: formatOptimizerResultCount(symbolGroup.timeframes.length),
+                      })}
                     </div>
                   </div>
                 </div>
                 <div className="grid shrink-0 grid-cols-3 gap-5">
                   <GridOptimizerResultsSummaryMetric
-                    label="Best Return"
+                    label={t('scan.results.metric.bestReturn')}
                     value={`${symbolGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}
                     valueClassName={
                       symbolGroup.bestResult && symbolGroup.bestResult.total_return_pct >= 0
@@ -77,11 +81,11 @@ export default function GridOptimizerResultsTable({
                     }
                   />
                   <GridOptimizerResultsSummaryMetric
-                    label="Best Sharpe"
+                    label={t('scan.results.metric.bestSharpe')}
                     value={symbolGroup.bestResult ? symbolGroup.bestResult.sharpe_ratio.toFixed(2) : '--'}
                   />
                   <GridOptimizerResultsSummaryMetric
-                    label="Best Win %"
+                    label={t('scan.results.metric.bestWin')}
                     value={symbolGroup.bestResult ? formatOptimizerWinRate(symbolGroup.bestResult.win_rate) : '--'}
                   />
                 </div>
@@ -110,13 +114,15 @@ export default function GridOptimizerResultsTable({
                                 {timeframeGroup.timeframe}
                               </div>
                               <div className="mt-1 text-xs text-muted-foreground">
-                                {formatOptimizerResultCount(timeframeGroup.rows.length)} scanned configs
+                                {t('scan.results.scannedConfigs', {
+                                  count: formatOptimizerResultCount(timeframeGroup.rows.length),
+                                })}
                               </div>
                             </div>
                           </div>
                           <div className="grid shrink-0 grid-cols-3 gap-5">
                             <GridOptimizerResultsSummaryMetric
-                              label="Best Return"
+                              label={t('scan.results.metric.bestReturn')}
                               value={`${timeframeGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}
                               valueClassName={
                                 timeframeGroup.bestResult && timeframeGroup.bestResult.total_return_pct >= 0
@@ -125,7 +131,7 @@ export default function GridOptimizerResultsTable({
                               }
                             />
                             <GridOptimizerResultsSummaryMetric
-                              label="Drawdown"
+                              label={t('scan.results.metric.drawdown')}
                               value={
                                 timeframeGroup.bestResult
                                   ? `${timeframeGroup.bestResult.max_drawdown_pct.toFixed(2)}%`
@@ -134,7 +140,7 @@ export default function GridOptimizerResultsTable({
                               valueClassName="text-[hsl(var(--tv-red))]"
                             />
                             <GridOptimizerResultsSummaryMetric
-                              label="Profit Factor"
+                              label={t('scan.results.metric.profitFactor')}
                               value={
                                 timeframeGroup.bestResult
                                   ? (timeframeGroup.bestResult.profit_factor ?? 0).toFixed(2)

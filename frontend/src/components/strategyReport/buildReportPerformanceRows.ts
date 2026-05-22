@@ -6,15 +6,16 @@ import {
   integerCell,
   percentCell,
   ratioCell,
+  type ReportTranslate,
   type ReportRow,
 } from './reportShared'
 
-export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
+export function buildPerformanceRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   const basePercent = report.baseCapital > 0 ? (report.summary.openPnl / report.baseCapital) * 100 : null
 
   return [
     {
-      label: 'Initial capital',
+      label: t('report.metric.initialCapital'),
       cells: {
         all: currencyCell(report.baseCapital, report.currency),
         long: emptyCell(),
@@ -22,7 +23,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Open P&L',
+      label: t('report.metric.openPnl'),
       cells: {
         all: currencyCell(report.summary.openPnl, report.currency, { percent: basePercent }),
         long: currencyCell(report.summary.openLongPnl, report.currency),
@@ -30,7 +31,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Net P&L',
+      label: t('report.metric.netPnl'),
       cells: {
         all: currencyCell(report.summary.netProfit, report.currency, {
           percent: report.summary.netProfitPercent,
@@ -46,7 +47,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Gross profit',
+      label: t('report.metric.grossProfit'),
       cells: {
         all: currencyCell(report.summary.grossProfit, report.currency, {
           percent: report.baseCapital > 0 ? (report.summary.grossProfit / report.baseCapital) * 100 : null,
@@ -62,7 +63,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Gross loss',
+      label: t('report.metric.grossLoss'),
       cells: {
         all: currencyCell(-report.summary.grossLossAbs, report.currency, {
           percent: report.baseCapital > 0 ? -(report.summary.grossLossAbs / report.baseCapital) * 100 : null,
@@ -78,7 +79,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Profit factor',
+      label: t('report.metric.profitFactor'),
       cells: {
         all: ratioCell(report.summary.profitFactor),
         long: ratioCell(report.tradeBreakdown.long.profitFactor),
@@ -86,7 +87,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Commission paid',
+      label: t('report.metric.commissionPaid'),
       cells: {
         all: currencyCell(-report.summary.estimatedCommission, report.currency, {
           positiveIsGood: false,
@@ -96,7 +97,7 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Expected payoff',
+      label: t('report.metric.expectedPayoff'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.avgPnl, report.currency),
         long: currencyCell(report.tradeBreakdown.long.avgPnl, report.currency),
@@ -106,10 +107,10 @@ export function buildPerformanceRows(report: StrategyReportModel): ReportRow[] {
   ]
 }
 
-export function buildBenchmarkRows(report: StrategyReportModel): ReportRow[] {
+export function buildBenchmarkRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Buy & hold return',
+      label: t('report.metric.buyHoldReturn'),
       cells: {
         all: currencyCell(report.summary.buyHoldReturn, report.currency, {
           percent: report.summary.buyHoldPercent,
@@ -117,13 +118,13 @@ export function buildBenchmarkRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Buy & hold % gain',
+      label: t('report.metric.buyHoldGain'),
       cells: {
         all: percentCell(report.summary.buyHoldPercent),
       },
     },
     {
-      label: 'Strategy outperformance',
+      label: t('report.metric.strategyOutperformance'),
       cells: {
         all: currencyCell(report.summary.outperformance, report.currency),
       },
@@ -131,23 +132,23 @@ export function buildBenchmarkRows(report: StrategyReportModel): ReportRow[] {
   ]
 }
 
-export function buildRiskRows(report: StrategyReportModel): ReportRow[] {
+export function buildRiskRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Sharpe ratio',
+      label: t('report.metric.sharpeRatio'),
       cells: { all: ratioCell(report.riskAdjusted.sharpeRatio) },
     },
     {
-      label: 'Sortino ratio',
+      label: t('report.metric.sortinoRatio'),
       cells: { all: ratioCell(report.riskAdjusted.sortinoRatio) },
     },
   ]
 }
 
-export function buildCapitalUsageRows(report: StrategyReportModel): ReportRow[] {
+export function buildCapitalUsageRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Annualized return (CAGR)',
+      label: t('report.metric.annualizedReturn'),
       cells: {
         all: percentCell(report.capitalEfficiency.cagrPercent),
         long: percentCell(report.baseCapital > 0 ? (report.tradeBreakdown.long.netProfit / report.baseCapital) * 100 : null),
@@ -155,7 +156,7 @@ export function buildCapitalUsageRows(report: StrategyReportModel): ReportRow[] 
       },
     },
     {
-      label: 'Return on initial capital',
+      label: t('report.metric.returnOnInitialCapital'),
       cells: {
         all: percentCell(report.summary.netProfitPercent),
         long: percentCell(report.baseCapital > 0 ? (report.tradeBreakdown.long.netProfit / report.baseCapital) * 100 : null),
@@ -163,7 +164,7 @@ export function buildCapitalUsageRows(report: StrategyReportModel): ReportRow[] 
       },
     },
     {
-      label: 'Account size required',
+      label: t('report.metric.accountSizeRequired'),
       cells: {
         all: currencyCell(report.capitalEfficiency.accountSizeRequired, report.currency, {
           positiveIsGood: false,
@@ -171,13 +172,13 @@ export function buildCapitalUsageRows(report: StrategyReportModel): ReportRow[] 
       },
     },
     {
-      label: 'Return on account size required',
+      label: t('report.metric.returnOnAccountSize'),
       cells: {
         all: percentCell(report.capitalEfficiency.returnOnAccountSizePercent),
       },
     },
     {
-      label: 'Net profit as % of largest loss',
+      label: t('report.metric.netProfitVsLargestLoss'),
       cells: {
         all: percentCell(report.capitalEfficiency.netProfitVsLargestLossPercent),
       },
@@ -185,70 +186,70 @@ export function buildCapitalUsageRows(report: StrategyReportModel): ReportRow[] 
   ]
 }
 
-export function buildMarginRows(report: StrategyReportModel): ReportRow[] {
+export function buildMarginRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Avg margin used',
+      label: t('report.metric.avgMarginUsed'),
       cells: { all: currencyCell(report.capitalEfficiency.avgMarginUsed, report.currency) },
     },
     {
-      label: 'Max margin used',
+      label: t('report.metric.maxMarginUsed'),
       cells: { all: currencyCell(report.capitalEfficiency.maxMarginUsed, report.currency) },
     },
     {
-      label: 'Margin efficiency',
+      label: t('report.metric.marginEfficiency'),
       cells: { all: ratioCell(report.capitalEfficiency.marginEfficiency) },
     },
     {
-      label: 'Margin calls',
+      label: t('report.metric.marginCalls'),
       cells: { all: integerCell(report.capitalEfficiency.marginCalls) },
     },
   ]
 }
 
-export function buildRunupRows(report: StrategyReportModel): ReportRow[] {
+export function buildRunupRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Avg equity run-up duration (close-to-close)',
+      label: t('report.metric.avgRunupDuration'),
       cells: { all: durationCell(report.runUps.averageDurationMs) },
     },
     {
-      label: 'Avg equity run-up (close-to-close)',
+      label: t('report.metric.avgRunup'),
       cells: { all: currencyCell(report.runUps.averageValue, report.currency) },
     },
     {
-      label: 'Max equity run-up (close-to-close)',
+      label: t('report.metric.maxRunup'),
       cells: { all: currencyCell(report.runUps.maxValue, report.currency) },
     },
     {
-      label: 'Max equity run-up as % of initial capital',
+      label: t('report.metric.maxRunupPercent'),
       cells: { all: percentCell(report.runUps.maxPercent) },
     },
   ]
 }
 
-export function buildDrawdownRows(report: StrategyReportModel): ReportRow[] {
+export function buildDrawdownRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Avg equity drawdown duration (close-to-close)',
+      label: t('report.metric.avgDrawdownDuration'),
       cells: { all: durationCell(report.drawdowns.averageDurationMs) },
     },
     {
-      label: 'Avg equity drawdown (close-to-close)',
+      label: t('report.metric.avgDrawdown'),
       cells: {
         all: currencyCell(report.drawdowns.averageValue === null ? null : -report.drawdowns.averageValue, report.currency),
       },
     },
     {
-      label: 'Max equity drawdown (close-to-close)',
+      label: t('report.metric.maxDrawdown'),
       cells: { all: currencyCell(-report.drawdowns.maxValue, report.currency) },
     },
     {
-      label: 'Max equity drawdown as % of initial capital',
+      label: t('report.metric.maxDrawdownPercent'),
       cells: { all: percentCell(-report.drawdowns.maxPercent) },
     },
     {
-      label: 'Return of max equity drawdown',
+      label: t('report.metric.returnOfMaxDrawdown'),
       cells: { all: ratioCell(report.drawdowns.returnOfMaxDrawdown) },
     },
   ]

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
+import { useI18n } from '../../i18n'
 import {
   loadSymbols,
   loadTimeframes,
@@ -14,6 +15,7 @@ import InputControl from './InputControl'
 import { buildInputSections } from './inputsTabModel'
 
 export default function InputsTab() {
+  const { t } = useI18n()
   const {
     inputsSchema,
     inputValues,
@@ -100,7 +102,7 @@ export default function InputsTab() {
   if (visibleInputs.length === 0) {
     return (
       <div className="p-4 text-[hsl(var(--muted-foreground))] text-[13px]">
-        No inputs defined in this script.
+        {t('settings.inputs.noInputs')}
       </div>
     )
   }
@@ -116,7 +118,7 @@ export default function InputsTab() {
 
   const renderInputField = (input: InputSchema, inline = false) => {
     const helperText =
-      input.active === false ? 'Controlled by another setting.' : input.tooltip || null
+      input.active === false ? t('settings.inputs.controlledByAnother') : input.tooltip || null
 
     return (
       <div

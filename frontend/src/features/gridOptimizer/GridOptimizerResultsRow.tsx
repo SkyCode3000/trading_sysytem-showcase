@@ -1,4 +1,5 @@
 import type { GridResult } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import {
   formatOptimizerParamValue,
   type OptimizerParamColumn,
@@ -40,6 +41,7 @@ export default function GridOptimizerResultsRow({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerResultsRowProps) {
+  const { t } = useI18n()
   return (
     <tr
       key={`${activeRunId ?? 'static'}-${index}`}
@@ -75,11 +77,11 @@ export default function GridOptimizerResultsRow({
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <RowActionButton
-            label="Studio"
+            label={t('scan.results.action.studio')}
             onClick={() => onOpenResultInStudio?.(result)}
           />
           <RowActionButton
-            label="Bot"
+            label={t('scan.results.action.bot')}
             onClick={() => onCreateBotFromResult?.(result)}
           />
         </div>

@@ -1,4 +1,5 @@
 import type { InputSchema } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import {
   colorValueToHex,
   getInputSelectOptions,
@@ -36,6 +37,7 @@ function BooleanInputControl({
   disabled: boolean
   onChange: (inputId: string, value: unknown) => void
 }) {
+  const { t } = useI18n()
   const isTrue = formatBooleanInputValue(value)
   const isFalse = !isTrue
   const toggleButtonBase =
@@ -51,9 +53,9 @@ function BooleanInputControl({
             ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
             : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
         }`}
-        title={`Set ${input.title || input.id} to true`}
+        title={t('settings.inputs.setBooleanTrue', { name: input.title || input.id })}
       >
-        True
+        {t('settings.inputs.true')}
       </button>
       <button
         type="button"
@@ -63,9 +65,9 @@ function BooleanInputControl({
             ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
             : 'border-[hsl(var(--border))] bg-[hsl(var(--accent))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--surface-soft))]'
         }`}
-        title={`Set ${input.title || input.id} to false`}
+        title={t('settings.inputs.setBooleanFalse', { name: input.title || input.id })}
       >
-        False
+        {t('settings.inputs.false')}
       </button>
     </div>
   )

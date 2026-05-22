@@ -3,7 +3,7 @@ import { useResponsiveSvgWidth } from './chartSvg'
 import {
   buildOverviewChartModel,
 } from './overviewChartModel'
-import { formatSignedPercent } from './reportShared'
+import { formatSignedPercent, type ReportTranslate } from './reportShared'
 
 export {
   BenchmarkingCard,
@@ -18,12 +18,14 @@ export function OverviewChart({
   buyHoldPercent,
   drawdownPercent,
   pnlDeltaPercent,
+  t,
 }: {
   times: number[]
   equityPercent: number[]
   buyHoldPercent: number[]
   drawdownPercent: number[]
   pnlDeltaPercent: number[]
+  t: ReportTranslate
 }) {
   const clipPathId = useId()
   const chartId = useId().replace(/:/g, '')
@@ -152,7 +154,7 @@ export function OverviewChart({
         <line x1={width - 1} x2={width - 1} y1={top} y2={top + innerHeight} stroke="hsl(var(--border) / 0.42)" />
         <line x1={left} x2={width - right} y1={zeroY} y2={zeroY} stroke="hsl(var(--foreground) / 0.24)" strokeDasharray="5 5" />
         <text x={left + 4} y={top + 14} fill="hsl(var(--muted-foreground))" fontSize="10" fontWeight="600">
-          Performance, %
+          {t('report.chart.performancePercent')}
         </text>
 
         <g clipPath={`url(#${clipPathId})`}>
@@ -209,7 +211,7 @@ export function OverviewChart({
         <line x1={left} x2={width - right} y1={pnlBaselineY} y2={pnlBaselineY} stroke="hsl(var(--foreground) / 0.14)" strokeDasharray="4 4" />
         <rect x={left + 5} y={riskTop + 4} width={68} height={16} rx={5} fill="hsl(var(--background) / 0.58)" stroke="hsl(var(--border) / 0.3)" />
         <text x={left + 11} y={riskTop + 16} fill="hsl(var(--muted-foreground) / 0.86)" fontSize="9" fontWeight="600">
-          Risk overlay
+          {t('report.chart.riskOverlay')}
         </text>
         {alignedDrawdown.length > 0 ? (
           <text
@@ -249,19 +251,19 @@ export function OverviewChart({
 
         {!hasMainSeries ? (
           <text x={left + innerWidth / 2} y={top + innerHeight / 2} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize="13">
-            No performance series available
+            {t('report.chart.noPerformanceSeries')}
           </text>
         ) : null}
 
         <g transform={`translate(${left}, ${height - 20})`}>
           {typeof lastEquity === 'number' ? (
-            <LegendItem color="hsl(var(--tv-green))" label="Equity" value={formatSignedPercent(lastEquity, 2)} x={0} />
+            <LegendItem color="hsl(var(--tv-green))" label={t('report.chart.equity')} value={formatSignedPercent(lastEquity, 2)} x={0} />
           ) : null}
           {typeof lastBuyHold === 'number' ? (
-            <LegendItem color="hsl(var(--tv-amber))" label="Buy & hold" value={formatSignedPercent(lastBuyHold, 2)} x={150} dashed />
+            <LegendItem color="hsl(var(--tv-amber))" label={t('report.chart.buyHold')} value={formatSignedPercent(lastBuyHold, 2)} x={150} dashed />
           ) : null}
           {showRiskStrip && typeof lastDrawdown === 'number' ? (
-            <LegendItem color="hsl(var(--tv-red))" label="Drawdown" value={formatSignedPercent(lastDrawdown, 2)} x={334} />
+            <LegendItem color="hsl(var(--tv-red))" label={t('report.chart.drawdown')} value={formatSignedPercent(lastDrawdown, 2)} x={334} />
           ) : null}
         </g>
       </svg>

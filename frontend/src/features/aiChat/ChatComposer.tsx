@@ -1,6 +1,7 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { Activity, ScanSearch, Send, Square } from 'lucide-react'
 import Textarea from '../../components/ui/Textarea'
+import { useI18n } from '../../i18n'
 
 interface ChatComposerProps {
   input: string
@@ -31,6 +32,8 @@ export function ChatComposer({
   onStop,
   onSend,
 }: ChatComposerProps) {
+  const { t } = useI18n()
+
   return (
     <div className="flex-shrink-0 border-t border-border/40 p-3">
       <div className="mb-2 flex items-center justify-end gap-2">
@@ -38,7 +41,11 @@ export function ChatComposer({
           <button
             type="button"
             onClick={onRunStrategyXRay}
-            title={strategyXRayActive ? 'Hide Strategy X-Ray layer' : 'Show Strategy X-Ray layer'}
+            title={
+              strategyXRayActive
+                ? t('studio.xray.hideTitle')
+                : t('studio.xray.showTitle')
+            }
             className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
               strategyXRayActive
                 ? 'border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.11)] text-[hsl(var(--tv-amber))]'
@@ -51,7 +58,11 @@ export function ChatComposer({
           <button
             type="button"
             onClick={onToggleDemoCockpit}
-            title={demoCockpitEnabled ? 'Hide AI Demo Cockpit' : 'Show AI Demo Cockpit'}
+            title={
+              demoCockpitEnabled
+                ? t('aiChat.demoCockpit.hideTitle')
+                : t('aiChat.demoCockpit.showTitle')
+            }
             className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
               demoCockpitEnabled
                 ? 'border-primary/30 bg-primary/10 text-primary'
@@ -69,7 +80,11 @@ export function ChatComposer({
           value={input}
           onChange={(event) => onInputChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={hasToken ? 'Ask anything... (Enter to send, Shift+Enter for newline)' : 'Configure API key first'}
+          placeholder={
+            hasToken
+              ? t('aiChat.placeholder.ready')
+              : t('aiChat.placeholder.configureKey')
+          }
           disabled={!hasToken || loading}
           rows={1}
           className="min-h-[38px] flex-1 resize-none border-border/70 bg-[hsl(var(--surface-soft)/0.5)] disabled:opacity-50"

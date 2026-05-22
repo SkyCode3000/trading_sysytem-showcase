@@ -12,6 +12,7 @@ import {
   buildReportRunStatusText,
   type ReportRunState,
 } from './reportPanelState'
+import type { ReportTranslate } from './reportShared'
 
 interface UseStrategyReportBacktestParams {
   backtestEngine: 'cpu' | 'gpu' | 'auto'
@@ -27,6 +28,7 @@ interface UseStrategyReportBacktestParams {
   setRangeKey: (rangeKey: ReportRangeKey) => void
   strategyProperties: StrategyProperties | null
   symbol: string
+  t: ReportTranslate
   timeframe: string
 }
 
@@ -50,6 +52,7 @@ export const useStrategyReportBacktest = ({
   setRangeKey,
   strategyProperties,
   symbol,
+  t,
   timeframe,
 }: UseStrategyReportBacktestParams) => {
   const [reportRunState, setReportRunState] =
@@ -113,7 +116,7 @@ export const useStrategyReportBacktest = ({
         setReportRunState((prev) => ({
           ...prev,
           status: 'error',
-          error: 'Selected range has no bars to backtest.',
+          error: t('report.error.emptyRange'),
           label: null,
           startedAt: null,
         }))
@@ -126,7 +129,7 @@ export const useStrategyReportBacktest = ({
         setReportRunState((prev) => ({
           ...prev,
           status: 'error',
-          error: 'Selected range has no bars to backtest.',
+          error: t('report.error.emptyRange'),
           label: previewRange.label,
           startedAt: null,
         }))
@@ -172,7 +175,7 @@ export const useStrategyReportBacktest = ({
         setReportRunState((prev) => ({
           ...prev,
           status: 'error',
-          error: error instanceof Error ? error.message : 'Report recalculation failed.',
+          error: error instanceof Error ? error.message : t('report.error.recalculationFailed'),
           startedAt: null,
         }))
       } finally {
@@ -194,13 +197,14 @@ export const useStrategyReportBacktest = ({
       setRangeKey,
       strategyProperties,
       symbol,
+      t,
       timeframe,
     ]
   )
 
   const reportRunStatusText = useMemo(
-    () => buildReportRunStatusText(reportRunState, now),
-    [now, reportRunState]
+    () => buildReportRunStatusText(reportRunState, now, t),
+    [now, reportRunState, t]
   )
 
   return {

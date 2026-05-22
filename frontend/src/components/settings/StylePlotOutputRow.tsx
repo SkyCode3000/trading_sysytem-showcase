@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
 import type { PlotDef } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import type { PlotStyle } from '../../store/appStore'
 import { lineStyleFromPlotStyle, seriesTypeFromPlotType } from '../chartCanvas/plotSeries'
 import { SettingsCheckbox } from './SettingsControls'
@@ -38,6 +39,7 @@ export default function StylePlotOutputRow({
   seriesPopoverRef,
   setPlotStyle,
 }: StylePlotOutputRowProps) {
+  const { t } = useI18n()
   const baseColor = resolvePlotColor(plot.color)
   const baseStyle: PlotStyle = {
     visible: true,
@@ -92,7 +94,7 @@ export default function StylePlotOutputRow({
               ? 'border-[hsl(var(--primary))]'
               : 'border-[hsl(var(--border))]'
           }`}
-          aria-label="Series type"
+          aria-label={t('settings.style.seriesType')}
         >
           <SeriesIcon type={seriesType} />
         </button>

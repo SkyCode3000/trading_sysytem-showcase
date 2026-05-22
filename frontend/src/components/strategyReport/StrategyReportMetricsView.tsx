@@ -10,6 +10,7 @@ import {
   metricTone,
   toneClassName,
   type ReportRow,
+  type ReportTranslate,
 } from './reportShared'
 import {
   BenchmarkingCard,
@@ -31,6 +32,7 @@ type StrategyReportMetricsViewProps = {
   riskRows: ReportRow[]
   runupRows: ReportRow[]
   summaryCards: StrategyReportSummaryCard[]
+  t: ReportTranslate
   tradeDetailRows: ReportRow[]
 }
 
@@ -52,6 +54,7 @@ export default function StrategyReportMetricsView({
   riskRows,
   runupRows,
   summaryCards,
+  t,
   tradeDetailRows,
 }: StrategyReportMetricsViewProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -94,6 +97,7 @@ export default function StrategyReportMetricsView({
 
           <div className="rounded-xl border border-border/65 bg-[hsl(var(--surface-soft)/0.10)] p-0.5 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.035)]">
             <OverviewChart
+              t={t}
               times={report.chart.times}
               equityPercent={report.chart.equityPercent}
               buyHoldPercent={report.chart.buyHoldPercent}
@@ -107,39 +111,41 @@ export default function StrategyReportMetricsView({
       {metricsTab === 'performance' ? (
         <div className="space-y-3">
           <div className="grid gap-3 xl:grid-cols-2">
-            <PanelCard title="Profit structure">
+            <PanelCard title={t('report.card.profitStructure')}>
               <ProfitStructureChart
                 items={[
-                  { label: 'Total profit', value: report.summary.grossProfit, tone: 'profit' },
-                  { label: 'Total loss', value: -report.summary.grossLossAbs, tone: 'loss' },
-                  { label: 'Open P&L', value: report.summary.openPnl, tone: metricTone(report.summary.openPnl) },
-                  { label: 'Commission', value: -report.summary.estimatedCommission, tone: 'loss' },
-                  { label: 'Total P&L', value: report.summary.netProfit, tone: metricTone(report.summary.netProfit) },
+                  { label: t('report.metric.totalProfit'), value: report.summary.grossProfit, tone: 'profit' },
+                  { label: t('report.metric.totalLoss'), value: -report.summary.grossLossAbs, tone: 'loss' },
+                  { label: t('report.metric.openPnl'), value: report.summary.openPnl, tone: metricTone(report.summary.openPnl) },
+                  { label: t('report.metric.commission'), value: -report.summary.estimatedCommission, tone: 'loss' },
+                  { label: t('report.metric.totalPnl'), value: report.summary.netProfit, tone: metricTone(report.summary.netProfit) },
                 ]}
               />
             </PanelCard>
-            <PanelCard title="Benchmarking">
-              <BenchmarkingCard benchmark={report.benchmark} />
+            <PanelCard title={t('report.card.benchmarking')}>
+              <BenchmarkingCard benchmark={report.benchmark} t={t} />
             </PanelCard>
           </div>
-          <SectionTable title="Returns" columns={['all', 'long', 'short']} rows={performanceRows} />
-          <SectionTable title="Benchmark comparison" columns={['all']} rows={benchmarkRows} />
-          <SectionTable title="Risk-adjusted performance" columns={['all']} rows={riskRows} />
+          <SectionTable title={t('report.table.returns')} columns={['all', 'long', 'short']} rows={performanceRows} t={t} />
+          <SectionTable title={t('report.table.benchmarkComparison')} columns={['all']} rows={benchmarkRows} t={t} />
+          <SectionTable title={t('report.table.riskAdjusted')} columns={['all']} rows={riskRows} t={t} />
         </div>
       ) : null}
 
       {metricsTab === 'tradesAnalysis' ? (
         <div className="space-y-3">
           <div className="grid gap-3 xl:grid-cols-2">
-            <PanelCard title="P&L distribution">
+            <PanelCard title={t('report.card.pnlDistribution')}>
               <DistributionChart
+                t={t}
                 buckets={report.tradeDistribution.buckets}
                 averageLossPercent={report.tradeDistribution.averageLossPercent}
                 averageProfitPercent={report.tradeDistribution.averageProfitPercent}
               />
             </PanelCard>
-            <PanelCard title="Win/loss ratio">
+            <PanelCard title={t('report.card.winLossRatio')}>
               <WinLossDonut
+                t={t}
                 wins={report.tradeDistribution.winCount}
                 losses={report.tradeDistribution.lossCount}
                 breakeven={report.tradeDistribution.breakevenCount}
@@ -147,21 +153,21 @@ export default function StrategyReportMetricsView({
               />
             </PanelCard>
           </div>
-          <SectionTable title="Details" columns={['all', 'long', 'short']} rows={tradeDetailRows} />
+          <SectionTable title={t('report.table.details')} columns={['all', 'long', 'short']} rows={tradeDetailRows} t={t} />
         </div>
       ) : null}
 
       {metricsTab === 'capital' ? (
         <div className="space-y-3">
-          <SectionTable title="Capital usage" columns={['all', 'long', 'short']} rows={capitalUsageRows} />
-          <SectionTable title="Margin usage" columns={['all']} rows={marginRows} />
+          <SectionTable title={t('report.table.capitalUsage')} columns={['all', 'long', 'short']} rows={capitalUsageRows} t={t} />
+          <SectionTable title={t('report.table.marginUsage')} columns={['all']} rows={marginRows} t={t} />
         </div>
       ) : null}
 
       {metricsTab === 'runups' ? (
         <div className="space-y-3">
-          <SectionTable title="Run-ups" columns={['all']} rows={runupRows} />
-          <SectionTable title="Drawdowns" columns={['all']} rows={drawdownRows} />
+          <SectionTable title={t('report.table.runups')} columns={['all']} rows={runupRows} t={t} />
+          <SectionTable title={t('report.table.drawdowns')} columns={['all']} rows={drawdownRows} t={t} />
         </div>
       ) : null}
     </div>

@@ -1,4 +1,5 @@
 import { EyeOff } from 'lucide-react'
+import { useI18n } from '../i18n'
 import type { StrategyXRaySnapshot } from '../lib/strategyXRay'
 
 type StrategyXRayChartOverlayProps = {
@@ -14,6 +15,8 @@ export function StrategyXRayChartOverlay({
   timeframe,
   onClose,
 }: StrategyXRayChartOverlayProps) {
+  const { t } = useI18n()
+
   if (!snapshot) return null
   if (snapshot.symbol !== symbol || snapshot.timeframe !== timeframe) return null
 
@@ -25,17 +28,17 @@ export function StrategyXRayChartOverlay({
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
         </span>
         <div className="min-w-0">
-          <div className="text-[11px] font-semibold text-foreground">AI overlay active</div>
-          <div className="text-[10px] text-muted-foreground">Strategy X-Ray layer</div>
+          <div className="text-[11px] font-semibold text-foreground">{t('studio.xray.active')}</div>
+          <div className="text-[10px] text-muted-foreground">{t('studio.xray.layer')}</div>
         </div>
         <button
           type="button"
           onClick={onClose}
           className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-xl border border-border/55 bg-[hsl(var(--surface-soft)/0.28)] px-2 text-[10px] font-medium text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
-          aria-label="Hide AI overlay layer"
+          aria-label={t('studio.xray.hideAria')}
         >
           <EyeOff size={12} />
-          <span>Hide layer</span>
+          <span>{t('studio.xray.hide')}</span>
         </button>
       </div>
     </div>

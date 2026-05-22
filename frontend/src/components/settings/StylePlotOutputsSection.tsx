@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PlotDef } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import type { PlotStyle } from '../../store/appStore'
 import StylePlotOutputRow from './StylePlotOutputRow'
 
@@ -14,6 +15,7 @@ export default function StylePlotOutputsSection({
   plotStyles,
   setPlotStyle,
 }: StylePlotOutputsSectionProps) {
+  const { t } = useI18n()
   const [activeColorId, setActiveColorId] = useState<string | null>(null)
   const [activeSeriesId, setActiveSeriesId] = useState<string | null>(null)
   const colorPopoverRef = useRef<HTMLDivElement | null>(null)
@@ -46,7 +48,7 @@ export default function StylePlotOutputsSection({
   if (plots.length === 0) {
     return (
       <div className="px-4 py-3 text-[13px] text-[hsl(var(--muted-foreground))]">
-        No plot outputs in this script.
+        {t('settings.style.noPlotOutputs')}
       </div>
     )
   }

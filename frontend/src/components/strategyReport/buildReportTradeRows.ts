@@ -4,13 +4,14 @@ import {
   integerCell,
   percentCell,
   ratioCell,
+  type ReportTranslate,
   type ReportRow,
 } from './reportShared'
 
-export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
+export function buildTradeDetailRows(report: StrategyReportModel, t: ReportTranslate): ReportRow[] {
   return [
     {
-      label: 'Total trades',
+      label: t('report.metric.totalTrades'),
       cells: {
         all: integerCell(report.tradeBreakdown.all.totalTrades),
         long: integerCell(report.tradeBreakdown.long.totalTrades),
@@ -18,7 +19,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Total open trades',
+      label: t('report.metric.totalOpenTrades'),
       cells: {
         all: integerCell(report.summary.openTradesCount),
         long: integerCell(report.summary.openLongTradesCount),
@@ -26,7 +27,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Winning trades',
+      label: t('report.metric.winningTrades'),
       cells: {
         all: integerCell(report.tradeBreakdown.all.winningTrades),
         long: integerCell(report.tradeBreakdown.long.winningTrades),
@@ -34,7 +35,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Losing trades',
+      label: t('report.metric.losingTrades'),
       cells: {
         all: integerCell(report.tradeBreakdown.all.losingTrades),
         long: integerCell(report.tradeBreakdown.long.losingTrades),
@@ -42,7 +43,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Percent profitable',
+      label: t('report.metric.percentProfitable'),
       cells: {
         all: percentCell(report.tradeBreakdown.all.winRate),
         long: percentCell(report.tradeBreakdown.long.winRate),
@@ -50,7 +51,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg P&L',
+      label: t('report.metric.avgPnl'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.avgPnl, report.currency),
         long: currencyCell(report.tradeBreakdown.long.avgPnl, report.currency),
@@ -58,7 +59,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg winning trade',
+      label: t('report.metric.avgWinningTrade'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.avgWinningTrade, report.currency),
         long: currencyCell(report.tradeBreakdown.long.avgWinningTrade, report.currency),
@@ -66,7 +67,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg losing trade',
+      label: t('report.metric.avgLosingTrade'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.avgLosingTrade === null ? null : -report.tradeBreakdown.all.avgLosingTrade, report.currency),
         long: currencyCell(report.tradeBreakdown.long.avgLosingTrade === null ? null : -report.tradeBreakdown.long.avgLosingTrade, report.currency),
@@ -74,7 +75,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Ratio avg win / avg loss',
+      label: t('report.metric.avgWinLossRatio'),
       cells: {
         all: ratioCell(report.tradeBreakdown.all.avgWinLossRatio),
         long: ratioCell(report.tradeBreakdown.long.avgWinLossRatio),
@@ -82,7 +83,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest winning trade',
+      label: t('report.metric.largestWinningTrade'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.largestWinningTrade, report.currency),
         long: currencyCell(report.tradeBreakdown.long.largestWinningTrade, report.currency),
@@ -90,7 +91,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest winning trade percent',
+      label: t('report.metric.largestWinningTradePercent'),
       cells: {
         all: percentCell(report.tradeBreakdown.all.largestWinningTradePercent),
         long: percentCell(report.tradeBreakdown.long.largestWinningTradePercent),
@@ -98,7 +99,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest winner as % of gross profit',
+      label: t('report.metric.largestWinnerShare'),
       cells: {
         all: percentCell(report.tradeBreakdown.all.largestWinnerShareOfGrossProfit),
         long: percentCell(report.tradeBreakdown.long.largestWinnerShareOfGrossProfit),
@@ -106,7 +107,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest losing trade',
+      label: t('report.metric.largestLosingTrade'),
       cells: {
         all: currencyCell(report.tradeBreakdown.all.largestLosingTrade === null ? null : -report.tradeBreakdown.all.largestLosingTrade, report.currency),
         long: currencyCell(report.tradeBreakdown.long.largestLosingTrade === null ? null : -report.tradeBreakdown.long.largestLosingTrade, report.currency),
@@ -114,7 +115,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest losing trade percent',
+      label: t('report.metric.largestLosingTradePercent'),
       cells: {
         all: percentCell(report.tradeBreakdown.all.largestLosingTradePercent === null ? null : -report.tradeBreakdown.all.largestLosingTradePercent),
         long: percentCell(report.tradeBreakdown.long.largestLosingTradePercent === null ? null : -report.tradeBreakdown.long.largestLosingTradePercent),
@@ -122,7 +123,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Largest loser as % of gross loss',
+      label: t('report.metric.largestLoserShare'),
       cells: {
         all: percentCell(report.tradeBreakdown.all.largestLoserShareOfGrossLoss),
         long: percentCell(report.tradeBreakdown.long.largestLoserShareOfGrossLoss),
@@ -130,7 +131,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg # bars in trades',
+      label: t('report.metric.avgBarsInTrades'),
       cells: {
         all: ratioCell(report.tradeBreakdown.all.avgBarsInTrades, 0),
         long: ratioCell(report.tradeBreakdown.long.avgBarsInTrades, 0),
@@ -138,7 +139,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg # bars in winning trades',
+      label: t('report.metric.avgBarsInWinningTrades'),
       cells: {
         all: ratioCell(report.tradeBreakdown.all.avgBarsInWinningTrades, 0),
         long: ratioCell(report.tradeBreakdown.long.avgBarsInWinningTrades, 0),
@@ -146,7 +147,7 @@ export function buildTradeDetailRows(report: StrategyReportModel): ReportRow[] {
       },
     },
     {
-      label: 'Avg # bars in losing trades',
+      label: t('report.metric.avgBarsInLosingTrades'),
       cells: {
         all: ratioCell(report.tradeBreakdown.all.avgBarsInLosingTrades, 0),
         long: ratioCell(report.tradeBreakdown.long.avgBarsInLosingTrades, 0),

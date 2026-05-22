@@ -3,13 +3,13 @@ import { AlertTriangle, Crosshair, ExternalLink, Layers3, ShieldCheck, Sparkles 
 import type { GridResult } from '../../lib/api'
 import Button from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
+import { useI18n, type TranslationKey } from '../../i18n'
 import GridOptimizerRobustnessSurface from './GridOptimizerRobustnessSurface'
 import {
   buildRobustnessCellKey,
   buildRobustnessMapModel,
   buildRobustnessParamOptions,
   formatRobustnessMetricValue,
-  getRobustnessMetricLabel,
   type RobustnessMapCell,
   type RobustnessMetricId,
 } from './gridOptimizerRobustnessMapModel'
@@ -27,8 +27,17 @@ interface GridOptimizerRobustnessMapProps {
 
 const METRICS: RobustnessMetricId[] = ['stability', 'return', 'profit_factor', 'drawdown', 'trades']
 type RobustnessVisualMode = 'heatmap' | 'surface'
+type GridOptimizerTranslate = ReturnType<typeof useI18n>['t']
 
 const formatCompactPercent = (value: number) => `${value.toFixed(1)}%`
+
+const ROBUSTNESS_METRIC_LABEL_KEYS: Record<RobustnessMetricId, TranslationKey> = {
+  stability: 'scan.robustness.metric.stability',
+  return: 'scan.robustness.metric.return',
+  profit_factor: 'scan.robustness.metric.profitFactor',
+  drawdown: 'scan.robustness.metric.drawdown',
+  trades: 'scan.robustness.metric.trades',
+}
 
 const getCellTone = (score: number) => {
   if (score >= 72) return 'good'
@@ -100,6 +109,19 @@ function ResultActionButton({
   )
 }
 
+const buildRobustnessInsight = (
+  t: GridOptimizerTranslate,
+  overfitRisk: boolean,
+  stableCell: RobustnessMapCell | null,
+  bestCell: RobustnessMapCell | null,
+) => {
+  if (overfitRisk) return t('scan.robustness.insight.spike')
+  if (stableCell && bestCell && stableCell.key === bestCell.key) {
+    return t('scan.robustness.insight.bestStable')
+  }
+  return t('scan.robustness.insight.useStable')
+}
+
 function ParameterSummary({
   cell,
   paramColumns,
@@ -132,6 +154,7 @@ export default function GridOptimizerRobustnessMap({
   onOpenResultInStudio,
   onCreateBotFromResult,
 }: GridOptimizerRobustnessMapProps) {
+  const { t } = useI18n()
   const paramOptions = useMemo(() => buildRobustnessParamOptions(results, paramColumns), [paramColumns, results])
   const [metric, setMetric] = useState<RobustnessMetricId>('stability')
   const [visualMode, setVisualMode] = useState<RobustnessVisualMode>('heatmap')
@@ -171,10 +194,10 @@ export default function GridOptimizerRobustnessMap({
       <div className="mx-3 mb-3 rounded-[18px] border border-border/65 bg-[hsl(var(--surface-soft)/0.1)] px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Layers3 size={15} className="text-primary" />
-          Robustness Map
+          {t('scan.robustness.title')}
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
-          Need at least two scanned parameters with varied values to build a useful stability map.
+          {t('scan.robustness.needTwoParams')}
         </div>
       </div>
     )
@@ -195,9 +218,9 @@ export default function GridOptimizerRobustnessMap({
                 <Sparkles size={15} />
               </span>
               <div>
-                <div className="text-sm font-semibold text-foreground">Robustness Map</div>
+                <div className="text-sm font-semibold text-foreground">{t('scan.robustness.title')}</div>
                 <div className="text-xs text-muted-foreground">
-                  Finds stable parameter zones from returned scan candidates.
+                  {t('scan.robustness.copy')}
                 </div>
               </div>
             </div>
@@ -209,10 +232,10 @@ export default function GridOptimizerRobustnessMap({
                 : 'border-[hsl(var(--tv-green)/0.26)] bg-[hsl(var(--tv-green)/0.08)] text-[hsl(var(--tv-green))]'
             }`}>
               {model.overfitRisk ? <AlertTriangle size={12} /> : <ShieldCheck size={12} />}
-              {model.overfitRisk ? 'Spike risk' : 'Stable zone found'}
+              {model.overfitRisk ? t('scan.robustness.spikeRisk') : t('scan.robustness.stableZoneFound')}
             </span>
             <span className="rounded-full border border-border/50 bg-[hsl(var(--surface-soft)/0.18)] px-2.5 py-1 text-[11px] text-muted-foreground">
-              {(model.coverageRatio * 100).toFixed(0)}% map coverage
+              {t('scan.robustness.mapCoverage', { value: (model.coverageRatio * 100).toFixed(0) })}
             </span>
           </div>
         </div>
@@ -221,34 +244,34 @@ export default function GridOptimizerRobustnessMap({
           <Select
             value={metric}
             onChange={(event) => setMetric(event.target.value as RobustnessMetricId)}
-            aria-label="Robustness map metric"
+            aria-label={t('scan.robustness.metricAria')}
             className="h-9 text-xs"
           >
             {METRICS.map((item) => (
-              <option key={item} value={item}>{getRobustnessMetricLabel(item)}</option>
+              <option key={item} value={item}>{t(ROBUSTNESS_METRIC_LABEL_KEYS[item])}</option>
             ))}
           </Select>
           <Select
             value={model.xParam.id}
             onChange={(event) => setXParamId(event.target.value)}
-            aria-label="Robustness map X parameter"
+            aria-label={t('scan.robustness.xAria')}
             className="h-9 text-xs"
           >
             {paramOptions.map((option) => (
               <option key={option.id} value={option.id} disabled={option.id === model.yParam.id}>
-                X: {option.label}
+                {t('scan.robustness.xPrefix', { label: option.label })}
               </option>
             ))}
           </Select>
           <Select
             value={model.yParam.id}
             onChange={(event) => setYParamId(event.target.value)}
-            aria-label="Robustness map Y parameter"
+            aria-label={t('scan.robustness.yAria')}
             className="h-9 text-xs"
           >
             {paramOptions.map((option) => (
               <option key={option.id} value={option.id} disabled={option.id === model.xParam.id}>
-                Y: {option.label}
+                {t('scan.robustness.yPrefix', { label: option.label })}
               </option>
             ))}
           </Select>
@@ -262,7 +285,7 @@ export default function GridOptimizerRobustnessMap({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Heatmap
+              {t('scan.robustness.heatmap')}
             </button>
             <button
               type="button"
@@ -273,7 +296,7 @@ export default function GridOptimizerRobustnessMap({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Surface
+              {t('scan.robustness.surface')}
             </button>
           </div>
         </div>
@@ -339,7 +362,7 @@ export default function GridOptimizerRobustnessMap({
                         {formatRobustnessMetricValue(metric, cell.metricValue)}
                       </span>
                       <span className="mt-0.5 block truncate text-[9px] text-foreground/60">
-                        {cell.count} result{cell.count === 1 ? '' : 's'}
+                        {t('scan.robustness.cellResults', { count: cell.count })}
                       </span>
                       {stableCell?.key === key && (
                         <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-[hsl(var(--tv-green))]" />
@@ -354,8 +377,8 @@ export default function GridOptimizerRobustnessMap({
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground">
-            <span>{model.yParam.label} vs {model.xParam.label}</span>
-            <span>Green dot = stable zone, amber dot = best return spike</span>
+            <span>{t('scan.robustness.axisVs', { y: model.yParam.label, x: model.xParam.label })}</span>
+            <span>{t('scan.robustness.legend')}</span>
           </div>
           </div>
         )}
@@ -364,7 +387,7 @@ export default function GridOptimizerRobustnessMap({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Crosshair size={15} className="text-primary" />
-              Stability Lens
+              {t('scan.robustness.lensTitle')}
             </div>
             {selectedOrStable && (
               <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary">
@@ -372,24 +395,30 @@ export default function GridOptimizerRobustnessMap({
               </span>
             )}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{model.insight}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {buildRobustnessInsight(t, model.overfitRisk, stableCell, bestCell)}
+          </p>
 
           {selectedOrStable && (
             <>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <MiniMetric
-                  label="Return"
+                  label={t('scan.robustness.return')}
                   value={formatCompactPercent(selectedOrStable.bestReturn)}
                   tone={selectedOrStable.bestReturn >= 0 ? 'good' : 'danger'}
                 />
                 <MiniMetric label="PF" value={selectedOrStable.averageProfitFactor.toFixed(2)} />
-                <MiniMetric label="Drawdown" value={formatCompactPercent(selectedOrStable.minDrawdown)} tone="danger" />
-                <MiniMetric label="Neighbors" value={`${selectedOrStable.neighborCount}`} />
+                <MiniMetric
+                  label={t('scan.robustness.drawdown')}
+                  value={formatCompactPercent(selectedOrStable.minDrawdown)}
+                  tone="danger"
+                />
+                <MiniMetric label={t('scan.robustness.neighbors')} value={`${selectedOrStable.neighborCount}`} />
               </div>
 
               <div className="mt-3">
                 <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">
-                  Suggested config
+                  {t('scan.robustness.suggestedConfig')}
                 </div>
                 <ParameterSummary cell={selectedOrStable} paramColumns={paramColumns} />
               </div>
@@ -400,13 +429,13 @@ export default function GridOptimizerRobustnessMap({
                   onClick={() => onOpenResultInStudio?.(selectedOrStable.result)}
                 >
                   <ExternalLink size={12} />
-                  Studio
+                  {t('scan.results.action.studio')}
                 </ResultActionButton>
                 <ResultActionButton
                   disabled={!onCreateBotFromResult}
                   onClick={() => onCreateBotFromResult?.(selectedOrStable.result)}
                 >
-                  Bot
+                  {t('scan.results.action.bot')}
                 </ResultActionButton>
               </div>
             </>

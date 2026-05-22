@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
 import type { PlotStyle } from '../../store/appStore'
+import { useI18n } from '../../i18n'
 import Switch from '../ui/Switch'
 import { SeriesIcon } from './StyleSeriesIcon'
 import { SERIES_TYPES } from './styleTabModel'
@@ -17,13 +18,14 @@ export default function StyleSeriesPopover({
   seriesPopoverRef,
   seriesType,
 }: StyleSeriesPopoverProps) {
+  const { t } = useI18n()
   return (
     <div
       ref={seriesPopoverRef}
       className="absolute right-0 top-10 z-30 w-[220px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-2 shadow-[0_10px_24px_hsl(var(--shadow)/0.35)]"
     >
       <div className="flex items-center justify-between px-2 py-2 text-[12px] text-[hsl(var(--muted-foreground))]">
-        <span>Price line</span>
+        <span>{t('settings.style.priceLine')}</span>
         <Switch
           checked={Boolean(plotStyle.priceLine)}
           onChange={(checked) => onUpdate({ priceLine: checked })}
@@ -43,7 +45,7 @@ export default function StyleSeriesPopover({
             }`}
           >
             <SeriesIcon type={type.id} />
-            <span>{type.label}</span>
+            <span>{t(type.labelKey)}</span>
           </button>
         ))}
       </div>

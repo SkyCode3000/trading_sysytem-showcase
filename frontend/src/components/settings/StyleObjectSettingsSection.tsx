@@ -1,4 +1,5 @@
 import type { StyleSettings } from '../../store/appStore'
+import { useI18n } from '../../i18n'
 import { SettingsCheckbox } from './SettingsControls'
 
 type StyleObjectSettingsSectionProps = {
@@ -22,9 +23,10 @@ export default function StyleObjectSettingsSection({
   hasBoxObjects,
   hasTableObjects,
 }: StyleObjectSettingsSectionProps) {
+  const { t } = useI18n()
   return (
     <div>
-      <div className={`px-4 py-2 ${sectionLabelClass}`}>Graphic Objects</div>
+      <div className={`px-4 py-2 ${sectionLabelClass}`}>{t('settings.style.graphicObjects')}</div>
       <div className="grid grid-cols-2 gap-2.5 px-4 py-3" data-testid="style-graphic-objects-grid">
         <SettingsCheckbox
           checked={settings.showLines}
@@ -32,7 +34,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasLineObjects}
           layout="card"
         >
-          Lines
+          {t('settings.style.lines')}
         </SettingsCheckbox>
         <SettingsCheckbox
           checked={settings.showTrades}
@@ -40,7 +42,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasTradeObjects}
           layout="card"
         >
-          Trades on chart
+          {t('settings.style.tradesOnChart')}
         </SettingsCheckbox>
         <SettingsCheckbox
           checked={settings.showSignalLabels}
@@ -48,7 +50,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasLabelObjects}
           layout="card"
         >
-          Signal labels
+          {t('settings.style.signalLabels')}
         </SettingsCheckbox>
         <SettingsCheckbox
           checked={settings.showBoxes}
@@ -56,7 +58,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasBoxObjects}
           layout="card"
         >
-          Boxes
+          {t('settings.style.boxes')}
         </SettingsCheckbox>
         <SettingsCheckbox
           checked={settings.showTables}
@@ -64,7 +66,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasTableObjects}
           layout="card"
         >
-          Tables
+          {t('settings.style.tables')}
         </SettingsCheckbox>
         <SettingsCheckbox
           checked={settings.showQuantity}
@@ -72,7 +74,7 @@ export default function StyleObjectSettingsSection({
           disabled={!hasTradeObjects || !settings.showTrades}
           layout="card"
         >
-          Quantity
+          {t('settings.style.quantity')}
         </SettingsCheckbox>
       </div>
     </div>

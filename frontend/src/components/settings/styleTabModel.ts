@@ -1,26 +1,27 @@
 import { DEFAULT_PLOT_COLOR } from '../../lib/colorPalette'
+import type { TranslationKey } from '../../i18n'
 
 export const SERIES_TYPES = [
-  { id: 'line', label: 'Line' },
-  { id: 'line_breaks', label: 'Line with breaks' },
-  { id: 'step_line', label: 'Step line' },
-  { id: 'step_line_breaks', label: 'Step line with breaks' },
-  { id: 'step_line_diamonds', label: 'Step line with diamonds' },
-  { id: 'histogram', label: 'Histogram' },
-  { id: 'cross', label: 'Cross' },
-  { id: 'area', label: 'Area' },
-  { id: 'area_breaks', label: 'Area with breaks' },
-  { id: 'columns', label: 'Columns' },
-  { id: 'circles', label: 'Circles' },
+  { id: 'line', labelKey: 'settings.style.series.line' },
+  { id: 'line_breaks', labelKey: 'settings.style.series.lineBreaks' },
+  { id: 'step_line', labelKey: 'settings.style.series.stepLine' },
+  { id: 'step_line_breaks', labelKey: 'settings.style.series.stepLineBreaks' },
+  { id: 'step_line_diamonds', labelKey: 'settings.style.series.stepLineDiamonds' },
+  { id: 'histogram', labelKey: 'settings.style.series.histogram' },
+  { id: 'cross', labelKey: 'settings.style.series.cross' },
+  { id: 'area', labelKey: 'settings.style.series.area' },
+  { id: 'area_breaks', labelKey: 'settings.style.series.areaBreaks' },
+  { id: 'columns', labelKey: 'settings.style.series.columns' },
+  { id: 'circles', labelKey: 'settings.style.series.circles' },
 ] as const
 
 export type StyleSeriesType = typeof SERIES_TYPES[number]['id']
 
 export const LINE_STYLES = [
-  { id: 'solid', label: 'Solid' },
-  { id: 'dashed', label: 'Dashed' },
-  { id: 'dotted', label: 'Dotted' },
-] as const
+  { id: 'solid', labelKey: 'settings.style.line.solid' },
+  { id: 'dashed', labelKey: 'settings.style.line.dashed' },
+  { id: 'dotted', labelKey: 'settings.style.line.dotted' },
+] as const satisfies readonly { id: string; labelKey: TranslationKey }[]
 
 export const resolvePlotColor = (plotColor?: number | null) => {
   if (plotColor === undefined || plotColor === null) return DEFAULT_PLOT_COLOR

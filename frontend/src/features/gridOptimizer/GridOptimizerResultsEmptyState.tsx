@@ -1,4 +1,5 @@
 import { Gauge, Play } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import Button from '../../components/ui/Button'
 import { PanelContent } from '../../components/ui/Panel'
 
@@ -9,6 +10,7 @@ type GridOptimizerResultsEmptyStateProps = {
 export default function GridOptimizerResultsEmptyState({
   onOpenNewRun,
 }: GridOptimizerResultsEmptyStateProps) {
+  const { t } = useI18n()
   return (
     <PanelContent className="flex min-h-[360px] items-center justify-center text-center">
       <div className="max-w-md">
@@ -16,15 +18,15 @@ export default function GridOptimizerResultsEmptyState({
           <Gauge size={18} />
         </div>
         <div className="mt-4 text-base font-semibold text-foreground">
-          Build a scan run
+          {t('scan.results.empty.title')}
         </div>
         <div className="mt-2 text-sm leading-6 text-muted-foreground">
-          Choose a saved script, market scope and parameter grid. Results will appear here with the best configurations ready to open in Studio or convert into bots.
+          {t('scan.results.empty.copy')}
         </div>
         {onOpenNewRun ? (
           <Button className="mt-5 rounded-lg" onClick={onOpenNewRun}>
             <Play size={14} fill="currentColor" />
-            Configure scan
+            {t('scan.results.empty.configure')}
           </Button>
         ) : null}
       </div>

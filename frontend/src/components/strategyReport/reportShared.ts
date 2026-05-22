@@ -1,6 +1,12 @@
+import type { TranslationKey } from '../../i18n'
+
 export type MetricTone = 'default' | 'profit' | 'loss' | 'muted'
 export type ColumnKey = 'all' | 'long' | 'short'
 export type SectionKey = 'performance' | 'tradesAnalysis' | 'capitalEfficiency' | 'runups'
+export type ReportTranslate = (
+  key: TranslationKey,
+  values?: Record<string, string | number>,
+) => string
 
 export type MetricCell = {
   primary: string
@@ -25,6 +31,21 @@ export const SECTION_TITLES: Record<SectionKey, string> = {
   tradesAnalysis: 'Trades analysis',
   capitalEfficiency: 'Capital efficiency',
   runups: 'Run-ups and drawdowns',
+}
+
+export const getReportSectionTitle = (t: ReportTranslate, sectionKey: SectionKey) => {
+  switch (sectionKey) {
+    case 'performance':
+      return t('report.section.performance')
+    case 'tradesAnalysis':
+      return t('report.section.tradesAnalysis')
+    case 'capitalEfficiency':
+      return t('report.section.capitalEfficiency')
+    case 'runups':
+      return t('report.section.runups')
+    default:
+      return SECTION_TITLES[sectionKey]
+  }
 }
 
 export const formatNumber = (value: number, digits = 2) =>
