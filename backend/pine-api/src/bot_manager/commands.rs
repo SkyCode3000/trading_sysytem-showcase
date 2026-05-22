@@ -254,19 +254,6 @@ pub(super) async fn close_bot_position_runtime(
         .ensure_account(&account_id, &account_currency)
         .await;
 
-    let positions = exchange
-        .list_positions(Some(&account_id))
-        .await
-        .unwrap_or_default();
-    let position = positions
-        .iter()
-        .find(|pos| pos.symbol == bot.symbol)
-        .cloned()
-        .ok_or_else(|| "No open position for this symbol.".to_string())?;
-    if position.qty.abs() < 1e-12 {
-        return Err("Position size is zero.".to_string());
-    }
-
     let bars = state
         .data_provider()
         .get_ohlcv(&bot.symbol, &bot.timeframe, None, None, Some(1))
@@ -277,6 +264,42 @@ pub(super) async fn close_bot_position_runtime(
         .ok_or_else(|| "Unable to fetch latest price.".to_string())?;
     let last_price = last_bar.close;
     let last_time = last_bar.time;
+
+    let positions = exchange
+        .list_positions(Some(&account_id))
+        .await
+        .unwrap_or_default();
+    let exchange_position = positions
+        .iter()
+        .find(|pos| pos.symbol == bot.symbol && pos.qty.abs() >= 1e-12)
+        .cloned();
+
+    if exchange_position.is_none() && position_state.qty.abs() >= 1e-12 {
+        let action = close_bot_position_from_runtime_state(
+            calibration_repo,
+            calibration_context,
+            bot_repo,
+            paper_repo,
+            bot,
+            owner_id,
+            run_id,
+            bot_orders,
+            bot_order_ids,
+            position_state,
+            stats,
+            &account_id,
+            last_price,
+            last_time,
+        )
+        .await;
+        if let Some(run_id) = run_id {
+            let _ = bot_repo.update_run_stats(run_id, stats.to_json()).await;
+            emit_bot_update(&state, owner_id, bot.id, "running", Some(&stats));
+        }
+        return action;
+    }
+
+    let position = exchange_position.ok_or_else(|| "Position size is zero.".to_string())?;
 
     let side = if position.qty > 0.0 {
         PaperSide::Sell
@@ -413,4 +436,189 @@ pub(super) async fn close_bot_position_runtime(
         order: updated_order,
         fills,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn close_bot_position_from_runtime_state(
+    calibration_repo: &ExchangeCalibrationRepository,
+    calibration_context: &BotCalibrationContext,
+    bot_repo: &BotRepository,
+    paper_repo: &PaperRepository,
+    bot: &crate::repositories::bot_repo::BotRecord,
+    owner_id: Uuid,
+    run_id: Option<Uuid>,
+    bot_orders: &mut HashMap<String, BotOrderMeta>,
+    bot_order_ids: &mut HashSet<String>,
+    position_state: &mut BotPositionState,
+    stats: &mut BotRuntimeStats,
+    account_id: &str,
+    last_price: f64,
+    last_time: i64,
+) -> Result<BotManualAction, String> {
+    let (order, fill) = build_runtime_state_close_execution(
+        account_id,
+        &bot.symbol,
+        position_state.qty,
+        last_price,
+        Utc::now().timestamp_millis(),
+        last_time,
+    )?;
+
+    paper_repo
+        .upsert_orders(owner_id, &[order.clone()])
+        .await
+        .map_err(|e| format!("Failed to persist order: {e}"))?;
+    paper_repo
+        .insert_fills(owner_id, &[fill.clone()])
+        .await
+        .map_err(|e| format!("Failed to persist fills: {e}"))?;
+
+    record_bot_order(
+        calibration_repo,
+        calibration_context,
+        bot_repo,
+        bot.id,
+        &order,
+        run_id,
+        bot_orders,
+        bot_order_ids,
+        stats,
+        BotLiquidityRegime::Unknown,
+        last_price,
+        last_time,
+    )
+    .await;
+    record_bot_updates(
+        calibration_repo,
+        calibration_context,
+        bot_repo,
+        bot.id,
+        &PaperMarketUpdate {
+            fills: vec![fill.clone()],
+            orders: vec![order.clone()],
+            positions: Vec::new(),
+            accounts: Vec::new(),
+            events: Vec::new(),
+            market_gaps: Vec::new(),
+        },
+        run_id,
+        bot_order_ids,
+        bot_orders,
+        position_state,
+        stats,
+        BotLiquidityRegime::Unknown,
+        last_price,
+        last_time,
+    )
+    .await;
+
+    Ok(BotManualAction {
+        order,
+        fills: vec![fill],
+    })
+}
+
+fn build_runtime_state_close_execution(
+    account_id: &str,
+    symbol: &str,
+    position_qty: f64,
+    last_price: f64,
+    now: i64,
+    market_time: i64,
+) -> Result<(PaperOrder, PaperFill), String> {
+    let qty = position_qty.abs();
+    if qty < 1e-12 {
+        return Err("Position size is zero.".to_string());
+    }
+    if !last_price.is_finite() || last_price <= 0.0 {
+        return Err("Unable to fetch latest price.".to_string());
+    }
+
+    let side = if position_qty > 0.0 {
+        PaperSide::Sell
+    } else {
+        PaperSide::Buy
+    };
+    let order_id = format!("manual-close-{}", Uuid::new_v4());
+    let taker_fee_bps = 10.0;
+    let commission = last_price * qty * taker_fee_bps / 10_000.0;
+    let order = PaperOrder {
+        id: order_id.clone(),
+        account_id: account_id.to_string(),
+        symbol: symbol.to_string(),
+        side,
+        order_type: PaperOrderType::Market,
+        status: PaperOrderStatus::Filled,
+        lifecycle: PaperOrderLifecycle::Filled,
+        rejection_reason: None,
+        time_in_force: PaperTimeInForce::Gtc,
+        post_only: false,
+        reduce_only: true,
+        liquidity_role: PaperLiquidityRole::Taker,
+        qty,
+        price: None,
+        stop_price: None,
+        maker_fee_bps: taker_fee_bps,
+        taker_fee_bps,
+        slippage_bps: 0.0,
+        fee_locked: false,
+        stop_triggered: false,
+        queue_price: None,
+        queue_ahead_qty: None,
+        filled_qty: qty,
+        avg_fill_price: Some(last_price),
+        created_at: now,
+        activate_at: None,
+        cancel_requested_at: None,
+        cancel_effective_at: None,
+        replace_requested_at: None,
+        replace_effective_at: None,
+        replace_price: None,
+        replace_stop_price: None,
+        updated_at: now,
+    };
+    let fill = PaperFill {
+        order_id,
+        account_id: account_id.to_string(),
+        symbol: symbol.to_string(),
+        qty,
+        price: last_price,
+        commission,
+        timestamp: now.max(market_time),
+    };
+    Ok((order, fill))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_state_close_builds_buy_for_short_position() {
+        let (order, fill) =
+            build_runtime_state_close_execution("acct", "BTCUSDT", -0.25, 80_000.0, 1_000, 900)
+                .expect("close execution");
+
+        assert_eq!(order.side, PaperSide::Buy);
+        assert_eq!(order.order_type, PaperOrderType::Market);
+        assert_eq!(order.status, PaperOrderStatus::Filled);
+        assert!(order.reduce_only);
+        assert_eq!(order.qty, 0.25);
+        assert_eq!(order.filled_qty, 0.25);
+        assert_eq!(fill.qty, 0.25);
+        assert_eq!(fill.price, 80_000.0);
+        assert_eq!(fill.commission, 20.0);
+    }
+
+    #[test]
+    fn runtime_state_close_builds_sell_for_long_position() {
+        let (order, fill) =
+            build_runtime_state_close_execution("acct", "ETHUSDT", 2.0, 3_000.0, 1_000, 1_100)
+                .expect("close execution");
+
+        assert_eq!(order.side, PaperSide::Sell);
+        assert_eq!(order.qty, 2.0);
+        assert_eq!(fill.commission, 6.0);
+        assert_eq!(fill.timestamp, 1_100);
+    }
 }

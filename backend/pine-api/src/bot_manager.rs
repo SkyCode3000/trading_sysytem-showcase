@@ -25,8 +25,9 @@ use crate::data::SymbolMetadata;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::exchange_adapter::{ExchangeAdapter, ExchangeVenue, PaperExchangeAdapter};
 use crate::paper_trade::{
-    PaperMarketTick, PaperMarketUpdate, PaperOrder, PaperOrderReplaceRequest, PaperOrderRequest,
-    PaperOrderStatus, PaperOrderType, PaperSide, PaperTimeInForce, SymbolRules,
+    PaperFill, PaperLiquidityRole, PaperMarketTick, PaperMarketUpdate, PaperOrder,
+    PaperOrderLifecycle, PaperOrderReplaceRequest, PaperOrderRequest, PaperOrderStatus,
+    PaperOrderType, PaperSide, PaperTimeInForce, SymbolRules,
 };
 use crate::realtime_support::TickAggregator;
 use crate::repositories::{
