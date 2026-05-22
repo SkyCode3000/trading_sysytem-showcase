@@ -36,6 +36,16 @@ export const buildHlineCarrierData = (
   ]
 }
 
+export const clearHlineCarrierAnchor = (structure: ChartStructure) => {
+  const carrier = structure.hlineCarrierSeries
+  if (!carrier) return
+  carrier.setData([])
+  structure.hlineCarrierPricesKey = ''
+  if (structure.indicatorSeries === carrier) {
+    structure.indicatorSeries = null
+  }
+}
+
 export const syncIndicatorHlineCarrierSeries = ({
   attachGridLines,
   attachPriceGridLines,
@@ -59,10 +69,9 @@ export const syncIndicatorHlineCarrierSeries = ({
 }): AnySeriesApi | null => {
   const prices = visibleHlinePrices(hlines)
   if (indicatorPaneIndex === 0 || prices.length === 0) {
-    if (structure.hlineCarrierSeries && structure.hlineCarrierPricesKey !== '') {
-      structure.hlineCarrierSeries.setData([])
+    if (structure.hlineCarrierSeries) {
+      clearHlineCarrierAnchor(structure)
       structure.hlineCarrierBarsSource = bars
-      structure.hlineCarrierPricesKey = ''
     }
     return null
   }
@@ -90,6 +99,9 @@ export const syncIndicatorHlineCarrierSeries = ({
     structure.hlineCarrierSeries.setData(buildHlineCarrierData(bars, prices))
     structure.hlineCarrierBarsSource = bars
     structure.hlineCarrierPricesKey = pricesKey
+  }
+  if (!structure.indicatorSeries) {
+    structure.indicatorSeries = structure.hlineCarrierSeries
   }
   attachGridLines(structure.hlineCarrierSeries, 'indicator')
   attachPriceGridLines(structure.hlineCarrierSeries, 'indicator', indicatorPriceTicks)
