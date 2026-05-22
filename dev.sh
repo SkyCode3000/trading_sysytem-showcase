@@ -111,6 +111,17 @@ install_build_essentials() {
     echo -e "${GREEN}Build tools installed${NC}"
 }
 
+enable_local_inline_pine_runtime() {
+    if [[ -z "${PINE_ALLOW_INLINE_REALTIME:-}" ]]; then
+        export PINE_ALLOW_INLINE_REALTIME=1
+    fi
+    if [[ -z "${PINE_ALLOW_INLINE_BOTS:-}" ]]; then
+        export PINE_ALLOW_INLINE_BOTS=1
+    fi
+    export PINE_BOT_ISOLATE=0
+    step "Local realtime/bot Pine execution enabled for trusted development"
+}
+
 install_rust() {
     header "Checking Rust"
     
@@ -367,9 +378,9 @@ install_dependencies() {
 }
 
 build_project() {
-    header "Building Backend (Release)"
+    header "Building Backend (Debug)"
     cd "$ROOT_DIR/backend"
-    cargo build --release
+    cargo build -p pine-api --bin pine-api --bin pine-tv-collector
     
     header "Building Frontend"
     cd "$ROOT_DIR/frontend"
@@ -381,13 +392,14 @@ build_project() {
 
 run_dev() {
     header "Starting Development Servers"
+    enable_local_inline_pine_runtime
     
     NPM_CMD=$(check_command pnpm && echo "pnpm" || echo "npm")
     
     # Start backend in background
-    echo -e "${YELLOW}Backend starting on http://localhost:3001${NC}"
+    echo -e "${YELLOW}Backend starting on http://localhost:508${NC}"
     cd "$ROOT_DIR/backend"
-    cargo run --release &
+    cargo run -p pine-api --bin pine-api &
     BACKEND_PID=$!
     
     # Cleanup on exit

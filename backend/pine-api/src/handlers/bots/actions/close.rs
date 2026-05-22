@@ -22,6 +22,9 @@ pub(super) async fn close_bot_position_for_owner(
     if state.bot_manager().can_accept_commands(bot_id).await {
         return running::close_running_position(state, bot_id).await;
     }
+    if state.bot_manager().is_running(bot_id).await {
+        return Err(errors::running_bot_commands_unavailable());
+    }
 
     paper::close_paper_position(state, &repo, owner_id, bot_id, bot).await
 }

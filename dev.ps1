@@ -85,6 +85,17 @@ function Install-WithPackageManager {
     return $true
 }
 
+function Enable-LocalInlinePineRuntime {
+    if (-not $env:PINE_ALLOW_INLINE_REALTIME) {
+        $env:PINE_ALLOW_INLINE_REALTIME = "1"
+    }
+    if (-not $env:PINE_ALLOW_INLINE_BOTS) {
+        $env:PINE_ALLOW_INLINE_BOTS = "1"
+    }
+    $env:PINE_BOT_ISOLATE = "0"
+    Write-Step "Local realtime/bot Pine execution enabled for trusted development"
+}
+
 function Install-PostgreSQL {
     Write-Header "Checking PostgreSQL"
     
@@ -391,9 +402,9 @@ function Install-Dependencies {
 }
 
 function Build-Project {
-    Write-Header "Building Backend (Release)"
+    Write-Header "Building Backend (Debug)"
     Push-Location "$ROOT_DIR\backend"
-    cargo build --release
+    cargo build -p pine-api --bin pine-api --bin pine-tv-collector
     Pop-Location
     
     Write-Header "Building Frontend"
@@ -407,13 +418,18 @@ function Build-Project {
 
 function Run-Dev {
     Write-Header "Starting Development Servers"
+    Enable-LocalInlinePineRuntime
     
     # Start backend in background
     $backendJob = Start-Job -ScriptBlock {
-        Set-Location $using:ROOT_DIR\backend
-        cargo run --release
-    }
-    Write-Host "Backend starting on http://localhost:3001" -ForegroundColor Yellow
+        param($RootDir, $AllowRealtime, $AllowBots)
+        $env:PINE_ALLOW_INLINE_REALTIME = $AllowRealtime
+        $env:PINE_ALLOW_INLINE_BOTS = $AllowBots
+        $env:PINE_BOT_ISOLATE = "0"
+        Set-Location "$RootDir\backend"
+        cargo run -p pine-api --bin pine-api
+    } -ArgumentList $ROOT_DIR, $env:PINE_ALLOW_INLINE_REALTIME, $env:PINE_ALLOW_INLINE_BOTS
+    Write-Host "Backend starting on http://localhost:508" -ForegroundColor Yellow
     
     # Wait for backend to start
     Start-Sleep -Seconds 3

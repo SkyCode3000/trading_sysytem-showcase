@@ -14,6 +14,12 @@ pub(super) fn order_not_found() -> (StatusCode, Json<ErrorResponse>) {
     not_found("Order not found")
 }
 
+pub(super) fn running_bot_commands_unavailable() -> (StatusCode, Json<ErrorResponse>) {
+    conflict(
+        "Running bot is isolated and cannot accept manual order commands yet. Restart local API with PINE_BOT_ISOLATE=0 and PINE_ALLOW_INLINE_BOTS=1 to edit live paper orders.",
+    )
+}
+
 pub(super) fn forbidden() -> (StatusCode, Json<ErrorResponse>) {
     error_response_with_code(
         StatusCode::FORBIDDEN,

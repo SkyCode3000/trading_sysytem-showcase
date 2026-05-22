@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { api } from '../lib/api'
+import { api, ApiClientError } from '../lib/api'
 import { buildBacktestResult } from '../lib/backtestRunnerResponse'
 import { detectPineVersion } from '../lib/pineVersion'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
@@ -14,10 +14,29 @@ import type { SymbolMarketStat } from '../lib/api'
 
 const INITIAL_HISTORY_LIMIT = 4000
 const MARKET_STAT_REFRESH_MS = 15000
+const INLINE_REALTIME_ENV = 'PINE_ALLOW_INLINE_REALTIME'
+const INLINE_REALTIME_DISABLED_NEEDLE = 'Realtime Pine execution is disabled'
 
 const normalizeMarketSymbol = (symbol?: string | null) => (symbol ?? '').trim().toUpperCase()
 
 const stripMarketVenue = (symbol: string) => symbol.split(':').pop() ?? symbol
+
+const errorMessage = (err: unknown, fallback = 'Request failed') =>
+  err instanceof Error ? err.message : fallback
+
+const isInlineRealtimeDisabledError = (err: unknown) => {
+  const message = errorMessage(err, '')
+  return (
+    message.includes(INLINE_REALTIME_DISABLED_NEEDLE) ||
+    message.includes(INLINE_REALTIME_ENV) ||
+    (err instanceof ApiClientError && err.status === 503 && err.code === 'API_EXECUTION')
+  )
+}
+
+const realtimeFallbackMessage = (err: unknown) =>
+  isInlineRealtimeDisabledError(err)
+    ? `Realtime Pine is disabled by local safety guard (${INLINE_REALTIME_ENV}). Showing historical backtest and paper execution state.`
+    : `Realtime monitor unavailable: ${errorMessage(err, 'failed to start realtime monitor')}`
 
 const findSymbolMarketStat = (stats: SymbolMarketStat[], symbol?: string | null) => {
   const target = normalizeMarketSymbol(symbol)
@@ -262,24 +281,36 @@ export default function BotMarketDataController() {
           }))
         }
 
+        let realtimeWarning: string | null = null
         if (historyBars.length > 0) {
           setLoadState('realtime', 'Starting realtime monitor')
-          const realtimeRes = await api.realtimeStart({
-            ir_id: compileRes.ir_id,
-            symbol: botSymbol,
-            timeframe: botTimeframe,
-            history: historyBars,
-            inputs,
-          })
-          setRealtimeSessionId(realtimeRes.session_id)
-          applyRealtimeSnapshot(realtimeRes.snapshot)
+          try {
+            const realtimeRes = await api.realtimeStart({
+              ir_id: compileRes.ir_id,
+              symbol: botSymbol,
+              timeframe: botTimeframe,
+              history: historyBars,
+              inputs,
+            })
+            if (stoppedRef.current) return
+            setRealtimeSessionId(realtimeRes.session_id)
+            applyRealtimeSnapshot(realtimeRes.snapshot)
+          } catch (err) {
+            if (stoppedRef.current) return
+            setRealtimeSessionId(null)
+            realtimeWarning = realtimeFallbackMessage(err)
+          }
         }
-        setLoadState('running', 'Bot monitor is live')
+        setLoadState(
+          'running',
+          realtimeWarning ? 'Historical monitor ready' : 'Bot monitor is live',
+          realtimeWarning,
+        )
       } catch (err) {
         setLoadState(
           'error',
           'Bot monitor failed',
-          err instanceof Error ? err.message : 'Failed to load bot monitor',
+          errorMessage(err, 'Failed to load bot monitor'),
         )
       }
     }

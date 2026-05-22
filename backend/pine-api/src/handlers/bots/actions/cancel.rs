@@ -12,6 +12,9 @@ pub(super) async fn cancel_bot_order_for_owner(
     if state.bot_manager().can_accept_commands(bot_id).await {
         return cancel_running_order(state, bot_id, order_id).await;
     }
+    if state.bot_manager().is_running(bot_id).await {
+        return Err(errors::running_bot_commands_unavailable());
+    }
 
     cancel_paper_order(state, &repo, owner_id, bot_id, order_id).await
 }

@@ -211,6 +211,7 @@ export default function BotChartPanel() {
       : levelNotice?.status === 'rejected'
         ? 'border-[hsl(var(--tv-red)/0.35)] text-[hsl(var(--tv-red))]'
         : 'border-[#F59E0B]/40 text-[#F59E0B]'
+  const isRuntimeWarning = loadStage === 'running' && Boolean(loadError)
 
   const handleRequestMoreHistory = useCallback(
     async ({ earliestTime }: HistoryRequest): Promise<HistoryLoadResult> => {
@@ -294,6 +295,8 @@ export default function BotChartPanel() {
             'rounded-lg border bg-background/82 px-3 py-2 text-xs shadow-lg backdrop-blur',
             loadStage === 'error'
               ? 'border-[hsl(var(--tv-red)/0.35)] text-[hsl(var(--tv-red))]'
+              : isRuntimeWarning
+                ? 'border-[#F59E0B]/40 text-[#F59E0B]'
               : 'border-border/70 text-foreground',
           )}
         >

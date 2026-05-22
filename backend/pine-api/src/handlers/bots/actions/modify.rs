@@ -13,6 +13,9 @@ pub(super) async fn modify_bot_order_for_owner(
     if state.bot_manager().can_accept_commands(bot_id).await {
         return modify_running_order(state, bot_id, order_id, req).await;
     }
+    if state.bot_manager().is_running(bot_id).await {
+        return Err(errors::running_bot_commands_unavailable());
+    }
 
     modify_paper_order(state, &repo, owner_id, &bot, order_id, req).await
 }
