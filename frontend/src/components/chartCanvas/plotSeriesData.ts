@@ -55,8 +55,9 @@ const resolveMarkerLocationValue = (
     }
     return Number.isFinite(bar.high) ? (bar.high as number) : value
   }
-  if (!isMarkerLocationPlot(plot) || plot.location === LOCATION_ABSOLUTE) return value
+  if (!isMarkerLocationPlot(plot)) return value
   if (value === 0) return null
+  if (plot.location === LOCATION_ABSOLUTE) return value
   if (plot.location === LOCATION_BELOWBAR || plot.location === LOCATION_BOTTOM) {
     return Number.isFinite(bar.low) ? (bar.low as number) : value
   }
