@@ -57,7 +57,10 @@ export const samePlotDefinitions = (
     histbase?: number | null
     offset?: number
     show_last?: number | null
+    format?: string | null
     precision?: number | null
+    join?: boolean | null
+    editable?: boolean | null
     force_overlay?: boolean | null
     color?: number | null
     display?: number | null
@@ -65,6 +68,11 @@ export const samePlotDefinitions = (
     location?: number | null
     shape?: string | null
     size?: string | null
+    text?: string | null
+    textcolor?: number | null
+    minheight?: number | null
+    maxheight?: number | null
+    title?: string | null
   }>,
   next: typeof prev,
 ) =>
@@ -76,18 +84,26 @@ export const samePlotDefinitions = (
       item.plot_type === other.plot_type &&
       item.linewidth === other.linewidth &&
       item.style === other.style &&
+      (item.title ?? null) === (other.title ?? null) &&
       item.trackprice === other.trackprice &&
       (item.histbase ?? null) === (other.histbase ?? null) &&
       item.offset === other.offset &&
       (item.show_last ?? null) === (other.show_last ?? null) &&
+      (item.format ?? null) === (other.format ?? null) &&
       (item.precision ?? null) === (other.precision ?? null) &&
+      (item.join ?? null) === (other.join ?? null) &&
+      (item.editable ?? null) === (other.editable ?? null) &&
       (item.force_overlay ?? null) === (other.force_overlay ?? null) &&
       (item.color ?? null) === (other.color ?? null) &&
       (item.display ?? null) === (other.display ?? null) &&
       (item.style_code ?? null) === (other.style_code ?? null) &&
       (item.location ?? null) === (other.location ?? null) &&
       (item.shape ?? null) === (other.shape ?? null) &&
-      (item.size ?? null) === (other.size ?? null)
+      (item.size ?? null) === (other.size ?? null) &&
+      (item.text ?? null) === (other.text ?? null) &&
+      (item.textcolor ?? null) === (other.textcolor ?? null) &&
+      (item.minheight ?? null) === (other.minheight ?? null) &&
+      (item.maxheight ?? null) === (other.maxheight ?? null)
     )
   })
 
