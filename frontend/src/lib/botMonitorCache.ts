@@ -1,9 +1,9 @@
 import type { CompileResponse, ScriptMetadata, Syminfo } from './apiTypes'
 import type { BacktestResult, OhlcvBar } from '../store/appStore.types'
 
-const MONITOR_SEED_TTL_MS = 60_000
+const MONITOR_SEED_TTL_MS = 30 * 60_000
 const COMPILE_TTL_MS = 5 * 60_000
-const MAX_MONITOR_SEEDS = 8
+const MAX_MONITOR_SEEDS = 16
 const MAX_COMPILE_RESULTS = 16
 
 export type BotMonitorCacheKeyParams = {
@@ -14,6 +14,7 @@ export type BotMonitorCacheKeyParams = {
   timeframe: string
   inputs?: Record<string, unknown>
   historyLimit: number
+  liveBoundaryTime?: number | null
 }
 
 export type BotMonitorCompileKeyParams = {
@@ -87,6 +88,7 @@ export const buildBotMonitorCacheKey = ({
   timeframe,
   inputs,
   historyLimit,
+  liveBoundaryTime,
 }: BotMonitorCacheKeyParams) =>
   [
     'bot-monitor',
@@ -96,6 +98,7 @@ export const buildBotMonitorCacheKey = ({
     normalizeSymbol(symbol),
     normalizeTimeframe(timeframe),
     historyLimit,
+    liveBoundaryTime ?? 'no-boundary',
     stableSerialize(inputs ?? {}),
   ].join('|')
 

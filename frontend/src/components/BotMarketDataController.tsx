@@ -7,6 +7,7 @@ import type { OhlcvBar } from '../store/appStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
+import { mergeBars } from '../store/botChartStore.bars'
 import { shallow } from 'zustand/shallow'
 import { normalizeTimeframe } from '../lib/timeframe'
 import { loadSymbolMarketStats } from '../lib/marketMetadata'
@@ -30,6 +31,8 @@ const INLINE_REALTIME_DISABLED_NEEDLE = 'Realtime Pine execution is disabled'
 const normalizeMarketSymbol = (symbol?: string | null) => (symbol ?? '').trim().toUpperCase()
 
 const stripMarketVenue = (symbol: string) => symbol.split(':').pop() ?? symbol
+
+const sortBarsByTime = (bars: OhlcvBar[]) => bars.slice().sort((a, b) => a.time - b.time)
 
 const errorMessage = (err: unknown, fallback = 'Request failed') =>
   err instanceof Error ? err.message : fallback
@@ -298,6 +301,29 @@ export default function BotMarketDataController() {
       if (normalizeMarketSymbol(currentSymbol) !== normalizeMarketSymbol(symbol)) return
       setMarketStat(findSymbolMarketStat(stats, symbol))
     }
+    const loadLiveBarsForLoad = async (
+      symbol: string,
+      timeframe: string,
+      liveBoundaryTime: number | null,
+      historicalBars: OhlcvBar[],
+    ) => {
+      if (!liveBoundaryTime) {
+        setBars(historicalBars)
+        return historicalBars
+      }
+      const liveRes = await api.getData(
+        symbol,
+        timeframe,
+        liveBoundaryTime,
+        undefined,
+        INITIAL_HISTORY_LIMIT,
+      )
+      if (!isCurrentLoad()) return historicalBars
+      const liveBars = sortBarsByTime(liveRes.bars || [])
+      const chartBars = mergeBars(historicalBars, liveBars)
+      setBars(chartBars)
+      return chartBars
+    }
     const stopRealtimeSessionInBackground = (sessionId: string | null) => {
       if (!sessionId) return
       void api.realtimeStop(sessionId).catch(() => undefined)
@@ -394,7 +420,8 @@ export default function BotMarketDataController() {
           return
         }
         setSelectedBot(bot)
-        setLiveBoundaryTime(bot.latest_run_started_at ?? bot.created_at ?? null)
+        const liveBoundaryTime = bot.latest_run_started_at ?? bot.created_at ?? null
+        setLiveBoundaryTime(liveBoundaryTime)
 
         const botSymbol = bot.symbol
         const botTimeframe = normalizeTimeframe(bot.timeframe)
@@ -416,15 +443,22 @@ export default function BotMarketDataController() {
             timeframe: botTimeframe,
             inputs,
             historyLimit: INITIAL_HISTORY_LIMIT,
+            liveBoundaryTime,
           })
           const cachedSeed = readBotMonitorSeed(monitorCacheKey)
           if (cachedSeed) {
-            setLoadState('history', `Restoring cached ${botSymbol} ${botTimeframe}`)
+            setLoadState('history', `Restoring cached backtest ${botSymbol} ${botTimeframe}`)
             setBars(cachedSeed.bars)
             setBarsMeta(botSymbol, botTimeframe)
             setMarketSyminfo(cachedSeed.syminfo ?? null)
             setResult(cachedSeed.result)
             setScriptMetadata(cachedSeed.scriptMetadata)
+            void loadLiveBarsForLoad(
+              botSymbol,
+              botTimeframe,
+              liveBoundaryTime,
+              cachedSeed.bars,
+            ).catch(() => undefined)
             void refreshMarketStatForLoad(botSymbol).catch(() => {
               if (isCurrentLoad()) setMarketStat(null)
             })
@@ -471,14 +505,17 @@ export default function BotMarketDataController() {
           botSymbol,
           botTimeframe,
           undefined,
-          undefined,
+          liveBoundaryTime ?? undefined,
           INITIAL_HISTORY_LIMIT
         )
         if (!isCurrentLoad()) return
-        const historyBars = (dataRes.bars || []).slice().sort((a, b) => a.time - b.time)
+        const historyBars = sortBarsByTime(dataRes.bars || [])
         setBars(historyBars)
         setBarsMeta(botSymbol, botTimeframe)
         setMarketSyminfo(dataRes.syminfo ?? null)
+        void loadLiveBarsForLoad(botSymbol, botTimeframe, liveBoundaryTime, historyBars).catch(
+          () => undefined,
+        )
         void refreshMarketStatForLoad(botSymbol).catch(() => {
           if (isCurrentLoad()) setMarketStat(null)
         })
@@ -540,6 +577,7 @@ export default function BotMarketDataController() {
               timeframe: botTimeframe,
               inputs,
               historyLimit: INITIAL_HISTORY_LIMIT,
+              liveBoundaryTime,
             }),
             {
               bars: historyBars,
