@@ -21,6 +21,17 @@ import type { AnySeriesApi } from './seriesTypes'
 import type { ChartStructure } from './structure'
 import type { AttachGridLines, AttachPriceGridLines } from './renderBaseSeries'
 
+export const buildPaneObjectCarrierData = (
+  bars: OhlcvBar[],
+  range: { min: number; max: number } | null
+): Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> =>
+  bars.map((bar, index) => {
+    if (!range) return { time: toTimestamp(bar.time) }
+    if (index === 0) return { time: toTimestamp(bar.time), value: range.min }
+    if (index === bars.length - 1) return { time: toTimestamp(bar.time), value: range.max }
+    return { time: toTimestamp(bar.time) }
+  })
+
 export const renderPaneObjects = ({
   attachGridLines,
   attachPriceGridLines,
@@ -102,21 +113,18 @@ export const renderPaneObjects = ({
         },
         structure.indicatorPaneIndex
       )
-      const dummyData: Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = bars.map(
-        (bar, index) => {
-          if (!range) return { time: toTimestamp(bar.time) }
-          if (index === 0) return { time: toTimestamp(bar.time), value: range.min }
-          if (index === bars.length - 1) return { time: toTimestamp(bar.time), value: range.max }
-          return { time: toTimestamp(bar.time) }
-        }
-      )
-      dummySeries.setData(dummyData)
+      dummySeries.setData(buildPaneObjectCarrierData(bars, range))
       attachments.createdSeries.push(dummySeries)
       attachGridLines(dummySeries, 'indicator')
       attachPriceGridLines(dummySeries, 'indicator', indicatorPriceTicks)
       targetSeries = dummySeries
       structure.indicatorPaneObjectsSeries = dummySeries
       structure.indicatorSeries = dummySeries
+    }
+    if (structure.indicatorPaneObjectsSeries) {
+      structure.indicatorPaneObjectsSeries.setData(
+        buildPaneObjectCarrierData(bars, collectPanePriceRange(indicatorInput))
+      )
     }
     if (targetSeries) {
       if (structure.indicatorPaneObjectsPrimitive) {
