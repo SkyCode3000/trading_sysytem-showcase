@@ -275,8 +275,12 @@ export const buildMarketingLandingContent = (t: Translate) => ({
     subtitle: t('landing.preview.bot.subtitle'),
     status: t('landing.preview.bot.status'),
     metricCards: [
-      ['PnL', '+3.8%', t('landing.preview.bot.metric.pnl.subcopy')],
-      [t('landing.preview.bot.metric.position.label'), 'Long 0.42x', 'BTCUSDT 1h'],
+      [t('landing.preview.bot.metric.pnl.label'), '+3.8%', t('landing.preview.bot.metric.pnl.subcopy')],
+      [
+        t('landing.preview.bot.metric.position.label'),
+        t('landing.preview.bot.metric.position.value'),
+        t('landing.preview.bot.metric.position.subcopy'),
+      ],
       [t('landing.preview.bot.metric.health.label'), '82/100', t('landing.preview.bot.metric.health.subcopy')],
     ],
     controlLoopLabel: t('landing.preview.bot.controlLoop.label'),
