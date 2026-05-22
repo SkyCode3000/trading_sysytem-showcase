@@ -1,6 +1,6 @@
 .marketing-shell {
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   background:
     linear-gradient(180deg, #061014 0%, #0a1215 46%, #101314 100%);
   color: #f6fbf8;
@@ -141,6 +141,19 @@
     );
 }
 
+.workflow-band {
+  background:
+    linear-gradient(180deg, rgba(9, 18, 20, 0.98), rgba(13, 23, 22, 0.98)),
+    linear-gradient(120deg, rgba(88, 229, 191, 0.08), transparent 42%, rgba(255, 186, 82, 0.055)),
+    repeating-linear-gradient(
+      90deg,
+      rgba(148, 181, 172, 0.055) 0,
+      rgba(148, 181, 172, 0.055) 1px,
+      transparent 1px,
+      transparent 56px
+    );
+}
+
 .comparison-band,
 .pricing-band,
 .demo-band {
@@ -247,6 +260,7 @@
 
 .report-source-panel,
 .sample-report-card,
+.workflow-outcome-panel,
 .pricing-benchmark-strip,
 .comparison-proof-list,
 .demo-flow-grid {
@@ -262,6 +276,84 @@
 
 .report-source-panel {
   padding: 20px;
+}
+
+.workflow-outcome-panel {
+  padding: 20px;
+}
+
+.workflow-outcome-item {
+  min-height: 112px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 14px;
+}
+
+.workflow-outcome-item div {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.workflow-outcome-item p {
+  margin-top: 8px;
+  color: rgba(246, 251, 248, 0.56);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.workflow-step-card {
+  position: relative;
+  min-height: 238px;
+  overflow: hidden;
+  border: 1px solid rgba(160, 192, 183, 0.18);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(17, 31, 31, 0.82), rgba(8, 18, 20, 0.9)),
+    radial-gradient(circle at 74% 18%, rgba(94, 230, 184, 0.16), transparent 32%);
+  padding: 22px;
+  box-shadow:
+    0 20px 58px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.workflow-step-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(82, 232, 184, 0.9), rgba(64, 145, 245, 0.74), rgba(255, 186, 82, 0.68));
+}
+
+.workflow-step-card span {
+  display: inline-flex;
+  min-height: 30px;
+  min-width: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(94, 230, 184, 0.26);
+  border-radius: 999px;
+  background: rgba(94, 230, 184, 0.1);
+  color: #aaf8df;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.workflow-step-card h3 {
+  margin-top: 28px;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.18;
+}
+
+.workflow-step-card p {
+  margin-top: 14px;
+  color: rgba(246, 251, 248, 0.6);
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .report-source-row {

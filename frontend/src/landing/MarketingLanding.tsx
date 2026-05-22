@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import {
   ArrowRight,
   BarChart3,
@@ -39,6 +39,12 @@ type MarketingLandingProps = {
 function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: MarketingLandingProps) {
   const authActionLabel = isAuthenticated ? 'Workspace' : 'Sign in'
   const handleAuthAction = isAuthenticated ? onOpenWorkspace : onSignIn
+
+  useEffect(() => {
+    if (!window.location.hash) return
+    const section = document.getElementById(window.location.hash.slice(1))
+    window.requestAnimationFrame(() => section?.scrollIntoView({ block: 'start' }))
+  }, [])
 
   return (
     <main className="marketing-shell">
@@ -84,16 +90,16 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="max-w-3xl self-center">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-medium text-emerald-100">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Starting with Pine-style strategies
+              For Pine strategy authors and systematic traders
             </div>
 
             <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
-              Validate strategies. Launch bots with control.
+              Find robust strategy settings before a bot touches the market.
             </h1>
             <p className="mt-6 max-w-2xl text-xl leading-8 text-white/78">
-              Stop trusting one optimized backtest. Stratix scans the parameter
-              landscape, verifies robust candidates, launches observable paper/live bots,
-              and keeps them under scheduled health and regime control.
+              Stratix turns a promising backtest into a defensible decision: scan the
+              parameter landscape, verify stable zones, launch paper/live bots only when
+              the evidence is clear, and keep every bot under scheduled health checks.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -105,10 +111,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
               <a
-                href="#reports"
+                href="#workflow"
                 className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                View example report
+                See validation flow
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
@@ -127,15 +133,15 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div className="marketing-card-soft p-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
-                  <div className="text-sm font-semibold text-white">Strategy lifecycle</div>
-                  <div className="mt-1 text-xs text-white/52">Scan, verify, run, rescan</div>
+                  <div className="text-sm font-semibold text-white">Private demo outcome</div>
+                  <div className="mt-1 text-xs text-white/52">Decision evidence, not just a chart</div>
                 </div>
                 <span className="rounded-full bg-emerald-300/14 px-3 py-1 text-xs font-medium text-emerald-100">
-                  3 bots active
+                  Paper-ready path
                 </span>
               </div>
               <div className="mt-4 space-y-3">
-                {['Parameter surface', 'Exact replay', 'Bot health'].map((label, index) => (
+                {['Stable parameter zone', 'Exact replay', 'Bot guardrails'].map((label, index) => (
                   <div key={label} className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/8 text-emerald-100">
                       {index === 0 ? (
@@ -174,17 +180,68 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
+      <section id="workflow" className="marketing-section workflow-band py-24">
+        <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-end">
+            <div>
+              <SectionLabel>Workflow</SectionLabel>
+              <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+                One strategy in. A clear launch decision out.
+              </h2>
+              <p className="mt-5 text-lg leading-8 text-white/66">
+                The public promise is simple: bring strategy logic, get evidence about
+                whether it deserves more capital, more compute, or a careful paper launch.
+              </p>
+            </div>
+
+            <div className="workflow-outcome-panel">
+              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100">
+                What a demo should prove
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                {[
+                  ['Robust zone', 'Stable settings survive nearby changes.'],
+                  ['Fragility risk', 'Narrow peaks and weak regimes are visible.'],
+                  ['Next action', 'Paper, rescan, revise, or reject.'],
+                ].map(([label, text]) => (
+                  <div key={label} className="workflow-outcome-item">
+                    <div>{label}</div>
+                    <p>{text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['01', 'Import the idea', 'Load Pine-style logic, inputs, fees, symbol, timeframe, and assumptions.'],
+              ['02', 'Scan nearby settings', 'Search the parameter landscape instead of celebrating one lucky point.'],
+              ['03', 'Verify the candidate', 'Replay promising zones, compare metrics, and mark fragile edges.'],
+              ['04', 'Control the bot', 'Launch paper/live only with guardrails, health snapshots, rescans, and stop rules.'],
+            ].map(([step, title, text]) => (
+              <div key={step} className="workflow-step-card">
+                <span>{step}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="product" className="marketing-section py-24">
         <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
           <div>
             <SectionLabel>Product</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              From attractive backtest to a controlled running strategy.
+              From promising backtest to evidence-backed launch decision.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              Stratix is not another charting app and not a promise of returns. It is a
-              control layer for strategy logic: import, scan, verify, diagnose, launch
-              bots, rescan fresh data, and stop candidates that begin to degrade.
+              Stratix is not another charting app and not a promise of returns. It is the
+              validation and operations layer between strategy code and controlled
+              deployment: import, scan, verify, diagnose, launch, rescan, and stop when
+              evidence degrades.
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {productPillars.map((item) => (
@@ -202,12 +259,13 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="max-w-3xl">
             <SectionLabel>Engine</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Pine is the wedge. Strategy lifecycle infrastructure is the company.
+              Pine is the wedge. The real product is repeatable strategy evidence.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              The public story stays independent: strategy-language frontends compile into a
-              shared runtime, then flow through scans, exact verification, diagnostics,
-              bot execution, scheduled rescans, and stop decisions.
+              The user experience stays straightforward, while the infrastructure does the
+              heavy lifting: strategy import, normalized behavior, large scans, exact
+              verification, diagnostics, bot execution, scheduled rescans, and stop
+              decisions.
             </p>
           </div>
 
@@ -262,12 +320,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div>
               <SectionLabel>Reports</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                Report examples from fields the system can really produce.
+                Reports that explain the decision, not just the curve.
               </h2>
               <p className="mt-5 text-lg leading-8 text-white/66">
-                No fantasy dashboards. These examples map to the current report model,
-                optimizer diagnostics, strategy passport, health snapshots, policies,
-                control actions, and bot state.
+                A strong strategy report should answer the questions a trader actually
+                has: what worked, where it is fragile, whether the settings are stable,
+                what still needs verification, and whether a bot should be allowed to run.
               </p>
             </div>
 
@@ -277,10 +335,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {[
-                  'BacktestResult: trades, equity curve, metrics',
-                  'StrategyReportModel: P&L, drawdown, risk, trade rows',
-                  'GridOptimizeResponse: configs, coverage, top parameters',
-                  'StrategyControlSnapshot: passport, gates, health, bots',
+                  'Backtest: trades, equity curve, P&L, drawdown, risk',
+                  'Optimizer: coverage, top settings, metric bands, fragile edges',
+                  'Passport: readiness gates, exact checks, identity, next action',
+                  'Bot health: positions, logs, rescans, policies, action history',
                 ].map((item) => (
                   <div key={item} className="report-source-row">
                     <CheckCircle2 className="h-4 w-4 text-emerald-200" aria-hidden="true" />
@@ -309,9 +367,9 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
                 and the next rescan worth scheduling.
               </p>
               <p className="mt-4 text-sm leading-6 text-white/44">
-                Sample numbers are illustrative, but every row type is grounded in an
-                existing frontend model or API shape. This keeps the public page aligned
-                with what the product can actually show.
+                Sample numbers are illustrative, but the report types are grounded in the
+                current product model. The page stays aspirational without inventing
+                fantasy outputs.
               </p>
             </div>
 
@@ -329,7 +387,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div>
             <SectionLabel>Comparison</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Traditional backtesting vs lifecycle platform.
+              Backtest screenshot vs repeatable evidence.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/62">
               The difference is not prettier charts. It is whether a strategy has a
@@ -380,12 +438,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <div className="max-w-3xl">
               <SectionLabel>Packaging</SectionLabel>
               <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                Pricing for compute-heavy research and managed bots.
+                Start with validation. Scale compute and bots only when needed.
               </h2>
               <p className="mt-5 text-lg leading-8 text-white/62">
-                Benchmarked against automation tools, strategy research software, and
-                bot-capable platforms. Heavy scans, market data, broker routing, and
-                dedicated compute can be metered separately.
+                Keep the first step focused: validate one strategy, understand the weak
+                spots, and decide whether deeper scans, live routing, or dedicated compute
+                are worth it.
               </p>
             </div>
             <a
@@ -399,8 +457,8 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
 
           <div className="pricing-benchmark-strip mt-10">
             {[
-              ['Starter budget', 'small scans + 1 paper bot'],
-              ['Pro workflow', 'deep scans + exact verify + 5 bots'],
+              ['First validation', 'one strategy, clear evidence package'],
+              ['Solo research', 'deep scans + exact verify + 5 bots'],
               ['Team desk', 'shared reports + 25 managed bots'],
               ['Private compute', 'dedicated hosts + custom integrations'],
             ].map(([label, text]) => (
@@ -439,12 +497,12 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div>
             <SectionLabel>Private demo</SectionLabel>
             <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              Validate before launch. Control after launch.
+              Bring one strategy. Leave with a validation path.
             </h2>
             <p className="mt-5 text-lg leading-8 text-white/66">
-              Stratix is strongest when it stays honest: no affiliation claims, no copied
-              platform identity, no promised returns. Just infrastructure for traders who
-              want clearer evidence and safer bot operations.
+              The best next step is practical: choose one Pine-style strategy, inspect the
+              weak spots, review the evidence package, and decide what would make it safe
+              enough for a paper bot.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a

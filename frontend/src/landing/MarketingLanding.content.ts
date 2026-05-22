@@ -48,17 +48,17 @@ export type ReportSample = {
 }
 
 export const navLinks = [
+  { label: 'Workflow', href: '#workflow' },
   { label: 'Product', href: '#product' },
-  { label: 'Engine', href: '#engine' },
   { label: 'Bots', href: '#bots' },
   { label: 'Reports', href: '#reports' },
   { label: 'Plans', href: '#plans' },
 ]
 
 export const proofPoints = [
-  { value: 'Pine-style', label: 'first strategy format' },
-  { value: 'Scan -> bot', label: 'full lifecycle workflow' },
-  { value: 'Auto-stop', label: 'degradation control loop' },
+  { value: 'Pine-style', label: 'strategy import first' },
+  { value: 'Go / no-go', label: 'launch decision evidence' },
+  { value: 'Rescan + stop', label: 'live drift control loop' },
 ]
 
 export const painPoints: IconCard[] = [
@@ -108,11 +108,11 @@ export const productPillars: IconCard[] = [
 ]
 
 export const architectureSteps = [
-  { icon: Layers3, title: 'Strategy frontend', text: 'Start with Pine-style logic and inputs.' },
-  { icon: GitBranch, title: 'Internal IR', text: 'Normalize behavior into a shared execution layer.' },
-  { icon: Cpu, title: 'Scan runtime', text: 'Run large parameter grids through optimized CPU/GPU paths.' },
-  { icon: Gauge, title: 'Exact validation', text: 'Re-check promising candidates with stricter execution.' },
-  { icon: Bot, title: 'Bot control loop', text: 'Launch, observe, rescan, reduce, or stop strategy instances.' },
+  { icon: Layers3, title: 'Strategy import', text: 'Bring Pine-style logic, inputs, costs, and execution assumptions into one workspace.' },
+  { icon: GitBranch, title: 'Behavior model', text: 'Normalize signals, orders, and settings so scans and reports compare the same strategy.' },
+  { icon: Cpu, title: 'Fast scans', text: 'Explore broad parameter ranges through optimized CPU/GPU execution paths.' },
+  { icon: Gauge, title: 'Exact validation', text: 'Re-check promising zones with stricter replay before any launch decision.' },
+  { icon: Bot, title: 'Bot control loop', text: 'Promote carefully, observe live drift, rescan fresh data, reduce risk, or stop.' },
 ]
 
 export const comparisonRows = [
@@ -179,14 +179,14 @@ export const reportSamples: ReportSample[] = [
       { label: 'Performance rows', detail: 'Open P&L, net P&L, gross profit/loss, commission, expected payoff.', tone: 'good' },
       { label: 'Risk rows', detail: 'Sharpe and Sortino are displayed when the equity curve supports them.', tone: 'good' },
       { label: 'Trade rows', detail: 'Win rate, avg win/loss, largest win/loss, bars in winning and losing trades.', tone: 'good' },
-      { label: 'Launch gate', detail: 'Needs robustness scan and exact verification before bot promotion.', tone: 'warn' },
+      { label: 'Launch gate', detail: 'A good curve still needs robustness and exact verification before promotion.', tone: 'warn' },
     ],
   },
   {
     icon: Grid3X3,
     eyebrow: 'Optimizer report',
     title: 'Robustness and parameter landscape',
-    source: 'Generated from GridOptimizeResponse and adaptive optimizer diagnostics.',
+    source: 'Generated from optimization runs, sampled settings, metric bands, and local exact checks.',
     verdict: 'Stable zone found',
     tone: 'good',
     summary:
@@ -200,7 +200,7 @@ export const reportSamples: ReportSample[] = [
     evidence: [
       { label: 'Metric bands', detail: 'Min, p10, median, p90, max, and sample count per optimizer metric.', tone: 'good' },
       { label: 'Parameter influence', detail: 'Top inputs, preferred values, score range, and worst-value warnings.', tone: 'good' },
-      { label: 'Adaptive quality', detail: 'Confidence, recommendation, seed stability, random baseline, local exact ratio.', tone: 'good' },
+      { label: 'Scan quality', detail: 'Confidence, recommendation, seed stability, random baseline, and local exact ratio.', tone: 'good' },
       { label: 'Fragile edges', detail: 'Narrow peaks are marked as research risk instead of presented as proof.', tone: 'warn' },
     ],
   },
@@ -208,7 +208,7 @@ export const reportSamples: ReportSample[] = [
     icon: ClipboardCheck,
     eyebrow: 'Passport artifact',
     title: 'Readiness and audit trail',
-    source: 'Generated from Strategy Control snapshot and Strategy Passport evidence.',
+    source: 'Generated from readiness gates, identity hashes, health snapshots, and bot links.',
     verdict: 'Paper-ready',
     tone: 'good',
     summary:
@@ -230,7 +230,7 @@ export const reportSamples: ReportSample[] = [
     icon: Bot,
     eyebrow: 'Bot health report',
     title: 'Runtime monitor and degradation control',
-    source: 'Generated from health snapshots, policies, control actions, and linked bot state.',
+    source: 'Generated from bot state, health snapshots, policies, rescans, and action history.',
     verdict: 'Auto-control armed',
     tone: 'good',
     summary:
@@ -282,6 +282,11 @@ export const plans = [
 ]
 
 export const faqs = [
+  {
+    question: 'What happens in a private demo?',
+    answer:
+      'We walk through the complete decision path: import a strategy, inspect the backtest, scan nearby settings, review fragile zones, and decide what would be needed before a paper bot.',
+  },
   {
     question: 'Is Stratix only for Pine-style strategies?',
     answer:
