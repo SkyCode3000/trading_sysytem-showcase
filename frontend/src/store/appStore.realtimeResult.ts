@@ -8,6 +8,8 @@ import {
   applyObjectDelta,
   mapMetrics,
   mapStrategyTrades,
+  snapshotArray,
+  snapshotRecord,
 } from './appStore.realtime'
 import { createEmptyBacktestResult } from './appStore.result'
 import type { AppState } from './appStore.state'
@@ -25,27 +27,21 @@ export const applyRealtimeSnapshotToState = (
   const equityCurve = Array.isArray(snapshot.equity_curve)
     ? snapshot.equity_curve
     : base.equityCurve
-  const hasPlots = snapshot.plots && Object.keys(snapshot.plots).length > 0
-  const hasPlotDefinitions =
-    Array.isArray(snapshot.plot_definitions) && snapshot.plot_definitions.length > 0
-  const hasPlotCandles =
-    Array.isArray(snapshot.plot_candles) && snapshot.plot_candles.length > 0
-  const hasPlotBars = Array.isArray(snapshot.plot_bars) && snapshot.plot_bars.length > 0
   const syminfo = mergeSyminfo(snapshot.syminfo ?? null, base.syminfo ?? null)
-  const plots = hasPlots ? snapshot.plots : base.plots
-  const plotDefinitions = hasPlotDefinitions ? snapshot.plot_definitions : base.plotDefinitions
-  const hlines = snapshot.hlines ?? base.hlines
-  const fills = snapshot.fills ?? base.fills
-  const bgcolors = snapshot.bgcolors ?? base.bgcolors
-  const barcolors = snapshot.barcolors ?? base.barcolors
-  const plotCandles = hasPlotCandles ? snapshot.plot_candles : base.plotCandles
-  const plotBars = hasPlotBars ? snapshot.plot_bars : base.plotBars
-  const lines = snapshot.lines ?? base.lines
-  const labels = snapshot.labels ?? base.labels
-  const boxes = snapshot.boxes ?? base.boxes
-  const tables = snapshot.tables ?? base.tables
-  const polylines = snapshot.polylines ?? base.polylines
-  const linefills = snapshot.linefills ?? base.linefills
+  const plots = snapshotRecord(snapshot.plots, base.plots)
+  const plotDefinitions = snapshotArray(snapshot.plot_definitions, base.plotDefinitions)
+  const hlines = snapshotArray(snapshot.hlines, base.hlines)
+  const fills = snapshotArray(snapshot.fills, base.fills)
+  const bgcolors = snapshotArray(snapshot.bgcolors, base.bgcolors)
+  const barcolors = snapshotArray(snapshot.barcolors, base.barcolors)
+  const plotCandles = snapshotArray(snapshot.plot_candles, base.plotCandles)
+  const plotBars = snapshotArray(snapshot.plot_bars, base.plotBars)
+  const lines = snapshotArray(snapshot.lines, base.lines)
+  const labels = snapshotArray(snapshot.labels, base.labels)
+  const boxes = snapshotArray(snapshot.boxes, base.boxes)
+  const tables = snapshotArray(snapshot.tables, base.tables)
+  const polylines = snapshotArray(snapshot.polylines, base.polylines)
+  const linefills = snapshotArray(snapshot.linefills, base.linefills)
   const trades = strategyTrades ?? base.trades
   const marketSyminfo = mergeSyminfo(state.marketSyminfo ?? null, snapshot.syminfo ?? null)
   const resultUnchanged =

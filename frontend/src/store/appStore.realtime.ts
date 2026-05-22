@@ -106,6 +106,14 @@ export const applyIndexedNumbers = (values: number[], updates: IndexedValue<numb
   return changed ? next : values
 }
 
+export const snapshotArray = <T>(value: T[] | null | undefined, fallback: T[]): T[] =>
+  Array.isArray(value) ? value : fallback
+
+export const snapshotRecord = <T>(
+  value: Record<string, T> | null | undefined,
+  fallback: Record<string, T>
+): Record<string, T> => (value && typeof value === 'object' ? value : fallback)
+
 export const applyObjectDelta = <T extends { id: number }>(
   existing: T[],
   delta: ObjectDelta<T>
