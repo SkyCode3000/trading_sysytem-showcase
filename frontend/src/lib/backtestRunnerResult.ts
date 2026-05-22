@@ -133,12 +133,90 @@ export const sameFills = (
     )
   })
 
-export const sameObjectIds = (
-  prev: Array<{ id: string | number }>,
-  next: Array<{ id: string | number }>,
+const sameNullableNumberArray = (
+  prev: Array<number | null> | undefined,
+  next: Array<number | null> | undefined,
+): boolean => {
+  if (prev === next) return true
+  if (!prev || !next || prev.length !== next.length) return false
+  return prev.every((value, index) => value === next[index])
+}
+
+export const sameBarPlots = (
+  prev: Array<{
+    id: string
+    title?: string
+    show_last?: number | null
+    display?: number | null
+    force_overlay?: boolean | null
+    format?: string | null
+    precision?: number | null
+    open: Array<number | null>
+    high: Array<number | null>
+    low: Array<number | null>
+    close: Array<number | null>
+    color: Array<number | null>
+  }>,
+  next: typeof prev,
 ) =>
   prev.length === next.length &&
-  prev.every((item, index) => item.id === next[index]?.id)
+  prev.every((item, index) => {
+    const other = next[index]
+    return (
+      item.id === other.id &&
+      (item.title ?? null) === (other.title ?? null) &&
+      (item.show_last ?? null) === (other.show_last ?? null) &&
+      (item.display ?? null) === (other.display ?? null) &&
+      (item.force_overlay ?? null) === (other.force_overlay ?? null) &&
+      (item.format ?? null) === (other.format ?? null) &&
+      (item.precision ?? null) === (other.precision ?? null) &&
+      sameNullableNumberArray(item.open, other.open) &&
+      sameNullableNumberArray(item.high, other.high) &&
+      sameNullableNumberArray(item.low, other.low) &&
+      sameNullableNumberArray(item.close, other.close) &&
+      sameNullableNumberArray(item.color, other.color)
+    )
+  })
+
+export const sameCandlePlots = (
+  prev: Array<{
+    id: string
+    title?: string
+    show_last?: number | null
+    display?: number | null
+    force_overlay?: boolean | null
+    format?: string | null
+    precision?: number | null
+    open: Array<number | null>
+    high: Array<number | null>
+    low: Array<number | null>
+    close: Array<number | null>
+    color: Array<number | null>
+    wickcolor: Array<number | null>
+    bordercolor: Array<number | null>
+  }>,
+  next: typeof prev,
+) =>
+  prev.length === next.length &&
+  prev.every((item, index) => {
+    const other = next[index]
+    return (
+      item.id === other.id &&
+      (item.title ?? null) === (other.title ?? null) &&
+      (item.show_last ?? null) === (other.show_last ?? null) &&
+      (item.display ?? null) === (other.display ?? null) &&
+      (item.force_overlay ?? null) === (other.force_overlay ?? null) &&
+      (item.format ?? null) === (other.format ?? null) &&
+      (item.precision ?? null) === (other.precision ?? null) &&
+      sameNullableNumberArray(item.open, other.open) &&
+      sameNullableNumberArray(item.high, other.high) &&
+      sameNullableNumberArray(item.low, other.low) &&
+      sameNullableNumberArray(item.close, other.close) &&
+      sameNullableNumberArray(item.color, other.color) &&
+      sameNullableNumberArray(item.wickcolor, other.wickcolor) &&
+      sameNullableNumberArray(item.bordercolor, other.bordercolor)
+    )
+  })
 
 export const samePrimitiveArray = <T extends string | number | boolean>(
   prev: T[],

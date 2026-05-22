@@ -5,8 +5,9 @@ import type {
 import {
   normalizeArray,
   normalizeRecord,
+  sameBarPlots,
+  sameCandlePlots,
   sameFills,
-  sameObjectIds,
   samePlotDefinitions,
   samePrimitiveArray,
   sameSerializedArray,
@@ -109,13 +110,13 @@ export const buildBacktestResult = ({
     plotCandles:
       previousResult?.plotCandles &&
       nextPlotCandles.length > 0 &&
-      sameObjectIds(previousResult.plotCandles, nextPlotCandles)
+      sameCandlePlots(previousResult.plotCandles, nextPlotCandles)
         ? previousResult.plotCandles
         : nextPlotCandles,
     plotBars:
       previousResult?.plotBars &&
       nextPlotBars.length > 0 &&
-      sameObjectIds(previousResult.plotBars, nextPlotBars)
+      sameBarPlots(previousResult.plotBars, nextPlotBars)
         ? previousResult.plotBars
         : nextPlotBars,
     lines:
