@@ -167,9 +167,17 @@ export type ChartStructure = {
   mainTimeGridPrimitive: TimeGridLinesPrimitive | null
   indicatorTimeGridPrimitive: TimeGridLinesPrimitive | null
   volumeTimeGridPrimitive: TimeGridLinesPrimitive | null
+  mainTimeGridSeries: AnySeriesApi | null
+  indicatorTimeGridSeries: AnySeriesApi | null
+  volumeTimeGridSeries: AnySeriesApi | null
   mainPriceGridPrimitive: PriceGridLinesPrimitive | null
   indicatorPriceGridPrimitive: PriceGridLinesPrimitive | null
+  mainPriceGridSeries: AnySeriesApi | null
+  indicatorPriceGridSeries: AnySeriesApi | null
   timeGridSource: number[] | null
+  mainTimeGridSource: number[] | null
+  indicatorTimeGridSource: number[] | null
+  volumeTimeGridSource: number[] | null
   mainPriceTicksSource: number[] | null
   indicatorPriceTicksSource: number[] | null
   plotBarsDataRefs: Map<string, { bars: readonly unknown[] | null; plot: unknown; barIndexOffset: number; visible: boolean }>

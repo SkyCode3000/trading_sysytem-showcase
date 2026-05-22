@@ -13,9 +13,26 @@ const timeGridPrimitiveKeys = {
   volume: 'volumeTimeGridPrimitive',
 } as const
 
+const timeGridSeriesKeys = {
+  main: 'mainTimeGridSeries',
+  indicator: 'indicatorTimeGridSeries',
+  volume: 'volumeTimeGridSeries',
+} as const
+
+const timeGridSourceKeys = {
+  main: 'mainTimeGridSource',
+  indicator: 'indicatorTimeGridSource',
+  volume: 'volumeTimeGridSource',
+} as const
+
 const priceGridPrimitiveKeys = {
   main: 'mainPriceGridPrimitive',
   indicator: 'indicatorPriceGridPrimitive',
+} as const
+
+const priceGridSeriesKeys = {
+  main: 'mainPriceGridSeries',
+  indicator: 'indicatorPriceGridSeries',
 } as const
 
 const priceGridSourceKeys = {
@@ -38,25 +55,34 @@ export const attachTimeGridLines = ({
   structure: ChartStructure
   useCustomVertGrid: boolean
 }) => {
-  if (!series || attached[pane]) return
-  const source = useCustomVertGrid ? (gridLineTimes ?? []) : null
+  if (attached[pane]) return
   const key = timeGridPrimitiveKeys[pane]
+  const seriesKey = timeGridSeriesKeys[pane]
+  const sourceKey = timeGridSourceKeys[pane]
   const current = structure[key]
+  const currentSeries = structure[seriesKey]
+  const previousSeries = currentSeries ?? series
+  const source = useCustomVertGrid && series ? (gridLineTimes ?? []) : null
   if (!source || source.length === 0) {
     if (current) {
-      series.detachPrimitive(current)
+      previousSeries?.detachPrimitive(current)
       structure[key] = null
     }
+    structure[seriesKey] = null
+    structure[sourceKey] = null
     attached[pane] = true
     return
   }
-  if (structure.timeGridSource !== source || !current) {
-    if (current) {
-      series.detachPrimitive(current)
+  if (!series) return
+  if (structure[sourceKey] !== source || !current || currentSeries !== series) {
+    if (current && previousSeries) {
+      previousSeries.detachPrimitive(current)
     }
     const primitive = new TimeGridLinesPrimitive(source)
     series.attachPrimitive(primitive)
     structure[key] = primitive
+    structure[seriesKey] = series
+    structure[sourceKey] = source
     structure.timeGridSource = source
   }
   attached[pane] = true
@@ -75,27 +101,33 @@ export const attachPriceGridLines = ({
   series: AnySeriesApi | null
   structure: ChartStructure
 }) => {
-  if (!series || attached[pane]) return
-  const source = prices && prices.length > 0 ? prices : null
+  if (attached[pane]) return
   const key = priceGridPrimitiveKeys[pane]
+  const seriesKey = priceGridSeriesKeys[pane]
   const sourceKey = priceGridSourceKeys[pane]
   const current = structure[key]
+  const currentSeries = structure[seriesKey]
+  const previousSeries = currentSeries ?? series
+  const source = series && prices && prices.length > 0 ? prices : null
   if (!source) {
     if (current) {
-      series.detachPrimitive(current)
+      previousSeries?.detachPrimitive(current)
       structure[key] = null
     }
+    structure[seriesKey] = null
     structure[sourceKey] = null
     attached[pane] = true
     return
   }
-  if (structure[sourceKey] !== source || !current) {
-    if (current) {
-      series.detachPrimitive(current)
+  if (!series) return
+  if (structure[sourceKey] !== source || !current || currentSeries !== series) {
+    if (current && previousSeries) {
+      previousSeries.detachPrimitive(current)
     }
     const primitive = new PriceGridLinesPrimitive(source)
     series.attachPrimitive(primitive)
     structure[key] = primitive
+    structure[seriesKey] = series
     structure[sourceKey] = source
   }
   attached[pane] = true

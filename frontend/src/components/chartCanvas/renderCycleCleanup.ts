@@ -14,26 +14,39 @@ export const clearChartCycle = (
   const currentStructure = structureRef.current
   if (currentStructure) {
     if (currentStructure.mainTimeGridPrimitive) {
-      currentStructure.candleSeries.detachPrimitive(currentStructure.mainTimeGridPrimitive)
+      const series = currentStructure.mainTimeGridSeries ?? currentStructure.candleSeries
+      series.detachPrimitive(currentStructure.mainTimeGridPrimitive)
       currentStructure.mainTimeGridPrimitive = null
     }
+    currentStructure.mainTimeGridSeries = null
     if (currentStructure.mainPriceGridPrimitive) {
-      currentStructure.candleSeries.detachPrimitive(currentStructure.mainPriceGridPrimitive)
+      const series = currentStructure.mainPriceGridSeries ?? currentStructure.candleSeries
+      series.detachPrimitive(currentStructure.mainPriceGridPrimitive)
       currentStructure.mainPriceGridPrimitive = null
     }
-    if (currentStructure.indicatorSeries && currentStructure.indicatorTimeGridPrimitive) {
-      currentStructure.indicatorSeries.detachPrimitive(currentStructure.indicatorTimeGridPrimitive)
+    currentStructure.mainPriceGridSeries = null
+    if (currentStructure.indicatorTimeGridPrimitive) {
+      const series = currentStructure.indicatorTimeGridSeries ?? currentStructure.indicatorSeries
+      series?.detachPrimitive(currentStructure.indicatorTimeGridPrimitive)
       currentStructure.indicatorTimeGridPrimitive = null
     }
-    if (currentStructure.indicatorSeries && currentStructure.indicatorPriceGridPrimitive) {
-      currentStructure.indicatorSeries.detachPrimitive(currentStructure.indicatorPriceGridPrimitive)
+    currentStructure.indicatorTimeGridSeries = null
+    if (currentStructure.indicatorPriceGridPrimitive) {
+      const series = currentStructure.indicatorPriceGridSeries ?? currentStructure.indicatorSeries
+      series?.detachPrimitive(currentStructure.indicatorPriceGridPrimitive)
       currentStructure.indicatorPriceGridPrimitive = null
     }
+    currentStructure.indicatorPriceGridSeries = null
     if (currentStructure.volumeSeries && currentStructure.volumeTimeGridPrimitive) {
-      currentStructure.volumeSeries.detachPrimitive(currentStructure.volumeTimeGridPrimitive)
+      const series = currentStructure.volumeTimeGridSeries ?? currentStructure.volumeSeries
+      series.detachPrimitive(currentStructure.volumeTimeGridPrimitive)
       currentStructure.volumeTimeGridPrimitive = null
     }
+    currentStructure.volumeTimeGridSeries = null
     currentStructure.timeGridSource = null
+    currentStructure.mainTimeGridSource = null
+    currentStructure.indicatorTimeGridSource = null
+    currentStructure.volumeTimeGridSource = null
     currentStructure.mainPriceTicksSource = null
     currentStructure.indicatorPriceTicksSource = null
     currentStructure.hlinePriceLines.forEach(({ series, line }) => {
