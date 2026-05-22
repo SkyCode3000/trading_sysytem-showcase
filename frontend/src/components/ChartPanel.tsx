@@ -176,6 +176,7 @@ export default function ChartPanel({ showToolbar = false }: ChartPanelProps) {
         }
       >
         <ChartCanvas
+          key={`${symbol}:${timeframe}`}
           bars={bars}
           result={result}
           strategyXRay={strategyXRay}

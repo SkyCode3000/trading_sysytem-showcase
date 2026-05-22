@@ -336,6 +336,7 @@ export default function BotChartPanel() {
         }
       >
         <ChartCanvas
+          key={contextKey}
           bars={bars}
           result={result}
           marketSyminfo={marketSyminfo}
