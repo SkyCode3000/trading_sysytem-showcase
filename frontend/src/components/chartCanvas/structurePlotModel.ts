@@ -154,8 +154,10 @@ export const buildFillSeriesMeta = ({
       const plot1 = plotDefMap.get(fill.plot1_id)
       const plot2 = plotDefMap.get(fill.plot2_id)
       const hline1 = hlineDefMap.get(fill.plot1_id)
+      const hline2 = hlineDefMap.get(fill.plot2_id)
       const hasSecondSource = plotDefMap.has(fill.plot2_id) || hlineDefMap.has(fill.plot2_id)
       if ((!plot1 && !hline1) || !hasSecondSource) return null
+      const isHlineToHlineFill = !plot1 && !plot2 && !!hline1 && !!hline2
       const referencePlot = resolveFillReferencePlot(plot1, plot2)
       const targetPaneIndex = resolveFillTargetPaneIndex(
         referencePlot,
@@ -171,7 +173,12 @@ export const buildFillSeriesMeta = ({
       return {
         key: `${fill.plot1_id}:${fill.plot2_id}`,
         targetPaneIndex,
-        options: { color: TV_THEME.text, fillMode: 'solid', ...fillPriceFormatOptions } as Record<string, unknown>,
+        options: {
+          color: TV_THEME.text,
+          fillMode: 'solid',
+          extendToPaneEdges: isHlineToHlineFill,
+          ...fillPriceFormatOptions,
+        } as Record<string, unknown>,
       }
     })
     .filter((entry): entry is FillSeriesBuildMeta => entry !== null)

@@ -16,7 +16,10 @@ import { withAlpha } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
 
 export type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number; color?: string }
-export type FillBandSeriesOptions = CustomSeriesOptions & { fillMode?: 'solid' | 'gradient' }
+export type FillBandSeriesOptions = CustomSeriesOptions & {
+  fillMode?: 'solid' | 'gradient'
+  extendToPaneEdges?: boolean
+}
 
 export type FillBandRenderPoint = {
   x: number
@@ -60,22 +63,44 @@ export const splitFillBandRenderSegments = (
   return segments
 }
 
+export const extendFillBandSegmentToPaneEdges = (
+  segment: FillBandRenderSegment,
+  paneWidth: number
+): FillBandRenderSegment => {
+  if (segment.points.length === 0 || !Number.isFinite(paneWidth) || paneWidth <= 0) {
+    return segment
+  }
+  const first = segment.points[0]
+  const last = segment.points[segment.points.length - 1]
+  const points = segment.points.slice()
+  if (first.x > 0) {
+    points.unshift({ ...first, x: 0 })
+  }
+  if (last.x < paneWidth) {
+    points.push({ ...last, x: paneWidth })
+  }
+  return { ...segment, points }
+}
+
 class FillBandRenderer implements ICustomSeriesPaneRenderer {
   private bars: readonly CustomBarItemData<Time, FillBandData>[] = []
   private visibleRange: IRange<number> | null = null
   private color = withAlpha(TV_THEME.textStrong, 0.2)
   private fillMode: 'solid' | 'gradient' = 'solid'
+  private extendToPaneEdges = false
 
   update(
     bars: readonly CustomBarItemData<Time, FillBandData>[],
     visibleRange: IRange<number> | null,
     color: string,
-    fillMode: 'solid' | 'gradient'
+    fillMode: 'solid' | 'gradient',
+    extendToPaneEdges: boolean
   ) {
     this.bars = bars
     this.visibleRange = visibleRange
     this.color = color
     this.fillMode = fillMode
+    this.extendToPaneEdges = extendToPaneEdges
   }
 
   draw(target: CanvasRenderingTarget2D, priceConverter: PriceToCoordinateConverter): void {
@@ -96,7 +121,10 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
       let points: FillBandRenderPoint[] = []
 
       const drawSegment = (segment: FillBandRenderSegment) => {
-        const { color: segmentColor, points: segmentPoints } = segment
+        const renderSegment = this.extendToPaneEdges
+          ? extendFillBandSegmentToPaneEdges(segment, mediaSize.width)
+          : segment
+        const { color: segmentColor, points: segmentPoints } = renderSegment
         if (segmentPoints.length < 2) {
           return
         }
@@ -172,7 +200,14 @@ export class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, F
   ) {
     const fillColor = seriesOptions.color ?? withAlpha(TV_THEME.textStrong, 0.2)
     const fillMode = seriesOptions.fillMode ?? 'solid'
-    this.rendererInstance.update(data.bars, data.visibleRange, fillColor, fillMode)
+    const extendToPaneEdges = seriesOptions.extendToPaneEdges ?? false
+    this.rendererInstance.update(
+      data.bars,
+      data.visibleRange,
+      fillColor,
+      fillMode,
+      extendToPaneEdges
+    )
   }
 
   priceValueBuilder(plotRow: FillBandData): CustomSeriesPricePlotValues {
@@ -185,6 +220,6 @@ export class FillBandView implements ICustomSeriesPaneView<Time, FillBandData, F
   }
 
   defaultOptions(): FillBandSeriesOptions {
-    return { ...customSeriesDefaultOptions, fillMode: 'solid' }
+    return { ...customSeriesDefaultOptions, fillMode: 'solid', extendToPaneEdges: false }
   }
 }

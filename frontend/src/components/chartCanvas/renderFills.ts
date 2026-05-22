@@ -191,6 +191,7 @@ export function renderFillSeries({
     const hline2 = hlineDefMap.get(fill.plot2_id)
     const values1 = plotValues[fill.plot1_id]
     const values2 = plotValues[fill.plot2_id]
+    const isHlineToHlineFill = !plot1 && !plot2 && !!hline1 && !!hline2
 
     if ((!plot1 && !hline1) || (!plot2 && !hline2)) return
     if ((plot1 && !values1) || (plot2 && !values2)) return
@@ -247,12 +248,14 @@ export function renderFillSeries({
     const fillOptions = {
       color: fillColor,
       fillMode: 'solid',
+      extendToPaneEdges: isHlineToHlineFill,
       visible: true,
       ...fillPriceFormatOptions,
     } as FillBandSeriesOptions
     const fillOptionsKey = optionKey(
       fillKey,
       fillColor,
+      fillOptions.extendToPaneEdges,
       fillOptions.visible,
       ...priceFormatKeyParts(fillPriceFormat)
     )
