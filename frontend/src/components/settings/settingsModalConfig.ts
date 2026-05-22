@@ -33,12 +33,12 @@ export const TABS: {
     icon: User,
   },
   {
-    id: 'llm',
-    label: 'LLM',
-    labelKey: 'settings.tab.llm.label',
-    description: 'Model routing and API credentials',
-    descriptionKey: 'settings.tab.llm.description',
-    icon: Key,
+    id: 'appearance',
+    label: 'Appearance',
+    labelKey: 'settings.tab.appearance.label',
+    description: 'Theme and visual workspace mode',
+    descriptionKey: 'settings.tab.appearance.description',
+    icon: Palette,
   },
   {
     id: 'telegram',
@@ -49,20 +49,20 @@ export const TABS: {
     icon: Send,
   },
   {
+    id: 'llm',
+    label: 'LLM',
+    labelKey: 'settings.tab.llm.label',
+    description: 'Model routing and API credentials',
+    descriptionKey: 'settings.tab.llm.description',
+    icon: Key,
+  },
+  {
     id: 'about',
     label: 'About',
     labelKey: 'settings.tab.about.label',
     description: 'Developer contact and product credits',
     descriptionKey: 'settings.tab.about.description',
     icon: Info,
-  },
-  {
-    id: 'appearance',
-    label: 'Appearance',
-    labelKey: 'settings.tab.appearance.label',
-    description: 'Theme and visual workspace mode',
-    descriptionKey: 'settings.tab.appearance.description',
-    icon: Palette,
   },
 ]
 
