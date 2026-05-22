@@ -327,6 +327,9 @@ async fn main() -> anyhow::Result<()> {
     if !env_flag_enabled("PINE_SKIP_RESUME_COMPILES") {
         handlers::resume_interrupted_script_compiles(state.clone()).await;
     }
+    if !env_flag_enabled("PINE_SKIP_RESUME_BOTS") {
+        bot_manager::resume_persisted_bots(state.clone()).await;
+    }
     if env_flag_enabled("PINE_ENABLE_EMBEDDED_TRADINGVIEW_COLLECTOR")
         && !env_flag_enabled("PINE_SKIP_RESUME_TRADINGVIEW_COLLECTOR")
     {

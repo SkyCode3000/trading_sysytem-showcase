@@ -407,7 +407,10 @@ async fn update_snapshot_from_event(event: &Value, last_snapshot: &Arc<RwLock<Op
 type SharedStdout = Arc<Mutex<tokio::io::Stdout>>;
 
 pub(crate) async fn run_realtime_worker_stdio() -> anyhow::Result<()> {
-    let config = AppConfig::from_env();
+    let mut config = AppConfig::from_env();
+    let worker_connections = worker_db_max_connections("PINE_REALTIME_WORKER_DB_MAX_CONNECTIONS");
+    config.database.max_connections = worker_connections;
+    config.database.min_connections = 0;
     let state =
         AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
     let stdout = Arc::new(Mutex::new(tokio::io::stdout()));
@@ -447,6 +450,14 @@ pub(crate) async fn run_realtime_worker_stdio() -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn worker_db_max_connections(env_name: &str) -> u32 {
+    std::env::var(env_name)
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(1)
 }
 
 async fn handle_realtime_worker_command(

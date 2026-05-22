@@ -213,6 +213,9 @@ pub(in crate::bot_manager) async fn run_bot_loop(
     let mut pending_order_bindings: HashMap<String, PendingOrderBinding> = HashMap::new();
     let mut position_state = BotPositionState::default();
     let mut stats = BotRuntimeStats::default();
+    stats.last_bar = bars.last().cloned();
+    stats.last_price = startup_price;
+    stats.last_update = startup_time;
     if let Some(strategy_state) = interpreter.strategy_state().cloned() {
         sync_initial_strategy_state(
             &state,

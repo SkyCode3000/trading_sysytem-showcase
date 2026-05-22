@@ -81,6 +81,21 @@ impl BotRepository {
         rows.into_iter().map(row_to_bot).collect()
     }
 
+    pub async fn list_restart_candidates(&self) -> Result<Vec<BotRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT id, owner_id, script_id, status, symbol, timeframe, mode, config, created_at, updated_at
+            FROM bots
+            WHERE status IN ('starting', 'running')
+            ORDER BY updated_at ASC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_bot).collect()
+    }
+
     pub async fn get(&self, id: Uuid) -> Result<Option<BotRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"

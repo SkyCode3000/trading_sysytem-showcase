@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { api, ApiClientError } from '../lib/api'
+import { api } from '../lib/api'
 import { buildBacktestResult } from '../lib/backtestRunnerResponse'
 import { detectPineVersion } from '../lib/pineVersion'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
@@ -10,10 +10,20 @@ import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { shallow } from 'zustand/shallow'
 import { normalizeTimeframe } from '../lib/timeframe'
 import { loadSymbolMarketStats } from '../lib/marketMetadata'
-import type { SymbolMarketStat } from '../lib/api'
+import {
+  buildBotMonitorCacheKey,
+  buildBotMonitorCompileKey,
+  evictBotMonitorCompile,
+  readBotMonitorCompile,
+  readBotMonitorSeed,
+  writeBotMonitorCompile,
+  writeBotMonitorSeed,
+} from '../lib/botMonitorCache'
+import type { CompileResponse, ScriptResponse, SymbolMarketStat } from '../lib/api'
 
 const INITIAL_HISTORY_LIMIT = 4000
 const MARKET_STAT_REFRESH_MS = 15000
+const EXECUTION_DATA_REFRESH_MIN_MS = 2000
 const INLINE_REALTIME_ENV = 'PINE_ALLOW_INLINE_REALTIME'
 const INLINE_REALTIME_DISABLED_NEEDLE = 'Realtime Pine execution is disabled'
 
@@ -24,12 +34,49 @@ const stripMarketVenue = (symbol: string) => symbol.split(':').pop() ?? symbol
 const errorMessage = (err: unknown, fallback = 'Request failed') =>
   err instanceof Error ? err.message : fallback
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const isBotWorkerMonitorStatus = (status?: string | null) =>
+  (status ?? '').trim().toLowerCase() === 'running'
+
+const readFiniteNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+
+const readBotWorkerBar = (
+  stats: Record<string, unknown> | null | undefined,
+  key: 'last_bar' | 'last_confirmed_bar',
+): OhlcvBar | null => {
+  const raw = stats?.[key]
+  if (!isRecord(raw)) return null
+  const time = readFiniteNumber(raw.time)
+  const open = readFiniteNumber(raw.open)
+  const high = readFiniteNumber(raw.high)
+  const low = readFiniteNumber(raw.low)
+  const close = readFiniteNumber(raw.close)
+  const volume = readFiniteNumber(raw.volume)
+  if (time === null || open === null || high === null || low === null || close === null) {
+    return null
+  }
+  return { time, open, high, low, close, volume: volume ?? 0 }
+}
+
 const isInlineRealtimeDisabledError = (err: unknown) => {
   const message = errorMessage(err, '')
   return (
     message.includes(INLINE_REALTIME_DISABLED_NEEDLE) ||
-    message.includes(INLINE_REALTIME_ENV) ||
-    (err instanceof ApiClientError && err.status === 503 && err.code === 'API_EXECUTION')
+    message.includes(INLINE_REALTIME_ENV)
+  )
+}
+
+const isStaleCompileRuntimeError = (err: unknown) => {
+  const message = errorMessage(err, '').toLowerCase()
+  return (
+    message.includes('ir') &&
+    (message.includes('not found') ||
+      message.includes('unknown') ||
+      message.includes('missing') ||
+      message.includes('expired'))
   )
 }
 
@@ -110,21 +157,66 @@ export default function BotMarketDataController() {
   const sessionRef = useRef(realtimeSessionId)
   const stoppedRef = useRef(false)
   const loadRunRef = useRef(0)
+  const executionRefreshTimerRef = useRef<number | null>(null)
+  const executionRefreshPendingBotRef = useRef<string | null>(null)
+  const lastExecutionRefreshAtRef = useRef(0)
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
 
+  useEffect(
+    () => () => {
+      if (executionRefreshTimerRef.current !== null) {
+        window.clearTimeout(executionRefreshTimerRef.current)
+        executionRefreshTimerRef.current = null
+      }
+    },
+    [],
+  )
+
   const refreshExecutionData = useCallback(
     async (botId: string) => {
+      if (useBotWorkspaceStore.getState().selectedBotId !== botId) return
       const [orders, fills] = await Promise.all([
         api.listBotOrders(botId, 1000),
         api.listBotFills(botId, 1000),
       ])
-      if (stoppedRef.current) return
+      if (stoppedRef.current || useBotWorkspaceStore.getState().selectedBotId !== botId) return
       setBotOrders(orders)
       setBotFills(fills)
     },
     [setBotFills, setBotOrders],
+  )
+
+  const scheduleExecutionDataRefresh = useCallback(
+    (botId: string) => {
+      executionRefreshPendingBotRef.current = botId
+      if (executionRefreshTimerRef.current !== null) return
+      const elapsed = Date.now() - lastExecutionRefreshAtRef.current
+      const delay = Math.max(0, EXECUTION_DATA_REFRESH_MIN_MS - elapsed)
+      executionRefreshTimerRef.current = window.setTimeout(() => {
+        executionRefreshTimerRef.current = null
+        const pendingBotId = executionRefreshPendingBotRef.current
+        executionRefreshPendingBotRef.current = null
+        if (!pendingBotId || stoppedRef.current) return
+        lastExecutionRefreshAtRef.current = Date.now()
+        void refreshExecutionData(pendingBotId).catch(() => undefined)
+      }, delay)
+    },
+    [refreshExecutionData],
+  )
+
+  const applyBotWorkerStatsUpdate = useCallback(
+    (stats: Record<string, unknown> | null | undefined) => {
+      const bar = readBotWorkerBar(stats, 'last_bar')
+      if (!bar) return
+      const confirmedBar = readBotWorkerBar(stats, 'last_confirmed_bar')
+      applyBarUpdate({
+        bar,
+        confirmedBar: confirmedBar ?? undefined,
+      })
+    },
+    [applyBarUpdate],
   )
 
   const refreshMarketStat = useCallback(
@@ -206,37 +298,91 @@ export default function BotMarketDataController() {
       if (normalizeMarketSymbol(currentSymbol) !== normalizeMarketSymbol(symbol)) return
       setMarketStat(findSymbolMarketStat(stats, symbol))
     }
+    const stopRealtimeSessionInBackground = (sessionId: string | null) => {
+      if (!sessionId) return
+      void api.realtimeStop(sessionId).catch(() => undefined)
+    }
+    const detachCurrentRealtimeSession = () => {
+      const sessionId = sessionRef.current
+      if (!sessionId) return
+      sessionRef.current = null
+      setRealtimeSessionId(null)
+      stopRealtimeSessionInBackground(sessionId)
+    }
+    const compileStrategyForLoad = async (
+      strategy: ScriptResponse,
+      options?: { force?: boolean },
+    ): Promise<{ compileRes: CompileResponse; cacheKey: string; fromCache: boolean } | null> => {
+      const pineVersion = detectPineVersion(strategy.code)
+      const cacheKey = buildBotMonitorCompileKey({
+        scriptId: strategy.id,
+        scriptVersion: strategy.version,
+        scriptUpdatedAt: strategy.updated_at,
+        pineVersion,
+      })
+      const cachedCompile = options?.force ? null : readBotMonitorCompile(cacheKey)
+      if (cachedCompile) {
+        setScriptMetadata(cachedCompile.script_metadata ?? null)
+        return { compileRes: cachedCompile, cacheKey, fromCache: true }
+      }
+
+      setLoadState('backtest', 'Compiling strategy')
+      const compileRes = await api.compile(strategy.code, pineVersion)
+      if (!isCurrentLoad()) return null
+      writeBotMonitorCompile(cacheKey, compileRes)
+      setScriptMetadata(compileRes.script_metadata ?? null)
+      return { compileRes, cacheKey, fromCache: false }
+    }
+    const startRealtimeForLoad = async (
+      compileRes: CompileResponse,
+      botSymbol: string,
+      botTimeframe: string,
+      historyBars: OhlcvBar[],
+      inputs?: Record<string, unknown>,
+    ): Promise<{ completed: boolean; warning: string | null; staleCompile: boolean }> => {
+      if (historyBars.length === 0) {
+        return { completed: true, warning: null, staleCompile: false }
+      }
+      setLoadState('realtime', 'Starting realtime monitor')
+      try {
+        const realtimeRes = await api.realtimeStart({
+          ir_id: compileRes.ir_id,
+          symbol: botSymbol,
+          timeframe: botTimeframe,
+          history: historyBars,
+          inputs,
+        })
+        if (!isCurrentLoad()) {
+          stopRealtimeSessionInBackground(realtimeRes.session_id)
+          return { completed: false, warning: null, staleCompile: false }
+        }
+        sessionRef.current = realtimeRes.session_id
+        setRealtimeSessionId(realtimeRes.session_id)
+        applyRealtimeSnapshot(realtimeRes.snapshot)
+        return { completed: true, warning: null, staleCompile: false }
+      } catch (err) {
+        if (!isCurrentLoad()) return { completed: false, warning: null, staleCompile: false }
+        setRealtimeSessionId(null)
+        return {
+          completed: true,
+          warning: realtimeFallbackMessage(err),
+          staleCompile: isStaleCompileRuntimeError(err),
+        }
+      }
+    }
 
     const loadBot = async () => {
       if (!selectedBotId) {
-        if (sessionRef.current) {
-          await api.realtimeStop(sessionRef.current)
-          if (isCurrentLoad()) {
-            setRealtimeSessionId(null)
-          }
-        }
+        detachCurrentRealtimeSession()
         if (isCurrentLoad()) {
           reset()
         }
         return
       }
       try {
+        detachCurrentRealtimeSession()
+        reset()
         setLoadState('loading', 'Preparing bot monitor')
-        setBars([])
-        setBarsMeta(null, null)
-        setResult(null)
-        setScriptMetadata(null)
-        setSelectedBot(null)
-        setLiveBoundaryTime(null)
-        setMarketStat(null)
-        setBotOrders([])
-        setBotFills([])
-
-        if (sessionRef.current) {
-          await api.realtimeStop(sessionRef.current)
-          if (!isCurrentLoad()) return
-          setRealtimeSessionId(null)
-        }
 
         const bots = await api.listBots()
         if (!isCurrentLoad()) return
@@ -254,6 +400,71 @@ export default function BotMarketDataController() {
         const botTimeframe = normalizeTimeframe(bot.timeframe)
         setSymbol(botSymbol)
         setTimeframe(botTimeframe)
+        const inputs =
+          bot.config && typeof bot.config === 'object'
+            ? (bot.config.inputs as Record<string, unknown> | undefined)
+            : undefined
+        const strategy = bot.script_id ? await api.getScript(bot.script_id) : null
+        if (!isCurrentLoad()) return
+
+        if (strategy) {
+          const monitorCacheKey = buildBotMonitorCacheKey({
+            scriptId: strategy.id,
+            scriptVersion: strategy.version,
+            scriptUpdatedAt: strategy.updated_at,
+            symbol: botSymbol,
+            timeframe: botTimeframe,
+            inputs,
+            historyLimit: INITIAL_HISTORY_LIMIT,
+          })
+          const cachedSeed = readBotMonitorSeed(monitorCacheKey)
+          if (cachedSeed) {
+            setLoadState('history', `Restoring cached ${botSymbol} ${botTimeframe}`)
+            setBars(cachedSeed.bars)
+            setBarsMeta(botSymbol, botTimeframe)
+            setMarketSyminfo(cachedSeed.syminfo ?? null)
+            setResult(cachedSeed.result)
+            setScriptMetadata(cachedSeed.scriptMetadata)
+            void refreshMarketStatForLoad(botSymbol).catch(() => {
+              if (isCurrentLoad()) setMarketStat(null)
+            })
+            await refreshExecutionDataForLoad(selectedBotId).catch(() => undefined)
+            if (isBotWorkerMonitorStatus(bot.status)) {
+              applyBotWorkerStatsUpdate(bot.stats as Record<string, unknown> | null | undefined)
+              setLoadState('running', 'Bot worker monitor is live')
+              return
+            }
+            const compileInfo = await compileStrategyForLoad(strategy)
+            if (!compileInfo) return
+            let realtimeResult = await startRealtimeForLoad(
+              compileInfo.compileRes,
+              botSymbol,
+              botTimeframe,
+              cachedSeed.bars,
+              inputs,
+            )
+            if (!realtimeResult.completed) return
+            if (realtimeResult.staleCompile && compileInfo.fromCache) {
+              evictBotMonitorCompile(compileInfo.cacheKey)
+              const freshCompileInfo = await compileStrategyForLoad(strategy, { force: true })
+              if (!freshCompileInfo) return
+              realtimeResult = await startRealtimeForLoad(
+                freshCompileInfo.compileRes,
+                botSymbol,
+                botTimeframe,
+                cachedSeed.bars,
+                inputs,
+              )
+              if (!realtimeResult.completed) return
+            }
+            setLoadState(
+              'running',
+              realtimeResult.warning ? 'Historical monitor ready' : 'Bot monitor is live',
+              realtimeResult.warning,
+            )
+            return
+          }
+        }
 
         setLoadState('history', `Loading ${botSymbol} ${botTimeframe}`)
         const dataRes = await api.getData(
@@ -273,68 +484,103 @@ export default function BotMarketDataController() {
         })
         await refreshExecutionDataForLoad(selectedBotId).catch(() => undefined)
 
-        if (!bot.script_id) {
+        if (!strategy) {
+          if (isBotWorkerMonitorStatus(bot.status)) {
+            applyBotWorkerStatsUpdate(bot.stats as Record<string, unknown> | null | undefined)
+            setLoadState('running', 'Bot worker monitor is live')
+            return
+          }
           setLoadState('running', 'Chart history loaded')
           return
         }
-        setLoadState('backtest', 'Compiling strategy')
-        const strategy = await api.getScript(bot.script_id)
-        if (!isCurrentLoad()) return
-        const compileRes = await api.compile(strategy.code, detectPineVersion(strategy.code))
-        if (!isCurrentLoad()) return
-        setScriptMetadata(compileRes.script_metadata ?? null)
-
-        const inputs =
-          bot.config && typeof bot.config === 'object'
-            ? (bot.config.inputs as Record<string, unknown> | undefined)
-            : undefined
+        let compileInfo = await compileStrategyForLoad(strategy)
+        if (!compileInfo) return
 
         if (historyBars.length > 0) {
           setLoadState('backtest', 'Running historical backtest')
-          const backtestRes = await api.backtest(
-            compileRes.ir_id,
-            botSymbol,
-            botTimeframe,
-            undefined,
-            inputs,
-            'cpu',
-            undefined,
-            historyBars,
-            { include_logs: false },
+          const runHistoricalBacktest = (irId: string) =>
+            api.backtest(
+              irId,
+              botSymbol,
+              botTimeframe,
+              undefined,
+              inputs,
+              'cpu',
+              undefined,
+              historyBars,
+              { include_logs: false },
           )
+          let backtestRes: Awaited<ReturnType<typeof api.backtest>>
+          try {
+            backtestRes = await runHistoricalBacktest(compileInfo.compileRes.ir_id)
+          } catch (err) {
+            if (!compileInfo.fromCache || !isStaleCompileRuntimeError(err)) {
+              throw err
+            }
+            evictBotMonitorCompile(compileInfo.cacheKey)
+            const freshCompileInfo = await compileStrategyForLoad(strategy, { force: true })
+            if (!freshCompileInfo) return
+            compileInfo = freshCompileInfo
+            backtestRes = await runHistoricalBacktest(compileInfo.compileRes.ir_id)
+          }
           if (!isCurrentLoad()) return
-          setResult(buildBacktestResult({
+          const historicalResult = buildBacktestResult({
             response: backtestRes,
             previousResult: null,
             sourceBarIndexOffset: 0,
             barsContextLength: historyBars.length,
-          }))
-        }
-
-        let realtimeWarning: string | null = null
-        if (historyBars.length > 0) {
-          setLoadState('realtime', 'Starting realtime monitor')
-          try {
-            const realtimeRes = await api.realtimeStart({
-              ir_id: compileRes.ir_id,
+          })
+          setResult(historicalResult)
+          writeBotMonitorSeed(
+            buildBotMonitorCacheKey({
+              scriptId: strategy.id,
+              scriptVersion: strategy.version,
+              scriptUpdatedAt: strategy.updated_at,
               symbol: botSymbol,
               timeframe: botTimeframe,
-              history: historyBars,
               inputs,
-            })
-            if (!isCurrentLoad()) return
-            setRealtimeSessionId(realtimeRes.session_id)
-            applyRealtimeSnapshot(realtimeRes.snapshot)
-          } catch (err) {
-            if (!isCurrentLoad()) return
-            setRealtimeSessionId(null)
-            realtimeWarning = realtimeFallbackMessage(err)
-          }
+              historyLimit: INITIAL_HISTORY_LIMIT,
+            }),
+            {
+              bars: historyBars,
+              syminfo: dataRes.syminfo ?? null,
+              result: historicalResult,
+              scriptMetadata: compileInfo.compileRes.script_metadata ?? null,
+            },
+          )
+        }
+
+        if (isBotWorkerMonitorStatus(bot.status)) {
+          applyBotWorkerStatsUpdate(bot.stats as Record<string, unknown> | null | undefined)
+          setLoadState('running', 'Bot worker monitor is live')
+          return
+        }
+
+        let realtimeResult = await startRealtimeForLoad(
+          compileInfo.compileRes,
+          botSymbol,
+          botTimeframe,
+          historyBars,
+          inputs,
+        )
+        if (!realtimeResult.completed) return
+        if (realtimeResult.staleCompile && compileInfo.fromCache) {
+          evictBotMonitorCompile(compileInfo.cacheKey)
+          const freshCompileInfo = await compileStrategyForLoad(strategy, { force: true })
+          if (!freshCompileInfo) return
+          realtimeResult = await startRealtimeForLoad(
+            freshCompileInfo.compileRes,
+            botSymbol,
+            botTimeframe,
+            historyBars,
+            inputs,
+          )
+          if (!realtimeResult.completed) return
         }
         setLoadState(
           'running',
-          realtimeWarning ? 'Historical monitor ready' : 'Bot monitor is live',
-          realtimeWarning,
+          realtimeResult.warning ? 'Historical monitor ready' : 'Bot monitor is live',
+          realtimeResult.warning,
         )
       } catch (err) {
         if (!isCurrentLoad()) return
@@ -352,6 +598,7 @@ export default function BotMarketDataController() {
       if (loadRunRef.current === loadRunId) {
         stoppedRef.current = true
       }
+      detachCurrentRealtimeSession()
     }
   }, [
     selectedBotId,
@@ -369,6 +616,7 @@ export default function BotMarketDataController() {
     setLiveBoundaryTime,
     setBotOrders,
     setBotFills,
+    applyBotWorkerStatsUpdate,
     applyRealtimeSnapshot,
     reset,
   ])
@@ -394,8 +642,17 @@ export default function BotMarketDataController() {
         updated_at: lastBotUpdate.updated_at,
       })
     }
-    void refreshExecutionData(selectedBotId).catch(() => undefined)
-  }, [lastBotUpdate, refreshExecutionData, selectedBotId, setSelectedBot])
+    if (isBotWorkerMonitorStatus(lastBotUpdate.status)) {
+      applyBotWorkerStatsUpdate(lastBotUpdate.stats)
+    }
+    scheduleExecutionDataRefresh(selectedBotId)
+  }, [
+    applyBotWorkerStatsUpdate,
+    lastBotUpdate,
+    scheduleExecutionDataRefresh,
+    selectedBotId,
+    setSelectedBot,
+  ])
 
   return null
 }

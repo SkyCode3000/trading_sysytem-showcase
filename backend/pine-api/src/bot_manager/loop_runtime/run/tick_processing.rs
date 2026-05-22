@@ -36,6 +36,12 @@ pub(super) async fn process_market_tick(
         Err(_) => return,
     };
 
+    stats.last_bar = Some(aggregation.bar.clone());
+    stats.last_confirmed_bar = aggregation.confirmed_bar.clone().map(|mut bar| {
+        bar.close_time = aggregation.confirmed_close_time;
+        bar
+    });
+
     if let Some(mut confirmed) = aggregation.confirmed_bar {
         confirmed.close_time = aggregation.confirmed_close_time;
         let confirmed_time = confirmed

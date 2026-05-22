@@ -17,6 +17,7 @@ use pine_runtime::syminfo::Syminfo;
 use serde_json::json;
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot, Mutex};
+use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::compiler_cache::compile_cached;
@@ -315,7 +316,10 @@ fn prune_finished_processes(map: &mut HashMap<Uuid, BotHandle>) {
 pub async fn run_bot_worker(bot_id: String, owner_id: String) -> anyhow::Result<()> {
     let bot_id = Uuid::parse_str(&bot_id)?;
     let owner_id = Uuid::parse_str(&owner_id)?;
-    let config = AppConfig::from_env();
+    let mut config = AppConfig::from_env();
+    let worker_connections = worker_db_max_connections("PINE_BOT_WORKER_DB_MAX_CONNECTIONS");
+    config.database.max_connections = worker_connections;
+    config.database.min_connections = 0;
     let state =
         AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
     let (_stop_tx, stop_rx) = oneshot::channel();
@@ -323,6 +327,67 @@ pub async fn run_bot_worker(bot_id: String, owner_id: String) -> anyhow::Result<
     tokio::spawn(run_bot_worker_stdio(command_tx));
     run_bot_loop(state, bot_id, owner_id, stop_rx, command_rx).await;
     Ok(())
+}
+
+pub async fn resume_persisted_bots(state: AppState) {
+    let bot_repo = BotRepository::new(state.db().pool().clone());
+    let bots = match bot_repo.list_restart_candidates().await {
+        Ok(bots) => bots,
+        Err(error) => {
+            warn!("Failed to load paper bot restart candidates: {error}");
+            return;
+        }
+    };
+    if bots.is_empty() {
+        return;
+    }
+
+    let mut resumed = 0usize;
+    let mut failed = 0usize;
+    for bot in bots {
+        if state.bot_manager().is_running(bot.id).await {
+            continue;
+        }
+        log_bot_event(
+            &bot_repo,
+            bot.id,
+            None,
+            "info",
+            "Server restarted. Resuming paper bot worker.",
+            json!({ "previous_status": bot.status }),
+        )
+        .await;
+        match state
+            .bot_manager()
+            .start_bot(state.clone(), bot.id, bot.owner_id)
+            .await
+        {
+            Ok(()) => resumed += 1,
+            Err(error) => {
+                failed += 1;
+                warn!(
+                    bot_id = %bot.id,
+                    owner_id = %bot.owner_id,
+                    "Failed to resume paper bot after backend restart: {error}"
+                );
+                let _ = bot_repo.update_status(bot.id, bot.owner_id, "error").await;
+                log_bot_event(
+                    &bot_repo,
+                    bot.id,
+                    None,
+                    "error",
+                    "Failed to resume paper bot worker after backend restart.",
+                    json!({ "error": error.to_string() }),
+                )
+                .await;
+            }
+        }
+    }
+
+    info!(
+        resumed,
+        failed, "Processed paper bot restart candidates after backend restart"
+    );
 }
 
 fn should_run_bot_in_worker() -> bool {
@@ -337,6 +402,14 @@ fn should_run_bot_in_worker() -> bool {
             .map(str::to_ascii_lowercase),
         Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
     )
+}
+
+fn worker_db_max_connections(env_name: &str) -> u32 {
+    std::env::var(env_name)
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(1)
 }
 
 fn emit_bot_update(

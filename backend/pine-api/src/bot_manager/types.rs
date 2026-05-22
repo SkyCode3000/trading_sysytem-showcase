@@ -42,6 +42,8 @@ pub(super) struct BotRuntimeStats {
     pub(super) trades: u64,
     pub(super) last_price: f64,
     pub(super) last_update: i64,
+    pub(super) last_bar: Option<Bar>,
+    pub(super) last_confirmed_bar: Option<Bar>,
     pub(super) calibration: super::calibration::BotCalibrationState,
 }
 
@@ -58,9 +60,23 @@ impl BotRuntimeStats {
             "trades": self.trades,
             "last_price": if self.last_price == 0.0 { json!(null) } else { json!(self.last_price) },
             "last_update": if self.last_update == 0 { json!(null) } else { json!(self.last_update) },
+            "last_bar": self.last_bar.as_ref().map(bar_to_json),
+            "last_confirmed_bar": self.last_confirmed_bar.as_ref().map(bar_to_json),
             "calibration": if self.calibration.is_empty() { json!(null) } else { self.calibration.to_json() },
         })
     }
+}
+
+fn bar_to_json(bar: &Bar) -> serde_json::Value {
+    json!({
+        "time": bar.time,
+        "open": bar.open,
+        "high": bar.high,
+        "low": bar.low,
+        "close": bar.close,
+        "volume": bar.volume,
+        "close_time": bar.close_time,
+    })
 }
 
 pub(super) fn parse_execution_mode(config: &serde_json::Value) -> BotExecutionMode {
