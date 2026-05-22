@@ -32,6 +32,16 @@ export const buildPaneObjectCarrierData = (
     return { time: toTimestamp(bar.time) }
   })
 
+export const clearPaneObjectCarrierSeries = (structure: ChartStructure) => {
+  const carrier = structure.indicatorPaneObjectsSeries
+  if (!carrier) return
+  carrier.setData([])
+  if (structure.indicatorSeries === carrier) {
+    structure.indicatorSeries = null
+  }
+  structure.indicatorPaneObjectsSeries = null
+}
+
 export const renderPaneObjects = ({
   attachGridLines,
   attachPriceGridLines,
@@ -140,10 +150,10 @@ export const renderPaneObjects = ({
     const targetSeries = structure.indicatorPaneObjectsSeries ?? structure.indicatorSeries
     if (targetSeries) {
       targetSeries.detachPrimitive(structure.indicatorPaneObjectsPrimitive)
-      if (structure.indicatorPaneObjectsSeries) {
-        structure.indicatorPaneObjectsSeries.setData([])
-      }
     }
     structure.indicatorPaneObjectsPrimitive = null
+    clearPaneObjectCarrierSeries(structure)
+  } else if (structure.indicatorPaneObjectsSeries) {
+    clearPaneObjectCarrierSeries(structure)
   }
 }
