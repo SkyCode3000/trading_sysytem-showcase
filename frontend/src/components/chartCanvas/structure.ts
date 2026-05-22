@@ -62,6 +62,15 @@ export const buildChartStructure = ({
     scriptMetadata,
     safeResult.pineVersion
   )
+  const fillSeries = createFillSeries({
+    chart,
+    indicatorPaneIndex,
+    mainPriceFormat,
+    plotDefMap,
+    safeResult,
+    scriptMetadata,
+    series,
+  })
   const builtSeries = overlayPlotsBehindCandles
     ? { ...createPlots(), ...createBase() }
     : { ...createBase(), ...createPlots() }
@@ -69,15 +78,6 @@ export const buildChartStructure = ({
   const { plotBars, plotCandles } = createBarAndCandlePlotSeries({
     chart,
     indicatorPaneIndex,
-    safeResult,
-    scriptMetadata,
-    series,
-  })
-  const fillSeries = createFillSeries({
-    chart,
-    indicatorPaneIndex,
-    mainPriceFormat,
-    plotDefMap,
     safeResult,
     scriptMetadata,
     series,
