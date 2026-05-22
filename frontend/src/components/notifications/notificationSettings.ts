@@ -1,6 +1,9 @@
 import { Bell, Bot, Code2, Gauge, Settings2 } from 'lucide-react'
 import type { NotificationSettingsResponse } from '../../lib/api'
+import type { TranslationKey } from '../../i18n'
 import type { GroupDefinition, SettingsDraft, TabId } from './notificationTypes'
+
+type TFunction = (key: TranslationKey, values?: Record<string, string | number>) => string
 
 export const TABS: { id: TabId; label: string; icon: typeof Bell }[] = [
   { id: 'inbox', label: 'Inbox', icon: Bell },
@@ -131,8 +134,8 @@ export const defaultDraft = (settings: NotificationSettingsResponse | null): Set
   },
 })
 
-export const telegramSourceLabel = (source: string | undefined) => {
-  if (source === 'personal_bot') return 'Personal bot'
-  if (source === 'workspace_default') return 'Workspace default'
-  return 'Not configured'
+export const telegramSourceLabel = (t: TFunction, source: string | undefined) => {
+  if (source === 'personal_bot') return t('notifications.source.personalBot')
+  if (source === 'workspace_default') return t('notifications.source.workspaceDefault')
+  return t('notifications.source.notConfigured')
 }

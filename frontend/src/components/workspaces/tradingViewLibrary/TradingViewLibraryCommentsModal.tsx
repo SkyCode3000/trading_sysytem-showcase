@@ -1,5 +1,6 @@
 import { Heart, MessageSquare, X } from 'lucide-react'
 import type { TradingViewStoredComment } from '../../../lib/api'
+import { useI18n } from '../../../i18n'
 import Button from '../../ui/Button'
 import Modal from '../../ui/Modal'
 import { formatCount } from './tradingViewLibraryModel'
@@ -37,8 +38,8 @@ const initialsFor = (username?: string | null) => {
 
 const firstMentionFrom = (text: string) => text.trim().match(/^@[A-Za-z0-9_]+/)?.[0] ?? null
 
-const renderCommentBody = (text: string) => {
-  const source = text.trim().length > 0 ? text : 'Empty comment'
+const renderCommentBody = (text: string, emptyLabel: string) => {
+  const source = text.trim().length > 0 ? text : emptyLabel
   return source.split(mentionPattern).map((part, index) => {
     if (part.match(/^@[A-Za-z0-9_]+$/)) {
       return (
@@ -64,11 +65,14 @@ export default function TradingViewLibraryCommentsModal({
   error,
   onClose,
 }: TradingViewLibraryCommentsModalProps) {
+  const { t } = useI18n()
+  const commentCount = totalComments ?? comments.length
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      ariaLabel="TradingView comments"
+      ariaLabel={t('modal.tvComments.aria')}
       overlayClassName="px-4 py-4 backdrop-blur-sm"
       panelClassName="flex h-[min(760px,calc(100vh-40px))] w-full max-w-[980px] flex-col overflow-hidden rounded-lg"
     >
@@ -76,18 +80,18 @@ export default function TradingViewLibraryCommentsModal({
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[hsl(var(--primary)/0.88)]">
             <MessageSquare size={14} />
-            TradingView comments
+            {t('modal.tvComments.title')}
           </div>
           <h3 className="mt-2 truncate text-lg font-semibold text-foreground">{title}</h3>
           <div className="mt-1 text-xs text-muted-foreground">
             {loading
-              ? 'Loading discussion...'
-              : `${formatCount(totalComments ?? comments.length)} saved comment${
-                  (totalComments ?? comments.length) === 1 ? '' : 's'
-                }`}
+              ? t('modal.tvComments.loadingDiscussion')
+              : commentCount === 1
+                ? t('modal.tvComments.savedCommentOne')
+                : t('modal.tvComments.savedComments', { count: formatCount(commentCount) })}
           </div>
         </div>
-        <Button variant="ghost" size="xs" onClick={onClose} aria-label="Close comments">
+        <Button variant="ghost" size="xs" onClick={onClose} aria-label={t('modal.tvComments.closeAria')}>
           <X size={15} />
         </Button>
       </div>
@@ -101,16 +105,16 @@ export default function TradingViewLibraryCommentsModal({
 
         {loading ? (
           <div className="grid h-full min-h-[240px] place-items-center rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] text-sm text-muted-foreground">
-            Importing and loading comments...
+            {t('modal.tvComments.loading')}
           </div>
         ) : !error && comments.length === 0 ? (
           <div className="grid h-full min-h-[240px] place-items-center rounded-lg border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.12)] text-sm text-muted-foreground">
-            No comments were saved for this TradingView script yet.
+            {t('modal.tvComments.empty')}
           </div>
         ) : (
           <div className="space-y-3">
             {comments.map((comment) => {
-              const author = comment.author_username || 'TradingView user'
+              const author = comment.author_username || t('modal.tvComments.userFallback')
               const firstMention = firstMentionFrom(comment.body_text)
               const depth = Math.min(Math.max(comment.depth, 0), 3)
 
@@ -147,7 +151,7 @@ export default function TradingViewLibraryCommentsModal({
                             </span>
                             {firstMention ? (
                               <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary)/0.18)] bg-[hsl(var(--primary)/0.07)] px-2 py-0.5 text-[10px] font-semibold text-[hsl(var(--primary)/0.88)]">
-                                replying to {firstMention}
+                                {t('modal.tvComments.replyingTo', { mention: firstMention })}
                               </span>
                             ) : null}
                           </div>
@@ -168,7 +172,7 @@ export default function TradingViewLibraryCommentsModal({
                       </div>
 
                       <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[hsl(var(--foreground)/0.88)]">
-                        {renderCommentBody(comment.body_text)}
+                        {renderCommentBody(comment.body_text, t('modal.tvComments.emptyComment'))}
                       </p>
                     </div>
                   </div>

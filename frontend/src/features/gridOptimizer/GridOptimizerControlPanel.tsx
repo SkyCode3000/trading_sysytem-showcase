@@ -12,6 +12,7 @@ import type {
   OptimizerHealthSnapshotSummary,
   OptimizerSchedule,
 } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import Button from '../../components/ui/Button'
 import {
@@ -53,6 +54,7 @@ export default function GridOptimizerControlPanel({
   onRunSchedule,
   onSelectRun,
 }: GridOptimizerControlPanelProps) {
+  const { t } = useI18n()
   const [riskMode, setRiskMode] = useState<AutopilotRiskMode>('balanced')
   const candidates = useMemo(
     () =>
@@ -74,10 +76,10 @@ export default function GridOptimizerControlPanel({
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles size={16} className="text-muted-foreground" />
-            <PanelTitle className="truncate">Control</PanelTitle>
+            <PanelTitle className="truncate">{t('scan.control.title')}</PanelTitle>
           </div>
           <div className="flex items-center gap-2">
-            {isLoading ? <span className="text-xs text-muted-foreground">Loading...</span> : null}
+            {isLoading ? <span className="text-xs text-muted-foreground">{t('common.loading')}</span> : null}
             {onOpenDiagnostics ? (
               <Button
                 type="button"
@@ -87,7 +89,7 @@ export default function GridOptimizerControlPanel({
                 onClick={onOpenDiagnostics}
               >
                 <HeartPulse size={14} />
-                Diagnostics
+                {t('scan.control.diagnostics')}
               </Button>
             ) : null}
             <Button
@@ -98,7 +100,7 @@ export default function GridOptimizerControlPanel({
               onClick={onRefresh}
             >
               <RefreshCw size={14} />
-              Refresh
+              {t('common.refresh')}
             </Button>
           </div>
         </div>
@@ -122,9 +124,9 @@ export default function GridOptimizerControlPanel({
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground">
               <Sparkles size={16} />
             </div>
-            <div className="mt-3 text-sm font-semibold text-foreground">No candidates yet</div>
+            <div className="mt-3 text-sm font-semibold text-foreground">{t('scan.control.noCandidates')}</div>
             <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
-              Run CPU Adaptive with health diagnostics, then candidates will appear here.
+              {t('scan.control.noCandidatesCopy')}
             </div>
             <Button
               type="button"
@@ -134,7 +136,7 @@ export default function GridOptimizerControlPanel({
               onClick={onOpenNewRun}
             >
               <Gauge size={14} />
-              New scan
+              {t('scan.control.newScan')}
             </Button>
           </div>
         </PanelContent>

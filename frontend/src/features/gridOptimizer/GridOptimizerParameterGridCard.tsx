@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { InputSchemaItem } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { resolveInputParamType } from '../../lib/pineInputs'
 import Checkbox from '../../components/ui/Checkbox'
@@ -99,6 +100,7 @@ export default function GridOptimizerParameterGridCard({
   toggleSelectOption,
   updateNumericOverride,
 }: GridOptimizerParameterGridCardProps) {
+  const { t } = useI18n()
   const options = buildSelectOptions(input)
   const inputType = resolveInputParamType(input)
   const isBoolean = isBooleanInputType(inputType)
@@ -131,18 +133,18 @@ export default function GridOptimizerParameterGridCard({
         </div>
         {isReadonly ? (
           <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-2.5 py-1 text-[11px] text-muted-foreground">
-            Fixed
+            {t('scan.parameter.fixed')}
           </span>
         ) : !isEnabled ? (
           <span className="inline-flex items-center rounded-[10px] border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2.5 py-1 text-[11px] text-muted-foreground">
-            Off
+            {t('scan.parameter.off')}
           </span>
         ) : null}
       </div>
 
       {isEnabled && override.kind === 'numeric' ? (
         <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-          <ParamField label="From">
+          <ParamField label={t('scan.parameter.from')}>
             {renderSpinEdit(override.min ?? 0, (next) => updateNumericOverride(input.id, 'min', next), {
               min: input.min,
               max: input.max,
@@ -151,7 +153,7 @@ export default function GridOptimizerParameterGridCard({
               className: 'w-full',
             })}
           </ParamField>
-          <ParamField label="To">
+          <ParamField label={t('scan.parameter.to')}>
             {renderSpinEdit(override.max ?? 100, (next) => updateNumericOverride(input.id, 'max', next), {
               min: input.min,
               max: input.max,
@@ -160,7 +162,7 @@ export default function GridOptimizerParameterGridCard({
               className: 'w-full',
             })}
           </ParamField>
-          <ParamField label="Step">
+          <ParamField label={t('scan.parameter.step')}>
             {renderSpinEdit(override.step ?? 1, (next) => updateNumericOverride(input.id, 'step', next), {
               min: input.step ? Math.min(input.step, override.step ?? input.step) : undefined,
               step: numericStep,
@@ -173,7 +175,7 @@ export default function GridOptimizerParameterGridCard({
 
       {!isEnabled && override?.kind === 'numeric' ? (
         <div className="mt-3 max-w-[240px]">
-          <ParamField label="Fixed value">
+          <ParamField label={t('scan.parameter.fixedValue')}>
             {renderSpinEdit(override.fixedValue ?? 0, (next) => updateNumericOverride(input.id, 'fixedValue', next), {
               min: input.min,
               max: input.max,
@@ -189,7 +191,7 @@ export default function GridOptimizerParameterGridCard({
         <div className="mt-3">
           {!isEnabled ? (
             <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Fixed value
+              {t('scan.parameter.fixedValue')}
             </div>
           ) : null}
           {isBoolean ? (
@@ -222,13 +224,13 @@ export default function GridOptimizerParameterGridCard({
 
       {isReadonly ? (
         <div className="mt-3 text-xs text-muted-foreground/90">
-          Uses the script-defined value and is not included in the scan.
+          {t('scan.parameter.readonlyHelp')}
         </div>
       ) : null}
 
       {!isReadonly && !isEnabled ? (
         <div className="mt-3 text-xs text-muted-foreground/90">
-          Fixed during this scan and excluded from the optimization grid.
+          {t('scan.parameter.disabledHelp')}
         </div>
       ) : null}
     </div>

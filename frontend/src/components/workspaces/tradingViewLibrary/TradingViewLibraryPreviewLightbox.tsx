@@ -1,6 +1,7 @@
 import Button from '../../ui/Button'
 import Modal from '../../ui/Modal'
 import type { TradingViewPreviewLightboxState } from './tradingViewLibraryModel'
+import { useI18n } from '../../../i18n'
 
 interface TradingViewLibraryPreviewLightboxProps {
   preview: TradingViewPreviewLightboxState
@@ -11,11 +12,13 @@ export default function TradingViewLibraryPreviewLightbox({
   preview,
   onClose,
 }: TradingViewLibraryPreviewLightboxProps) {
+  const { t } = useI18n()
+
   return (
     <Modal
       open={Boolean(preview)}
       onClose={onClose}
-      ariaLabel={preview ? `Preview for ${preview.alt}` : 'TradingView preview'}
+      ariaLabel={preview ? t('modal.tvPreview.ariaFor', { name: preview.alt }) : t('modal.tvPreview.ariaFallback')}
       overlayClassName="bg-[hsl(var(--shadow)/0.82)] p-4"
       panelClassName="max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.96)]"
     >
@@ -26,10 +29,10 @@ export default function TradingViewLibraryPreviewLightbox({
               <div className="truncate text-sm font-semibold text-foreground">
                 {preview.alt}
               </div>
-              <div className="text-xs text-muted-foreground">TradingView preview</div>
+              <div className="text-xs text-muted-foreground">{t('modal.tvPreview.title')}</div>
             </div>
             <Button variant="secondary" size="sm" onClick={onClose}>
-              Close
+              {t('common.close')}
             </Button>
           </div>
           <div className="flex-1 overflow-auto bg-[hsl(var(--background)/0.28)] p-4">

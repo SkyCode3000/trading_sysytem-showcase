@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import SymbolSearchModal from '../../components/SymbolSearchModal'
 
 type GridOptimizerBuilderSymbolModalProps = {
@@ -21,6 +22,8 @@ export default function GridOptimizerBuilderSymbolModal({
   symbolDraft,
   toggleDraftSymbol,
 }: GridOptimizerBuilderSymbolModalProps) {
+  const { t } = useI18n()
+
   return (
     <SymbolSearchModal
       mode="multiple"
@@ -32,7 +35,7 @@ export default function GridOptimizerBuilderSymbolModal({
       onClose={onClose}
       onSelectAll={handleSelectAllSymbols}
       onClear={handleClearSymbols}
-      title={`Select Pairs (${symbolDraft.length} selected)`}
+      title={t('scan.symbolModal.title', { count: symbolDraft.length })}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { NumericInput } from '../settings/SettingsControls'
 import Button from '../ui/Button'
@@ -48,15 +49,16 @@ export function BotBuilderSidePanel({
   timeframe,
   timeframeOptions,
 }: BotBuilderSidePanelProps) {
+  const { t } = useI18n()
   return (
     <div className="space-y-4">
       <Panel>
         <PanelHeader className="px-4 py-3">
-          <PanelTitle className="text-sm">Market</PanelTitle>
+          <PanelTitle className="text-sm">{t('botBuilder.market')}</PanelTitle>
         </PanelHeader>
         <PanelContent className="space-y-4 px-4 py-4">
           <div>
-            <FieldLabel>Symbol</FieldLabel>
+            <FieldLabel>{t('botBuilder.symbol')}</FieldLabel>
             <button
               type="button"
               onClick={onOpenSymbolModal}
@@ -64,14 +66,14 @@ export function BotBuilderSidePanel({
             >
               <div className="min-w-0">
                 <div className="font-mono text-sm font-semibold text-foreground">{symbol}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Exchange market</div>
+                <div className="mt-1 text-xs text-muted-foreground">{t('botBuilder.exchangeMarket')}</div>
               </div>
               <Search size={14} className="text-muted-foreground transition group-hover:text-foreground" />
             </button>
           </div>
 
           <div>
-            <FieldLabel>Timeframe</FieldLabel>
+            <FieldLabel>{t('botBuilder.timeframe')}</FieldLabel>
             <div className="flex flex-wrap gap-2">
               {timeframeOptions.map((option) => {
                 const selected = timeframe === option
@@ -95,7 +97,7 @@ export function BotBuilderSidePanel({
           </div>
 
           <div>
-            <FieldLabel>Warmup bars</FieldLabel>
+            <FieldLabel>{t('botBuilder.warmupBars')}</FieldLabel>
             <NumericInput
               value={historyLimit}
               onChange={(value) => setHistoryLimit(Math.max(100, Math.trunc(value)))}
@@ -108,7 +110,7 @@ export function BotBuilderSidePanel({
               className="w-full"
             />
             <div className="mt-2 text-xs text-muted-foreground">
-              Realtime ticks with {formatCount(historyLimit)} preload bars before the first decision.
+              {t('botBuilder.warmupCopy', { count: formatCount(historyLimit) })}
             </div>
           </div>
         </PanelContent>
@@ -116,13 +118,13 @@ export function BotBuilderSidePanel({
 
       <Panel>
         <PanelHeader className="px-4 py-3">
-          <PanelTitle className="text-sm">Ready to create</PanelTitle>
+          <PanelTitle className="text-sm">{t('botBuilder.readyToCreate')}</PanelTitle>
         </PanelHeader>
         <PanelContent className="space-y-3 px-4 py-4">
-          <SummaryRow label="Script" value={scriptName ?? 'Not selected'} />
-          <SummaryRow label="Market" value={`${symbol} / ${formatTimeframeLabel(timeframe)}`} />
-          <SummaryRow label="Warmup" value={`${formatCount(historyLimit)} bars`} />
-          <SummaryRow label="Inputs" value={formatCount(inputCount)} />
+          <SummaryRow label={t('botBuilder.script')} value={scriptName ?? t('botBuilder.notSelected')} />
+          <SummaryRow label={t('botBuilder.market')} value={`${symbol} / ${formatTimeframeLabel(timeframe)}`} />
+          <SummaryRow label={t('botBuilder.warmup')} value={`${formatCount(historyLimit)} ${t('botBuilder.bars')}`} />
+          <SummaryRow label={t('botBuilder.inputs')} value={formatCount(inputCount)} />
 
           {error ? (
             <div
@@ -134,8 +136,8 @@ export function BotBuilderSidePanel({
           ) : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <SummaryChip label="Mode" value="Realtime" />
-            <SummaryChip label="Feed" value="Tick-driven" />
+            <SummaryChip label={t('botBuilder.mode')} value={t('botBuilder.realtime')} />
+            <SummaryChip label={t('botBuilder.feed')} value={t('botBuilder.tickDriven')} />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
@@ -146,7 +148,7 @@ export function BotBuilderSidePanel({
               disabled={isCreating}
               className="min-w-[108px] whitespace-nowrap"
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               onClick={onCreate}
@@ -155,7 +157,7 @@ export function BotBuilderSidePanel({
               size="md"
               className="min-w-[144px] whitespace-nowrap"
             >
-              {isCreating ? 'Creating...' : 'Create Bot'}
+              {isCreating ? t('botBuilder.creating') : t('bots.createBot')}
             </Button>
           </div>
         </PanelContent>

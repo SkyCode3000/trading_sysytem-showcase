@@ -1,4 +1,5 @@
 import type { OptimizerAdaptiveDiagnostics } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import {
   formatAdaptiveMetricNumber,
   formatAdaptiveValue,
@@ -12,6 +13,7 @@ export function GridOptimizerAdaptiveParameterSection({
 }: {
   parameters: AdaptiveParameter[]
 }) {
+  const { t } = useI18n()
   if (parameters.length === 0) return null
 
   return (
@@ -23,9 +25,9 @@ export function GridOptimizerAdaptiveParameterSection({
             className="inline-flex max-w-full items-center gap-2 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2.5 py-1.5 text-xs"
           >
             <span className="truncate font-medium text-foreground">{param.title || param.id}</span>
-            <span className="text-muted-foreground">best</span>
+            <span className="text-muted-foreground">{t('scan.adaptive.best')}</span>
             <span className="truncate text-foreground/86">{formatAdaptiveValue(param.best_value)}</span>
-            <span className="text-muted-foreground">range {param.score_range.toFixed(2)}</span>
+            <span className="text-muted-foreground">{t('scan.adaptive.range')} {param.score_range.toFixed(2)}</span>
           </div>
         ))}
       </div>
@@ -38,6 +40,7 @@ export function GridOptimizerAdaptiveMetricSection({
 }: {
   metrics: AdaptiveMetricSummary[]
 }) {
+  const { t } = useI18n()
   if (metrics.length === 0) return null
 
   return (
@@ -50,8 +53,8 @@ export function GridOptimizerAdaptiveMetricSection({
           >
             <div className="truncate font-medium text-foreground">{metric.title || metric.id}</div>
             <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
-              <span>mean {formatAdaptiveMetricNumber(metric.mean)}</span>
-              <span>median {formatAdaptiveMetricNumber(metric.median)}</span>
+              <span>{t('scan.adaptive.mean')} {formatAdaptiveMetricNumber(metric.mean)}</span>
+              <span>{t('scan.adaptive.median')} {formatAdaptiveMetricNumber(metric.median)}</span>
               <span>
                 p10-p90 {formatAdaptiveMetricNumber(metric.p10)}..{formatAdaptiveMetricNumber(metric.p90)}
               </span>

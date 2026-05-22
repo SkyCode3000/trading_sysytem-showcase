@@ -1,4 +1,5 @@
 import { SymbolSearchFilters } from './symbolSearch/SymbolSearchFilters'
+import { useI18n } from '../i18n'
 import SymbolSearchFooter from './symbolSearch/SymbolSearchFooter'
 import SymbolSearchHeader from './symbolSearch/SymbolSearchHeader'
 import {
@@ -11,8 +12,9 @@ import useSymbolSearchController from './symbolSearch/useSymbolSearchController'
 import Modal from './ui/Modal'
 
 export default function SymbolSearchModal(props: SymbolSearchModalProps) {
+  const { t } = useI18n()
   const { open, symbols, onClose } = props
-  const title = props.title ?? 'Symbol search'
+  const title = props.title ?? t('symbolSearch.defaultTitle')
   const multiProps = isMultiSymbolSearchModalProps(props) ? props : null
   const singleProps = isSingleSymbolSearchModalProps(props) ? props : null
   const symbolSearch = useSymbolSearchController({

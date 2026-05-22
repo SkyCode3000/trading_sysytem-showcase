@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Checkbox from '../../components/ui/Checkbox'
 import Input from '../../components/ui/Input'
@@ -10,6 +11,7 @@ import {
   builderSectionClass,
   type SpinEditRenderer,
 } from './gridOptimizerBuilderSetupShared'
+import { formatScheduleWeekdayLabel } from './gridOptimizerI18n'
 import type { ScheduleCadenceKind } from './types'
 
 type GridOptimizerScheduleSetupPanelProps = {
@@ -45,14 +47,18 @@ export default function GridOptimizerScheduleSetupPanel({
   toggleScheduleWeekday,
   renderSpinEdit,
 }: GridOptimizerScheduleSetupPanelProps) {
+  const { t } = useI18n()
+
   return (
     <section className={cn(builderSectionClass, 'mt-3 space-y-3')}>
       <div className="flex items-center justify-between gap-3">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Scheduler</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {t('scan.schedule.scheduler')}
+        </div>
         <Checkbox
           checked={scheduleEnabled}
           onChange={setScheduleEnabled}
-          label="Enabled"
+          label={t('scan.schedule.enabled')}
           className="items-center"
           labelClassName="text-sm font-medium leading-none"
         />
@@ -60,24 +66,24 @@ export default function GridOptimizerScheduleSetupPanel({
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_180px]">
         <div className="space-y-2">
-          <label className={builderFieldLabelClass}>Schedule name</label>
+          <label className={builderFieldLabelClass}>{t('scan.schedule.scheduleName')}</label>
           <Input
             value={scheduleName}
             onChange={(event) => setScheduleName(event.target.value)}
-            placeholder="Regular optimizer scan"
+            placeholder={t('scan.schedule.namePlaceholder')}
             className="h-10"
           />
         </div>
         <div className="space-y-2">
-          <label className={builderFieldLabelClass}>Cadence</label>
+          <label className={builderFieldLabelClass}>{t('scan.schedule.cadence')}</label>
           <Select
             value={scheduleCadenceKind}
             onChange={(event) => setScheduleCadenceKind(event.target.value as ScheduleCadenceKind)}
             className="h-10"
           >
-            <option value="interval">Every interval</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
+            <option value="interval">{t('scan.schedule.everyInterval')}</option>
+            <option value="daily">{t('scan.schedule.daily')}</option>
+            <option value="weekly">{t('scan.schedule.weekly')}</option>
           </Select>
         </div>
       </div>
@@ -85,7 +91,7 @@ export default function GridOptimizerScheduleSetupPanel({
       {scheduleCadenceKind === 'interval' ? (
         <div className="grid gap-3 xl:grid-cols-[180px_minmax(0,1fr)] xl:items-end">
           <div className="space-y-2">
-            <label className={builderFieldLabelClass}>Every (minutes)</label>
+            <label className={builderFieldLabelClass}>{t('scan.schedule.everyMinutesInput')}</label>
             {renderSpinEdit(
               scheduleIntervalMinutes,
               (next) => setScheduleIntervalMinutes(Math.max(5, Math.trunc(next))),
@@ -99,14 +105,14 @@ export default function GridOptimizerScheduleSetupPanel({
             )}
           </div>
           <div className="pb-1 text-xs text-muted-foreground">
-            Uses timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
+            {t('scan.schedule.usesTimezone', { timezone: scheduleTimezone })}
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="grid gap-3 xl:grid-cols-[180px_minmax(0,1fr)] xl:items-end">
             <div className="space-y-2">
-              <label className={builderFieldLabelClass}>At time</label>
+              <label className={builderFieldLabelClass}>{t('scan.schedule.atTime')}</label>
               <Input
                 type="time"
                 value={scheduleTimeOfDay}
@@ -115,13 +121,13 @@ export default function GridOptimizerScheduleSetupPanel({
               />
             </div>
             <div className="pb-1 text-xs text-muted-foreground">
-              Triggers in timezone <span className="font-medium text-foreground">{scheduleTimezone}</span>
+              {t('scan.schedule.triggersTimezone', { timezone: scheduleTimezone })}
             </div>
           </div>
 
           {scheduleCadenceKind === 'weekly' ? (
             <div className="space-y-2">
-              <label className={builderFieldLabelClass}>Weekdays</label>
+              <label className={builderFieldLabelClass}>{t('scan.schedule.weekdays')}</label>
               <div className="flex flex-wrap gap-2">
                 {SCHEDULE_WEEKDAYS.map((weekday) => (
                   <OptionChipButton
@@ -129,7 +135,7 @@ export default function GridOptimizerScheduleSetupPanel({
                     active={scheduleWeekdays.includes(weekday.value)}
                     onClick={() => toggleScheduleWeekday(weekday.value)}
                   >
-                    {weekday.label}
+                    {formatScheduleWeekdayLabel(t, weekday.value)}
                   </OptionChipButton>
                 ))}
               </div>

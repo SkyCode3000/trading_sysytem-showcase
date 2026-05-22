@@ -5,6 +5,7 @@ import {
   updateUserSettings,
   type SystemMonitorTab,
 } from '../lib/userSettings'
+import { useI18n } from '../i18n'
 import PerformanceTab from './systemMonitor/PerformanceTab'
 import SystemTab from './systemMonitor/SystemTab'
 import { formatUpdatedAgo } from './systemMonitor/monitorFormatting'
@@ -16,12 +17,13 @@ type SystemMonitorPanelProps = {
 
 const initialSystemMonitorSettings = readUserSettings().systemMonitor
 
-const TABS: { id: SystemMonitorTab; label: string; icon: LucideIcon }[] = [
-  { id: 'performance', label: 'Performance', icon: Gauge },
-  { id: 'system', label: 'System', icon: Cpu },
+const TABS: { id: SystemMonitorTab; labelKey: 'monitor.performance' | 'monitor.system'; icon: LucideIcon }[] = [
+  { id: 'performance', labelKey: 'monitor.performance', icon: Gauge },
+  { id: 'system', labelKey: 'monitor.system', icon: Cpu },
 ]
 
 export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps) {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<SystemMonitorTab>(
     () => initialSystemMonitorSettings?.activeTab ?? 'performance'
   )
@@ -42,9 +44,9 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
   }, [activeTab])
 
   const liveLabel = useMemo(() => {
-    if (!latest?.timestamp) return connected ? 'Collecting...' : 'Waiting'
+    if (!latest?.timestamp) return connected ? t('monitor.collecting') : t('monitor.waiting')
     return formatUpdatedAgo(latest.timestamp, now)
-  }, [connected, latest?.timestamp, now])
+  }, [connected, latest?.timestamp, now, t])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -53,7 +55,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
           <Activity size={15} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold text-foreground">System Monitor</div>
+          <div className="truncate text-[14px] font-semibold text-foreground">{t('monitor.title')}</div>
         </div>
         <div
           className={`rounded-full border px-2.5 py-[5px] text-[10px] font-semibold uppercase tracking-[0.14em] ${
@@ -67,7 +69,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
         <button
           type="button"
           onClick={onClose}
-          title="Hide monitor"
+          title={t('monitor.hide')}
           className="inline-flex h-9 w-9 items-center justify-center rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground transition-all hover:border-primary/18 hover:text-foreground"
         >
           <X size={15} />
@@ -91,7 +93,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
                 }`}
               >
                 <Icon size={14} />
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
               </button>
             )
           })}
@@ -111,7 +113,7 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,hsl(var(--primary)/0.22),hsl(var(--tv-blue)/0.12))] text-primary">
                 <ChevronRight size={22} />
               </div>
-              <div className="mt-3 text-sm font-semibold text-foreground">Waiting for data</div>
+              <div className="mt-3 text-sm font-semibold text-foreground">{t('monitor.waitingForData')}</div>
             </div>
           </div>
         ) : activeTab === 'performance' ? (

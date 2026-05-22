@@ -8,11 +8,12 @@ import {
   Zap,
 } from 'lucide-react'
 import type { StrategyScoutGroup } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { ScriptCompileSnapshot, ScriptSelectorViewMode } from './scriptSearchTypes'
 import {
-  SCRIPT_KIND_LABELS,
   normalizeScriptKind,
+  type ScriptKind,
   type ScriptCatalogScope,
   type ScriptOption,
 } from './scriptSearchModel'
@@ -43,8 +44,21 @@ export default function ScriptSearchRow({
   script,
   viewMode,
 }: ScriptSearchRowProps) {
+  const { t } = useI18n()
   const isCurrent = script.id === activeScriptId
   const scriptKind = normalizeScriptKind(script.kind)
+  const scriptKindLabel = (kind: ScriptKind) => {
+    switch (kind) {
+      case 'strategy':
+        return t('scriptSearch.kind.strategy')
+      case 'indicator':
+        return t('scriptSearch.kind.indicator')
+      case 'library':
+        return t('scriptSearch.kind.library')
+      case 'other':
+        return t('scriptSearch.kind.script')
+    }
+  }
 
   return (
     <button
@@ -74,16 +88,16 @@ export default function ScriptSearchRow({
             {script.name}
           </span>
           <span className="shrink-0 rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.28)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-            {SCRIPT_KIND_LABELS[scriptKind]}
+            {scriptKindLabel(scriptKind)}
           </span>
           {catalogScope === 'my' && isCurrent ? (
             <span className="shrink-0 rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
-              Current
+              {t('scriptSearch.current')}
             </span>
           ) : null}
           {isRecent ? (
             <span className="shrink-0 rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              Recent
+              {t('scriptSearch.recent')}
             </span>
           ) : null}
         </div>
@@ -92,7 +106,7 @@ export default function ScriptSearchRow({
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full border border-border/65 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
               <BookOpen size={11} />
-              Shared
+              {t('scriptSearch.shared')}
             </span>
             {libraryGroup?.tags.slice(0, 3).map((tag) => (
               <span
@@ -134,8 +148,11 @@ export default function ScriptSearchRow({
         >
           {catalogScope === 'library'
             ? libraryGroup
-              ? `${libraryGroup.size} similar scripts - ${Math.round(libraryGroup.top_score)} scout score`
-              : 'Shared library source'
+              ? t('scriptSearch.similarScore', {
+                  count: libraryGroup.size,
+                  score: Math.round(libraryGroup.top_score),
+                })
+              : t('scriptSearch.sharedSource')
             : compileSnapshot?.summary}
         </div>
 
@@ -143,7 +160,7 @@ export default function ScriptSearchRow({
           <div className="mt-3 grid gap-2 lg:grid-cols-2">
             <div className="rounded-[12px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2.5">
               <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                GPU exact
+                {t('scriptSearch.gpuExact')}
               </div>
               {compileSnapshot.exactDetails.length > 0 ? (
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
@@ -156,14 +173,14 @@ export default function ScriptSearchRow({
                 </div>
               ) : (
                 <div className="text-xs text-muted-foreground">
-                  {compileSnapshot.status?.cuda_reason ?? 'Exact kernel has not been exported yet.'}
+                  {compileSnapshot.status?.cuda_reason ?? t('scriptSearch.exactNotExported')}
                 </div>
               )}
             </div>
 
             <div className="rounded-[12px] border border-border/65 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-2.5">
               <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                GPU fast
+                {t('scriptSearch.gpuFast')}
               </div>
               {compileSnapshot.fastDetails.length > 0 ? (
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
@@ -176,7 +193,7 @@ export default function ScriptSearchRow({
                 </div>
               ) : (
                 <div className="text-xs text-muted-foreground">
-                  {compileSnapshot.status?.cuda_fast_reason ?? 'Fast kernel has not been exported yet.'}
+                  {compileSnapshot.status?.cuda_fast_reason ?? t('scriptSearch.fastNotExported')}
                 </div>
               )}
             </div>
@@ -188,7 +205,7 @@ export default function ScriptSearchRow({
         {catalogScope === 'library' ? (
           <span className="inline-flex h-8 items-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.58)] px-2.5 text-xs font-semibold text-[hsl(var(--primary)/0.95)]">
             {isImporting ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />}
-            Import
+            {t('scriptSearch.import')}
           </span>
         ) : isCurrent ? (
           <Check size={15} className="text-primary" />

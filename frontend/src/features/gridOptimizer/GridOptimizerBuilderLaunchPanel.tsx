@@ -1,5 +1,6 @@
 import { Zap } from 'lucide-react'
 import Button from '../../components/ui/Button'
+import { useI18n } from '../../i18n'
 import GridOptimizerLaunchReviewPanel from './GridOptimizerLaunchReviewPanel'
 import type { OptimizerModalMode, OptimizerPreparedOverrides, OptimizerSpaceEstimate } from './types'
 
@@ -50,7 +51,10 @@ export default function GridOptimizerBuilderLaunchPanel({
   handleRun,
   handleCancel,
 }: GridOptimizerBuilderLaunchPanelProps) {
-  const compactScopeRows = scopeSummaryRows.filter((row) => row.label !== 'script' && row.label !== 'Total jobs')
+  const { t } = useI18n()
+  const compactScopeRows = scopeSummaryRows.filter(
+    (row) => row.label !== t('scan.execution.script') && row.label !== t('scan.summary.totalJobs'),
+  )
 
   const compactSummaryStrip =
     compactScopeRows.length > 0 ? (
@@ -69,7 +73,7 @@ export default function GridOptimizerBuilderLaunchPanel({
 
   const preflightNotice = preparedOptimizerOverrides.invalidReasons.length > 0 ? (
     <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
-      <div className="font-semibold">Fix invalid parameter ranges before launch</div>
+      <div className="font-semibold">{t('scan.launch.fixInvalid')}</div>
       <ul className="mt-2 space-y-1">
         {preparedOptimizerOverrides.invalidReasons.map((reason) => (
           <li key={reason}>{reason}</li>
@@ -78,13 +82,15 @@ export default function GridOptimizerBuilderLaunchPanel({
     </div>
   ) : preparedOptimizerOverrides.enabled.length === 0 ? (
     <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.35)] px-3 py-2 text-xs text-muted-foreground">
-      Enable at least one parameter to generate scan presets.
+      {t('scan.launch.enableParameter')}
     </div>
   ) : optimizerSpaceEstimate.exceedsBackendLimit ? (
     <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
-      Estimated {formatPresetCount(optimizerSpaceEstimate.inputCombinations)} combinations x{' '}
-      {formatPresetCount(optimizerSpaceEstimate.marketSlots)} slots ={' '}
-      {formatPresetCount(optimizerSpaceEstimate.totalConfigs)} configs.
+      {t('scan.launch.tooLargeWorkload', {
+        combinations: formatPresetCount(optimizerSpaceEstimate.inputCombinations),
+        slots: formatPresetCount(optimizerSpaceEstimate.marketSlots),
+        configs: formatPresetCount(optimizerSpaceEstimate.totalConfigs),
+      })}
     </div>
   ) : null
 
@@ -92,7 +98,7 @@ export default function GridOptimizerBuilderLaunchPanel({
     <div className="flex flex-wrap items-center justify-end gap-3">
       {optimizerMode === 'manual' && runStatus ? (
         <div className="mr-auto rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] px-3 py-2 text-xs text-muted-foreground">
-          Status: <span className="font-medium text-foreground">{runStatus}</span>
+          {t('scan.launch.status')} <span className="font-medium text-foreground">{runStatus}</span>
         </div>
       ) : null}
       <Button
@@ -115,17 +121,17 @@ export default function GridOptimizerBuilderLaunchPanel({
         <Zap size={16} />
         {optimizerMode === 'schedule'
           ? isSavingSchedule
-            ? 'Saving...'
+            ? t('common.saving')
             : editingScheduleId
-              ? 'Update Plan'
-              : 'Save Plan'
+              ? t('scan.launch.updatePlan')
+              : t('scan.launch.savePlan')
           : isRunning
-            ? 'Queued...'
-            : 'Run Scan'}
+            ? t('scan.launch.queued')
+            : t('scan.launch.runScan')}
       </Button>
       {optimizerMode === 'manual' && isRunning ? (
         <Button onClick={handleCancel} variant="outline" size="md">
-          Cancel
+          {t('common.cancel')}
         </Button>
       ) : null}
     </div>

@@ -1,9 +1,10 @@
 import type { OptimizerRunSummary } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import {
   type ActiveScheduleStatus,
-  formatScheduleStageLabel,
 } from './gridOptimizerScheduleDisplay'
+import { formatOptimizerStageLabel } from './gridOptimizerI18n'
 
 interface GridOptimizerScheduleActiveRunProps {
   activeRun: OptimizerRunSummary
@@ -18,18 +19,20 @@ export default function GridOptimizerScheduleActiveRun({
   formatPresetCount,
   formatDurationMs,
 }: GridOptimizerScheduleActiveRunProps) {
+  const { t } = useI18n()
+
   return (
     <div className="mt-2.5 rounded-[14px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-2.5">
       <div className="flex items-center justify-between gap-3 text-xs">
         <span className="text-muted-foreground">
-          {activeStatus === 'queued' ? 'Queued run' : 'Active run'}
+          {activeStatus === 'queued' ? t('scan.schedules.queuedRun') : t('scan.schedules.activeRun')}
         </span>
         <span className="font-medium text-foreground">
           {activeStatus === 'queued'
             ? activeRun.queue_position != null
-              ? `Queue ${activeRun.queue_position}`
-              : 'Waiting in queue'
-            : formatScheduleStageLabel(activeRun.stage)}
+              ? t('scan.schedules.queue', { position: activeRun.queue_position })
+              : t('scan.schedules.waitingInQueue')
+            : formatOptimizerStageLabel(t, activeRun.stage)}
         </span>
       </div>
 
@@ -56,7 +59,7 @@ export default function GridOptimizerScheduleActiveRun({
             <span>
               {activeRun.processed_configs != null && activeRun.total_configs != null
                 ? `${formatPresetCount(activeRun.processed_configs)} / ${formatPresetCount(activeRun.total_configs)}`
-                : 'Progress available'}
+                : t('scan.schedules.progressAvailable')}
             </span>
             <span className="font-medium text-foreground">
               {(activeRun.progress * 100).toFixed(activeRun.progress >= 0.1 ? 1 : 2)}%
@@ -68,12 +71,14 @@ export default function GridOptimizerScheduleActiveRun({
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         {activeRun.eta_ms != null ? (
           <span>
-            ETA <span className="font-medium text-foreground">{formatDurationMs(activeRun.eta_ms)}</span>
+            {t('scan.schedules.eta')}{' '}
+            <span className="font-medium text-foreground">{formatDurationMs(activeRun.eta_ms)}</span>
           </span>
         ) : null}
         {activeRun.total_configs != null ? (
           <span>
-            Configs <span className="font-medium text-foreground">{formatPresetCount(activeRun.total_configs)}</span>
+            {t('scan.history.configs')}{' '}
+            <span className="font-medium text-foreground">{formatPresetCount(activeRun.total_configs)}</span>
           </span>
         ) : null}
       </div>

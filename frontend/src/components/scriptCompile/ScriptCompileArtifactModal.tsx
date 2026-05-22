@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react'
 import { Download, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useI18n } from '../../i18n'
 import { refreshAccessToken } from '../../lib/api'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
@@ -61,6 +62,7 @@ export default function ScriptCompileArtifactModal({
   onClose: () => void
   monacoTheme: string
 }) {
+  const { t } = useI18n()
   const [state, setState] = useState<ArtifactState>({
     status: 'idle',
     content: '',
@@ -135,7 +137,7 @@ export default function ScriptCompileArtifactModal({
       <div className="flex items-center justify-between gap-4 border-b border-border/70 px-5 py-4">
         <div className="min-w-0">
           <h3 id="artifact-preview-title" className="truncate text-sm font-semibold text-foreground">
-            {artifact?.label ?? 'Artifact preview'}
+            {artifact?.label ?? t('modal.artifact.previewTitle')}
           </h3>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>{artifact?.file_name ?? '-'}</span>
@@ -153,10 +155,10 @@ export default function ScriptCompileArtifactModal({
             size="sm"
           >
             {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-            {isDownloading ? 'Downloading...' : 'Download'}
+            {isDownloading ? t('modal.artifact.downloading') : t('modal.artifact.download')}
           </Button>
           <Button onClick={onClose} variant="ghost" size="sm">
-            Close
+            {t('common.close')}
           </Button>
         </div>
       </div>
@@ -166,13 +168,13 @@ export default function ScriptCompileArtifactModal({
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <Loader2 size={16} className="animate-spin" />
-              <span>Loading artifact preview...</span>
+              <span>{t('modal.artifact.loading')}</span>
             </div>
           </div>
         ) : state.status === 'error' ? (
           <div className="flex h-full items-center justify-center px-8 text-center">
             <div>
-              <div className="text-sm font-medium text-destructive">Preview unavailable</div>
+              <div className="text-sm font-medium text-destructive">{t('modal.artifact.unavailable')}</div>
               <div className="mt-2 text-sm text-muted-foreground">{state.error}</div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import type { BotLogRecord } from '../../lib/api'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../ui/Panel'
 import { EmptyPanel } from './BotDetailsUi'
 import { formatLogContext, formatLogTime, logLevelClass } from './botDetailsFormatters'
@@ -13,16 +14,17 @@ export default function BotDetailsLogsPanel({
   logs,
   isLoading,
 }: BotDetailsLogsPanelProps) {
+  const { t } = useI18n()
   return (
     <Panel>
       <PanelHeader className="px-4 py-3">
-        <PanelTitle className="text-sm">Runtime logs</PanelTitle>
+        <PanelTitle className="text-sm">{t('botDetails.runtimeLogs')}</PanelTitle>
       </PanelHeader>
       <PanelContent className="space-y-2 px-4 py-4">
         {isLoading ? (
-          <div className="text-sm text-muted-foreground">Loading logs...</div>
+          <div className="text-sm text-muted-foreground">{t('botDetails.loadingLogs')}</div>
         ) : logs.length === 0 ? (
-          <EmptyPanel title="No logs yet" subtitle="Execution events, warnings and errors will land here." />
+          <EmptyPanel title={t('botDetails.noLogsYet')} subtitle={t('botDetails.noLogsCopy')} />
         ) : (
           logs.slice(0, 24).map((log) => {
             const contextText = formatLogContext(log.context)

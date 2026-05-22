@@ -23,6 +23,21 @@ type BuildScopeSummaryRowsOptions = {
   rangeTo: string
   scheduleLookbackAmount: number
   scheduleLookbackUnit: OptimizerRelativeRangeUnit
+  labels: {
+    script: string
+    notSelected: string
+    scope: string
+    symbols: string
+    timeframes: string
+    parameters: string
+    active: string
+    presetCombinations: string
+    totalJobs: string
+    acrossSlots: string
+    dateRange: string
+    relativeToNow: string
+    openRange: string
+  }
 }
 
 export const buildGridOptimizerScopeSummaryRows = ({
@@ -37,33 +52,34 @@ export const buildGridOptimizerScopeSummaryRows = ({
   rangeTo,
   scheduleLookbackAmount,
   scheduleLookbackUnit,
+  labels,
 }: BuildScopeSummaryRowsOptions): GridOptimizerScopeSummaryRow[] => [
-  { label: 'Script', value: selectedScriptName ?? 'Not selected' },
+  { label: labels.script, value: selectedScriptName ?? labels.notSelected },
   {
-    label: 'Scope',
-    value: `${selectedSymbolsCount} symbols / ${selectedTimeframesCount} timeframes`,
+    label: labels.scope,
+    value: `${selectedSymbolsCount} ${labels.symbols} / ${selectedTimeframesCount} ${labels.timeframes}`,
   },
   {
-    label: 'Parameters',
-    value: `${activeOverrideCount} active`,
-    description: `${formatPresetCount(estimatedPresetCount)} preset combinations`,
+    label: labels.parameters,
+    value: `${activeOverrideCount} ${labels.active}`,
+    description: `${formatPresetCount(estimatedPresetCount)} ${labels.presetCombinations}`,
   },
   {
-    label: 'Total jobs',
+    label: labels.totalJobs,
     value: formatPresetCount(estimatedTotalJobs),
-    description: 'across symbols/timeframes',
+    description: labels.acrossSlots,
   },
   {
-    label: 'Date range',
+    label: labels.dateRange,
     value:
       optimizerMode === 'schedule'
         ? formatScheduleLookbackLabel({
             amount: scheduleLookbackAmount,
             unit: scheduleLookbackUnit,
-          }) || 'Relative to now'
+          }) || labels.relativeToNow
         : rangeFrom && rangeTo
           ? `${formatDateTimeDisplay(rangeFrom)} - ${formatDateTimeDisplay(rangeTo)}`
-          : 'Open range',
+          : labels.openRange,
   },
 ]
 

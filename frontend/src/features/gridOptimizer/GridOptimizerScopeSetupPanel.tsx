@@ -1,5 +1,6 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import type { OptimizerRelativeRangeUnit } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Button from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
@@ -18,6 +19,7 @@ import {
   builderSectionClass,
   type SpinEditRenderer,
 } from './gridOptimizerBuilderSetupShared'
+import { formatLookbackUnitLabel } from './gridOptimizerI18n'
 
 type GridOptimizerScopeSetupPanelProps = {
   optimizerMode: OptimizerModalMode
@@ -60,6 +62,7 @@ export default function GridOptimizerScopeSetupPanel({
   renderSpinEdit,
   formatDateInputValue,
 }: GridOptimizerScopeSetupPanelProps) {
+  const { t } = useI18n()
   const symbolPreview = useMemo(() => formatListPreview(selectedSymbols, 4), [selectedSymbols])
 
   const activeScheduleLookbackPreset = SCHEDULE_LOOKBACK_PRESETS.find(
@@ -117,7 +120,7 @@ export default function GridOptimizerScopeSetupPanel({
       <div className="grid gap-3 xl:grid-cols-[minmax(0,0.88fr)_minmax(340px,1.12fr)]">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <label className={builderFieldLabelClass}>Symbols</label>
+            <label className={builderFieldLabelClass}>{t('scan.scope.symbols')}</label>
             <Button
               type="button"
               variant="outline"
@@ -125,12 +128,12 @@ export default function GridOptimizerScopeSetupPanel({
               className="h-9 rounded-[12px] px-3"
               onClick={() => setShowSymbolModal(true)}
             >
-              Select
+              {t('scan.scope.select')}
             </Button>
           </div>
           <div className="flex min-h-[34px] flex-wrap items-center gap-2">
             {symbolPreview.length === 0 ? (
-              <span className="text-xs text-muted-foreground">No symbols selected</span>
+              <span className="text-xs text-muted-foreground">{t('scan.scope.noSymbolsSelected')}</span>
             ) : (
               symbolPreview.map((symbol) => <TinyMetaBadge key={symbol}>{symbol}</TinyMetaBadge>)
             )}
@@ -139,21 +142,21 @@ export default function GridOptimizerScopeSetupPanel({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <label className={builderFieldLabelClass}>Timeframes</label>
+            <label className={builderFieldLabelClass}>{t('scan.scope.timeframes')}</label>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedTimeframes(availableTimeframes)}
                 className="text-[11px] font-medium text-foreground transition hover:text-primary"
               >
-                All
+                {t('common.all')}
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedTimeframes([])}
                 className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
               >
-                Clear
+                {t('common.clear')}
               </button>
             </div>
           </div>
@@ -173,7 +176,9 @@ export default function GridOptimizerScopeSetupPanel({
 
       <div className="space-y-3 border-t border-border/55 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className={builderFieldLabelClass}>{optimizerMode === 'schedule' ? 'Scan depth' : 'Date range'}</label>
+          <label className={builderFieldLabelClass}>
+            {optimizerMode === 'schedule' ? t('scan.scope.scanDepth') : t('scan.scope.dateRange')}
+          </label>
           <div className="flex flex-wrap items-center gap-2">
             {optimizerMode === 'schedule'
               ? SCHEDULE_LOOKBACK_PRESETS.map((preset) => (
@@ -193,7 +198,7 @@ export default function GridOptimizerScopeSetupPanel({
                     active={activeRangePreset === preset.id}
                     className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
                   >
-                    {preset.label}
+                    {preset.id === 'all' ? t('common.all') : preset.label}
                   </OptionChipButton>
                 ))}
           </div>
@@ -203,7 +208,7 @@ export default function GridOptimizerScopeSetupPanel({
           <div className="space-y-2.5">
             <div className="grid gap-3 lg:grid-cols-[132px_180px]">
               <div className="space-y-2">
-                <label className={builderFieldLabelClass}>Depth</label>
+                <label className={builderFieldLabelClass}>{t('scan.scope.depth')}</label>
                 {renderSpinEdit(
                   scheduleLookbackAmount,
                   (next) => setScheduleLookbackAmount(Math.max(1, Math.trunc(next))),
@@ -217,7 +222,7 @@ export default function GridOptimizerScopeSetupPanel({
                 )}
               </div>
               <div className="space-y-2">
-                <label className={builderFieldLabelClass}>Unit</label>
+                <label className={builderFieldLabelClass}>{t('scan.scope.unit')}</label>
                 <Select
                   value={scheduleLookbackUnit}
                   onChange={(event) => setScheduleLookbackUnit(event.target.value as OptimizerRelativeRangeUnit)}
@@ -225,18 +230,28 @@ export default function GridOptimizerScopeSetupPanel({
                 >
                   {LOOKBACK_UNIT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {formatLookbackUnitLabel(t, option.value)}
                     </option>
                   ))}
                 </Select>
               </div>
             </div>
-            <div className="text-xs text-muted-foreground">Each scheduled launch scans backward from the current time.</div>
+            <div className="text-xs text-muted-foreground">{t('scan.scope.scheduleDepthHelp')}</div>
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
-            <DateTimePicker value={rangeFrom} onChange={setRangeFrom} prefixLabel="From" placeholder="Start date & time" />
-            <DateTimePicker value={rangeTo} onChange={setRangeTo} prefixLabel="To" placeholder="End date & time" />
+            <DateTimePicker
+              value={rangeFrom}
+              onChange={setRangeFrom}
+              prefixLabel={t('scan.scope.from')}
+              placeholder={t('scan.scope.startDateTime')}
+            />
+            <DateTimePicker
+              value={rangeTo}
+              onChange={setRangeTo}
+              prefixLabel={t('scan.scope.to')}
+              placeholder={t('scan.scope.endDateTime')}
+            />
           </div>
         )}
       </div>

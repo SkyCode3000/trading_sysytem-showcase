@@ -8,6 +8,7 @@ import type {
   StrategyCertificationEventSummary,
   StrategyPassportArtifactSummary,
 } from '../../../lib/api'
+import { useI18n } from '../../../i18n'
 import { cn } from '../../../lib/cn'
 import {
   formatCount,
@@ -30,6 +31,8 @@ export function ArtifactListItem({
   active: boolean
   onSelect: () => void
 }) {
+  const { t } = useI18n()
+
   return (
     <button
       type="button"
@@ -48,7 +51,7 @@ export function ArtifactListItem({
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
             <span>{formatRelativeTime(artifact.created_at)}</span>
-            <span>{formatCount(artifact.market_slots)} slots</span>
+            <span>{t('modal.passport.countSlots', { count: formatCount(artifact.market_slots) })}</span>
           </div>
         </div>
         <div
@@ -137,12 +140,14 @@ export function EvidenceChipsPanel({
 }
 
 export function StaleEvidencePanel({ evidence }: { evidence: EvidenceView }) {
+  const { t } = useI18n()
+
   if (!evidence.stale) return null
   return (
     <div className="rounded-lg border border-[hsl(var(--tv-red)/0.26)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-destructive">
       <div className="flex items-center gap-2 font-semibold">
         <AlertTriangle size={13} />
-        Stale evidence
+        {t('modal.passport.staleEvidence')}
       </div>
       {evidence.staleReasons.length > 0 ? (
         <div className="mt-1 leading-5">{evidence.staleReasons[0]}</div>
@@ -152,9 +157,11 @@ export function StaleEvidencePanel({ evidence }: { evidence: EvidenceView }) {
 }
 
 export function EvidenceGatesPanel({ evidence }: { evidence: EvidenceView }) {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
-      <div className="text-xs font-semibold text-foreground">Evidence gates</div>
+      <div className="text-xs font-semibold text-foreground">{t('modal.passport.evidenceGates')}</div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {evidence.gates.length > 0 ? (
           evidence.gates.map((gate) => (
@@ -184,10 +191,12 @@ export function EvidenceGatesPanel({ evidence }: { evidence: EvidenceView }) {
 }
 
 export function EvidenceParameterGridPanel({ evidence }: { evidence: EvidenceView }) {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-foreground">Parameter grid</div>
+        <div className="text-xs font-semibold text-foreground">{t('modal.passport.parameterGrid')}</div>
         <div className="text-[10px] text-muted-foreground">
           {formatCount(evidence.parameterGrid.length)}
         </div>
@@ -204,7 +213,7 @@ export function EvidenceParameterGridPanel({ evidence }: { evidence: EvidenceVie
                 : param.options.join(', ')
             const detail =
               param.kind === 'numeric'
-                ? [range, typeof param.step === 'number' ? `step ${param.step}` : null]
+                ? [range, typeof param.step === 'number' ? t('modal.passport.step', { step: param.step }) : null]
                     .filter(Boolean)
                     .join(' / ')
                 : range
@@ -230,7 +239,7 @@ export function EvidenceParameterGridPanel({ evidence }: { evidence: EvidenceVie
           })
         ) : (
           <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
-            Fixed/default inputs, no parameter grid saved.
+            {t('modal.passport.fixedDefaults')}
           </div>
         )}
       </div>
@@ -239,10 +248,12 @@ export function EvidenceParameterGridPanel({ evidence }: { evidence: EvidenceVie
 }
 
 export function EvidenceQualitySignalsPanel({ evidence }: { evidence: EvidenceView }) {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-foreground">Quality signals</div>
+        <div className="text-xs font-semibold text-foreground">{t('modal.passport.qualitySignals')}</div>
         <div className="text-[10px] text-muted-foreground">
           {formatCount(evidence.qualitySignals.length)}
         </div>
@@ -272,7 +283,7 @@ export function EvidenceQualitySignalsPanel({ evidence }: { evidence: EvidenceVi
           ))
         ) : (
           <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
-            Quality signals will appear after the next certification scan.
+            {t('modal.passport.qualityEmpty')}
           </div>
         )}
       </div>
@@ -281,10 +292,12 @@ export function EvidenceQualitySignalsPanel({ evidence }: { evidence: EvidenceVi
 }
 
 export function EvidenceValidationWindowsPanel({ evidence }: { evidence: EvidenceView }) {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-foreground">Validation windows</div>
+        <div className="text-xs font-semibold text-foreground">{t('modal.passport.validationWindows')}</div>
         <div className="text-[10px] text-muted-foreground">
           {formatCount(evidence.validationWindows.length)}
         </div>
@@ -305,10 +318,13 @@ export function EvidenceValidationWindowsPanel({ evidence }: { evidence: Evidenc
                 <span className="shrink-0">{formatPercent(validationWindow.score)}</span>
               </div>
               <div className="mt-1 grid grid-cols-2 gap-1 opacity-80">
-                <span>{formatCount(validationWindow.markets)} markets</span>
-                <span>{formatCount(validationWindow.candidates)} candidates</span>
+                <span>{t('modal.passport.windowMarkets', { count: formatCount(validationWindow.markets) })}</span>
+                <span>{t('modal.passport.windowCandidates', { count: formatCount(validationWindow.candidates) })}</span>
                 <span>
-                  {formatCount(validationWindow.minBars)}-{formatCount(validationWindow.maxBars)} bars
+                  {t('modal.passport.windowBars', {
+                    min: formatCount(validationWindow.minBars),
+                    max: formatCount(validationWindow.maxBars),
+                  })}
                 </span>
                 <span className="capitalize">{validationWindow.status}</span>
               </div>
@@ -324,16 +340,20 @@ export function EvidenceValidationWindowsPanel({ evidence }: { evidence: Evidenc
                 </span>
               </div>
               <div className="mt-1 line-clamp-2 leading-4 opacity-75">
-                {validationWindow.regimeLabel ? `Regime ${validationWindow.regimeLabel}. ` : ''}
-                Trades p90 {formatCount(validationWindow.tradeP90)}, drawdown p90{' '}
-                {formatCount(validationWindow.drawdownP90)}
-                {typeof validationWindow.drawdownP90 === 'number' ? '%' : ''}.
+                {validationWindow.regimeLabel
+                  ? t('modal.passport.regimePrefix', { label: validationWindow.regimeLabel })
+                  : ''}
+                {t('modal.passport.tradesDrawdown', {
+                  trades: formatCount(validationWindow.tradeP90),
+                  drawdown: formatCount(validationWindow.drawdownP90),
+                  suffix: typeof validationWindow.drawdownP90 === 'number' ? '%' : '',
+                })}
               </div>
             </div>
           ))
         ) : (
           <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
-            Validation windows will appear after a health scan with window diagnostics.
+            {t('modal.passport.validationEmpty')}
           </div>
         )}
       </div>
@@ -346,10 +366,12 @@ export function CertificationTimelinePanel({
 }: {
   events: StrategyCertificationEventSummary[]
 }) {
+  const { t } = useI18n()
+
   return (
     <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-foreground">Certification timeline</div>
+        <div className="text-xs font-semibold text-foreground">{t('modal.passport.certificationTimeline')}</div>
         <div className="text-[10px] text-muted-foreground">{formatCount(events.length)}</div>
       </div>
       <div className="mt-3 space-y-2">
@@ -386,7 +408,7 @@ export function CertificationTimelinePanel({
           ))
         ) : (
           <div className="rounded-lg border border-border/55 px-3 py-4 text-xs text-muted-foreground">
-            No certification events saved for this passport.
+            {t('modal.passport.timelineEmpty')}
           </div>
         )}
       </div>

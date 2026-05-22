@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BotResponse, InputSchemaItem, ScriptSummaryResponse } from '../lib/api'
+import { useI18n } from '../i18n'
 import { api } from '../lib/api'
 import { loadSymbols, loadTimeframes, peekCachedTimeframes } from '../lib/marketMetadata'
 import {
@@ -35,6 +36,7 @@ type BotBuilderPanelProps = {
 }
 
 export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilderPanelProps) {
+  const { t } = useI18n()
   const {
     lastOpenedScriptId,
     setLastOpenedScriptId,
@@ -132,7 +134,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         )
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load bot builder data')
+          setError(err instanceof Error ? err.message : t('botBuilder.error.loadData'))
         }
       } finally {
         if (!cancelled) {
@@ -191,11 +193,11 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         }
 
         if (!response.is_strategy) {
-          setError('Selected script is not a strategy. Bot entries will be ignored.')
+          setError(t('botBuilder.error.notStrategy'))
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load script inputs')
+          setError(err instanceof Error ? err.message : t('botBuilder.error.loadInputs'))
         }
       } finally {
         if (!cancelled) {
@@ -216,7 +218,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
 
   const handleCreate = async () => {
     if (!scriptId) {
-      setError('Select a script first.')
+      setError(t('botBuilder.error.selectScript'))
       return
     }
 
@@ -235,7 +237,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
       })
       onCreated(bot)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create bot')
+      setError(err instanceof Error ? err.message : t('botBuilder.error.createBot'))
     } finally {
       setIsCreating(false)
     }
@@ -247,11 +249,11 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
         <div className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4">
           <div className="min-w-0">
             <div className="truncate text-[18px] font-semibold text-foreground">
-              {seed ? 'New Bot From Setup' : 'New Bot'}
+              {seed ? t('botBuilder.newFromSetup') : t('botBuilder.newBot')}
             </div>
           </div>
           <Button variant="ghost" size="sm" onClick={onCancel} disabled={isCreating} className="rounded-full">
-            Close
+            {t('common.close')}
           </Button>
         </div>
 
@@ -260,7 +262,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
             <div className="space-y-4">
               <Panel>
                 <PanelHeader className="px-4 py-3">
-                  <PanelTitle className="text-sm">Script source</PanelTitle>
+                  <PanelTitle className="text-sm">{t('botBuilder.scriptSource')}</PanelTitle>
                 </PanelHeader>
                 <PanelContent className="px-4 py-4">
                   <button
@@ -270,10 +272,10 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-foreground">
-                        {selectedScript?.name ?? 'Select script'}
+                        {selectedScript?.name ?? t('botBuilder.selectScript')}
                       </div>
                       <div className="mt-1 truncate text-xs text-muted-foreground">
-                        {selectedScript ? 'Saved script' : 'Choose the script that drives this bot'}
+                        {selectedScript ? t('botBuilder.savedScript') : t('botBuilder.chooseScript')}
                       </div>
                     </div>
                     <ChevronRight size={15} className="text-muted-foreground transition group-hover:text-foreground" />
@@ -341,7 +343,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
           setShowScriptModal(false)
         }}
         onClose={() => setShowScriptModal(false)}
-        title="Script source"
+        title={t('botBuilder.scriptSource')}
       />
 
       <SymbolSearchModal
@@ -353,7 +355,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
           setShowSymbolModal(false)
         }}
         onClose={() => setShowSymbolModal(false)}
-        title="Select Symbol"
+        title={t('botBuilder.selectSymbolTitle')}
       />
     </>
   )

@@ -1,3 +1,7 @@
+import type { TranslationKey } from '../../i18n'
+
+type TFunction = (key: TranslationKey, values?: Record<string, string | number>) => string
+
 export const formatNumber = (value?: number | null, digits = 2) => {
   if (value == null || !Number.isFinite(value)) return '--'
   return value.toLocaleString(undefined, {
@@ -69,15 +73,15 @@ export const statusDotClass = (status?: string | null) => {
   return 'bg-muted-foreground'
 }
 
-export const formatStatusLabel = (status?: string | null) => {
+export const formatStatusLabel = (t: TFunction, status?: string | null) => {
   const normalized = status?.toLowerCase()
-  if (!normalized) return 'Unknown'
-  if (normalized === 'running') return 'Running'
-  if (normalized === 'starting') return 'Starting'
-  if (normalized === 'stopped') return 'Stopped'
-  if (normalized === 'failed') return 'Failed'
-  if (normalized === 'error') return 'Error'
-  return status ?? 'Unknown'
+  if (!normalized) return t('bots.status.unknown')
+  if (normalized === 'running') return t('bots.status.running')
+  if (normalized === 'starting') return t('bots.status.starting')
+  if (normalized === 'stopped') return t('bots.status.stopped')
+  if (normalized === 'failed') return t('bots.status.failed')
+  if (normalized === 'error') return t('bots.status.error')
+  return status ?? t('bots.status.unknown')
 }
 
 export const logLevelClass = (level: string) => {

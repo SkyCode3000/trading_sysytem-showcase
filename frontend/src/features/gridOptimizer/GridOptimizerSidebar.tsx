@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { CalendarClock, History } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Button from '../../components/ui/Button'
 import type { GridOptimizerSidebarTab } from './gridOptimizerShellTypes'
@@ -19,6 +20,7 @@ export default function GridOptimizerSidebar({
   controlSlot,
   children,
 }: GridOptimizerSidebarProps) {
+  const { t } = useI18n()
   const body = (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-2 gap-2">
@@ -34,7 +36,7 @@ export default function GridOptimizerSidebar({
           )}
         >
           <History size={14} />
-          Scans
+          {t('scan.history.scans')}
         </Button>
         <Button
           type="button"
@@ -48,7 +50,7 @@ export default function GridOptimizerSidebar({
           )}
         >
           <CalendarClock size={14} />
-          Plans
+          {t('scan.history.plans')}
         </Button>
       </div>
       {controlSlot}

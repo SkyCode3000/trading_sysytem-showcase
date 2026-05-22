@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../../i18n'
 
 type OptimizerMode = 'manual' | 'schedule'
 
@@ -27,6 +28,9 @@ export default function GridOptimizerLaunchReviewPanel({
   actionPanel,
   formatPresetCount,
 }: GridOptimizerLaunchReviewPanelProps) {
+  const { t } = useI18n()
+  const slotLabel = marketSlots === 1n ? t('scan.launch.slot') : t('scan.launch.slots')
+
   return (
     <div className="shrink-0 border-t border-border/60 bg-transparent px-4 pb-4 pt-3">
       <div
@@ -38,13 +42,18 @@ export default function GridOptimizerLaunchReviewPanel({
       >
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
           <span className="text-muted-foreground">
-            {optimizerMode === 'schedule' ? 'Scheduled workload' : 'Estimated workload'}
+            {optimizerMode === 'schedule'
+              ? t('scan.launch.scheduledWorkload')
+              : t('scan.launch.estimatedWorkload')}
           </span>
           <span className="text-lg font-semibold text-foreground">{formatPresetCount(totalConfigs)}</span>
-          <span className="text-muted-foreground">configs</span>
+          <span className="text-muted-foreground">{t('scan.launch.configs')}</span>
           <span className="text-muted-foreground/75">
-            from {formatPresetCount(inputCombinations)} combinations x {formatPresetCount(marketSlots)} slot
-            {marketSlots === 1n ? '' : 's'}
+            {t('scan.launch.workloadFrom', {
+              combinations: formatPresetCount(inputCombinations),
+              slots: formatPresetCount(marketSlots),
+              slotLabel,
+            })}
           </span>
         </div>
         {preflightNotice}

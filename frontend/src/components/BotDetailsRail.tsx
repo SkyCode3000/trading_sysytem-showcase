@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import BotDetailsFillsPanel from './botDetails/BotDetailsFillsPanel'
 import BotDetailsHeader from './botDetails/BotDetailsHeader'
 import BotDetailsLevelsPanel from './botDetails/BotDetailsLevelsPanel'
@@ -7,15 +8,16 @@ import BotDetailsOverviewPanel from './botDetails/BotDetailsOverviewPanel'
 import { useBotDetailsRailState } from './botDetails/useBotDetailsRailState'
 
 export default function BotDetailsRail() {
+  const { t } = useI18n()
   const details = useBotDetailsRailState()
 
   if (!details.selectedBotId || !details.selectedBot) {
     return (
       <div className="shell-panel-soft flex h-full items-center justify-center overflow-hidden rounded-lg p-6 text-center">
         <div>
-          <div className="text-lg font-semibold text-foreground">No bot selected</div>
+          <div className="text-lg font-semibold text-foreground">{t('botDetails.noBotSelected')}</div>
           <div className="mt-1 text-sm text-muted-foreground">
-            Select a bot to inspect runtime, orders, fills and logs.
+            {t('botDetails.noBotCopy')}
           </div>
         </div>
       </div>

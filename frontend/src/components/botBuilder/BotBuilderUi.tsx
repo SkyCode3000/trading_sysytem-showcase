@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 
 export function FieldLabel({ children }: { children: ReactNode }) {
@@ -40,6 +41,7 @@ export function BooleanPills({
   value: boolean
   onChange: (nextValue: boolean) => void
 }) {
+  const { t } = useI18n()
   return (
     <div className="inline-flex items-center gap-1 rounded-[12px] border border-border/75 bg-[hsl(var(--surface-soft)/0.42)] p-1">
       {[true, false].map((option) => {
@@ -56,7 +58,7 @@ export function BooleanPills({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {option ? 'True' : 'False'}
+            {option ? t('common.true') : t('common.false')}
           </button>
         )
       })}

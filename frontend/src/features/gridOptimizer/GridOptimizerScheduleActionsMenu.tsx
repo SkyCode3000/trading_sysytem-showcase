@@ -2,6 +2,7 @@ import { Pencil, Play, Power, Trash2 } from 'lucide-react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { OptimizerSchedule } from '../../lib/api'
+import { useI18n } from '../../i18n'
 
 interface GridOptimizerScheduleActionsMenuProps {
   schedule: OptimizerSchedule | null
@@ -24,6 +25,7 @@ export default function GridOptimizerScheduleActionsMenu({
   onRunNow,
   onDeleteSchedule,
 }: GridOptimizerScheduleActionsMenuProps) {
+  const { t } = useI18n()
   if (!schedule || !position) return null
 
   return createPortal(
@@ -47,7 +49,7 @@ export default function GridOptimizerScheduleActionsMenu({
         className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
       >
         <Pencil size={14} className="text-muted-foreground" />
-        Edit schedule
+        {t('scan.schedules.edit')}
       </button>
       <button
         type="button"
@@ -58,7 +60,7 @@ export default function GridOptimizerScheduleActionsMenu({
         className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
       >
         <Play size={14} className="text-muted-foreground" />
-        Run now
+        {t('scan.schedules.runNow')}
       </button>
       <button
         type="button"
@@ -69,7 +71,7 @@ export default function GridOptimizerScheduleActionsMenu({
         className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
       >
         <Power size={14} className="text-muted-foreground" />
-        {schedule.enabled ? 'Pause schedule' : 'Resume schedule'}
+        {schedule.enabled ? t('scan.schedules.pause') : t('scan.schedules.resume')}
       </button>
       <button
         type="button"
@@ -80,7 +82,7 @@ export default function GridOptimizerScheduleActionsMenu({
         className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
       >
         <Trash2 size={14} />
-        Delete schedule
+        {t('scan.schedules.delete')}
       </button>
     </div>,
     document.body,

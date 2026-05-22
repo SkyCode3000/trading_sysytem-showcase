@@ -1,14 +1,17 @@
 import type { MouseEvent as ReactMouseEvent, RefObject } from 'react'
 import { Loader2, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Button from '../../components/ui/Button'
 import {
   STATUS_TONES,
-  formatStatusLabel,
   formatTimestamp,
-  formatTriggerSource,
 } from './gridOptimizerHistoryModel'
+import {
+  formatOptimizerStatusLabel,
+  formatOptimizerTriggerLabel,
+} from './gridOptimizerI18n'
 
 type GridOptimizerHistoryRunHeaderProps = {
   activeRunId: string | null
@@ -39,6 +42,7 @@ export default function GridOptimizerHistoryRunHeader({
   repeatingRunId,
   run,
 }: GridOptimizerHistoryRunHeaderProps) {
+  const { t } = useI18n()
   const tone = STATUS_TONES[run.status] ?? STATUS_TONES.completed
 
   return (
@@ -51,14 +55,14 @@ export default function GridOptimizerHistoryRunHeader({
               tone.badge
             )}
           >
-            {formatStatusLabel(run.status)}
+            {formatOptimizerStatusLabel(t, run.status)}
           </span>
           <span className="inline-flex items-center rounded-full border border-border/80 bg-[hsl(var(--surface-soft)/0.28)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            {formatTriggerSource(run.trigger_source)}
+            {formatOptimizerTriggerLabel(t, run.trigger_source)}
           </span>
           {run.id === activeRunId && (
             <span className="inline-flex items-center rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[hsl(var(--primary)/0.92)]">
-              Selected
+              {t('scan.history.selected')}
             </span>
           )}
         </div>
@@ -67,7 +71,7 @@ export default function GridOptimizerHistoryRunHeader({
           {run.name ?? `Run ${run.id.slice(0, 8)}`}
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
-          Queued {formatTimestamp(run.queued_at || run.created_at)}
+          {t('scan.history.queuedAt', { time: formatTimestamp(run.queued_at || run.created_at) })}
         </div>
       </div>
 
@@ -82,7 +86,7 @@ export default function GridOptimizerHistoryRunHeader({
               onCancelRun(run.id)
             }}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
         )}
 
@@ -118,7 +122,7 @@ export default function GridOptimizerHistoryRunHeader({
                 className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.5)]"
               >
                 <RotateCcw size={14} className="text-muted-foreground" />
-                Repeat run
+                {t('scan.history.repeatRun')}
               </button>
 
               {canDelete ? (
@@ -132,7 +136,7 @@ export default function GridOptimizerHistoryRunHeader({
                   className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
                 >
                   <Trash2 size={14} />
-                  Delete run
+                  {t('scan.history.deleteRun')}
                 </button>
               ) : null}
             </div>

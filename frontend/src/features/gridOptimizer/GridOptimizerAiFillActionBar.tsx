@@ -1,4 +1,5 @@
 import { Loader2, Sparkles } from 'lucide-react'
+import { useI18n } from '../../i18n'
 
 type GridOptimizerAiFillActionBarProps = {
   aiGridFillSummary: string | null
@@ -15,6 +16,7 @@ export default function GridOptimizerAiFillActionBar({
   isAiFillingGrid,
   isLoadingInputs,
 }: GridOptimizerAiFillActionBarProps) {
+  const { t } = useI18n()
   const disabled = isLoadingInputs || isAiFillingGrid || inputCount === 0
 
   return (
@@ -24,14 +26,16 @@ export default function GridOptimizerAiFillActionBar({
           <Sparkles size={18} />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-foreground">AI grid fill</div>
+          <div className="text-sm font-semibold text-foreground">{t('scan.ai.title')}</div>
           {aiGridFillSummary ? (
             <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
               {aiGridFillSummary}
             </div>
           ) : (
             <div className="mt-1 text-xs text-muted-foreground">
-              {inputCount > 0 ? `${inputCount} inputs ready` : 'Load strategy inputs first'}
+              {inputCount > 0
+                ? t('scan.ai.inputsReady', { count: inputCount })
+                : t('scan.ai.loadInputsFirst')}
             </div>
           )}
         </div>
@@ -43,14 +47,14 @@ export default function GridOptimizerAiFillActionBar({
           void handleAiFillGrid()
         }}
         className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/35 bg-[hsl(var(--primary)/0.12)] px-3.5 text-sm font-semibold text-primary transition hover:border-primary/55 hover:bg-[hsl(var(--primary)/0.18)] disabled:cursor-not-allowed disabled:opacity-55"
-        title={inputCount === 0 ? 'Load strategy inputs first' : 'Fill this scan grid'}
+        title={inputCount === 0 ? t('scan.ai.loadInputsFirst') : t('scan.ai.fillTitle')}
       >
         {isAiFillingGrid ? (
           <Loader2 size={16} className="animate-spin" />
         ) : (
           <Sparkles size={16} />
         )}
-        AI Fill
+        {t('scan.ai.fillButton')}
       </button>
     </div>
   )

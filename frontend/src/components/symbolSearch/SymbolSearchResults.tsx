@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { Dispatch, Ref, SetStateAction } from 'react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Checkbox from '../ui/Checkbox'
 import { highlightMatch } from './SymbolHighlight'
@@ -64,6 +65,7 @@ export function SymbolSearchResults({
   virtualWindow,
   visibleItems,
 }: SymbolSearchResultsProps) {
+  const { t } = useI18n()
   const renderSortHeader = (
     key: SortHeaderKey,
     label: string,
@@ -93,27 +95,29 @@ export function SymbolSearchResults({
       <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
         <div className="tabular-nums">
           {isInitialStatsLoading ? (
-            'Loading markets...'
+            t('symbolSearch.loadingMarkets')
           ) : (
             <>
-              {visibleItems.length} market{visibleItems.length === 1 ? '' : 's'}
-              {activeQuote !== 'ALL' ? ` in ${activeQuote}` : ''}
+              {visibleItems.length === 1
+                ? t('symbolSearch.marketCountOne')
+                : t('symbolSearch.marketCount', { count: visibleItems.length })}
+              {activeQuote !== 'ALL' ? ` ${t('symbolSearch.inQuote', { quote: activeQuote })}` : ''}
             </>
           )}
         </div>
         <div className="flex items-center gap-3">
           {statsLoading ? (
             <span className="text-[11px] text-muted-foreground/80">
-              Syncing 24h market stats...
+              {t('symbolSearch.syncingStats')}
             </span>
           ) : null}
           {isMulti ? (
             <>
               <button type="button" onClick={onSelectAll} className="transition hover:text-foreground">
-                Select all
+                {t('symbolSearch.selectAll')}
               </button>
               <button type="button" onClick={onClear} className="transition hover:text-foreground">
-                Clear
+                {t('common.clear')}
               </button>
             </>
           ) : null}
@@ -128,14 +132,14 @@ export function SymbolSearchResults({
           )}
         >
           {isMulti ? <span /> : null}
-          {renderSortHeader('symbol', 'Symbol', 'left')}
-          {renderSortHeader('last', 'Last')}
-          {renderSortHeader('change', '24h')}
-          {renderSortHeader('volatility', 'Vol 24h')}
-          {renderSortHeader('quote_volume', 'Quote vol')}
-          {renderSortHeader('spread', 'Spread')}
-          {renderSortHeader('tick', 'Tick')}
-          {renderSortHeader('min_notional', 'Min $')}
+          {renderSortHeader('symbol', t('symbolSearch.table.symbol'), 'left')}
+          {renderSortHeader('last', t('symbolSearch.table.last'))}
+          {renderSortHeader('change', t('symbolSearch.table.change24h'))}
+          {renderSortHeader('volatility', t('symbolSearch.table.vol24h'))}
+          {renderSortHeader('quote_volume', t('symbolSearch.table.quoteVol'))}
+          {renderSortHeader('spread', t('symbolSearch.table.spread'))}
+          {renderSortHeader('tick', t('symbolSearch.table.tick'))}
+          {renderSortHeader('min_notional', t('symbolSearch.table.min'))}
         </div>
 
         <div
@@ -148,16 +152,16 @@ export function SymbolSearchResults({
               <div>
                 {isInitialStatsLoading ? (
                   <>
-                    <div className="text-sm font-medium text-foreground">Loading market data...</div>
+                    <div className="text-sm font-medium text-foreground">{t('symbolSearch.loadingMarketData')}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      Preparing symbol statistics and applying your filters.
+                      {t('symbolSearch.loadingMarketDataCopy')}
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="text-sm font-medium text-foreground">No matching symbols</div>
+                    <div className="text-sm font-medium text-foreground">{t('symbolSearch.noMatching')}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      Try another ticker or loosen the market filters.
+                      {t('symbolSearch.noMatchingCopy')}
                     </div>
                   </>
                 )}
@@ -211,12 +215,12 @@ export function SymbolSearchResults({
                         </span>
                         {isCurrent ? (
                           <span className="rounded-full border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--surface-soft)/0.9)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary)/0.92)]">
-                            Current
+                            {t('common.current')}
                           </span>
                         ) : null}
                         {!isCurrent && recentSet.has(meta.symbol) ? (
                           <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                            Recent
+                            {t('common.recent')}
                           </span>
                         ) : null}
                       </div>
@@ -225,7 +229,8 @@ export function SymbolSearchResults({
                         {highlightMatch(meta.quote, normalizedQuery)}
                       </div>
                       <div className="mt-0.5 truncate text-[11px] text-muted-foreground/75">
-                        H {formatPrice(stats?.high_price)} / L {formatPrice(stats?.low_price)}
+                        {t('symbolSearch.highShort')} {formatPrice(stats?.high_price)} /{' '}
+                        {t('symbolSearch.lowShort')} {formatPrice(stats?.low_price)}
                       </div>
                     </div>
 

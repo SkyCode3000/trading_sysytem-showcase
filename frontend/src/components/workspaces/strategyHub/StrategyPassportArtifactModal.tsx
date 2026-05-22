@@ -9,6 +9,7 @@ import {
   type StrategyPassportArtifactDetailResponse,
   type StrategyPassportArtifactSummary,
 } from '../../../lib/api'
+import { useI18n } from '../../../i18n'
 import { cn } from '../../../lib/cn'
 import Modal from '../../ui/Modal'
 import Button from '../../ui/Button'
@@ -50,6 +51,7 @@ export default function StrategyPassportArtifactModal({
   scriptName,
   onClose,
 }: StrategyPassportArtifactModalProps) {
+  const { t } = useI18n()
   const [items, setItems] = useState<StrategyPassportArtifactSummary[]>([])
   const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null)
   const [detail, setDetail] = useState<StrategyPassportArtifactDetailResponse | null>(null)
@@ -128,7 +130,7 @@ export default function StrategyPassportArtifactModal({
     <Modal
       open={open}
       onClose={onClose}
-      ariaLabel="Strategy passport evidence"
+      ariaLabel={t('modal.passport.aria')}
       panelClassName="max-h-[88vh] w-[min(1120px,calc(100vw-32px))] overflow-hidden rounded-lg"
     >
       <div className="flex max-h-[88vh] flex-col">
@@ -137,18 +139,18 @@ export default function StrategyPassportArtifactModal({
             <div className="flex items-center gap-2">
               <ShieldCheck size={16} className="text-[hsl(var(--primary)/0.94)]" />
               <h2 className="truncate text-base font-semibold text-foreground">
-                Passport evidence
+                {t('modal.passport.title')}
               </h2>
             </div>
             <div className="mt-1 truncate text-xs text-muted-foreground" title={scriptName ?? ''}>
-              {scriptName ?? 'Strategy'}
+              {scriptName ?? t('modal.passport.strategyFallback')}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] text-muted-foreground transition hover:text-foreground"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <X size={14} />
           </button>
@@ -163,7 +165,7 @@ export default function StrategyPassportArtifactModal({
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">
           <aside className="min-h-0 border-b border-border/55 p-4 lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-foreground">Saved passports</div>
+              <div className="text-xs font-semibold text-foreground">{t('modal.passport.savedPassports')}</div>
               {isLoadingList ? (
                 <Loader2 size={13} className="animate-spin text-muted-foreground" />
               ) : null}
@@ -179,7 +181,7 @@ export default function StrategyPassportArtifactModal({
               ))}
               {!isLoadingList && items.length === 0 ? (
                 <div className="rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-3 py-6 text-center text-xs text-muted-foreground">
-                  No saved passports yet.
+                  {t('modal.passport.noSaved')}
                 </div>
               ) : null}
             </div>
@@ -189,7 +191,7 @@ export default function StrategyPassportArtifactModal({
             {isLoadingDetail ? (
               <div className="flex min-h-[320px] items-center justify-center text-sm text-muted-foreground">
                 <Loader2 size={15} className="mr-2 animate-spin" />
-                Loading artifact...
+                {t('modal.passport.loadingArtifact')}
               </div>
             ) : selectedArtifact ? (
               <div className="space-y-4">
@@ -223,34 +225,34 @@ export default function StrategyPassportArtifactModal({
                       {formatPercent(selectedArtifact.trust_score)}
                     </div>
                     <div className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                      Trust
+                      {t('modal.passport.trust')}
                     </div>
                   </div>
                 </div>
 
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                  <EvidenceMetric label="Coverage" value={formatPercent(evidence.coverageScore)} />
+                  <EvidenceMetric label={t('modal.passport.coverage')} value={formatPercent(evidence.coverageScore)} />
                   <EvidenceMetric
-                    label="Confidence"
+                    label={t('modal.passport.confidence')}
                     value={formatPercent(evidence.confidenceScore)}
                   />
-                  <EvidenceMetric label="Slots" value={formatCount(evidence.marketSlots)} />
+                  <EvidenceMetric label={t('modal.passport.slots')} value={formatCount(evidence.marketSlots)} />
                   <EvidenceMetric
-                    label="Mode"
+                    label={t('modal.passport.mode')}
                     value={evidence.executionMode ?? '-'}
                     tone={evidence.executionMode === 'cpu' ? 'good' : 'neutral'}
                   />
                 </div>
 
                 <div className="grid gap-2 lg:grid-cols-3">
-                  <EvidenceHashTile icon="artifact" label="Artifact" value={evidence.artifactKey} />
-                  <EvidenceHashTile icon="hash" label="Code" value={evidence.codeChecksum} />
-                  <EvidenceHashTile icon="hash" label="Grid" value={evidence.gridHash} />
+                  <EvidenceHashTile icon="artifact" label={t('modal.passport.artifact')} value={evidence.artifactKey} />
+                  <EvidenceHashTile icon="hash" label={t('modal.passport.code')} value={evidence.codeChecksum} />
+                  <EvidenceHashTile icon="hash" label={t('modal.passport.grid')} value={evidence.gridHash} />
                 </div>
 
                 <div className="grid gap-3 lg:grid-cols-2">
-                  <EvidenceChipsPanel label="Markets" items={evidence.symbols} />
-                  <EvidenceChipsPanel label="Timeframes" items={evidence.timeframes} />
+                  <EvidenceChipsPanel label={t('modal.passport.markets')} items={evidence.symbols} />
+                  <EvidenceChipsPanel label={t('modal.passport.timeframes')} items={evidence.timeframes} />
                 </div>
 
                 <StaleEvidencePanel evidence={evidence} />
@@ -262,7 +264,7 @@ export default function StrategyPassportArtifactModal({
               </div>
             ) : (
               <div className="flex min-h-[320px] items-center justify-center text-sm text-muted-foreground">
-                Select a saved passport.
+                {t('modal.passport.selectSaved')}
               </div>
             )}
           </section>
@@ -270,7 +272,7 @@ export default function StrategyPassportArtifactModal({
 
         <div className="flex justify-end border-t border-border/55 px-5 py-3">
           <Button size="sm" variant="secondary" onClick={onClose}>
-            Close
+            {t('common.close')}
           </Button>
         </div>
       </div>

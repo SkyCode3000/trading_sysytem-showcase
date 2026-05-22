@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CalendarClock } from 'lucide-react'
 import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import GridOptimizerScheduleActionsMenu from './GridOptimizerScheduleActionsMenu'
@@ -44,6 +45,7 @@ export default function GridOptimizerSchedulesPanel({
   formatPresetCount,
   formatDurationMs,
 }: GridOptimizerSchedulesPanelProps) {
+  const { t } = useI18n()
   const { menuScheduleId, menuRef, triggerRefs, menuPosition, toggleMenu, closeMenu } =
     useScheduleActionsMenu(schedules)
 
@@ -62,17 +64,17 @@ export default function GridOptimizerSchedulesPanel({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock size={16} className="text-muted-foreground" />
-            <PanelTitle>Schedules</PanelTitle>
+            <PanelTitle>{t('scan.schedules.title')}</PanelTitle>
           </div>
           <div className="flex items-center gap-3">
-            {isLoadingSchedules && <span className="text-xs text-muted-foreground">Loading...</span>}
+            {isLoadingSchedules && <span className="text-xs text-muted-foreground">{t('common.loading')}</span>}
             {headerAction}
           </div>
         </div>
       </PanelHeader>
 
       {schedules.length === 0 ? (
-        <PanelContent className="text-sm text-muted-foreground">No schedules yet.</PanelContent>
+        <PanelContent className="text-sm text-muted-foreground">{t('scan.schedules.empty')}</PanelContent>
       ) : (
         <div className="flex-1 min-h-0 space-y-2 overflow-auto px-4 pb-4">
           {schedules.map((schedule) => (

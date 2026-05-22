@@ -1,5 +1,6 @@
 import { Clock3, Search, X } from 'lucide-react'
 import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { NumericInput } from '../settings/SettingsControls'
 import Input from '../ui/Input'
@@ -50,6 +51,8 @@ export function SymbolSearchFilters({
   setMinVolatility,
   setQuery,
 }: SymbolSearchFiltersProps) {
+  const { t } = useI18n()
+
   return (
     <div className="space-y-3 border-b border-border/50 px-5 py-4">
       <div className="relative">
@@ -63,16 +66,16 @@ export function SymbolSearchFilters({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onSearchKeyDown}
-          placeholder="Search symbol, base or quote"
+          placeholder={t('symbolSearch.searchPlaceholder')}
           className="pl-9 pr-9"
-          aria-label="Search symbol"
+          aria-label={t('symbolSearch.searchAria')}
         />
         {query ? (
           <button
             type="button"
             onClick={() => setQuery('')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-            aria-label="Clear search"
+            aria-label={t('symbolSearch.clearSearch')}
           >
             <X size={14} />
           </button>
@@ -83,7 +86,7 @@ export function SymbolSearchFilters({
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
             <Clock3 size={12} />
-            Recent
+            {t('symbolSearch.recent')}
           </div>
           {recentItems.slice(0, 8).map((item) => {
             const selected = isMulti
@@ -116,13 +119,13 @@ export function SymbolSearchFilters({
           <Select
             value={activeQuote}
             onChange={(event) => setActiveQuote(event.target.value)}
-            aria-label="Quote filter"
+            aria-label={t('symbolSearch.quoteFilterAria')}
             className="h-10"
           >
             {quoteOptions.map((group) => (
               <option key={group.quote} value={group.quote}>
                 {group.quote === 'ALL'
-                  ? `All quotes (${group.count})`
+                  ? t('symbolSearch.allQuotes', { count: group.count })
                   : `${group.quote} (${group.count})`}
               </option>
             ))}
@@ -131,7 +134,7 @@ export function SymbolSearchFilters({
 
         <div className="flex min-w-[248px] flex-1 items-center gap-3">
           <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Min quote vol (M)
+            {t('symbolSearch.minQuoteVolume')}
           </div>
           <NumericInput
             value={minQuoteVolumeMillions}
@@ -149,7 +152,7 @@ export function SymbolSearchFilters({
 
         <div className="flex min-w-[228px] flex-1 items-center gap-3">
           <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Min vol 24h (%)
+            {t('symbolSearch.minVolatility')}
           </div>
           <NumericInput
             value={minVolatility}
@@ -167,7 +170,7 @@ export function SymbolSearchFilters({
 
         <div className="flex min-w-[220px] flex-1 items-center gap-3">
           <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Max spread (%)
+            {t('symbolSearch.maxSpread')}
           </div>
           <NumericInput
             value={maxSpreadPercent}

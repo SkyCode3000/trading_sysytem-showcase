@@ -1,6 +1,7 @@
 import { FolderInput } from 'lucide-react'
 import type { Ref } from 'react'
 import type { ScriptCompileStatus, StrategyScoutGroup } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { buildCompileSnapshot } from './scriptCompileSnapshot'
 import type { ScriptSelectorViewMode } from './scriptSearchTypes'
 import ScriptSearchRow from './ScriptSearchRow'
@@ -55,15 +56,25 @@ export default function ScriptSearchResultsPanel({
   virtualWindow,
   viewMode,
 }: ScriptSearchResultsPanelProps) {
+  const { t } = useI18n()
+  const localizedResultLabel =
+    resultLabel === 'strategies'
+      ? t('scriptSearch.kind.strategies').toLowerCase()
+      : resultLabel === 'indicators'
+        ? t('scriptSearch.kind.indicators').toLowerCase()
+        : resultLabel === 'libraries'
+          ? t('scriptSearch.kind.libraries').toLowerCase()
+          : t('scriptSearch.scripts')
+
   return (
     <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
       <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
         <span>
           {isLoadingScripts
-            ? 'Loading scripts...'
-            : `${visibleScripts.length} ${resultLabel}${scriptLoadError ? ' (cached)' : ''}`}
+            ? t('scriptSearch.loadingScripts')
+            : `${visibleScripts.length} ${localizedResultLabel}${scriptLoadError ? ` (${t('scriptSearch.cached')})` : ''}`}
         </span>
-        {compileStatusLoading ? <span>Syncing compile diagnostics...</span> : null}
+        {compileStatusLoading ? <span>{t('scriptSearch.syncingDiagnostics')}</span> : null}
       </div>
       {importError ? (
         <div className="mb-2 rounded-lg border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-destructive">
@@ -136,11 +147,13 @@ function ScriptSearchEmptyState({
   catalogScope: ScriptCatalogScope
   onOpenLibrary?: () => void
 }) {
+  const { t } = useI18n()
+
   return (
     <div className="flex h-full min-h-[240px] items-center justify-center px-6 text-center">
       <div>
-        <div className="text-sm font-medium text-foreground">No matching scripts</div>
-        <div className="mt-1 text-xs text-muted-foreground">Try another name or type filter.</div>
+        <div className="text-sm font-medium text-foreground">{t('scriptSearch.noMatching')}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{t('scriptSearch.noMatchingCopy')}</div>
         {catalogScope === 'my' && onOpenLibrary ? (
           <button
             type="button"
@@ -148,7 +161,7 @@ function ScriptSearchEmptyState({
             className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--surface-soft)/0.64)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--surface-soft)/0.82)]"
           >
             <FolderInput size={14} />
-            Open Import Library
+            {t('scriptSearch.openImportLibrary')}
           </button>
         ) : null}
       </div>

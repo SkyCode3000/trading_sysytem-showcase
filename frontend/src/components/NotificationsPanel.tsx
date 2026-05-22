@@ -2,6 +2,7 @@ import { Bell, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import type { SettingsTab } from './SettingsModal'
+import { useI18n } from '../i18n'
 import { useNotificationsStore } from '../store/notificationsStore'
 import NotificationsDeliveryPanel from './notifications/NotificationsDeliveryPanel'
 import NotificationsInbox from './notifications/NotificationsInbox'
@@ -17,6 +18,7 @@ export default function NotificationsPanel({
   onClose,
   onOpenSettings,
 }: NotificationsPanelProps) {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<TabId>('inbox')
   const {
     notifications,
@@ -66,9 +68,9 @@ export default function NotificationsPanel({
   const enabledEventCount = useMemo(() => Object.values(draft.events).filter(Boolean).length, [draft.events])
   const enabledGroupCount = useMemo(() => Object.values(draft.groups).filter(Boolean).length, [draft.groups])
   const statsLabel = useMemo(() => {
-    if (!notificationItems.length) return 'No notifications yet'
-    return `${notificationItems.length} total`
-  }, [notificationItems.length])
+    if (!notificationItems.length) return t('notifications.noNotifications')
+    return t('notifications.total', { count: notificationItems.length })
+  }, [notificationItems.length, t])
 
   const handleSave = async () => {
     setFeedback(null)
@@ -86,7 +88,7 @@ export default function NotificationsPanel({
       events: { ...draft.events },
     })
     if (saved) {
-      setFeedback('Notification delivery settings saved.')
+      setFeedback(t('notifications.settingsSaved'))
     }
   }
 
@@ -94,7 +96,7 @@ export default function NotificationsPanel({
     setFeedback(null)
     const delivered = await sendTestTelegram()
     if (delivered) {
-      setFeedback('Telegram test message sent.')
+      setFeedback(t('notifications.testSent'))
     }
   }
 
@@ -105,13 +107,13 @@ export default function NotificationsPanel({
           <Bell size={15} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold text-foreground">Notifications</div>
-          <div className="text-[11px] text-muted-foreground">{hasUnread ? `${safeUnreadCount} unread` : statsLabel}</div>
+          <div className="truncate text-[14px] font-semibold text-foreground">{t('notifications.title')}</div>
+          <div className="text-[11px] text-muted-foreground">{hasUnread ? t('notifications.unread', { count: safeUnreadCount }) : statsLabel}</div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          title="Hide notifications"
+          title={t('notifications.hide')}
           className="inline-flex h-9 w-9 items-center justify-center rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.45)] text-muted-foreground transition-all hover:border-primary/18 hover:text-foreground"
         >
           <X size={15} />
@@ -135,7 +137,7 @@ export default function NotificationsPanel({
                 }`}
               >
                 <Icon size={14} />
-                <span>{tab.label}</span>
+                <span>{tab.id === 'inbox' ? t('notifications.inboxTab') : t('notifications.deliveryTab')}</span>
               </button>
             )
           })}
@@ -152,7 +154,7 @@ export default function NotificationsPanel({
                 onClick={clearError}
                 className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-2.5 py-1 text-[11px] text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

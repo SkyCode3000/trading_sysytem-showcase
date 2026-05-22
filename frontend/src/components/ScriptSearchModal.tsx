@@ -9,6 +9,7 @@ import {
 } from './scriptSearch/scriptSearchModel'
 import useScriptSearchController from './scriptSearch/useScriptSearchController'
 import Modal from './ui/Modal'
+import { useI18n } from '../i18n'
 
 type ScriptSearchModalProps = {
   open: boolean
@@ -29,10 +30,12 @@ export default function ScriptSearchModal({
   onSelect,
   onClose,
   onOpenLibrary,
-  title = 'Script source',
+  title,
   allowedKinds,
   defaultKindFilter = 'all',
 }: ScriptSearchModalProps) {
+  const { t } = useI18n()
+  const modalTitle = title ?? t('scriptSearch.defaultTitle')
   const scriptSearch = useScriptSearchController({
     open,
     scripts,
@@ -48,14 +51,14 @@ export default function ScriptSearchModal({
     <Modal
       open={open}
       onClose={onClose}
-      ariaLabel={title}
+      ariaLabel={modalTitle}
       overlayClassName="items-start overflow-y-auto px-3 py-5 md:px-5 md:py-7"
       panelClassName="my-auto h-[min(720px,86vh)] w-[min(980px,94vw)] overflow-hidden p-0"
     >
       <div className="flex h-full flex-col">
         <ScriptSearchHeader
           onClose={onClose}
-          title={title}
+          title={modalTitle}
           {...scriptSearch.headerProps}
         />
 

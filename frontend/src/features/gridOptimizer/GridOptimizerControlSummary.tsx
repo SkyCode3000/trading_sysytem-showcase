@@ -1,4 +1,5 @@
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import type { AutopilotRiskMode } from './gridOptimizerAutopilotModel'
 
 type ControlSummary = {
@@ -15,18 +16,15 @@ type GridOptimizerControlSummaryProps = {
   onRiskModeChange: (riskMode: AutopilotRiskMode) => void
 }
 
-const riskModes: Array<{ id: AutopilotRiskMode; label: string }> = [
-  { id: 'balanced', label: 'Balanced' },
-  { id: 'conservative', label: 'Safer' },
-  { id: 'opportunistic', label: 'Aggressive' },
-]
+const riskModes: AutopilotRiskMode[] = ['balanced', 'conservative', 'opportunistic']
 
 export default function GridOptimizerControlSummary({
   riskMode,
   summary,
   onRiskModeChange,
 }: GridOptimizerControlSummaryProps) {
-  const nextStep = getNextStep(summary)
+  const { t } = useI18n()
+  const nextStep = getNextStep(t, summary)
 
   return (
     <div className="space-y-3 px-4 py-3">
@@ -38,26 +36,26 @@ export default function GridOptimizerControlSummary({
       <div className="grid grid-cols-3 gap-1.5">
         {riskModes.map((mode) => (
           <button
-            key={mode.id}
+            key={mode}
             type="button"
-            onClick={() => onRiskModeChange(mode.id)}
+            onClick={() => onRiskModeChange(mode)}
             className={cn(
               'min-h-8 truncate rounded-lg border px-2 text-[11px] font-medium transition',
-              riskMode === mode.id
+              riskMode === mode
                 ? 'border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--surface-soft)/0.72)] text-[hsl(var(--primary)/0.96)]'
                 : 'border-border/65 bg-[hsl(var(--surface-soft)/0.12)] text-muted-foreground hover:text-foreground',
             )}
           >
-            {mode.label}
+            {t(formatRiskModeKey(mode))}
           </button>
         ))}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <SummaryPill label="Ready" value={summary.ready} tone="green" />
-        <SummaryPill label="Watch" value={summary.watch} tone="blue" />
-        <SummaryPill label="Rejected" value={summary.rejected} tone="red" />
-        <SummaryPill label="Scheduled" value={summary.scheduled} tone="neutral" />
+        <SummaryPill label={t('scan.control.ready')} value={summary.ready} tone="green" />
+        <SummaryPill label={t('scan.control.watch')} value={summary.watch} tone="blue" />
+        <SummaryPill label={t('scan.control.rejected')} value={summary.rejected} tone="red" />
+        <SummaryPill label={t('scan.control.scheduled')} value={summary.scheduled} tone="neutral" />
       </div>
     </div>
   )
@@ -87,27 +85,42 @@ function SummaryPill({
   )
 }
 
-function getNextStep(summary: { ready: number; watch: number; rejected: number; total: number }) {
+function getNextStep(
+  t: ReturnType<typeof useI18n>['t'],
+  summary: { ready: number; watch: number; rejected: number; total: number },
+) {
   if (summary.total === 0) {
     return {
-      title: 'Start with one scan',
-      detail: 'Pick a strategy, run CPU Adaptive, then come back here for the launch decision.',
+      title: t('scan.control.startWithOneScan'),
+      detail: t('scan.control.startWithOneScanCopy'),
     }
   }
   if (summary.ready > 0) {
     return {
-      title: `${summary.ready} ready for paper`,
-      detail: 'Run the guarded check on the best candidate before starting a paper bot.',
+      title: t('scan.control.readyForPaper', { count: summary.ready }),
+      detail: t('scan.control.readyForPaperCopy'),
     }
   }
   if (summary.watch > 0) {
     return {
-      title: `${summary.watch} need more evidence`,
-      detail: 'Create a schedule or rescan until health, regime and exact verification line up.',
+      title: t('scan.control.needMoreEvidence', { count: summary.watch }),
+      detail: t('scan.control.needMoreEvidenceCopy'),
     }
   }
   return {
-    title: 'No launch candidate',
-    detail: 'Adjust the strategy or parameter space before spending time on automation.',
+    title: t('scan.control.noLaunchCandidate'),
+    detail: t('scan.control.noLaunchCandidateCopy'),
+  }
+}
+
+function formatRiskModeKey(mode: AutopilotRiskMode) {
+  switch (mode) {
+    case 'conservative':
+      return 'scan.control.risk.conservative'
+    case 'opportunistic':
+      return 'scan.control.risk.opportunistic'
+    case 'balanced':
+    default:
+      return 'scan.control.risk.balanced'
   }
 }

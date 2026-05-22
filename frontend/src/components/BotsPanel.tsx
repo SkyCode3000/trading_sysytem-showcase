@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../i18n'
 import type { BotBuilderSeed } from './BotBuilderPanel'
 import BotCard from './botsPanel/BotCard'
 import BotsPanelEmptyState from './botsPanel/BotsPanelEmptyState'
@@ -34,6 +35,7 @@ export default function BotsPanel({
   onOpenBuilder,
   onDuplicateBot,
 }: BotsPanelProps) {
+  const { t } = useI18n()
   const { lastBotUpdate } = useAppEventsStore(
     (state) => ({ lastBotUpdate: state.lastBotUpdate }),
     shallow,
@@ -72,12 +74,12 @@ export default function BotsPanel({
           onSelectBot(scopedBots[0].id)
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load bots')
+        setError(err instanceof Error ? err.message : t('botBuilder.error.loadBots'))
       } finally {
         setIsLoading(false)
       }
     },
-    [builderActive, onSelectBot, scriptId, selectedBotId],
+    [builderActive, onSelectBot, scriptId, selectedBotId, t],
   )
 
   useEffect(() => {
@@ -131,7 +133,7 @@ export default function BotsPanel({
       }
       await loadBots()
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to ${action} bot`)
+      setError(err instanceof Error ? err.message : t('botBuilder.error.actionBot', { action }))
     } finally {
       setIsMutatingBotId(null)
     }
@@ -150,7 +152,7 @@ export default function BotsPanel({
       setMenuBotId(null)
       await loadBots()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete bot')
+      setError(err instanceof Error ? err.message : t('botBuilder.error.deleteBot'))
     } finally {
       setIsDeleting(false)
     }
@@ -186,7 +188,7 @@ export default function BotsPanel({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {isLoading && bots.length === 0 ? (
-            <PanelContent className="px-0 py-6 text-sm text-muted-foreground">Loading bots...</PanelContent>
+            <PanelContent className="px-0 py-6 text-sm text-muted-foreground">{t('bots.loading')}</PanelContent>
           ) : bots.length === 0 ? (
             <BotsPanelEmptyState onOpenBuilder={onOpenBuilder} />
           ) : (
@@ -195,7 +197,7 @@ export default function BotsPanel({
                 <BotCard
                   key={bot.id}
                   bot={bot}
-                  scriptName={bot.script_id ? scriptNames[bot.script_id] ?? 'Saved script' : 'Detached bot'}
+                  scriptName={bot.script_id ? scriptNames[bot.script_id] ?? t('bots.savedScript') : t('bots.detachedBot')}
                   isSelected={selectedBotId === bot.id && !builderActive}
                   isMutating={isMutatingBotId === bot.id}
                   isMenuOpen={menuBotId === bot.id}

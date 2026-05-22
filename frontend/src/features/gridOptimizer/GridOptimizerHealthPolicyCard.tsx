@@ -7,6 +7,7 @@ import type {
   OptimizerHealthPolicyUpsertRequest,
   OptimizerSchedule,
 } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import Button from '../../components/ui/Button'
 import {
   formatGridOptimizerHealthList,
@@ -33,6 +34,7 @@ export default function GridOptimizerHealthPolicyCard({
   onSavePolicy,
   onRunSchedule,
 }: GridOptimizerHealthPolicyCardProps) {
+  const { t } = useI18n()
   const [enabled, setEnabled] = useState(policy?.enabled ?? true)
   const [mode, setMode] = useState<OptimizerHealthPolicyActionMode>(
     policy?.action_mode === 'auto_control' || policy?.action_mode === 'notify'
@@ -90,9 +92,9 @@ export default function GridOptimizerHealthPolicyCard({
         <div className="min-w-0">
           <div className="truncate text-sm font-medium text-foreground">{schedule.name}</div>
           <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-            <span>{schedule.enabled ? 'Scheduled' : 'Paused'}</span>
-            <span>{formatGridOptimizerHealthList(schedule.request_summary.symbols, 'No symbols')}</span>
-            <span>{formatGridOptimizerHealthList(schedule.request_summary.timeframes, 'No timeframes')}</span>
+            <span>{schedule.enabled ? t('scan.health.scheduled') : t('scan.health.paused')}</span>
+            <span>{formatGridOptimizerHealthList(schedule.request_summary.symbols, t('scan.health.noSymbols'))}</span>
+            <span>{formatGridOptimizerHealthList(schedule.request_summary.timeframes, t('scan.health.noTimeframes'))}</span>
           </div>
         </div>
         <Button
@@ -102,7 +104,7 @@ export default function GridOptimizerHealthPolicyCard({
           className="min-h-8 flex-shrink-0 rounded-[10px] px-2.5 text-xs"
           onClick={() => onRunSchedule(schedule)}
         >
-          Rescan
+          {t('scan.health.rescan')}
         </Button>
       </div>
 
@@ -114,7 +116,7 @@ export default function GridOptimizerHealthPolicyCard({
             onChange={(event) => setEnabled(event.target.checked)}
             className="h-4 w-4 rounded border-border bg-transparent"
           />
-          Policy enabled
+          {t('scan.health.policyEnabled')}
         </label>
 
         <div className="grid gap-2 sm:grid-cols-2">
@@ -123,9 +125,9 @@ export default function GridOptimizerHealthPolicyCard({
             onChange={(event) => setMode(event.target.value as OptimizerHealthPolicyActionMode)}
             className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2 text-xs text-foreground"
           >
-            <option value="observe">Observe</option>
-            <option value="notify">Notify</option>
-            <option value="auto_control">Auto-control bot</option>
+            <option value="observe">{t('scan.health.mode.observe')}</option>
+            <option value="notify">{t('scan.health.mode.notify')}</option>
+            <option value="auto_control">{t('scan.health.mode.autoControl')}</option>
           </select>
 
           <select
@@ -133,7 +135,7 @@ export default function GridOptimizerHealthPolicyCard({
             onChange={(event) => setBotId(event.target.value)}
             className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.18)] px-2 text-xs text-foreground"
           >
-            <option value="">No linked bot</option>
+            <option value="">{t('scan.health.noLinkedBot')}</option>
             {bots.map((bot) => (
               <option key={bot.id} value={bot.id}>
                 {botLabel(bot)}
@@ -149,10 +151,10 @@ export default function GridOptimizerHealthPolicyCard({
             onChange={(event) => setClosePosition(event.target.checked)}
             className="h-4 w-4 rounded border-border bg-transparent"
           />
-          Close position before auto-stop
+          {t('scan.health.closePositionBeforeStop')}
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
-          Regime gate
+          {t('scan.health.regimeGate')}
           <input
             type="number"
             min={0}
@@ -168,17 +170,18 @@ export default function GridOptimizerHealthPolicyCard({
         </label>
         {mode === 'auto_control' ? (
           <div className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.12)] px-2.5 py-2 text-xs leading-5 text-muted-foreground">
-            Exact CPU pre-start verification is mandatory. Start requires score ratio at least{' '}
-            {formatGridOptimizerHealthRatio(policy?.min_verification_score_ratio ?? 0.9)} and at least{' '}
-            {policy?.min_verification_trades ?? 1} trade. Regime fit must be at least{' '}
-            {formatGridOptimizerHealthPct(minRegimeScore)}.
+            {t('scan.health.exactPreStart', {
+              ratio: formatGridOptimizerHealthRatio(policy?.min_verification_score_ratio ?? 0.9),
+              trades: policy?.min_verification_trades ?? 1,
+              regime: formatGridOptimizerHealthPct(minRegimeScore),
+            })}
           </div>
         ) : null}
       </div>
 
       {mode === 'auto_control' && !canAutoControl ? (
         <div className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-xs text-amber-300">
-          Link a bot before enabling auto-control.
+          {t('scan.health.linkBotBeforeAuto')}
         </div>
       ) : null}
 
@@ -186,12 +189,12 @@ export default function GridOptimizerHealthPolicyCard({
         <div className="min-w-0 text-[11px] leading-5 text-muted-foreground">
           {latestAction ? (
             <div className="truncate">
-              {latestAction.applied ? 'Applied' : 'Logged'} {latestAction.action}: {latestAction.reason}
+              {latestAction.applied ? t('scan.health.applied') : t('scan.health.logged')} {latestAction.action}: {latestAction.reason}
             </div>
           ) : policy?.last_action ? (
-            <div className="truncate">Last action: {policy.last_action}</div>
+            <div className="truncate">{t('scan.health.lastAction', { action: policy.last_action })}</div>
           ) : (
-            <div className="truncate">No policy action yet</div>
+            <div className="truncate">{t('scan.health.noAction')}</div>
           )}
         </div>
         <Button
@@ -202,7 +205,7 @@ export default function GridOptimizerHealthPolicyCard({
           disabled={isSaving || !canAutoControl}
           onClick={handleSave}
         >
-          Save
+          {t('common.saveChanges')}
         </Button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { InputSchemaItem, OptimizerGridPreset } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
@@ -37,6 +38,7 @@ export default function GridOptimizerPresetToolbar({
   selectedPresetId,
   setPresetName,
 }: GridOptimizerPresetToolbarProps) {
+  const { t } = useI18n()
   const controlsDisabled = isLoadingInputs || inputSchema.length === 0
 
   return (
@@ -44,16 +46,16 @@ export default function GridOptimizerPresetToolbar({
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] xl:items-end">
         <div className="space-y-2">
           <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Saved grid
+            {t('scan.parameter.savedGrid')}
           </label>
           <Select
             value={selectedPresetId ?? ''}
             onChange={(event) => handleSelectPreset(event.target.value || null)}
             disabled={isLoadingInputs || isLoadingPresets || inputSchema.length === 0}
             className="h-10"
-            aria-label="Saved parameter grid"
+            aria-label={t('scan.parameter.savedGridAria')}
           >
-            <option value="">Current grid</option>
+            <option value="">{t('scan.parameter.currentGrid')}</option>
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
@@ -64,12 +66,12 @@ export default function GridOptimizerPresetToolbar({
 
         <div className="space-y-2">
           <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Preset name
+            {t('scan.parameter.presetName')}
           </label>
           <Input
             value={presetName}
             onChange={(event) => setPresetName(event.target.value)}
-            placeholder="Grid name"
+            placeholder={t('scan.parameter.gridNamePlaceholder')}
             disabled={controlsDisabled}
             className="h-10"
           />
@@ -77,7 +79,7 @@ export default function GridOptimizerPresetToolbar({
 
         <div className="flex flex-wrap items-center gap-2 xl:justify-end">
           <Button variant="outline" size="sm" onClick={handleStartNewGrid} disabled={controlsDisabled}>
-            New
+            {t('scan.parameter.newGrid')}
           </Button>
           <Button
             variant="secondary"
@@ -85,7 +87,11 @@ export default function GridOptimizerPresetToolbar({
             onClick={() => void handleSavePreset(selectedPresetId ? 'update' : 'create')}
             disabled={controlsDisabled || isSavingPreset}
           >
-            {isSavingPreset ? 'Saving...' : selectedPresetId ? 'Save' : 'Save as new'}
+            {isSavingPreset
+              ? t('common.saving')
+              : selectedPresetId
+                ? t('scan.parameter.save')
+                : t('scan.parameter.saveAsNew')}
           </Button>
           <Button
             variant="outline"
@@ -93,7 +99,7 @@ export default function GridOptimizerPresetToolbar({
             onClick={() => void handleSavePreset('create')}
             disabled={controlsDisabled || isSavingPreset}
           >
-            Save copy
+            {t('scan.parameter.saveCopy')}
           </Button>
           <Button
             variant="danger"
@@ -101,7 +107,7 @@ export default function GridOptimizerPresetToolbar({
             onClick={() => void handleDeletePreset()}
             disabled={!selectedPresetId || isDeletingPreset}
           >
-            {isDeletingPreset ? 'Deleting...' : 'Delete'}
+            {isDeletingPreset ? t('common.deleting') : t('common.delete')}
           </Button>
         </div>
       </div>

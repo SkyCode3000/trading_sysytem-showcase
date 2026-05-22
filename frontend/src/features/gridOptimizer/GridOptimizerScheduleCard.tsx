@@ -1,14 +1,17 @@
 import { Loader2, MoreHorizontal } from 'lucide-react'
 import type { OptimizerRunSummary, OptimizerSchedule } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import {
   ACTIVE_SCHEDULE_STATUS_STYLES,
   type ActiveScheduleStatus,
-  formatActiveScheduleStatusLabel,
-  formatScheduleCadence,
-  formatScheduleNextRun,
   getActiveScheduleStatus,
 } from './gridOptimizerScheduleDisplay'
+import {
+  formatOptimizerStatusLabel,
+  formatScheduleCadenceLabel,
+  formatScheduleNextRunLabel,
+} from './gridOptimizerI18n'
 import GridOptimizerScheduleActiveRun from './GridOptimizerScheduleActiveRun'
 import GridOptimizerScheduleSummaryGrid from './GridOptimizerScheduleSummaryGrid'
 
@@ -53,6 +56,7 @@ export default function GridOptimizerScheduleCard({
   formatPresetCount,
   formatDurationMs,
 }: GridOptimizerScheduleCardProps) {
+  const { t } = useI18n()
   const activeStatus = getActiveScheduleStatus(activeRun)
   const isRunningNow = runningScheduleId === schedule.id || activeStatus != null
 
@@ -69,7 +73,7 @@ export default function GridOptimizerScheduleCard({
                   : 'border-border/75 bg-[hsl(var(--surface-soft)/0.25)] text-muted-foreground',
               )}
             >
-              {schedule.enabled ? 'Enabled' : 'Paused'}
+              {schedule.enabled ? t('scan.schedule.enabled') : t('scan.schedule.paused')}
             </span>
             {activeStatus ? (
               <span
@@ -78,25 +82,29 @@ export default function GridOptimizerScheduleCard({
                   ACTIVE_SCHEDULE_STATUS_STYLES[activeStatus],
                 )}
               >
-                {formatActiveScheduleStatusLabel(activeStatus)}
+                {formatOptimizerStatusLabel(t, activeStatus)}
               </span>
             ) : null}
             <span className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              {formatScheduleCadence(schedule)}
+              {formatScheduleCadenceLabel(t, schedule)}
             </span>
           </div>
           <div className="mt-1.5 truncate text-[15px] font-semibold text-foreground">{schedule.name}</div>
           <div className="mt-1 text-xs text-muted-foreground">
             {activeStatus
-              ? `Active now - ${formatActiveScheduleStatusLabel(activeStatus).toLowerCase()}`
-              : `Next run ${formatScheduleNextRun(schedule.next_run_at)}`}
+              ? t('scan.schedules.activeNow', {
+                  status: formatOptimizerStatusLabel(t, activeStatus).toLowerCase(),
+                })
+              : t('scan.schedules.nextRun', {
+                  time: formatScheduleNextRunLabel(t, schedule.next_run_at),
+                })}
           </div>
         </div>
 
         <div className="relative">
           <button
             type="button"
-            aria-label="Schedule actions"
+            aria-label={t('scan.schedules.actionsAria')}
             ref={(node) => {
               if (node) triggerRefs.current.set(schedule.id, node)
               else triggerRefs.current.delete(schedule.id)

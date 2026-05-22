@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Filter, TerminalSquare, X } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
+import { useI18n } from '../i18n'
 import { useAppStore } from '../store/appStore'
 
 type ConsoleEntry = {
@@ -34,6 +35,7 @@ export default function ConsolePanel({
   onHide,
   reviewActions,
 }: ConsolePanelProps) {
+  const { t } = useI18n()
   const { compileLog, runtimeLogs } = useAppStore(
     (state) => ({
       compileLog: state.compileLog,
@@ -102,13 +104,13 @@ export default function ConsolePanel({
             <div className="flex h-8 w-8 items-center justify-center rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] text-muted-foreground">
               <TerminalSquare size={15} />
             </div>
-            <div className="min-w-0 truncate text-sm font-semibold text-foreground">Pine Console</div>
+            <div className="min-w-0 truncate text-sm font-semibold text-foreground">{t('console.title')}</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {reviewActions}
             <div className="rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.52)] px-3 py-2 text-[11px] font-medium text-foreground">
-              {entries.length} entries
+              {t('console.entries', { count: entries.length })}
             </div>
             <div className="flex items-center gap-1 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] p-1">
               <div className="flex h-7 w-7 items-center justify-center text-muted-foreground">
@@ -125,7 +127,7 @@ export default function ConsolePanel({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {value === 'all' ? 'All' : value === 'compile' ? 'Compile' : 'Runtime'}
+                  {value === 'all' ? t('console.all') : value === 'compile' ? t('console.compile') : t('console.runtime')}
                 </button>
               ))}
             </div>
@@ -134,10 +136,10 @@ export default function ConsolePanel({
                 type="button"
                 onClick={onHide}
                 className="inline-flex h-9 items-center gap-2 rounded-[14px] border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3 text-xs font-medium text-foreground transition hover:border-primary/25 hover:bg-[hsl(var(--surface-soft)/0.9)]"
-                title="Hide Pine console"
+                title={t('console.hideTitle')}
               >
                 <X size={14} />
-                Hide
+                {t('console.hide')}
               </button>
             ) : null}
           </div>
@@ -147,14 +149,14 @@ export default function ConsolePanel({
       <div ref={scrollRef} className={bodyClassName}>
         {visibleEntries.length === 0 ? (
           <div className="flex h-full min-h-[120px] items-center justify-center rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.28)] text-center text-muted-foreground/80">
-            No Pine output yet.
+            {t('console.empty')}
           </div>
         ) : (
           <div className="overflow-hidden rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)]">
             {visibleEntries.map((entry) => (
               <div
                 key={entry.id}
-                title={entry.source === 'compile' ? 'Compile output' : 'Runtime output'}
+                title={entry.source === 'compile' ? t('console.compileOutput') : t('console.runtimeOutput')}
                 className={`border-l-2 px-3 py-1.5 ${
                   sourceLineClassName[entry.source]
                 } ${entry.id === visibleEntries[0]?.id ? '' : 'border-t border-t-border/40'}`}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import Button from '../../components/ui/Button'
 import IconButton from '../../components/ui/IconButton'
 import Select from '../../components/ui/Select'
@@ -10,7 +11,6 @@ import {
   parseLocalDateTimeValue,
 } from './utils'
 
-const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
 
@@ -27,6 +27,7 @@ export default function DateTimePicker({
   placeholder,
   prefixLabel,
 }: DateTimePickerProps) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [draftDate, setDraftDate] = useState<Date>(parseLocalDateTimeValue(value) ?? new Date())
   const [viewMonth, setViewMonth] = useState<Date>(new Date(draftDate.getFullYear(), draftDate.getMonth(), 1))
@@ -110,6 +111,15 @@ export default function DateTimePicker({
   }, [viewMonth])
 
   const displayValue = value ? formatDateTimeDisplay(value) : ''
+  const weekdayLabels = [
+    t('scan.datePicker.weekday.mo'),
+    t('scan.datePicker.weekday.tu'),
+    t('scan.datePicker.weekday.we'),
+    t('scan.datePicker.weekday.th'),
+    t('scan.datePicker.weekday.fr'),
+    t('scan.datePicker.weekday.sa'),
+    t('scan.datePicker.weekday.su'),
+  ]
 
   const handleDaySelect = (date: Date) => {
     const next = new Date(date)
@@ -149,7 +159,7 @@ export default function DateTimePicker({
               displayValue ? 'text-foreground' : 'text-muted-foreground'
             }`}
           >
-            {displayValue || placeholder || 'Select date & time'}
+            {displayValue || placeholder || t('scan.datePicker.selectDateTime')}
           </span>
         </span>
         <ChevronDown
@@ -159,10 +169,10 @@ export default function DateTimePicker({
       </button>
       {open && createPortal(
         <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-[14px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_16px_34px_hsl(var(--background)/0.34)]">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2"><div className="text-sm font-medium">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}</div><div className="flex items-center gap-2"><IconButton icon={<ChevronLeft size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} title="Previous month" /><IconButton icon={<ChevronRight size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} title="Next month" /></div></div>
-          <div className="px-3 py-2"><div className="grid grid-cols-7 text-xs text-muted-foreground">{WEEKDAY_LABELS.map((label) => <div key={label} className="py-1 text-center">{label}</div>)}</div><div className="grid grid-cols-7 gap-1">{calendarDays.map(({ date, isCurrentMonth }) => { const isSelected = date.getFullYear() === draftDate.getFullYear() && date.getMonth() === draftDate.getMonth() && date.getDate() === draftDate.getDate(); return <button key={date.toISOString()} type="button" onClick={() => handleDaySelect(date)} className={`h-8 rounded text-sm ${isSelected ? 'bg-primary text-primary-foreground' : isCurrentMonth ? 'text-foreground hover:bg-secondary/70' : 'text-muted-foreground/60 hover:bg-secondary/40'}`}>{date.getDate()}</button> })}</div></div>
-          <div className="border-t border-border px-3 py-2"><div className="flex items-center gap-2"><Select searchable={false} value={String(draftDate.getHours()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(Number(event.target.value), next.getMinutes(), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</Select><span className="text-sm text-muted-foreground">:</span><Select searchable={false} value={String(draftDate.getMinutes()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(next.getHours(), Number(event.target.value), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{MINUTES.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</Select><Button variant="ghost" size="sm" className="ml-auto" onClick={() => { const now = new Date(); setDraftDate(now); setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1)) }}>Now</Button></div></div>
-          <div className="flex items-center justify-between border-t border-border px-3 py-2"><Button variant="ghost" size="sm" onClick={() => { onChange(''); setOpen(false) }}>Clear</Button><div className="flex items-center gap-2"><Button variant="secondary" size="sm" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" size="sm" onClick={handleApply}>Apply</Button></div></div>
+          <div className="flex items-center justify-between border-b border-border px-3 py-2"><div className="text-sm font-medium">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}</div><div className="flex items-center gap-2"><IconButton icon={<ChevronLeft size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} title={t('scan.datePicker.previousMonth')} /><IconButton icon={<ChevronRight size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} title={t('scan.datePicker.nextMonth')} /></div></div>
+          <div className="px-3 py-2"><div className="grid grid-cols-7 text-xs text-muted-foreground">{weekdayLabels.map((label) => <div key={label} className="py-1 text-center">{label}</div>)}</div><div className="grid grid-cols-7 gap-1">{calendarDays.map(({ date, isCurrentMonth }) => { const isSelected = date.getFullYear() === draftDate.getFullYear() && date.getMonth() === draftDate.getMonth() && date.getDate() === draftDate.getDate(); return <button key={date.toISOString()} type="button" onClick={() => handleDaySelect(date)} className={`h-8 rounded text-sm ${isSelected ? 'bg-primary text-primary-foreground' : isCurrentMonth ? 'text-foreground hover:bg-secondary/70' : 'text-muted-foreground/60 hover:bg-secondary/40'}`}>{date.getDate()}</button> })}</div></div>
+          <div className="border-t border-border px-3 py-2"><div className="flex items-center gap-2"><Select searchable={false} value={String(draftDate.getHours()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(Number(event.target.value), next.getMinutes(), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</Select><span className="text-sm text-muted-foreground">:</span><Select searchable={false} value={String(draftDate.getMinutes()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(next.getHours(), Number(event.target.value), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{MINUTES.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</Select><Button variant="ghost" size="sm" className="ml-auto" onClick={() => { const now = new Date(); setDraftDate(now); setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1)) }}>{t('common.now')}</Button></div></div>
+          <div className="flex items-center justify-between border-t border-border px-3 py-2"><Button variant="ghost" size="sm" onClick={() => { onChange(''); setOpen(false) }}>{t('common.clear')}</Button><div className="flex items-center gap-2"><Button variant="secondary" size="sm" onClick={() => setOpen(false)}>{t('common.cancel')}</Button><Button variant="primary" size="sm" onClick={handleApply}>{t('common.apply')}</Button></div></div>
         </div>,
         document.body
       )}

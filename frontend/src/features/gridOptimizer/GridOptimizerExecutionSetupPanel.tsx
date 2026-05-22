@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { OptimizerAdaptiveQualityPolicy, OptimizerExecutionMode } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import ScriptSearchModal from '../../components/ScriptSearchModal'
 import Select from '../../components/ui/Select'
@@ -11,6 +12,11 @@ import {
   type SpinEditRenderer,
   type ScriptOption,
 } from './gridOptimizerBuilderSetupShared'
+import {
+  formatAdaptiveQualityLabel,
+  formatOptimizerExecutionModeLabel,
+  formatOptimizerSortLabel,
+} from './gridOptimizerI18n'
 
 type GridOptimizerExecutionSetupPanelProps = {
   scripts: ScriptOption[]
@@ -49,20 +55,21 @@ export default function GridOptimizerExecutionSetupPanel({
   sortOptions,
   renderSpinEdit,
 }: GridOptimizerExecutionSetupPanelProps) {
+  const { t } = useI18n()
   const [showScriptModal, setshowScriptModal] = useState(false)
 
   return (
     <>
       <section className={cn(builderSectionClass, 'space-y-3')}>
         <div className="space-y-2">
-          <label className={builderFieldLabelClass}>Script</label>
+          <label className={builderFieldLabelClass}>{t('scan.execution.script')}</label>
           <button
             type="button"
             onClick={() => setshowScriptModal(true)}
             className="flex h-11 w-full items-center justify-between gap-4 rounded-[14px] border border-border/75 bg-[hsl(var(--surface-soft)/0.14)] px-4 text-left transition hover:border-primary/22 hover:bg-[hsl(var(--surface-soft)/0.22)]"
           >
             <div className="min-w-0 truncate text-sm font-semibold text-foreground">
-              {selectedScript?.name ?? 'Select script'}
+              {selectedScript?.name ?? t('scan.execution.selectScript')}
             </div>
             <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
           </button>
@@ -70,23 +77,23 @@ export default function GridOptimizerExecutionSetupPanel({
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_112px_164px] sm:items-end">
           <div className="space-y-2">
-            <label className={builderFieldLabelClass}>Execution mode</label>
+            <label className={builderFieldLabelClass}>{t('scan.execution.executionMode')}</label>
             <Select
               value={execMode}
               onChange={(event) => setExecMode(event.target.value as OptimizerExecutionMode)}
               className="h-10"
-              aria-label="Execution mode"
+              aria-label={t('scan.execution.executionMode')}
             >
               {execModes.map((mode) => (
                 <option key={mode.value} value={mode.value} disabled={mode.disabled}>
-                  {mode.label}
+                  {formatOptimizerExecutionModeLabel(t, mode.value)}
                 </option>
               ))}
             </Select>
           </div>
 
           <div className="space-y-2">
-            <label className={builderFieldLabelClass}>Top K</label>
+            <label className={builderFieldLabelClass}>{t('scan.execution.topK')}</label>
             {renderSpinEdit(topK, (next) => setTopK(Math.max(1, Math.trunc(next))), {
               min: 1,
               step: 1,
@@ -97,16 +104,16 @@ export default function GridOptimizerExecutionSetupPanel({
           </div>
 
           <div className="space-y-2">
-            <label className={builderFieldLabelClass}>Sort by</label>
+            <label className={builderFieldLabelClass}>{t('scan.execution.sortBy')}</label>
             <Select
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
               className="h-10"
-              aria-label="Sort by"
+              aria-label={t('scan.execution.sortBy')}
             >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {formatOptimizerSortLabel(t, option.value)}
                 </option>
               ))}
             </Select>
@@ -116,7 +123,7 @@ export default function GridOptimizerExecutionSetupPanel({
         {execMode === 'cpu_adaptive' ? (
           <div className="grid gap-3 sm:grid-cols-[164px] sm:items-end">
             <div className="space-y-2">
-              <label className={builderFieldLabelClass}>Quality check</label>
+              <label className={builderFieldLabelClass}>{t('scan.execution.qualityCheck')}</label>
               <Select
                 value={adaptiveQuality}
                 onChange={(event) =>
@@ -124,9 +131,9 @@ export default function GridOptimizerExecutionSetupPanel({
                 }
                 className="h-10"
               >
-                <option value="off">Off</option>
-                <option value="auto">Auto</option>
-                <option value="verified">Verified</option>
+                <option value="off">{formatAdaptiveQualityLabel(t, 'off')}</option>
+                <option value="auto">{formatAdaptiveQualityLabel(t, 'auto')}</option>
+                <option value="verified">{formatAdaptiveQualityLabel(t, 'verified')}</option>
               </Select>
             </div>
           </div>
@@ -134,7 +141,9 @@ export default function GridOptimizerExecutionSetupPanel({
 
         {gpuModeStatus.disabled ? (
           <div className="rounded-[12px] border border-border/55 bg-[hsl(var(--surface-soft)/0.08)] px-3 py-2 text-xs text-muted-foreground">
-            <span className="font-semibold uppercase tracking-[0.12em] text-foreground/78">GPU status</span>
+            <span className="font-semibold uppercase tracking-[0.12em] text-foreground/78">
+              {t('scan.execution.gpuStatus')}
+            </span>
             <span className="ml-2">{gpuModeStatus.summary}</span>
           </div>
         ) : null}
@@ -151,6 +160,7 @@ export default function GridOptimizerExecutionSetupPanel({
           )
         }
         onClose={() => setshowScriptModal(false)}
+        title={t('scan.execution.scriptSource')}
       />
     </>
   )

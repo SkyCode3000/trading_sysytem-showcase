@@ -1,9 +1,8 @@
 import type { OptimizerAdaptiveDiagnostics } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { formatOptimizerResultCount } from './gridOptimizerResultFormatters'
-import {
-  formatAdaptiveQualityLabel,
-  formatAdaptiveScorePct,
-} from './gridOptimizerAdaptiveFormatters'
+import { formatAdaptiveScorePct } from './gridOptimizerAdaptiveFormatters'
+import { formatOptimizerAdaptiveLabel } from './gridOptimizerI18n'
 import { GridOptimizerAdaptivePill } from './GridOptimizerAdaptivePill'
 
 interface GridOptimizerAdaptiveScanBarProps {
@@ -17,63 +16,68 @@ export default function GridOptimizerAdaptiveScanBar({
   effectiveEvaluatedConfigs,
   totalConfigs,
 }: GridOptimizerAdaptiveScanBarProps) {
+  const { t } = useI18n()
   const adaptiveQuality = adaptiveDiagnostics.quality ?? null
   const adaptiveProfile = adaptiveDiagnostics.profile ?? null
   const adaptiveHealth = adaptiveDiagnostics.health ?? null
   const generatedProfile = adaptiveProfile?.generated ?? null
   const adaptiveScanItems = [
     {
-      label: 'Evaluated configs',
+      label: t('scan.adaptive.evaluatedConfigs'),
       value:
         totalConfigs > 0
           ? `${formatOptimizerResultCount(effectiveEvaluatedConfigs)} / ${formatOptimizerResultCount(totalConfigs)}`
           : formatOptimizerResultCount(effectiveEvaluatedConfigs),
     },
     {
-      label: 'Input combos',
+      label: t('scan.adaptive.inputCombos'),
       value: `${formatOptimizerResultCount(adaptiveDiagnostics.evaluated_input_combinations)} / ${formatOptimizerResultCount(adaptiveDiagnostics.total_input_combinations)}`,
     },
     {
-      label: 'Scout',
+      label: t('scan.adaptive.scout'),
       value: formatOptimizerResultCount(adaptiveDiagnostics.scout_input_combinations),
     },
     {
-      label: 'Focused',
+      label: t('scan.adaptive.focused'),
       value: formatOptimizerResultCount(adaptiveDiagnostics.focused_input_combinations),
     },
     {
-      label: 'Coverage',
+      label: t('scan.adaptive.coverage'),
       value: `${adaptiveDiagnostics.coverage_pct.toFixed(2)}%`,
     },
     {
-      label: 'Seed',
+      label: t('scan.adaptive.seed'),
       value: String(adaptiveDiagnostics.seed),
     },
     ...(adaptiveProfile
       ? [
           {
-            label: 'Profile',
-            value: adaptiveProfile.used ? 'Used' : generatedProfile ? 'Generated' : 'Skipped',
+            label: t('scan.adaptive.profile'),
+            value: adaptiveProfile.used
+              ? t('scan.adaptive.used')
+              : generatedProfile
+                ? t('scan.adaptive.generated')
+                : t('scan.adaptive.skipped'),
           },
         ]
       : []),
     ...(adaptiveHealth
       ? [
           {
-            label: 'Health',
-            value: `${formatAdaptiveScorePct(adaptiveHealth.score)} ${formatAdaptiveQualityLabel(adaptiveHealth.state)}`,
+            label: t('scan.adaptive.health'),
+            value: `${formatAdaptiveScorePct(adaptiveHealth.score)} ${formatOptimizerAdaptiveLabel(t, adaptiveHealth.state)}`,
           },
         ]
       : []),
     ...(adaptiveQuality
       ? [
           {
-            label: 'Confidence',
-            value: formatAdaptiveQualityLabel(adaptiveQuality.confidence),
+            label: t('scan.adaptive.confidence'),
+            value: formatOptimizerAdaptiveLabel(t, adaptiveQuality.confidence),
           },
           {
-            label: 'Recommendation',
-            value: formatAdaptiveQualityLabel(adaptiveQuality.recommendation),
+            label: t('scan.adaptive.recommendation'),
+            value: formatOptimizerAdaptiveLabel(t, adaptiveQuality.recommendation),
           },
         ]
       : []),
@@ -82,7 +86,7 @@ export default function GridOptimizerAdaptiveScanBar({
   return (
     <div className="border-b border-border/55 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="mr-1 font-semibold text-foreground">Adaptive scan</span>
+        <span className="mr-1 font-semibold text-foreground">{t('scan.adaptive.scan')}</span>
         {adaptiveScanItems.map((item) => (
           <GridOptimizerAdaptivePill key={item.label} label={item.label} value={item.value} />
         ))}

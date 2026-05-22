@@ -1,4 +1,5 @@
 import type { OptimizerRunSummary } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { MetaRow } from './GridOptimizerHistoryMetaRow'
 
 type GridOptimizerHistoryRunDetailsProps = {
@@ -20,6 +21,7 @@ export default function GridOptimizerHistoryRunDetails({
   run,
   runtimeMs,
 }: GridOptimizerHistoryRunDetailsProps) {
+  const { t } = useI18n()
   const returnValue =
     run.result_summary?.total_return_pct != null
       ? formatSignedMetric(run.result_summary.total_return_pct, 2, '%')
@@ -33,25 +35,25 @@ export default function GridOptimizerHistoryRunDetails({
     <div className="mt-3.5 rounded-[16px] border border-border/55 bg-[hsl(var(--surface-soft)/0.12)] px-3 py-3">
       <div className="space-y-1.5">
         <MetaRow
-          label="Pairs"
-          value={formatListLabel(run.request_summary?.symbols, 'Not available')}
+          label={t('scan.history.pairs')}
+          value={formatListLabel(run.request_summary?.symbols, t('scan.history.notAvailable'))}
         />
         <MetaRow
-          label="Frames"
-          value={formatListLabel(run.request_summary?.timeframes, 'Not available')}
+          label={t('scan.history.frames')}
+          value={formatListLabel(run.request_summary?.timeframes, t('scan.history.notAvailable'))}
         />
         <MetaRow
-          label="Configs"
+          label={t('scan.history.configs')}
           value={
             run.total_configs != null
               ? formatPresetCount(run.total_configs)
-              : 'Estimating...'
+              : t('scan.history.estimating')
           }
         />
-        <MetaRow label="Runtime" value={formatDurationMs(runtimeMs)} />
+        <MetaRow label={t('scan.history.runtime')} value={formatDurationMs(runtimeMs)} />
         {run.status === 'completed' && run.result_summary ? (
           <MetaRow
-            label="Best result"
+            label={t('scan.history.bestResult')}
             value={`${returnValue} / ${bestResultLabel}`}
             valueClassName={
               run.result_summary.total_return_pct != null &&
@@ -62,7 +64,7 @@ export default function GridOptimizerHistoryRunDetails({
           />
         ) : null}
         <MetaRow
-          label="Range"
+          label={t('scan.history.range')}
           value={formatDateRangeLabel(run.request_summary?.range)}
           valueClassName="text-[12px]"
         />

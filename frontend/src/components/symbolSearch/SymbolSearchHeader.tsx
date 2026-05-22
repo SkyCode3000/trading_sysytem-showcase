@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import IconButton from '../ui/IconButton'
 
 type SymbolSearchHeaderProps = {
@@ -12,6 +13,8 @@ export default function SymbolSearchHeader({
   onClose,
   title,
 }: SymbolSearchHeaderProps) {
+  const { t } = useI18n()
+
   return (
     <div className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4">
       <div className="min-w-0">
@@ -24,7 +27,7 @@ export default function SymbolSearchHeader({
         <IconButton
           icon={<X size={15} />}
           onClick={onClose}
-          title="Close"
+          title={t('common.close')}
           className="h-9 w-9 rounded-[11px]"
         />
       </div>

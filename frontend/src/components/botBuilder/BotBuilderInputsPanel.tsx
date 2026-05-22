@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import type { InputSchemaItem } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import {
   colorValueToHex,
   getInputSelectOptions,
@@ -36,15 +37,16 @@ export function BotBuilderInputsPanel({
   onInputValueChange,
   symbols,
 }: BotBuilderInputsPanelProps) {
+  const { t } = useI18n()
   return (
     <Panel className="min-h-0">
       <PanelHeader className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <PanelTitle className="text-sm">Script Inputs</PanelTitle>
+          <PanelTitle className="text-sm">{t('botBuilder.scriptInputs')}</PanelTitle>
           {isLoadingInputs ? (
             <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 size={13} className="animate-spin" />
-              Loading inputs
+              {t('botBuilder.loadingInputs')}
             </div>
           ) : null}
         </div>
@@ -52,13 +54,13 @@ export function BotBuilderInputsPanel({
       <PanelContent className="min-h-0 px-4 py-4">
         {isLoadingSetup ? (
           <div className="flex min-h-[220px] items-center justify-center text-sm text-muted-foreground">
-            Loading bot builder...
+            {t('botBuilder.loadingBuilder')}
           </div>
         ) : inputSchema.length === 0 ? (
           <div className="rounded-[16px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-10 text-center">
-            <div className="text-sm font-medium text-foreground">No editable inputs</div>
+            <div className="text-sm font-medium text-foreground">{t('botBuilder.noEditableInputs')}</div>
             <div className="mt-1 text-xs text-muted-foreground">
-              This script does not expose configurable trader-facing inputs.
+              {t('botBuilder.noEditableInputsCopy')}
             </div>
           </div>
         ) : (

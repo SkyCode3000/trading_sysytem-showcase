@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { type SymbolMarketStat } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { loadSymbolMarketStats, peekCachedSymbolMarketStats } from '../../lib/marketMetadata'
 import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
 import {
@@ -51,6 +52,7 @@ export default function useSymbolSearchController({
   singleProps,
   symbols,
 }: UseSymbolSearchControllerParams) {
+  const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [activeQuote, setActiveQuote] = useState(
     () => initialSymbolSearchSettings?.activeQuote ?? DEFAULT_ACTIVE_QUOTE,
@@ -350,8 +352,11 @@ export default function useSymbolSearchController({
         }
       : null,
     headerCountLabel: multiProps
-      ? `${multiProps.selectedSymbols.length} selected`
-      : `${symbols.length} markets`,
+      ? t('symbolSearch.selectedAcrossMarkets', {
+          selected: multiProps.selectedSymbols.length,
+          markets: symbols.length,
+        })
+      : t('symbolSearch.marketCount', { count: symbols.length }),
     resultsProps: {
       activeIndex,
       activeQuote,

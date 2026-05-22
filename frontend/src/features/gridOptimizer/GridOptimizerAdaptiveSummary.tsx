@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { OptimizerAdaptiveDiagnostics } from '../../lib/api'
-import { formatAdaptiveQualityLabel, formatAdaptiveScorePct } from './gridOptimizerAdaptiveFormatters'
+import { useI18n } from '../../i18n'
+import { formatAdaptiveScorePct } from './gridOptimizerAdaptiveFormatters'
+import { formatOptimizerAdaptiveLabel } from './gridOptimizerI18n'
 import {
   GridOptimizerAdaptiveMetricSection,
   GridOptimizerAdaptiveParameterSection,
@@ -28,11 +30,18 @@ export default function GridOptimizerAdaptiveSummary({
   collapsed = false,
   onToggleCollapsed,
 }: GridOptimizerAdaptiveSummaryProps) {
+  const { t } = useI18n()
   if (!adaptiveDiagnostics) return null
 
   const health = adaptiveDiagnostics.health ?? null
   const profile = adaptiveDiagnostics.profile ?? null
-  const profileLabel = profile?.used ? 'Used' : profile?.generated ? 'Generated' : profile?.compatible ? 'Ready' : 'Skipped'
+  const profileLabel = profile?.used
+    ? t('scan.adaptive.used')
+    : profile?.generated
+      ? t('scan.adaptive.generated')
+      : profile?.compatible
+        ? t('scan.adaptive.ready')
+        : t('scan.adaptive.skipped')
 
   return (
     <section className="border-b border-border/55 px-3 py-2">
@@ -43,25 +52,25 @@ export default function GridOptimizerAdaptiveSummary({
       >
         <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-          Adaptive diagnostics
+          {t('scan.adaptive.diagnostics')}
         </span>
         <GridOptimizerAdaptivePill
-          label="coverage"
+          label={t('scan.adaptive.coverage')}
           value={`${adaptiveDiagnostics.coverage_pct.toFixed(2)}%`}
         />
         <GridOptimizerAdaptivePill
-          label="evaluated"
+          label={t('scan.adaptive.evaluatedConfigs')}
           value={`${effectiveEvaluatedConfigs.toLocaleString()} / ${totalConfigs.toLocaleString()}`}
         />
         {health ? (
           <GridOptimizerAdaptivePill
-            label="health"
-            value={`${formatAdaptiveScorePct(health.score)} ${formatAdaptiveQualityLabel(health.state)}`}
+            label={t('scan.adaptive.health')}
+            value={`${formatAdaptiveScorePct(health.score)} ${formatOptimizerAdaptiveLabel(t, health.state)}`}
           />
         ) : null}
-        {profile ? <GridOptimizerAdaptivePill label="profile" value={profileLabel} /> : null}
+        {profile ? <GridOptimizerAdaptivePill label={t('scan.adaptive.profile')} value={profileLabel} /> : null}
         <span className="ml-auto text-[11px] text-muted-foreground">
-          {collapsed ? 'Show details' : 'Hide details'}
+          {collapsed ? t('scan.adaptive.showDetails') : t('scan.adaptive.hideDetails')}
         </span>
       </button>
 

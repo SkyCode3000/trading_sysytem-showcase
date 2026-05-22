@@ -1,5 +1,6 @@
 import { DiffEditor } from '@monaco-editor/react'
 import { useEffect, useMemo, useState } from 'react'
+import { useI18n } from '../i18n'
 import {
   buildHistoryLabel,
   listHistoryEntries,
@@ -28,6 +29,7 @@ export default function EditorHistoryModal({
   currentScriptName,
   scriptTitle,
 }: EditorHistoryModalProps) {
+  const { t } = useI18n()
   const [historyEntries, setHistoryEntries] = useState<ScriptHistoryEntry[]>([])
   const [historyFromId, setHistoryFromId] = useState('current')
   const [historyToId, setHistoryToId] = useState('current')
@@ -36,7 +38,7 @@ export default function EditorHistoryModal({
     if (!open) return
     const entries = listHistoryEntries(
       currentScriptId ?? null,
-      currentScriptName ?? scriptTitle ?? 'Unsaved'
+      currentScriptName ?? scriptTitle ?? t('editor.historyModal.unsaved')
     )
     setHistoryEntries(entries)
     const defaultTo = entries[0]?.id ?? 'current'
@@ -46,8 +48,8 @@ export default function EditorHistoryModal({
 
   const historyOptions = useMemo(() => {
     const currentLabel = currentScriptName
-      ? `Current (${currentScriptName})`
-      : 'Current (unsaved)'
+      ? t('editor.historyModal.currentNamed', { name: currentScriptName })
+      : t('editor.historyModal.currentUnsaved')
     const currentEntry = { id: 'current', label: currentLabel, code: currentCode }
     const saved = historyEntries.map((entry) => ({
       id: entry.id,
@@ -74,12 +76,12 @@ export default function EditorHistoryModal({
       <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
         <div>
           <h3 id="history-title" className="font-bold">
-            Script history
+            {t('editor.historyModal.title')}
           </h3>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">From</span>
+            <span className="text-[11px] text-muted-foreground">{t('editor.historyModal.from')}</span>
             <Select
               value={historyFromId}
               onChange={(e) => setHistoryFromId(e.target.value)}
@@ -93,7 +95,7 @@ export default function EditorHistoryModal({
             </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground">To</span>
+            <span className="text-[11px] text-muted-foreground">{t('editor.historyModal.to')}</span>
             <Select
               value={historyToId}
               onChange={(e) => setHistoryToId(e.target.value)}
@@ -111,7 +113,7 @@ export default function EditorHistoryModal({
 
       {historyEntries.length === 0 ? (
         <div className="text-sm text-muted-foreground">
-          No saved versions yet. Save the script to start building history.
+          {t('editor.historyModal.empty')}
         </div>
       ) : (
         <div className="h-[420px] border border-border rounded overflow-hidden">
@@ -134,7 +136,7 @@ export default function EditorHistoryModal({
 
       <div className="flex items-center justify-end mt-4">
         <Button onClick={onClose} variant="secondary" size="sm">
-          Close
+          {t('common.close')}
         </Button>
       </div>
     </Modal>

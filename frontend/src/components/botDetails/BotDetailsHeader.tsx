@@ -2,6 +2,7 @@ import { Activity, ListOrdered, Receipt, RefreshCw, ScrollText } from 'lucide-re
 import type { ReactNode } from 'react'
 import type { BotResponse } from '../../lib/api'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import Button from '../ui/Button'
 import { TabButton } from './BotDetailsUi'
 import {
@@ -27,11 +28,11 @@ type BotDetailsHeaderProps = {
   onClosePosition: () => void
 }
 
-const tabs: Array<{ id: BotDetailsTab; label: string; icon: ReactNode }> = [
-  { id: 'overview', label: 'Overview', icon: <Activity size={12} /> },
-  { id: 'orders', label: 'Orders', icon: <ListOrdered size={12} /> },
-  { id: 'fills', label: 'Fills', icon: <Receipt size={12} /> },
-  { id: 'logs', label: 'Logs', icon: <ScrollText size={12} /> },
+const tabs: Array<{ id: BotDetailsTab; labelKey: 'botDetails.tabs.overview' | 'botDetails.tabs.orders' | 'botDetails.tabs.fills' | 'botDetails.tabs.logs'; icon: ReactNode }> = [
+  { id: 'overview', labelKey: 'botDetails.tabs.overview', icon: <Activity size={12} /> },
+  { id: 'orders', labelKey: 'botDetails.tabs.orders', icon: <ListOrdered size={12} /> },
+  { id: 'fills', labelKey: 'botDetails.tabs.fills', icon: <Receipt size={12} /> },
+  { id: 'logs', labelKey: 'botDetails.tabs.logs', icon: <ScrollText size={12} /> },
 ]
 
 export default function BotDetailsHeader({
@@ -48,6 +49,7 @@ export default function BotDetailsHeader({
   onStop,
   onClosePosition,
 }: BotDetailsHeaderProps) {
+  const { t } = useI18n()
   const stats = bot.stats
 
   return (
@@ -64,14 +66,14 @@ export default function BotDetailsHeader({
                 statusBadgeClass(bot.status),
               )}
             >
-              {formatStatusLabel(bot.status)}
+              {formatStatusLabel(t, bot.status)}
             </span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span>{scriptName}</span>
             <span className="inline-flex items-center gap-2">
               <span className={cn('h-2 w-2 rounded-full', statusDotClass(bot.status))} />
-              Updated {formatTime(stats?.last_update ?? bot.updated_at)}
+              {t('bots.updated')} {formatTime(stats?.last_update ?? bot.updated_at)}
             </span>
           </div>
         </div>
@@ -79,7 +81,7 @@ export default function BotDetailsHeader({
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={onRefresh}>
             <RefreshCw size={13} />
-            Refresh
+            {t('common.refresh')}
           </Button>
           <Button
             onClick={onStart}
@@ -88,7 +90,7 @@ export default function BotDetailsHeader({
             size="sm"
             className="border-[hsl(var(--tv-green)/0.32)] text-[hsl(var(--tv-green))]"
           >
-            Start
+            {t('bots.start')}
           </Button>
           <Button
             onClick={onStop}
@@ -97,7 +99,7 @@ export default function BotDetailsHeader({
             size="sm"
             className="border-[hsl(var(--tv-red)/0.32)] text-[hsl(var(--tv-red))]"
           >
-            Stop
+            {t('bots.stop')}
           </Button>
           <Button
             onClick={onClosePosition}
@@ -106,7 +108,7 @@ export default function BotDetailsHeader({
             size="sm"
             className="border-[hsl(var(--tv-amber)/0.32)] text-[hsl(var(--tv-amber))]"
           >
-            {isClosingPosition ? 'Closing...' : 'Close position'}
+            {isClosingPosition ? t('botDetails.closing') : t('botDetails.closePosition')}
           </Button>
         </div>
       </div>
@@ -117,7 +119,7 @@ export default function BotDetailsHeader({
             key={tab.id}
             active={activeTab === tab.id}
             icon={tab.icon}
-            label={tab.label}
+            label={t(tab.labelKey)}
             onClick={() => onTabChange(tab.id)}
           />
         ))}

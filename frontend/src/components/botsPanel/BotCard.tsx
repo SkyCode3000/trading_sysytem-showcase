@@ -3,6 +3,7 @@ import type { Ref } from 'react'
 import type { BotBuilderSeed } from '../botBuilder/botBuilderTypes'
 import type { BotResponse } from '../../lib/api'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
 import { InlineStat } from './BotsPanelStats'
@@ -45,6 +46,7 @@ export default function BotCard({
   onDuplicateBot,
   onDeleteBot,
 }: BotCardProps) {
+  const { t } = useI18n()
   const status = (bot.status ?? 'unknown').toLowerCase()
   const isRunning = isBotRunning(bot)
   const statusClass = STATUS_BADGE_CLASS[status] ?? STATUS_BADGE_CLASS.stopped
@@ -82,7 +84,7 @@ export default function BotCard({
                   statusClass,
                 )}
               >
-                {formatStatusLabel(bot.status)}
+                {formatStatusLabel(t, bot.status)}
               </span>
             </div>
             <div className="mt-2 truncate text-sm text-foreground/88">{scriptName}</div>
@@ -90,8 +92,8 @@ export default function BotCard({
 
           <div className="flex items-start gap-2">
             <div className="hidden text-right text-[11px] text-muted-foreground md:block">
-              <div>Updated</div>
-              <div className="mt-1 text-foreground/80">{formatRelativeTime(updatedAt)}</div>
+              <div>{t('bots.updated')}</div>
+              <div className="mt-1 text-foreground/80">{formatRelativeTime(t, updatedAt)}</div>
             </div>
 
             <Button
@@ -110,14 +112,14 @@ export default function BotCard({
               }}
             >
               {isRunning ? <Square size={12} /> : <Play size={12} />}
-              {isMutating ? '...' : isRunning ? 'Stop' : 'Start'}
+              {isMutating ? '...' : isRunning ? t('bots.stop') : t('bots.start')}
             </Button>
 
             <div className="relative" ref={isMenuOpen ? menuRef : null}>
               <IconButton
                 icon={<MoreHorizontal size={15} />}
                 className="h-8 w-8 rounded-full"
-                aria-label={`Bot actions for ${bot.symbol}`}
+                aria-label={t('bots.actionsFor', { symbol: bot.symbol })}
                 onClick={(event) => {
                   event.stopPropagation()
                   onToggleMenu(bot.id)
@@ -134,7 +136,7 @@ export default function BotCard({
                       onToggleMenu(bot.id)
                     }}
                   >
-                    New from setup
+                    {t('bots.newFromSetup')}
                   </button>
                   <button
                     type="button"
@@ -144,7 +146,7 @@ export default function BotCard({
                       onDeleteBot(bot)
                     }}
                   >
-                    Delete bot
+                    {t('bots.deleteBot')}
                   </button>
                 </div>
               ) : null}
@@ -153,9 +155,9 @@ export default function BotCard({
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <InlineStat label="Net PnL" value={formatSignedNumber(netPnl, 2)} tone={metaTone} />
+          <InlineStat label={t('bots.netPnl')} value={formatSignedNumber(netPnl, 2)} tone={metaTone} />
           <InlineStat
-            label="Unrealized"
+            label={t('bots.unrealized')}
             value={formatSignedNumber(unrealizedPnl, 2)}
             tone={
               unrealizedPnl != null && unrealizedPnl > 0
@@ -165,17 +167,17 @@ export default function BotCard({
                   : undefined
             }
           />
-          <InlineStat label="Position" value={buildPositionLabel(stats)} />
-          <InlineStat label="Last" value={formatNumber(lastPrice, 4)} />
+          <InlineStat label={t('bots.position')} value={buildPositionLabel(t, stats)} />
+          <InlineStat label={t('bots.last')} value={formatNumber(lastPrice, 4)} />
         </div>
 
         <div className="mt-3 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>Realized {formatSignedNumber(realizedPnl, 2)}</span>
-            <span>Fees {formatNumber(feesPaid, 2)}</span>
-            <span>Orders {formatCompact(orders)}</span>
-            <span>Trades {formatCompact(trades)}</span>
-            <span className="md:hidden">Updated {formatRelativeTime(updatedAt)}</span>
+            <span>{t('bots.realized')} {formatSignedNumber(realizedPnl, 2)}</span>
+            <span>{t('bots.fees')} {formatNumber(feesPaid, 2)}</span>
+            <span>{t('bots.orders')} {formatCompact(orders)}</span>
+            <span>{t('bots.trades')} {formatCompact(trades)}</span>
+            <span className="md:hidden">{t('bots.updated')} {formatRelativeTime(t, updatedAt)}</span>
           </div>
         </div>
       </div>

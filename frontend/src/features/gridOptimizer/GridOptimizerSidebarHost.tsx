@@ -3,6 +3,7 @@ import type {
   OptimizerRunSummary,
   OptimizerSchedule,
 } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import Button from '../../components/ui/Button'
 import GridOptimizerHistoryPanel from './GridOptimizerHistoryPanel'
 import GridOptimizerSchedulesPanel from './GridOptimizerSchedulesPanel'
@@ -17,12 +18,12 @@ import {
   computeRunProgressValue,
   estimateRunSpeed,
   estimateRunningEtaMs,
-  formatDateRangeLabel,
   formatDurationMs,
   formatListLabel,
   formatPresetCount,
   formatSignedMetric,
 } from './utils'
+import { formatDateRangeLabelLocalized } from './gridOptimizerI18n'
 
 type GridOptimizerSidebarHostProps = {
   historyPortal?: HTMLElement | null
@@ -59,6 +60,12 @@ export default function GridOptimizerSidebarHost({
   onEditSchedule,
   onDeleteSchedule,
 }: GridOptimizerSidebarHostProps) {
+  const { t } = useI18n()
+  const formatLocalizedDateRangeLabel = (
+    range?: { from: number; to: number } | null,
+    lookback?: OptimizerSchedule['request_summary']['lookback'] | OptimizerSchedule['request']['lookback'],
+  ) => formatDateRangeLabelLocalized(t, range, lookback ?? null)
+
   return (
     <GridOptimizerSidebar
       historyPortal={historyPortal}
@@ -77,7 +84,7 @@ export default function GridOptimizerSidebarHost({
               onClick={onOpenNewRun}
             >
               <Plus size={14} />
-              New
+              {t('scan.history.new')}
             </Button>
           }
           runHistory={controller.runHistory}
@@ -98,7 +105,7 @@ export default function GridOptimizerSidebarHost({
           estimateRunSpeed={estimateRunSpeed}
           estimateRunningEtaMs={estimateRunningEtaMs}
           formatListLabel={formatListLabel}
-          formatDateRangeLabel={formatDateRangeLabel}
+          formatDateRangeLabel={formatLocalizedDateRangeLabel}
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
           formatSignedMetric={formatSignedMetric}
@@ -116,7 +123,7 @@ export default function GridOptimizerSidebarHost({
               onClick={onOpenNewSchedule}
             >
               <CalendarClock size={14} />
-              New
+              {t('scan.history.new')}
             </Button>
           }
           schedules={schedules.schedules}
@@ -128,7 +135,7 @@ export default function GridOptimizerSidebarHost({
           onRunNow={(schedule) => void schedules.handleRunScheduleNow(schedule)}
           onDeleteSchedule={onDeleteSchedule}
           formatListLabel={formatListLabel}
-          formatDateRangeLabel={formatDateRangeLabel}
+          formatDateRangeLabel={formatLocalizedDateRangeLabel}
           formatPresetCount={formatPresetCount}
           formatDurationMs={formatDurationMs}
         />

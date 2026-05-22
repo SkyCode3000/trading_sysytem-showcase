@@ -1,6 +1,7 @@
 import { ExternalLink, Send } from 'lucide-react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { NotificationSettingsResponse } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import type { SettingsTab } from '../SettingsModal'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
@@ -27,17 +28,18 @@ export default function NotificationChannelsSection({
   onOpenSettings,
   onSendTest,
 }: NotificationChannelsSectionProps) {
+  const { t } = useI18n()
   return (
     <>
       <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
-        <div className="text-sm font-semibold text-foreground">Channels</div>
+        <div className="text-sm font-semibold text-foreground">{t('notifications.channels')}</div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-sm font-semibold text-foreground">In-app inbox</div>
+                <div className="text-sm font-semibold text-foreground">{t('notifications.inAppInbox')}</div>
                 <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Saves notifications in Pine and updates the bell unread badge.
+                  {t('notifications.inAppInboxCopy')}
                 </div>
               </div>
               <Switch
@@ -57,7 +59,7 @@ export default function NotificationChannelsSection({
               <div>
                 <div className="text-sm font-semibold text-foreground">Telegram</div>
                 <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Sends alerts outside the app using your personal bot or workspace fallback.
+                  {t('notifications.telegramCopy')}
                 </div>
               </div>
               <Switch
@@ -77,19 +79,19 @@ export default function NotificationChannelsSection({
       <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-foreground">Telegram routing</div>
+            <div className="text-sm font-semibold text-foreground">{t('notifications.telegramRouting')}</div>
             <div className="mt-1 text-xs leading-5 text-muted-foreground">
-              Bot token is configured in general settings. This panel only decides where messages should be delivered.
+              {t('notifications.telegramRoutingCopy')}
             </div>
           </div>
           <div className="inline-flex items-center rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {telegramSourceLabel(settings?.channels?.telegram_source)}
+            {telegramSourceLabel(t, settings?.channels?.telegram_source)}
           </div>
         </div>
 
         <div className="mt-4 space-y-3">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">Chat ID</label>
+            <label className="mb-1.5 block text-xs font-medium text-foreground">{t('notifications.chatId')}</label>
             <Input
               value={draft.channels.telegram_chat_id}
               onChange={(event) =>
@@ -105,13 +107,13 @@ export default function NotificationChannelsSection({
               disabled={!settings?.channels?.telegram_available}
             />
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
-              Enter the user or channel chat ID that should receive notifications.
+              {t('notifications.chatIdHelp')}
             </div>
           </div>
 
           {!settings?.channels?.telegram_available ? (
             <div className="rounded-[14px] border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-              Open Telegram settings to configure a bot token, or ask for a workspace default bot on the backend.
+              {t('notifications.telegramUnavailable')}
             </div>
           ) : null}
 
@@ -119,12 +121,12 @@ export default function NotificationChannelsSection({
             {onOpenSettings ? (
               <Button variant="secondary" size="sm" onClick={() => onOpenSettings('telegram')}>
                 <ExternalLink size={14} />
-                Open Telegram settings
+                {t('notifications.openTelegramSettings')}
               </Button>
             ) : null}
             <Button variant="secondary" size="sm" onClick={onSendTest} disabled={!telegramReady || isTestingTelegram}>
               <Send size={14} />
-              {isTestingTelegram ? 'Sending...' : 'Send test'}
+              {isTestingTelegram ? t('notifications.sending') : t('notifications.sendTest')}
             </Button>
           </div>
         </div>

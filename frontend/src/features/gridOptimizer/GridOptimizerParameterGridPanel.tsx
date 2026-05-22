@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import type { InputSchemaItem } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 import type { SpinEditRenderer } from './gridOptimizerBuilderSetupShared'
@@ -39,10 +40,12 @@ export default function GridOptimizerParameterGridPanel({
   toggleSelectOption,
   renderSpinEdit,
 }: GridOptimizerParameterGridPanelProps) {
+  const { t } = useI18n()
+
   return (
     <Panel className="flex flex-col overflow-hidden rounded-[16px] border-border/70 bg-[hsl(var(--surface-soft)/0.08)] shadow-none">
       <PanelHeader className="flex-row items-center justify-between gap-3 border-b border-border/60 bg-transparent px-4 py-2.5">
-        <PanelTitle>Parameter grid</PanelTitle>
+        <PanelTitle>{t('scan.parameter.title')}</PanelTitle>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -56,7 +59,7 @@ export default function GridOptimizerParameterGridPanel({
             ) : (
               <ChevronDown size={16} />
             )}
-            {showParams ? 'Hide' : 'Show'}
+            {showParams ? t('common.hide') : t('common.show')}
           </button>
         </div>
       </PanelHeader>

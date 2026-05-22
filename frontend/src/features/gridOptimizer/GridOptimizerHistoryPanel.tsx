@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { History, Plus } from 'lucide-react'
 import type { OptimizerRunSummary } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import { Panel, PanelContent, PanelHeader, PanelTitle } from '../../components/ui/Panel'
 import Button from '../../components/ui/Button'
@@ -63,6 +64,7 @@ export default function GridOptimizerHistoryPanel({
   error,
   runError,
 }: GridOptimizerHistoryPanelProps) {
+  const { t } = useI18n()
   const { menuRunId, menuRef, toggleMenuRunId, closeMenu } = useRunActionsMenu()
 
   const panel = (
@@ -76,10 +78,10 @@ export default function GridOptimizerHistoryPanel({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <History size={16} className="text-muted-foreground" />
-            <PanelTitle>Run History</PanelTitle>
+            <PanelTitle>{t('scan.history.runHistory')}</PanelTitle>
           </div>
           <div className="flex items-center gap-3">
-            {isLoadingRuns && <span className="text-xs text-muted-foreground">Loading...</span>}
+            {isLoadingRuns && <span className="text-xs text-muted-foreground">{t('scan.history.loading')}</span>}
             {headerAction}
           </div>
         </div>
@@ -97,14 +99,14 @@ export default function GridOptimizerHistoryPanel({
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground">
               <History size={16} />
             </div>
-            <div className="mt-3 text-sm font-semibold text-foreground">No scan runs</div>
+            <div className="mt-3 text-sm font-semibold text-foreground">{t('scan.history.noRuns')}</div>
             <div className="mt-1.5 text-xs leading-5 text-muted-foreground">
-              Start with a focused scan, then compare results here over time.
+              {t('scan.history.noRunsCopy')}
             </div>
             {onOpenNewRun ? (
               <Button variant="secondary" size="sm" className="mt-4 rounded-lg" onClick={onOpenNewRun}>
                 <Plus size={14} />
-                New run
+                {t('scan.history.newRun')}
               </Button>
             ) : null}
           </div>

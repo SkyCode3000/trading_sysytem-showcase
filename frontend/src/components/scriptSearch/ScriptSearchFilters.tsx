@@ -1,6 +1,7 @@
 import { BookOpen, Search, UserRound, X } from 'lucide-react'
 import type { RefObject } from 'react'
 import type { StrategyScoutGroup } from '../../lib/api'
+import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import Input from '../ui/Input'
 import type {
@@ -58,12 +59,28 @@ export default function ScriptSearchFilters({
   query,
   selectedLibraryFamilyKey,
 }: ScriptSearchFiltersProps) {
+  const { t } = useI18n()
+  const kindLabel = (id: ScriptKindFilter) => {
+    switch (id) {
+      case 'all':
+        return t('scriptSearch.kind.all')
+      case 'strategy':
+        return t('scriptSearch.kind.strategies')
+      case 'indicator':
+        return t('scriptSearch.kind.indicators')
+      case 'library':
+        return t('scriptSearch.kind.libraries')
+    }
+  }
+  const qualityLabel = (id: ScriptQualityFilter) =>
+    id === 'cpu_gpu_parity' ? t('scriptSearch.quality.cpuGpuReady') : t('scriptSearch.quality.any')
+
   return (
     <div className="space-y-3 border-b border-border/50 px-5 py-4">
-      <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label="Script catalog">
+      <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label={t('scriptSearch.catalogAria')}>
         {[
-          { id: 'my' as const, label: 'My scripts', icon: UserRound },
-          { id: 'library' as const, label: 'Shared library', icon: BookOpen },
+          { id: 'my' as const, label: t('scriptSearch.myScripts'), icon: UserRound },
+          { id: 'library' as const, label: t('scriptSearch.sharedLibrary'), icon: BookOpen },
         ].map((item) => {
           const Icon = item.icon
           const isActive = item.id === catalogScope
@@ -98,16 +115,16 @@ export default function ScriptSearchFilters({
           type="text"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={catalogScope === 'library' ? 'Search shared library' : 'Search my scripts'}
+          placeholder={catalogScope === 'library' ? t('scriptSearch.searchLibrary') : t('scriptSearch.searchMy')}
           className="pl-9 pr-9"
-          aria-label="Search script"
+          aria-label={t('scriptSearch.searchAria')}
         />
         {query ? (
           <button
             type="button"
             onClick={() => onQueryChange('')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-            aria-label="Clear search"
+            aria-label={t('scriptSearch.clearSearch')}
           >
             <X size={14} />
           </button>
@@ -119,7 +136,7 @@ export default function ScriptSearchFilters({
           <div
             className="grid gap-2 sm:grid-cols-4"
             role="group"
-            aria-label="Filter scripts by type"
+            aria-label={t('scriptSearch.kindAria')}
           >
             {kindFilterOptions.map((filter) => {
               const isActive = filter.id === kindFilter
@@ -136,7 +153,7 @@ export default function ScriptSearchFilters({
                       : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
                   )}
                 >
-                  <span className="truncate">{filter.label}</span>
+                  <span className="truncate">{kindLabel(filter.id)}</span>
                   <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
                     {kindCounts[filter.id]}
                   </span>
@@ -147,7 +164,7 @@ export default function ScriptSearchFilters({
           <div
             className="grid gap-2 sm:grid-cols-2 lg:min-w-[252px]"
             role="group"
-            aria-label="Filter scripts by quality"
+            aria-label={t('scriptSearch.qualityAria')}
           >
             {qualityFilterOptions.map((filter) => {
               const isActive = filter.id === qualityFilter
@@ -164,7 +181,7 @@ export default function ScriptSearchFilters({
                       : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
                   )}
                 >
-                  <span className="truncate">{filter.label}</span>
+                  <span className="truncate">{qualityLabel(filter.id)}</span>
                 </button>
               )
             })}
@@ -175,8 +192,8 @@ export default function ScriptSearchFilters({
       {catalogScope === 'library' ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            <span>Scout categories</span>
-            {libraryGroupsLoading ? <span>Scanning...</span> : null}
+            <span>{t('scriptSearch.scoutCategories')}</span>
+            {libraryGroupsLoading ? <span>{t('scriptSearch.scanning')}</span> : null}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-0.5">
             <button
@@ -190,8 +207,10 @@ export default function ScriptSearchFilters({
                   : 'border-border/70 bg-[hsl(var(--surface-soft)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.34)]',
               )}
             >
-              <span className="text-xs font-semibold text-foreground">All library</span>
-              <span className="mt-1 text-[11px] text-muted-foreground">{catalogCount} scripts</span>
+              <span className="text-xs font-semibold text-foreground">{t('scriptSearch.allLibrary')}</span>
+              <span className="mt-1 text-[11px] text-muted-foreground">
+                {catalogCount} {t('scriptSearch.scripts')}
+              </span>
             </button>
 
             {libraryGroups.map((group) => {
@@ -213,7 +232,10 @@ export default function ScriptSearchFilters({
                     {group.representative_script_name}
                   </span>
                   <span className="mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
-                    {group.size} similar - {Math.round(group.top_score)} score
+                    {t('scriptSearch.similarScore', {
+                      count: group.size,
+                      score: Math.round(group.top_score),
+                    })}
                     {group.tags.length > 0 ? ` - ${group.tags.slice(0, 2).join(', ')}` : ''}
                   </span>
                 </button>
