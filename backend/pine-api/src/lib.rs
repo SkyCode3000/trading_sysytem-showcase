@@ -25,6 +25,7 @@ pub mod passwords;
 pub mod paths;
 pub mod performance;
 pub mod realtime_support;
+pub mod realtime_worker;
 pub mod repositories;
 pub mod runtime_provider;
 pub mod runtime_safety;

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use chrono::Utc;
@@ -45,6 +45,7 @@ mod orders;
 mod paper_sync;
 mod sync;
 mod types;
+mod worker_ipc;
 
 use calibration::*;
 use commands::*;
@@ -54,6 +55,7 @@ use orders::*;
 use paper_sync::*;
 use sync::*;
 use types::*;
+use worker_ipc::*;
 
 const BOT_WORKER_CHILD_ENV: &str = "PINE_BOT_WORKER_CHILD";
 const BOT_ISOLATE_ENV: &str = "PINE_BOT_ISOLATE";
@@ -64,7 +66,7 @@ enum BotHandle {
         command_tx: mpsc::Sender<BotCommand>,
     },
     Process {
-        child: Child,
+        handle: BotProcessHandle,
     },
 }
 
@@ -90,7 +92,7 @@ enum BotCommand {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BotManualAction {
     pub order: PaperOrder,
     pub fills: Vec<crate::paper_trade::PaperFill>,
@@ -109,8 +111,8 @@ impl BotManager {
             return Ok(());
         }
         if should_run_bot_in_worker() {
-            let child = spawn_bot_worker(bot_id, owner_id).await?;
-            map.insert(bot_id, BotHandle::Process { child });
+            let handle = spawn_bot_worker(bot_id, owner_id).await?;
+            map.insert(bot_id, BotHandle::Process { handle });
             return Ok(());
         }
         if !runtime_safety::inline_bots_allowed() {
@@ -148,8 +150,8 @@ impl BotManager {
                 BotHandle::Inline { stop, .. } => {
                     let _ = stop.send(());
                 }
-                BotHandle::Process { mut child } => {
-                    let _ = child.kill().await;
+                BotHandle::Process { handle } => {
+                    kill_bot_worker_process(&handle);
                 }
             }
         }
@@ -164,26 +166,47 @@ impl BotManager {
     pub async fn can_accept_commands(&self, bot_id: Uuid) -> bool {
         let mut map = self.inner.lock().await;
         prune_finished_processes(&mut map);
-        matches!(map.get(&bot_id), Some(BotHandle::Inline { .. }))
+        matches!(
+            map.get(&bot_id),
+            Some(BotHandle::Inline { .. } | BotHandle::Process { .. })
+        )
     }
 
     pub async fn cancel_order(&self, bot_id: Uuid, order_id: String) -> Result<PaperOrder, String> {
-        let sender = {
+        let target = {
             let map = self.inner.lock().await;
-            map.get(&bot_id).and_then(|handle| match handle {
-                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
-                BotHandle::Process { .. } => None,
+            map.get(&bot_id).map(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => {
+                    BotCommandTarget::Inline(command_tx.clone())
+                }
+                BotHandle::Process { handle } => {
+                    BotCommandTarget::Process(handle.command_tx.clone())
+                }
             })
         }
         .ok_or_else(|| "Bot is not running.".to_string())?;
 
-        let (respond, rx) = oneshot::channel();
-        sender
-            .send(BotCommand::CancelOrder { order_id, respond })
-            .await
-            .map_err(|_| "Failed to send cancel command.".to_string())?;
-        rx.await
-            .map_err(|_| "Bot command channel closed.".to_string())?
+        match target {
+            BotCommandTarget::Inline(sender) => {
+                let (respond, rx) = oneshot::channel();
+                sender
+                    .send(BotCommand::CancelOrder { order_id, respond })
+                    .await
+                    .map_err(|_| "Failed to send cancel command.".to_string())?;
+                rx.await
+                    .map_err(|_| "Bot command channel closed.".to_string())?
+            }
+            BotCommandTarget::Process(sender) => {
+                match call_bot_worker(&sender, BotWorkerCommandRequest::CancelOrder { order_id })
+                    .await?
+                {
+                    BotWorkerCommandResult::Order(order) => Ok(order),
+                    BotWorkerCommandResult::ManualAction(_) => {
+                        Err("Bot worker returned an unexpected command result.".to_string())
+                    }
+                }
+            }
+        }
     }
 
     pub async fn modify_order(
@@ -193,53 +216,99 @@ impl BotManager {
         price: Option<f64>,
         stop_price: Option<f64>,
     ) -> Result<PaperOrder, String> {
-        let sender = {
+        let target = {
             let map = self.inner.lock().await;
-            map.get(&bot_id).and_then(|handle| match handle {
-                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
-                BotHandle::Process { .. } => None,
+            map.get(&bot_id).map(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => {
+                    BotCommandTarget::Inline(command_tx.clone())
+                }
+                BotHandle::Process { handle } => {
+                    BotCommandTarget::Process(handle.command_tx.clone())
+                }
             })
         }
         .ok_or_else(|| "Bot is not running.".to_string())?;
 
-        let (respond, rx) = oneshot::channel();
-        sender
-            .send(BotCommand::ModifyOrder {
-                order_id,
-                price,
-                stop_price,
-                respond,
-            })
-            .await
-            .map_err(|_| "Failed to send modify command.".to_string())?;
-        rx.await
-            .map_err(|_| "Bot command channel closed.".to_string())?
+        match target {
+            BotCommandTarget::Inline(sender) => {
+                let (respond, rx) = oneshot::channel();
+                sender
+                    .send(BotCommand::ModifyOrder {
+                        order_id,
+                        price,
+                        stop_price,
+                        respond,
+                    })
+                    .await
+                    .map_err(|_| "Failed to send modify command.".to_string())?;
+                rx.await
+                    .map_err(|_| "Bot command channel closed.".to_string())?
+            }
+            BotCommandTarget::Process(sender) => {
+                match call_bot_worker(
+                    &sender,
+                    BotWorkerCommandRequest::ModifyOrder {
+                        order_id,
+                        price,
+                        stop_price,
+                    },
+                )
+                .await?
+                {
+                    BotWorkerCommandResult::Order(order) => Ok(order),
+                    BotWorkerCommandResult::ManualAction(_) => {
+                        Err("Bot worker returned an unexpected command result.".to_string())
+                    }
+                }
+            }
+        }
     }
 
     pub async fn close_position(&self, bot_id: Uuid) -> Result<BotManualAction, String> {
-        let sender = {
+        let target = {
             let map = self.inner.lock().await;
-            map.get(&bot_id).and_then(|handle| match handle {
-                BotHandle::Inline { command_tx, .. } => Some(command_tx.clone()),
-                BotHandle::Process { .. } => None,
+            map.get(&bot_id).map(|handle| match handle {
+                BotHandle::Inline { command_tx, .. } => {
+                    BotCommandTarget::Inline(command_tx.clone())
+                }
+                BotHandle::Process { handle } => {
+                    BotCommandTarget::Process(handle.command_tx.clone())
+                }
             })
         }
         .ok_or_else(|| "Bot is not running.".to_string())?;
 
-        let (respond, rx) = oneshot::channel();
-        sender
-            .send(BotCommand::ClosePosition { respond })
-            .await
-            .map_err(|_| "Failed to send close command.".to_string())?;
-        rx.await
-            .map_err(|_| "Bot command channel closed.".to_string())?
+        match target {
+            BotCommandTarget::Inline(sender) => {
+                let (respond, rx) = oneshot::channel();
+                sender
+                    .send(BotCommand::ClosePosition { respond })
+                    .await
+                    .map_err(|_| "Failed to send close command.".to_string())?;
+                rx.await
+                    .map_err(|_| "Bot command channel closed.".to_string())?
+            }
+            BotCommandTarget::Process(sender) => {
+                match call_bot_worker(&sender, BotWorkerCommandRequest::ClosePosition).await? {
+                    BotWorkerCommandResult::ManualAction(action) => Ok(action),
+                    BotWorkerCommandResult::Order(_) => {
+                        Err("Bot worker returned an unexpected command result.".to_string())
+                    }
+                }
+            }
+        }
     }
+}
+
+enum BotCommandTarget {
+    Inline(mpsc::Sender<BotCommand>),
+    Process(mpsc::Sender<BotWorkerCall>),
 }
 
 fn prune_finished_processes(map: &mut HashMap<Uuid, BotHandle>) {
     map.retain(|_, handle| match handle {
         BotHandle::Inline { .. } => true,
-        BotHandle::Process { child } => !matches!(child.try_wait(), Ok(Some(_))),
+        BotHandle::Process { handle } => bot_worker_process_is_running(handle),
     });
 }
 
@@ -250,7 +319,8 @@ pub async fn run_bot_worker(bot_id: String, owner_id: String) -> anyhow::Result<
     let state =
         AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
     let (_stop_tx, stop_rx) = oneshot::channel();
-    let (_command_tx, command_rx) = mpsc::channel(1);
+    let (command_tx, command_rx) = mpsc::channel(16);
+    tokio::spawn(run_bot_worker_stdio(command_tx));
     run_bot_loop(state, bot_id, owner_id, stop_rx, command_rx).await;
     Ok(())
 }
@@ -267,21 +337,6 @@ fn should_run_bot_in_worker() -> bool {
             .map(str::to_ascii_lowercase),
         Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
     )
-}
-
-async fn spawn_bot_worker(bot_id: Uuid, owner_id: Uuid) -> anyhow::Result<Child> {
-    let current_exe = std::env::current_exe()?;
-    let child = Command::new(current_exe)
-        .arg("--bot-worker")
-        .arg(bot_id.to_string())
-        .arg(owner_id.to_string())
-        .env(BOT_WORKER_CHILD_ENV, "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()?;
-    Ok(child)
 }
 
 fn emit_bot_update(

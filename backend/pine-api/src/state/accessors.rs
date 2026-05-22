@@ -124,6 +124,11 @@ impl AppState {
         &self.inner.realtime_config
     }
 
+    /// Isolated realtime worker manager
+    pub(crate) fn realtime_workers(&self) -> &RealtimeWorkerManager {
+        &self.inner.realtime_workers
+    }
+
     /// OAuth configuration
     pub fn oauth_config(&self) -> &OAuthConfig {
         &self.inner.oauth_config

@@ -2923,6 +2923,76 @@ async fn symbol_execution_rules_reject_unsupported_types_precision_and_post_only
 }
 
 #[tokio::test]
+async fn reduce_only_buy_closing_short_does_not_require_free_balance() {
+    let service = PaperTradeService::new();
+    service.upsert_account("acct", "USDT", 1_000.0).await;
+    service
+        .set_account_mode(
+            "acct",
+            PaperAccountMode::Futures,
+            PaperMarginMode::Cross,
+            10.0,
+            0.005,
+        )
+        .await;
+    service.set_last_price("BTCUSDT", 100.0).await;
+
+    let short = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Sell,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 2.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: false,
+        })
+        .await;
+    assert_eq!(short.status, PaperOrderStatus::New);
+    service
+        .process_tick(
+            "BTCUSDT",
+            PaperMarketTick {
+                time: 1,
+                price: 100.0,
+                volume: f64::INFINITY,
+            },
+        )
+        .await;
+    assert_eq!(service.list_positions(Some("acct")).await[0].qty, -2.0);
+
+    service.upsert_account("acct", "USDT", 0.0).await;
+    let close = service
+        .submit_order(PaperOrderRequest {
+            account_id: "acct".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            side: PaperSide::Buy,
+            order_type: PaperOrderType::Market,
+            time_in_force: PaperTimeInForce::Gtc,
+            qty: 2.0,
+            price: None,
+            stop_price: None,
+            fee_bps: None,
+            maker_fee_bps: None,
+            taker_fee_bps: None,
+            slippage_bps: None,
+            post_only: false,
+            reduce_only: true,
+        })
+        .await;
+
+    assert_eq!(close.status, PaperOrderStatus::New);
+    assert_eq!(close.rejection_reason, None);
+}
+
+#[tokio::test]
 async fn futures_reduce_only_funding_margin_and_liquidation_follow_account_mode() {
     let service = PaperTradeService::new();
     service.upsert_account("acct", "USDT", 1_000.0).await;

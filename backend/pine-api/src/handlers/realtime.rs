@@ -75,6 +75,22 @@ fn realtime_disabled_error() -> (StatusCode, Json<ErrorResponse>) {
     )
 }
 
+fn realtime_worker_error(
+    error: crate::realtime_worker::RealtimeWorkerError,
+) -> (StatusCode, Json<ErrorResponse>) {
+    error_response_with_code(
+        error.status,
+        ErrorCode::ApiExecution,
+        error.message,
+        ErrorMetadata::default(),
+    )
+}
+
+fn realtime_worker_response_error(error: crate::realtime_worker::RealtimeWorkerError) -> Response {
+    let (status, body) = realtime_worker_error(error);
+    (status, body).into_response()
+}
+
 fn ensure_inline_realtime_allowed() -> Result<(), (StatusCode, Json<ErrorResponse>)> {
     runtime_safety::inline_realtime_allowed()
         .then_some(())
@@ -87,6 +103,9 @@ mod stream;
 mod updates;
 
 pub use history::realtime_history;
+pub(crate) use history::realtime_history_inline;
 pub use start::realtime_start;
+pub(crate) use start::start_realtime_session_inline;
 pub use stream::realtime_stream;
 pub use updates::{realtime_stop, realtime_tick, realtime_update};
+pub(crate) use updates::{realtime_tick_inline, realtime_update_inline};

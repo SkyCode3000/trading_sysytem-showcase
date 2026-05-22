@@ -304,7 +304,7 @@ impl PaperTradeService {
                             );
                         }
                     }
-                    if request.side == PaperSide::Buy {
+                    if request.side == PaperSide::Buy && !request.reduce_only {
                         let fee_rate = match request.order_type {
                             PaperOrderType::Limit => match liquidity_role {
                                 PaperLiquidityRole::Maker => maker_fee_bps,
@@ -326,7 +326,7 @@ impl PaperTradeService {
                                 REJECT_INSUFFICIENT_BALANCE,
                             );
                         }
-                    } else if account.mode == PaperAccountMode::Futures {
+                    } else if account.mode == PaperAccountMode::Futures && !request.reduce_only {
                         let fee_rate = match request.order_type {
                             PaperOrderType::Limit => match liquidity_role {
                                 PaperLiquidityRole::Maker => maker_fee_bps,

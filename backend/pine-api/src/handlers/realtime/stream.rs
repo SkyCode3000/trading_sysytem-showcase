@@ -92,7 +92,8 @@ async fn realtime_socket(
                                     if let Some(snapshot) = result.snapshot {
                                         let event = RealtimeWsEvent::Snapshot {
                                             session_id: session_id.clone(),
-                                            snapshot,
+                                            snapshot: serde_json::to_value(snapshot)
+                                                .unwrap_or(serde_json::Value::Null),
                                         };
                                         if let Ok(value) = serde_json::to_value(&event) {
                                             if let Some(text) = to_ws_text(value, &mut seq) {
@@ -121,7 +122,8 @@ async fn realtime_socket(
                                     if let Some(snapshot) = result.snapshot {
                                         let event = RealtimeWsEvent::Snapshot {
                                             session_id: session_id.clone(),
-                                            snapshot,
+                                            snapshot: serde_json::to_value(snapshot)
+                                                .unwrap_or(serde_json::Value::Null),
                                         };
                                         if let Ok(value) = serde_json::to_value(&event) {
                                             if let Some(text) = to_ws_text(value, &mut seq) {

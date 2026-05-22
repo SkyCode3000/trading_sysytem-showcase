@@ -42,7 +42,7 @@ pub(super) enum RealtimeWsEvent {
     },
     Snapshot {
         session_id: String,
-        snapshot: RealtimeSnapshot,
+        snapshot: serde_json::Value,
     },
     Bar {
         session_id: String,

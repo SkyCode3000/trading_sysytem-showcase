@@ -32,13 +32,25 @@ impl AppState {
         id: &str,
     ) -> Option<broadcast::Sender<serde_json::Value>> {
         let sessions = self.inner.realtime_sessions.read().await;
-        sessions.get(id).map(|s| s.broadcaster.clone())
+        if let Some(sender) = sessions.get(id).map(|s| s.broadcaster.clone()) {
+            return Some(sender);
+        }
+        drop(sessions);
+        self.realtime_workers().sender(id).await
     }
 
     /// Get a snapshot of the last known realtime state
-    pub async fn realtime_session_snapshot(&self, id: &str) -> Option<RealtimeSnapshot> {
+    pub async fn realtime_session_snapshot(&self, id: &str) -> Option<serde_json::Value> {
         let sessions = self.inner.realtime_sessions.read().await;
-        sessions.get(id).and_then(|s| s.last_snapshot.clone())
+        if let Some(snapshot) = sessions
+            .get(id)
+            .and_then(|s| s.last_snapshot.clone())
+            .and_then(|snapshot| serde_json::to_value(snapshot).ok())
+        {
+            return Some(snapshot);
+        }
+        drop(sessions);
+        self.realtime_workers().snapshot(id).await
     }
 
     /// Get realtime session metadata (symbol, timeframe, last bar time)
@@ -55,7 +67,11 @@ impl AppState {
 
     pub async fn has_realtime_session(&self, id: &str) -> bool {
         let sessions = self.inner.realtime_sessions.read().await;
-        sessions.contains_key(id)
+        if sessions.contains_key(id) {
+            return true;
+        }
+        drop(sessions);
+        self.realtime_workers().has_session(id).await
     }
 
     pub async fn subscribe_market_ticks(&self, symbol: &str) -> broadcast::Receiver<MarketTick> {

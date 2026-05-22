@@ -5,9 +5,24 @@ use super::*;
 pub async fn realtime_history(
     State(state): State<AppState>,
     Json(req): Json<RealtimeHistoryRequest>,
-) -> Result<Json<RealtimeHistoryResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
+    if runtime_safety::realtime_isolated() {
+        let body = state
+            .realtime_workers()
+            .history(req)
+            .await
+            .map_err(realtime_worker_error)?;
+        return Ok(Json(body).into_response());
+    }
     ensure_inline_realtime_allowed()?;
+    let response = realtime_history_inline(&state, req).await?;
+    Ok(Json(response).into_response())
+}
 
+pub(crate) async fn realtime_history_inline(
+    state: &AppState,
+    req: RealtimeHistoryRequest,
+) -> Result<RealtimeHistoryResponse, (StatusCode, Json<ErrorResponse>)> {
     state.cleanup_realtime_sessions().await;
     let mut sessions = state.realtime_sessions_mut().await;
     let session = sessions.get_mut(&req.session_id).ok_or_else(|| {
@@ -116,11 +131,11 @@ pub async fn realtime_history(
         None
     };
 
-    Ok(Json(RealtimeHistoryResponse {
+    Ok(RealtimeHistoryResponse {
         session_id: req.session_id,
         history_bars: session.history_bars.len(),
         snapshot,
         bars: response_bars,
         performance,
-    }))
+    })
 }

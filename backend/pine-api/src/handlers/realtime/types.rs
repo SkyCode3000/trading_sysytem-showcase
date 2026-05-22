@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RealtimeStartRequest {
     pub ir_id: String,
     pub symbol: String,
@@ -19,7 +19,7 @@ pub struct RealtimeStartRequest {
     pub strategy_settings: Option<StrategySettingsPatch>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RealtimeUpdateRequest {
     pub session_id: String,
     pub bar: BarData,
@@ -37,7 +37,7 @@ pub struct RealtimeUpdateRequest {
     pub include_snapshot: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RealtimeTickRequest {
     pub session_id: String,
     pub time: i64,
@@ -58,12 +58,12 @@ pub struct RealtimeTickRequest {
     pub include_snapshot: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RealtimeStopRequest {
     pub session_id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RealtimeHistoryRequest {
     pub session_id: String,
     #[serde(default)]

@@ -28,6 +28,7 @@ mod passwords;
 mod paths;
 mod performance;
 mod realtime_support;
+mod realtime_worker;
 mod repositories;
 mod router;
 mod runtime_provider;
@@ -55,6 +56,7 @@ enum CliAction {
     CompileWorker,
     BacktestWorker,
     OptimizerWorker,
+    RealtimeWorker,
     BotWorker { bot_id: String, owner_id: String },
     ExitSuccess,
     ExitFailure(i32),
@@ -107,6 +109,24 @@ fn run_optimizer_worker_on_large_stack() -> anyhow::Result<()> {
     handle
         .join()
         .map_err(|_| anyhow::anyhow!("optimizer worker thread panicked"))?
+}
+
+fn run_realtime_worker_on_large_stack() -> anyhow::Result<()> {
+    const REALTIME_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let handle = std::thread::Builder::new()
+        .name("pine-realtime-worker".to_string())
+        .stack_size(REALTIME_WORKER_STACK_SIZE)
+        .spawn(|| -> anyhow::Result<()> {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_stack_size(REALTIME_WORKER_STACK_SIZE)
+                .enable_all()
+                .build()?;
+            runtime.block_on(realtime_worker::run_realtime_worker_stdio())
+        })?;
+    handle
+        .join()
+        .map_err(|_| anyhow::anyhow!("realtime worker thread panicked"))?
 }
 
 fn run_bot_worker_on_large_stack(bot_id: String, owner_id: String) -> anyhow::Result<()> {
@@ -194,6 +214,7 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
             "--compile-worker" => return CliAction::CompileWorker,
             "--backtest-worker" => return CliAction::BacktestWorker,
             "--optimizer-worker" => return CliAction::OptimizerWorker,
+            "--realtime-worker" => return CliAction::RealtimeWorker,
             "--bot-worker" => {
                 if index + 2 >= args.len() {
                     eprintln!("--bot-worker requires <bot_id> <owner_id>");
@@ -227,6 +248,7 @@ async fn main() -> anyhow::Result<()> {
         CliAction::CompileWorker => CliAction::CompileWorker,
         CliAction::BacktestWorker => CliAction::BacktestWorker,
         CliAction::OptimizerWorker => CliAction::OptimizerWorker,
+        CliAction::RealtimeWorker => CliAction::RealtimeWorker,
         CliAction::BotWorker { bot_id, owner_id } => CliAction::BotWorker { bot_id, owner_id },
         CliAction::ExitSuccess => return Ok(()),
         CliAction::ExitFailure(code) => std::process::exit(code),
@@ -246,6 +268,10 @@ async fn main() -> anyhow::Result<()> {
         return run_optimizer_worker_on_large_stack();
     }
 
+    if matches!(action, CliAction::RealtimeWorker) {
+        return run_realtime_worker_on_large_stack();
+    }
+
     if let CliAction::BotWorker { bot_id, owner_id } = action {
         return run_bot_worker_on_large_stack(bot_id, owner_id);
     }
@@ -260,6 +286,10 @@ async fn main() -> anyhow::Result<()> {
 
     if std::env::var_os("PINE_OPTIMIZER_ISOLATE").is_none() {
         std::env::set_var("PINE_OPTIMIZER_ISOLATE", "1");
+    }
+
+    if std::env::var_os("PINE_REALTIME_ISOLATE").is_none() {
+        std::env::set_var("PINE_REALTIME_ISOLATE", "1");
     }
 
     if std::env::var_os("PINE_BOT_ISOLATE").is_none() {

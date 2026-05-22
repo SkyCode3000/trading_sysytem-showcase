@@ -38,6 +38,7 @@ use crate::passwords::PasswordService;
 use crate::paths::server_data_dir;
 use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
+use crate::realtime_worker::RealtimeWorkerManager;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
@@ -175,6 +176,8 @@ struct AppStateInner {
     compile_perf_cache: RwLock<HashMap<String, CompilePerformance>>,
     /// Active realtime sessions (session_id -> state)
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
+    /// Isolated realtime worker sessions (session_id -> process proxy)
+    realtime_workers: RealtimeWorkerManager,
     /// Market tick streams (symbol -> stream handle)
     market_tick_streams: RwLock<HashMap<String, MarketTickStreamHandle>>,
     /// Last tick cache per symbol

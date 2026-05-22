@@ -8,9 +8,24 @@ use super::*;
 pub async fn realtime_start(
     State(state): State<AppState>,
     Json(req): Json<RealtimeStartRequest>,
-) -> Result<Json<RealtimeStartResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
+    if runtime_safety::realtime_isolated() {
+        let body = state
+            .realtime_workers()
+            .start(req)
+            .await
+            .map_err(realtime_worker_error)?;
+        return Ok(Json(body).into_response());
+    }
     ensure_inline_realtime_allowed()?;
+    let response = start_realtime_session_inline(state, req).await?;
+    Ok(Json(response).into_response())
+}
 
+pub(crate) async fn start_realtime_session_inline(
+    state: AppState,
+    req: RealtimeStartRequest,
+) -> Result<RealtimeStartResponse, (StatusCode, Json<ErrorResponse>)> {
     debug_log("=== REALTIME START ===");
     debug_log(&format!(
         "IR ID: {}, Symbol: {}, Timeframe: {}",
@@ -185,7 +200,7 @@ pub async fn realtime_start(
         None
     };
 
-    Ok(Json(RealtimeStartResponse {
+    Ok(RealtimeStartResponse {
         session_id,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
@@ -195,5 +210,5 @@ pub async fn realtime_start(
         history_bars: history_bars.len(),
         snapshot,
         performance,
-    }))
+    })
 }
