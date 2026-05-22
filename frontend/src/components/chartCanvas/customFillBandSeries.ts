@@ -43,11 +43,13 @@ export type FillBandRenderSegment = {
 }
 
 export const splitFillBandRenderSegments = (
-  points: FillBandRenderPoint[]
+  points: FillBandRenderPoint[],
+  maxContiguousXGap?: number | null
 ): FillBandRenderSegment[] => {
   const segments: FillBandRenderSegment[] = []
   let current: FillBandRenderPoint[] = []
   let currentColorKey: string | null = null
+  let previousPoint: FillBandRenderPoint | null = null
 
   const flush = () => {
     if (currentColorKey !== null && current.length >= 2) {
@@ -58,19 +60,50 @@ export const splitFillBandRenderSegments = (
 
   points.forEach((point) => {
     const pointColorKey = `${point.color}:${point.topColor ?? ''}:${point.bottomColor ?? ''}`
-    if (currentColorKey !== null && pointColorKey !== currentColorKey) {
+    const hasGeometryGap =
+      previousPoint !== null &&
+      maxContiguousXGap !== null &&
+      maxContiguousXGap !== undefined &&
+      point.x - previousPoint.x > maxContiguousXGap
+    if (currentColorKey !== null && hasGeometryGap) {
+      flush()
+      currentColorKey = pointColorKey
+    } else if (currentColorKey !== null && pointColorKey !== currentColorKey) {
       const previous = current[current.length - 1]
       flush()
-      current = previous ? [previous] : []
+      current = previous
+        ? [
+            {
+              ...previous,
+              color: point.color,
+              topColor: point.topColor,
+              bottomColor: point.bottomColor,
+            },
+          ]
+        : []
       currentColorKey = pointColorKey
     } else if (currentColorKey === null) {
       currentColorKey = pointColorKey
     }
     current.push(point)
+    previousPoint = point
   })
 
   flush()
   return segments
+}
+
+export const estimateFillBandContiguousXGap = (
+  points: FillBandRenderPoint[]
+): number | null => {
+  let minPositiveGap = Number.POSITIVE_INFINITY
+  for (let index = 1; index < points.length; index += 1) {
+    const gap = points[index].x - points[index - 1].x
+    if (gap > 0 && gap < minPositiveGap) {
+      minPositiveGap = gap
+    }
+  }
+  return Number.isFinite(minPositiveGap) ? minPositiveGap * 1.75 : null
 }
 
 export const extendFillBandSegmentToPaneEdges = (
@@ -161,7 +194,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
       }
 
       const flush = () => {
-        splitFillBandRenderSegments(points).forEach(drawSegment)
+        const maxContiguousXGap = estimateFillBandContiguousXGap(points)
+        splitFillBandRenderSegments(points, maxContiguousXGap).forEach(drawSegment)
         points = []
       }
 
