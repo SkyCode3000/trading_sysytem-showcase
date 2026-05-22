@@ -26,6 +26,7 @@ export const buildRenderPolylines = (
       lineStyle: prepared.lineStyle,
       fillColor: prepared.fillColor,
       closed: prepared.closed,
+      curved: prepared.curved,
     })
   })
   return polylines

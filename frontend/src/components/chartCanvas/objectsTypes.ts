@@ -72,6 +72,7 @@ export type RenderPolyline = {
   lineStyle: LineStyle
   fillColor?: string
   closed: boolean
+  curved: boolean
 }
 
 export type RenderLineFill = {
@@ -181,6 +182,7 @@ export type PreparedPolyline = {
   lineStyle: LineStyle
   fillColor?: string
   closed: boolean
+  curved: boolean
   xloc: 'bar_index' | 'bar_time'
 }
 

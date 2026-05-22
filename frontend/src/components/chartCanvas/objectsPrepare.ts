@@ -150,6 +150,7 @@ export const preparePanePolylines = (polylines: PolylineObject[]): PreparedPolyl
     lineStyle: resolveLineStyleCode(poly.line_style),
     fillColor: colorFromRgba(poly.fill_color),
     closed: poly.closed,
+    curved: poly.curved,
     xloc: resolveXloc(poly.xloc),
   }))
 
