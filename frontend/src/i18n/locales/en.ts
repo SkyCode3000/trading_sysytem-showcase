@@ -233,6 +233,8 @@ export const en = {
   'bots.newBot': 'New bot',
   'bots.strategyBots': 'Strategy Bots',
   'bots.scope.all': 'All bots',
+  'bots.scope.label': 'Bot list filter',
+  'bots.scope.strategies': 'Strategies',
   'bots.scope.strategy': 'This strategy',
   'bots.total': 'total',
   'bots.live': 'live',

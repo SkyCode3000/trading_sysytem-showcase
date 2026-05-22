@@ -26,10 +26,62 @@ type BotsPanelProps = {
   onDuplicateBot: (seed: BotBuilderSeed) => void
 }
 
-type BotListScope = 'all' | 'strategy'
+type BotListScopeOption = {
+  label: string
+  running: number
+  total: number
+  value: string
+}
+
+const ALL_BOTS_SCOPE = 'all'
+
+const uniqueScriptIds = (bots: BotResponse[]) =>
+  Array.from(
+    new Set(
+      bots
+        .map((bot) => bot.script_id)
+        .filter((scriptId): scriptId is string => Boolean(scriptId)),
+    ),
+  )
+
+const groupBotsByScriptId = (bots: BotResponse[]) => {
+  const groupedBots = new Map<string, BotResponse[]>()
+  bots.forEach((bot) => {
+    if (!bot.script_id) return
+    const scriptBots = groupedBots.get(bot.script_id)
+    if (scriptBots) {
+      scriptBots.push(bot)
+      return
+    }
+    groupedBots.set(bot.script_id, [bot])
+  })
+  return groupedBots
+}
+
+const buildScopeOptions = (
+  bots: BotResponse[],
+  scriptNames: Record<string, string>,
+  fallbackLabel: string,
+): BotListScopeOption[] =>
+  Array.from(groupBotsByScriptId(bots))
+    .map(([scriptId, scriptBots]) => {
+      return {
+        label: scriptNames[scriptId] ?? fallbackLabel,
+        running: buildBotsAggregate(scriptBots).running,
+        total: scriptBots.length,
+        value: scriptId,
+      }
+    })
+    .sort((left, right) => {
+      if (right.running !== left.running) return right.running - left.running
+      if (right.total !== left.total) return right.total - left.total
+      return left.label.localeCompare(right.label)
+    })
+
+const filterBotsByScope = (bots: BotResponse[], scope: string) =>
+  scope === ALL_BOTS_SCOPE ? bots : bots.filter((bot) => bot.script_id === scope)
 
 export default function BotsPanel({
-  scriptId,
   selectedBotId,
   builderActive,
   refreshToken = 0,
@@ -44,33 +96,42 @@ export default function BotsPanel({
   )
 
   const [bots, setBots] = useState<BotResponse[]>([])
+  const [allBotsCount, setAllBotsCount] = useState({ running: 0, total: 0 })
   const [scriptNames, setScriptNames] = useState<Record<string, string>>({})
+  const [scopeOptions, setScopeOptions] = useState<BotListScopeOption[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isMutatingBotId, setIsMutatingBotId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [menuBotId, setMenuBotId] = useState<string | null>(null)
   const [deleteCandidate, setDeleteCandidate] = useState<BotResponse | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [scope, setScope] = useState<BotListScope>('all')
+  const [scope, setScope] = useState(ALL_BOTS_SCOPE)
   const menuRef = useRef<HTMLDivElement | null>(null)
-  const hasStrategyScope = Boolean(scriptId)
-  const effectiveScope: BotListScope = hasStrategyScope ? scope : 'all'
 
   const loadBots = useCallback(
     async () => {
       setIsLoading(true)
       try {
         const botList = await api.listBots()
-        const scopedBots = scriptId && effectiveScope === 'strategy'
-          ? botList.filter((bot) => bot.script_id === scriptId)
-          : botList
-        const scriptIds = scopedBots
-          .map((bot) => bot.script_id)
-          .filter((scriptId): scriptId is string => Boolean(scriptId))
+        const scriptIds = uniqueScriptIds(botList)
         const scriptList = await loadScriptsByIds(scriptIds).catch(() => [])
+        const nextScriptNames = Object.fromEntries(scriptList.map((script) => [script.id, script.name]))
+        const nextScopeOptions = buildScopeOptions(botList, nextScriptNames, t('bots.savedScript'))
+        const allAggregate = buildBotsAggregate(botList)
+        const availableScopes = new Set([
+          ALL_BOTS_SCOPE,
+          ...nextScopeOptions.map((option) => option.value),
+        ])
+        const effectiveScope = availableScopes.has(scope) ? scope : ALL_BOTS_SCOPE
+        const scopedBots = filterBotsByScope(botList, effectiveScope)
 
         setBots(scopedBots)
-        setScriptNames(Object.fromEntries(scriptList.map((script) => [script.id, script.name])))
+        setAllBotsCount({ running: allAggregate.running, total: botList.length })
+        setScriptNames(nextScriptNames)
+        setScopeOptions(nextScopeOptions)
+        if (effectiveScope !== scope) {
+          setScope(effectiveScope)
+        }
         setError(null)
 
         if (selectedBotId && !scopedBots.some((bot) => bot.id === selectedBotId)) {
@@ -84,13 +145,8 @@ export default function BotsPanel({
         setIsLoading(false)
       }
     },
-    [builderActive, effectiveScope, onSelectBot, scriptId, selectedBotId, t],
+    [builderActive, onSelectBot, scope, selectedBotId, t],
   )
-
-  useEffect(() => {
-    if (hasStrategyScope || scope === 'all') return
-    setScope('all')
-  }, [hasStrategyScope, scope])
 
   useEffect(() => {
     void loadBots()
@@ -174,13 +230,15 @@ export default function BotsPanel({
     <>
       <div className="flex h-full min-h-0 flex-col">
         <BotsPanelHeader
-          scriptId={effectiveScope === 'strategy' ? scriptId : null}
+          isStrategyScoped={scope !== ALL_BOTS_SCOPE}
           totalBots={bots.length}
           runningBots={aggregate.running}
           positionedBots={aggregate.withPosition}
           builderActive={builderActive}
-          scope={effectiveScope}
-          canFilterByStrategy={hasStrategyScope}
+          allBotsRunning={allBotsCount.running}
+          allBotsTotal={allBotsCount.total}
+          scope={scope}
+          scopeOptions={scopeOptions}
           onScopeChange={setScope}
           onOpenBuilder={onOpenBuilder}
         />

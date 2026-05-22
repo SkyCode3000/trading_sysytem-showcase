@@ -2,57 +2,76 @@ import { Bot, Plus } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import Button from '../ui/Button'
 import { PanelHeader, PanelTitle } from '../ui/Panel'
+import Select from '../ui/Select'
 import { SummaryTile } from './BotsPanelStats'
 import { formatCompact, formatSignedNumber } from './botsPanelModel'
 
 interface BotsPanelHeaderProps {
-  scriptId?: string | null
+  isStrategyScoped: boolean
   totalBots: number
   runningBots: number
   positionedBots: number
   builderActive: boolean
-  scope: 'all' | 'strategy'
-  canFilterByStrategy: boolean
-  onScopeChange: (scope: 'all' | 'strategy') => void
+  allBotsRunning: number
+  allBotsTotal: number
+  scope: string
+  scopeOptions: Array<{
+    label: string
+    running: number
+    total: number
+    value: string
+  }>
+  onScopeChange: (scope: string) => void
   onOpenBuilder: () => void
 }
 
 export function BotsPanelHeader({
-  scriptId,
+  isStrategyScoped,
   totalBots,
   runningBots,
   positionedBots,
   builderActive,
+  allBotsRunning,
+  allBotsTotal,
   scope,
-  canFilterByStrategy,
+  scopeOptions,
   onScopeChange,
   onOpenBuilder,
 }: BotsPanelHeaderProps) {
   const { t } = useI18n()
+  const hasStrategyOptions = scopeOptions.length > 0
   return (
     <PanelHeader className="px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-3">
           <Bot size={16} className="text-muted-foreground" />
-          <PanelTitle>{scriptId ? t('bots.strategyBots') : t('workspace.bots.label')}</PanelTitle>
+          <PanelTitle>{isStrategyScoped ? t('bots.strategyBots') : t('workspace.bots.label')}</PanelTitle>
         </div>
-        {canFilterByStrategy ? (
-          <div className="mt-3 grid w-full grid-cols-2 rounded-lg border border-border/70 bg-[hsl(var(--surface)/0.5)] p-0.5 text-[11px] font-semibold">
-            {(['all', 'strategy'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={[
-                  'rounded-md px-2.5 py-1.5 transition',
-                  scope === item
-                    ? 'bg-[hsl(var(--primary)/0.16)] text-[hsl(var(--primary))]'
-                    : 'text-muted-foreground hover:text-foreground',
-                ].join(' ')}
-                onClick={() => onScopeChange(item)}
-              >
-                {item === 'all' ? t('bots.scope.all') : t('bots.scope.strategy')}
-              </button>
-            ))}
+        {hasStrategyOptions ? (
+          <div className="mt-3">
+            <label className="sr-only" htmlFor="bot-scope-filter">
+              {t('bots.scope.label')}
+            </label>
+            <Select
+              id="bot-scope-filter"
+              value={scope}
+              aria-label={t('bots.scope.label')}
+              searchable={false}
+              className="h-9 text-xs font-semibold"
+              menuClassName="rounded-xl"
+              onChange={(event) => onScopeChange(event.target.value)}
+            >
+              <option value="all">
+                {t('bots.scope.all')} ({allBotsRunning}/{allBotsTotal})
+              </option>
+              <optgroup label={t('bots.scope.strategies')}>
+                {scopeOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} ({option.running}/{option.total})
+                  </option>
+                ))}
+              </optgroup>
+            </Select>
           </div>
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
