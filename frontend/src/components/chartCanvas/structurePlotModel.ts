@@ -158,6 +158,7 @@ export const buildFillSeriesMeta = ({
       const hasSecondSource = plotDefMap.has(fill.plot2_id) || hlineDefMap.has(fill.plot2_id)
       if ((!plot1 && !hline1) || !hasSecondSource) return null
       const isHlineToHlineFill = !plot1 && !plot2 && !!hline1 && !!hline2
+      const isGradientFill = Boolean(fill.top_values || fill.bottom_values || fill.top_colors || fill.bottom_colors)
       const referencePlot = resolveFillReferencePlot(plot1, plot2)
       const targetPaneIndex = resolveFillTargetPaneIndex(
         referencePlot,
@@ -171,11 +172,11 @@ export const buildFillSeriesMeta = ({
           : null
       const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
       return {
-        key: `${fill.plot1_id}:${fill.plot2_id}`,
+        key: `${fill.plot1_id}:${fill.plot2_id}:${fill.title ?? ''}`,
         targetPaneIndex,
         options: {
           color: TV_THEME.text,
-          fillMode: 'solid',
+          fillMode: isGradientFill ? 'gradient' : 'solid',
           extendToPaneEdges: isHlineToHlineFill,
           ...fillPriceFormatOptions,
         } as Record<string, unknown>,

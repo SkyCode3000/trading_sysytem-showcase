@@ -81,6 +81,10 @@ export function buildFillBandData({
   aligned2,
   bars,
   colors,
+  topValues,
+  bottomValues,
+  topColors,
+  bottomColors,
   fillGaps,
   showLast,
 }: {
@@ -88,10 +92,23 @@ export function buildFillBandData({
   aligned2: Array<number | null | undefined>
   bars: OhlcvBar[]
   colors?: Array<number | null | undefined> | null
+  topValues?: Array<number | null | undefined> | null
+  bottomValues?: Array<number | null | undefined> | null
+  topColors?: Array<number | null | undefined> | null
+  bottomColors?: Array<number | null | undefined> | null
   fillGaps: boolean
   showLast?: number | null
 }): FillBandData[] {
-  const dataLength = Math.max(bars.length, aligned1.length, aligned2.length, colors?.length ?? 0)
+  const dataLength = Math.max(
+    bars.length,
+    aligned1.length,
+    aligned2.length,
+    colors?.length ?? 0,
+    topValues?.length ?? 0,
+    bottomValues?.length ?? 0,
+    topColors?.length ?? 0,
+    bottomColors?.length ?? 0
+  )
   if (dataLength <= 0) return []
   const visibleRange = clampShowLast(new Array(dataLength), showLast)
   let last1: number | null = null
@@ -120,32 +137,62 @@ export function buildFillBandData({
     if (hasDynamicColors && (rawColor === null || rawColor === undefined)) {
       return { time }
     }
+    let upper = Math.max(v1, v2)
+    let lower = Math.min(v1, v2)
+    const topBound = topValues?.[idx]
+    const bottomBound = bottomValues?.[idx]
+    if (
+      topBound !== null &&
+      topBound !== undefined &&
+      bottomBound !== null &&
+      bottomBound !== undefined
+    ) {
+      const maxBound = Math.max(topBound, bottomBound)
+      const minBound = Math.min(topBound, bottomBound)
+      upper = Math.min(upper, maxBound)
+      lower = Math.max(lower, minBound)
+      if (upper <= lower) {
+        return { time }
+      }
+    }
+    const rawTopColor = topColors?.[idx]
+    const rawBottomColor = bottomColors?.[idx]
     return {
       time,
-      upper: Math.max(v1, v2),
-      lower: Math.min(v1, v2),
+      upper,
+      lower,
       color: hasDynamicColors ? colorFromRgba(rawColor) : undefined,
+      topColor:
+        rawTopColor === null || rawTopColor === undefined
+          ? undefined
+          : (colorFromRgba(rawTopColor) ?? undefined),
+      bottomColor:
+        rawBottomColor === null || rawBottomColor === undefined
+          ? undefined
+          : (colorFromRgba(rawBottomColor) ?? undefined),
     }
   }).filter((point): point is FillBandData => point !== null)
 }
 
-export const alignFillColors = (
-  colors: (number | null)[] | null | undefined,
+const alignFillSeries = <T>(
+  values: (T | null)[] | null | undefined,
   barsLength: number,
   offset: number,
   barIndexOffset: number,
   showLast?: number | null
-): Array<number | null> | null => {
-  if (!colors) return null
-  const aligned = new Array<number | null>(barsLength).fill(null)
-  const { start, end } = clampShowLast(colors, showLast)
+): Array<T | null> | null => {
+  if (!values) return null
+  const aligned = new Array<T | null>(barsLength).fill(null)
+  const { start, end } = clampShowLast(values, showLast)
   for (let i = start; i < end; i += 1) {
     const shiftedIndex = i + offset + barIndexOffset
     if (shiftedIndex < 0 || shiftedIndex >= barsLength) continue
-    aligned[shiftedIndex] = colors[i] ?? null
+    aligned[shiftedIndex] = values[i] ?? null
   }
   return aligned
 }
+
+export const alignFillColors = alignFillSeries<number>
 
 export function renderFillSeries({
   attachGridLines,
@@ -196,18 +243,23 @@ export function renderFillSeries({
     if ((!plot1 && !hline1) || (!plot2 && !hline2)) return
     if ((plot1 && !values1) || (plot2 && !values2)) return
 
-    const fillSeries = structure.fillSeries.get(`${fill.plot1_id}:${fill.plot2_id}`)
+    const fillKey = `${fill.plot1_id}:${fill.plot2_id}:${fill.title ?? ''}`
+    const fillSeries = structure.fillSeries.get(fillKey)
     if (!fillSeries) return
     const fillGaps = fill.fillgaps ?? true
     if (!isPlotPaneDisplayEnabled(fill.display)) {
       fillSeries.applyOptions({ visible: false })
-      structure.fillSeriesDataRefs.set(`${fill.plot1_id}:${fill.plot2_id}`, {
+      structure.fillSeriesDataRefs.set(fillKey, {
         bars,
         plot1: plot1 ?? hline1,
         plot2: plot2 ?? hline2,
         values1: values1 ?? null,
         values2: values2 ?? null,
         colors: fill.colors ?? null,
+        topValues: fill.top_values ?? null,
+        bottomValues: fill.bottom_values ?? null,
+        topColors: fill.top_colors ?? null,
+        bottomColors: fill.bottom_colors ?? null,
         barIndexOffset: barIndexOffset ?? 0,
         showLast: fill.show_last ?? null,
         fillGaps,
@@ -229,7 +281,6 @@ export function renderFillSeries({
         ? mainPriceFormat
         : null
     const fillPriceFormatOptions = buildPriceFormatOptions(fillPriceFormat)
-    const fillKey = `${fill.plot1_id}:${fill.plot2_id}`
     const fillCache = structure.fillSeriesDataRefs.get(fillKey)
     const normalizedBarIndexOffset = barIndexOffset ?? 0
     const fillChanged =
@@ -240,6 +291,10 @@ export function renderFillSeries({
       fillCache.values1 !== (values1 ?? null) ||
       fillCache.values2 !== (values2 ?? null) ||
       fillCache.colors !== (fill.colors ?? null) ||
+      fillCache.topValues !== (fill.top_values ?? null) ||
+      fillCache.bottomValues !== (fill.bottom_values ?? null) ||
+      fillCache.topColors !== (fill.top_colors ?? null) ||
+      fillCache.bottomColors !== (fill.bottom_colors ?? null) ||
       fillCache.barIndexOffset !== normalizedBarIndexOffset ||
       fillCache.showLast !== (fill.show_last ?? null) ||
       fillCache.fillGaps !== fillGaps ||
@@ -247,7 +302,10 @@ export function renderFillSeries({
 
     const fillOptions = {
       color: fillColor,
-      fillMode: 'solid',
+      fillMode:
+        fill.top_values || fill.bottom_values || fill.top_colors || fill.bottom_colors
+          ? 'gradient'
+          : 'solid',
       extendToPaneEdges: isHlineToHlineFill,
       visible: true,
       ...fillPriceFormatOptions,
@@ -255,6 +313,7 @@ export function renderFillSeries({
     const fillOptionsKey = optionKey(
       fillKey,
       fillColor,
+      fillOptions.fillMode,
       fillOptions.extendToPaneEdges,
       fillOptions.visible,
       ...priceFormatKeyParts(fillPriceFormat)
@@ -268,7 +327,11 @@ export function renderFillSeries({
         bars.length,
         plot1 ? (values1?.length ?? 0) : 0,
         plot2 ? (values2?.length ?? 0) : 0,
-        fill.colors?.length ?? 0
+        fill.colors?.length ?? 0,
+        fill.top_values?.length ?? 0,
+        fill.bottom_values?.length ?? 0,
+        fill.top_colors?.length ?? 0,
+        fill.bottom_colors?.length ?? 0
       )
       const aligned1 = plot1
         ? alignPlotValues(plot1, values1 ?? [], fillDataLength, normalizedBarIndexOffset)
@@ -276,10 +339,39 @@ export function renderFillSeries({
       const aligned2 = plot2
         ? alignPlotValues(plot2, values2 ?? [], fillDataLength, normalizedBarIndexOffset)
         : new Array<number | null>(fillDataLength).fill(hline2?.price ?? null)
+      const fillOffset = plot1?.offset ?? plot2?.offset ?? 0
       const alignedColors = alignFillColors(
         fill.colors,
         fillDataLength,
-        plot1?.offset ?? plot2?.offset ?? 0,
+        fillOffset,
+        normalizedBarIndexOffset,
+        fill.show_last
+      )
+      const alignedTopValues = alignFillSeries(
+        fill.top_values,
+        fillDataLength,
+        fillOffset,
+        normalizedBarIndexOffset,
+        fill.show_last
+      )
+      const alignedBottomValues = alignFillSeries(
+        fill.bottom_values,
+        fillDataLength,
+        fillOffset,
+        normalizedBarIndexOffset,
+        fill.show_last
+      )
+      const alignedTopColors = alignFillColors(
+        fill.top_colors,
+        fillDataLength,
+        fillOffset,
+        normalizedBarIndexOffset,
+        fill.show_last
+      )
+      const alignedBottomColors = alignFillColors(
+        fill.bottom_colors,
+        fillDataLength,
+        fillOffset,
         normalizedBarIndexOffset,
         fill.show_last
       )
@@ -288,6 +380,10 @@ export function renderFillSeries({
         aligned2,
         bars,
         colors: alignedColors,
+        topValues: alignedTopValues,
+        bottomValues: alignedBottomValues,
+        topColors: alignedTopColors,
+        bottomColors: alignedBottomColors,
         fillGaps,
         showLast: fill.show_last,
       })
@@ -299,6 +395,10 @@ export function renderFillSeries({
         values1: values1 ?? null,
         values2: values2 ?? null,
         colors: fill.colors ?? null,
+        topValues: fill.top_values ?? null,
+        bottomValues: fill.bottom_values ?? null,
+        topColors: fill.top_colors ?? null,
+        bottomColors: fill.bottom_colors ?? null,
         barIndexOffset: normalizedBarIndexOffset,
         showLast: fill.show_last ?? null,
         fillGaps,

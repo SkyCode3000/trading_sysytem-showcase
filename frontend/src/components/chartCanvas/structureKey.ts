@@ -93,7 +93,7 @@ export const buildStructureKey = ({
   const fillsKey = fills
     .map(
       (fill) =>
-        `${fill.plot1_id}:${fill.plot2_id}:${fill.color}:${fill.show_last ?? ''}:${fill.fillgaps ?? ''}:${fill.display ?? ''}`
+        `${fill.plot1_id}:${fill.plot2_id}:${fill.title ?? ''}:${fill.color}:${fill.top_values?.length ?? ''}:${fill.bottom_values?.length ?? ''}:${fill.top_colors?.length ?? ''}:${fill.bottom_colors?.length ?? ''}:${fill.show_last ?? ''}:${fill.fillgaps ?? ''}:${fill.display ?? ''}`
     )
     .join('|')
   const hlinesKey = hlines

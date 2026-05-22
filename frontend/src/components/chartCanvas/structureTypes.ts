@@ -104,6 +104,10 @@ export type ChartStructure = {
       values1: readonly unknown[] | null
       values2: readonly unknown[] | null
       colors: readonly unknown[] | null
+      topValues: readonly unknown[] | null
+      bottomValues: readonly unknown[] | null
+      topColors: readonly unknown[] | null
+      bottomColors: readonly unknown[] | null
       barIndexOffset: number
       showLast: number | null
       fillGaps: boolean

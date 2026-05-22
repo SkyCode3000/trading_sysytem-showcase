@@ -31,6 +31,11 @@ export type SafeResult = {
     plot2_id: string
     color: number
     colors?: (number | null)[] | null
+    top_values?: (number | null)[] | null
+    bottom_values?: (number | null)[] | null
+    top_colors?: (number | null)[] | null
+    bottom_colors?: (number | null)[] | null
+    title?: string | null
     show_last?: number | null
     fillgaps?: boolean | null
     display?: number | null

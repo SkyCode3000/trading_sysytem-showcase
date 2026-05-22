@@ -15,7 +15,14 @@ import { TV_THEME } from '../../chart/theme'
 import { withAlpha } from './helpers'
 import type { CanvasRenderingTarget2D } from './rendering'
 
-export type FillBandData = { time: UTCTimestamp; upper?: number; lower?: number; color?: string }
+export type FillBandData = {
+  time: UTCTimestamp
+  upper?: number
+  lower?: number
+  color?: string
+  topColor?: string
+  bottomColor?: string
+}
 export type FillBandSeriesOptions = CustomSeriesOptions & {
   fillMode?: 'solid' | 'gradient'
   extendToPaneEdges?: boolean
@@ -26,6 +33,8 @@ export type FillBandRenderPoint = {
   upperY: number
   lowerY: number
   color: string
+  topColor?: string
+  bottomColor?: string
 }
 
 export type FillBandRenderSegment = {
@@ -38,23 +47,24 @@ export const splitFillBandRenderSegments = (
 ): FillBandRenderSegment[] => {
   const segments: FillBandRenderSegment[] = []
   let current: FillBandRenderPoint[] = []
-  let currentColor: string | null = null
+  let currentColorKey: string | null = null
 
   const flush = () => {
-    if (currentColor !== null && current.length >= 2) {
-      segments.push({ color: currentColor, points: current })
+    if (currentColorKey !== null && current.length >= 2) {
+      segments.push({ color: current[0].color, points: current })
     }
     current = []
   }
 
   points.forEach((point) => {
-    if (currentColor !== null && point.color !== currentColor) {
+    const pointColorKey = `${point.color}:${point.topColor ?? ''}:${point.bottomColor ?? ''}`
+    if (currentColorKey !== null && pointColorKey !== currentColorKey) {
       const previous = current[current.length - 1]
       flush()
       current = previous ? [previous] : []
-      currentColor = point.color
-    } else if (currentColor === null) {
-      currentColor = point.color
+      currentColorKey = pointColorKey
+    } else if (currentColorKey === null) {
+      currentColorKey = pointColorKey
     }
     current.push(point)
   })
@@ -141,8 +151,8 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
         ctx.closePath()
         if (this.fillMode === 'gradient' && Number.isFinite(minY) && Number.isFinite(maxY)) {
           const gradient = ctx.createLinearGradient(0, minY, 0, maxY)
-          gradient.addColorStop(0, segmentColor)
-          gradient.addColorStop(1, withAlpha(segmentColor, 0))
+          gradient.addColorStop(0, segmentPoints[0].topColor ?? segmentColor)
+          gradient.addColorStop(1, segmentPoints[0].bottomColor ?? withAlpha(segmentColor, 0))
           ctx.fillStyle = gradient
         } else {
           ctx.fillStyle = segmentColor
@@ -157,7 +167,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
 
       for (let index = from; index < to; index += 1) {
         const bar = this.bars[index]
-        const { upper: upperVal, lower: lowerVal, color } = bar.originalData
+        const { upper: upperVal, lower: lowerVal, color, topColor, bottomColor } = bar.originalData
         if (
           upperVal === undefined ||
           lowerVal === undefined ||
@@ -178,7 +188,7 @@ class FillBandRenderer implements ICustomSeriesPaneRenderer {
           flush()
           continue
         }
-        points.push({ x: bar.x, upperY, lowerY, color: barColor })
+        points.push({ x: bar.x, upperY, lowerY, color: barColor, topColor, bottomColor })
       }
 
       flush()

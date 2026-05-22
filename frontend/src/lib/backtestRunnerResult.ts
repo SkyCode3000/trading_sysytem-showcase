@@ -113,6 +113,11 @@ export const sameFills = (
     plot2_id: string
     color: number
     colors?: (number | null)[] | null
+    top_values?: (number | null)[] | null
+    bottom_values?: (number | null)[] | null
+    top_colors?: (number | null)[] | null
+    bottom_colors?: (number | null)[] | null
+    title?: string | null
     show_last?: number | null
     fillgaps?: boolean | null
     display?: number | null
@@ -127,6 +132,11 @@ export const sameFills = (
       item.plot2_id === other.plot2_id &&
       item.color === other.color &&
       item.colors === other.colors &&
+      item.top_values === other.top_values &&
+      item.bottom_values === other.bottom_values &&
+      item.top_colors === other.top_colors &&
+      item.bottom_colors === other.bottom_colors &&
+      (item.title ?? null) === (other.title ?? null) &&
       (item.show_last ?? null) === (other.show_last ?? null) &&
       (item.fillgaps ?? null) === (other.fillgaps ?? null) &&
       (item.display ?? null) === (other.display ?? null)
