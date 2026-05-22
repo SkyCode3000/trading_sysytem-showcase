@@ -11,6 +11,7 @@ import {
   attachIndicatorGrid,
   finishPlotBranch,
   normalizeVisiblePlotSeries,
+  plotAutoscaleOptions,
   updateIndicatorSeries,
   type RenderBranchInput,
 } from './renderPlotBranchShared'
@@ -58,6 +59,7 @@ export const renderAreaPlot = ({
     color: context.color,
     fillMode: 'gradient',
     visible: context.plotVisible,
+    ...plotAutoscaleOptions(context),
     ...context.plotPriceFormatOptions,
   } as FillBandSeriesOptions
   const areaFillOptionsKey = optionKey(
@@ -65,6 +67,7 @@ export const renderAreaPlot = ({
     'fill',
     context.color,
     areaFillOptions.visible,
+    context.affectsPriceScale,
     ...priceFormatKeyParts(context.plotPriceFormat)
   )
   if (structure.fillSeriesOptionKeys.get(plot.id) !== areaFillOptionsKey) {
@@ -79,6 +82,7 @@ export const renderAreaPlot = ({
     priceLineVisible: context.priceLineVisible,
     lastValueVisible: context.plotVisible && context.priceScaleVisible,
     visible: context.plotVisible,
+    ...plotAutoscaleOptions(context),
     ...context.plotPriceFormatOptions,
   }
   const areaLineOptionsKey = optionKey(
@@ -91,6 +95,7 @@ export const renderAreaPlot = ({
     areaLineOptions.priceLineVisible,
     areaLineOptions.lastValueVisible,
     areaLineOptions.visible,
+    context.affectsPriceScale,
     ...priceFormatKeyParts(context.plotPriceFormat)
   )
   if (structure.plotSeriesOptionKeys.get(plot.id) !== areaLineOptionsKey) {

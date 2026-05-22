@@ -36,6 +36,7 @@ interface BuildRenderPlotContextInput {
 }
 
 export type RenderPlotContext = {
+  affectsPriceScale: boolean
   barIndexOffsetValue: number
   baseColor: string
   color: string
@@ -79,6 +80,41 @@ export const isPlotPriceScaleDisplayEnabled = (
   return display > 0 && (display & 2) !== 0
 }
 
+type MainPriceScaleFitInput = {
+  bars: OhlcvBar[]
+  targetPaneIndex: number
+  values: (number | null)[]
+}
+
+const finiteValues = (values: Array<number | null | undefined>) =>
+  values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+
+export const plotFitsMainPriceScale = ({
+  bars,
+  targetPaneIndex,
+  values,
+}: MainPriceScaleFitInput): boolean => {
+  if (targetPaneIndex !== 0) return true
+
+  const prices = finiteValues(
+    bars.flatMap((bar) => [bar.open, bar.high, bar.low, bar.close])
+  )
+  const plotValues = finiteValues(values)
+  if (prices.length === 0 || plotValues.length === 0) return true
+
+  const priceMin = Math.min(...prices)
+  const priceMax = Math.max(...prices)
+  const plotMin = Math.min(...plotValues)
+  const plotMax = Math.max(...plotValues)
+  if (!Number.isFinite(priceMin) || !Number.isFinite(priceMax)) return true
+  if (!Number.isFinite(plotMin) || !Number.isFinite(plotMax)) return true
+
+  const priceMid = (priceMin + priceMax) / 2
+  const priceSpan = Math.max(priceMax - priceMin, Math.abs(priceMid) * 0.001)
+  const padding = Math.max(priceSpan * 2, Math.abs(priceMid) * 0.1)
+  return plotMax >= priceMin - padding && plotMin <= priceMax + padding
+}
+
 export const buildRenderPlotContext = ({
   barIndexOffset,
   bars,
@@ -118,10 +154,15 @@ export const buildRenderPlotContext = ({
   const markerSize = markerSizeForPlot(plot.size, lineWidth)
   const plotVisible =
     showIndicator && isPlotPaneDisplayEnabled(plot.display) && (plotStyle?.visible ?? true)
-  const priceScaleVisible =
-    showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display)
   const targetPaneIndex =
     plot.force_overlay || scriptMetadata?.overlay ? 0 : structure.indicatorPaneIndex
+  const affectsPriceScale = plotFitsMainPriceScale({
+    bars,
+    targetPaneIndex,
+    values,
+  })
+  const priceScaleVisible =
+    showPriceScaleLabels && isPlotPriceScaleDisplayEnabled(plot.display) && affectsPriceScale
   const plotPriceFormat = resolvePlotPriceFormat(
     plot,
     targetPaneIndex,
@@ -146,6 +187,7 @@ export const buildRenderPlotContext = ({
     plotSeriesCache.markerSize !== markerSize
 
   return {
+    affectsPriceScale,
     barIndexOffsetValue,
     baseColor,
     color,

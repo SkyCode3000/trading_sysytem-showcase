@@ -13,6 +13,8 @@ import { toLineWidth, withAlpha } from './helpers'
 
 export type PlotDef = SafeResult['plotDefinitions'][number]
 
+const IGNORE_AUTOSCALE_PROVIDER = () => null
+
 export type RenderBranchInput<TSeriesState extends PlotSeriesState> = {
   attachGridLines: (series: AnySeriesApi | null, pane: TimeGridPane) => void
   attachPriceGridLines: (
@@ -98,8 +100,12 @@ export const applyPlotPointOpacity = (
     point.color
       ? { ...point, color: withAlpha(point.color, opacity) }
       : point
-  )
+    )
 }
+
+export const plotAutoscaleOptions = (context: RenderPlotContext) => ({
+  autoscaleInfoProvider: context.affectsPriceScale ? undefined : IGNORE_AUTOSCALE_PROVIDER,
+})
 
 export const finishPlotBranch = (
   structure: ChartStructure,

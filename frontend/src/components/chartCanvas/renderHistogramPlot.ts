@@ -9,6 +9,7 @@ import {
   attachIndicatorGrid,
   finishPlotBranch,
   normalizeVisiblePlotSeries,
+  plotAutoscaleOptions,
   updateIndicatorSeries,
   type RenderBranchInput,
 } from './renderPlotBranchShared'
@@ -42,6 +43,7 @@ export const renderHistogramPlot = ({
     priceLineVisible: context.priceLineVisible,
     lastValueVisible: context.plotVisible && context.priceScaleVisible,
     visible: context.plotVisible,
+    ...plotAutoscaleOptions(context),
     ...context.plotPriceFormatOptions,
   } as HistogramSeriesOptions
   const histogramOptionsKey = optionKey(
@@ -51,6 +53,7 @@ export const renderHistogramPlot = ({
     histogramOptions.priceLineVisible,
     histogramOptions.lastValueVisible,
     histogramOptions.visible,
+    context.affectsPriceScale,
     ...priceFormatKeyParts(context.plotPriceFormat)
   )
   if (structure.plotSeriesOptionKeys.get(plot.id) !== histogramOptionsKey) {

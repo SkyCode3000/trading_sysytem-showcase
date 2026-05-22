@@ -24,6 +24,7 @@ import {
   attachIndicatorGrid,
   finishPlotBranch,
   normalizeVisiblePlotSeries,
+  plotAutoscaleOptions,
   updateIndicatorSeries,
   type PlotDef,
   type RenderBranchInput,
@@ -225,6 +226,7 @@ export const renderLinePlot = ({
     lastValueVisible: context.plotVisible && context.priceScaleVisible,
     pointMarkersVisible: false,
     visible: context.plotVisible,
+    ...plotAutoscaleOptions(context),
     ...context.plotPriceFormatOptions,
   }
   // Marker-only plots on the main pane can use candles for coordinates,
@@ -246,6 +248,7 @@ export const renderLinePlot = ({
     lineOptions.lastValueVisible,
     lineOptions.pointMarkersVisible,
     lineOptions.visible,
+    context.affectsPriceScale,
     ...priceFormatKeyParts(context.plotPriceFormat)
   )
   if (structure.plotSeriesOptionKeys.get(plot.id) !== lineOptionsKey) {
