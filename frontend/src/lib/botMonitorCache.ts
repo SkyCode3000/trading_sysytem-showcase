@@ -1,7 +1,7 @@
 import type { CompileResponse, ScriptMetadata, Syminfo } from './apiTypes'
 import type { BacktestResult, OhlcvBar } from '../store/appStore.types'
 
-const MONITOR_SEED_TTL_MS = 30 * 60_000
+const MONITOR_SEED_TTL_MS = 60_000
 const COMPILE_TTL_MS = 5 * 60_000
 const MAX_MONITOR_SEEDS = 16
 const MAX_COMPILE_RESULTS = 16
@@ -91,7 +91,7 @@ export const buildBotMonitorCacheKey = ({
   liveBoundaryTime,
 }: BotMonitorCacheKeyParams) =>
   [
-    'bot-monitor',
+    'bot-monitor-v2-full-chart',
     scriptId,
     scriptVersion,
     scriptUpdatedAt,

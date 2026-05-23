@@ -514,7 +514,7 @@ export default function BotMarketDataController() {
           botSymbol,
           botTimeframe,
           undefined,
-          liveBoundaryTime ?? undefined,
+          undefined,
           INITIAL_HISTORY_LIMIT
         )
         if (!isCurrentLoad()) return
