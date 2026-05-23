@@ -1,6 +1,7 @@
 //! Bot runtime manager
 
 use std::collections::{HashMap, HashSet};
+use std::env;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
@@ -60,6 +61,7 @@ use worker_ipc::*;
 
 const BOT_WORKER_CHILD_ENV: &str = "PINE_BOT_WORKER_CHILD";
 const BOT_ISOLATE_ENV: &str = "PINE_BOT_ISOLATE";
+const BOT_RESUME_OWNER_FILTER_ENV: &str = "PINE_RESUME_BOT_OWNER_ID";
 
 enum BotHandle {
     Inline {
@@ -331,6 +333,7 @@ pub async fn run_bot_worker(bot_id: String, owner_id: String) -> anyhow::Result<
 
 pub async fn resume_persisted_bots(state: AppState) {
     let bot_repo = BotRepository::new(state.db().pool().clone());
+    let owner_filter = resume_owner_filter();
     let bots = match bot_repo.list_restart_candidates().await {
         Ok(bots) => bots,
         Err(error) => {
@@ -344,7 +347,15 @@ pub async fn resume_persisted_bots(state: AppState) {
 
     let mut resumed = 0usize;
     let mut failed = 0usize;
+    let mut skipped = 0usize;
     for bot in bots {
+        if owner_filter
+            .map(|owner_id| owner_id != bot.owner_id)
+            .unwrap_or(false)
+        {
+            skipped += 1;
+            continue;
+        }
         if state.bot_manager().is_running(bot.id).await {
             continue;
         }
@@ -386,8 +397,23 @@ pub async fn resume_persisted_bots(state: AppState) {
 
     info!(
         resumed,
-        failed, "Processed paper bot restart candidates after backend restart"
+        failed, skipped, "Processed paper bot restart candidates after backend restart"
     );
+}
+
+fn resume_owner_filter() -> Option<Uuid> {
+    let raw = env::var(BOT_RESUME_OWNER_FILTER_ENV).ok()?;
+    match Uuid::parse_str(raw.trim()) {
+        Ok(owner_id) => Some(owner_id),
+        Err(error) => {
+            warn!(
+                env = BOT_RESUME_OWNER_FILTER_ENV,
+                value = %raw,
+                "Ignoring invalid paper bot resume owner filter: {error}"
+            );
+            None
+        }
+    }
 }
 
 fn should_run_bot_in_worker() -> bool {

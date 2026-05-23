@@ -1,5 +1,7 @@
 use super::*;
 
+const BOT_EXECUTION_HISTORY_LIMIT_MAX: i64 = 100_000;
+
 pub async fn list_bot_orders(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -36,9 +38,18 @@ pub async fn list_bot_orders(
         ));
     }
 
-    let limit = query.limit.unwrap_or(100).clamp(1, 1000);
+    let limit = query
+        .limit
+        .unwrap_or(100)
+        .clamp(1, BOT_EXECUTION_HISTORY_LIMIT_MAX);
+    let since = query
+        .since
+        .and_then(|ms| Utc.timestamp_millis_opt(ms).single());
+    let before = query
+        .before
+        .and_then(|ms| Utc.timestamp_millis_opt(ms).single());
     let orders = repo
-        .list_bot_orders(bot_id, limit)
+        .list_bot_orders(bot_id, limit, since, before)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let response = orders
@@ -97,9 +108,18 @@ pub async fn list_bot_fills(
         ));
     }
 
-    let limit = query.limit.unwrap_or(100).clamp(1, 1000);
+    let limit = query
+        .limit
+        .unwrap_or(100)
+        .clamp(1, BOT_EXECUTION_HISTORY_LIMIT_MAX);
+    let since = query
+        .since
+        .and_then(|ms| Utc.timestamp_millis_opt(ms).single());
+    let before = query
+        .before
+        .and_then(|ms| Utc.timestamp_millis_opt(ms).single());
     let fills = repo
-        .list_bot_fills(bot_id, limit)
+        .list_bot_fills(bot_id, limit, since, before)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     let response = fills

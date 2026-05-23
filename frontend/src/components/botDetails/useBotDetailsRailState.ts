@@ -64,8 +64,6 @@ export function useBotDetailsRailState() {
       setBotOrders(orders)
       setBotFills(fills)
       setBotLogs(logs)
-      useBotChartStore.getState().setBotOrders(orders)
-      useBotChartStore.getState().setBotFills(fills)
       setScriptNames(Object.fromEntries(scripts.map((script) => [script.id, script.name])))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load bot details')

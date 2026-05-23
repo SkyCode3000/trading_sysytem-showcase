@@ -19,6 +19,7 @@ import { snapOrderLevelPrice } from './botChart/orderLevelPrice'
 import { cn } from '../lib/cn'
 
 const ChartCanvas = lazy(() => import('./ChartCanvas'))
+const EXECUTION_DATA_HISTORY_LIMIT = 100_000
 
 const isStaleOrderError = (message: string) => {
   const normalized = message.toLowerCase()
@@ -169,13 +170,17 @@ export default function BotChartPanel() {
 
   const refreshExecutionData = useCallback(async () => {
     if (!selectedBotId) return
+    const options = {
+      limit: EXECUTION_DATA_HISTORY_LIMIT,
+      since: liveBoundaryTime ?? undefined,
+    }
     const [orders, fills] = await Promise.all([
-      api.listBotOrders(selectedBotId, 1000),
-      api.listBotFills(selectedBotId, 1000),
+      api.listBotOrders(selectedBotId, options),
+      api.listBotFills(selectedBotId, options),
     ])
     setBotOrders(orders)
     setBotFills(fills)
-  }, [selectedBotId, setBotFills, setBotOrders])
+  }, [liveBoundaryTime, selectedBotId, setBotFills, setBotOrders])
 
   const handleLevelCommit = useCallback(
     async (levelId: string, price: number) => {

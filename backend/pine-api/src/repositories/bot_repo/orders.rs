@@ -81,17 +81,23 @@ impl BotRepository {
         &self,
         bot_id: Uuid,
         limit: i64,
+        since: Option<DateTime<Utc>>,
+        before: Option<DateTime<Utc>>,
     ) -> Result<Vec<BotOrderRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
             SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, rejection_reason, filled_qty, avg_fill_price, created_at
             FROM bot_orders
             WHERE bot_id = $1
+              AND ($2::timestamptz IS NULL OR created_at >= $2)
+              AND ($3::timestamptz IS NULL OR created_at < $3)
             ORDER BY created_at DESC
-            LIMIT $2
+            LIMIT $4
             "#,
         )
         .bind(bot_id)
+        .bind(since)
+        .bind(before)
         .bind(limit)
         .fetch_all(&self.pool)
         .await?;
@@ -140,17 +146,23 @@ impl BotRepository {
         &self,
         bot_id: Uuid,
         limit: i64,
+        since: Option<DateTime<Utc>>,
+        before: Option<DateTime<Utc>>,
     ) -> Result<Vec<BotFillRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
             SELECT id, bot_id, order_id, price, qty, fee, timestamp
             FROM bot_fills
             WHERE bot_id = $1
+              AND ($2::timestamptz IS NULL OR timestamp >= $2)
+              AND ($3::timestamptz IS NULL OR timestamp < $3)
             ORDER BY timestamp DESC
-            LIMIT $2
+            LIMIT $4
             "#,
         )
         .bind(bot_id)
+        .bind(since)
+        .bind(before)
         .bind(limit)
         .fetch_all(&self.pool)
         .await?;

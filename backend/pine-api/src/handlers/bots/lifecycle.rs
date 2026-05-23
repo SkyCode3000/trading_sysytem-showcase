@@ -31,7 +31,7 @@ pub async fn create_bot(
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
-    Ok(Json(BotResponse::from_record(bot, None, None)))
+    Ok(Json(BotResponse::from_record(bot, None, None, None)))
 }
 
 pub async fn list_bots(
@@ -54,7 +54,17 @@ pub async fn list_bots(
         let latest_run_started_at = latest_run
             .as_ref()
             .map(|run| run.started_at.timestamp_millis());
-        responses.push(BotResponse::from_record(bot, stats, latest_run_started_at));
+        let first_run_started_at = repo
+            .first_run_started_at(bot.id)
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?
+            .map(|started_at| started_at.timestamp_millis());
+        responses.push(BotResponse::from_record(
+            bot,
+            stats,
+            latest_run_started_at,
+            first_run_started_at,
+        ));
     }
 
     Ok(Json(responses))

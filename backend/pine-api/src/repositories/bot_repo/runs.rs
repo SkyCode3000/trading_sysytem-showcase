@@ -91,4 +91,20 @@ impl BotRepository {
 
         Ok(row.map(row_to_run).transpose()?)
     }
+
+    pub async fn first_run_started_at(
+        &self,
+        bot_id: Uuid,
+    ) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+        sqlx::query_scalar(
+            r#"
+            SELECT MIN(started_at)
+            FROM bot_runs
+            WHERE bot_id = $1
+            "#,
+        )
+        .bind(bot_id)
+        .fetch_one(&self.pool)
+        .await
+    }
 }

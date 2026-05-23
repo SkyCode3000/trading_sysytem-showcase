@@ -25,6 +25,7 @@ import type { CompileResponse, ScriptResponse, SymbolMarketStat } from '../lib/a
 const INITIAL_HISTORY_LIMIT = 4000
 const MARKET_STAT_REFRESH_MS = 15000
 const EXECUTION_DATA_REFRESH_MIN_MS = 2000
+const EXECUTION_DATA_HISTORY_LIMIT = 100_000
 const INLINE_REALTIME_ENV = 'PINE_ALLOW_INLINE_REALTIME'
 const INLINE_REALTIME_DISABLED_NEEDLE = 'Realtime Pine execution is disabled'
 
@@ -33,6 +34,11 @@ const normalizeMarketSymbol = (symbol?: string | null) => (symbol ?? '').trim().
 const stripMarketVenue = (symbol: string) => symbol.split(':').pop() ?? symbol
 
 const sortBarsByTime = (bars: OhlcvBar[]) => bars.slice().sort((a, b) => a.time - b.time)
+
+const buildExecutionHistoryOptions = (liveBoundaryTime: number | null | undefined) => ({
+  limit: EXECUTION_DATA_HISTORY_LIMIT,
+  since: liveBoundaryTime ?? undefined,
+})
 
 const errorMessage = (err: unknown, fallback = 'Request failed') =>
   err instanceof Error ? err.message : fallback
@@ -180,9 +186,10 @@ export default function BotMarketDataController() {
   const refreshExecutionData = useCallback(
     async (botId: string) => {
       if (useBotWorkspaceStore.getState().selectedBotId !== botId) return
+      const options = buildExecutionHistoryOptions(useBotChartStore.getState().liveBoundaryTime)
       const [orders, fills] = await Promise.all([
-        api.listBotOrders(botId, 1000),
-        api.listBotFills(botId, 1000),
+        api.listBotOrders(botId, options),
+        api.listBotFills(botId, options),
       ])
       if (stoppedRef.current || useBotWorkspaceStore.getState().selectedBotId !== botId) return
       setBotOrders(orders)
@@ -282,9 +289,10 @@ export default function BotMarketDataController() {
     loadRunRef.current = loadRunId
     const isCurrentLoad = () => !stoppedRef.current && loadRunRef.current === loadRunId
     const refreshExecutionDataForLoad = async (botId: string) => {
+      const options = buildExecutionHistoryOptions(useBotChartStore.getState().liveBoundaryTime)
       const [orders, fills] = await Promise.all([
-        api.listBotOrders(botId, 1000),
-        api.listBotFills(botId, 1000),
+        api.listBotOrders(botId, options),
+        api.listBotFills(botId, options),
       ])
       if (!isCurrentLoad()) return
       setBotOrders(orders)
@@ -420,7 +428,8 @@ export default function BotMarketDataController() {
           return
         }
         setSelectedBot(bot)
-        const liveBoundaryTime = bot.latest_run_started_at ?? bot.created_at ?? null
+        const liveBoundaryTime =
+          bot.first_run_started_at ?? bot.latest_run_started_at ?? bot.created_at ?? null
         setLiveBoundaryTime(liveBoundaryTime)
 
         const botSymbol = bot.symbol

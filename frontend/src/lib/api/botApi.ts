@@ -36,13 +36,35 @@ export const botApi = {
     await client.delete(`/v1/bots/${id}`)
   },
 
-  async listBotOrders(id: string, limit = 100): Promise<BotOrderRecord[]> {
-    const res = await client.get<BotOrderRecord[]>(`/v1/bots/${id}/orders?limit=${limit}`)
+  async listBotOrders(
+    id: string,
+    options: number | { limit?: number; since?: number; before?: number } = 100,
+  ): Promise<BotOrderRecord[]> {
+    const params = new URLSearchParams()
+    if (typeof options === 'number') {
+      params.set('limit', options.toString())
+    } else {
+      params.set('limit', (options.limit ?? 100).toString())
+      if (options.since !== undefined) params.set('since', options.since.toString())
+      if (options.before !== undefined) params.set('before', options.before.toString())
+    }
+    const res = await client.get<BotOrderRecord[]>(`/v1/bots/${id}/orders?${params.toString()}`)
     return res.data
   },
 
-  async listBotFills(id: string, limit = 100): Promise<BotFillRecord[]> {
-    const res = await client.get<BotFillRecord[]>(`/v1/bots/${id}/fills?limit=${limit}`)
+  async listBotFills(
+    id: string,
+    options: number | { limit?: number; since?: number; before?: number } = 100,
+  ): Promise<BotFillRecord[]> {
+    const params = new URLSearchParams()
+    if (typeof options === 'number') {
+      params.set('limit', options.toString())
+    } else {
+      params.set('limit', (options.limit ?? 100).toString())
+      if (options.since !== undefined) params.set('since', options.since.toString())
+      if (options.before !== undefined) params.set('before', options.before.toString())
+    }
+    const res = await client.get<BotFillRecord[]>(`/v1/bots/${id}/fills?${params.toString()}`)
     return res.data
   },
 

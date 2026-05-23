@@ -9,6 +9,7 @@ export interface BotResponse {
   created_at: number
   updated_at: number
   latest_run_started_at?: number | null
+  first_run_started_at?: number | null
   stats?: BotStats | null
 }
 

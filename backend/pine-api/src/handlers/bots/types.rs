@@ -22,6 +22,7 @@ pub struct BotResponse {
     pub created_at: i64,
     pub updated_at: i64,
     pub latest_run_started_at: Option<i64>,
+    pub first_run_started_at: Option<i64>,
     pub stats: Option<serde_json::Value>,
 }
 
@@ -30,6 +31,7 @@ impl BotResponse {
         bot: BotRecord,
         stats: Option<serde_json::Value>,
         latest_run_started_at: Option<i64>,
+        first_run_started_at: Option<i64>,
     ) -> Self {
         Self {
             id: bot.id.to_string(),
@@ -42,6 +44,7 @@ impl BotResponse {
             created_at: bot.created_at.timestamp_millis(),
             updated_at: bot.updated_at.timestamp_millis(),
             latest_run_started_at,
+            first_run_started_at,
             stats,
         }
     }
@@ -50,6 +53,8 @@ impl BotResponse {
 #[derive(Debug, Deserialize)]
 pub struct BotListQuery {
     pub limit: Option<i64>,
+    pub since: Option<i64>,
+    pub before: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
