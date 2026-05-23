@@ -9,7 +9,7 @@ import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
 import { mergeBars } from '../store/botChartStore.bars'
 import { shallow } from 'zustand/shallow'
-import { normalizeTimeframe } from '../lib/timeframe'
+import { normalizeTimeframe, timeframeToMs } from '../lib/timeframe'
 import { loadSymbolMarketStats } from '../lib/marketMetadata'
 import {
   buildBotMonitorCacheKey,
@@ -26,6 +26,9 @@ const INITIAL_HISTORY_LIMIT = 4000
 const MARKET_STAT_REFRESH_MS = 15000
 const EXECUTION_DATA_REFRESH_MIN_MS = 2000
 const EXECUTION_DATA_HISTORY_LIMIT = 100_000
+const VISIBLE_SYNC_INTERVAL_MS = 30_000
+const VISIBLE_SYNC_MIN_HIDDEN_MS = 2_000
+const VISIBLE_SYNC_HISTORY_LIMIT = INITIAL_HISTORY_LIMIT
 const INLINE_REALTIME_ENV = 'PINE_ALLOW_INLINE_REALTIME'
 const INLINE_REALTIME_DISABLED_NEEDLE = 'Realtime Pine execution is disabled'
 
@@ -169,6 +172,8 @@ export default function BotMarketDataController() {
   const executionRefreshTimerRef = useRef<number | null>(null)
   const executionRefreshPendingBotRef = useRef<string | null>(null)
   const lastExecutionRefreshAtRef = useRef(0)
+  const visibleSyncInFlightRef = useRef<string | null>(null)
+  const hiddenAtRef = useRef<number | null>(null)
   useEffect(() => {
     sessionRef.current = realtimeSessionId
   }, [realtimeSessionId])
@@ -242,6 +247,101 @@ export default function BotMarketDataController() {
       setMarketStat(findSymbolMarketStat(stats, symbol))
     },
     [setMarketStat],
+  )
+
+  const refreshVisibleBotData = useCallback(
+    async (reason: 'focus' | 'interval') => {
+      const botId = useBotWorkspaceStore.getState().selectedBotId
+      if (!botId || document.visibilityState === 'hidden') return
+
+      const state = useBotChartStore.getState()
+      const symbol = state.symbol
+      const timeframe = state.timeframe
+      if (!symbol || !timeframe || state.bars.length === 0) return
+
+      const requestKey = `${botId}|${symbol}|${timeframe}`
+      if (visibleSyncInFlightRef.current === requestKey) return
+
+      const hiddenAt = hiddenAtRef.current
+      const wasHiddenLongEnough =
+        reason === 'focus' &&
+        hiddenAt !== null &&
+        Date.now() - hiddenAt >= VISIBLE_SYNC_MIN_HIDDEN_MS
+      if (reason === 'focus' && hiddenAt !== null) {
+        hiddenAtRef.current = null
+      }
+      if (reason === 'focus' && !wasHiddenLongEnough) {
+        return
+      }
+
+      const timeframeMs = timeframeToMs(timeframe)
+      const lastBarTime = state.bars[state.bars.length - 1]?.time
+      const startTime =
+        lastBarTime && timeframeMs ? Math.max(0, lastBarTime - timeframeMs) : undefined
+
+      visibleSyncInFlightRef.current = requestKey
+      try {
+        const [dataRes, bots] = await Promise.all([
+          api.getData(symbol, timeframe, startTime, undefined, VISIBLE_SYNC_HISTORY_LIMIT),
+          api.listBots(),
+        ])
+        if (stoppedRef.current || useBotWorkspaceStore.getState().selectedBotId !== botId) return
+
+        const latestBot = bots.find((item) => item.id === botId) ?? null
+        if (latestBot) {
+          setSelectedBot(latestBot)
+          if (isBotWorkerMonitorStatus(latestBot.status)) {
+            applyBotWorkerStatsUpdate(latestBot.stats as Record<string, unknown> | null | undefined)
+          }
+        }
+
+        const afterState = useBotChartStore.getState()
+        if (afterState.symbol !== symbol || afterState.timeframe !== timeframe) return
+
+        const nextBars = sortBarsByTime(dataRes.bars || [])
+        const mergedBars = mergeBars(afterState.bars, nextBars)
+        setBars(mergedBars)
+        setBarsMeta(symbol, timeframe)
+        if (dataRes.syminfo) {
+          setMarketSyminfo(dataRes.syminfo)
+        }
+
+        if (afterState.realtimeSessionId && mergedBars.length > 0) {
+          const historyRes = await api.realtimeHistory({
+            session_id: afterState.realtimeSessionId,
+            history: mergedBars,
+          })
+          if (stoppedRef.current || useBotWorkspaceStore.getState().selectedBotId !== botId) return
+          const latestState = useBotChartStore.getState()
+          if (
+            latestState.realtimeSessionId === afterState.realtimeSessionId &&
+            latestState.symbol === symbol &&
+            latestState.timeframe === timeframe
+          ) {
+            applyRealtimeSnapshot(historyRes.snapshot)
+          }
+        }
+
+        await refreshExecutionData(botId).catch(() => undefined)
+        await refreshMarketStat(symbol).catch(() => undefined)
+      } catch {
+        // Visibility catch-up is opportunistic; the regular websocket/feed path keeps running.
+      } finally {
+        if (visibleSyncInFlightRef.current === requestKey) {
+          visibleSyncInFlightRef.current = null
+        }
+      }
+    },
+    [
+      applyBotWorkerStatsUpdate,
+      applyRealtimeSnapshot,
+      refreshExecutionData,
+      refreshMarketStat,
+      setBars,
+      setBarsMeta,
+      setMarketSyminfo,
+      setSelectedBot,
+    ],
   )
 
   const handleBarUpdate = useCallback(
@@ -677,6 +777,39 @@ export default function BotMarketDataController() {
     }, MARKET_STAT_REFRESH_MS)
     return () => window.clearInterval(timer)
   }, [activeSymbol, refreshMarketStat, selectedBotId, setMarketStat])
+
+  useEffect(() => {
+    if (!selectedBotId) return
+
+    const syncOnVisible = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now()
+        return
+      }
+      void refreshVisibleBotData('focus')
+    }
+    const syncOnFocus = () => {
+      void refreshVisibleBotData('focus')
+    }
+    const markHiddenOnBlur = () => {
+      hiddenAtRef.current = Date.now()
+    }
+
+    const interval = window.setInterval(() => {
+      void refreshVisibleBotData('interval')
+    }, VISIBLE_SYNC_INTERVAL_MS)
+
+    document.addEventListener('visibilitychange', syncOnVisible)
+    window.addEventListener('focus', syncOnFocus)
+    window.addEventListener('blur', markHiddenOnBlur)
+
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', syncOnVisible)
+      window.removeEventListener('focus', syncOnFocus)
+      window.removeEventListener('blur', markHiddenOnBlur)
+    }
+  }, [refreshVisibleBotData, selectedBotId])
 
   useEffect(() => {
     if (!selectedBotId || !lastBotUpdate || lastBotUpdate.bot_id !== selectedBotId) return
