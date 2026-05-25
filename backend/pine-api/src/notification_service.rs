@@ -2,9 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use reqwest::Client;
-use serde::Deserialize;
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use sqlx::postgres::PgPool;
 use tokio::sync::Mutex;
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::config::TelegramConfig;
@@ -14,6 +16,10 @@ use crate::notification_types::{
 };
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
+use crate::repositories::outbound_delivery_repo::{
+    CompleteOutboundDeliveryEventParams, CreateOutboundDeliveryEventParams,
+    OutboundDeliveryRepository,
+};
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 use crate::telegram_settings::parse_telegram_settings;
@@ -72,12 +78,6 @@ struct OptimizerNotificationContext<'a> {
     total_configs: Option<i64>,
     message: Option<&'a str>,
     error: Option<&'a str>,
-}
-
-#[derive(Debug, Deserialize)]
-struct TelegramResponse {
-    ok: bool,
-    description: Option<String>,
 }
 
 impl NotificationService {
@@ -160,6 +160,7 @@ impl NotificationService {
 
     pub async fn send_test_telegram(
         &self,
+        pool: &PgPool,
         settings: &Value,
         chat_id: &str,
         user_id: Uuid,
@@ -168,9 +169,100 @@ impl NotificationService {
             "Strategy Lab test notification\nUser: {user_id}\nTime: {}",
             chrono::Utc::now().to_rfc3339()
         );
-        let bot_token = self.resolve_telegram_bot_token(settings);
-        self.send_telegram_message(bot_token.as_deref(), chat_id, &message)
+        self.send_telegram_message_with_audit(
+            pool,
+            settings,
+            user_id,
+            chat_id,
+            &message,
+            TelegramAuditContext {
+                event_kind: "manual_test",
+                source_kind: Some("notification_settings"),
+                source_id: None,
+                correlation_id: None,
+                idempotency_key: None,
+            },
+        )
+        .await
+    }
+
+    async fn send_telegram_message_with_audit(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        user_id: Uuid,
+        chat_id: &str,
+        text: &str,
+        ctx: TelegramAuditContext<'_>,
+    ) -> Result<(), String> {
+        let repo = OutboundDeliveryRepository::new(pool.clone());
+        let payload_preview = telegram_payload_preview(text);
+        let payload_hash = telegram_payload_hash(text);
+        let record = repo
+            .create_queued(CreateOutboundDeliveryEventParams {
+                user_id,
+                channel: "telegram",
+                destination_kind: "chat",
+                destination_ref: chat_id,
+                event_kind: ctx.event_kind,
+                source_kind: ctx.source_kind,
+                source_id: ctx.source_id,
+                correlation_id: ctx.correlation_id,
+                idempotency_key: ctx.idempotency_key,
+                payload_hash: &payload_hash,
+                payload_preview: &payload_preview,
+            })
             .await
+            .map_err(|error| error.to_string())?;
+
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        match self
+            .send_telegram_message_raw(bot_token.as_deref(), chat_id, text)
+            .await
+        {
+            Ok(outcome) => {
+                let complete_result = repo
+                    .complete(CompleteOutboundDeliveryEventParams {
+                        id: record.id,
+                        status: "sent",
+                        attempt_count: 1,
+                        provider_status: outcome.provider_status,
+                        provider_response: Some(&outcome.provider_response),
+                        error_message: None,
+                        latency_ms: Some(outcome.latency_ms),
+                    })
+                    .await;
+                if let Err(error) = complete_result {
+                    warn!(
+                        delivery_event_id = %record.id,
+                        error = %error,
+                        "Failed to mark Telegram delivery event as sent"
+                    );
+                }
+                Ok(())
+            }
+            Err(error) => {
+                let complete_result = repo
+                    .complete(CompleteOutboundDeliveryEventParams {
+                        id: record.id,
+                        status: "failed",
+                        attempt_count: 1,
+                        provider_status: error.provider_status,
+                        provider_response: Some(&error.provider_response),
+                        error_message: Some(&error.message),
+                        latency_ms: Some(error.latency_ms),
+                    })
+                    .await;
+                if let Err(update_error) = complete_result {
+                    warn!(
+                        delivery_event_id = %record.id,
+                        error = %update_error,
+                        "Failed to mark Telegram delivery event as failed"
+                    );
+                }
+                Err(error.message)
+            }
+        }
     }
 
     async fn process_app_event(&self, state: AppState, event: AppEvent) {
@@ -180,7 +272,6 @@ impl NotificationService {
             _ => return,
         };
         let preferences = parse_notification_preferences(&profile.settings);
-        let telegram_bot_token = self.resolve_telegram_bot_token(&profile.settings);
         if !preferences.in_app_enabled && !preferences.telegram_enabled {
             return;
         }
@@ -296,9 +387,52 @@ impl NotificationService {
             if let Some(chat_id) = preferences.telegram_chat_id.as_deref() {
                 let text = format!("{}\n{}", draft.title, draft.message);
                 let _ = self
-                    .send_telegram_message(telegram_bot_token.as_deref(), chat_id, &text)
+                    .send_telegram_message_with_audit(
+                        state.db().pool(),
+                        &profile.settings,
+                        event.user_id,
+                        chat_id,
+                        &text,
+                        TelegramAuditContext {
+                            event_kind: draft.category,
+                            source_kind: draft.source_kind.as_deref(),
+                            source_id: draft.source_id.as_deref(),
+                            correlation_id: draft.dedupe_key.as_deref(),
+                            idempotency_key: draft.dedupe_key.as_deref(),
+                        },
+                    )
                     .await;
             }
         }
+    }
+}
+
+struct TelegramAuditContext<'a> {
+    event_kind: &'a str,
+    source_kind: Option<&'a str>,
+    source_id: Option<&'a str>,
+    correlation_id: Option<&'a str>,
+    idempotency_key: Option<&'a str>,
+}
+
+fn telegram_payload_hash(text: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(text.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn telegram_payload_preview(text: &str) -> Value {
+    json!({
+        "text": truncate_preview(text, 512),
+    })
+}
+
+fn truncate_preview(value: &str, max_chars: usize) -> String {
+    let mut chars = value.chars();
+    let preview: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{preview}...")
+    } else {
+        preview
     }
 }

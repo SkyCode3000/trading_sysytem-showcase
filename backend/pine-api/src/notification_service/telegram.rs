@@ -1,4 +1,20 @@
 use super::*;
+use std::time::Instant;
+
+#[derive(Debug)]
+pub(super) struct TelegramSendOutcome {
+    pub provider_status: Option<i32>,
+    pub provider_response: Value,
+    pub latency_ms: i64,
+}
+
+#[derive(Debug)]
+pub(super) struct TelegramSendError {
+    pub message: String,
+    pub provider_status: Option<i32>,
+    pub provider_response: Value,
+    pub latency_ms: i64,
+}
 
 impl NotificationService {
     pub(super) fn resolve_telegram_bot_token(&self, settings: &Value) -> Option<String> {
@@ -24,14 +40,20 @@ impl NotificationService {
             }
         }
     }
-    pub(super) async fn send_telegram_message(
+    pub(super) async fn send_telegram_message_raw(
         &self,
         bot_token: Option<&str>,
         chat_id: &str,
         text: &str,
-    ) -> Result<(), String> {
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
-            return Err("Telegram bot token is not configured.".to_string());
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
         };
         let url = format!(
             "{}/bot{}/sendMessage",
@@ -48,15 +70,40 @@ impl NotificationService {
             }))
             .send()
             .await
-            .map_err(|err| err.to_string())?;
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
 
         let status = response.status();
-        let body: TelegramResponse = response.json().await.map_err(|err| err.to_string())?;
-        if !status.is_success() || !body.ok {
-            return Err(body
-                .description
-                .unwrap_or_else(|| "Telegram API request failed.".to_string()));
+        let provider_status = Some(status.as_u16() as i32);
+        let body: Value = response.json().await.map_err(|err| TelegramSendError {
+            message: err.to_string(),
+            provider_status,
+            provider_response: Value::Null,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })?;
+        let latency_ms = started_at.elapsed().as_millis() as i64;
+        let ok = body.get("ok").and_then(Value::as_bool).unwrap_or(false);
+        if !status.is_success() || !ok {
+            let message = body
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("Telegram API request failed.")
+                .to_string();
+            return Err(TelegramSendError {
+                message,
+                provider_status,
+                provider_response: body,
+                latency_ms,
+            });
         }
-        Ok(())
+        Ok(TelegramSendOutcome {
+            provider_status,
+            provider_response: body,
+            latency_ms,
+        })
     }
 }

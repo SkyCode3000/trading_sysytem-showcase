@@ -157,7 +157,7 @@ pub async fn send_test_telegram(
 
     state
         .notification_service()
-        .send_test_telegram(&settings, &chat_id, user_id)
+        .send_test_telegram(state.db().pool(), &settings, &chat_id, user_id)
         .await
         .map_err(ApiError::invalid_request)?;
 
