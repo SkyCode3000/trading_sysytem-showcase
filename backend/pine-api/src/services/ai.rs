@@ -1,4 +1,6 @@
 mod conversations;
+pub(crate) mod gateway;
+pub(crate) mod intent;
 mod openrouter;
 mod settings;
 

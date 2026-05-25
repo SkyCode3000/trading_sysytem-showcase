@@ -33,4 +33,4 @@ pub use partition::PartitionConfig;
 pub use realtime::RealtimeConfig;
 pub use redis::RedisConfig;
 pub use server::{Environment, ServerConfig};
-pub use telegram::TelegramConfig;
+pub use telegram::{TelegramConfig, TelegramVoiceConfig, TelegramVoiceProvider};

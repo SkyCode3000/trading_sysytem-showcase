@@ -1,0 +1,247 @@
+use serde_json::{json, Value};
+use thiserror::Error;
+
+use crate::ops::{capability_catalog, OpsRiskLevel, OpsSurface};
+
+use super::intent::{AiGatewayRequest, AiIntentMode, AiIntentResult, AiSurface};
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum AiGatewayValidationError {
+    #[error("AI result confidence must be between 0 and 1")]
+    InvalidConfidence,
+    #[error("AI proposed unknown capability: {0}")]
+    UnknownCapability(String),
+    #[error("AI proposed capability that is not available on surface: {0}")]
+    SurfaceNotAllowed(String),
+    #[error("AI proposed write/risky capability without confirmation: {0}")]
+    MissingConfirmation(String),
+    #[error("AI route/draft result must include proposed capability id")]
+    MissingCapability,
+}
+
+pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiIntentResult> {
+    let text = normalize_text(&request.text);
+
+    if text.is_empty() {
+        return Some(AiIntentResult::clarify("Что показать или выполнить?"));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_list(&text) {
+        return Some(AiIntentResult::route(
+            "bot.list",
+            json!({}),
+            0.92,
+            false,
+            "Показать список ботов",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_delivery_events(&text) {
+        return Some(AiIntentResult::route(
+            "delivery.latest_events",
+            json!({ "limit": 10 }),
+            0.88,
+            false,
+            "Показать последние события доставки",
+        ));
+    }
+
+    None
+}
+
+pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) -> Vec<Value> {
+    let system_prompt = [
+        "You are the Stratix AI Gateway.",
+        "Return compact JSON only.",
+        "AI may answer or propose an Ops capability, but it never executes actions.",
+        "For write/risky actions set requires_confirmation=true.",
+        "Do not invent performance claims, private parameters, or execution status.",
+    ]
+    .join(" ");
+
+    vec![
+        json!({
+            "role": "system",
+            "content": system_prompt
+        }),
+        json!({
+            "role": "user",
+            "content": json!({
+                "surface": request.surface.as_str(),
+                "requested_mode": request.mode.as_str(),
+                "context_scope": request.context_scope.as_str(),
+                "text": request.text.clone(),
+                "source_refs": request.source_refs.clone(),
+                "safe_context": context,
+                "response_schema": {
+                    "mode": "answer|summarize|explain|route|draft|clarify|refuse",
+                    "confidence": 0.0,
+                    "answer": "optional user-facing answer",
+                    "proposed_capability_id": "optional Ops capability id",
+                    "proposed_payload": {},
+                    "requires_confirmation": false,
+                    "safety_flags": [],
+                    "source_refs": [],
+                    "redacted_preview": "safe short preview"
+                }
+            }).to_string()
+        }),
+    ]
+}
+
+pub(crate) fn parse_intent_result(content: &str) -> Result<AiIntentResult, serde_json::Error> {
+    let trimmed = content.trim();
+    serde_json::from_str(trimmed).or_else(|_| {
+        let start = trimmed.find('{').unwrap_or(0);
+        let end = trimmed
+            .rfind('}')
+            .map(|index| index + 1)
+            .unwrap_or(trimmed.len());
+        serde_json::from_str(&trimmed[start..end])
+    })
+}
+
+pub(crate) fn validate_intent_result(
+    surface: AiSurface,
+    result: &AiIntentResult,
+) -> Result<(), AiGatewayValidationError> {
+    if !(0.0..=1.0).contains(&result.confidence) {
+        return Err(AiGatewayValidationError::InvalidConfidence);
+    }
+
+    if !matches!(result.mode, AiIntentMode::Route | AiIntentMode::Draft) {
+        return Ok(());
+    }
+
+    let capability_id = result
+        .proposed_capability_id
+        .as_deref()
+        .ok_or(AiGatewayValidationError::MissingCapability)?;
+    let capability = capability_catalog()
+        .into_iter()
+        .find(|capability| capability.id == capability_id)
+        .ok_or_else(|| AiGatewayValidationError::UnknownCapability(capability_id.to_string()))?;
+
+    let ops_surface = ai_surface_to_ops_surface(&surface);
+    if !capability.surfaces.iter().any(|item| item == &ops_surface) {
+        return Err(AiGatewayValidationError::SurfaceNotAllowed(
+            capability_id.to_string(),
+        ));
+    }
+
+    if (capability.requires_confirmation || capability.risk != OpsRiskLevel::ReadOnly)
+        && !result.requires_confirmation
+    {
+        return Err(AiGatewayValidationError::MissingConfirmation(
+            capability_id.to_string(),
+        ));
+    }
+
+    Ok(())
+}
+
+fn ai_surface_to_ops_surface(surface: &AiSurface) -> OpsSurface {
+    match surface {
+        AiSurface::Ui => OpsSurface::Ui,
+        AiSurface::Telegram => OpsSurface::Telegram,
+        AiSurface::Webhook => OpsSurface::Webhook,
+        AiSurface::Scheduler => OpsSurface::Scheduler,
+        AiSurface::Internal => OpsSurface::Api,
+    }
+}
+
+fn normalize_text(value: &str) -> String {
+    value.trim().to_ascii_lowercase()
+}
+
+fn asks_for_bot_list(text: &str) -> bool {
+    matches!(text, "/bots" | "bots" | "боты" | "список ботов")
+        || text.contains("покажи ботов")
+        || text.contains("show bots")
+}
+
+fn asks_for_delivery_events(text: &str) -> bool {
+    matches!(
+        text,
+        "/delivery" | "/events" | "delivery events" | "события доставки"
+    ) || text.contains("последние доставки")
+        || text.contains("ошибки доставки")
+}
+
+#[cfg(test)]
+mod tests {
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::services::ai::intent::{AiContextScope, AiSourceRef};
+
+    fn telegram_request(text: &str) -> AiGatewayRequest {
+        AiGatewayRequest {
+            surface: AiSurface::Telegram,
+            mode: AiIntentMode::Route,
+            text: text.to_string(),
+            context_scope: AiContextScope::PublicSafe,
+            conversation_id: Some(Uuid::nil()),
+            request_id: Some("request-1".to_string()),
+            source_refs: vec![AiSourceRef {
+                kind: "telegram_chat".to_string(),
+                id: "123".to_string(),
+                label: None,
+            }],
+        }
+    }
+
+    #[test]
+    fn local_fallback_routes_bot_list_for_telegram() {
+        let result = local_intent_fallback(&telegram_request("покажи ботов")).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Route);
+        assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn validates_unknown_capability() {
+        let result =
+            AiIntentResult::route("bot.delete_everything", json!({}), 0.9, true, "bad action");
+
+        assert_eq!(
+            validate_intent_result(AiSurface::Telegram, &result),
+            Err(AiGatewayValidationError::UnknownCapability(
+                "bot.delete_everything".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn write_capability_requires_confirmation() {
+        let result = AiIntentResult::route(
+            "bot.start",
+            json!({ "bot_id": "bot-1" }),
+            0.9,
+            false,
+            "start bot",
+        );
+
+        assert_eq!(
+            validate_intent_result(AiSurface::Telegram, &result),
+            Err(AiGatewayValidationError::MissingConfirmation(
+                "bot.start".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn parses_json_wrapped_in_model_text() {
+        let result = parse_intent_result(
+            r#"Sure:
+            {"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"bot.list","proposed_payload":{},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"bots"}
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+}

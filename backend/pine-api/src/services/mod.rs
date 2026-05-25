@@ -20,3 +20,4 @@ pub mod telegram;
 pub mod telegram_message_templates;
 pub mod telegram_signal_cards;
 pub mod telegram_signal_lifecycle;
+pub mod telegram_voice;
