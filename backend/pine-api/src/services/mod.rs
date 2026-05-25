@@ -3,6 +3,7 @@
 pub mod ai;
 pub(crate) mod ai_context_budget;
 pub mod auth;
+pub mod chart_render;
 pub mod compile;
 pub mod data;
 pub mod delivery_audit;
