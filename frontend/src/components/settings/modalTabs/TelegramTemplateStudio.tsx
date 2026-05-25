@@ -64,7 +64,7 @@ export default function TelegramTemplateStudio() {
     key: string
     preview: TelegramRenderedMessagePreview
   } | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [sendingTest, setSendingTest] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -283,55 +283,85 @@ export default function TelegramTemplateStudio() {
 
   return (
     <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
-      <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-3">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              {templateStateLabel}
-            </span>
+      <div className="grid items-start xl:grid-cols-[280px_minmax(0,1fr)_minmax(320px,400px)] 2xl:grid-cols-[300px_minmax(0,1fr)_minmax(340px,420px)]">
+        <aside className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
             <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
               <Plus size={14} />
               {t('settings.telegram.templates.new')}
             </Button>
           </div>
-        </div>
-        <div className="grid gap-3 lg:grid-cols-[minmax(260px,0.9fr)_minmax(260px,1.1fr)_180px]">
-          <Field label={t('settings.telegram.templates.choose')}>
-            <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
-              {options.map(({ key, template }) => (
-                <option key={key} value={key}>
-                  {template.is_builtin
-                    ? `${t('settings.telegram.templates.optionPreset')}: ${template.name}`
-                    : `${t('settings.telegram.templates.optionCustom')}: ${template.name}`}
-                </option>
-              ))}
-              <option value="draft">{t('settings.telegram.templates.blank')}</option>
-            </Select>
-          </Field>
-          <Field label={t('settings.telegram.templates.name')}>
-            <Input
-              value={draft.name}
-              onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-              placeholder={t('settings.telegram.templates.namePlaceholder')}
-            />
-          </Field>
-          <Field label={t('settings.telegram.templates.parseMode')}>
-            <Select
-              value={draft.parseMode}
-              onChange={(event) => setDraft((current) => ({ ...current, parseMode: event.target.value }))}
-            >
-              <option value="plain">Plain text</option>
-              <option value="markdown">Markdown</option>
-              <option value="html">HTML</option>
-            </Select>
-          </Field>
-        </div>
-        <div className="mt-2 text-xs leading-5 text-muted-foreground">{templateStateCopy}</div>
-      </div>
 
-      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
-        <div className="min-w-0 space-y-4">
+          <div className="space-y-4">
+            <TemplateListSection title={t('settings.telegram.templates.customTemplates')}>
+              <TemplateListButton
+                label={t('settings.telegram.templates.blank')}
+                meta={t('settings.telegram.templates.stateDraft')}
+                active={selectedKey === 'draft'}
+                onClick={() => setDraft(emptyDraft())}
+              />
+              {templates.length ? (
+                templates.map((template) => (
+                  <TemplateListButton
+                    key={optionKey(template)}
+                    label={template.name}
+                    meta={template.description || t('settings.telegram.templates.optionCustom')}
+                    active={selectedKey === optionKey(template)}
+                    onClick={() => handleSelect(optionKey(template))}
+                  />
+                ))
+              ) : (
+                <div className="rounded-[12px] border border-dashed border-border/70 px-3 py-3 text-xs leading-5 text-muted-foreground">
+                  {t('settings.telegram.templates.noCustomTemplates')}
+                </div>
+              )}
+            </TemplateListSection>
+
+            <TemplateListSection title={t('settings.telegram.templates.presets')}>
+              {presets.map((template) => (
+                <TemplateListButton
+                  key={optionKey(template)}
+                  label={template.name}
+                  meta={template.description || t('settings.telegram.templates.optionPreset')}
+                  active={selectedKey === optionKey(template)}
+                  onClick={() => handleSelect(optionKey(template))}
+                />
+              ))}
+            </TemplateListSection>
+          </div>
+        </aside>
+
+        <section className="min-w-0 space-y-4 border-b border-border/55 p-4 xl:border-b-0 xl:border-r">
+          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm font-semibold text-foreground">{draft.name || emptyDraft().name}</div>
+              <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                {templateStateLabel}
+              </span>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_180px]">
+              <Field label={t('settings.telegram.templates.name')}>
+                <Input
+                  value={draft.name}
+                  onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                  placeholder={t('settings.telegram.templates.namePlaceholder')}
+                />
+              </Field>
+              <Field label={t('settings.telegram.templates.parseMode')}>
+                <Select
+                  value={draft.parseMode}
+                  onChange={(event) => setDraft((current) => ({ ...current, parseMode: event.target.value }))}
+                >
+                  <option value="plain">Plain text</option>
+                  <option value="markdown">Markdown</option>
+                  <option value="html">HTML</option>
+                </Select>
+              </Field>
+            </div>
+            <div className="mt-2 text-xs leading-5 text-muted-foreground">{templateStateCopy}</div>
+          </div>
+
           <Field label={t('settings.telegram.templates.description')}>
             <Input
               value={draft.description}
@@ -433,10 +463,6 @@ export default function TelegramTemplateStudio() {
           ) : null}
 
           <SettingsActionBar note={t('settings.telegram.templates.note')}>
-            <Button variant="secondary" size="sm" onClick={() => void refreshPreview()} disabled={loading}>
-              <Eye size={14} />
-              {t('settings.telegram.templates.preview')}
-            </Button>
             {draft.id && !draft.isBuiltin ? (
               <Button variant="danger" size="sm" onClick={() => void handleDelete()} disabled={saving}>
                 <Trash2 size={14} />
@@ -448,9 +474,9 @@ export default function TelegramTemplateStudio() {
               {saving ? t('common.saving') : saveLabel}
             </Button>
           </SettingsActionBar>
-        </div>
+        </section>
 
-        <div className="sticky top-[72px] w-full max-w-[440px] space-y-3 justify-self-stretch">
+        <aside className="w-full space-y-3 p-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto">
           <TelegramPreview preview={preview} showChart={draft.includeChart} />
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -468,9 +494,46 @@ export default function TelegramTemplateStudio() {
               </Button>
             </div>
           </div>
-        </div>
+        </aside>
       </div>
     </SettingsCard>
+  )
+}
+
+function TemplateListSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{title}</div>
+      <div className="space-y-2">{children}</div>
+    </div>
+  )
+}
+
+function TemplateListButton({
+  label,
+  meta,
+  active,
+  onClick,
+}: {
+  label: string
+  meta: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={[
+        'block w-full rounded-[12px] border px-3 py-2 text-left transition',
+        active
+          ? 'border-primary/28 bg-[hsl(var(--primary)/0.12)] shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]'
+          : 'border-border/60 bg-[hsl(var(--surface-soft)/0.18)] hover:border-border hover:bg-[hsl(var(--surface-soft)/0.34)]',
+      ].join(' ')}
+    >
+      <span className="block truncate text-sm font-semibold text-foreground">{label}</span>
+      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{meta}</span>
+    </button>
   )
 }
 
