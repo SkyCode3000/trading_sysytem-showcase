@@ -150,7 +150,7 @@ export default function TelegramTemplateEditor({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onInsertMacro(macro.key)}
               title={`{{${macro.key}}} -> ${macro.sample}`}
-              className="inline-flex items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-[hsl(var(--tv-green)/0.45)] hover:bg-[hsl(var(--tv-green)/0.10)]"
+              className="inline-flex items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-foreground/25 hover:bg-[hsl(var(--surface-soft)/0.68)]"
             >
               {macro.label}
             </button>
@@ -297,7 +297,7 @@ function renderHighlightedToken(token: string, parseMode: ParseMode, key: string
     return (
       <span
         key={key}
-        className="rounded-[3px] bg-[hsl(var(--surface-soft)/0.52)] text-[hsl(var(--tv-green))] shadow-[0_0_0_1px_hsl(var(--tv-green)/0.18)]"
+        className="rounded-[3px] bg-[hsl(var(--surface-soft)/0.52)] text-[#c4b5fd] shadow-[0_0_0_1px_rgba(196,181,253,0.18)]"
       >
         {token}
       </span>
@@ -317,8 +317,8 @@ function macroKeyFromToken(token: string) {
 }
 
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'text-[hsl(var(--tv-green))]'
-  if (parseMode === 'html') return 'text-[hsl(var(--tv-green))]'
-  if (token.startsWith('[')) return 'text-[hsl(var(--tv-green))]'
-  return 'text-[hsl(var(--tv-green))]'
+  if (token.startsWith('{{')) return 'text-[#c4b5fd]'
+  if (parseMode === 'html') return 'text-muted-foreground'
+  if (token.startsWith('[')) return 'text-[#bae6fd]'
+  return 'text-[#c4b5fd]'
 }

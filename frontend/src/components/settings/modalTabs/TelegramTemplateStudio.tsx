@@ -112,6 +112,20 @@ export default function TelegramTemplateStudio() {
     : draft.presetKey
       ? `preset:${draft.presetKey}`
       : 'draft'
+  const isSavedCustomTemplate = Boolean(draft.id && !draft.isBuiltin)
+  const templateStateLabel = isSavedCustomTemplate
+    ? t('settings.telegram.templates.stateCustom')
+    : draft.presetKey
+      ? t('settings.telegram.templates.statePreset')
+      : t('settings.telegram.templates.stateDraft')
+  const templateStateCopy = isSavedCustomTemplate
+    ? t('settings.telegram.templates.stateCustomCopy')
+    : draft.presetKey
+      ? t('settings.telegram.templates.statePresetCopy')
+      : t('settings.telegram.templates.stateDraftCopy')
+  const saveLabel = isSavedCustomTemplate
+    ? t('settings.telegram.templates.update')
+    : t('settings.telegram.templates.saveAsCustom')
   const buttonWarning = useMemo(
     () => (hasDraftButtonIssues(draft.buttons) ? t('settings.telegram.templates.buttonDraftWarning') : null),
     [draft.buttons, t],
@@ -125,7 +139,7 @@ export default function TelegramTemplateStudio() {
     const requestKey = draftPreviewKey
     try {
       const response = await api.previewTelegramMessageTemplate({
-        name: draft.name,
+        name: draft.name.trim() || emptyDraft().name,
         template_kind: draft.templateKind,
         body: draft.body,
         parse_mode: draft.parseMode,
@@ -161,7 +175,7 @@ export default function TelegramTemplateStudio() {
     setNotice(null)
     try {
       const payload = {
-        name: draft.name,
+        name: draft.name.trim() || emptyDraft().name,
         description: draft.description,
         template_kind: draft.templateKind,
         body: draft.body,
@@ -270,46 +284,54 @@ export default function TelegramTemplateStudio() {
   return (
     <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
       <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-3">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
-          <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
-            <Plus size={14} />
-            {t('settings.telegram.templates.new')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-border/70 bg-[hsl(var(--surface-soft)/0.38)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {templateStateLabel}
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
+              <Plus size={14} />
+              {t('settings.telegram.templates.new')}
+            </Button>
+          </div>
         </div>
-        <Field label={t('settings.telegram.templates.choose')}>
-          <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
-            {options.map(({ key, template }) => (
-              <option key={key} value={key}>
-                {template.is_builtin ? `${template.name} preset` : template.name}
-              </option>
-            ))}
-            <option value="draft">{t('settings.telegram.templates.blank')}</option>
-          </Select>
-        </Field>
+        <div className="grid gap-3 lg:grid-cols-[minmax(260px,0.9fr)_minmax(260px,1.1fr)_180px]">
+          <Field label={t('settings.telegram.templates.choose')}>
+            <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
+              {options.map(({ key, template }) => (
+                <option key={key} value={key}>
+                  {template.is_builtin
+                    ? `${t('settings.telegram.templates.optionPreset')}: ${template.name}`
+                    : `${t('settings.telegram.templates.optionCustom')}: ${template.name}`}
+                </option>
+              ))}
+              <option value="draft">{t('settings.telegram.templates.blank')}</option>
+            </Select>
+          </Field>
+          <Field label={t('settings.telegram.templates.name')}>
+            <Input
+              value={draft.name}
+              onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+              placeholder={t('settings.telegram.templates.namePlaceholder')}
+            />
+          </Field>
+          <Field label={t('settings.telegram.templates.parseMode')}>
+            <Select
+              value={draft.parseMode}
+              onChange={(event) => setDraft((current) => ({ ...current, parseMode: event.target.value }))}
+            >
+              <option value="plain">Plain text</option>
+              <option value="markdown">Markdown</option>
+              <option value="html">HTML</option>
+            </Select>
+          </Field>
+        </div>
+        <div className="mt-2 text-xs leading-5 text-muted-foreground">{templateStateCopy}</div>
       </div>
 
       <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         <div className="min-w-0 space-y-4">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
-            <Field label={t('settings.telegram.templates.name')}>
-              <Input
-                value={draft.name}
-                onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-              />
-            </Field>
-            <Field label={t('settings.telegram.templates.parseMode')}>
-              <Select
-                value={draft.parseMode}
-                onChange={(event) => setDraft((current) => ({ ...current, parseMode: event.target.value }))}
-              >
-                <option value="plain">Plain text</option>
-                <option value="markdown">Markdown</option>
-                <option value="html">HTML</option>
-              </Select>
-            </Field>
-          </div>
-
           <Field label={t('settings.telegram.templates.description')}>
             <Input
               value={draft.description}
@@ -423,7 +445,7 @@ export default function TelegramTemplateStudio() {
             ) : null}
             <Button variant="primary" size="sm" onClick={() => void handleSave()} disabled={saving}>
               <Save size={14} />
-              {saving ? t('common.saving') : t('settings.telegram.templates.save')}
+              {saving ? t('common.saving') : saveLabel}
             </Button>
           </SettingsActionBar>
         </div>
