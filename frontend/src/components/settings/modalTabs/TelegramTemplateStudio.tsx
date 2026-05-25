@@ -366,14 +366,21 @@ export default function TelegramTemplateStudio() {
           </SettingsActionBar>
         </div>
 
-        <TelegramPreview preview={preview} />
+        <TelegramPreview preview={preview} showChart={draft.includeChart} />
       </div>
     </SettingsCard>
   )
 }
 
-function TelegramPreview({ preview }: { preview: TelegramRenderedMessagePreview | null }) {
+function TelegramPreview({
+  preview,
+  showChart,
+}: {
+  preview: TelegramRenderedMessagePreview | null
+  showChart: boolean
+}) {
   const { t } = useI18n()
+  const shouldShowChart = showChart || Boolean(preview?.has_photo)
   return (
     <div className="rounded-[18px] border border-border/60 bg-[#18222d] p-4 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -390,7 +397,7 @@ function TelegramPreview({ preview }: { preview: TelegramRenderedMessagePreview 
 
       <div className="min-h-[420px] rounded-[16px] bg-[#0f1b24] p-4">
         <div className="ml-auto max-w-[92%] overflow-hidden rounded-[18px] rounded-br-[6px] bg-[#2b5278] text-sm leading-5 text-white shadow-[0_12px_24px_rgb(0_0_0/0.18)]">
-          {preview?.has_photo ? <TelegramChartSnapshotPreview /> : null}
+          {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
           <div className="px-4 py-3">
             <div className="whitespace-pre-wrap">{preview?.text ?? '...'}</div>
             <div className="mt-2 text-right text-[11px] text-white/55">10:40</div>
@@ -422,22 +429,43 @@ function TelegramPreview({ preview }: { preview: TelegramRenderedMessagePreview 
 
 function TelegramChartSnapshotPreview() {
   return (
-    <div className="relative aspect-[16/9] overflow-hidden bg-[#101923]">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:42px_32px]" />
-      <div className="absolute left-4 top-3 rounded-md bg-black/24 px-2 py-1 text-[11px] font-semibold text-white/80">
+    <div className="relative aspect-[16/9] overflow-hidden bg-[#0b1220]">
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.14)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.14)_1px,transparent_1px)] bg-[size:42px_32px]" />
+      <div className="absolute inset-x-0 bottom-0 h-20 bg-[linear-gradient(to_top,rgba(34,197,94,0.14),transparent)]" />
+      <div className="absolute left-4 top-3 rounded-md bg-black/35 px-2 py-1 text-[11px] font-semibold text-white">
         BTCUSDT 15m
       </div>
-      <div className="absolute bottom-6 left-[8%] h-[28%] w-2 rounded-sm bg-[#ef5350]" />
-      <div className="absolute bottom-6 left-[16%] h-[45%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[24%] h-[36%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[32%] h-[52%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[40%] h-[43%] w-2 rounded-sm bg-[#ef5350]" />
-      <div className="absolute bottom-6 left-[48%] h-[58%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[56%] h-[68%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[64%] h-[61%] w-2 rounded-sm bg-[#ef5350]" />
-      <div className="absolute bottom-6 left-[72%] h-[74%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute bottom-6 left-[80%] h-[82%] w-2 rounded-sm bg-[#26a69a]" />
-      <div className="absolute left-[10%] right-[10%] top-[42%] h-0.5 rotate-[-8deg] rounded-full bg-[#64b5f6]/75 shadow-[0_0_18px_rgb(100_181_246/0.42)]" />
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 202" preserveAspectRatio="none">
+        <path
+          d="M30 154 L64 142 L96 148 L128 118 L164 126 L198 91 L232 78 L266 88 L304 58 L334 42"
+          fill="none"
+          stroke="#64b5f6"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M30 154 L64 142 L96 148 L128 118 L164 126 L198 91 L232 78 L266 88 L304 58 L334 42 L334 184 L30 184 Z"
+          fill="url(#telegramChartFill)"
+        />
+        <defs>
+          <linearGradient id="telegramChartFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#64b5f6" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#64b5f6" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+      </svg>
+      {[46, 78, 110, 142, 174, 206, 238, 270, 302].map((left, index) => (
+        <div
+          key={left}
+          className={index % 3 === 1 ? 'absolute w-3 rounded-sm bg-[#ef5350]' : 'absolute w-3 rounded-sm bg-[#26d6a3]'}
+          style={{
+            left,
+            bottom: 24,
+            height: [54, 38, 66, 72, 50, 86, 76, 92, 104][index],
+          }}
+        />
+      ))}
     </div>
   )
 }

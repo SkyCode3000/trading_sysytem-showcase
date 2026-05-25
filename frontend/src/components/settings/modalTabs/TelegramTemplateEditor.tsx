@@ -102,10 +102,10 @@ export default function TelegramTemplateEditor({
           </div>
         </div>
 
-        <div className="relative overflow-hidden">
+        <div className="relative overflow-hidden bg-[#0f1720]">
           <pre
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-slate-300"
+            className="pointer-events-none absolute inset-0 z-[2] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-slate-200"
             style={{ transform: `translateY(-${scrollTop}px)` }}
           >
             {highlighted.length ? highlighted : <span className="text-slate-500">...</span>}
@@ -117,7 +117,8 @@ export default function TelegramTemplateEditor({
             spellCheck={false}
             onChange={(event) => onValueChange(event.target.value)}
             onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            className="relative z-[1] resize-y border-0 bg-transparent font-mono text-[13px] leading-5 text-transparent caret-white shadow-none outline-none selection:bg-primary/30 focus:bg-transparent focus:shadow-none"
+            className="relative z-[1] resize-y border-0 bg-transparent font-mono text-[13px] leading-5 text-transparent caret-white shadow-none outline-none selection:bg-primary/35 focus:bg-transparent focus:text-transparent focus:shadow-none"
+            style={{ color: 'transparent', WebkitTextFillColor: 'transparent' }}
           />
         </div>
 
@@ -226,7 +227,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
   while ((match = pattern.exec(value))) {
     if (match.index > lastIndex) {
       parts.push(
-        <span key={`text-${lastIndex}`} className="text-slate-300">
+        <span key={`text-${lastIndex}`} className="text-slate-200">
           {value.slice(lastIndex, match.index)}
         </span>,
       )
@@ -241,7 +242,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
 
   if (lastIndex < value.length) {
     parts.push(
-      <span key={`text-${lastIndex}`} className="text-slate-300">
+      <span key={`text-${lastIndex}`} className="text-slate-200">
         {value.slice(lastIndex)}
       </span>,
     )
@@ -251,8 +252,8 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
 }
 
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'font-semibold text-[#64d8ff]'
-  if (parseMode === 'html') return 'text-[#ffb86b]'
-  if (token.startsWith('[')) return 'text-[#80cbc4]'
-  return 'font-semibold text-[#ffd166]'
+  if (token.startsWith('{{')) return 'font-semibold text-[#79e3ff]'
+  if (parseMode === 'html') return 'font-semibold text-[#ffbd7a]'
+  if (token.startsWith('[')) return 'font-semibold text-[#8fe3d5]'
+  return 'font-semibold text-[#ffe08a]'
 }
