@@ -8,20 +8,20 @@ use crate::config::TelegramConfig;
 const TELEGRAM_TIMEOUT_SECS: u64 = 10;
 
 #[derive(Clone)]
-pub(super) struct TelegramDeliveryClient {
+pub(in crate::delivery) struct TelegramDeliveryClient {
     client: Client,
     config: TelegramConfig,
 }
 
 #[derive(Debug)]
-pub(super) struct TelegramSendOutcome {
+pub(in crate::delivery) struct TelegramSendOutcome {
     pub provider_status: Option<i32>,
     pub provider_response: Value,
     pub latency_ms: i64,
 }
 
 #[derive(Debug)]
-pub(super) struct TelegramSendError {
+pub(in crate::delivery) struct TelegramSendError {
     pub message: String,
     pub provider_status: Option<i32>,
     pub provider_response: Value,

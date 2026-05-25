@@ -1,5 +1,4 @@
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::Value;
 use sqlx::postgres::PgPool;
 use tracing::warn;
 use uuid::Uuid;
@@ -11,9 +10,15 @@ use crate::repositories::outbound_delivery_repo::{
 };
 use crate::telegram_settings::parse_telegram_settings;
 
-mod telegram;
+mod providers;
+mod types;
 
-use telegram::TelegramDeliveryClient;
+use providers::telegram::{TelegramDeliveryClient, TelegramSendError, TelegramSendOutcome};
+#[allow(unused_imports)]
+pub use types::{
+    DeliveryAudit, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind, DeliveryPayload,
+    DeliveryRequest, DeliveryResult, DeliveryStatus,
+};
 
 #[derive(Clone)]
 pub struct DeliveryService {
@@ -63,75 +68,127 @@ impl DeliveryService {
         text: &str,
         ctx: DeliveryAuditContext<'_>,
     ) -> Result<(), String> {
+        let result = self
+            .deliver(
+                pool,
+                settings,
+                DeliveryRequest::telegram_text(
+                    user_id,
+                    chat_id,
+                    text,
+                    DeliveryAudit {
+                        event_kind: ctx.event_kind.to_string(),
+                        source_kind: ctx.source_kind.map(ToOwned::to_owned),
+                        source_id: ctx.source_id.map(ToOwned::to_owned),
+                        correlation_id: ctx.correlation_id.map(ToOwned::to_owned),
+                        idempotency_key: ctx.idempotency_key.map(ToOwned::to_owned),
+                    },
+                ),
+            )
+            .await?;
+        if result.is_sent() {
+            Ok(())
+        } else {
+            Err(result
+                .error_message
+                .unwrap_or_else(|| "Delivery failed.".to_string()))
+        }
+    }
+
+    pub async fn deliver(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        request: DeliveryRequest,
+    ) -> Result<DeliveryResult, String> {
         let repo = OutboundDeliveryRepository::new(pool.clone());
-        let payload_preview = telegram_payload_preview(text);
-        let payload_hash = telegram_payload_hash(text);
+        let payload_preview = request.payload.preview();
+        let payload_hash = request.payload.hash();
         let record = repo
             .create_queued(CreateOutboundDeliveryEventParams {
-                user_id,
-                channel: "telegram",
-                destination_kind: "chat",
-                destination_ref: chat_id,
-                event_kind: ctx.event_kind,
-                source_kind: ctx.source_kind,
-                source_id: ctx.source_id,
-                correlation_id: ctx.correlation_id,
-                idempotency_key: ctx.idempotency_key,
+                user_id: request.user_id,
+                channel: request.channel.as_str(),
+                destination_kind: request.destination.kind.as_str(),
+                destination_ref: &request.destination.reference,
+                event_kind: &request.event_kind,
+                source_kind: request.source_kind.as_deref(),
+                source_id: request.source_id.as_deref(),
+                correlation_id: request.correlation_id.as_deref(),
+                idempotency_key: request.idempotency_key.as_deref(),
                 payload_hash: &payload_hash,
                 payload_preview: &payload_preview,
             })
             .await
             .map_err(|error| error.to_string())?;
 
-        let bot_token = self.resolve_telegram_bot_token(settings);
-        match self
-            .telegram
-            .send_message(bot_token.as_deref(), chat_id, text)
-            .await
-        {
-            Ok(outcome) => {
-                let complete_result = repo
-                    .complete(CompleteOutboundDeliveryEventParams {
-                        id: record.id,
-                        status: "sent",
-                        attempt_count: 1,
-                        provider_status: outcome.provider_status,
-                        provider_response: Some(&outcome.provider_response),
-                        error_message: None,
-                        latency_ms: Some(outcome.latency_ms),
-                    })
-                    .await;
-                if let Err(error) = complete_result {
-                    warn!(
-                        delivery_event_id = %record.id,
-                        error = %error,
-                        "Failed to mark Telegram delivery event as sent"
-                    );
-                }
-                Ok(())
-            }
-            Err(error) => {
-                let complete_result = repo
-                    .complete(CompleteOutboundDeliveryEventParams {
-                        id: record.id,
-                        status: "failed",
-                        attempt_count: 1,
-                        provider_status: error.provider_status,
-                        provider_response: Some(&error.provider_response),
-                        error_message: Some(&error.message),
-                        latency_ms: Some(error.latency_ms),
-                    })
-                    .await;
-                if let Err(update_error) = complete_result {
-                    warn!(
-                        delivery_event_id = %record.id,
-                        error = %update_error,
-                        "Failed to mark Telegram delivery event as failed"
-                    );
-                }
-                Err(error.message)
-            }
+        let result = match request.channel {
+            DeliveryChannel::Telegram => self.deliver_telegram(settings, &request).await,
+        };
+        let completion = match result {
+            Ok(provider) => (
+                DeliveryStatus::Sent,
+                provider.provider_status,
+                provider.provider_response,
+                None,
+                Some(provider.latency_ms),
+            ),
+            Err(error) => (
+                DeliveryStatus::Failed,
+                error.provider_status,
+                error.provider_response,
+                Some(error.message),
+                Some(error.latency_ms),
+            ),
+        };
+
+        let (status, provider_status, provider_response, error_message, latency_ms) = completion;
+        let complete_result = repo
+            .complete(CompleteOutboundDeliveryEventParams {
+                id: record.id,
+                status: status.as_str(),
+                attempt_count: 1,
+                provider_status,
+                provider_response: Some(&provider_response),
+                error_message: error_message.as_deref(),
+                latency_ms,
+            })
+            .await;
+        if let Err(error) = complete_result {
+            warn!(
+                delivery_event_id = %record.id,
+                error = %error,
+                "Failed to complete outbound delivery event"
+            );
         }
+
+        Ok(DeliveryResult {
+            event_id: record.id,
+            status,
+            attempt_count: 1,
+            provider_status,
+            provider_response,
+            error_message,
+            latency_ms,
+        })
+    }
+
+    async fn deliver_telegram(
+        &self,
+        settings: &Value,
+        request: &DeliveryRequest,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let Some(text) = request.payload.as_text() else {
+            return Err(TelegramSendError {
+                message: "Telegram delivery requires a text payload.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        self.telegram
+            .send_message(bot_token.as_deref(), &request.destination.reference, text)
+            .await
     }
 
     fn resolve_telegram_bot_token(&self, settings: &Value) -> Option<String> {
@@ -139,27 +196,5 @@ impl DeliveryService {
             .bot_token
             .or_else(|| self.telegram.default_bot_token())
             .filter(|value| !value.trim().is_empty())
-    }
-}
-
-fn telegram_payload_hash(text: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(text.as_bytes());
-    hex::encode(hasher.finalize())
-}
-
-fn telegram_payload_preview(text: &str) -> Value {
-    json!({
-        "text": truncate_preview(text, 512),
-    })
-}
-
-fn truncate_preview(value: &str, max_chars: usize) -> String {
-    let mut chars = value.chars();
-    let preview: String = chars.by_ref().take(max_chars).collect();
-    if chars.next().is_some() {
-        format!("{preview}...")
-    } else {
-        preview
     }
 }
