@@ -63,6 +63,41 @@ fn test_bars_cover_request_rejects_gapped_end_only_windows() {
 }
 
 #[test]
+fn test_bars_cover_request_rejects_gapped_latest_windows() {
+    let bars = vec![
+        Bar {
+            time: 0,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            close_time: None,
+            volume: 1.0,
+        },
+        Bar {
+            time: 60_000,
+            open: 2.0,
+            high: 2.0,
+            low: 2.0,
+            close: 2.0,
+            close_time: None,
+            volume: 1.0,
+        },
+        Bar {
+            time: 180_000,
+            open: 3.0,
+            high: 3.0,
+            low: 3.0,
+            close: 3.0,
+            close_time: None,
+            volume: 1.0,
+        },
+    ];
+
+    assert!(!bars_cover_request(&bars, "1m", None, None, Some(3)));
+}
+
+#[test]
 fn test_bars_cover_request_accepts_contiguous_end_only_windows() {
     let bars = vec![
         Bar {

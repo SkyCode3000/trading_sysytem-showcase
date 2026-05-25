@@ -11,6 +11,7 @@ import {
   upsertCachedScript,
 } from '../lib/scriptCatalog'
 import { useAppStore } from '../store/appStore'
+import { DEFAULT_CODE } from '../store/appStore.defaults'
 import { shallow } from 'zustand/shallow'
 import { useThemeStore } from '../store/themeStore'
 import {
@@ -76,6 +77,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const languageFeaturesCleanupRef = useRef<(() => void) | null>(null)
   const [scriptName, setScriptName] = useState('')
+  const [isSavingScript, setIsSavingScript] = useState(false)
   const [aiReviewMode, setAiReviewMode] = useState<AiCodeReviewMode>('unified')
   
   const monacoTheme =
@@ -138,15 +140,29 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
   useEffect(() => {
     if (activeEditorDialog === 'save') {
       setScriptName(currentScript?.name || '')
+    } else if (activeEditorDialog === 'saveAs') {
+      setScriptName(currentScript?.name ? `${currentScript.name} copy` : '')
+    } else if (activeEditorDialog === 'new') {
+      setScriptName('')
     }
   }, [activeEditorDialog, currentScript?.name])
 
   const handleSave = async () => {
-    const name = scriptName || currentScript?.name || t('workspace.untitledScript')
+    if (isSavingScript) return
+    const saveMode = activeEditorDialog
+    const saveAsNewScript = saveMode === 'new' || saveMode === 'saveAs'
+    const fallbackName = saveAsNewScript ? t('workspace.untitledScript') : currentScript?.name
+    const name = scriptName.trim() || fallbackName || t('workspace.untitledScript')
+    const nextCode = saveMode === 'new' ? DEFAULT_CODE : code
     try {
-      const saved = await api.saveScript(name, code, currentScript?.id)
+      setIsSavingScript(true)
+      const saved = await api.saveScript(name, nextCode, saveAsNewScript ? undefined : currentScript?.id)
       setCurrentScript(toScriptListItem(saved))
       setScripts(toScriptListItems(upsertCachedScript(saved)))
+      if (nextCode !== code) {
+        setCode(nextCode)
+        setAiCodeReview(null)
+      }
       onOpenScript?.(saved.id)
       addHistoryEntry({
         scriptId: saved.id,
@@ -157,6 +173,8 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
       closeEditorDialog()
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Failed to save')
+    } finally {
+      setIsSavingScript(false)
     }
   }
 
@@ -292,13 +310,17 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
       )}
 
       <Modal
-        open={activeEditorDialog === 'save'}
+        open={activeEditorDialog === 'save' || activeEditorDialog === 'saveAs' || activeEditorDialog === 'new'}
         onClose={closeEditorDialog}
         ariaLabelledBy="save-script-title"
         panelClassName="p-4 w-80"
       >
         <h3 id="save-script-title" className="font-bold mb-4">
-          {t('editor.saveScript')}
+          {activeEditorDialog === 'new'
+            ? t('editor.newScript')
+            : activeEditorDialog === 'saveAs'
+              ? t('editor.saveScriptAs')
+              : t('editor.saveScript')}
         </h3>
         <Input
           type="text"
@@ -307,13 +329,19 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
           placeholder={t('editor.scriptName')}
           className="mb-4"
           autoFocus
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void handleSave()
+            }
+          }}
         />
         <div className="flex gap-2 justify-end">
-          <Button onClick={closeEditorDialog} variant="secondary" size="sm">
+          <Button onClick={closeEditorDialog} variant="secondary" size="sm" disabled={isSavingScript}>
             {t('editor.cancel')}
           </Button>
-          <Button onClick={handleSave} variant="primary" size="sm">
-            {t('editor.save')}
+          <Button onClick={handleSave} variant="primary" size="sm" disabled={isSavingScript}>
+            {isSavingScript ? t('editor.saving') : t('editor.save')}
           </Button>
         </div>
       </Modal>

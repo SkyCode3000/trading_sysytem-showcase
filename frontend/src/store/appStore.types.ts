@@ -102,7 +102,7 @@ export interface SavedScript {
   updatedAt: number
 }
 
-export type EditorDialog = 'save' | 'load' | 'history'
+export type EditorDialog = 'new' | 'save' | 'saveAs' | 'load' | 'history'
 
 export type ChartViewRange = {
   from: number

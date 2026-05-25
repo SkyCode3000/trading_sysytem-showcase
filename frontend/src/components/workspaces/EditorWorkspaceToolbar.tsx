@@ -1,4 +1,6 @@
 import {
+  Copy,
+  FilePlus2,
   FolderOpen,
   History,
   MoreHorizontal,
@@ -39,6 +41,16 @@ export default function EditorWorkspaceToolbar({
               <Button
                 variant="secondary"
                 size="sm"
+                onClick={() => toolbar.openEditorDialog('new')}
+                className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
+                title={t('editor.newTitle')}
+              >
+                <FilePlus2 size={15} />
+                {t('editor.new')}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => toolbar.openEditorDialog('load')}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
                 title={t('editor.openTitle')}
@@ -55,6 +67,16 @@ export default function EditorWorkspaceToolbar({
               >
                 <Save size={15} />
                 {t('editor.save')}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => toolbar.openEditorDialog('saveAs')}
+                className="min-h-[38px] min-w-[106px] justify-start rounded-xl"
+                title={t('editor.saveAsTitle')}
+              >
+                <Copy size={15} />
+                {t('editor.saveAs')}
               </Button>
               <Button
                 variant="secondary"

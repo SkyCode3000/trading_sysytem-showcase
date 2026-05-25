@@ -530,6 +530,7 @@ impl ScriptRepository {
             SELECT owner_id, current_version, deleted_at
             FROM scripts
             WHERE id = $1
+            FOR UPDATE
             "#,
         )
         .bind(req.id)
@@ -546,6 +547,18 @@ impl ScriptRepository {
                 return Err(sqlx::Error::RowNotFound);
             }
             let current_version: i32 = row.get("current_version");
+            let version_row = sqlx::query(
+                r#"
+                SELECT COALESCE(MAX(version), 0) AS max_version
+                FROM script_versions
+                WHERE script_id = $1
+                "#,
+            )
+            .bind(req.id)
+            .fetch_one(&mut *tx)
+            .await?;
+            let max_version: i32 = version_row.get("max_version");
+            let next_version = current_version.max(max_version) + 1;
             sqlx::query(
                 r#"
                 UPDATE scripts
@@ -561,11 +574,11 @@ impl ScriptRepository {
             .bind(&req.name)
             .bind(&req.kind)
             .bind(req.is_public)
-            .bind(current_version + 1)
+            .bind(next_version)
             .bind(now)
             .execute(&mut *tx)
             .await?;
-            current_version + 1
+            next_version
         } else {
             sqlx::query(
                 r#"

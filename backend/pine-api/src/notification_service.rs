@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use reqwest::Client;
-use serde::Deserialize;
 use serde_json::{json, Value};
+use sqlx::postgres::PgPool;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::config::TelegramConfig;
+use crate::delivery::{DeliveryAuditContext, DeliveryService};
 use crate::events::{AppEvent, AppEventPayload};
 use crate::notification_types::{
     parse_notification_preferences, NotificationPreferences, UserNotification,
@@ -16,24 +16,19 @@ use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
-use crate::telegram_settings::parse_telegram_settings;
-
-const TELEGRAM_TIMEOUT_SECS: u64 = 10;
 
 mod bot_drafts;
 mod compile_drafts;
 mod formatting;
 mod optimizer_drafts;
 mod records;
-mod telegram;
 
 use formatting::format_duration_ms;
 use records::notification_from_record;
 
 #[derive(Clone)]
 pub struct NotificationService {
-    client: Client,
-    telegram: TelegramConfig,
+    delivery: DeliveryService,
     bot_status_cache: Arc<Mutex<HashMap<String, String>>>,
 }
 
@@ -74,46 +69,24 @@ struct OptimizerNotificationContext<'a> {
     error: Option<&'a str>,
 }
 
-#[derive(Debug, Deserialize)]
-struct TelegramResponse {
-    ok: bool,
-    description: Option<String>,
-}
-
 impl NotificationService {
     pub fn new(telegram: TelegramConfig) -> Self {
-        let client = Client::builder()
-            .timeout(std::time::Duration::from_secs(TELEGRAM_TIMEOUT_SECS))
-            .build()
-            .unwrap_or_else(|_| Client::new());
         Self {
-            client,
-            telegram,
+            delivery: DeliveryService::new(telegram),
             bot_status_cache: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub fn telegram_available(&self) -> bool {
-        self.telegram
-            .bot_token
-            .as_ref()
-            .map(|value| !value.trim().is_empty())
-            .unwrap_or(false)
+        self.delivery.telegram_available()
     }
 
     pub fn telegram_available_for_settings(&self, settings: &Value) -> bool {
-        self.resolve_telegram_bot_token(settings).is_some()
+        self.delivery.telegram_available_for_settings(settings)
     }
 
     pub fn telegram_source_for_settings(&self, settings: &Value) -> String {
-        let telegram = parse_telegram_settings(settings);
-        if telegram.bot_token.is_some() {
-            "personal_bot".to_string()
-        } else if self.telegram_available() {
-            "workspace_default".to_string()
-        } else {
-            "not_configured".to_string()
-        }
+        self.delivery.telegram_source_for_settings(settings)
     }
 
     pub fn should_process(&self, event: &AppEvent) -> bool {
@@ -158,8 +131,21 @@ impl NotificationService {
         });
     }
 
+    async fn should_emit_bot_status(&self, user_id: Uuid, bot_id: &str, status: &str) -> bool {
+        let key = format!("{user_id}:{bot_id}");
+        let mut cache = self.bot_status_cache.lock().await;
+        match cache.get(&key) {
+            Some(previous) if previous == status => false,
+            _ => {
+                cache.insert(key, status.to_string());
+                true
+            }
+        }
+    }
+
     pub async fn send_test_telegram(
         &self,
+        pool: &PgPool,
         settings: &Value,
         chat_id: &str,
         user_id: Uuid,
@@ -168,8 +154,21 @@ impl NotificationService {
             "Strategy Lab test notification\nUser: {user_id}\nTime: {}",
             chrono::Utc::now().to_rfc3339()
         );
-        let bot_token = self.resolve_telegram_bot_token(settings);
-        self.send_telegram_message(bot_token.as_deref(), chat_id, &message)
+        self.delivery
+            .send_telegram_message_with_audit(
+                pool,
+                settings,
+                user_id,
+                chat_id,
+                &message,
+                DeliveryAuditContext {
+                    event_kind: "manual_test",
+                    source_kind: Some("notification_settings"),
+                    source_id: None,
+                    correlation_id: None,
+                    idempotency_key: None,
+                },
+            )
             .await
     }
 
@@ -180,7 +179,6 @@ impl NotificationService {
             _ => return,
         };
         let preferences = parse_notification_preferences(&profile.settings);
-        let telegram_bot_token = self.resolve_telegram_bot_token(&profile.settings);
         if !preferences.in_app_enabled && !preferences.telegram_enabled {
             return;
         }
@@ -296,7 +294,21 @@ impl NotificationService {
             if let Some(chat_id) = preferences.telegram_chat_id.as_deref() {
                 let text = format!("{}\n{}", draft.title, draft.message);
                 let _ = self
-                    .send_telegram_message(telegram_bot_token.as_deref(), chat_id, &text)
+                    .delivery
+                    .send_telegram_message_with_audit(
+                        state.db().pool(),
+                        &profile.settings,
+                        event.user_id,
+                        chat_id,
+                        &text,
+                        DeliveryAuditContext {
+                            event_kind: draft.category,
+                            source_kind: draft.source_kind.as_deref(),
+                            source_id: draft.source_id.as_deref(),
+                            correlation_id: draft.dedupe_key.as_deref(),
+                            idempotency_key: draft.dedupe_key.as_deref(),
+                        },
+                    )
                     .await;
             }
         }

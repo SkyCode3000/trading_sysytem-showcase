@@ -83,15 +83,13 @@ impl DataProvider {
                     let mut cache = self.inner.cache.write().await;
                     cache.insert(cache_key.clone(), bars.clone());
                 }
-                if !prefer_authoritative_fetch
-                    || bars_cover_request(
-                        &bars,
-                        &binance_interval,
-                        start_time,
-                        end_time,
-                        effective_limit,
-                    )
-                {
+                if bars_cover_request(
+                    &bars,
+                    &binance_interval,
+                    start_time,
+                    end_time,
+                    effective_limit,
+                ) {
                     return Ok(bars);
                 }
             }
@@ -144,9 +142,11 @@ impl DataProvider {
                         .unwrap_or(0);
                     let tf_ms = timeframe_millis(&binance_interval).unwrap_or(60_000);
                     let max_age = tf_ms * 2;
-                    bars.last()
-                        .map(|b| now_ms - b.time < max_age)
-                        .unwrap_or(false)
+                    covers_request
+                        && bars
+                            .last()
+                            .map(|b| now_ms - b.time < max_age)
+                            .unwrap_or(false)
                 } else {
                     covers_request
                 };

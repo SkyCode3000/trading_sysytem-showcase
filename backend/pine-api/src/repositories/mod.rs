@@ -9,6 +9,7 @@ pub mod optimizer_health_policy_repo;
 pub mod optimizer_health_repo;
 pub mod optimizer_repo;
 pub mod optimizer_schedule_repo;
+pub mod outbound_delivery_repo;
 pub mod paper_repo;
 pub mod script_engine_status_repo;
 pub mod script_repo;
