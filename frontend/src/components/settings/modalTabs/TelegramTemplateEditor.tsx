@@ -64,14 +64,12 @@ export default function TelegramTemplateEditor({
 
     const start = input?.selectionStart ?? value.length
     const end = input?.selectionEnd ?? value.length
-    const selected = value.slice(start, end)
-    const formatted = formatSelection(command, nextMode, selected)
-    const nextValue = `${value.slice(0, start)}${formatted.text}${value.slice(end)}`
-    onValueChange(nextValue)
+    const formatted = formatRange(command, nextMode, value, start, end)
+    onValueChange(formatted.value)
 
     window.requestAnimationFrame(() => {
       input?.focus()
-      input?.setSelectionRange(start + formatted.selectionStart, start + formatted.selectionEnd)
+      input?.setSelectionRange(formatted.selectionStart, formatted.selectionEnd)
     })
   }
 
@@ -149,67 +147,91 @@ function normalizeParseMode(value: string): ParseMode {
   return value === 'markdown' || value === 'html' ? value : 'plain'
 }
 
-function formatSelection(command: FormatCommand, parseMode: ParseMode, selected: string) {
+function formatRange(command: FormatCommand, parseMode: ParseMode, value: string, start: number, end: number) {
+  const selected = value.slice(start, end)
   const text = selected || defaultSelection(command)
-  if (parseMode === 'html') return htmlFormat(command, text, selected.length)
-  return markdownFormat(command, text, selected.length)
+  if (parseMode === 'html') return htmlFormat(command, value, start, end, text)
+  return markdownFormat(command, value, start, end, text)
 }
 
-function markdownFormat(command: FormatCommand, text: string, selectedLength: number) {
+function markdownFormat(command: FormatCommand, value: string, start: number, end: number, text: string) {
   switch (command) {
     case 'bold':
-      return wrap('*', '*', text, selectedLength)
+      return toggleWrap(value, start, end, '*', '*', text)
     case 'italic':
-      return wrap('_', '_', text, selectedLength)
+      return toggleWrap(value, start, end, '_', '_', text)
     case 'underline':
-      return wrap('__', '__', text, selectedLength)
+      return toggleWrap(value, start, end, '__', '__', text)
     case 'strike':
-      return wrap('~', '~', text, selectedLength)
+      return toggleWrap(value, start, end, '~', '~', text)
     case 'spoiler':
-      return wrap('||', '||', text, selectedLength)
+      return toggleWrap(value, start, end, '||', '||', text)
     case 'code':
-      return wrap('`', '`', text, selectedLength)
+      return toggleWrap(value, start, end, '`', '`', text)
     case 'pre':
-      return wrap('```\n', '\n```', text, selectedLength)
+      return toggleWrap(value, start, end, '```\n', '\n```', text)
     case 'link':
-      return linkFormat(`[${text}](https://example.com)`, 1, 1 + text.length, selectedLength)
+      return linkFormat(value, start, end, `[${text}](https://example.com)`, 1, 1 + text.length)
   }
 }
 
-function htmlFormat(command: FormatCommand, text: string, selectedLength: number) {
+function htmlFormat(command: FormatCommand, value: string, start: number, end: number, text: string) {
   switch (command) {
     case 'bold':
-      return wrap('<b>', '</b>', text, selectedLength)
+      return toggleWrap(value, start, end, '<b>', '</b>', text)
     case 'italic':
-      return wrap('<i>', '</i>', text, selectedLength)
+      return toggleWrap(value, start, end, '<i>', '</i>', text)
     case 'underline':
-      return wrap('<u>', '</u>', text, selectedLength)
+      return toggleWrap(value, start, end, '<u>', '</u>', text)
     case 'strike':
-      return wrap('<s>', '</s>', text, selectedLength)
+      return toggleWrap(value, start, end, '<s>', '</s>', text)
     case 'spoiler':
-      return wrap('<span class="tg-spoiler">', '</span>', text, selectedLength)
+      return toggleWrap(value, start, end, '<span class="tg-spoiler">', '</span>', text)
     case 'code':
-      return wrap('<code>', '</code>', text, selectedLength)
+      return toggleWrap(value, start, end, '<code>', '</code>', text)
     case 'pre':
-      return wrap('<pre>', '</pre>', text, selectedLength)
+      return toggleWrap(value, start, end, '<pre>', '</pre>', text)
     case 'link':
-      return linkFormat(`<a href="https://example.com">${text}</a>`, 30, 30 + text.length, selectedLength)
+      return linkFormat(value, start, end, `<a href="https://example.com">${text}</a>`, 30, 30 + text.length)
   }
 }
 
-function wrap(prefix: string, suffix: string, text: string, selectedLength: number) {
+function toggleWrap(value: string, start: number, end: number, prefix: string, suffix: string, text: string) {
+  const selected = value.slice(start, end)
+  if (selected.startsWith(prefix) && selected.endsWith(suffix) && selected.length > prefix.length + suffix.length) {
+    const inner = selected.slice(prefix.length, selected.length - suffix.length)
+    const nextStart = start
+    return {
+      value: `${value.slice(0, start)}${inner}${value.slice(end)}`,
+      selectionStart: nextStart,
+      selectionEnd: nextStart + inner.length,
+    }
+  }
+
+  const before = value.slice(start - prefix.length, start)
+  const after = value.slice(end, end + suffix.length)
+  if (before === prefix && after === suffix) {
+    const nextStart = start - prefix.length
+    return {
+      value: `${value.slice(0, nextStart)}${selected}${value.slice(end + suffix.length)}`,
+      selectionStart: nextStart,
+      selectionEnd: nextStart + selected.length,
+    }
+  }
+
+  const nextText = `${prefix}${text}${suffix}`
   return {
-    text: `${prefix}${text}${suffix}`,
-    selectionStart: selectedLength ? prefix.length : prefix.length,
-    selectionEnd: prefix.length + text.length,
+    value: `${value.slice(0, start)}${nextText}${value.slice(end)}`,
+    selectionStart: start + prefix.length,
+    selectionEnd: start + prefix.length + text.length,
   }
 }
 
-function linkFormat(text: string, start: number, end: number, selectedLength: number) {
+function linkFormat(value: string, start: number, end: number, text: string, selectionStart: number, selectionEnd: number) {
   return {
-    text,
-    selectionStart: selectedLength ? start : start,
-    selectionEnd: end,
+    value: `${value.slice(0, start)}${text}${value.slice(end)}`,
+    selectionStart: start + selectionStart,
+    selectionEnd: start + selectionEnd,
   }
 }
 
