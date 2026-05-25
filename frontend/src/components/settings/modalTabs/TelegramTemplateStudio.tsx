@@ -1,4 +1,4 @@
-import { Copy, Eye, Plus, Save, Trash2 } from 'lucide-react'
+import { Eye, Image, Plus, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../../../i18n'
 import {
@@ -11,8 +11,9 @@ import {
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
-import Textarea from '../../ui/Textarea'
+import Switch from '../../ui/Switch'
 import { Field, SectionTitle, SettingsActionBar, SettingsCard } from '../SettingsModalLayout'
+import TelegramTemplateEditor from './TelegramTemplateEditor'
 
 type Draft = {
   id: string | null
@@ -23,6 +24,7 @@ type Draft = {
   body: string
   parseMode: string
   buttons: TelegramMessageTemplateButton[]
+  includeChart: boolean
   isDefault: boolean
   isEnabled: boolean
   isBuiltin: boolean
@@ -37,6 +39,7 @@ const emptyDraft = (): Draft => ({
   body: '{{symbol}} / {{timeframe}}\nSignal: {{signal}}\nStrategy: {{strategy_name}}\nPrice: {{price}}\nDelivery: sent\n{{delivery_notice}}',
   parseMode: 'plain',
   buttons: [],
+  includeChart: true,
   isDefault: false,
   isEnabled: true,
   isBuiltin: false,
@@ -84,19 +87,26 @@ export default function TelegramTemplateStudio() {
     [presets, templates],
   )
 
-  const selectedKey = draft.id ? `custom:${draft.id}` : draft.presetKey ? `preset:${draft.presetKey}` : 'draft'
+  const selectedKey = draft.id
+    ? `custom:${draft.id}`
+    : draft.presetKey
+      ? `preset:${draft.presetKey}`
+      : 'draft'
+  const buttonWarning = useMemo(
+    () => (hasDraftButtonIssues(draft.buttons) ? t('settings.telegram.templates.buttonDraftWarning') : null),
+    [draft.buttons, t],
+  )
 
   const refreshPreview = useCallback(async () => {
     setError(null)
     try {
       const response = await api.previewTelegramMessageTemplate({
-        template_id: draft.id ?? undefined,
-        preset_key: draft.id ? undefined : draft.presetKey ?? undefined,
         name: draft.name,
         template_kind: draft.templateKind,
         body: draft.body,
         parse_mode: draft.parseMode,
         buttons: normalizedButtons(draft.buttons),
+        settings: templateSettings(draft),
       })
       setPreview(response.preview)
       if (response.macros.length > 0) setMacros(response.macros)
@@ -132,7 +142,7 @@ export default function TelegramTemplateStudio() {
         body: draft.body,
         parse_mode: draft.parseMode,
         buttons: normalizedButtons(draft.buttons),
-        settings: {},
+        settings: templateSettings(draft),
         is_default: draft.isDefault,
         is_enabled: draft.isEnabled,
       }
@@ -190,6 +200,17 @@ export default function TelegramTemplateStudio() {
     })
   }
 
+  const addButton = () => {
+    setDraft((current) => ({ ...current, buttons: [...current.buttons, { label: '', url: '' }] }))
+  }
+
+  const removeButton = (index: number) => {
+    setDraft((current) => ({
+      ...current,
+      buttons: current.buttons.filter((_, currentIndex) => currentIndex !== index),
+    }))
+  }
+
   return (
     <SettingsCard className="bg-[hsl(var(--surface-soft)/0.18)]">
       <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
@@ -241,54 +262,85 @@ export default function TelegramTemplateStudio() {
             />
           </Field>
 
-          <Field label={t('settings.telegram.templates.body')}>
-            <Textarea
-              ref={textareaRef}
-              value={draft.body}
-              rows={10}
-              onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
-              className="font-mono text-[13px] leading-5"
+          <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-3 py-3">
+            <Switch
+              checked={draft.includeChart}
+              onChange={(includeChart) => setDraft((current) => ({ ...current, includeChart }))}
+              label={
+                <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <Image size={15} />
+                  {t('settings.telegram.templates.chartImage')}
+                </span>
+              }
             />
-          </Field>
-
-          <div className="flex flex-wrap gap-2">
-            {macros.map((macro) => (
-              <button
-                key={macro.key}
-                type="button"
-                onClick={() => insertMacro(macro.key)}
-                title={macro.sample}
-                className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
-              >
-                <Copy size={12} />
-                {`{{${macro.key}}}`}
-              </button>
-            ))}
+            <div className="mt-1 pl-11 text-xs leading-5 text-muted-foreground">
+              {t('settings.telegram.templates.chartImageCopy')}
+            </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {[0, 1].map((index) => (
-              <div key={index} className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
-                <div className="mb-2 text-xs font-semibold text-foreground">
-                  {t('settings.telegram.templates.button')} {index + 1}
-                </div>
-                <div className="space-y-2">
-                  <Input
-                    value={draft.buttons[index]?.label ?? ''}
-                    onChange={(event) => updateButton(index, { label: event.target.value })}
-                    placeholder="Open chart"
-                    size="sm"
-                  />
-                  <Input
-                    value={draft.buttons[index]?.url ?? ''}
-                    onChange={(event) => updateButton(index, { url: event.target.value })}
-                    placeholder="https://..."
-                    size="sm"
-                  />
-                </div>
+          <TelegramTemplateEditor
+            value={draft.body}
+            parseMode={draft.parseMode}
+            macros={macros}
+            textareaRef={textareaRef}
+            onValueChange={(body) => setDraft((current) => ({ ...current, body }))}
+            onParseModeChange={(parseMode) => setDraft((current) => ({ ...current, parseMode }))}
+            onInsertMacro={insertMacro}
+          />
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                {t('settings.telegram.templates.buttons')}
               </div>
-            ))}
+              <Button variant="secondary" size="sm" onClick={addButton}>
+                <Plus size={14} />
+                {t('settings.telegram.templates.addButton')}
+              </Button>
+            </div>
+
+            {draft.buttons.length ? (
+              <div className="space-y-2">
+                {draft.buttons.map((button, index) => (
+                  <div
+                    key={index}
+                    className="grid gap-2 rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3 md:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)_auto]"
+                  >
+                    <Input
+                      value={button.label}
+                      onChange={(event) => updateButton(index, { label: event.target.value })}
+                      placeholder={t('settings.telegram.templates.buttonLabel')}
+                      size="sm"
+                    />
+                    <Input
+                      value={button.url}
+                      onChange={(event) => updateButton(index, { url: event.target.value })}
+                      placeholder="https://..."
+                      size="sm"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeButton(index)}
+                      title={t('settings.telegram.templates.removeButton')}
+                    >
+                      <X size={14} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[14px] border border-dashed border-border/70 bg-[hsl(var(--surface-soft)/0.1)] px-3 py-4 text-xs text-muted-foreground">
+                {t('settings.telegram.templates.noButtons')}
+              </div>
+            )}
           </div>
+
+          {buttonWarning ? (
+            <div className="rounded-[14px] border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs leading-5 text-amber-100">
+              {buttonWarning}
+            </div>
+          ) : null}
 
           {error ? (
             <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
@@ -337,9 +389,12 @@ function TelegramPreview({ preview }: { preview: TelegramRenderedMessagePreview 
       </div>
 
       <div className="min-h-[420px] rounded-[16px] bg-[#0f1b24] p-4">
-        <div className="ml-auto max-w-[92%] rounded-[18px] rounded-br-[6px] bg-[#2b5278] px-4 py-3 text-sm leading-5 text-white shadow-[0_12px_24px_rgb(0_0_0/0.18)]">
-          <div className="whitespace-pre-wrap">{preview?.text ?? '...'}</div>
-          <div className="mt-2 text-right text-[11px] text-white/55">10:40</div>
+        <div className="ml-auto max-w-[92%] overflow-hidden rounded-[18px] rounded-br-[6px] bg-[#2b5278] text-sm leading-5 text-white shadow-[0_12px_24px_rgb(0_0_0/0.18)]">
+          {preview?.has_photo ? <TelegramChartSnapshotPreview /> : null}
+          <div className="px-4 py-3">
+            <div className="whitespace-pre-wrap">{preview?.text ?? '...'}</div>
+            <div className="mt-2 text-right text-[11px] text-white/55">10:40</div>
+          </div>
         </div>
 
         {preview?.buttons.length ? (
@@ -365,6 +420,28 @@ function TelegramPreview({ preview }: { preview: TelegramRenderedMessagePreview 
   )
 }
 
+function TelegramChartSnapshotPreview() {
+  return (
+    <div className="relative aspect-[16/9] overflow-hidden bg-[#101923]">
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:42px_32px]" />
+      <div className="absolute left-4 top-3 rounded-md bg-black/24 px-2 py-1 text-[11px] font-semibold text-white/80">
+        BTCUSDT 15m
+      </div>
+      <div className="absolute bottom-6 left-[8%] h-[28%] w-2 rounded-sm bg-[#ef5350]" />
+      <div className="absolute bottom-6 left-[16%] h-[45%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[24%] h-[36%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[32%] h-[52%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[40%] h-[43%] w-2 rounded-sm bg-[#ef5350]" />
+      <div className="absolute bottom-6 left-[48%] h-[58%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[56%] h-[68%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[64%] h-[61%] w-2 rounded-sm bg-[#ef5350]" />
+      <div className="absolute bottom-6 left-[72%] h-[74%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute bottom-6 left-[80%] h-[82%] w-2 rounded-sm bg-[#26a69a]" />
+      <div className="absolute left-[10%] right-[10%] top-[42%] h-0.5 rotate-[-8deg] rounded-full bg-[#64b5f6]/75 shadow-[0_0_18px_rgb(100_181_246/0.42)]" />
+    </div>
+  )
+}
+
 function templateToDraft(template: TelegramMessageTemplate): Draft {
   return {
     id: template.id ?? null,
@@ -375,6 +452,11 @@ function templateToDraft(template: TelegramMessageTemplate): Draft {
     body: template.body,
     parseMode: template.parse_mode,
     buttons: template.buttons,
+    includeChart: settingBool(
+      template.settings,
+      'include_chart_snapshot',
+      template.template_kind === 'signal_card',
+    ),
     isDefault: template.is_default,
     isEnabled: template.is_enabled,
     isBuiltin: template.is_builtin,
@@ -386,5 +468,31 @@ function optionKey(template: TelegramMessageTemplate) {
 }
 
 function normalizedButtons(buttons: TelegramMessageTemplateButton[]) {
-  return buttons.filter((button) => button.label.trim() && button.url.trim())
+  return buttons
+    .map((button) => ({ label: button.label.trim(), url: button.url.trim() }))
+    .filter((button) => button.label && isAbsoluteUrl(button.url))
+}
+
+function hasDraftButtonIssues(buttons: TelegramMessageTemplateButton[]) {
+  return buttons.some((button) => {
+    const label = button.label.trim()
+    const url = button.url.trim()
+    if (!label && !url) return false
+    return !label || !isAbsoluteUrl(url)
+  })
+}
+
+function templateSettings(draft: Draft) {
+  return {
+    include_chart_snapshot: draft.includeChart,
+  }
+}
+
+function settingBool(settings: Record<string, unknown>, key: string, fallback: boolean) {
+  const value = settings[key]
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function isAbsoluteUrl(value: string) {
+  return value.startsWith('https://') || value.startsWith('http://')
 }

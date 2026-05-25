@@ -18,7 +18,7 @@ const DEFAULT_PARSE_MODE: &str = "plain";
 const DELIVERY_NOTICE: &str = "Signal delivered, not trade executed.";
 const MAX_TEMPLATE_BODY_CHARS: usize = 3200;
 const MAX_RENDERED_CHARS: usize = 4096;
-const MAX_BUTTONS: usize = 6;
+const MAX_BUTTONS: usize = 100;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct TelegramMessageTemplatesQuery {
@@ -59,6 +59,7 @@ pub struct TelegramMessageTemplatePreviewRequest {
     pub body: Option<String>,
     pub parse_mode: Option<String>,
     pub buttons: Option<Vec<TelegramMessageTemplateButton>>,
+    pub settings: Option<Value>,
     pub sample_data: Option<Value>,
 }
 
@@ -110,6 +111,7 @@ pub struct TelegramRenderedMessagePreview {
     pub text: String,
     pub parse_mode: String,
     pub buttons: Vec<TelegramMessageTemplateButton>,
+    pub has_photo: bool,
     pub character_count: usize,
     pub warnings: Vec<String>,
     pub telegram_limits: Value,
@@ -288,7 +290,17 @@ pub fn render_template_preview_for_signal(
     buttons: Vec<TelegramMessageTemplateButton>,
     sample_data: &Value,
 ) -> Result<TelegramRenderedMessagePreview, ApiError> {
-    let template = TemplateDefinition {
+    let template = draft_definition_for_signal(body, buttons, json!({}))?;
+    render_template(&template, sample_data)
+}
+
+fn draft_definition_for_signal(
+    body: &str,
+    buttons: Vec<TelegramMessageTemplateButton>,
+    settings: Value,
+) -> Result<TemplateDefinition, ApiError> {
+    validate_settings(&settings)?;
+    Ok(TemplateDefinition {
         preset_key: None,
         name: "Custom signal template".to_string(),
         description: String::new(),
@@ -296,12 +308,11 @@ pub fn render_template_preview_for_signal(
         body: normalize_body(body)?,
         parse_mode: DEFAULT_PARSE_MODE.to_string(),
         buttons,
-        settings: json!({}),
+        settings,
         is_default: false,
         is_enabled: true,
         is_builtin: false,
-    };
-    render_template(&template, sample_data)
+    })
 }
 
 async fn resolve_template(
@@ -309,49 +320,74 @@ async fn resolve_template(
     user_id: Uuid,
     req: TelegramMessageTemplatePreviewRequest,
 ) -> Result<TemplateDefinition, ApiError> {
-    if let Some(template_id) = req.template_id {
+    let mut template = if let Some(template_id) = req.template_id {
         let record = repo(state)
             .get_for_user(user_id, template_id)
             .await
             .map_err(|error| ApiError::internal(error.to_string()))?
             .ok_or_else(|| ApiError::not_found("Telegram message template not found"))?;
-        return Ok(record_definition(record));
-    }
-
-    if let Some(preset_key) = optional_trim(req.preset_key.as_deref()) {
+        record_definition(record)
+    } else if let Some(preset_key) = optional_trim(req.preset_key.as_deref()) {
         if let Some(preset) = builtin_presets()
             .into_iter()
             .find(|preset| preset.preset_key == Some(preset_key.as_str()))
         {
-            return Ok(preset);
+            preset
+        } else {
+            return Err(ApiError::invalid_request(format!(
+                "Unknown Telegram message template preset: {preset_key}"
+            )));
         }
-        return Err(ApiError::invalid_request(format!(
-            "Unknown Telegram message template preset: {preset_key}"
-        )));
+    } else {
+        TemplateDefinition {
+            preset_key: None,
+            name: "Draft".to_string(),
+            description: "Unsaved draft".to_string(),
+            template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
+            body: default_custom_body().to_string(),
+            parse_mode: DEFAULT_PARSE_MODE.to_string(),
+            buttons: vec![],
+            settings: json!({}),
+            is_default: false,
+            is_enabled: true,
+            is_builtin: false,
+        }
+    };
+
+    apply_preview_overrides(&mut template, req)?;
+    validate_template_kind(&template.template_kind)?;
+    validate_parse_mode(&template.parse_mode)?;
+    Ok(template)
+}
+
+fn apply_preview_overrides(
+    template: &mut TemplateDefinition,
+    req: TelegramMessageTemplatePreviewRequest,
+) -> Result<(), ApiError> {
+    if let Some(name) = optional_trim(req.name.as_deref()) {
+        template.name = name;
     }
-
-    let template_kind = optional_trim(req.template_kind.as_deref())
-        .unwrap_or_else(|| DEFAULT_TEMPLATE_KIND.to_string());
-    let parse_mode =
-        optional_trim(req.parse_mode.as_deref()).unwrap_or_else(|| DEFAULT_PARSE_MODE.to_string());
-    let body = normalize_body(req.body.as_deref().unwrap_or(default_custom_body()))?;
-    let buttons = normalize_buttons(req.buttons.unwrap_or_default())?;
-    validate_template_kind(&template_kind)?;
-    validate_parse_mode(&parse_mode)?;
-
-    Ok(TemplateDefinition {
-        preset_key: None,
-        name: optional_trim(req.name.as_deref()).unwrap_or_else(|| "Draft".to_string()),
-        description: "Unsaved draft".to_string(),
-        template_kind,
-        body,
-        parse_mode,
-        buttons,
-        settings: json!({}),
-        is_default: false,
-        is_enabled: true,
-        is_builtin: false,
-    })
+    if let Some(template_kind) = optional_trim(req.template_kind.as_deref()) {
+        template.template_kind = template_kind;
+    }
+    if let Some(body) = req.body.as_deref() {
+        template.body = normalize_body(body)?;
+    }
+    if let Some(parse_mode) = optional_trim(req.parse_mode.as_deref()) {
+        template.parse_mode = parse_mode;
+    }
+    if let Some(buttons) = req.buttons {
+        template.buttons = normalize_buttons(buttons)?;
+    }
+    if let Some(settings) = req.settings {
+        validate_settings(&settings)?;
+        template.settings = settings;
+    }
+    template.preset_key = None;
+    template.is_default = false;
+    template.is_enabled = true;
+    template.is_builtin = false;
+    Ok(())
 }
 
 fn render_template(
@@ -383,13 +419,23 @@ fn render_template(
         text,
         parse_mode: template.parse_mode.clone(),
         buttons: template.buttons.clone(),
+        has_photo: template_has_chart_snapshot(template),
         warnings,
         telegram_limits: json!({
             "message_text": MAX_RENDERED_CHARS,
             "buttons": MAX_BUTTONS,
+            "photo_caption": 1024,
             "parse_modes": ["plain", "markdown", "html"],
         }),
     })
+}
+
+fn template_has_chart_snapshot(template: &TemplateDefinition) -> bool {
+    template
+        .settings
+        .get("include_chart_snapshot")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 fn render_body(
@@ -487,7 +533,7 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
             body: default_custom_body().to_string(),
             parse_mode: DEFAULT_PARSE_MODE.to_string(),
             buttons: vec![],
-            settings: json!({"preset": true}),
+            settings: json!({"preset": true, "include_chart_snapshot": true}),
             is_default: true,
             is_enabled: true,
             is_builtin: true,
@@ -513,7 +559,7 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
             .join("\n"),
             parse_mode: DEFAULT_PARSE_MODE.to_string(),
             buttons: vec![],
-            settings: json!({"preset": true}),
+            settings: json!({"preset": true, "include_chart_snapshot": true}),
             is_default: false,
             is_enabled: true,
             is_builtin: true,
@@ -536,7 +582,7 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
             .join("\n"),
             parse_mode: DEFAULT_PARSE_MODE.to_string(),
             buttons: vec![],
-            settings: json!({"preset": true, "severity": "critical"}),
+            settings: json!({"preset": true, "severity": "critical", "include_chart_snapshot": true}),
             is_default: false,
             is_enabled: true,
             is_builtin: true,
@@ -770,5 +816,48 @@ mod tests {
         }]);
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn custom_template_preview_exposes_chart_photo_flag() {
+        let template = draft_definition_for_signal(
+            "{{symbol}}",
+            vec![],
+            json!({"include_chart_snapshot": true}),
+        )
+        .expect("template");
+        let preview =
+            render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND)).expect("preview");
+
+        assert!(preview.has_photo);
+    }
+
+    #[test]
+    fn preview_overrides_preset_body_for_live_editor() {
+        let mut template = builtin_presets()
+            .into_iter()
+            .find(|preset| preset.preset_key == Some("signal_compact"))
+            .expect("preset");
+
+        apply_preview_overrides(
+            &mut template,
+            TelegramMessageTemplatePreviewRequest {
+                template_id: None,
+                preset_key: None,
+                name: None,
+                template_kind: None,
+                body: Some("Draft {{symbol}}".to_string()),
+                parse_mode: None,
+                buttons: Some(vec![]),
+                settings: Some(json!({"include_chart_snapshot": false})),
+                sample_data: None,
+            },
+        )
+        .expect("overrides");
+        let preview =
+            render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND)).expect("preview");
+
+        assert_eq!(preview.text, "Draft BTCUSDT");
+        assert!(!preview.has_photo);
     }
 }

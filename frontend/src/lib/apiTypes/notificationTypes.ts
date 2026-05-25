@@ -111,6 +111,7 @@ export interface TelegramRenderedMessagePreview {
   text: string
   parse_mode: string
   buttons: TelegramMessageTemplateButton[]
+  has_photo: boolean
   character_count: number
   warnings: string[]
   telegram_limits: Record<string, unknown>
@@ -153,6 +154,7 @@ export interface TelegramMessageTemplatePreviewRequest {
   body?: string
   parse_mode?: string
   buttons?: TelegramMessageTemplateButton[]
+  settings?: Record<string, unknown>
   sample_data?: Record<string, unknown>
 }
 
