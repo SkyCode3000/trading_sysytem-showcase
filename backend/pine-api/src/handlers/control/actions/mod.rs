@@ -5,4 +5,4 @@ mod optimizer;
 pub(in crate::handlers::control) mod radar;
 mod types;
 
-pub use handler::strategy_control_action;
+pub use handler::{execute_strategy_control_action, strategy_control_action};

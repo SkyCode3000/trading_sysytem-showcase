@@ -108,7 +108,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Low,
             true,
             true,
-            false,
+            true,
         ),
         command(
             "optimizer.run",
@@ -118,7 +118,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Medium,
             true,
             true,
-            false,
+            true,
         ),
         command(
             "optimizer.verify_exact",
@@ -128,7 +128,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Medium,
             true,
             true,
-            false,
+            true,
         ),
         command(
             "bot.start",
@@ -138,7 +138,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::High,
             true,
             true,
-            false,
+            true,
         ),
         command(
             "bot.stop",
@@ -148,7 +148,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::High,
             true,
             true,
-            false,
+            true,
         ),
         delivery(
             "telegram.send_message",

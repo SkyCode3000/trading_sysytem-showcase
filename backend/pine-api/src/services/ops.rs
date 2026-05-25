@@ -4,9 +4,15 @@ use std::{future::Future, pin::Pin};
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::handlers::load_strategy_control_snapshot;
+use crate::handlers::{
+    execute_strategy_control_action, load_strategy_control_snapshot, HandlerError,
+    StrategyControlActionRequest,
+};
 use crate::ops::{capability_catalog, OpsCapability};
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
+use crate::repositories::ops_confirmation_repo::{
+    CreateOpsConfirmationParams, OpsConfirmationRecord, OpsConfirmationRepository,
+};
 use crate::repositories::ops_execution_repo::{
     CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRecord,
     OpsExecutionRepository,
@@ -27,12 +33,32 @@ struct OpsExecutor {
 
 const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
+        capability_id: "strategy.compile",
+        execute: strategy_compile_executor,
+    },
+    OpsExecutor {
         capability_id: "strategy.status",
         execute: strategy_status_executor,
     },
     OpsExecutor {
+        capability_id: "optimizer.run",
+        execute: optimizer_run_executor,
+    },
+    OpsExecutor {
+        capability_id: "optimizer.verify_exact",
+        execute: optimizer_verify_exact_executor,
+    },
+    OpsExecutor {
         capability_id: "bot.list",
         execute: bot_list_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.start",
+        execute: bot_start_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.stop",
+        execute: bot_stop_executor,
     },
     OpsExecutor {
         capability_id: "delivery.latest_events",
@@ -50,6 +76,7 @@ pub struct OpsExecuteRequest {
     pub capability_id: String,
     pub surface: Option<String>,
     pub request_id: Option<String>,
+    pub confirmation_token: Option<String>,
     #[serde(default)]
     pub params: Value,
 }
@@ -100,6 +127,29 @@ pub async fn execute(
         .filter(|value| !value.is_empty());
     let params_preview = preview_value(&request.params);
     let repo = OpsExecutionRepository::new(state.db().pool().clone());
+
+    if capability.requires_confirmation {
+        let Some(request_id) = request_id else {
+            return Err(ApiError::invalid_request(format!(
+                "Ops capability '{}' requires request_id for confirmation.",
+                capability.id
+            )));
+        };
+        let confirmation = ensure_confirmed(
+            state,
+            user_id,
+            &capability,
+            surface,
+            request_id,
+            request.confirmation_token.as_deref(),
+            &params_preview,
+        )
+        .await?;
+        if let Some(response) = confirmation {
+            return Ok(response);
+        }
+    }
+
     if let Some(request_id) = request_id {
         if let Some(existing) = repo
             .find_by_request_id(user_id, request_id)
@@ -168,6 +218,95 @@ pub async fn execute(
     }
 }
 
+async fn ensure_confirmed(
+    state: &AppState,
+    user_id: Uuid,
+    capability: &OpsCapability,
+    surface: &str,
+    request_id: &str,
+    confirmation_token: Option<&str>,
+    params_preview: &Value,
+) -> Result<Option<OpsExecuteResponse>, ApiError> {
+    const CONFIRMATION_TTL_MINUTES: i64 = 10;
+
+    let repo = OpsConfirmationRepository::new(state.db().pool().clone());
+    if let Some(token) = confirmation_token
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let Some(_record) = repo
+            .consume_pending(user_id, capability.id, surface, request_id, token)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        else {
+            return Err(ApiError::invalid_request(
+                "Confirmation token is invalid, expired, or already consumed.",
+            ));
+        };
+        return Ok(None);
+    }
+
+    repo.expire_pending_by_request_id(user_id, request_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    let record = match repo
+        .find_pending_by_request_id(user_id, request_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    {
+        Some(record) => record,
+        None => {
+            let token = Uuid::new_v4().to_string();
+            repo.create_pending(CreateOpsConfirmationParams {
+                user_id,
+                capability_id: capability.id,
+                surface,
+                request_id,
+                token: &token,
+                params_preview,
+                ttl_minutes: CONFIRMATION_TTL_MINUTES,
+            })
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        }
+    };
+    confirmation_response(capability, surface, record).map(Some)
+}
+
+fn confirmation_response(
+    capability: &OpsCapability,
+    surface: &str,
+    record: OpsConfirmationRecord,
+) -> Result<OpsExecuteResponse, ApiError> {
+    if record.capability_id != capability.id {
+        return Err(ApiError::invalid_request(format!(
+            "Ops request_id is already awaiting confirmation for capability '{}'.",
+            record.capability_id
+        )));
+    }
+    if record.surface != surface {
+        return Err(ApiError::invalid_request(format!(
+            "Ops request_id is already awaiting confirmation on surface '{}'.",
+            record.surface
+        )));
+    }
+
+    Ok(OpsExecuteResponse {
+        execution_id: record.id.to_string(),
+        capability_id: capability.id.to_string(),
+        status: "confirmation_required".to_string(),
+        result: json!({
+            "confirmation_token": record.token,
+            "expires_at": record.expires_at.timestamp_millis(),
+            "risk_level": capability.risk.as_str(),
+            "surface": record.surface,
+            "request_id": record.request_id,
+            "message": format!("Confirm '{}' to execute this operation.", capability.id),
+        }),
+    })
+}
+
 fn response_from_existing_execution(
     capability: &OpsCapability,
     surface: &str,
@@ -208,6 +347,16 @@ fn response_from_existing_execution(
     }
 }
 
+fn strategy_compile_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "compile",
+    ))
+}
+
 fn executor_for(capability_id: &str) -> Option<OpsExecutor> {
     EXECUTORS
         .iter()
@@ -223,12 +372,58 @@ fn strategy_status_executor<'a>(
     Box::pin(execute_strategy_status(state, user_id, params))
 }
 
+fn optimizer_run_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "optimize",
+    ))
+}
+
+fn optimizer_verify_exact_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state,
+        user_id,
+        params,
+        "verify_exact",
+    ))
+}
+
 fn bot_list_executor<'a>(
     state: &'a AppState,
     user_id: Uuid,
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_bot_list(state, user_id, params))
+}
+
+fn bot_start_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state,
+        user_id,
+        params,
+        "start_bot",
+    ))
+}
+
+fn bot_stop_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "stop_bot",
+    ))
 }
 
 fn delivery_latest_events_executor<'a>(
@@ -258,6 +453,30 @@ async fn execute_strategy_status(
             serde_json::to_value(snapshot)
                 .map_err(|error| ApiError::internal(format!("Failed to serialize status: {error}")))
         })
+}
+
+async fn execute_strategy_control_command(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+    action: &str,
+) -> Result<Value, ApiError> {
+    let script_id = required_string_param(params, "script_id")?;
+    let bot_id = optional_param(params, "bot_id");
+    let response = execute_strategy_control_action(
+        state,
+        user_id,
+        &script_id,
+        StrategyControlActionRequest {
+            action: Some(action.to_string()),
+            bot_id,
+        },
+    )
+    .await
+    .map_err(handler_error_to_api_error)?;
+
+    serde_json::to_value(response)
+        .map_err(|error| ApiError::internal(format!("Failed to serialize action: {error}")))
 }
 
 async fn execute_bot_list(
@@ -410,6 +629,20 @@ fn optional_param(params: &Value, key: &str) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+fn required_string_param(params: &Value, key: &str) -> Result<String, ApiError> {
+    optional_param(params, key)
+        .ok_or_else(|| ApiError::invalid_request(format!("{key} is required.")))
+}
+
+fn handler_error_to_api_error((status, axum::Json(error)): HandlerError) -> ApiError {
+    ApiError::new(
+        status,
+        pine_ir::ErrorCode::ApiInvalidRequest,
+        error.message,
+        pine_ir::ErrorMetadata::default(),
+    )
+}
+
 fn preview_value(value: &Value) -> Value {
     const MAX_CHARS: usize = 2000;
     let text = value.to_string();
@@ -426,7 +659,7 @@ fn preview_value(value: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use chrono::{Duration, Utc};
     use serde_json::json;
     use std::collections::HashSet;
 
@@ -484,6 +717,31 @@ mod tests {
         assert_eq!(response.result, json!({"bots": [{"id": "bot-1"}]}));
     }
 
+    #[test]
+    fn confirmation_response_exposes_token_without_executing() {
+        let capability = capability_catalog()
+            .into_iter()
+            .find(|capability| capability.id == "bot.start")
+            .expect("bot.start capability");
+        let expires_at = Utc::now() + Duration::minutes(10);
+        let response = confirmation_response(
+            &capability,
+            "telegram",
+            confirmation_record("bot.start", "telegram", expires_at),
+        )
+        .expect("confirmation response");
+
+        assert_eq!(response.status, "confirmation_required");
+        assert_eq!(response.capability_id, "bot.start");
+        assert_eq!(response.result["confirmation_token"], "token-1");
+        assert_eq!(response.result["request_id"], "request-1");
+        assert_eq!(response.result["surface"], "telegram");
+        assert_eq!(
+            response.result["expires_at"],
+            json!(expires_at.timestamp_millis())
+        );
+    }
+
     fn execution_record(
         status: &str,
         result: Option<Value>,
@@ -506,6 +764,28 @@ mod tests {
             created_at: now,
             updated_at: now,
             finished_at: Some(now),
+        }
+    }
+
+    fn confirmation_record(
+        capability_id: &str,
+        surface: &str,
+        expires_at: chrono::DateTime<Utc>,
+    ) -> OpsConfirmationRecord {
+        let now = Utc::now();
+        OpsConfirmationRecord {
+            id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            capability_id: capability_id.to_string(),
+            surface: surface.to_string(),
+            request_id: "request-1".to_string(),
+            token: "token-1".to_string(),
+            params_preview: json!({}),
+            status: "pending".to_string(),
+            expires_at,
+            consumed_at: None,
+            created_at: now,
+            updated_at: now,
         }
     }
 }

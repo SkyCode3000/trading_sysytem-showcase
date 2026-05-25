@@ -29,7 +29,18 @@ pub async fn strategy_control_action(
     Path(script_id): Path<String>,
     Json(body): Json<StrategyControlActionRequest>,
 ) -> Result<Json<StrategyControlActionResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let context = load_control_context(&state, auth.id, &script_id).await?;
+    execute_strategy_control_action(&state, auth.id, &script_id, body)
+        .await
+        .map(Json)
+}
+
+pub async fn execute_strategy_control_action(
+    state: &AppState,
+    user_id: uuid::Uuid,
+    script_id: &str,
+    body: StrategyControlActionRequest,
+) -> Result<StrategyControlActionResponse, (StatusCode, Json<ErrorResponse>)> {
+    let context = load_control_context(state, user_id, script_id).await?;
     let requested_action = body
         .action
         .as_deref()
@@ -50,13 +61,13 @@ pub async fn strategy_control_action(
     };
 
     let execution = match requested_action.as_str() {
-        "compile" => execute_compile(&state, auth.id, &context).await,
-        "optimize" | "rescan" => execute_rescan(&state, auth.id, &context, &requested_action).await,
-        "enable_radar" => execute_enable_radar(&state, auth.id, &context).await,
-        "verify_exact" => execute_verify_exact(&state, auth.id, &context).await,
-        "create_bot" => execute_create_bot(&state, auth.id, &context).await,
-        "start_bot" => execute_start_bot(&state, auth.id, &context, selected_bot_id).await,
-        "stop_bot" => execute_stop_bot(&state, auth.id, &context, selected_bot_id).await,
+        "compile" => execute_compile(state, user_id, &context).await,
+        "optimize" | "rescan" => execute_rescan(state, user_id, &context, &requested_action).await,
+        "enable_radar" => execute_enable_radar(state, user_id, &context).await,
+        "verify_exact" => execute_verify_exact(state, user_id, &context).await,
+        "create_bot" => execute_create_bot(state, user_id, &context).await,
+        "start_bot" => execute_start_bot(state, user_id, &context, selected_bot_id).await,
+        "stop_bot" => execute_stop_bot(state, user_id, &context, selected_bot_id).await,
         "wait" | "monitor" => ActionExecution::rejected(
             &requested_action,
             "This control state is informational; no backend action is needed.",
@@ -67,7 +78,7 @@ pub async fn strategy_control_action(
     let action_repo = StrategyControlActionRepository::new(state.db().pool().clone());
     let record = action_repo
         .record(NewStrategyControlAction {
-            user_id: auth.id,
+            user_id,
             script_id: context.script_uuid,
             action: execution.action,
             requested_action,
@@ -86,9 +97,9 @@ pub async fn strategy_control_action(
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
 
-    let next_context = load_control_context(&state, auth.id, &script_id).await?;
-    Ok(Json(StrategyControlActionResponse {
+    let next_context = load_control_context(state, user_id, script_id).await?;
+    Ok(StrategyControlActionResponse {
         action: action_summary(record),
         snapshot: snapshot_from_context(next_context),
-    }))
+    })
 }
