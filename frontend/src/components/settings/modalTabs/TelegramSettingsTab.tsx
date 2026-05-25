@@ -4,7 +4,6 @@ import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import {
   Field,
-  SectionTitle,
   SettingsActionBar,
   SettingsCard,
   SettingsHero,
@@ -13,7 +12,7 @@ import {
 import TelegramTemplateStudio from './TelegramTemplateStudio'
 import { useTelegramSettingsController } from './telegramSettingsController'
 
-export function TelegramSettingsTab() {
+export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: boolean }) {
   const { t } = useI18n()
   const {
     token,
@@ -39,8 +38,9 @@ export function TelegramSettingsTab() {
   } = useTelegramSettingsController()
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 pb-8">
       <SettingsHero
+        className="p-4"
         eyebrow={t('settings.telegram.eyebrow')}
         title={t('settings.telegram.title')}
         description={t('settings.telegram.description')}
@@ -60,41 +60,34 @@ export function TelegramSettingsTab() {
         }
       />
 
-      <SettingsCard className="bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.26),hsl(var(--surface)/0.9))]">
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ShieldCheck size={15} className="text-primary" />
-              {t('settings.telegram.personalBot')}
+      <SettingsCard className="overflow-hidden bg-[hsl(var(--surface-soft)/0.18)] p-0">
+        <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.18)] px-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck size={15} className="text-primary" />
+                {t('settings.telegram.botToken')}
+              </div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">
+                {t('settings.telegram.personalBotCopy')}
+              </div>
             </div>
-            <div className="mt-2 text-xs leading-5 text-muted-foreground">
-              {t('settings.telegram.personalBotCopy')}
-            </div>
-            <div className="mt-3 text-[11px] font-medium uppercase text-muted-foreground">
-              {personalReady
-                ? t('settings.telegram.configured')
-                : t('settings.telegram.notConfigured')}
-            </div>
-          </div>
-
-          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.22)] p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Send size={15} className="text-primary" />
-              {t('settings.telegram.workspaceFallback')}
-            </div>
-            <div className="mt-2 text-xs leading-5 text-muted-foreground">
-              {t('settings.telegram.workspaceFallbackCopy')}
-            </div>
-            <div className="mt-3 text-[11px] font-medium uppercase text-muted-foreground">
-              {fallbackReady ? t('settings.telegram.available') : t('settings.telegram.unavailable')}
+            <div className="flex flex-wrap gap-2">
+              <StatusPill
+                active={personalReady}
+                activeLabel={t('settings.telegram.configured')}
+                inactiveLabel={t('settings.telegram.notConfigured')}
+              />
+              <StatusPill
+                active={fallbackReady}
+                activeLabel={t('settings.telegram.available')}
+                inactiveLabel={t('settings.telegram.unavailable')}
+              />
             </div>
           </div>
         </div>
-      </SettingsCard>
 
-      <SettingsCard className="bg-[hsl(var(--surface-soft)/0.18)]">
-        <SectionTitle>{t('settings.telegram.botToken')}</SectionTitle>
-        <div className="space-y-4">
+        <div className="space-y-4 px-4 py-4">
           <Field label={t('settings.telegram.tokenField')}>
             <div className="relative">
               <Send
@@ -149,7 +142,7 @@ export function TelegramSettingsTab() {
           ) : null}
         </div>
 
-        <SettingsActionBar note={t('settings.telegram.note')}>
+        <SettingsActionBar note={t('settings.telegram.note')} className="m-4 mt-0">
           <Button
             type="button"
             onClick={() => void handlePrepareBotLink()}
@@ -194,7 +187,7 @@ export function TelegramSettingsTab() {
         </SettingsActionBar>
       </SettingsCard>
 
-      <TelegramTemplateStudio />
+      {showTemplates ? <TelegramTemplateStudio /> : null}
     </div>
   )
 }

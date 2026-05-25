@@ -268,11 +268,10 @@ export default function TelegramTemplateStudio() {
   }
 
   return (
-    <SettingsCard className="bg-[hsl(var(--surface-soft)/0.18)]">
-      <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
-      <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+    <SettingsCard className="overflow-hidden bg-[hsl(var(--surface-soft)/0.18)] p-0">
+      <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
+        <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
             <Field label={t('settings.telegram.templates.choose')}>
               <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
                 {options.map(({ key, template }) => (
@@ -290,8 +289,10 @@ export default function TelegramTemplateStudio() {
               </Button>
             </div>
           </div>
+      </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
+      <div className="space-y-4 px-4 py-4">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
             <Field label={t('settings.telegram.templates.name')}>
               <Input
                 value={draft.name}
@@ -333,6 +334,8 @@ export default function TelegramTemplateStudio() {
               {t('settings.telegram.templates.chartImageCopy')}
             </div>
           </div>
+
+          <TelegramPreview preview={preview} showChart={draft.includeChart} />
 
           <TelegramTemplateEditor
             value={draft.body}
@@ -435,9 +438,6 @@ export default function TelegramTemplateStudio() {
               {saving ? t('common.saving') : t('settings.telegram.templates.save')}
             </Button>
           </SettingsActionBar>
-        </div>
-
-        <TelegramPreview preview={preview} showChart={draft.includeChart} />
       </div>
     </SettingsCard>
   )

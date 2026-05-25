@@ -1,16 +1,20 @@
-import { Send, ShieldCheck } from 'lucide-react'
+import { Activity, Bell, MessageSquareText, Route, Send, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
+import { cn } from '../../lib/cn'
 import { useNotificationsStore } from '../../store/notificationsStore'
 import DeliveryMonitorPanel from '../notifications/DeliveryMonitorPanel'
 import NotificationDeliveryFooter from '../notifications/NotificationDeliveryFooter'
 import { defaultDraft, telegramSourceLabel } from '../notifications/notificationSettings'
 import type { SettingsDraft } from '../notifications/notificationTypes'
 import { TelegramSettingsTab } from '../settings/modalTabs'
+import TelegramTemplateStudio from '../settings/modalTabs/TelegramTemplateStudio'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Switch from '../ui/Switch'
+
+type TelegramWorkspaceTab = 'setup' | 'routing' | 'templates' | 'monitor'
 
 export default function TelegramWorkspace() {
   const { t } = useI18n()
@@ -36,6 +40,7 @@ export default function TelegramWorkspace() {
   )
   const [draft, setDraft] = useState<SettingsDraft>(() => defaultDraft(settings))
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<TelegramWorkspaceTab>('setup')
 
   useEffect(() => {
     setDraft(defaultDraft(settings))
@@ -70,19 +75,68 @@ export default function TelegramWorkspace() {
   }
 
   return (
-    <main className="flex-1 overflow-hidden px-4 pb-4">
-      <div className="grid h-full min-h-0 gap-4 xl:grid-cols-[minmax(420px,0.92fr)_minmax(0,1.08fr)]">
-        <section className="min-h-0 overflow-y-auto">
-          <TelegramSettingsTab />
-        </section>
+    <main className="flex-1 overflow-y-auto px-4 pb-6 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
+      <div className="mx-auto max-w-[1280px] space-y-4">
+        <div className="sticky top-0 z-10 border-b border-border/50 bg-background/94 py-3 backdrop-blur">
+          <div className="inline-flex w-full flex-wrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1 md:w-auto">
+            {[
+              { id: 'setup' as const, label: 'Setup', icon: ShieldCheck },
+              { id: 'routing' as const, label: 'Routing', icon: Route },
+              { id: 'templates' as const, label: 'Templates', icon: MessageSquareText },
+              { id: 'monitor' as const, label: 'Monitor', icon: Activity },
+            ].map((tab) => {
+              const Icon = tab.icon
+              const active = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition md:flex-none',
+                    active
+                      ? 'border border-primary/24 bg-[hsl(var(--primary)/0.13)] text-[hsl(var(--primary))] shadow-[inset_0_1px_0_hsl(var(--foreground)/0.05)]'
+                      : 'hover:bg-[hsl(var(--surface-soft)/0.48)] hover:text-foreground',
+                  )}
+                >
+                  <Icon size={14} />
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
 
-        <section className="min-h-0 overflow-y-auto">
+        {error ? (
+          <div className="rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
+            <div className="flex items-start justify-between gap-3">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={clearError}
+                className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-2.5 py-1 text-[11px] text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {feedback ? (
+          <div className="rounded-[16px] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
+            {feedback}
+          </div>
+        ) : null}
+
+        {activeTab === 'setup' ? <TelegramSettingsTab showTemplates={false} /> : null}
+
+        {activeTab === 'routing' ? (
           <div className="space-y-4">
             <div className="shell-panel rounded-lg p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <ShieldCheck size={16} className="text-primary" />
+                    <Route size={16} className="text-primary" />
                     {t('workspace.telegram.routingTitle')}
                   </div>
                   <div className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
@@ -95,31 +149,13 @@ export default function TelegramWorkspace() {
               </div>
             </div>
 
-            {error ? (
-              <div className="rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
-                <div className="flex items-start justify-between gap-3">
-                  <span>{error}</span>
-                  <button
-                    type="button"
-                    onClick={clearError}
-                    className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-2.5 py-1 text-[11px] text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
-                  >
-                    {t('common.close')}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {feedback ? (
-              <div className="rounded-[16px] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
-                {feedback}
-              </div>
-            ) : null}
-
             <section className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.18)] p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-foreground">Telegram</div>
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Bell size={15} className="text-primary" />
+                    Telegram
+                  </div>
                   <div className="mt-1 text-xs leading-5 text-muted-foreground">
                     {t('notifications.telegramCopy')}
                   </div>
@@ -186,7 +222,6 @@ export default function TelegramWorkspace() {
               </div>
             </section>
 
-            <DeliveryMonitorPanel />
             <NotificationDeliveryFooter
               enabledEventCount={enabledEventCount}
               enabledGroupCount={enabledGroupCount}
@@ -194,7 +229,11 @@ export default function TelegramWorkspace() {
               onSave={() => void handleSave()}
             />
           </div>
-        </section>
+        ) : null}
+
+        {activeTab === 'templates' ? <TelegramTemplateStudio /> : null}
+
+        {activeTab === 'monitor' ? <DeliveryMonitorPanel /> : null}
       </div>
     </main>
   )
