@@ -1,5 +1,5 @@
 import { Eye, Image, Plus, Save, Send, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../../../i18n'
 import {
   api,
@@ -268,32 +268,30 @@ export default function TelegramTemplateStudio() {
   }
 
   return (
-    <SettingsCard className="overflow-hidden bg-[hsl(var(--surface-soft)/0.18)] p-0">
-      <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
-        <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-            <Field label={t('settings.telegram.templates.choose')}>
-              <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
-                {options.map(({ key, template }) => (
-                  <option key={key} value={key}>
-                    {template.is_builtin ? `${template.name} preset` : template.name}
-                  </option>
-                ))}
-                <option value="draft">{t('settings.telegram.templates.blank')}</option>
-              </Select>
-            </Field>
-            <div className="flex items-end">
-              <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
-                <Plus size={14} />
-                {t('settings.telegram.templates.new')}
-              </Button>
-            </div>
-          </div>
+    <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
+      <div className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-4 py-3">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
+          <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
+            <Plus size={14} />
+            {t('settings.telegram.templates.new')}
+          </Button>
+        </div>
+        <Field label={t('settings.telegram.templates.choose')}>
+          <Select value={selectedKey} onChange={(event) => handleSelect(event.target.value)}>
+            {options.map(({ key, template }) => (
+              <option key={key} value={key}>
+                {template.is_builtin ? `${template.name} preset` : template.name}
+              </option>
+            ))}
+            <option value="draft">{t('settings.telegram.templates.blank')}</option>
+          </Select>
+        </Field>
       </div>
 
-      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(520px,0.78fr)_minmax(360px,440px)] 2xl:grid-cols-[minmax(620px,0.74fr)_minmax(380px,460px)]">
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+        <div className="min-w-0 space-y-4">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
             <Field label={t('settings.telegram.templates.name')}>
               <Input
                 value={draft.name}
@@ -430,7 +428,7 @@ export default function TelegramTemplateStudio() {
           </SettingsActionBar>
         </div>
 
-        <div className="sticky top-[72px] max-w-[460px] space-y-3 justify-self-stretch">
+        <div className="sticky top-[72px] w-full max-w-[440px] space-y-3 justify-self-stretch">
           <TelegramPreview preview={preview} showChart={draft.includeChart} />
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -454,7 +452,7 @@ export default function TelegramTemplateStudio() {
   )
 }
 
-function TelegramPreview({
+const TelegramPreview = memo(function TelegramPreview({
   preview,
   showChart,
 }: {
@@ -516,9 +514,9 @@ function TelegramPreview({
       </div>
     </div>
   )
-}
+})
 
-function TelegramChartSnapshotPreview() {
+const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview() {
   const candles = [
     { x: 42, open: 130, close: 112, high: 142, low: 104 },
     { x: 64, open: 116, close: 126, high: 134, low: 108 },
@@ -645,7 +643,7 @@ function TelegramChartSnapshotPreview() {
       </svg>
     </div>
   )
-}
+})
 
 function buildTelegramPreviewChartPngBase64() {
   const canvas = document.createElement('canvas')

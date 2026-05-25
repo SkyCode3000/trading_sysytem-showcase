@@ -9,7 +9,7 @@ import {
   Underline,
   type LucideIcon,
 } from 'lucide-react'
-import { useMemo, useState, type RefObject } from 'react'
+import { useCallback, useMemo, useRef, type FocusEvent, type RefObject, type UIEvent } from 'react'
 import { useI18n, type TranslationKey } from '../../../i18n'
 import type { TelegramTemplateMacro } from '../../../lib/api'
 import Button from '../../ui/Button'
@@ -53,16 +53,25 @@ export default function TelegramTemplateEditor({
   onInsertMacro,
 }: TelegramTemplateEditorProps) {
   const { t } = useI18n()
-  const [scrollTop, setScrollTop] = useState(0)
+  const overlayRef = useRef<HTMLPreElement | null>(null)
   const normalizedMode = normalizeParseMode(parseMode)
-  const macroLabels = useMemo(
-    () => new Map(macros.map((macro) => [macro.key, macro.label])),
-    [macros],
-  )
-  const highlighted = useMemo(
-    () => highlightTelegramTemplate(value, normalizedMode, macroLabels),
-    [value, normalizedMode, macroLabels],
-  )
+  const highlighted = useMemo(() => highlightTelegramTemplate(value, normalizedMode), [value, normalizedMode])
+
+  const handleScroll = useCallback((event: UIEvent<HTMLTextAreaElement>) => {
+    if (overlayRef.current) {
+      overlayRef.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`
+    }
+  }, [])
+
+  const collapseSelectionOnBlur = useCallback((event: FocusEvent<HTMLTextAreaElement>) => {
+    const input = event.currentTarget
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== input) {
+        const caret = input.selectionEnd
+        input.setSelectionRange(caret, caret)
+      }
+    })
+  }, [])
 
   const applyFormat = (command: FormatCommand) => {
     const input = textareaRef.current
@@ -91,6 +100,7 @@ export default function TelegramTemplateEditor({
                 key={action.command}
                 variant="ghost"
                 size="xs"
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => applyFormat(action.command)}
                 title={t(action.labelKey)}
                 className="h-8 w-8 px-0"
@@ -108,9 +118,9 @@ export default function TelegramTemplateEditor({
 
         <div className="relative overflow-hidden bg-[hsl(var(--surface)/0.86)]">
           <pre
+            ref={overlayRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[1] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
-            style={{ transform: `translateY(-${scrollTop}px)` }}
+            className="pointer-events-none absolute inset-0 z-[1] m-0 select-none whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
           >
             {highlighted.length ? highlighted : <span className="text-muted-foreground">...</span>}
           </pre>
@@ -120,7 +130,8 @@ export default function TelegramTemplateEditor({
             rows={12}
             spellCheck={false}
             onChange={(event) => onValueChange(event.target.value)}
-            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            onScroll={handleScroll}
+            onBlur={collapseSelectionOnBlur}
             className="relative z-[2] block w-full resize-y border-0 bg-transparent px-3 py-2 font-mono text-[13px] leading-5 text-transparent caret-[hsl(var(--foreground))] opacity-100 outline-none selection:bg-[hsl(var(--primary)/0.28)]"
             style={{
               backgroundColor: 'transparent',
@@ -136,6 +147,7 @@ export default function TelegramTemplateEditor({
             <button
               key={macro.key}
               type="button"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => onInsertMacro(macro.key)}
               title={`{{${macro.key}}} -> ${macro.sample}`}
               className="inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-[hsl(var(--primary)/0.08)] px-2.5 py-1.5 text-xs text-foreground transition hover:border-primary/35 hover:bg-[hsl(var(--primary)/0.13)]"
@@ -249,7 +261,7 @@ function defaultSelection(command: FormatCommand) {
   return 'text'
 }
 
-function highlightTelegramTemplate(value: string, parseMode: ParseMode, macroLabels: Map<string, string>) {
+function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
   const pattern =
     parseMode === 'html'
       ? /(\{\{[^}]+\}\}|<\/?[a-z][^>]*>)/gi
@@ -266,7 +278,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode, macroLab
         </span>,
       )
     }
-    parts.push(renderHighlightedToken(match[0], parseMode, macroLabels, `token-${match.index}`))
+    parts.push(renderHighlightedToken(match[0], parseMode, `token-${match.index}`))
     lastIndex = match.index + match[0].length
   }
 
@@ -281,16 +293,15 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode, macroLab
   return parts
 }
 
-function renderHighlightedToken(token: string, parseMode: ParseMode, macroLabels: Map<string, string>, key: string) {
+function renderHighlightedToken(token: string, parseMode: ParseMode, key: string) {
   const macroKey = macroKeyFromToken(token)
   if (macroKey) {
-    const label = macroLabels.get(macroKey) ?? humanizeMacroKey(macroKey)
     return (
       <span
         key={key}
-        className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-primary/25 bg-[hsl(var(--primary)/0.12)] px-1.5 py-0.5 align-baseline font-sans text-[12px] font-semibold leading-4 text-[hsl(var(--primary))]"
+        className="rounded-[3px] bg-[hsl(var(--primary)/0.10)] text-[hsl(var(--primary))] shadow-[0_0_0_1px_hsl(var(--primary)/0.14)]"
       >
-        {label}
+        {token}
       </span>
     )
   }
@@ -307,17 +318,9 @@ function macroKeyFromToken(token: string) {
   return match?.[1]?.trim() ?? null
 }
 
-function humanizeMacroKey(key: string) {
-  return key
-    .split('_')
-    .filter(Boolean)
-    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
-    .join(' ')
-}
-
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'font-semibold text-[hsl(var(--primary))]'
-  if (parseMode === 'html') return 'font-semibold text-cyan-300'
-  if (token.startsWith('[')) return 'font-semibold text-[hsl(var(--tv-green))]'
-  return 'font-semibold text-[hsl(var(--primary))]'
+  if (token.startsWith('{{')) return 'text-[hsl(var(--primary))]'
+  if (parseMode === 'html') return 'text-cyan-300'
+  if (token.startsWith('[')) return 'text-[hsl(var(--tv-green))]'
+  return 'text-[hsl(var(--primary))]'
 }
