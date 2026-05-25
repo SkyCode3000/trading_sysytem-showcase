@@ -7,6 +7,7 @@ pub mod compile;
 pub mod data;
 pub(crate) mod input_schema;
 pub mod notifications;
+pub mod ops;
 pub mod profile;
 pub(crate) mod syminfo;
 pub mod telegram;

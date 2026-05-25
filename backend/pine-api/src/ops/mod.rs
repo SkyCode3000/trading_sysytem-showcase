@@ -1,0 +1,257 @@
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpsCapabilityKind {
+    Command,
+    Query,
+    Delivery,
+    Workflow,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpsSurface {
+    Api,
+    Ui,
+    Telegram,
+    Webhook,
+    Scheduler,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OpsRiskLevel {
+    ReadOnly,
+    Low,
+    Medium,
+    High,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OpsCapability {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub kind: OpsCapabilityKind,
+    pub surfaces: Vec<OpsSurface>,
+    pub risk: OpsRiskLevel,
+    pub owner_only: bool,
+    pub requires_confirmation: bool,
+    pub audit_required: bool,
+    pub async_execution: bool,
+    pub implemented: bool,
+}
+
+pub fn capability_catalog() -> Vec<OpsCapability> {
+    vec![
+        query(
+            "strategy.status",
+            "Strategy status",
+            "Read compile, certification, health, optimizer, and linked bot state for one strategy.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
+        query(
+            "bot.list",
+            "Bot list",
+            "Read the user's bots, runtime modes, latest stats, and operational state.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
+        query(
+            "delivery.latest_events",
+            "Delivery latest events",
+            "Read recent outbound delivery attempts across Telegram and future providers.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            false,
+        ),
+        command(
+            "strategy.compile",
+            "Compile strategy",
+            "Queue a saved strategy compile job and report progress through events.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            OpsRiskLevel::Low,
+            true,
+            true,
+            true,
+        ),
+        command(
+            "optimizer.run",
+            "Run optimizer",
+            "Queue an optimizer run from an approved preset, schedule, or strategy control context.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            OpsRiskLevel::Medium,
+            true,
+            true,
+            true,
+        ),
+        command(
+            "optimizer.verify_exact",
+            "Verify exact",
+            "Queue a narrow exact verification run before promotion or bot control.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            OpsRiskLevel::Medium,
+            true,
+            true,
+            true,
+        ),
+        command(
+            "bot.start",
+            "Start bot",
+            "Start an existing bot after owner confirmation and audit.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            OpsRiskLevel::High,
+            true,
+            true,
+            true,
+        ),
+        command(
+            "bot.stop",
+            "Stop bot",
+            "Stop a running bot after owner confirmation and audit.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            OpsRiskLevel::High,
+            true,
+            true,
+            true,
+        ),
+        delivery(
+            "telegram.send_message",
+            "Telegram send message",
+            "Deliver a prepared operational message through a configured Telegram bot.",
+            vec![OpsSurface::Telegram],
+            true,
+        ),
+        delivery(
+            "webhook.deliver",
+            "Webhook deliver",
+            "Deliver a prepared event payload to a configured webhook destination.",
+            vec![OpsSurface::Webhook],
+            false,
+        ),
+        workflow(
+            "telegram.setup_wizard",
+            "Telegram setup wizard",
+            "Validate token, destination, permissions, and a test delivery for a Telegram route.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            false,
+        ),
+        workflow(
+            "signal.shadow_room",
+            "Shadow signal room",
+            "Publish paper/forward-only signal history to a dedicated Telegram room.",
+            vec![OpsSurface::Ui, OpsSurface::Telegram, OpsSurface::Scheduler],
+            false,
+        ),
+    ]
+}
+
+fn query(
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    surfaces: Vec<OpsSurface>,
+    implemented: bool,
+) -> OpsCapability {
+    OpsCapability {
+        id,
+        title,
+        description,
+        kind: OpsCapabilityKind::Query,
+        surfaces,
+        risk: OpsRiskLevel::ReadOnly,
+        owner_only: true,
+        requires_confirmation: false,
+        audit_required: true,
+        async_execution: false,
+        implemented,
+    }
+}
+
+fn command(
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    surfaces: Vec<OpsSurface>,
+    risk: OpsRiskLevel,
+    owner_only: bool,
+    requires_confirmation: bool,
+    implemented: bool,
+) -> OpsCapability {
+    OpsCapability {
+        id,
+        title,
+        description,
+        kind: OpsCapabilityKind::Command,
+        surfaces,
+        risk,
+        owner_only,
+        requires_confirmation,
+        audit_required: true,
+        async_execution: true,
+        implemented,
+    }
+}
+
+fn delivery(
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    surfaces: Vec<OpsSurface>,
+    implemented: bool,
+) -> OpsCapability {
+    OpsCapability {
+        id,
+        title,
+        description,
+        kind: OpsCapabilityKind::Delivery,
+        surfaces,
+        risk: OpsRiskLevel::Low,
+        owner_only: true,
+        requires_confirmation: false,
+        audit_required: true,
+        async_execution: true,
+        implemented,
+    }
+}
+
+fn workflow(
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    surfaces: Vec<OpsSurface>,
+    implemented: bool,
+) -> OpsCapability {
+    OpsCapability {
+        id,
+        title,
+        description,
+        kind: OpsCapabilityKind::Workflow,
+        surfaces,
+        risk: OpsRiskLevel::Medium,
+        owner_only: true,
+        requires_confirmation: true,
+        audit_required: true,
+        async_execution: true,
+        implemented,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn capability_ids_are_unique() {
+        let mut ids = HashSet::new();
+        for capability in capability_catalog() {
+            assert!(
+                ids.insert(capability.id),
+                "duplicate ops capability id: {}",
+                capability.id
+            );
+        }
+    }
+}

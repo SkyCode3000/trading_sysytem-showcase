@@ -1,5 +1,17 @@
-use super::*;
 use std::time::Instant;
+
+use reqwest::Client;
+use serde_json::{json, Value};
+
+use crate::config::TelegramConfig;
+
+const TELEGRAM_TIMEOUT_SECS: u64 = 10;
+
+#[derive(Clone)]
+pub(super) struct TelegramDeliveryClient {
+    client: Client,
+    config: TelegramConfig,
+}
 
 #[derive(Debug)]
 pub(super) struct TelegramSendOutcome {
@@ -16,31 +28,28 @@ pub(super) struct TelegramSendError {
     pub latency_ms: i64,
 }
 
-impl NotificationService {
-    pub(super) fn resolve_telegram_bot_token(&self, settings: &Value) -> Option<String> {
-        parse_telegram_settings(settings)
-            .bot_token
-            .or_else(|| self.telegram.bot_token.clone())
-            .filter(|value| !value.trim().is_empty())
+impl TelegramDeliveryClient {
+    pub fn new(config: TelegramConfig) -> Self {
+        let client = Client::builder()
+            .timeout(std::time::Duration::from_secs(TELEGRAM_TIMEOUT_SECS))
+            .build()
+            .unwrap_or_else(|_| Client::new());
+        Self { client, config }
     }
 
-    pub(super) async fn should_emit_bot_status(
-        &self,
-        user_id: Uuid,
-        bot_id: &str,
-        status: &str,
-    ) -> bool {
-        let key = format!("{user_id}:{bot_id}");
-        let mut cache = self.bot_status_cache.lock().await;
-        match cache.get(&key) {
-            Some(previous) if previous == status => false,
-            _ => {
-                cache.insert(key, status.to_string());
-                true
-            }
-        }
+    pub fn default_bot_available(&self) -> bool {
+        self.config
+            .bot_token
+            .as_ref()
+            .map(|value| !value.trim().is_empty())
+            .unwrap_or(false)
     }
-    pub(super) async fn send_telegram_message_raw(
+
+    pub fn default_bot_token(&self) -> Option<String> {
+        self.config.bot_token.clone()
+    }
+
+    pub async fn send_message(
         &self,
         bot_token: Option<&str>,
         chat_id: &str,
@@ -57,7 +66,7 @@ impl NotificationService {
         };
         let url = format!(
             "{}/bot{}/sendMessage",
-            self.telegram.api_base_url.trim_end_matches('/'),
+            self.config.api_base_url.trim_end_matches('/'),
             bot_token
         );
         let response = self
