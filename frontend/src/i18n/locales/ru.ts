@@ -217,6 +217,7 @@ export const ru = {
   'settings.telegram.templates.optionCustom': 'Свой',
   'settings.telegram.templates.customTemplates': 'Свои шаблоны',
   'settings.telegram.templates.presets': 'Пресеты',
+  'settings.telegram.templates.items': 'элементов',
   'settings.telegram.templates.noCustomTemplates': 'Своих шаблонов пока нет. Сохрани пресет или черновик, чтобы создать первый.',
   'settings.telegram.templates.statePreset': 'Пресет',
   'settings.telegram.templates.stateCustom': 'Свой',

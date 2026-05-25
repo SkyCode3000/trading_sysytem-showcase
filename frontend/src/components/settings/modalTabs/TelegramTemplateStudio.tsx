@@ -13,7 +13,7 @@ import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
 import Switch from '../../ui/Switch'
-import { Field, SectionTitle, SettingsActionBar, SettingsCard } from '../SettingsModalLayout'
+import { Field, SettingsActionBar, SettingsCard } from '../SettingsModalLayout'
 import TelegramTemplateEditor from './TelegramTemplateEditor'
 
 type Draft = {
@@ -285,8 +285,15 @@ export default function TelegramTemplateStudio() {
     <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
       <div className="grid items-start xl:grid-cols-[280px_minmax(0,1fr)_minmax(320px,400px)] 2xl:grid-cols-[300px_minmax(0,1fr)_minmax(340px,420px)]">
         <aside className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <SectionTitle>{t('settings.telegram.templates.title')}</SectionTitle>
+          <div className="mb-4 flex min-h-[66px] items-center justify-between gap-3 rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                {t('settings.telegram.templates.title')}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {templates.length + presets.length} {t('settings.telegram.templates.items')}
+              </div>
+            </div>
             <Button variant="secondary" size="sm" onClick={() => setDraft(emptyDraft())}>
               <Plus size={14} />
               {t('settings.telegram.templates.new')}

@@ -215,6 +215,7 @@ export const en = {
   'settings.telegram.templates.optionCustom': 'Custom',
   'settings.telegram.templates.customTemplates': 'Custom templates',
   'settings.telegram.templates.presets': 'Presets',
+  'settings.telegram.templates.items': 'items',
   'settings.telegram.templates.noCustomTemplates': 'No custom templates yet. Save a preset or draft to create one.',
   'settings.telegram.templates.statePreset': 'Preset',
   'settings.telegram.templates.stateCustom': 'Custom',
