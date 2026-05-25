@@ -8,6 +8,7 @@ import {
   type TelegramRenderedMessagePreview,
   type TelegramTemplateMacro,
 } from '../../../lib/api'
+import { useNotificationsStore } from '../../../store/notificationsStore'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
@@ -54,6 +55,7 @@ const emptyDraft = (): Draft => ({
 
 export default function TelegramTemplateStudio() {
   const { t } = useI18n()
+  const storeTelegramChatId = useNotificationsStore((state) => state.settings?.channels.telegram_chat_id ?? null)
   const [templates, setTemplates] = useState<TelegramMessageTemplate[]>([])
   const [presets, setPresets] = useState<TelegramMessageTemplate[]>([])
   const [macros, setMacros] = useState<TelegramTemplateMacro[]>([])
@@ -67,8 +69,9 @@ export default function TelegramTemplateStudio() {
   const [sendingTest, setSendingTest] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [telegramChatId, setTelegramChatId] = useState<string | null>(null)
+  const [telegramChatIdFallback, setTelegramChatIdFallback] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const telegramChatId = storeTelegramChatId ?? telegramChatIdFallback
 
   const loadTemplates = useCallback(async () => {
     setLoading(true)
@@ -92,7 +95,7 @@ export default function TelegramTemplateStudio() {
     void loadTemplates()
     api
       .getNotificationSettings()
-      .then((settings) => setTelegramChatId(settings.channels.telegram_chat_id ?? null))
+      .then((settings) => setTelegramChatIdFallback(settings.channels.telegram_chat_id ?? null))
       .catch(() => undefined)
   }, [loadTemplates])
 
