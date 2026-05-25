@@ -43,14 +43,19 @@ pub struct DeliveryEventSummary {
     pub payload_preview: Value,
     pub status: String,
     pub attempt_count: i32,
+    pub retryable: bool,
+    pub max_attempts: i32,
     pub provider_status: Option<i32>,
     pub provider_response: Option<Value>,
     pub error_message: Option<String>,
     pub latency_ms: Option<i64>,
+    pub next_attempt_at: Option<i64>,
+    pub last_attempt_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
     pub sent_at: Option<i64>,
     pub failed_at: Option<i64>,
+    pub canceled_at: Option<i64>,
 }
 
 pub async fn list_events(
@@ -113,14 +118,19 @@ pub fn delivery_event_summary(record: OutboundDeliveryEventRecord) -> DeliveryEv
         payload_preview: record.payload_preview,
         status: record.status,
         attempt_count: record.attempt_count,
+        retryable: record.retryable,
+        max_attempts: record.max_attempts,
         provider_status: record.provider_status,
         provider_response: record.provider_response,
         error_message: record.error_message,
         latency_ms: record.latency_ms,
+        next_attempt_at: record.next_attempt_at.map(|value| value.timestamp_millis()),
+        last_attempt_at: record.last_attempt_at.map(|value| value.timestamp_millis()),
         created_at: record.created_at.timestamp_millis(),
         updated_at: record.updated_at.timestamp_millis(),
         sent_at: record.sent_at.map(|value| value.timestamp_millis()),
         failed_at: record.failed_at.map(|value| value.timestamp_millis()),
+        canceled_at: record.canceled_at.map(|value| value.timestamp_millis()),
     }
 }
 
@@ -174,16 +184,22 @@ mod tests {
             idempotency_key: Some("idem-1".to_string()),
             payload_hash: "hash".to_string(),
             payload_preview: json!({"kind": "text", "text": "hello"}),
+            payload: json!({"kind": "text", "text": "hello"}),
             status: "sent".to_string(),
             attempt_count: 1,
+            retryable: false,
+            max_attempts: 3,
             provider_status: Some(200),
             provider_response: Some(json!({"ok": true})),
             error_message: None,
             latency_ms: Some(12),
+            next_attempt_at: None,
+            last_attempt_at: Some(at),
             created_at: at,
             updated_at: at,
             sent_at: Some(at),
             failed_at: None,
+            canceled_at: None,
         }
     }
 }

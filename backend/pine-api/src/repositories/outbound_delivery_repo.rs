@@ -17,16 +17,22 @@ pub struct OutboundDeliveryEventRecord {
     pub idempotency_key: Option<String>,
     pub payload_hash: String,
     pub payload_preview: Value,
+    pub payload: Value,
     pub status: String,
     pub attempt_count: i32,
+    pub retryable: bool,
+    pub max_attempts: i32,
     pub provider_status: Option<i32>,
     pub provider_response: Option<Value>,
     pub error_message: Option<String>,
     pub latency_ms: Option<i64>,
+    pub next_attempt_at: Option<DateTime<Utc>>,
+    pub last_attempt_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub sent_at: Option<DateTime<Utc>>,
     pub failed_at: Option<DateTime<Utc>>,
+    pub canceled_at: Option<DateTime<Utc>>,
 }
 
 pub struct OutboundDeliveryRepository {
@@ -45,6 +51,8 @@ pub struct CreateOutboundDeliveryEventParams<'a> {
     pub idempotency_key: Option<&'a str>,
     pub payload_hash: &'a str,
     pub payload_preview: &'a Value,
+    pub payload: &'a Value,
+    pub max_attempts: i32,
 }
 
 pub struct CompleteOutboundDeliveryEventParams<'a> {
@@ -55,6 +63,8 @@ pub struct CompleteOutboundDeliveryEventParams<'a> {
     pub provider_response: Option<&'a Value>,
     pub error_message: Option<&'a str>,
     pub latency_ms: Option<i64>,
+    pub retryable: bool,
+    pub next_attempt_at: Option<DateTime<Utc>>,
 }
 
 pub struct ListOutboundDeliveryEventsParams<'a> {
@@ -90,9 +100,11 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
+                max_attempts,
                 status
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'queued')
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'queued')
             RETURNING
                 id,
                 user_id,
@@ -106,16 +118,22 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
                 status,
                 attempt_count,
+                retryable,
+                max_attempts,
                 provider_status,
                 provider_response,
                 error_message,
                 latency_ms,
+                next_attempt_at,
+                last_attempt_at,
                 created_at,
                 updated_at,
                 sent_at,
-                failed_at
+                failed_at,
+                canceled_at
             "#,
         )
         .bind(Uuid::new_v4())
@@ -130,6 +148,8 @@ impl OutboundDeliveryRepository {
         .bind(params.idempotency_key)
         .bind(params.payload_hash)
         .bind(params.payload_preview)
+        .bind(params.payload)
+        .bind(params.max_attempts)
         .fetch_one(&self.pool)
         .await?;
 
@@ -158,16 +178,22 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
                 status,
                 attempt_count,
+                retryable,
+                max_attempts,
                 provider_status,
                 provider_response,
                 error_message,
                 latency_ms,
+                next_attempt_at,
+                last_attempt_at,
                 created_at,
                 updated_at,
                 sent_at,
-                failed_at
+                failed_at,
+                canceled_at
             FROM outbound_delivery_events
             WHERE user_id = $1
               AND channel = $2
@@ -202,9 +228,13 @@ impl OutboundDeliveryRepository {
                 provider_response = $5,
                 error_message = $6,
                 latency_ms = $7,
+                retryable = $8,
+                next_attempt_at = $9,
+                last_attempt_at = now(),
                 updated_at = now(),
                 sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE sent_at END,
-                failed_at = CASE WHEN $2 = 'failed' THEN now() ELSE failed_at END
+                failed_at = CASE WHEN $2 = 'failed' THEN now() ELSE failed_at END,
+                canceled_at = CASE WHEN $2 = 'canceled' THEN now() ELSE canceled_at END
             WHERE id = $1
             RETURNING
                 id,
@@ -219,16 +249,22 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
                 status,
                 attempt_count,
+                retryable,
+                max_attempts,
                 provider_status,
                 provider_response,
                 error_message,
                 latency_ms,
+                next_attempt_at,
+                last_attempt_at,
                 created_at,
                 updated_at,
                 sent_at,
-                failed_at
+                failed_at,
+                canceled_at
             "#,
         )
         .bind(params.id)
@@ -238,6 +274,8 @@ impl OutboundDeliveryRepository {
         .bind(params.provider_response)
         .bind(params.error_message)
         .bind(params.latency_ms)
+        .bind(params.retryable)
+        .bind(params.next_attempt_at)
         .fetch_one(&self.pool)
         .await?;
 
@@ -263,16 +301,22 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
                 status,
                 attempt_count,
+                retryable,
+                max_attempts,
                 provider_status,
                 provider_response,
                 error_message,
                 latency_ms,
+                next_attempt_at,
+                last_attempt_at,
                 created_at,
                 updated_at,
                 sent_at,
-                failed_at
+                failed_at,
+                canceled_at
             FROM outbound_delivery_events
             WHERE user_id = $1
                 AND ($2::TEXT IS NULL OR channel = $2)
@@ -315,20 +359,136 @@ impl OutboundDeliveryRepository {
                 idempotency_key,
                 payload_hash,
                 payload_preview,
+                payload,
                 status,
                 attempt_count,
+                retryable,
+                max_attempts,
                 provider_status,
                 provider_response,
                 error_message,
                 latency_ms,
+                next_attempt_at,
+                last_attempt_at,
                 created_at,
                 updated_at,
                 sent_at,
-                failed_at
+                failed_at,
+                canceled_at
             FROM outbound_delivery_events
             WHERE user_id = $1
               AND id = $2
             LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(event_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_outbound_delivery).transpose()
+    }
+
+    pub async fn list_due_retries_for_user(
+        &self,
+        user_id: Uuid,
+        limit: i64,
+    ) -> Result<Vec<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                payload,
+                status,
+                attempt_count,
+                retryable,
+                max_attempts,
+                provider_status,
+                provider_response,
+                error_message,
+                latency_ms,
+                next_attempt_at,
+                last_attempt_at,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at,
+                canceled_at
+            FROM outbound_delivery_events
+            WHERE user_id = $1
+              AND status = 'retrying'
+              AND retryable = true
+              AND attempt_count < max_attempts
+              AND next_attempt_at <= now()
+            ORDER BY next_attempt_at ASC, created_at ASC
+            LIMIT $2
+            "#,
+        )
+        .bind(user_id)
+        .bind(limit.clamp(1, 100))
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_outbound_delivery).collect()
+    }
+
+    pub async fn cancel_retry_for_user(
+        &self,
+        user_id: Uuid,
+        event_id: Uuid,
+    ) -> Result<Option<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            UPDATE outbound_delivery_events
+            SET
+                status = 'canceled',
+                retryable = false,
+                next_attempt_at = NULL,
+                updated_at = now(),
+                canceled_at = now()
+            WHERE user_id = $1
+              AND id = $2
+              AND status = 'retrying'
+            RETURNING
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                payload,
+                status,
+                attempt_count,
+                retryable,
+                max_attempts,
+                provider_status,
+                provider_response,
+                error_message,
+                latency_ms,
+                next_attempt_at,
+                last_attempt_at,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at,
+                canceled_at
             "#,
         )
         .bind(user_id)
@@ -356,15 +516,21 @@ fn row_to_outbound_delivery(
         idempotency_key: row.get("idempotency_key"),
         payload_hash: row.get("payload_hash"),
         payload_preview: row.get("payload_preview"),
+        payload: row.get("payload"),
         status: row.get("status"),
         attempt_count: row.get("attempt_count"),
+        retryable: row.get("retryable"),
+        max_attempts: row.get("max_attempts"),
         provider_status: row.get("provider_status"),
         provider_response: row.get("provider_response"),
         error_message: row.get("error_message"),
         latency_ms: row.get("latency_ms"),
+        next_attempt_at: row.get("next_attempt_at"),
+        last_attempt_at: row.get("last_attempt_at"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
         sent_at: row.get("sent_at"),
         failed_at: row.get("failed_at"),
+        canceled_at: row.get("canceled_at"),
     })
 }

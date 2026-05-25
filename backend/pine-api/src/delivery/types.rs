@@ -13,6 +13,13 @@ impl DeliveryChannel {
             Self::Telegram => "telegram",
         }
     }
+
+    pub fn from_str(value: &str) -> Option<Self> {
+        match value {
+            "telegram" => Some(Self::Telegram),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +37,16 @@ impl DeliveryDestinationKind {
             Self::Channel => "channel",
             Self::Group => "group",
             Self::Webhook => "webhook",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Option<Self> {
+        match value {
+            "chat" => Some(Self::Chat),
+            "channel" => Some(Self::Channel),
+            "group" => Some(Self::Group),
+            "webhook" => Some(Self::Webhook),
+            _ => None,
         }
     }
 }
@@ -69,6 +86,22 @@ impl DeliveryPayload {
                 "kind": "text",
                 "text": truncate_preview(text, 512),
             }),
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        match self {
+            Self::Text { text } => json!({
+                "kind": "text",
+                "text": text,
+            }),
+        }
+    }
+
+    pub fn from_json(value: &Value) -> Option<Self> {
+        match value.get("kind").and_then(Value::as_str) {
+            Some("text") => value.get("text").and_then(Value::as_str).map(Self::text),
+            _ => None,
         }
     }
 
@@ -151,21 +184,30 @@ pub struct DeliveryAudit {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeliveryStatus {
+    Queued,
     Sent,
     Failed,
+    Retrying,
+    Canceled,
 }
 
 impl DeliveryStatus {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Queued => "queued",
             Self::Sent => "sent",
             Self::Failed => "failed",
+            Self::Retrying => "retrying",
+            Self::Canceled => "canceled",
         }
     }
 
     pub fn from_str(value: &str) -> Self {
         match value {
+            "queued" => Self::Queued,
             "sent" => Self::Sent,
+            "retrying" => Self::Retrying,
+            "canceled" => Self::Canceled,
             _ => Self::Failed,
         }
     }
@@ -185,6 +227,10 @@ pub struct DeliveryResult {
 impl DeliveryResult {
     pub fn is_sent(&self) -> bool {
         self.status == DeliveryStatus::Sent
+    }
+
+    pub fn is_terminal_failure(&self) -> bool {
+        self.status == DeliveryStatus::Failed || self.status == DeliveryStatus::Canceled
     }
 }
 
@@ -270,5 +316,15 @@ mod tests {
 
         assert_eq!(request.destination.kind.as_str(), "channel");
         assert_eq!(request.destination.reference, "@signals");
+    }
+
+    #[test]
+    fn text_payload_round_trips_for_retry_queue() {
+        let payload = DeliveryPayload::text("hello retry");
+        assert_eq!(
+            DeliveryPayload::from_json(&payload.to_json())
+                .and_then(|value| { value.as_text().map(ToOwned::to_owned) }),
+            Some("hello retry".to_string())
+        );
     }
 }

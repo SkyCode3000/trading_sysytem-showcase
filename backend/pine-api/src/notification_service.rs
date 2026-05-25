@@ -17,6 +17,7 @@ use crate::notification_types::{
 };
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
+use crate::repositories::outbound_delivery_repo::OutboundDeliveryEventRecord;
 use crate::repositories::user_repo::UserRepository;
 use crate::services::delivery_routes::{
     resolve_telegram_destinations_for_event, route_idempotency_key,
@@ -250,6 +251,17 @@ impl NotificationService {
                     idempotency_key: None,
                 },
             )
+            .await
+    }
+
+    pub(crate) async fn retry_outbound_delivery(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        record: OutboundDeliveryEventRecord,
+    ) -> Result<crate::delivery::DeliveryResult, String> {
+        self.delivery
+            .retry_outbound_event(pool, settings, record)
             .await
     }
 

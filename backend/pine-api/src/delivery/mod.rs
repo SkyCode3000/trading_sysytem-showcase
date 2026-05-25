@@ -1,3 +1,4 @@
+use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 use sqlx::postgres::PgPool;
 use tracing::warn;
@@ -35,6 +36,10 @@ pub struct DeliveryAuditContext<'a> {
     pub correlation_id: Option<&'a str>,
     pub idempotency_key: Option<&'a str>,
 }
+
+const DEFAULT_MAX_DELIVERY_ATTEMPTS: i32 = 3;
+const BASE_RETRY_DELAY_SECONDS: i64 = 30;
+const MAX_RETRY_DELAY_SECONDS: i64 = 15 * 60;
 
 impl DeliveryService {
     pub fn new(telegram: TelegramConfig) -> Self {
@@ -204,6 +209,7 @@ impl DeliveryService {
             }
         }
         let payload_preview = request.payload.preview();
+        let payload = request.payload.to_json();
         let payload_hash = request.payload.hash();
         let record = repo
             .create_queued(CreateOutboundDeliveryEventParams {
@@ -218,40 +224,95 @@ impl DeliveryService {
                 idempotency_key: request.idempotency_key.as_deref(),
                 payload_hash: &payload_hash,
                 payload_preview: &payload_preview,
+                payload: &payload,
+                max_attempts: DEFAULT_MAX_DELIVERY_ATTEMPTS,
             })
             .await
             .map_err(|error| error.to_string())?;
 
+        self.attempt_record_delivery(&repo, settings, record, request, 1)
+            .await
+    }
+
+    pub async fn retry_outbound_event(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        record: crate::repositories::outbound_delivery_repo::OutboundDeliveryEventRecord,
+    ) -> Result<DeliveryResult, String> {
+        let request = request_from_record(&record)?;
+        let repo = OutboundDeliveryRepository::new(pool.clone());
+        self.attempt_record_delivery(
+            &repo,
+            settings,
+            record.clone(),
+            request,
+            record.attempt_count + 1,
+        )
+        .await
+    }
+
+    async fn attempt_record_delivery(
+        &self,
+        repo: &OutboundDeliveryRepository,
+        settings: &Value,
+        record: crate::repositories::outbound_delivery_repo::OutboundDeliveryEventRecord,
+        request: DeliveryRequest,
+        attempt_count: i32,
+    ) -> Result<DeliveryResult, String> {
         let result = match request.channel {
             DeliveryChannel::Telegram => self.deliver_telegram(settings, &request).await,
         };
         let completion = match result {
-            Ok(provider) => (
-                DeliveryStatus::Sent,
-                provider.provider_status,
-                provider.provider_response,
-                None,
-                Some(provider.latency_ms),
-            ),
-            Err(error) => (
-                DeliveryStatus::Failed,
-                error.provider_status,
-                error.provider_response,
-                Some(error.message),
-                Some(error.latency_ms),
-            ),
+            Ok(provider) => DeliveryCompletion {
+                status: DeliveryStatus::Sent,
+                provider_status: provider.provider_status,
+                provider_response: provider.provider_response,
+                error_message: None,
+                latency_ms: Some(provider.latency_ms),
+                retryable: false,
+                next_attempt_at: None,
+            },
+            Err(error) => {
+                let retryable = is_retryable_telegram_error(
+                    error.provider_status,
+                    &error.message,
+                    &error.provider_response,
+                );
+                let can_retry = retryable && attempt_count < record.max_attempts;
+                DeliveryCompletion {
+                    status: if can_retry {
+                        DeliveryStatus::Retrying
+                    } else {
+                        DeliveryStatus::Failed
+                    },
+                    provider_status: error.provider_status,
+                    provider_response: error.provider_response.clone(),
+                    error_message: Some(error.message),
+                    latency_ms: Some(error.latency_ms),
+                    retryable,
+                    next_attempt_at: can_retry.then(|| {
+                        next_retry_at(
+                            attempt_count,
+                            error.provider_status,
+                            &error.provider_response,
+                        )
+                    }),
+                }
+            }
         };
 
-        let (status, provider_status, provider_response, error_message, latency_ms) = completion;
         let complete_result = repo
             .complete(CompleteOutboundDeliveryEventParams {
                 id: record.id,
-                status: status.as_str(),
-                attempt_count: 1,
-                provider_status,
-                provider_response: Some(&provider_response),
-                error_message: error_message.as_deref(),
-                latency_ms,
+                status: completion.status.as_str(),
+                attempt_count,
+                provider_status: completion.provider_status,
+                provider_response: Some(&completion.provider_response),
+                error_message: completion.error_message.as_deref(),
+                latency_ms: completion.latency_ms,
+                retryable: completion.retryable,
+                next_attempt_at: completion.next_attempt_at,
             })
             .await;
         if let Err(error) = complete_result {
@@ -264,12 +325,12 @@ impl DeliveryService {
 
         Ok(DeliveryResult {
             event_id: record.id,
-            status,
-            attempt_count: 1,
-            provider_status,
-            provider_response,
-            error_message,
-            latency_ms,
+            status: completion.status,
+            attempt_count,
+            provider_status: completion.provider_status,
+            provider_response: completion.provider_response,
+            error_message: completion.error_message,
+            latency_ms: completion.latency_ms,
         })
     }
 
@@ -311,6 +372,121 @@ impl DeliveryService {
             .bot_token
             .or_else(|| self.telegram.default_bot_token())
             .filter(|value| !value.trim().is_empty())
+    }
+}
+
+struct DeliveryCompletion {
+    status: DeliveryStatus,
+    provider_status: Option<i32>,
+    provider_response: Value,
+    error_message: Option<String>,
+    latency_ms: Option<i64>,
+    retryable: bool,
+    next_attempt_at: Option<DateTime<Utc>>,
+}
+
+fn request_from_record(
+    record: &crate::repositories::outbound_delivery_repo::OutboundDeliveryEventRecord,
+) -> Result<DeliveryRequest, String> {
+    let channel = DeliveryChannel::from_str(&record.channel)
+        .ok_or_else(|| format!("Unsupported delivery channel: {}", record.channel))?;
+    let destination_kind = DeliveryDestinationKind::from_str(&record.destination_kind)
+        .ok_or_else(|| format!("Unsupported destination kind: {}", record.destination_kind))?;
+    let payload = DeliveryPayload::from_json(&record.payload)
+        .ok_or_else(|| "Delivery retry payload is missing or unsupported.".to_string())?;
+    Ok(DeliveryRequest {
+        user_id: record.user_id,
+        channel,
+        destination: DeliveryDestination::telegram(
+            destination_kind,
+            record.destination_ref.clone(),
+        ),
+        payload,
+        event_kind: record.event_kind.clone(),
+        source_kind: record.source_kind.clone(),
+        source_id: record.source_id.clone(),
+        correlation_id: record.correlation_id.clone(),
+        idempotency_key: record.idempotency_key.clone(),
+    })
+}
+
+fn is_retryable_telegram_error(
+    provider_status: Option<i32>,
+    message: &str,
+    provider_response: &Value,
+) -> bool {
+    if retry_after_seconds(provider_response).is_some() {
+        return true;
+    }
+    matches!(provider_status, None | Some(429) | Some(500..=599))
+        || message.to_ascii_lowercase().contains("timeout")
+        || message.to_ascii_lowercase().contains("connection")
+}
+
+fn next_retry_at(
+    attempt_count: i32,
+    provider_status: Option<i32>,
+    provider_response: &Value,
+) -> DateTime<Utc> {
+    let delay_seconds = retry_after_seconds(provider_response)
+        .or_else(|| (provider_status == Some(429)).then_some(60))
+        .unwrap_or_else(|| retry_delay_seconds(attempt_count));
+    Utc::now() + Duration::seconds(delay_seconds)
+}
+
+fn retry_after_seconds(provider_response: &Value) -> Option<i64> {
+    provider_response
+        .get("parameters")
+        .and_then(|value| value.get("retry_after"))
+        .and_then(Value::as_i64)
+        .filter(|value| *value > 0)
+}
+
+fn retry_delay_seconds(attempt_count: i32) -> i64 {
+    let exponent = (attempt_count.saturating_sub(1) as u32).min(6);
+    (BASE_RETRY_DELAY_SECONDS * 2_i64.pow(exponent)).min(MAX_RETRY_DELAY_SECONDS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn retry_classifier_distinguishes_temporary_and_permanent_errors() {
+        assert!(is_retryable_telegram_error(
+            None,
+            "connection reset",
+            &Value::Null
+        ));
+        assert!(is_retryable_telegram_error(
+            Some(429),
+            "Too Many Requests",
+            &json!({"parameters": {"retry_after": 12}})
+        ));
+        assert!(is_retryable_telegram_error(
+            Some(503),
+            "Service unavailable",
+            &Value::Null
+        ));
+        assert!(!is_retryable_telegram_error(
+            Some(401),
+            "Unauthorized",
+            &Value::Null
+        ));
+        assert!(!is_retryable_telegram_error(
+            Some(403),
+            "Forbidden",
+            &Value::Null
+        ));
+    }
+
+    #[test]
+    fn retry_backoff_is_exponential_and_capped() {
+        assert_eq!(retry_delay_seconds(1), 30);
+        assert_eq!(retry_delay_seconds(2), 60);
+        assert_eq!(retry_delay_seconds(3), 120);
+        assert_eq!(retry_delay_seconds(99), MAX_RETRY_DELAY_SECONDS);
     }
 }
 

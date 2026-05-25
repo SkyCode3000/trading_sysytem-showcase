@@ -16,6 +16,10 @@ pub use crate::services::delivery_destinations::{
     CreateDeliveryDestinationRequest, DeliveryDestinationMutationResponse,
     DeliveryDestinationsQuery, DeliveryDestinationsResponse, UpdateDeliveryDestinationRequest,
 };
+use crate::services::delivery_retries as delivery_retries_service;
+pub use crate::services::delivery_retries::{
+    DeliveryRetryProcessQuery, DeliveryRetryProcessResponse, DeliveryRetryResponse,
+};
 use crate::services::delivery_routes as delivery_routes_service;
 pub use crate::services::delivery_routes::{
     CreateDeliveryRouteRequest, DeliveryRouteMutationResponse, DeliveryRoutePreviewRequest,
@@ -142,6 +146,39 @@ pub async fn preview_delivery_route(
     Json(req): Json<DeliveryRoutePreviewRequest>,
 ) -> Result<Json<DeliveryRoutePreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     delivery_routes_service::preview(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn retry_delivery_event_now(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(event_id): Path<Uuid>,
+) -> Result<Json<DeliveryRetryResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_retries_service::retry_now(&state, auth.id, event_id)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn process_due_delivery_retries(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<DeliveryRetryProcessQuery>,
+) -> Result<Json<DeliveryRetryProcessResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_retries_service::process_due(&state, auth.id, query)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn cancel_delivery_retry(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(event_id): Path<Uuid>,
+) -> Result<Json<DeliveryRetryResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_retries_service::cancel_retry(&state, auth.id, event_id)
         .await
         .map(Json)
         .map_err(error_response)

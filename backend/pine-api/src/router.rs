@@ -121,8 +121,20 @@ fn delivery_routes() -> Router<AppState> {
             "/v1/delivery/routes/:id",
             patch(handlers::update_delivery_route).delete(handlers::delete_delivery_route),
         )
+        .route(
+            "/v1/delivery/retries/process",
+            post(handlers::process_due_delivery_retries),
+        )
         .route("/v1/delivery/events", get(handlers::list_delivery_events))
         .route("/v1/delivery/events/:id", get(handlers::get_delivery_event))
+        .route(
+            "/v1/delivery/events/:id/retry",
+            post(handlers::retry_delivery_event_now),
+        )
+        .route(
+            "/v1/delivery/events/:id/cancel-retry",
+            post(handlers::cancel_delivery_retry),
+        )
 }
 
 fn ops_routes() -> Router<AppState> {
