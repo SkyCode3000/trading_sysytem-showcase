@@ -79,6 +79,7 @@ pub enum DeliveryPayload {
         text: String,
         buttons: Vec<DeliveryButton>,
         photo: Option<DeliveryPhoto>,
+        edit: Option<DeliveryEditTarget>,
     },
 }
 
@@ -92,6 +93,35 @@ pub struct DeliveryButton {
 pub struct DeliveryPhoto {
     pub bytes_base64: String,
     pub filename: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeliveryEditTarget {
+    pub message_id: i64,
+    pub mode: DeliveryTelegramEditMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryTelegramEditMode {
+    Text,
+    Caption,
+}
+
+impl DeliveryTelegramEditMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Caption => "caption",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Option<Self> {
+        match value {
+            "text" => Some(Self::Text),
+            "caption" => Some(Self::Caption),
+            _ => None,
+        }
+    }
 }
 
 impl DeliveryPayload {
@@ -108,6 +138,21 @@ impl DeliveryPayload {
             text: text.into(),
             buttons,
             photo,
+            edit: None,
+        }
+    }
+
+    pub fn telegram_card_edit(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        message_id: i64,
+        mode: DeliveryTelegramEditMode,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            buttons,
+            photo: None,
+            edit: Some(DeliveryEditTarget { message_id, mode }),
         }
     }
 
@@ -121,6 +166,7 @@ impl DeliveryPayload {
                 text,
                 buttons,
                 photo,
+                edit,
             } => json!({
                 "kind": "telegram_card",
                 "text": truncate_preview(text, 512),
@@ -132,6 +178,10 @@ impl DeliveryPayload {
                     }))
                     .collect::<Vec<_>>(),
                 "has_photo": photo.is_some(),
+                "edit": edit.as_ref().map(|edit| json!({
+                    "message_id": edit.message_id,
+                    "mode": edit.mode.as_str(),
+                })),
             }),
         }
     }
@@ -146,6 +196,7 @@ impl DeliveryPayload {
                 text,
                 buttons,
                 photo,
+                edit,
             } => json!({
                 "kind": "telegram_card",
                 "text": text,
@@ -159,6 +210,10 @@ impl DeliveryPayload {
                 "photo": photo.as_ref().map(|photo| json!({
                     "bytes_base64": photo.bytes_base64,
                     "filename": photo.filename,
+                })),
+                "edit": edit.as_ref().map(|edit| json!({
+                    "message_id": edit.message_id,
+                    "mode": edit.mode.as_str(),
                 })),
             }),
         }
@@ -190,7 +245,18 @@ impl DeliveryPayload {
                         filename: value.get("filename")?.as_str()?.to_string(),
                     })
                 });
-                Some(Self::telegram_card(text, buttons, photo))
+                let edit = value.get("edit").and_then(|value| {
+                    Some(DeliveryEditTarget {
+                        message_id: value.get("message_id")?.as_i64()?,
+                        mode: DeliveryTelegramEditMode::from_str(value.get("mode")?.as_str()?)?,
+                    })
+                });
+                Some(Self::TelegramCard {
+                    text,
+                    buttons,
+                    photo,
+                    edit,
+                })
             }
             _ => None,
         }
@@ -207,6 +273,7 @@ impl DeliveryPayload {
                 text,
                 buttons,
                 photo,
+                edit,
             } => {
                 hasher.update(b"telegram_card:");
                 hasher.update(text.as_bytes());
@@ -218,6 +285,10 @@ impl DeliveryPayload {
                 if let Some(photo) = photo {
                     hasher.update(photo.filename.as_bytes());
                     hasher.update(photo.bytes_base64.as_bytes());
+                }
+                if let Some(edit) = edit {
+                    hasher.update(edit.message_id.to_string().as_bytes());
+                    hasher.update(edit.mode.as_str().as_bytes());
                 }
             }
         }
@@ -242,6 +313,13 @@ impl DeliveryPayload {
         match self {
             Self::Text { .. } => None,
             Self::TelegramCard { photo, .. } => photo.as_ref(),
+        }
+    }
+
+    pub fn telegram_edit(&self) -> Option<&DeliveryEditTarget> {
+        match self {
+            Self::Text { .. } => None,
+            Self::TelegramCard { edit, .. } => edit.as_ref(),
         }
     }
 }
@@ -342,6 +420,7 @@ pub struct DeliveryResult {
     pub status: DeliveryStatus,
     pub attempt_count: i32,
     pub provider_status: Option<i32>,
+    pub provider_message_id: Option<String>,
     pub provider_response: Value,
     pub error_message: Option<String>,
     pub latency_ms: Option<i64>,
@@ -470,5 +549,25 @@ mod tests {
         assert_eq!(restored.buttons().len(), 1);
         assert!(restored.photo().is_some());
         assert_eq!(restored.preview()["has_photo"], true);
+    }
+
+    #[test]
+    fn telegram_card_edit_payload_round_trips_for_lifecycle_updates() {
+        let payload = DeliveryPayload::telegram_card_edit(
+            "BTCUSDT / 15m\nStatus: closed",
+            vec![DeliveryButton {
+                label: "Delivery Log".to_string(),
+                url: "https://example.test/delivery".to_string(),
+            }],
+            42,
+            DeliveryTelegramEditMode::Caption,
+        );
+        let restored = DeliveryPayload::from_json(&payload.to_json()).expect("edit payload");
+
+        let edit = restored.telegram_edit().expect("edit target");
+        assert_eq!(edit.message_id, 42);
+        assert_eq!(edit.mode, DeliveryTelegramEditMode::Caption);
+        assert_eq!(restored.preview()["edit"]["mode"], "caption");
+        assert!(restored.photo().is_none());
     }
 }

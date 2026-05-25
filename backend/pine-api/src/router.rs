@@ -104,6 +104,10 @@ fn notification_routes() -> Router<AppState> {
             "/v1/telegram/signals/send",
             post(handlers::send_telegram_signal_card),
         )
+        .route(
+            "/v1/telegram/signals/lifecycle",
+            post(handlers::update_telegram_signal_lifecycle),
+        )
 }
 
 fn delivery_routes() -> Router<AppState> {

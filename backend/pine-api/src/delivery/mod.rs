@@ -23,7 +23,8 @@ pub(crate) use providers::telegram::{
 #[allow(unused_imports)]
 pub use types::{
     DeliveryAudit, DeliveryButton, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind,
-    DeliveryPayload, DeliveryPhoto, DeliveryRequest, DeliveryResult, DeliveryStatus,
+    DeliveryEditTarget, DeliveryPayload, DeliveryPhoto, DeliveryRequest, DeliveryResult,
+    DeliveryStatus, DeliveryTelegramEditMode,
 };
 
 #[derive(Clone)]
@@ -204,6 +205,7 @@ impl DeliveryService {
                     status: DeliveryStatus::from_str(&existing.status),
                     attempt_count: existing.attempt_count,
                     provider_status: existing.provider_status,
+                    provider_message_id: existing.provider_message_id,
                     provider_response: existing.provider_response.unwrap_or(Value::Null),
                     error_message: existing.error_message,
                     latency_ms: existing.latency_ms,
@@ -269,6 +271,7 @@ impl DeliveryService {
             Ok(provider) => DeliveryCompletion {
                 status: DeliveryStatus::Sent,
                 provider_status: provider.provider_status,
+                provider_message_id: provider.provider_message_id,
                 provider_response: provider.provider_response,
                 error_message: None,
                 latency_ms: Some(provider.latency_ms),
@@ -289,6 +292,7 @@ impl DeliveryService {
                         DeliveryStatus::Failed
                     },
                     provider_status: error.provider_status,
+                    provider_message_id: None,
                     provider_response: error.provider_response.clone(),
                     error_message: Some(error.message),
                     latency_ms: Some(error.latency_ms),
@@ -310,6 +314,7 @@ impl DeliveryService {
                 status: completion.status.as_str(),
                 attempt_count,
                 provider_status: completion.provider_status,
+                provider_message_id: completion.provider_message_id.as_deref(),
                 provider_response: Some(&completion.provider_response),
                 error_message: completion.error_message.as_deref(),
                 latency_ms: completion.latency_ms,
@@ -330,6 +335,7 @@ impl DeliveryService {
             status: completion.status,
             attempt_count,
             provider_status: completion.provider_status,
+            provider_message_id: completion.provider_message_id,
             provider_response: completion.provider_response,
             error_message: completion.error_message,
             latency_ms: completion.latency_ms,
@@ -351,6 +357,32 @@ impl DeliveryService {
         };
         let bot_token = self.resolve_telegram_bot_token(settings);
         let reply_markup = telegram_reply_markup(request.payload.buttons());
+        if let Some(edit) = request.payload.telegram_edit() {
+            return match edit.mode {
+                DeliveryTelegramEditMode::Text => {
+                    self.telegram
+                        .edit_message_text_with_markup(
+                            bot_token.as_deref(),
+                            &request.destination.reference,
+                            edit.message_id,
+                            text,
+                            reply_markup.as_ref(),
+                        )
+                        .await
+                }
+                DeliveryTelegramEditMode::Caption => {
+                    self.telegram
+                        .edit_message_caption_with_markup(
+                            bot_token.as_deref(),
+                            &request.destination.reference,
+                            edit.message_id,
+                            text,
+                            reply_markup.as_ref(),
+                        )
+                        .await
+                }
+            };
+        }
         if let Some(photo) = request.payload.photo() {
             let photo_bytes = match base64::engine::general_purpose::STANDARD
                 .decode(photo.bytes_base64.as_bytes())
@@ -412,6 +444,7 @@ impl DeliveryService {
 struct DeliveryCompletion {
     status: DeliveryStatus,
     provider_status: Option<i32>,
+    provider_message_id: Option<String>,
     provider_response: Value,
     error_message: Option<String>,
     latency_ms: Option<i64>,

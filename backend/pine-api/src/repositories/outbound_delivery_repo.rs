@@ -23,6 +23,7 @@ pub struct OutboundDeliveryEventRecord {
     pub retryable: bool,
     pub max_attempts: i32,
     pub provider_status: Option<i32>,
+    pub provider_message_id: Option<String>,
     pub provider_response: Option<Value>,
     pub error_message: Option<String>,
     pub latency_ms: Option<i64>,
@@ -60,6 +61,7 @@ pub struct CompleteOutboundDeliveryEventParams<'a> {
     pub status: &'a str,
     pub attempt_count: i32,
     pub provider_status: Option<i32>,
+    pub provider_message_id: Option<&'a str>,
     pub provider_response: Option<&'a Value>,
     pub error_message: Option<&'a str>,
     pub latency_ms: Option<i64>,
@@ -74,6 +76,14 @@ pub struct ListOutboundDeliveryEventsParams<'a> {
     pub status: Option<&'a str>,
     pub source_kind: Option<&'a str>,
     pub source_id: Option<&'a str>,
+}
+
+pub struct ListOutboundDeliverySourceMessagesParams<'a> {
+    pub user_id: Uuid,
+    pub channel: &'a str,
+    pub source_kind: &'a str,
+    pub source_id: &'a str,
+    pub limit: i64,
 }
 
 impl OutboundDeliveryRepository {
@@ -124,6 +134,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -184,6 +195,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -225,11 +237,12 @@ impl OutboundDeliveryRepository {
                 status = $2,
                 attempt_count = $3,
                 provider_status = $4,
-                provider_response = $5,
-                error_message = $6,
-                latency_ms = $7,
-                retryable = $8,
-                next_attempt_at = $9,
+                provider_message_id = $5,
+                provider_response = $6,
+                error_message = $7,
+                latency_ms = $8,
+                retryable = $9,
+                next_attempt_at = $10,
                 last_attempt_at = now(),
                 updated_at = now(),
                 sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE sent_at END,
@@ -255,6 +268,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -271,6 +285,7 @@ impl OutboundDeliveryRepository {
         .bind(params.status)
         .bind(params.attempt_count)
         .bind(params.provider_status)
+        .bind(params.provider_message_id)
         .bind(params.provider_response)
         .bind(params.error_message)
         .bind(params.latency_ms)
@@ -307,6 +322,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -365,6 +381,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -387,6 +404,64 @@ impl OutboundDeliveryRepository {
         .await?;
 
         row.map(row_to_outbound_delivery).transpose()
+    }
+
+    pub async fn list_sent_provider_messages_for_source(
+        &self,
+        params: ListOutboundDeliverySourceMessagesParams<'_>,
+    ) -> Result<Vec<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                payload,
+                status,
+                attempt_count,
+                retryable,
+                max_attempts,
+                provider_status,
+                provider_message_id,
+                provider_response,
+                error_message,
+                latency_ms,
+                next_attempt_at,
+                last_attempt_at,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at,
+                canceled_at
+            FROM outbound_delivery_events
+            WHERE user_id = $1
+              AND channel = $2
+              AND source_kind = $3
+              AND source_id = $4
+              AND status = 'sent'
+              AND provider_message_id IS NOT NULL
+            ORDER BY created_at DESC
+            LIMIT $5
+            "#,
+        )
+        .bind(params.user_id)
+        .bind(params.channel)
+        .bind(params.source_kind)
+        .bind(params.source_id)
+        .bind(params.limit.clamp(1, 200))
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_outbound_delivery).collect()
     }
 
     pub async fn list_due_retries_for_user(
@@ -415,6 +490,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -479,6 +555,7 @@ impl OutboundDeliveryRepository {
                 retryable,
                 max_attempts,
                 provider_status,
+                provider_message_id,
                 provider_response,
                 error_message,
                 latency_ms,
@@ -522,6 +599,7 @@ fn row_to_outbound_delivery(
         retryable: row.get("retryable"),
         max_attempts: row.get("max_attempts"),
         provider_status: row.get("provider_status"),
+        provider_message_id: row.get("provider_message_id"),
         provider_response: row.get("provider_response"),
         error_message: row.get("error_message"),
         latency_ms: row.get("latency_ms"),

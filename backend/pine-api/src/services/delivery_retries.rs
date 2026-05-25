@@ -170,6 +170,7 @@ mod tests {
             retryable: status == "retrying",
             max_attempts: 3,
             provider_status: None,
+            provider_message_id: None,
             provider_response: None,
             error_message: None,
             latency_ms: None,

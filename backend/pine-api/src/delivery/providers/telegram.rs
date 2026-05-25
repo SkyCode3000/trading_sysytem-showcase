@@ -17,6 +17,7 @@ pub(in crate::delivery) struct TelegramDeliveryClient {
 pub(crate) struct TelegramSendOutcome {
     pub provider_status: Option<i32>,
     pub provider_response: Value,
+    pub provider_message_id: Option<String>,
     pub latency_ms: i64,
 }
 
@@ -144,6 +145,7 @@ impl TelegramDeliveryClient {
         }
         Ok(TelegramSendOutcome {
             provider_status,
+            provider_message_id: telegram_message_id(&body),
             provider_response: body,
             latency_ms,
         })
@@ -210,9 +212,61 @@ impl TelegramDeliveryClient {
         let body = self.parse_telegram_response(response, started_at).await?;
         Ok(TelegramSendOutcome {
             provider_status,
+            provider_message_id: telegram_message_id(&body),
             provider_response: body,
             latency_ms: started_at.elapsed().as_millis() as i64,
         })
+    }
+
+    pub async fn edit_message_text_with_markup(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        message_id: i64,
+        text: &str,
+        reply_markup: Option<&Value>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let mut payload = json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "disable_web_page_preview": true,
+        });
+        if let Some(reply_markup) = reply_markup {
+            payload["reply_markup"] = reply_markup.clone();
+        }
+        let mut outcome = self
+            .call_json_outcome(bot_token, "editMessageText", payload)
+            .await?;
+        if outcome.provider_message_id.is_none() {
+            outcome.provider_message_id = Some(message_id.to_string());
+        }
+        Ok(outcome)
+    }
+
+    pub async fn edit_message_caption_with_markup(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        message_id: i64,
+        caption: &str,
+        reply_markup: Option<&Value>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let mut payload = json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "caption": caption,
+        });
+        if let Some(reply_markup) = reply_markup {
+            payload["reply_markup"] = reply_markup.clone();
+        }
+        let mut outcome = self
+            .call_json_outcome(bot_token, "editMessageCaption", payload)
+            .await?;
+        if outcome.provider_message_id.is_none() {
+            outcome.provider_message_id = Some(message_id.to_string());
+        }
+        Ok(outcome)
     }
 
     pub async fn get_me(
@@ -292,6 +346,50 @@ impl TelegramDeliveryClient {
         self.parse_telegram_response(response, started_at).await
     }
 
+    async fn call_json_outcome(
+        &self,
+        bot_token: Option<&str>,
+        method: &str,
+        payload: Value,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/bot{}/{}",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token,
+            method
+        );
+        let response = self
+            .client
+            .post(url)
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+
+        let provider_status = Some(response.status().as_u16() as i32);
+        let body = self.parse_telegram_response(response, started_at).await?;
+        Ok(TelegramSendOutcome {
+            provider_status,
+            provider_message_id: telegram_message_id(&body),
+            provider_response: body,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })
+    }
+
     async fn parse_telegram_response(
         &self,
         response: reqwest::Response,
@@ -337,4 +435,31 @@ fn optional_string(value: Option<&Value>) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
+}
+
+pub(in crate::delivery) fn telegram_message_id(value: &Value) -> Option<String> {
+    let result = value.get("result")?;
+    result
+        .get("message_id")
+        .and_then(Value::as_i64)
+        .map(|message_id| message_id.to_string())
+        .or_else(|| {
+            result
+                .get("message_id")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn telegram_message_id_extracts_result_message_id() {
+        assert_eq!(
+            telegram_message_id(&json!({"ok": true, "result": {"message_id": 42}})),
+            Some("42".to_string())
+        );
+    }
 }

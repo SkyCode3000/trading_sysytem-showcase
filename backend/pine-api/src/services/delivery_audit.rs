@@ -46,6 +46,7 @@ pub struct DeliveryEventSummary {
     pub retryable: bool,
     pub max_attempts: i32,
     pub provider_status: Option<i32>,
+    pub provider_message_id: Option<String>,
     pub provider_response: Option<Value>,
     pub error_message: Option<String>,
     pub latency_ms: Option<i64>,
@@ -121,6 +122,7 @@ pub fn delivery_event_summary(record: OutboundDeliveryEventRecord) -> DeliveryEv
         retryable: record.retryable,
         max_attempts: record.max_attempts,
         provider_status: record.provider_status,
+        provider_message_id: record.provider_message_id,
         provider_response: record.provider_response,
         error_message: record.error_message,
         latency_ms: record.latency_ms,
@@ -167,6 +169,7 @@ mod tests {
         );
         assert_eq!(summary.created_at, 0);
         assert_eq!(summary.sent_at, Some(0));
+        assert_eq!(summary.provider_message_id.as_deref(), Some("42"));
     }
 
     fn record(id: Uuid) -> OutboundDeliveryEventRecord {
@@ -190,6 +193,7 @@ mod tests {
             retryable: false,
             max_attempts: 3,
             provider_status: Some(200),
+            provider_message_id: Some("42".to_string()),
             provider_response: Some(json!({"ok": true})),
             error_message: None,
             latency_ms: Some(12),

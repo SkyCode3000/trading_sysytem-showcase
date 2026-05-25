@@ -4,6 +4,7 @@ use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::services::telegram as telegram_service;
 use crate::services::telegram_signal_cards as telegram_signal_card_service;
+use crate::services::telegram_signal_lifecycle as telegram_signal_lifecycle_service;
 use crate::state::AppState;
 
 pub use crate::telegram_settings::TelegramSettingsResponse;
@@ -12,6 +13,9 @@ pub use telegram_service::{
 };
 pub use telegram_signal_card_service::{
     TelegramSignalCardPreviewResponse, TelegramSignalCardRequest, TelegramSignalCardSendResponse,
+};
+pub use telegram_signal_lifecycle_service::{
+    TelegramSignalLifecycleUpdateRequest, TelegramSignalLifecycleUpdateResponse,
 };
 
 pub async fn get_telegram_settings(
@@ -70,6 +74,17 @@ pub async fn send_telegram_signal_card(
     Json(req): Json<TelegramSignalCardRequest>,
 ) -> Result<Json<TelegramSignalCardSendResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_signal_card_service::send_signal_card(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn update_telegram_signal_lifecycle(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramSignalLifecycleUpdateRequest>,
+) -> Result<Json<TelegramSignalLifecycleUpdateResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_signal_lifecycle_service::update_signal_lifecycle(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)
