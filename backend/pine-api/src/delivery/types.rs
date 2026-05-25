@@ -77,6 +77,7 @@ pub enum DeliveryPayload {
     },
     TelegramCard {
         text: String,
+        parse_mode: Option<String>,
         buttons: Vec<DeliveryButton>,
         photo: Option<DeliveryPhoto>,
         edit: Option<DeliveryEditTarget>,
@@ -136,6 +137,22 @@ impl DeliveryPayload {
     ) -> Self {
         Self::TelegramCard {
             text: text.into(),
+            parse_mode: None,
+            buttons,
+            photo,
+            edit: None,
+        }
+    }
+
+    pub fn telegram_card_formatted(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        photo: Option<DeliveryPhoto>,
+        parse_mode: Option<String>,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            parse_mode,
             buttons,
             photo,
             edit: None,
@@ -150,6 +167,7 @@ impl DeliveryPayload {
     ) -> Self {
         Self::TelegramCard {
             text: text.into(),
+            parse_mode: None,
             buttons,
             photo: None,
             edit: Some(DeliveryEditTarget { message_id, mode }),
@@ -164,12 +182,14 @@ impl DeliveryPayload {
             }),
             Self::TelegramCard {
                 text,
+                parse_mode,
                 buttons,
                 photo,
                 edit,
             } => json!({
                 "kind": "telegram_card",
                 "text": truncate_preview(text, 512),
+                "parse_mode": parse_mode,
                 "buttons": buttons
                     .iter()
                     .map(|button| json!({
@@ -194,12 +214,14 @@ impl DeliveryPayload {
             }),
             Self::TelegramCard {
                 text,
+                parse_mode,
                 buttons,
                 photo,
                 edit,
             } => json!({
                 "kind": "telegram_card",
                 "text": text,
+                "parse_mode": parse_mode,
                 "buttons": buttons
                     .iter()
                     .map(|button| json!({
@@ -253,6 +275,10 @@ impl DeliveryPayload {
                 });
                 Some(Self::TelegramCard {
                     text,
+                    parse_mode: value
+                        .get("parse_mode")
+                        .and_then(Value::as_str)
+                        .map(ToOwned::to_owned),
                     buttons,
                     photo,
                     edit,
@@ -271,12 +297,16 @@ impl DeliveryPayload {
             }
             Self::TelegramCard {
                 text,
+                parse_mode,
                 buttons,
                 photo,
                 edit,
             } => {
                 hasher.update(b"telegram_card:");
                 hasher.update(text.as_bytes());
+                if let Some(parse_mode) = parse_mode {
+                    hasher.update(parse_mode.as_bytes());
+                }
                 for button in buttons {
                     hasher.update(button.label.as_bytes());
                     hasher.update(b":");
@@ -306,6 +336,13 @@ impl DeliveryPayload {
         match self {
             Self::Text { .. } => &[],
             Self::TelegramCard { buttons, .. } => buttons,
+        }
+    }
+
+    pub fn parse_mode(&self) -> Option<&str> {
+        match self {
+            Self::Text { .. } => None,
+            Self::TelegramCard { parse_mode, .. } => parse_mode.as_deref(),
         }
     }
 

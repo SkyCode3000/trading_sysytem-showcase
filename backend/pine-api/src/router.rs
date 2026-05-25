@@ -97,6 +97,10 @@ fn notification_routes() -> Router<AppState> {
             get(handlers::get_telegram_setup_status).post(handlers::check_telegram_setup),
         )
         .route(
+            "/v1/telegram/bot-link",
+            get(handlers::get_telegram_bot_link).post(handlers::complete_telegram_bot_link),
+        )
+        .route(
             "/v1/telegram/message-templates",
             get(handlers::list_telegram_message_templates)
                 .post(handlers::create_telegram_message_template),
@@ -104,6 +108,10 @@ fn notification_routes() -> Router<AppState> {
         .route(
             "/v1/telegram/message-templates/preview",
             post(handlers::preview_telegram_message_template),
+        )
+        .route(
+            "/v1/telegram/message-templates/test-send",
+            post(handlers::send_telegram_message_template_test),
         )
         .route(
             "/v1/telegram/message-templates/:id",

@@ -18,7 +18,8 @@ mod types;
 
 use providers::telegram::TelegramDeliveryClient;
 pub(crate) use providers::telegram::{
-    TelegramBotProfile, TelegramChatProfile, TelegramSendError, TelegramSendOutcome,
+    TelegramBotProfile, TelegramBotUpdate, TelegramChatProfile, TelegramSendError,
+    TelegramSendOutcome,
 };
 #[allow(unused_imports)]
 pub use types::{
@@ -87,6 +88,15 @@ impl DeliveryService {
     ) -> Result<TelegramChatProfile, TelegramSendError> {
         let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
         self.telegram.get_chat(bot_token.as_deref(), chat_id).await
+    }
+
+    pub(crate) async fn poll_telegram_updates(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+    ) -> Result<Vec<TelegramBotUpdate>, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram.get_updates(bot_token.as_deref()).await
     }
 
     pub(crate) async fn send_telegram_setup_text_test(
@@ -357,6 +367,7 @@ impl DeliveryService {
         };
         let bot_token = self.resolve_telegram_bot_token(settings);
         let reply_markup = telegram_reply_markup(request.payload.buttons());
+        let parse_mode = request.payload.parse_mode();
         if let Some(edit) = request.payload.telegram_edit() {
             return match edit.mode {
                 DeliveryTelegramEditMode::Text => {
@@ -406,6 +417,7 @@ impl DeliveryService {
                     &photo.filename,
                     text,
                     reply_markup.as_ref(),
+                    parse_mode,
                 )
                 .await;
         }
@@ -415,6 +427,7 @@ impl DeliveryService {
                 &request.destination.reference,
                 text,
                 reply_markup.as_ref(),
+                parse_mode,
             )
             .await
     }

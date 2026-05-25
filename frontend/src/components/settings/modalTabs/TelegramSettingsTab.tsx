@@ -22,15 +22,20 @@ export function TelegramSettingsTab() {
     setShowToken,
     saving,
     testingBot,
+    linkingBot,
     saved,
     error,
     botTestMessage,
+    botLinkUrl,
+    botLinkCode,
     personalReady,
     fallbackReady,
     deliveryReady,
     canTestBot,
     handleSave,
     handleTestBot,
+    handlePrepareBotLink,
+    handleCompleteBotLink,
   } = useTelegramSettingsController()
 
   return (
@@ -129,9 +134,42 @@ export function TelegramSettingsTab() {
               {botTestMessage}
             </p>
           ) : null}
+
+          {botLinkCode ? (
+            <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2 text-xs leading-5 text-muted-foreground">
+              <div>
+                Open the bot link, press Start, then click Link chat. Code: <span className="font-mono text-foreground">{botLinkCode}</span>
+              </div>
+              {botLinkUrl ? (
+                <a className="mt-1 inline-flex text-primary hover:underline" href={botLinkUrl} target="_blank" rel="noreferrer">
+                  {botLinkUrl}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <SettingsActionBar note={t('settings.telegram.note')}>
+          <Button
+            type="button"
+            onClick={() => void handlePrepareBotLink()}
+            disabled={linkingBot || saving || !canTestBot}
+            variant="secondary"
+            size="md"
+            className="min-w-[128px] justify-center"
+          >
+            {linkingBot ? 'Preparing...' : 'Connect bot'}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void handleCompleteBotLink()}
+            disabled={linkingBot || saving || !canTestBot}
+            variant="secondary"
+            size="md"
+            className="min-w-[112px] justify-center"
+          >
+            {linkingBot ? 'Linking...' : 'Link chat'}
+          </Button>
           <Button
             type="button"
             onClick={() => void handleTestBot()}

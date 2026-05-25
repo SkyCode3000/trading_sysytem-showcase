@@ -5,12 +5,14 @@ use serde_json::{json, Value};
 use sqlx::error::ErrorKind;
 use uuid::Uuid;
 
-use crate::delivery::DeliveryButton;
+use crate::delivery::{DeliveryAuditContext, DeliveryButton, DeliveryPayload, DeliveryPhoto};
 use crate::error::ApiError;
+use crate::notification_types::parse_notification_preferences;
 use crate::repositories::telegram_message_template_repo::{
     CreateTelegramMessageTemplateParams, TelegramMessageTemplateRecord,
     TelegramMessageTemplateRepository, UpdateTelegramMessageTemplateParams,
 };
+use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 
 const DEFAULT_TEMPLATE_KIND: &str = "signal_card";
@@ -63,6 +65,15 @@ pub struct TelegramMessageTemplatePreviewRequest {
     pub sample_data: Option<Value>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TelegramMessageTemplateTestSendRequest {
+    #[serde(flatten)]
+    pub preview: TelegramMessageTemplatePreviewRequest,
+    pub chat_id: Option<String>,
+    pub chart_snapshot_base64: Option<String>,
+    pub chart_snapshot_filename: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TelegramMessageTemplatesResponse {
     pub templates: Vec<TelegramMessageTemplateResponse>,
@@ -80,6 +91,12 @@ pub struct TelegramMessageTemplatePreviewResponse {
     pub preview: TelegramRenderedMessagePreview,
     pub template: TelegramMessageTemplateResponse,
     pub macros: Vec<TelegramTemplateMacro>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramMessageTemplateTestSendResponse {
+    pub delivered: bool,
+    pub preview: TelegramRenderedMessagePreview,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -282,6 +299,72 @@ pub async fn preview(
         preview: rendered,
         template: definition_response(template),
         macros: supported_macros(),
+    })
+}
+
+pub async fn send_test_preview(
+    state: &AppState,
+    user_id: Uuid,
+    req: TelegramMessageTemplateTestSendRequest,
+) -> Result<TelegramMessageTemplateTestSendResponse, ApiError> {
+    let chat_id_override = optional_trim(req.chat_id.as_deref());
+    let chart_snapshot_base64 = optional_trim(req.chart_snapshot_base64.as_deref());
+    let chart_snapshot_filename = optional_trim(req.chart_snapshot_filename.as_deref())
+        .unwrap_or_else(|| "pine-telegram-preview.png".to_string());
+    let rendered = preview(state, user_id, req.preview).await?.preview;
+
+    let profile = UserRepository::new(state.db().pool().clone())
+        .get_profile(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Profile not found"))?;
+    let preferences = parse_notification_preferences(&profile.settings);
+    let chat_id = chat_id_override
+        .or(preferences.telegram_chat_id)
+        .ok_or_else(|| ApiError::invalid_request("Telegram chat_id is not configured."))?;
+
+    let photo = chart_snapshot_base64.map(|bytes_base64| DeliveryPhoto {
+        bytes_base64,
+        filename: chart_snapshot_filename,
+    });
+    let buttons = rendered
+        .buttons
+        .iter()
+        .map(|button| DeliveryButton {
+            label: button.label.clone(),
+            url: button.url.clone(),
+        })
+        .collect::<Vec<_>>();
+    let payload = DeliveryPayload::telegram_card_formatted(
+        rendered.text.clone(),
+        buttons,
+        photo,
+        telegram_parse_mode(rendered.parse_mode.as_str()).map(ToOwned::to_owned),
+    );
+
+    state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            &profile.settings,
+            user_id,
+            "chat",
+            &chat_id,
+            payload,
+            DeliveryAuditContext {
+                event_kind: "telegram_template_test",
+                source_kind: Some("telegram_template"),
+                source_id: None,
+                correlation_id: None,
+                idempotency_key: None,
+            },
+        )
+        .await
+        .map_err(ApiError::invalid_request)?;
+
+    Ok(TelegramMessageTemplateTestSendResponse {
+        delivered: true,
+        preview: rendered,
     })
 }
 
@@ -733,6 +816,14 @@ fn validate_parse_mode(value: &str) -> Result<(), ApiError> {
         _ => Err(ApiError::invalid_request(format!(
             "Unsupported Telegram parse mode: {value}"
         ))),
+    }
+}
+
+fn telegram_parse_mode(value: &str) -> Option<&'static str> {
+    match value {
+        "html" => Some("html"),
+        "markdown" => Some("markdown"),
+        _ => None,
     }
 }
 

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::notification_types::parse_notification_preferences;
+use crate::notification_types::{merge_notification_preferences, parse_notification_preferences};
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
 use crate::state::AppState;
 use crate::telegram_settings::{
@@ -20,6 +20,11 @@ pub struct TelegramSetupCheckRequest {
     pub chat_id: Option<String>,
     pub send_test_message: Option<bool>,
     pub send_photo_test: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct TelegramBotLinkRequest {
+    pub bot_token: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,6 +76,17 @@ pub struct TelegramSetupPreset {
     pub telegram_enabled: bool,
 }
 
+#[derive(Debug, Serialize)]
+pub struct TelegramBotLinkResponse {
+    pub code: String,
+    pub start_url: Option<String>,
+    pub linked: bool,
+    pub chat_id: Option<String>,
+    pub bot: Option<TelegramSetupBot>,
+    pub chat: Option<TelegramSetupChat>,
+    pub message: String,
+}
+
 pub async fn get_settings(
     state: &AppState,
     user_id: Uuid,
@@ -93,6 +109,21 @@ pub async fn setup_status(
     user_id: Uuid,
 ) -> Result<TelegramSetupResponse, ApiError> {
     check_setup(state, user_id, TelegramSetupCheckRequest::default()).await
+}
+
+pub async fn bot_link_status(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<TelegramBotLinkResponse, ApiError> {
+    build_bot_link_status(state, user_id, None, false).await
+}
+
+pub async fn complete_bot_link(
+    state: &AppState,
+    user_id: Uuid,
+    req: TelegramBotLinkRequest,
+) -> Result<TelegramBotLinkResponse, ApiError> {
+    build_bot_link_status(state, user_id, req.bot_token.as_deref(), true).await
 }
 
 pub async fn check_setup(
@@ -359,6 +390,113 @@ pub async fn check_setup(
     Ok(setup_response(text_ok, token, chat_id, bot, chat, steps))
 }
 
+async fn build_bot_link_status(
+    state: &AppState,
+    user_id: Uuid,
+    bot_token_override: Option<&str>,
+    complete: bool,
+) -> Result<TelegramBotLinkResponse, ApiError> {
+    let profile = load_profile_or_empty(state, user_id).await?;
+    let telegram = parse_telegram_settings(&profile.settings);
+    let preferences = parse_notification_preferences(&profile.settings);
+    let token = resolve_setup_token(
+        bot_token_override,
+        telegram.bot_token.as_deref(),
+        state.notification_service().telegram_available(),
+    );
+    if !token.available {
+        return Err(ApiError::invalid_request(
+            "Telegram bot token is not configured.",
+        ));
+    }
+
+    let bot_profile = state
+        .notification_service()
+        .verify_telegram_bot(&profile.settings, token.override_token.as_deref())
+        .await
+        .map_err(|error| ApiError::invalid_request(error.message))?;
+    let bot = TelegramSetupBot {
+        id: bot_profile.id,
+        username: bot_profile.username.clone(),
+        first_name: bot_profile.first_name,
+        can_join_groups: bot_profile.can_join_groups,
+        can_read_all_group_messages: bot_profile.can_read_all_group_messages,
+        supports_inline_queries: bot_profile.supports_inline_queries,
+    };
+    let code = bot_link_code(user_id);
+    let start_url = bot
+        .username
+        .as_ref()
+        .map(|username| format!("https://t.me/{username}?start={code}"));
+
+    if !complete {
+        return Ok(TelegramBotLinkResponse {
+            code,
+            start_url,
+            linked: preferences.telegram_chat_id.is_some(),
+            chat_id: preferences.telegram_chat_id,
+            bot: Some(bot),
+            chat: None,
+            message: "Open the bot link, press Start, then run Link chat.".to_string(),
+        });
+    }
+
+    let updates = state
+        .notification_service()
+        .poll_telegram_updates(&profile.settings, token.override_token.as_deref())
+        .await
+        .map_err(|error| ApiError::invalid_request(error.message))?;
+    let Some(update) = updates
+        .into_iter()
+        .rev()
+        .find(|update| update_matches_link_code(update.text.as_deref(), &code))
+    else {
+        return Err(ApiError::invalid_request(
+            "No Telegram /start message with this link code was found yet.",
+        ));
+    };
+
+    let mut next_preferences = preferences;
+    next_preferences.telegram_enabled = true;
+    next_preferences.telegram_chat_id = Some(update.chat.id.clone());
+
+    let mut merged = merge_notification_preferences(&profile.settings, &next_preferences);
+    if let Some(override_token) = bot_token_override
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !value.starts_with("***"))
+    {
+        let mut next_telegram = telegram;
+        next_telegram.bot_token = Some(override_token.to_string());
+        merged = merge_telegram_settings(&merged, &next_telegram);
+    }
+
+    UserRepository::new(state.db().pool().clone())
+        .update_profile(user_id, None, None, None, None, Some(merged))
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Profile not found"))?;
+
+    let chat = TelegramSetupChat {
+        id: update.chat.id.clone(),
+        kind: update.chat.kind,
+        title: update.chat.title,
+        username: update.chat.username,
+    };
+
+    Ok(TelegramBotLinkResponse {
+        code,
+        start_url,
+        linked: true,
+        chat_id: Some(update.chat.id),
+        bot: Some(bot),
+        chat: Some(chat),
+        message: format!(
+            "Telegram chat linked from update {}. Test delivery can now send messages.",
+            update.update_id
+        ),
+    })
+}
+
 pub async fn update_settings(
     state: &AppState,
     user_id: Uuid,
@@ -464,6 +602,24 @@ fn resolve_setup_token(
         redacted: None,
         override_token: None,
     }
+}
+
+fn bot_link_code(user_id: Uuid) -> String {
+    let compact = user_id.simple().to_string();
+    format!("pine_{}", &compact[..12])
+}
+
+fn update_matches_link_code(text: Option<&str>, code: &str) -> bool {
+    let Some(text) = text.map(str::trim).filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    if text == code {
+        return true;
+    }
+    let Some(rest) = text.strip_prefix("/start") else {
+        return false;
+    };
+    rest.split_whitespace().next() == Some(code)
 }
 
 fn setup_response(
@@ -617,5 +773,19 @@ mod tests {
 
         let missing_chat = classify_telegram_error("Bad Request: chat not found", Some(400));
         assert_eq!(missing_chat.code, "chat_not_found");
+    }
+
+    #[test]
+    fn telegram_link_code_matches_start_messages() {
+        let user_id = Uuid::parse_str("11111111-2222-3333-4444-555555555555").unwrap();
+        let code = bot_link_code(user_id);
+
+        assert_eq!(code, "pine_111111112222");
+        assert!(update_matches_link_code(Some(&code), &code));
+        assert!(update_matches_link_code(
+            Some(&format!("/start {code}")),
+            &code
+        ));
+        assert!(!update_matches_link_code(Some("/start other"), &code));
     }
 }

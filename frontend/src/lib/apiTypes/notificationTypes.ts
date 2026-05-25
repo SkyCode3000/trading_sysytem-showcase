@@ -109,6 +109,21 @@ export interface TelegramSetupResponse {
   steps: TelegramSetupStep[]
 }
 
+export interface TelegramBotLinkResponse {
+  code: string
+  start_url?: string | null
+  linked: boolean
+  chat_id?: string | null
+  bot?: TelegramSetupBot | null
+  chat?: {
+    id: string
+    kind: string
+    title?: string | null
+    username?: string | null
+  } | null
+  message: string
+}
+
 export interface TelegramMessageTemplateButton {
   label: string
   url: string
@@ -196,6 +211,17 @@ export interface TelegramMessageTemplatePreviewRequest {
   buttons?: TelegramMessageTemplateButton[]
   settings?: Record<string, unknown>
   sample_data?: Record<string, unknown>
+}
+
+export interface TelegramMessageTemplateTestSendRequest extends TelegramMessageTemplatePreviewRequest {
+  chat_id?: string | null
+  chart_snapshot_base64?: string | null
+  chart_snapshot_filename?: string | null
+}
+
+export interface TelegramMessageTemplateTestSendResponse {
+  delivered: boolean
+  preview: TelegramRenderedMessagePreview
 }
 
 export interface DeliveryEventSummary {

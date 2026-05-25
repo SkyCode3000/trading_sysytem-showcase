@@ -8,10 +8,13 @@ import type {
   TelegramMessageTemplateMutationResponse,
   TelegramMessageTemplatePreviewRequest,
   TelegramMessageTemplatePreviewResponse,
+  TelegramMessageTemplateTestSendRequest,
+  TelegramMessageTemplateTestSendResponse,
   TelegramMessageTemplatesResponse,
   TelegramMessageTemplateUpdateRequest,
   TelegramMessageTemplateUpsertRequest,
   TelegramSettingsResponse,
+  TelegramBotLinkResponse,
   TelegramSetupCheckRequest,
   TelegramSetupResponse,
 } from '../apiTypes'
@@ -71,6 +74,18 @@ export const notificationApi = {
     return res.data
   },
 
+  async getTelegramBotLink(): Promise<TelegramBotLinkResponse> {
+    const res = await client.get<TelegramBotLinkResponse>('/v1/telegram/bot-link')
+    return res.data
+  },
+
+  async completeTelegramBotLink(payload: {
+    bot_token?: string | null
+  } = {}): Promise<TelegramBotLinkResponse> {
+    const res = await client.post<TelegramBotLinkResponse>('/v1/telegram/bot-link', payload)
+    return res.data
+  },
+
   async listTelegramMessageTemplates(
     templateKind = 'signal_card',
   ): Promise<TelegramMessageTemplatesResponse> {
@@ -110,6 +125,16 @@ export const notificationApi = {
   ): Promise<TelegramMessageTemplatePreviewResponse> {
     const res = await client.post<TelegramMessageTemplatePreviewResponse>(
       '/v1/telegram/message-templates/preview',
+      payload,
+    )
+    return res.data
+  },
+
+  async sendTelegramMessageTemplateTest(
+    payload: TelegramMessageTemplateTestSendRequest,
+  ): Promise<TelegramMessageTemplateTestSendResponse> {
+    const res = await client.post<TelegramMessageTemplateTestSendResponse>(
+      '/v1/telegram/message-templates/test-send',
       payload,
     )
     return res.data

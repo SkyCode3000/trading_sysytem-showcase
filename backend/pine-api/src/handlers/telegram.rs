@@ -17,11 +17,13 @@ pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
     TelegramMessageTemplatePreviewRequest, TelegramMessageTemplatePreviewResponse,
+    TelegramMessageTemplateTestSendRequest, TelegramMessageTemplateTestSendResponse,
     TelegramMessageTemplatesQuery, TelegramMessageTemplatesResponse,
     UpdateTelegramMessageTemplateRequest,
 };
 pub use telegram_service::{
-    TelegramSetupCheckRequest, TelegramSetupResponse, UpdateTelegramSettingsRequest,
+    TelegramBotLinkRequest, TelegramBotLinkResponse, TelegramSetupCheckRequest,
+    TelegramSetupResponse, UpdateTelegramSettingsRequest,
 };
 pub use telegram_signal_card_service::{
     TelegramSignalCardPreviewResponse, TelegramSignalCardRequest, TelegramSignalCardSendResponse,
@@ -67,6 +69,27 @@ pub async fn check_telegram_setup(
     Json(req): Json<TelegramSetupCheckRequest>,
 ) -> Result<Json<TelegramSetupResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_service::check_setup(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn get_telegram_bot_link(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<TelegramBotLinkResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_service::bot_link_status(&state, auth.id)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn complete_telegram_bot_link(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramBotLinkRequest>,
+) -> Result<Json<TelegramBotLinkResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_service::complete_bot_link(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)
@@ -123,6 +146,17 @@ pub async fn preview_telegram_message_template(
     Json(req): Json<TelegramMessageTemplatePreviewRequest>,
 ) -> Result<Json<TelegramMessageTemplatePreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_message_template_service::preview(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn send_telegram_message_template_test(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramMessageTemplateTestSendRequest>,
+) -> Result<Json<TelegramMessageTemplateTestSendResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::send_test_preview(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)

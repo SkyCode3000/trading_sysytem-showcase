@@ -47,6 +47,13 @@ pub(crate) struct TelegramChatProfile {
     pub username: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramBotUpdate {
+    pub update_id: i64,
+    pub chat: TelegramChatProfile,
+    pub text: Option<String>,
+}
+
 impl TelegramDeliveryClient {
     pub fn new(config: TelegramConfig) -> Self {
         let client = Client::builder()
@@ -74,7 +81,7 @@ impl TelegramDeliveryClient {
         chat_id: &str,
         text: &str,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
-        self.send_message_with_markup(bot_token, chat_id, text, None)
+        self.send_message_with_markup(bot_token, chat_id, text, None, None)
             .await
     }
 
@@ -84,6 +91,7 @@ impl TelegramDeliveryClient {
         chat_id: &str,
         text: &str,
         reply_markup: Option<&Value>,
+        parse_mode: Option<&str>,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
@@ -106,6 +114,9 @@ impl TelegramDeliveryClient {
         });
         if let Some(reply_markup) = reply_markup {
             payload["reply_markup"] = reply_markup.clone();
+        }
+        if let Some(parse_mode) = telegram_parse_mode(parse_mode) {
+            payload["parse_mode"] = Value::String(parse_mode.to_string());
         }
         let response = self
             .client
@@ -159,8 +170,16 @@ impl TelegramDeliveryClient {
         filename: &str,
         caption: &str,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
-        self.send_photo_bytes_with_markup(bot_token, chat_id, photo_bytes, filename, caption, None)
-            .await
+        self.send_photo_bytes_with_markup(
+            bot_token,
+            chat_id,
+            photo_bytes,
+            filename,
+            caption,
+            None,
+            None,
+        )
+        .await
     }
 
     pub async fn send_photo_bytes_with_markup(
@@ -171,6 +190,7 @@ impl TelegramDeliveryClient {
         filename: &str,
         caption: &str,
         reply_markup: Option<&Value>,
+        parse_mode: Option<&str>,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
@@ -194,6 +214,9 @@ impl TelegramDeliveryClient {
             .part("photo", photo_part);
         if let Some(reply_markup) = reply_markup {
             form = form.text("reply_markup", reply_markup.to_string());
+        }
+        if let Some(parse_mode) = telegram_parse_mode(parse_mode) {
+            form = form.text("parse_mode", parse_mode.to_string());
         }
         let response = self
             .client
@@ -235,6 +258,7 @@ impl TelegramDeliveryClient {
         if let Some(reply_markup) = reply_markup {
             payload["reply_markup"] = reply_markup.clone();
         }
+        payload["parse_mode"] = Value::String("HTML".to_string());
         let mut outcome = self
             .call_json_outcome(bot_token, "editMessageText", payload)
             .await?;
@@ -260,6 +284,7 @@ impl TelegramDeliveryClient {
         if let Some(reply_markup) = reply_markup {
             payload["reply_markup"] = reply_markup.clone();
         }
+        payload["parse_mode"] = Value::String("HTML".to_string());
         let mut outcome = self
             .call_json_outcome(bot_token, "editMessageCaption", payload)
             .await?;
@@ -307,6 +332,34 @@ impl TelegramDeliveryClient {
             title: optional_string(result.get("title")),
             username: optional_string(result.get("username")),
         })
+    }
+
+    pub async fn get_updates(
+        &self,
+        bot_token: Option<&str>,
+    ) -> Result<Vec<TelegramBotUpdate>, TelegramSendError> {
+        let body = self
+            .call_json(
+                bot_token,
+                "getUpdates",
+                json!({
+                    "limit": 50,
+                    "timeout": 0,
+                    "allowed_updates": ["message"],
+                }),
+            )
+            .await?;
+        let updates = body
+            .get("result")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(parse_bot_update)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        Ok(updates)
     }
 
     async fn call_json(
@@ -427,6 +480,30 @@ fn compact_json_value(value: &Value) -> String {
         .as_str()
         .map(ToOwned::to_owned)
         .unwrap_or_else(|| value.to_string())
+}
+
+fn parse_bot_update(value: &Value) -> Option<TelegramBotUpdate> {
+    let update_id = value.get("update_id").and_then(Value::as_i64)?;
+    let message = value.get("message")?;
+    let chat = message.get("chat")?;
+    Some(TelegramBotUpdate {
+        update_id,
+        chat: TelegramChatProfile {
+            id: chat.get("id").map(compact_json_value)?,
+            kind: optional_string(chat.get("type")).unwrap_or_else(|| "unknown".to_string()),
+            title: optional_string(chat.get("title")),
+            username: optional_string(chat.get("username")),
+        },
+        text: optional_string(message.get("text")),
+    })
+}
+
+fn telegram_parse_mode(value: Option<&str>) -> Option<&'static str> {
+    match value.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("html") => Some("HTML"),
+        Some("markdown") => Some("Markdown"),
+        _ => None,
+    }
 }
 
 fn optional_string(value: Option<&Value>) -> Option<String> {

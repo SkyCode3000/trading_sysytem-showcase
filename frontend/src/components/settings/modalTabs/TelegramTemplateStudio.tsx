@@ -1,4 +1,4 @@
-import { Eye, Image, Plus, Save, Trash2, X } from 'lucide-react'
+import { Eye, Image, Plus, Save, Send, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../../../i18n'
 import {
@@ -64,7 +64,10 @@ export default function TelegramTemplateStudio() {
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [sendingTest, setSendingTest] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [telegramChatId, setTelegramChatId] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   const loadTemplates = useCallback(async () => {
@@ -87,6 +90,10 @@ export default function TelegramTemplateStudio() {
 
   useEffect(() => {
     void loadTemplates()
+    api
+      .getNotificationSettings()
+      .then((settings) => setTelegramChatId(settings.channels.telegram_chat_id ?? null))
+      .catch(() => undefined)
   }, [loadTemplates])
 
   const options = useMemo(
@@ -148,6 +155,7 @@ export default function TelegramTemplateStudio() {
   const handleSave = async () => {
     setSaving(true)
     setError(null)
+    setNotice(null)
     try {
       const payload = {
         name: draft.name,
@@ -170,6 +178,37 @@ export default function TelegramTemplateStudio() {
       setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.saveError'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSendTestPreview = async () => {
+    if (!telegramChatId) {
+      setError('Telegram chat_id is not configured. Link a bot chat first.')
+      return
+    }
+    setSendingTest(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const chartSnapshotBase64 = draft.includeChart ? buildTelegramPreviewChartPngBase64() : null
+      await api.sendTelegramMessageTemplateTest({
+        template_id: draft.id ?? undefined,
+        preset_key: draft.presetKey ?? undefined,
+        name: draft.name,
+        template_kind: draft.templateKind,
+        body: draft.body,
+        parse_mode: draft.parseMode,
+        buttons: normalizedButtons(draft.buttons),
+        settings: templateSettings(draft),
+        chat_id: telegramChatId,
+        chart_snapshot_base64: chartSnapshotBase64 ?? undefined,
+        chart_snapshot_filename: chartSnapshotBase64 ? 'pine-telegram-preview.png' : undefined,
+      })
+      setNotice('Telegram preview test message sent.')
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : 'Failed to send Telegram preview test.')
+    } finally {
+      setSendingTest(false)
     }
   }
 
@@ -362,7 +401,22 @@ export default function TelegramTemplateStudio() {
             </div>
           ) : null}
 
+          {notice ? (
+            <div className="rounded-[14px] border border-primary/20 bg-primary/10 px-3 py-2 text-xs text-primary">
+              {notice}
+            </div>
+          ) : null}
+
           <SettingsActionBar note={t('settings.telegram.templates.note')}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleSendTestPreview()}
+              disabled={sendingTest || !telegramChatId}
+            >
+              <Send size={14} />
+              {sendingTest ? 'Sending...' : 'Send test'}
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => void refreshPreview()} disabled={loading}>
               <Eye size={14} />
               {t('settings.telegram.templates.preview')}
@@ -577,6 +631,108 @@ function TelegramChartSnapshotPreview() {
       </svg>
     </div>
   )
+}
+
+function buildTelegramPreviewChartPngBase64() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 720
+  canvas.height = 405
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
+  gradient.addColorStop(0, '#111827')
+  gradient.addColorStop(0.58, '#0b1220')
+  gradient.addColorStop(1, '#061017')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)'
+  ctx.lineWidth = 1
+  for (let y = 44; y < canvas.height; y += 80) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(canvas.width, y)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,0.12)'
+  for (let x = 80; x < canvas.width; x += 80) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, canvas.height)
+    ctx.stroke()
+  }
+
+  const scaleX = canvas.width / 360
+  const scaleY = canvas.height / 202
+  const candles = [
+    { x: 42, open: 130, close: 112, high: 142, low: 104 },
+    { x: 64, open: 116, close: 126, high: 134, low: 108 },
+    { x: 86, open: 128, close: 108, high: 138, low: 102 },
+    { x: 108, open: 105, close: 82, high: 112, low: 76 },
+    { x: 130, open: 80, close: 94, high: 101, low: 74 },
+    { x: 152, open: 96, close: 68, high: 103, low: 61 },
+    { x: 174, open: 70, close: 54, high: 77, low: 49 },
+    { x: 196, open: 57, close: 76, high: 83, low: 50 },
+    { x: 218, open: 78, close: 48, high: 86, low: 43 },
+    { x: 240, open: 45, close: 36, high: 53, low: 31 },
+    { x: 262, open: 38, close: 62, high: 70, low: 34 },
+    { x: 284, open: 64, close: 44, high: 72, low: 39 },
+    { x: 306, open: 42, close: 28, high: 48, low: 22 },
+  ]
+  const volumes = [30, 22, 36, 52, 42, 64, 72, 38, 86, 75, 44, 58, 68]
+
+  const path = (points: Array<[number, number]>, color: string, width: number, dashed = false) => {
+    ctx.save()
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.lineCap = 'round'
+    if (dashed) ctx.setLineDash([10, 10])
+    ctx.beginPath()
+    points.forEach(([x, y], index) => {
+      const px = x * scaleX
+      const py = y * scaleY
+      if (index === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    })
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  path([[28, 124], [98, 103], [166, 80], [238, 54], [326, 28]], '#60a5fa', 4)
+  path([[28, 146], [116, 122], [198, 94], [326, 58]], '#f59e0b', 3)
+  path([[30, 96], [146, 84], [260, 58], [332, 26]], 'rgba(168,85,247,0.8)', 2, true)
+
+  volumes.forEach((height, index) => {
+    ctx.fillStyle = index % 3 === 2 ? 'rgba(239,68,68,0.45)' : 'rgba(45,212,191,0.42)'
+    const x = (34 + index * 22) * scaleX
+    const h = height * 0.38 * scaleY
+    ctx.fillRect(x, canvas.height - 36 - h, 18, h)
+  })
+
+  candles.forEach((candle) => {
+    const up = candle.close < candle.open
+    const color = up ? '#2dd4bf' : '#ef4444'
+    const x = candle.x * scaleX
+    const top = Math.min(candle.open, candle.close) * scaleY
+    const h = Math.max(Math.abs(candle.open - candle.close) * scaleY, 8)
+    ctx.strokeStyle = color
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.moveTo(x, candle.high * scaleY)
+    ctx.lineTo(x, candle.low * scaleY)
+    ctx.stroke()
+    ctx.fillStyle = color
+    ctx.fillRect(x - 10, top, 20, h)
+  })
+
+  ctx.fillStyle = 'rgba(0,0,0,0.48)'
+  ctx.fillRect(24, 20, 184, 48)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '700 22px Inter, Arial, sans-serif'
+  ctx.fillText('BTCUSDT 15m', 44, 52)
+
+  return canvas.toDataURL('image/png').split(',')[1] ?? null
 }
 
 function templateToDraft(template: TelegramMessageTemplate): Draft {

@@ -255,6 +255,16 @@ impl NotificationService {
             .await
     }
 
+    pub(crate) async fn poll_telegram_updates(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+    ) -> Result<Vec<crate::delivery::TelegramBotUpdate>, crate::delivery::TelegramSendError> {
+        self.delivery
+            .poll_telegram_updates(settings, bot_token_override)
+            .await
+    }
+
     pub(crate) async fn send_telegram_payload_destination(
         &self,
         pool: &PgPool,
