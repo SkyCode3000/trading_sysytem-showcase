@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -106,6 +107,14 @@ const EMOJI_GROUPS = [
   },
 ] as const
 
+const TELEGRAM_CUSTOM_EMOJI_PRESETS = [
+  {
+    label: 'Telegram docs',
+    emojiId: '5368324170671202286',
+    fallback: '👍',
+  },
+] as const
+
 export default function TelegramTemplateEditor({
   value,
   parseMode,
@@ -117,11 +126,32 @@ export default function TelegramTemplateEditor({
 }: TelegramTemplateEditorProps) {
   const { t } = useI18n()
   const overlayRef = useRef<HTMLPreElement | null>(null)
+  const emojiPanelRef = useRef<HTMLDivElement | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [customEmojiId, setCustomEmojiId] = useState('')
   const [customEmojiFallback, setCustomEmojiFallback] = useState('🙂')
   const normalizedMode = normalizeParseMode(parseMode)
   const highlighted = useMemo(() => highlightTelegramTemplate(value, normalizedMode), [value, normalizedMode])
+
+  useEffect(() => {
+    if (!emojiOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && emojiPanelRef.current?.contains(target)) return
+      setEmojiOpen(false)
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEmojiOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [emojiOpen])
 
   const handleScroll = useCallback((event: UIEvent<HTMLTextAreaElement>) => {
     if (overlayRef.current) {
@@ -172,6 +202,10 @@ export default function TelegramTemplateEditor({
   const insertCustomEmoji = () => {
     const markup = telegramCustomEmojiMarkup(customEmojiId, customEmojiFallback)
     if (!markup) return
+    insertCustomEmojiMarkup(markup)
+  }
+
+  const insertCustomEmojiMarkup = (markup: string) => {
     if (normalizedMode !== 'html') onParseModeChange('html')
     const input = textareaRef.current
     const start = input?.selectionStart ?? value.length
@@ -205,7 +239,7 @@ export default function TelegramTemplateEditor({
               </Button>
             )
           })}
-          <div className="relative">
+          <div ref={emojiPanelRef} className="relative">
             <Button
               variant="ghost"
               size="xs"
@@ -217,7 +251,39 @@ export default function TelegramTemplateEditor({
               <SmilePlus size={14} />
             </Button>
             {emojiOpen ? (
-              <div className="absolute left-0 top-9 z-30 w-[260px] rounded-[14px] border border-border/70 bg-[hsl(var(--surface)/0.98)] p-3 shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]">
+              <div className="absolute left-0 top-9 z-30 max-h-[520px] w-[300px] overflow-y-auto rounded-[14px] border border-border/70 bg-[hsl(var(--surface)/0.98)] p-3 shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]">
+                <div className="mb-3 rounded-[12px] border border-primary/20 bg-[hsl(var(--primary)/0.08)] p-2.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--primary))]">
+                      Telegram custom
+                    </div>
+                    <div className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary))]">
+                      HTML
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {TELEGRAM_CUSTOM_EMOJI_PRESETS.map((item) => {
+                      const markup = telegramCustomEmojiMarkup(item.emojiId, item.fallback)
+                      return (
+                        <button
+                          key={item.emojiId}
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            if (markup) insertCustomEmojiMarkup(markup)
+                          }}
+                          className="grid h-9 place-items-center rounded-lg border border-primary/20 bg-[hsl(var(--surface-soft)/0.42)] text-lg leading-none transition hover:border-primary/40 hover:bg-[hsl(var(--primary)/0.12)]"
+                          title={`${item.label}: ${item.emojiId}`}
+                        >
+                          {item.fallback}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-2 text-[11px] leading-4 text-muted-foreground">
+                    Telegram does not expose a full public custom emoji catalog; paste known emoji-id below.
+                  </div>
+                </div>
                 {EMOJI_GROUPS.map((group) => (
                   <div key={group.label} className="mb-3 last:mb-0">
                     <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
