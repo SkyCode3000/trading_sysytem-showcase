@@ -84,7 +84,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             "Strategy status",
             "Read compile, certification, health, optimizer, and linked bot state for one strategy.",
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
-            false,
+            true,
         ),
         query(
             "bot.list",

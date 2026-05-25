@@ -22,5 +22,7 @@ pub use certification::{start_strategy_certification, strategy_certification_sta
 #[allow(unused_imports)]
 pub use green_launch_scan::{run_green_launch_scan, GreenLaunchScanOptions, GreenLaunchScanReport};
 pub use passport_artifacts::{list_strategy_passport_artifacts, strategy_passport_artifact_detail};
-pub use response::{strategy_control_status, strategy_control_status_batch};
+pub use response::{
+    load_strategy_control_snapshot, strategy_control_status, strategy_control_status_batch,
+};
 pub use scout::strategy_scout;

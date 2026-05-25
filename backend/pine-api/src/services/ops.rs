@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::handlers::load_strategy_control_snapshot;
 use crate::ops::{capability_catalog, OpsCapability};
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::ops_execution_repo::{
@@ -82,6 +83,9 @@ pub async fn execute(
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
     let result = match capability.id {
+        "strategy.status" => execute_strategy_status(state, user_id, &request.params)
+            .await
+            .map_err(|error| error.message),
         "bot.list" => execute_bot_list(state, user_id, &request.params)
             .await
             .map_err(|error| error.message),
@@ -125,6 +129,27 @@ pub async fn execute(
             Err(ApiError::execution_error(message))
         }
     }
+}
+
+async fn execute_strategy_status(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let script_id = params
+        .get("script_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| ApiError::invalid_request("script_id is required."))?;
+
+    load_strategy_control_snapshot(state, user_id, script_id)
+        .await
+        .map_err(|(_status, axum::Json(error))| ApiError::invalid_request(error.message))
+        .and_then(|snapshot| {
+            serde_json::to_value(snapshot)
+                .map_err(|error| ApiError::internal(format!("Failed to serialize status: {error}")))
+        })
 }
 
 async fn execute_bot_list(

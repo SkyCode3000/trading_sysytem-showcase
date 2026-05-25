@@ -21,8 +21,18 @@ pub async fn strategy_control_status(
     auth: AuthUser,
     Path(script_id): Path<String>,
 ) -> Result<Json<StrategyControlSnapshot>, (StatusCode, Json<ErrorResponse>)> {
-    let context = load_control_context(&state, auth.id, &script_id).await?;
-    Ok(Json(snapshot_from_context(context)))
+    load_strategy_control_snapshot(&state, auth.id, &script_id)
+        .await
+        .map(Json)
+}
+
+pub async fn load_strategy_control_snapshot(
+    state: &AppState,
+    user_id: uuid::Uuid,
+    script_id: &str,
+) -> Result<StrategyControlSnapshot, (StatusCode, Json<ErrorResponse>)> {
+    let context = load_control_context(state, user_id, script_id).await?;
+    Ok(snapshot_from_context(context))
 }
 
 pub async fn strategy_control_status_batch(
@@ -42,10 +52,10 @@ pub async fn strategy_control_status_batch(
 
     let mut items = Vec::with_capacity(script_ids.len());
     for script_id in script_ids {
-        match load_control_context(&state, auth.id, &script_id).await {
-            Ok(context) => items.push(StrategyControlBatchStatusItem {
+        match load_strategy_control_snapshot(&state, auth.id, &script_id).await {
+            Ok(snapshot) => items.push(StrategyControlBatchStatusItem {
                 script_id,
-                snapshot: Some(snapshot_from_context(context)),
+                snapshot: Some(snapshot),
                 error: None,
             }),
             Err((_status, Json(error))) => items.push(StrategyControlBatchStatusItem {
