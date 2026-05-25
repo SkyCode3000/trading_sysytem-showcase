@@ -10,7 +10,15 @@ import {
   Underline,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState, type FocusEvent, type RefObject, type UIEvent } from 'react'
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type RefObject,
+  type UIEvent,
+} from 'react'
 import { useI18n, type TranslationKey } from '../../../i18n'
 import type { TelegramTemplateMacro } from '../../../lib/api'
 import Button from '../../ui/Button'
@@ -110,6 +118,8 @@ export default function TelegramTemplateEditor({
   const { t } = useI18n()
   const overlayRef = useRef<HTMLPreElement | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
+  const [customEmojiId, setCustomEmojiId] = useState('')
+  const [customEmojiFallback, setCustomEmojiFallback] = useState('🙂')
   const normalizedMode = normalizeParseMode(parseMode)
   const highlighted = useMemo(() => highlightTelegramTemplate(value, normalizedMode), [value, normalizedMode])
 
@@ -152,6 +162,23 @@ export default function TelegramTemplateEditor({
     const end = input?.selectionEnd ?? value.length
     const next = insertTextAtRange(value, start, end, emoji)
     onValueChange(next.value)
+    setEmojiOpen(false)
+    window.requestAnimationFrame(() => {
+      input?.focus()
+      input?.setSelectionRange(next.selectionStart, next.selectionEnd)
+    })
+  }
+
+  const insertCustomEmoji = () => {
+    const markup = telegramCustomEmojiMarkup(customEmojiId, customEmojiFallback)
+    if (!markup) return
+    if (normalizedMode !== 'html') onParseModeChange('html')
+    const input = textareaRef.current
+    const start = input?.selectionStart ?? value.length
+    const end = input?.selectionEnd ?? value.length
+    const next = insertTextAtRange(value, start, end, markup)
+    onValueChange(next.value)
+    setEmojiOpen(false)
     window.requestAnimationFrame(() => {
       input?.focus()
       input?.setSelectionRange(next.selectionStart, next.selectionEnd)
@@ -215,6 +242,41 @@ export default function TelegramTemplateEditor({
                     </div>
                   </div>
                 ))}
+                <div className="mt-3 border-t border-border/60 pt-3">
+                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Custom Telegram emoji
+                  </div>
+                  <div className="grid grid-cols-[52px_minmax(0,1fr)] gap-2">
+                    <input
+                      value={customEmojiFallback}
+                      onChange={(event) => setCustomEmojiFallback(event.target.value)}
+                      onMouseDown={(event) => event.stopPropagation()}
+                      maxLength={4}
+                      className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-2 text-center text-lg outline-none focus:border-primary/45"
+                      aria-label="Custom emoji fallback"
+                    />
+                    <input
+                      value={customEmojiId}
+                      onChange={(event) => setCustomEmojiId(event.target.value.replace(/[^\d]/g, ''))}
+                      onMouseDown={(event) => event.stopPropagation()}
+                      placeholder="emoji-id"
+                      className="h-9 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] px-2 text-xs outline-none focus:border-primary/45"
+                      aria-label="Telegram custom emoji id"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={insertCustomEmoji}
+                    disabled={!telegramCustomEmojiMarkup(customEmojiId, customEmojiFallback)}
+                    className="mt-2 h-8 w-full rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 text-xs font-semibold text-foreground transition hover:border-foreground/25 hover:bg-[hsl(var(--surface-soft)/0.68)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    Insert custom emoji
+                  </button>
+                  <div className="mt-2 text-[11px] leading-4 text-muted-foreground">
+                    Inserts Telegram HTML: &lt;tg-emoji emoji-id=&quot;...&quot;&gt;fallback&lt;/tg-emoji&gt;.
+                  </div>
+                </div>
               </div>
             ) : null}
           </div>
@@ -371,6 +433,13 @@ export function insertTextAtRange(value: string, start: number, end: number, tex
     selectionStart: nextCaret,
     selectionEnd: nextCaret,
   }
+}
+
+export function telegramCustomEmojiMarkup(emojiId: string, fallback: string) {
+  const id = emojiId.trim()
+  const safeFallback = Array.from(fallback.trim())[0] ?? ''
+  if (!/^\d{5,}$/.test(id) || !safeFallback) return null
+  return `<tg-emoji emoji-id="${id}">${safeFallback}</tg-emoji>`
 }
 
 function defaultSelection(command: FormatCommand) {

@@ -975,6 +975,25 @@ mod tests {
     }
 
     #[test]
+    fn html_template_keeps_telegram_custom_emoji_markup() {
+        let mut template = draft_definition_for_signal(
+            r#"<tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji> {{symbol}}"#,
+            vec![],
+            json!({}),
+        )
+        .expect("template");
+        template.parse_mode = "html".to_string();
+        let preview =
+            render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND)).expect("preview");
+
+        assert_eq!(
+            preview.text,
+            r#"<tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji> BTCUSDT"#
+        );
+        assert_eq!(preview.parse_mode, "html");
+    }
+
+    #[test]
     fn builtin_signal_presets_use_visible_html_formatting() {
         for preset in builtin_presets() {
             assert_eq!(preset.parse_mode, "html");
