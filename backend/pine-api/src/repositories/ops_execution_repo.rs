@@ -14,6 +14,7 @@ pub struct OpsExecutionRecord {
     pub request_id: Option<String>,
     pub status: String,
     pub params_preview: Value,
+    pub result: Option<Value>,
     pub result_preview: Option<Value>,
     pub error_message: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -38,6 +39,7 @@ pub struct CreateOpsExecutionParams<'a> {
 pub struct CompleteOpsExecutionParams<'a> {
     pub id: Uuid,
     pub status: &'a str,
+    pub result: Option<&'a Value>,
     pub result_preview: Option<&'a Value>,
     pub error_message: Option<&'a str>,
 }
@@ -75,6 +77,7 @@ impl OpsExecutionRepository {
                 request_id,
                 status,
                 params_preview,
+                result,
                 result_preview,
                 error_message,
                 created_at,
@@ -96,6 +99,43 @@ impl OpsExecutionRepository {
         row_to_ops_execution(row)
     }
 
+    pub async fn find_by_request_id(
+        &self,
+        user_id: Uuid,
+        request_id: &str,
+    ) -> Result<Option<OpsExecutionRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview,
+                result,
+                result_preview,
+                error_message,
+                created_at,
+                updated_at,
+                finished_at
+            FROM ops_executions
+            WHERE user_id = $1
+              AND request_id = $2
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(request_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_ops_execution).transpose()
+    }
+
     pub async fn complete(
         &self,
         params: CompleteOpsExecutionParams<'_>,
@@ -105,8 +145,9 @@ impl OpsExecutionRepository {
             UPDATE ops_executions
             SET
                 status = $2,
-                result_preview = $3,
-                error_message = $4,
+                result = $3,
+                result_preview = $4,
+                error_message = $5,
                 updated_at = now(),
                 finished_at = now()
             WHERE id = $1
@@ -120,6 +161,7 @@ impl OpsExecutionRepository {
                 request_id,
                 status,
                 params_preview,
+                result,
                 result_preview,
                 error_message,
                 created_at,
@@ -129,6 +171,7 @@ impl OpsExecutionRepository {
         )
         .bind(params.id)
         .bind(params.status)
+        .bind(params.result)
         .bind(params.result_preview)
         .bind(params.error_message)
         .fetch_one(&self.pool)
@@ -149,6 +192,7 @@ fn row_to_ops_execution(row: sqlx::postgres::PgRow) -> Result<OpsExecutionRecord
         request_id: row.get("request_id"),
         status: row.get("status"),
         params_preview: row.get("params_preview"),
+        result: row.get("result"),
         result_preview: row.get("result_preview"),
         error_message: row.get("error_message"),
         created_at: row.get("created_at"),

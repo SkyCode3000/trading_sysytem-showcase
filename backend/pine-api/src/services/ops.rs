@@ -8,7 +8,8 @@ use crate::handlers::load_strategy_control_snapshot;
 use crate::ops::{capability_catalog, OpsCapability};
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::ops_execution_repo::{
-    CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRepository,
+    CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRecord,
+    OpsExecutionRepository,
 };
 use crate::repositories::outbound_delivery_repo::{
     ListOutboundDeliveryEventsParams, OutboundDeliveryEventRecord, OutboundDeliveryRepository,
@@ -92,8 +93,23 @@ pub async fn execute(
         .unwrap_or("api");
     ensure_surface_allowed(&capability, surface)?;
 
+    let request_id = request
+        .request_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
     let params_preview = preview_value(&request.params);
     let repo = OpsExecutionRepository::new(state.db().pool().clone());
+    if let Some(request_id) = request_id {
+        if let Some(existing) = repo
+            .find_by_request_id(user_id, request_id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        {
+            return response_from_existing_execution(&capability, surface, existing);
+        }
+    }
+
     let record = repo
         .create_started(CreateOpsExecutionParams {
             user_id,
@@ -101,7 +117,7 @@ pub async fn execute(
             capability_kind: capability.kind.as_str(),
             surface,
             risk_level: capability.risk.as_str(),
-            request_id: request.request_id.as_deref(),
+            request_id,
             params_preview: &params_preview,
         })
         .await
@@ -124,6 +140,7 @@ pub async fn execute(
                 .complete(CompleteOpsExecutionParams {
                     id: record.id,
                     status: "succeeded",
+                    result: Some(&result),
                     result_preview: Some(&result_preview),
                     error_message: None,
                 })
@@ -141,12 +158,53 @@ pub async fn execute(
                 .complete(CompleteOpsExecutionParams {
                     id: record.id,
                     status: "failed",
+                    result: None,
                     result_preview: None,
                     error_message: Some(&message),
                 })
                 .await;
             Err(ApiError::execution_error(message))
         }
+    }
+}
+
+fn response_from_existing_execution(
+    capability: &OpsCapability,
+    surface: &str,
+    record: OpsExecutionRecord,
+) -> Result<OpsExecuteResponse, ApiError> {
+    if record.capability_id != capability.id {
+        return Err(ApiError::invalid_request(format!(
+            "Ops request_id was already used for capability '{}'.",
+            record.capability_id
+        )));
+    }
+    if record.surface != surface {
+        return Err(ApiError::invalid_request(format!(
+            "Ops request_id was already used on surface '{}'.",
+            record.surface
+        )));
+    }
+
+    match record.status.as_str() {
+        "succeeded" => Ok(OpsExecuteResponse {
+            execution_id: record.id.to_string(),
+            capability_id: record.capability_id,
+            status: record.status,
+            result: record
+                .result
+                .or(record.result_preview)
+                .unwrap_or(Value::Null),
+        }),
+        "failed" => Err(ApiError::execution_error(
+            record
+                .error_message
+                .unwrap_or_else(|| "Previous ops execution failed.".to_string()),
+        )),
+        _ => Err(ApiError::invalid_request(format!(
+            "Ops request_id is already in progress with status '{}'.",
+            record.status
+        ))),
     }
 }
 
@@ -368,6 +426,8 @@ fn preview_value(value: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Utc;
+    use serde_json::json;
     use std::collections::HashSet;
 
     #[test]
@@ -402,6 +462,50 @@ mod tests {
                 "ops executor has no catalog capability: {}",
                 executor.capability_id
             );
+        }
+    }
+
+    #[test]
+    fn existing_success_reuses_full_result() {
+        let capability = capability_catalog()
+            .into_iter()
+            .find(|capability| capability.id == "bot.list")
+            .expect("bot.list capability");
+        let response = response_from_existing_execution(
+            &capability,
+            "api",
+            execution_record("succeeded", Some(json!({"bots": [{"id": "bot-1"}]})), None),
+        )
+        .expect("existing succeeded execution should be reusable");
+
+        assert_eq!(response.execution_id, Uuid::nil().to_string());
+        assert_eq!(response.capability_id, "bot.list");
+        assert_eq!(response.status, "succeeded");
+        assert_eq!(response.result, json!({"bots": [{"id": "bot-1"}]}));
+    }
+
+    fn execution_record(
+        status: &str,
+        result: Option<Value>,
+        error_message: Option<String>,
+    ) -> OpsExecutionRecord {
+        let now = Utc::now();
+        OpsExecutionRecord {
+            id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            capability_id: "bot.list".to_string(),
+            capability_kind: "query".to_string(),
+            surface: "api".to_string(),
+            risk_level: "read_only".to_string(),
+            request_id: Some("request-1".to_string()),
+            status: status.to_string(),
+            params_preview: json!({}),
+            result,
+            result_preview: Some(json!({"preview": true})),
+            error_message,
+            created_at: now,
+            updated_at: now,
+            finished_at: Some(now),
         }
     }
 }
