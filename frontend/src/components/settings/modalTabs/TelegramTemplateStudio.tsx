@@ -284,7 +284,7 @@ export default function TelegramTemplateStudio() {
   return (
     <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
       <div className="grid items-start xl:grid-cols-[280px_minmax(0,1fr)_minmax(320px,400px)] 2xl:grid-cols-[300px_minmax(0,1fr)_minmax(340px,420px)]">
-        <aside className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r">
+        <aside className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r">
           <div className="mb-4 flex min-h-[66px] items-center justify-between gap-3 rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -483,7 +483,7 @@ export default function TelegramTemplateStudio() {
           </SettingsActionBar>
         </section>
 
-        <aside className="w-full space-y-3 p-4 xl:sticky xl:top-[72px] xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto">
+        <aside className="w-full space-y-3 p-4 xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto">
           <TelegramPreview preview={preview} showChart={draft.includeChart} />
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
