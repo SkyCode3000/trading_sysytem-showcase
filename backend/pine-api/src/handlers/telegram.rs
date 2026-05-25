@@ -1,13 +1,25 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::{Path, Query, State},
+    http::StatusCode,
+    Json,
+};
+use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::services::telegram as telegram_service;
+use crate::services::telegram_message_templates as telegram_message_template_service;
 use crate::services::telegram_signal_cards as telegram_signal_card_service;
 use crate::services::telegram_signal_lifecycle as telegram_signal_lifecycle_service;
 use crate::state::AppState;
 
 pub use crate::telegram_settings::TelegramSettingsResponse;
+pub use telegram_message_template_service::{
+    CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
+    TelegramMessageTemplatePreviewRequest, TelegramMessageTemplatePreviewResponse,
+    TelegramMessageTemplatesQuery, TelegramMessageTemplatesResponse,
+    UpdateTelegramMessageTemplateRequest,
+};
 pub use telegram_service::{
     TelegramSetupCheckRequest, TelegramSetupResponse, UpdateTelegramSettingsRequest,
 };
@@ -55,6 +67,62 @@ pub async fn check_telegram_setup(
     Json(req): Json<TelegramSetupCheckRequest>,
 ) -> Result<Json<TelegramSetupResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_service::check_setup(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn list_telegram_message_templates(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<TelegramMessageTemplatesQuery>,
+) -> Result<Json<TelegramMessageTemplatesResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::list(&state, auth.id, query)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn create_telegram_message_template(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<CreateTelegramMessageTemplateRequest>,
+) -> Result<Json<TelegramMessageTemplateMutationResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::create(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn update_telegram_message_template(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(template_id): Path<Uuid>,
+    Json(req): Json<UpdateTelegramMessageTemplateRequest>,
+) -> Result<Json<TelegramMessageTemplateMutationResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::update(&state, auth.id, template_id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn delete_telegram_message_template(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(template_id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::delete(&state, auth.id, template_id)
+        .await
+        .map(|_| StatusCode::NO_CONTENT)
+        .map_err(error_response)
+}
+
+pub async fn preview_telegram_message_template(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramMessageTemplatePreviewRequest>,
+) -> Result<Json<TelegramMessageTemplatePreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_message_template_service::preview(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)

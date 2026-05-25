@@ -69,6 +69,93 @@ export interface TelegramSettingsResponse {
   delivery_available: boolean
 }
 
+export interface TelegramMessageTemplateButton {
+  label: string
+  url: string
+}
+
+export interface TelegramTemplateMacro {
+  key: string
+  label: string
+  sample: string
+}
+
+export interface TelegramMessageTemplate {
+  id?: string | null
+  preset_key?: string | null
+  name: string
+  description: string
+  template_kind: string
+  body: string
+  parse_mode: string
+  buttons: TelegramMessageTemplateButton[]
+  settings: Record<string, unknown>
+  is_default: boolean
+  is_enabled: boolean
+  is_builtin: boolean
+  created_at?: number | null
+  updated_at?: number | null
+}
+
+export interface TelegramMessageTemplatesResponse {
+  templates: TelegramMessageTemplate[]
+  presets: TelegramMessageTemplate[]
+  macros: TelegramTemplateMacro[]
+}
+
+export interface TelegramMessageTemplateMutationResponse {
+  template: TelegramMessageTemplate
+}
+
+export interface TelegramRenderedMessagePreview {
+  text: string
+  parse_mode: string
+  buttons: TelegramMessageTemplateButton[]
+  character_count: number
+  warnings: string[]
+  telegram_limits: Record<string, unknown>
+}
+
+export interface TelegramMessageTemplatePreviewResponse {
+  preview: TelegramRenderedMessagePreview
+  template: TelegramMessageTemplate
+  macros: TelegramTemplateMacro[]
+}
+
+export interface TelegramMessageTemplateUpsertRequest {
+  name: string
+  description?: string
+  template_kind?: string
+  body: string
+  parse_mode?: string
+  buttons?: TelegramMessageTemplateButton[]
+  settings?: Record<string, unknown>
+  is_default?: boolean
+  is_enabled?: boolean
+}
+
+export interface TelegramMessageTemplateUpdateRequest {
+  name?: string
+  description?: string
+  body?: string
+  parse_mode?: string
+  buttons?: TelegramMessageTemplateButton[]
+  settings?: Record<string, unknown>
+  is_default?: boolean
+  is_enabled?: boolean
+}
+
+export interface TelegramMessageTemplatePreviewRequest {
+  template_id?: string
+  preset_key?: string
+  name?: string
+  template_kind?: string
+  body?: string
+  parse_mode?: string
+  buttons?: TelegramMessageTemplateButton[]
+  sample_data?: Record<string, unknown>
+}
+
 export interface DeliveryEventSummary {
   id: string
   evidence_url: string

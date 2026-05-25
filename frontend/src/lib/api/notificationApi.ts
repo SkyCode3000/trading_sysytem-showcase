@@ -5,6 +5,12 @@ import type {
   DeliveryEventsResponse,
   NotificationSettingsResponse,
   NotificationSettingsUpdateRequest,
+  TelegramMessageTemplateMutationResponse,
+  TelegramMessageTemplatePreviewRequest,
+  TelegramMessageTemplatePreviewResponse,
+  TelegramMessageTemplatesResponse,
+  TelegramMessageTemplateUpdateRequest,
+  TelegramMessageTemplateUpsertRequest,
   TelegramSettingsResponse,
 } from '../apiTypes'
 
@@ -53,6 +59,50 @@ export const notificationApi = {
     bot_token?: string
   }): Promise<TelegramSettingsResponse> {
     const res = await client.put<TelegramSettingsResponse>('/v1/telegram/settings', payload)
+    return res.data
+  },
+
+  async listTelegramMessageTemplates(
+    templateKind = 'signal_card',
+  ): Promise<TelegramMessageTemplatesResponse> {
+    const res = await client.get<TelegramMessageTemplatesResponse>(
+      `/v1/telegram/message-templates?template_kind=${encodeURIComponent(templateKind)}`,
+    )
+    return res.data
+  },
+
+  async createTelegramMessageTemplate(
+    payload: TelegramMessageTemplateUpsertRequest,
+  ): Promise<TelegramMessageTemplateMutationResponse> {
+    const res = await client.post<TelegramMessageTemplateMutationResponse>(
+      '/v1/telegram/message-templates',
+      payload,
+    )
+    return res.data
+  },
+
+  async updateTelegramMessageTemplate(
+    id: string,
+    payload: TelegramMessageTemplateUpdateRequest,
+  ): Promise<TelegramMessageTemplateMutationResponse> {
+    const res = await client.patch<TelegramMessageTemplateMutationResponse>(
+      `/v1/telegram/message-templates/${id}`,
+      payload,
+    )
+    return res.data
+  },
+
+  async deleteTelegramMessageTemplate(id: string): Promise<void> {
+    await client.delete(`/v1/telegram/message-templates/${id}`)
+  },
+
+  async previewTelegramMessageTemplate(
+    payload: TelegramMessageTemplatePreviewRequest,
+  ): Promise<TelegramMessageTemplatePreviewResponse> {
+    const res = await client.post<TelegramMessageTemplatePreviewResponse>(
+      '/v1/telegram/message-templates/preview',
+      payload,
+    )
     return res.data
   },
 

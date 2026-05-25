@@ -10,6 +10,7 @@ import {
   SettingsHero,
   StatusPill,
 } from '../SettingsModalLayout'
+import TelegramTemplateStudio from './TelegramTemplateStudio'
 import { useTelegramSettingsController } from './telegramSettingsController'
 
 export function TelegramSettingsTab() {
@@ -133,6 +134,8 @@ export function TelegramSettingsTab() {
           </Button>
         </SettingsActionBar>
       </SettingsCard>
+
+      <TelegramTemplateStudio />
     </div>
   )
 }
