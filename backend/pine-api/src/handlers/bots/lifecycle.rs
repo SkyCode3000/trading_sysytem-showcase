@@ -156,6 +156,10 @@ pub async fn stop_bot(
     repo.update_status(bot_id, auth.id, "stopped")
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    // Ensure bot run row isn't left "running" if the worker crashed or was killed.
+    let _ = repo
+        .stop_active_runs(bot_id, "stopped", Some("stopped_by_api"))
+        .await;
     Ok(StatusCode::OK)
 }
 

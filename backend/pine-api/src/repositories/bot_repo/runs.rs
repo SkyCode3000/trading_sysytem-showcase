@@ -75,6 +75,32 @@ impl BotRepository {
         Ok(())
     }
 
+    pub async fn stop_active_runs(
+        &self,
+        bot_id: Uuid,
+        status: &str,
+        reason: Option<&str>,
+    ) -> Result<u64, sqlx::Error> {
+        let now = Utc::now();
+        let result = sqlx::query(
+            r#"
+            UPDATE bot_runs
+            SET status = $2,
+                stopped_at = COALESCE(stopped_at, $3),
+                reason = COALESCE($4, reason)
+            WHERE bot_id = $1
+              AND stopped_at IS NULL
+            "#,
+        )
+        .bind(bot_id)
+        .bind(status)
+        .bind(now)
+        .bind(reason)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn latest_run(&self, bot_id: Uuid) -> Result<Option<BotRunRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
