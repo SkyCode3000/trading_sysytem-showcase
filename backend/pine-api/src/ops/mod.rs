@@ -84,7 +84,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             "Strategy status",
             "Read compile, certification, health, optimizer, and linked bot state for one strategy.",
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
-            true,
+            false,
         ),
         query(
             "bot.list",
@@ -108,7 +108,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Low,
             true,
             true,
-            true,
+            false,
         ),
         command(
             "optimizer.run",
@@ -118,7 +118,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Medium,
             true,
             true,
-            true,
+            false,
         ),
         command(
             "optimizer.verify_exact",
@@ -128,7 +128,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::Medium,
             true,
             true,
-            true,
+            false,
         ),
         command(
             "bot.start",
@@ -138,7 +138,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::High,
             true,
             true,
-            true,
+            false,
         ),
         command(
             "bot.stop",
@@ -148,14 +148,14 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             OpsRiskLevel::High,
             true,
             true,
-            true,
+            false,
         ),
         delivery(
             "telegram.send_message",
             "Telegram send message",
             "Deliver a prepared operational message through a configured Telegram bot.",
             vec![OpsSurface::Telegram],
-            true,
+            false,
         ),
         delivery(
             "webhook.deliver",

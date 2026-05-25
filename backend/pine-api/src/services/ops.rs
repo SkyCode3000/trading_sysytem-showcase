@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::ops::{capability_catalog, OpsCapability};
+use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::ops_execution_repo::{
     CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRepository,
 };
@@ -81,6 +82,9 @@ pub async fn execute(
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
     let result = match capability.id {
+        "bot.list" => execute_bot_list(state, user_id, &request.params)
+            .await
+            .map_err(|error| error.message),
         "delivery.latest_events" => execute_delivery_latest_events(state, user_id, &request.params)
             .await
             .map_err(|error| error.message),
@@ -121,6 +125,50 @@ pub async fn execute(
             Err(ApiError::execution_error(message))
         }
     }
+}
+
+async fn execute_bot_list(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_i64)
+        .unwrap_or(50)
+        .clamp(1, 200) as usize;
+    let status = optional_param(params, "status");
+    let symbol = optional_param(params, "symbol").map(|value| value.to_uppercase());
+
+    let repo = BotRepository::new(state.db().pool().clone());
+    let mut bots = repo
+        .list_owned(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if let Some(status) = status.as_deref() {
+        bots.retain(|bot| bot.status == status);
+    }
+    if let Some(symbol) = symbol.as_deref() {
+        bots.retain(|bot| bot.symbol.to_uppercase() == symbol);
+    }
+    bots.truncate(limit);
+
+    let mut items = Vec::with_capacity(bots.len());
+    for bot in bots {
+        let latest_run = repo
+            .latest_run(bot.id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        let first_run_started_at = repo
+            .first_run_started_at(bot.id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        items.push(bot_json(bot, latest_run, first_run_started_at));
+    }
+
+    Ok(json!({
+        "bots": items,
+    }))
 }
 
 async fn execute_delivery_latest_events(
@@ -175,6 +223,34 @@ fn delivery_event_json(record: OutboundDeliveryEventRecord) -> Value {
         "updated_at": record.updated_at.timestamp_millis(),
         "sent_at": record.sent_at.map(|value| value.timestamp_millis()),
         "failed_at": record.failed_at.map(|value| value.timestamp_millis()),
+    })
+}
+
+fn bot_json(
+    bot: BotRecord,
+    latest_run: Option<crate::repositories::bot_repo::BotRunRecord>,
+    first_run_started_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> Value {
+    json!({
+        "id": bot.id.to_string(),
+        "script_id": bot.script_id.map(|id| id.to_string()),
+        "status": bot.status,
+        "symbol": bot.symbol,
+        "timeframe": bot.timeframe,
+        "mode": bot.mode,
+        "config": bot.config,
+        "created_at": bot.created_at.timestamp_millis(),
+        "updated_at": bot.updated_at.timestamp_millis(),
+        "latest_run": latest_run.as_ref().map(|run| json!({
+            "id": run.id.to_string(),
+            "status": run.status,
+            "started_at": run.started_at.timestamp_millis(),
+            "stopped_at": run.stopped_at.map(|value| value.timestamp_millis()),
+            "reason": run.reason,
+            "stats": run.stats,
+        })),
+        "latest_run_started_at": latest_run.as_ref().map(|run| run.started_at.timestamp_millis()),
+        "first_run_started_at": first_run_started_at.map(|value| value.timestamp_millis()),
     })
 }
 
