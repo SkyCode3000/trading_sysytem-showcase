@@ -291,7 +291,8 @@ export default function TelegramTemplateStudio() {
           </div>
       </div>
 
-      <div className="space-y-4 px-4 py-4">
+      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.86fr)]">
+        <div className="space-y-4">
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
             <Field label={t('settings.telegram.templates.name')}>
               <Input
@@ -334,8 +335,6 @@ export default function TelegramTemplateStudio() {
               {t('settings.telegram.templates.chartImageCopy')}
             </div>
           </div>
-
-          <TelegramPreview preview={preview} showChart={draft.includeChart} />
 
           <TelegramTemplateEditor
             value={draft.body}
@@ -414,15 +413,6 @@ export default function TelegramTemplateStudio() {
           ) : null}
 
           <SettingsActionBar note={t('settings.telegram.templates.note')}>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleSendTestPreview()}
-              disabled={sendingTest || !telegramChatId}
-            >
-              <Send size={14} />
-              {sendingTest ? 'Sending...' : 'Send test'}
-            </Button>
             <Button variant="secondary" size="sm" onClick={() => void refreshPreview()} disabled={loading}>
               <Eye size={14} />
               {t('settings.telegram.templates.preview')}
@@ -438,6 +428,27 @@ export default function TelegramTemplateStudio() {
               {saving ? t('common.saving') : t('settings.telegram.templates.save')}
             </Button>
           </SettingsActionBar>
+        </div>
+
+        <div className="sticky top-[72px] space-y-3">
+          <TelegramPreview preview={preview} showChart={draft.includeChart} />
+          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 text-xs leading-5 text-muted-foreground">
+                {telegramChatId ? `Will send to chat ${telegramChatId}.` : 'Link a Telegram chat before sending tests.'}
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleSendTestPreview()}
+                disabled={sendingTest || !telegramChatId}
+              >
+                <Send size={14} />
+                {sendingTest ? 'Sending...' : 'Send to Telegram'}
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     </SettingsCard>
   )

@@ -76,7 +76,7 @@ export default function TelegramWorkspace() {
 
   return (
     <main className="flex-1 overflow-y-auto px-4 pb-6 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
-      <div className="mx-auto max-w-[1280px] space-y-4">
+      <div className="w-full space-y-4">
         <div className="sticky top-0 z-10 border-b border-border/50 bg-background/94 py-3 backdrop-blur">
           <div className="inline-flex w-full flex-wrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1 md:w-auto">
             {[
