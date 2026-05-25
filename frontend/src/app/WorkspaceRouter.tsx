@@ -15,6 +15,7 @@ const ImportedScriptsWorkspace = lazy(
   () => import('../components/workspaces/ImportedScriptsWorkspace')
 )
 const BotsWorkspace = lazy(() => import('../components/workspaces/BotsWorkspace'))
+const TelegramWorkspace = lazy(() => import('../components/workspaces/TelegramWorkspace'))
 
 type WorkspaceRouterProps = {
   activeTab: WorkspaceTab
@@ -78,6 +79,7 @@ export default function WorkspaceRouter({
           }
         />
       )}
+      {activeTab === 'telegram' && <TelegramWorkspace />}
     </Suspense>
   )
 }

@@ -179,7 +179,7 @@ export default function WorkspaceApp() {
           </button>
         </div>
       )}
-      {activeTab !== 'bots' && <MarketDataController />}
+      {activeTab !== 'bots' && activeTab !== 'telegram' && <MarketDataController />}
       <NotificationsController />
       <AppEventsController />
 

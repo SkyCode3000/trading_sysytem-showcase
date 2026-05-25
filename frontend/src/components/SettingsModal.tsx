@@ -11,7 +11,6 @@ import {
   AboutSettingsTab,
   AppearanceSettingsTab,
   LlmSettingsTab,
-  TelegramSettingsTab,
 } from './settings/modalTabs'
 
 export type { SettingsTab } from './settings/settingsModalConfig'
@@ -128,7 +127,6 @@ export default function SettingsModal({
           <div className="flex-1 overflow-y-auto px-7 py-6" data-testid="settings-modal-content">
             {activeTab === 'account' ? <AccountSettingsTab /> : null}
             {activeTab === 'llm' ? <LlmSettingsTab /> : null}
-            {activeTab === 'telegram' ? <TelegramSettingsTab /> : null}
             {activeTab === 'about' ? <AboutSettingsTab /> : null}
             {activeTab === 'appearance' ? <AppearanceSettingsTab /> : null}
           </div>

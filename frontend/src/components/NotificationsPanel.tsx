@@ -16,7 +16,6 @@ type NotificationsPanelProps = {
 
 export default function NotificationsPanel({
   onClose,
-  onOpenSettings,
 }: NotificationsPanelProps) {
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<TabId>('inbox')
@@ -26,13 +25,11 @@ export default function NotificationsPanel({
     settings,
     isLoading,
     isSavingSettings,
-    isTestingTelegram,
     error,
     clearError,
     markRead,
     markAllRead,
     saveSettings,
-    sendTestTelegram,
   } = useNotificationsStore(
     (state) => ({
       notifications: state.notifications,
@@ -40,13 +37,11 @@ export default function NotificationsPanel({
       settings: state.settings,
       isLoading: state.isLoading,
       isSavingSettings: state.isSavingSettings,
-      isTestingTelegram: state.isTestingTelegram,
       error: state.error,
       clearError: state.clearError,
       markRead: state.markRead,
       markAllRead: state.markAllRead,
       saveSettings: state.saveSettings,
-      sendTestTelegram: state.sendTestTelegram,
     }),
     shallow,
   )
@@ -60,11 +55,6 @@ export default function NotificationsPanel({
   }, [settings])
 
   const hasUnread = safeUnreadCount > 0
-  const telegramReady = Boolean(
-    settings?.channels?.telegram_available &&
-      draft.channels.telegram_enabled &&
-      draft.channels.telegram_chat_id.trim().length > 0,
-  )
   const enabledEventCount = useMemo(() => Object.values(draft.events).filter(Boolean).length, [draft.events])
   const enabledGroupCount = useMemo(() => Object.values(draft.groups).filter(Boolean).length, [draft.groups])
   const statsLabel = useMemo(() => {
@@ -89,14 +79,6 @@ export default function NotificationsPanel({
     })
     if (saved) {
       setFeedback(t('notifications.settingsSaved'))
-    }
-  }
-
-  const handleSendTest = async () => {
-    setFeedback(null)
-    const delivered = await sendTestTelegram()
-    if (delivered) {
-      setFeedback(t('notifications.testSent'))
     }
   }
 
@@ -178,14 +160,9 @@ export default function NotificationsPanel({
           <NotificationsDeliveryPanel
             draft={draft}
             setDraft={setDraft}
-            settings={settings}
             enabledEventCount={enabledEventCount}
             enabledGroupCount={enabledGroupCount}
-            telegramReady={telegramReady}
-            isTestingTelegram={isTestingTelegram}
             isSavingSettings={isSavingSettings}
-            onOpenSettings={onOpenSettings}
-            onSendTest={() => void handleSendTest()}
             onSave={() => void handleSave()}
           />
         )}

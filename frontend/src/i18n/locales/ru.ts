@@ -82,6 +82,13 @@ export const ru = {
   'workspace.bots.description': 'Мониторинг и управление ботами',
   'workspace.bots.titlePrimary': 'Боты',
   'workspace.bots.titleSecondary': 'Мониторинг и автоматизация',
+  'workspace.telegram.label': 'Telegram',
+  'workspace.telegram.description': 'Боты, шаблоны и доставка',
+  'workspace.telegram.titlePrimary': 'Telegram',
+  'workspace.telegram.titleSecondary': 'Delivery OS',
+  'workspace.telegram.routingTitle': 'Маршрутизация Telegram',
+  'workspace.telegram.routingCopy':
+    'Управляйте включением Telegram, destination chat, тестовой доставкой и outbound audit из одного workspace.',
   'workspace.library.label': 'TV Library',
   'workspace.library.shortLabel': 'Импорт',
   'workspace.library.description': 'Поиск и импорт публичных TradingView скриптов',

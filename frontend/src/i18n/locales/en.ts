@@ -80,6 +80,13 @@ export const en = {
   'workspace.bots.description': 'Monitor and control running bots',
   'workspace.bots.titlePrimary': 'Bots',
   'workspace.bots.titleSecondary': 'Monitor & Automate',
+  'workspace.telegram.label': 'Telegram',
+  'workspace.telegram.description': 'Bots, templates and delivery',
+  'workspace.telegram.titlePrimary': 'Telegram',
+  'workspace.telegram.titleSecondary': 'Delivery OS',
+  'workspace.telegram.routingTitle': 'Telegram routing',
+  'workspace.telegram.routingCopy':
+    'Manage Telegram enablement, destination chat, test delivery and outbound audit from one workspace.',
   'workspace.library.label': 'TV Library',
   'workspace.library.shortLabel': 'Import',
   'workspace.library.description': 'Find and import public TradingView scripts',

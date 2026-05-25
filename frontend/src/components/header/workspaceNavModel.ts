@@ -5,6 +5,7 @@ import {
   Gauge,
   Globe2,
   Microscope,
+  Send,
 } from 'lucide-react'
 import type { TranslationKey } from '../../i18n'
 import type { WorkspaceTab } from '../../lib/userSettings'
@@ -52,6 +53,14 @@ export const MAIN_WORKSPACE_TABS = [
     icon: Bot,
     description: 'Monitor and control running bots',
     descriptionKey: 'workspace.bots.description',
+  },
+  {
+    id: 'telegram',
+    label: 'Telegram',
+    labelKey: 'workspace.telegram.label',
+    icon: Send,
+    description: 'Bots, templates and delivery',
+    descriptionKey: 'workspace.telegram.description',
   },
 ] satisfies WorkspaceNavItem[]
 
@@ -106,6 +115,13 @@ export const WORKSPACE_TITLE_META = {
     secondary: 'Monitor & Automate',
     secondaryKey: 'workspace.bots.titleSecondary',
     icon: Bot,
+  },
+  telegram: {
+    primary: 'Telegram',
+    primaryKey: 'workspace.telegram.titlePrimary',
+    secondary: 'Delivery OS',
+    secondaryKey: 'workspace.telegram.titleSecondary',
+    icon: Send,
   },
   library: {
     primary: 'Import',

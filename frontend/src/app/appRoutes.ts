@@ -19,6 +19,9 @@ export type AppRoute =
       kind: 'bots'
       botId: string | null
     }
+  | {
+      kind: 'telegram'
+    }
 
 const safeDecode = (value: string | undefined): string | null => {
   if (!value) return null
@@ -40,6 +43,7 @@ export const workspaceTabFromRoute = (route: AppRoute): WorkspaceTab => {
   if (route.kind === 'library') return 'library'
   if (route.kind === 'imports') return 'imports'
   if (route.kind === 'bots') return 'bots'
+  if (route.kind === 'telegram') return 'telegram'
   if (route.view === 'studio') return 'studio'
   if (route.view === 'scan') return 'scan'
   if (route.view === 'bots') return 'bots'
@@ -57,6 +61,7 @@ export const routeFromWorkspaceTab = (
   const scriptId = scriptIdFromRoute(currentRoute) ?? fallbackScriptId
   if (tab === 'library') return { kind: 'library' }
   if (tab === 'imports') return { kind: 'imports' }
+  if (tab === 'telegram') return { kind: 'telegram' }
   if (tab === 'bots') {
     return scriptId
       ? { kind: 'strategy', scriptId, view: 'bots' }
@@ -83,6 +88,7 @@ export const strategyRoute = (
 export const routePath = (route: AppRoute): string => {
   if (route.kind === 'library') return '/library'
   if (route.kind === 'imports') return '/imports'
+  if (route.kind === 'telegram') return '/telegram'
   if (route.kind === 'bots') {
     return route.botId ? `/bots/${encodeURIComponent(route.botId)}` : '/bots'
   }
@@ -129,6 +135,10 @@ export const parseAppRoute = (
 
   if (root === 'bots') {
     return { kind: 'bots', botId: safeDecode(first) }
+  }
+
+  if (root === 'telegram') {
+    return { kind: 'telegram' }
   }
 
   if (root === 'library' || root === 'import') {

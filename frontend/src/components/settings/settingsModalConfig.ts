@@ -1,4 +1,4 @@
-import { Info, Key, Palette, Send, User, type LucideIcon } from 'lucide-react'
+import { Info, Key, Palette, User, type LucideIcon } from 'lucide-react'
 import type { TranslationKey } from '../../i18n'
 
 export const DEFAULT_MODEL_ID = 'google/gemini-2.5-pro-exp-03-25'
@@ -14,7 +14,7 @@ export interface OrModel {
   }
 }
 
-export type SettingsTab = 'account' | 'llm' | 'telegram' | 'about' | 'appearance'
+export type SettingsTab = 'account' | 'llm' | 'about' | 'appearance'
 
 export const TABS: {
   id: SettingsTab
@@ -39,14 +39,6 @@ export const TABS: {
     description: 'Theme and visual workspace mode',
     descriptionKey: 'settings.tab.appearance.description',
     icon: Palette,
-  },
-  {
-    id: 'telegram',
-    label: 'Telegram',
-    labelKey: 'settings.tab.telegram.label',
-    description: 'Bot token and delivery source',
-    descriptionKey: 'settings.tab.telegram.description',
-    icon: Send,
   },
   {
     id: 'llm',

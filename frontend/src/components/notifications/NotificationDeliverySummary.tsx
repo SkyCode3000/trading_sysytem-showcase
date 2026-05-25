@@ -1,20 +1,17 @@
 import { Workflow } from 'lucide-react'
-import type { NotificationSettingsResponse } from '../../lib/api'
 import { useI18n } from '../../i18n'
-import { GROUP_DEFINITIONS, telegramSourceLabel } from './notificationSettings'
+import { GROUP_DEFINITIONS } from './notificationSettings'
 import type { SettingsDraft } from './notificationTypes'
 import { SummaryCard } from './SummaryCard'
 
 type NotificationDeliverySummaryProps = {
   draft: SettingsDraft
-  settings: NotificationSettingsResponse | null
   enabledEventCount: number
   enabledGroupCount: number
 }
 
 export default function NotificationDeliverySummary({
   draft,
-  settings,
   enabledEventCount,
   enabledGroupCount,
 }: NotificationDeliverySummaryProps) {
@@ -34,16 +31,11 @@ export default function NotificationDeliverySummary({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
         <SummaryCard
           title={t('notifications.inAppInbox')}
           value={draft.channels.in_app_enabled ? t('notifications.enabled') : t('notifications.muted')}
           detail={t('notifications.inAppDetail')}
-        />
-        <SummaryCard
-          title="Telegram"
-          value={draft.channels.telegram_enabled ? t('notifications.enabled') : t('notifications.disabled')}
-          detail={telegramSourceLabel(t, settings?.channels?.telegram_source)}
         />
         <SummaryCard
           title={t('notifications.groups')}
