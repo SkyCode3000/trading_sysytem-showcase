@@ -55,7 +55,14 @@ export default function TelegramTemplateEditor({
   const { t } = useI18n()
   const [scrollTop, setScrollTop] = useState(0)
   const normalizedMode = normalizeParseMode(parseMode)
-  const highlighted = useMemo(() => highlightTelegramTemplate(value, normalizedMode), [value, normalizedMode])
+  const macroLabels = useMemo(
+    () => new Map(macros.map((macro) => [macro.key, macro.label])),
+    [macros],
+  )
+  const highlighted = useMemo(
+    () => highlightTelegramTemplate(value, normalizedMode, macroLabels),
+    [value, normalizedMode, macroLabels],
+  )
 
   const applyFormat = (command: FormatCommand) => {
     const input = textareaRef.current
@@ -130,11 +137,12 @@ export default function TelegramTemplateEditor({
               key={macro.key}
               type="button"
               onClick={() => onInsertMacro(macro.key)}
-              title={macro.sample}
-              className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.36)] px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-primary/25 hover:text-foreground"
+              title={`{{${macro.key}}} -> ${macro.sample}`}
+              className="inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-[hsl(var(--primary)/0.08)] px-2.5 py-1.5 text-xs text-foreground transition hover:border-primary/35 hover:bg-[hsl(var(--primary)/0.13)]"
             >
-              <Braces size={12} />
-              {`{{${macro.key}}}`}
+              <Braces size={12} className="text-[hsl(var(--primary))]" />
+              <span className="font-semibold">{macro.label}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{`{{${macro.key}}}`}</span>
             </button>
           ))}
         </div>
@@ -241,7 +249,7 @@ function defaultSelection(command: FormatCommand) {
   return 'text'
 }
 
-function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
+function highlightTelegramTemplate(value: string, parseMode: ParseMode, macroLabels: Map<string, string>) {
   const pattern =
     parseMode === 'html'
       ? /(\{\{[^}]+\}\}|<\/?[a-z][^>]*>)/gi
@@ -258,11 +266,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
         </span>,
       )
     }
-    parts.push(
-      <span key={`token-${match.index}`} className={highlightClass(match[0], parseMode)}>
-        {match[0]}
-      </span>,
-    )
+    parts.push(renderHighlightedToken(match[0], parseMode, macroLabels, `token-${match.index}`))
     lastIndex = match.index + match[0].length
   }
 
@@ -277,9 +281,43 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
   return parts
 }
 
+function renderHighlightedToken(token: string, parseMode: ParseMode, macroLabels: Map<string, string>, key: string) {
+  const macroKey = macroKeyFromToken(token)
+  if (macroKey) {
+    const label = macroLabels.get(macroKey) ?? humanizeMacroKey(macroKey)
+    return (
+      <span
+        key={key}
+        className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-primary/25 bg-[hsl(var(--primary)/0.12)] px-1.5 py-0.5 align-baseline font-sans text-[12px] font-semibold leading-4 text-[hsl(var(--primary))]"
+      >
+        {label}
+      </span>
+    )
+  }
+
+  return (
+    <span key={key} className={highlightClass(token, parseMode)}>
+      {token}
+    </span>
+  )
+}
+
+function macroKeyFromToken(token: string) {
+  const match = token.match(/^\{\{\s*([^}]+?)\s*\}\}$/)
+  return match?.[1]?.trim() ?? null
+}
+
+function humanizeMacroKey(key: string) {
+  return key
+    .split('_')
+    .filter(Boolean)
+    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
+    .join(' ')
+}
+
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'font-semibold text-[hsl(var(--tv-blue))]'
-  if (parseMode === 'html') return 'font-semibold text-[hsl(var(--tv-amber))]'
+  if (token.startsWith('{{')) return 'font-semibold text-[hsl(var(--primary))]'
+  if (parseMode === 'html') return 'font-semibold text-cyan-300'
   if (token.startsWith('[')) return 'font-semibold text-[hsl(var(--tv-green))]'
   return 'font-semibold text-[hsl(var(--primary))]'
 }
