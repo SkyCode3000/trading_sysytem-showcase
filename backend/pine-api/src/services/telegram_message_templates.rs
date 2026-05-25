@@ -654,8 +654,8 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
                 .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "<b>{{symbol}} / {{timeframe}}</b>",
-                "<b>Signal:</b> <code>{{signal}}</code>",
+                "📈 <b>{{symbol}} / {{timeframe}}</b>",
+                "🎯 <b>Signal:</b> <code>{{signal}}</code>",
                 "<b>Strategy:</b> {{strategy_name}}",
                 "<b>Price:</b> <code>{{price}}</code>",
                 "<b>Signal ID:</b> <code>{{signal_id}}</code>",
@@ -677,8 +677,8 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
                 .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "<b>{{symbol}} / {{timeframe}}</b>",
-                "<b>Signal:</b> <code>{{signal}}</code>",
+                "📊 <b>{{symbol}} / {{timeframe}}</b>",
+                "🎯 <b>Signal:</b> <code>{{signal}}</code>",
                 "<b>Strategy:</b> {{strategy_name}}",
                 "<b>Price:</b> <code>{{price}}</code>",
                 "<b>Time:</b> {{signal_time}}",
@@ -704,9 +704,9 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
                 .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "<b>URGENT SIGNAL</b>",
+                "⚡ <b>URGENT SIGNAL</b>",
                 "<b>{{symbol}} / {{timeframe}}</b>",
-                "<b>Signal:</b> <code>{{signal}}</code>",
+                "🎯 <b>Signal:</b> <code>{{signal}}</code>",
                 "<b>Strategy:</b> {{strategy_name}}",
                 "<b>Price:</b> <code>{{price}}</code>",
                 "<b>Time:</b> {{signal_time}}",
@@ -981,6 +981,11 @@ mod tests {
             assert!(
                 preset.body.contains("<b>") && preset.body.contains("</b>"),
                 "preset {} should expose bold Telegram tags in the editor",
+                preset.name
+            );
+            assert!(
+                preset.body.chars().any(|ch| !ch.is_ascii()),
+                "preset {} should include tasteful emoji accents",
                 preset.name
             );
         }

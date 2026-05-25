@@ -5,11 +5,12 @@ import {
   Italic,
   Link2,
   Shield,
+  SmilePlus,
   Strikethrough,
   Underline,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useMemo, useRef, type FocusEvent, type RefObject, type UIEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FocusEvent, type RefObject, type UIEvent } from 'react'
 import { useI18n, type TranslationKey } from '../../../i18n'
 import type { TelegramTemplateMacro } from '../../../lib/api'
 import Button from '../../ui/Button'
@@ -43,6 +44,60 @@ const FORMAT_ACTIONS: Array<{
   { command: 'link', icon: Link2, labelKey: 'settings.telegram.templates.format.link' },
 ]
 
+const EMOJI_GROUPS = [
+  {
+    label: 'Signals',
+    items: [
+      0x1f4c8,
+      0x1f4c9,
+      0x1f680,
+      0x1f525,
+      0x26a1,
+      0x2705,
+      0x26a0,
+      0x1f6a8,
+      0x1f3af,
+      0x1f4a1,
+      0x1f50e,
+      0x1f4cc,
+    ],
+  },
+  {
+    label: 'Trading',
+    items: [
+      0x1f4b0,
+      0x1f4b5,
+      0x1f48e,
+      0x1f3c6,
+      0x1f6e1,
+      0x1f512,
+      0x23f1,
+      0x1f552,
+      0x1f7e2,
+      0x1f534,
+      0x1f535,
+      0x26ab,
+    ],
+  },
+  {
+    label: 'Tone',
+    items: [
+      0x1f44d,
+      0x1f44c,
+      0x1f64c,
+      0x1f91d,
+      0x1f440,
+      0x1f9ed,
+      0x1f9e0,
+      0x1f60e,
+      0x1f914,
+      0x1f610,
+      0x1f4ac,
+      0x2728,
+    ],
+  },
+] as const
+
 export default function TelegramTemplateEditor({
   value,
   parseMode,
@@ -54,6 +109,7 @@ export default function TelegramTemplateEditor({
 }: TelegramTemplateEditorProps) {
   const { t } = useI18n()
   const overlayRef = useRef<HTMLPreElement | null>(null)
+  const [emojiOpen, setEmojiOpen] = useState(false)
   const normalizedMode = normalizeParseMode(parseMode)
   const highlighted = useMemo(() => highlightTelegramTemplate(value, normalizedMode), [value, normalizedMode])
 
@@ -74,6 +130,7 @@ export default function TelegramTemplateEditor({
   }, [])
 
   const applyFormat = (command: FormatCommand) => {
+    setEmojiOpen(false)
     const input = textareaRef.current
     const nextMode = normalizedMode === 'plain' ? 'markdown' : normalizedMode
     if (nextMode !== normalizedMode) onParseModeChange(nextMode)
@@ -86,6 +143,18 @@ export default function TelegramTemplateEditor({
     window.requestAnimationFrame(() => {
       input?.focus()
       input?.setSelectionRange(formatted.selectionStart, formatted.selectionEnd)
+    })
+  }
+
+  const insertEmoji = (emoji: string) => {
+    const input = textareaRef.current
+    const start = input?.selectionStart ?? value.length
+    const end = input?.selectionEnd ?? value.length
+    const next = insertTextAtRange(value, start, end, emoji)
+    onValueChange(next.value)
+    window.requestAnimationFrame(() => {
+      input?.focus()
+      input?.setSelectionRange(next.selectionStart, next.selectionEnd)
     })
   }
 
@@ -109,6 +178,46 @@ export default function TelegramTemplateEditor({
               </Button>
             )
           })}
+          <div className="relative">
+            <Button
+              variant="ghost"
+              size="xs"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setEmojiOpen((open) => !open)}
+              title="Emoji"
+              className="h-8 w-8 px-0"
+            >
+              <SmilePlus size={14} />
+            </Button>
+            {emojiOpen ? (
+              <div className="absolute left-0 top-9 z-30 w-[260px] rounded-[14px] border border-border/70 bg-[hsl(var(--surface)/0.98)] p-3 shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]">
+                {EMOJI_GROUPS.map((group) => (
+                  <div key={group.label} className="mb-3 last:mb-0">
+                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                      {group.label}
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {group.items.map((codePoint) => {
+                        const emoji = String.fromCodePoint(codePoint)
+                        return (
+                          <button
+                            key={`${group.label}-${codePoint}`}
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => insertEmoji(emoji)}
+                            className="grid h-8 w-8 place-items-center rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] text-lg leading-none transition hover:border-foreground/25 hover:bg-[hsl(var(--surface-soft)/0.64)]"
+                            title={emoji}
+                          >
+                            {emoji}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div className="ml-auto px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             {normalizedMode === 'plain'
               ? t('settings.telegram.templates.format.plainHint')
@@ -250,6 +359,17 @@ function linkFormat(value: string, start: number, end: number, text: string, sel
     value: `${value.slice(0, start)}${text}${value.slice(end)}`,
     selectionStart: start + selectionStart,
     selectionEnd: start + selectionEnd,
+  }
+}
+
+export function insertTextAtRange(value: string, start: number, end: number, text: string) {
+  const safeStart = Math.max(0, Math.min(start, value.length))
+  const safeEnd = Math.max(safeStart, Math.min(end, value.length))
+  const nextCaret = safeStart + text.length
+  return {
+    value: `${value.slice(0, safeStart)}${text}${value.slice(safeEnd)}`,
+    selectionStart: nextCaret,
+    selectionEnd: nextCaret,
   }
 }
 
