@@ -34,10 +34,109 @@ pub struct TelegramControlAiPreviewRequest {
     pub safe_context: Option<Value>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TelegramControlInboundPreviewRequest {
+    pub update: TelegramControlUpdate,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlUpdate {
+    pub update_id: i64,
+    #[serde(default)]
+    pub message: Option<TelegramControlMessage>,
+    #[serde(default)]
+    pub callback_query: Option<TelegramControlCallbackQuery>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlMessage {
+    pub message_id: i64,
+    pub chat: TelegramControlChat,
+    #[serde(default)]
+    pub from: Option<TelegramControlUser>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub voice: Option<TelegramControlVoice>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlChat {
+    pub id: Value,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub username: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlUser {
+    pub id: i64,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub first_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlVoice {
+    pub file_id: String,
+    #[serde(default)]
+    pub file_unique_id: Option<String>,
+    #[serde(default)]
+    pub duration: Option<u64>,
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    #[serde(default)]
+    pub file_size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlCallbackQuery {
+    pub id: String,
+    #[serde(default)]
+    pub from: Option<TelegramControlUser>,
+    #[serde(default)]
+    pub data: Option<String>,
+    #[serde(default)]
+    pub message: Option<TelegramControlMessage>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TelegramControlAiPreviewResponse {
     pub source: &'static str,
     pub intent: AiIntentResult,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramControlInboundPreviewResponse {
+    pub update_id: i64,
+    pub chat_id: Option<String>,
+    pub message_id: Option<i64>,
+    pub kind: TelegramControlInboundKind,
+    pub text: Option<String>,
+    pub ai: Option<TelegramControlAiPreviewResponse>,
+    pub voice: Option<TelegramControlVoicePreview>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TelegramControlInboundKind {
+    Text,
+    Voice,
+    Callback,
+    Ignored,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct TelegramControlVoicePreview {
+    pub file_id: String,
+    pub duration_seconds: Option<u64>,
+    pub mime_type: Option<String>,
+    pub file_size: Option<u64>,
+    pub next_step: &'static str,
 }
 
 pub async fn preview_ai(
@@ -100,6 +199,120 @@ pub async fn preview_ai(
     })
 }
 
+pub async fn preview_inbound_update(
+    state: &AppState,
+    user_id: Uuid,
+    req: TelegramControlInboundPreviewRequest,
+) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
+    let update_id = req.update.update_id;
+
+    if let Some(message) = req.update.message {
+        return preview_inbound_message(state, user_id, update_id, message).await;
+    }
+
+    if let Some(callback) = req.update.callback_query {
+        let chat_id = callback
+            .message
+            .as_ref()
+            .map(|message| normalize_chat_id(&message.chat.id));
+        return Ok(TelegramControlInboundPreviewResponse {
+            update_id,
+            chat_id,
+            message_id: callback.message.as_ref().map(|message| message.message_id),
+            kind: TelegramControlInboundKind::Callback,
+            text: callback.data,
+            ai: None,
+            voice: None,
+        });
+    }
+
+    Ok(TelegramControlInboundPreviewResponse {
+        update_id,
+        chat_id: None,
+        message_id: None,
+        kind: TelegramControlInboundKind::Ignored,
+        text: None,
+        ai: None,
+        voice: None,
+    })
+}
+
+async fn preview_inbound_message(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message: TelegramControlMessage,
+) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
+    let chat_id = normalize_chat_id(&message.chat.id);
+
+    if let Some(text) = message
+        .text
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let ai = preview_ai(
+            state,
+            user_id,
+            TelegramControlAiPreviewRequest {
+                text: text.to_string(),
+                mode: Some("route".to_string()),
+                context_scope: Some("public_safe".to_string()),
+                conversation_id: None,
+                request_id: Some(format!("telegram-update-{update_id}")),
+                source_refs: source_refs_for_message(&chat_id, message.message_id),
+                safe_context: Some(json!({
+                    "telegram": {
+                        "update_id": update_id,
+                        "chat_id": chat_id,
+                        "message_id": message.message_id,
+                        "chat_type": message.chat.kind,
+                    }
+                })),
+            },
+        )
+        .await?;
+
+        return Ok(TelegramControlInboundPreviewResponse {
+            update_id,
+            chat_id: Some(chat_id),
+            message_id: Some(message.message_id),
+            kind: TelegramControlInboundKind::Text,
+            text: Some(text.to_string()),
+            ai: Some(ai),
+            voice: None,
+        });
+    }
+
+    if let Some(voice) = message.voice {
+        return Ok(TelegramControlInboundPreviewResponse {
+            update_id,
+            chat_id: Some(chat_id),
+            message_id: Some(message.message_id),
+            kind: TelegramControlInboundKind::Voice,
+            text: None,
+            ai: None,
+            voice: Some(TelegramControlVoicePreview {
+                file_id: voice.file_id,
+                duration_seconds: voice.duration,
+                mime_type: voice.mime_type,
+                file_size: voice.file_size,
+                next_step: "download_and_transcribe",
+            }),
+        });
+    }
+
+    Ok(TelegramControlInboundPreviewResponse {
+        update_id,
+        chat_id: Some(chat_id),
+        message_id: Some(message.message_id),
+        kind: TelegramControlInboundKind::Ignored,
+        text: None,
+        ai: None,
+        voice: None,
+    })
+}
+
 fn request_to_gateway(req: TelegramControlAiPreviewRequest) -> Result<AiGatewayRequest, ApiError> {
     let text = req.text.trim().to_string();
     if text.is_empty() {
@@ -116,6 +329,29 @@ fn request_to_gateway(req: TelegramControlAiPreviewRequest) -> Result<AiGatewayR
         source_refs: req.source_refs,
         safe_context: req.safe_context,
     })
+}
+
+fn source_refs_for_message(chat_id: &str, message_id: i64) -> Vec<AiSourceRef> {
+    vec![
+        AiSourceRef {
+            kind: "telegram_chat".to_string(),
+            id: chat_id.to_string(),
+            label: None,
+        },
+        AiSourceRef {
+            kind: "telegram_message".to_string(),
+            id: message_id.to_string(),
+            label: None,
+        },
+    ]
+}
+
+fn normalize_chat_id(value: &Value) -> String {
+    value
+        .as_i64()
+        .map(|id| id.to_string())
+        .or_else(|| value.as_str().map(ToOwned::to_owned))
+        .unwrap_or_else(|| value.to_string())
 }
 
 fn gateway_request_context(request: &AiGatewayRequest) -> Value {
@@ -207,5 +443,44 @@ mod tests {
         let error = parse_mode(Some("execute")).unwrap_err();
 
         assert!(error.message.contains("unsupported AI mode"));
+    }
+
+    #[test]
+    fn normalizes_numeric_and_string_chat_ids() {
+        assert_eq!(normalize_chat_id(&json!(-100123)), "-100123");
+        assert_eq!(normalize_chat_id(&json!("@channel")), "@channel");
+    }
+
+    #[test]
+    fn deserializes_voice_update() {
+        let update: TelegramControlUpdate = serde_json::from_value(json!({
+            "update_id": 42,
+            "message": {
+                "message_id": 7,
+                "chat": {"id": 123, "type": "private"},
+                "voice": {
+                    "file_id": "file-1",
+                    "duration": 3,
+                    "mime_type": "audio/ogg",
+                    "file_size": 100
+                }
+            }
+        }))
+        .unwrap();
+
+        let message = update.message.unwrap();
+        assert_eq!(normalize_chat_id(&message.chat.id), "123");
+        assert_eq!(message.voice.unwrap().file_id, "file-1");
+    }
+
+    #[test]
+    fn source_refs_include_chat_and_message() {
+        let refs = source_refs_for_message("123", 7);
+
+        assert_eq!(refs.len(), 2);
+        assert_eq!(refs[0].kind, "telegram_chat");
+        assert_eq!(refs[0].id, "123");
+        assert_eq!(refs[1].kind, "telegram_message");
+        assert_eq!(refs[1].id, "7");
     }
 }

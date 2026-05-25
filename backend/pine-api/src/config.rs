@@ -18,6 +18,7 @@ mod partition;
 mod realtime;
 mod redis;
 mod server;
+mod speech;
 mod telegram;
 
 pub use app::AppConfig;
@@ -33,4 +34,5 @@ pub use partition::PartitionConfig;
 pub use realtime::RealtimeConfig;
 pub use redis::RedisConfig;
 pub use server::{Environment, ServerConfig};
-pub use telegram::{TelegramConfig, TelegramVoiceConfig, TelegramVoiceProvider};
+pub use speech::{SpeechTranscriptionConfig, SpeechTranscriptionProvider};
+pub use telegram::TelegramConfig;

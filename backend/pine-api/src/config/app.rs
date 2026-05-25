@@ -16,6 +16,8 @@ pub struct AppConfig {
     pub oauth: OAuthConfig,
     /// Telegram delivery settings
     pub telegram: TelegramConfig,
+    /// Shared speech transcription settings for Telegram, web microphone, and future clients
+    pub speech: SpeechTranscriptionConfig,
     /// Realtime settings
     pub realtime: RealtimeConfig,
     /// Paper trade settings
@@ -40,6 +42,7 @@ impl Default for AppConfig {
             auth: AuthConfig::default(),
             oauth: OAuthConfig::default(),
             telegram: TelegramConfig::default(),
+            speech: SpeechTranscriptionConfig::default(),
             realtime: RealtimeConfig::default(),
             paper_trade: PaperTradeSettings::default(),
             api_limits: ApiLimitsConfig::default(),
@@ -61,6 +64,7 @@ impl AppConfig {
             auth: AuthConfig::from_env(),
             oauth: OAuthConfig::from_env(),
             telegram: TelegramConfig::from_env(),
+            speech: SpeechTranscriptionConfig::from_env(),
             realtime: RealtimeConfig::from_env(),
             paper_trade: PaperTradeSettings::from_env(),
             api_limits: ApiLimitsConfig::from_env(),

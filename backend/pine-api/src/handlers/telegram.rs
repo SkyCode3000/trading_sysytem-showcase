@@ -17,6 +17,7 @@ use crate::state::AppState;
 pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
+    TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
 };
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
@@ -105,6 +106,17 @@ pub async fn preview_telegram_control_ai(
     Json(req): Json<TelegramControlAiPreviewRequest>,
 ) -> Result<Json<TelegramControlAiPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::preview_ai(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn preview_telegram_control_inbound(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramControlInboundPreviewRequest>,
+) -> Result<Json<TelegramControlInboundPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::preview_inbound_update(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)
