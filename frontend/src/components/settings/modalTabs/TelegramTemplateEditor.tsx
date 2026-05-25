@@ -78,8 +78,8 @@ export default function TelegramTemplateEditor({
 
   return (
     <Field label={t('settings.telegram.templates.body')}>
-      <div className="overflow-hidden rounded-[14px] border border-border/70 bg-[#101721] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.04)]">
-        <div className="flex flex-wrap items-center gap-1 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.26)] px-2 py-2">
+      <div className="overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.24)] shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border/60 bg-[hsl(var(--surface-soft)/0.38)] px-2 py-2">
           {FORMAT_ACTIONS.map((action) => {
             const Icon = action.icon
             return (
@@ -102,13 +102,13 @@ export default function TelegramTemplateEditor({
           </div>
         </div>
 
-        <div className="relative overflow-hidden bg-[#0f1720]">
+        <div className="relative overflow-hidden bg-[hsl(var(--surface)/0.86)]">
           <pre
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[2] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-slate-200"
+            className="pointer-events-none absolute inset-0 z-[2] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
             style={{ transform: `translateY(-${scrollTop}px)` }}
           >
-            {highlighted.length ? highlighted : <span className="text-slate-500">...</span>}
+            {highlighted.length ? highlighted : <span className="text-muted-foreground">...</span>}
           </pre>
           <Textarea
             ref={textareaRef}
@@ -117,12 +117,15 @@ export default function TelegramTemplateEditor({
             spellCheck={false}
             onChange={(event) => onValueChange(event.target.value)}
             onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            className="relative z-[1] resize-y border-0 bg-transparent font-mono text-[13px] leading-5 text-transparent caret-white shadow-none outline-none selection:bg-primary/35 focus:bg-transparent focus:text-transparent focus:shadow-none"
-            style={{ color: 'transparent', WebkitTextFillColor: 'transparent' }}
+            className="relative z-[1] resize-y border-0 bg-transparent font-mono text-[13px] leading-5 text-transparent caret-[hsl(var(--foreground))] shadow-none outline-none selection:bg-primary/35 focus:bg-transparent focus:text-transparent focus:shadow-none"
+            style={{
+              color: 'transparent',
+              WebkitTextFillColor: 'transparent',
+            }}
           />
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-border/60 bg-[hsl(var(--surface-soft)/0.14)] px-3 py-3">
+        <div className="flex flex-wrap gap-2 border-t border-border/60 bg-[hsl(var(--surface-soft)/0.26)] px-3 py-3">
           {macros.map((macro) => (
             <button
               key={macro.key}
@@ -227,7 +230,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
   while ((match = pattern.exec(value))) {
     if (match.index > lastIndex) {
       parts.push(
-        <span key={`text-${lastIndex}`} className="text-slate-200">
+        <span key={`text-${lastIndex}`} className="text-foreground">
           {value.slice(lastIndex, match.index)}
         </span>,
       )
@@ -242,7 +245,7 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
 
   if (lastIndex < value.length) {
     parts.push(
-      <span key={`text-${lastIndex}`} className="text-slate-200">
+      <span key={`text-${lastIndex}`} className="text-foreground">
         {value.slice(lastIndex)}
       </span>,
     )
@@ -252,8 +255,8 @@ function highlightTelegramTemplate(value: string, parseMode: ParseMode) {
 }
 
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'font-semibold text-[#79e3ff]'
-  if (parseMode === 'html') return 'font-semibold text-[#ffbd7a]'
-  if (token.startsWith('[')) return 'font-semibold text-[#8fe3d5]'
-  return 'font-semibold text-[#ffe08a]'
+  if (token.startsWith('{{')) return 'font-semibold text-[hsl(var(--tv-blue))]'
+  if (parseMode === 'html') return 'font-semibold text-[hsl(var(--tv-amber))]'
+  if (token.startsWith('[')) return 'font-semibold text-[hsl(var(--tv-green))]'
+  return 'font-semibold text-[hsl(var(--primary))]'
 }

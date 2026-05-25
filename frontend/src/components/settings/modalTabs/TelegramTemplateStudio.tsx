@@ -51,7 +51,10 @@ export default function TelegramTemplateStudio() {
   const [presets, setPresets] = useState<TelegramMessageTemplate[]>([])
   const [macros, setMacros] = useState<TelegramTemplateMacro[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [preview, setPreview] = useState<TelegramRenderedMessagePreview | null>(null)
+  const [serverPreview, setServerPreview] = useState<{
+    key: string
+    preview: TelegramRenderedMessagePreview
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,9 +99,13 @@ export default function TelegramTemplateStudio() {
     () => (hasDraftButtonIssues(draft.buttons) ? t('settings.telegram.templates.buttonDraftWarning') : null),
     [draft.buttons, t],
   )
+  const draftPreviewKey = useMemo(() => telegramDraftPreviewKey(draft), [draft])
+  const localPreview = useMemo(() => renderLocalTelegramPreview(draft), [draft])
+  const preview = serverPreview?.key === draftPreviewKey ? serverPreview.preview : localPreview
 
   const refreshPreview = useCallback(async () => {
     setError(null)
+    const requestKey = draftPreviewKey
     try {
       const response = await api.previewTelegramMessageTemplate({
         name: draft.name,
@@ -108,12 +115,12 @@ export default function TelegramTemplateStudio() {
         buttons: normalizedButtons(draft.buttons),
         settings: templateSettings(draft),
       })
-      setPreview(response.preview)
+      setServerPreview({ key: requestKey, preview: response.preview })
       if (response.macros.length > 0) setMacros(response.macros)
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.previewError'))
     }
-  }, [draft, t])
+  }, [draft, draftPreviewKey, t])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -525,6 +532,73 @@ function settingBool(settings: Record<string, unknown>, key: string, fallback: b
 
 function isAbsoluteUrl(value: string) {
   return value.startsWith('https://') || value.startsWith('http://')
+}
+
+const TELEGRAM_PREVIEW_SAMPLE: Record<string, string> = {
+  bot_name: 'BTC Trend Bot',
+  bot_status: 'running',
+  symbol: 'BTCUSDT',
+  timeframe: '15m',
+  signal: 'LONG',
+  strategy_name: 'Breakout v12',
+  price: '68120.5',
+  signal_time: '2026-05-25 10:40 UTC',
+  mode: 'paper',
+  confidence: '0.82',
+  confidence_percent: '82.0%',
+  notes: 'Momentum confirmed',
+  signal_id: 'sig_01J',
+  optimizer_status: 'completed',
+  best_score: '1.42',
+  run_id: 'opt_01J',
+  delivery_notice: 'Signal delivered, not trade executed.',
+}
+
+function telegramDraftPreviewKey(draft: Draft) {
+  return JSON.stringify({
+    template_kind: draft.templateKind,
+    body: draft.body,
+    parse_mode: draft.parseMode,
+    buttons: normalizedButtons(draft.buttons),
+    settings: templateSettings(draft),
+  })
+}
+
+function renderLocalTelegramPreview(draft: Draft): TelegramRenderedMessagePreview {
+  const unknown = new Set<string>()
+  const text = renderLocalTemplateBody(draft.body, unknown)
+  const warnings = Array.from(unknown).map((key) => `Unknown macro: ${key}`)
+  if (text.includes('Trade executed')) {
+    warnings.push('Message says trade executed; keep Telegram signal delivery separate from execution.')
+  }
+
+  return {
+    text,
+    parse_mode: draft.parseMode,
+    buttons: normalizedButtons(draft.buttons),
+    has_photo: draft.includeChart,
+    character_count: Array.from(text).length,
+    warnings,
+    telegram_limits: {
+      message_text: 4096,
+      buttons: 100,
+      photo_caption: 1024,
+      parse_modes: ['plain', 'markdown', 'html'],
+      source: 'local',
+    },
+  }
+}
+
+function renderLocalTemplateBody(body: string, unknown: Set<string>) {
+  return body.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, rawKey) => {
+    const key = String(rawKey).trim()
+    const value = TELEGRAM_PREVIEW_SAMPLE[key]
+    if (value === undefined) {
+      unknown.add(key)
+      return match
+    }
+    return value
+  })
 }
 
 type PreviewPattern = {
